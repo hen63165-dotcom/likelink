@@ -120,6 +120,9 @@ async function sealOts(chain, fetchImpl, log) {
 export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globalThis.fetch, today: forced = null, main = false } = {}) {
   mkdirSync(v2Dir, { recursive: true });
   const log = [];
+  const t0 = Date.now();
+  const timing = [];
+  const lap = (name) => timing.push(`${name} ${Math.round((Date.now() - t0) / 100) / 10}s`);
   const v1 = (f, d) => readJson(join(v1Dir, f), d);
   const v2 = (f, d) => readJson(join(v2Dir, f), d);
   const board = v1("board.json", {});
@@ -135,6 +138,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   // 1. Entities.
   const resolved = resolveEntities(v2("v2-entities.json", {}), pool, { titleVecs: vectorsOf(v1("embeds.json", {})), photoVecs: vectorsOf(v1("look-embeds.json", {})), today });
   const registry = resolved.registry;
+  lap("entities");
   const st = registryStats(registry);
   log.push(`entities: ${st.entities} (${st.listings} listings; ${st.multi} gather ${st.inMulti} listings, the biggest ${st.biggest}) · today founded ${resolved.today.founded}, joined ${Object.entries(resolved.today.joined).map(([k, v]) => `${k} ${v}`).join(", ")}, refused by the photos ${resolved.today.vetoed}, split by the photos ${resolved.today.split}`);
   const qc = resolved.today.check;
@@ -145,7 +149,9 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   const world = worldDoc.phrases && typeof worldDoc.phrases === "object" ? worldDoc.phrases : {};
   for (const [k, g] of Object.entries(v1Gap?.phrases || {})) if (g?.d && g.state && g.state !== "UNMEASURED") addWorld(world, k, { d: g.d, s: g.state, k: g.searched, m: g.measured, w: g.where || [], via: "v1" }, today);
   const df = phraseCounts(Object.values(pool).map((e) => e?.title));
-  const phrasesOf = (ent) => entityPhrases(ent, pool, df);
+  // An entity's names do not change within a run: computed once (the backtest scores every past day).
+  const phraseMemo = new Map();
+  const phrasesOf = (ent) => { if (!phraseMemo.has(ent.id)) phraseMemo.set(ent.id, entityPhrases(ent, pool, df)); return phraseMemo.get(ent.id); };
   const weightsDoc = v2("v2-weights.json", { current: {}, history: [] });
   const wFor = (h) => weightsDoc.current?.[h] || PRIOR;
   const ctxOf = (h) => ({ items, pool, phrasesOf, windowHist, saturation, v1Gap, v2World: world, weights: wFor(h) });
@@ -158,6 +164,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
     worldRun = await readWorld(queue, fetchImpl, today, log);
     for (const [k, r] of Object.entries(worldRun.out)) addWorld(world, k, r, today);
   }
+  lap("world");
   log.push(`world: door ${worldRun.door} · ${Object.keys(worldRun.out || {}).length} of ${queue.length} phrases read · ${worldRun.answered}/${worldRun.asked} answers`);
 
   // 3. Grade what is due.
@@ -185,6 +192,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   }
   log.push(`picks: ${V2.horizons.map((h) => `${h}d pool ${counts[h].pool} early ${counts[h].early} growth ${picks.filter((p) => p.kind === "g" && p.h === h).length} arrival ${picks.filter((p) => p.kind === "a" && p.h === h).length}`).join(" · ")}`);
 
+  lap("picks");
   // 5. The ledger: from startDay, one sealed day (the first seal of a day stands).
   let ledger = v2("v2-ledger.json", { days: [], texts: {} });
   let open = graded.open;
@@ -224,6 +232,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
     }
     weightsDoc.checked = today;
   }
+  lap("calibration");
   const backtest = {};
   if (env.V2_BACKTEST !== "0") {
     for (const h of V2.horizons) {
@@ -236,6 +245,8 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
     }
   }
 
+  lap("backtest");
+  log.push(`timing: ${timing.join(" · ")}`);
   // 7. Write V2's state and its public files (hashes, proofs and totals only; texts after their reveal day).
   const nextPreds = { open, graded: graded.graded, totals: graded.totals };
   writeFileSync(join(v2Dir, "v2-entities.json"), JSON.stringify(registry));
@@ -266,6 +277,7 @@ const pick = (x) => (x ? { hits: x.hits, of: x.of, rate: x.rate, ...(x.auc !== u
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [v1Dir = "v1-state", v2Dir = "v2-state"] = process.argv.slice(2);
   const t0 = Date.now();
+  process.on("exit", () => console.log(`radar v2: exited after ${Math.round((Date.now() - t0) / 1000)} s`));
   const out = await runV2(v1Dir, v2Dir, { main: process.env.V2_MAIN === "1", today: process.env.V2_TODAY || null });
   for (const line of out.log) console.log(`radar v2: ${line}`);
   console.log(`radar v2: done in ${Math.round((Date.now() - t0) / 1000)} s`);

@@ -207,8 +207,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 export function entityPhrases(ent, pool = {}, df = null) {
   const out = new Set();
   if (ent?.phrase) out.add(String(ent.phrase).toLowerCase());
-  const titles = Object.values(pool || {}).map((e) => e?.title);
-  const d = df || phraseCounts(titles);
+  const d = df || phraseCounts(Object.values(pool || {}).map((e) => e?.title));
   for (const m of ent?.members || []) { const it = pool?.[m]; if (it?.title) { const p = distinctPhrase(it.title, d); if (p) out.add(p.toLowerCase()); } }
   return [...out];
 }
