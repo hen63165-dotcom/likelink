@@ -64,3 +64,15 @@ test("V1's int8 vectors decode as V1 wrote them", () => {
   assert.deepEqual(Object.keys(vs), ["1"]);
   assert.ok(Math.abs(Math.hypot(...vs[1]) - 1) < 1e-5, "normalized");
 });
+
+test("titles that read alike but photos that look different are two products (the photo veto)", () => {
+  const pool = { 3000001: L("3000001", "phone case clear"), 3000002: L("3000002", "phone case clear shockproof") };
+  const titleVecs = { 3000001: unit([1, 0.01]), 3000002: unit([1, 0.02]) };
+  const photoVecs = { 3000001: unit([1, 0, 0]), 3000002: unit([0.2, 1, 0]) };
+  const { registry, today } = resolveEntities({}, pool, { titleVecs, photoVecs, today: "2026-11-30" });
+  assert.notEqual(registry.of["3000002"].e, registry.of["3000001"].e);
+  assert.equal(today.vetoed, 1);
+  const ok = resolveEntities({}, pool, { titleVecs, photoVecs: { 3000001: unit([1, 0, 0]), 3000002: unit([1, 0.6, 0]) }, today: "2026-11-30" });
+  assert.equal(ok.registry.of["3000002"].how, "title");
+  assert.equal(ok.today.check.titleJoinsPhoto.n, 1, "the quality check counts it");
+});

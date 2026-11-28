@@ -21,6 +21,7 @@ export const RESOLVE = Object.freeze({
   photoTitle: 0.88,
   sameTitle: 0.92,
   maxPriceRatio: 3,
+  photoVeto: 0.75, // a title-only join is refused when both photos are read and look this different
   maxPerArea: 4000, // entities compared per area (the strongest first)
 });
 
@@ -82,7 +83,7 @@ export const normTitle = (t) => String(t || "").toLowerCase().normalize("NFKD").
 export function resolveEntities(registry = {}, pool = {}, { titleVecs = {}, photoVecs = {}, today, rules = RESOLVE } = {}) {
   const entities = { ...(registry.entities || {}) };
   const of = { ...(registry.of || {}) };
-  const today_ = { founded: 0, joined: { photo: 0, "title+photo": 0, title: 0, "exact title": 0 }, kept: 0, pool: 0 };
+  const today_ = { founded: 0, joined: { photo: 0, "title+photo": 0, title: 0, "exact title": 0 }, kept: 0, pool: 0, vetoed: 0, check: { titleJoins: [], photoJoins: [] } };
   const items = Object.values(pool && typeof pool === "object" ? pool : {}).filter((e) => e && /^\d{6,20}$/.test(String(e.id)) && e.title);
   today_.pool = items.length;
   const df = phraseCounts(items.map((e) => e.title));
@@ -125,11 +126,20 @@ export function resolveEntities(registry = {}, pool = {}, { titleVecs = {}, phot
       let how = null; let conf = 0;
       if (pc !== null && pc >= rules.samePhoto) { how = "photo"; conf = pc; }
       else if (tc !== null && pc !== null && tc >= rules.titlePhoto && pc >= rules.photoTitle) { how = "title+photo"; conf = (tc + pc) / 2; }
-      else if (tc !== null && tc >= rules.sameTitle && priceOk) { how = "title"; conf = tc; }
+      else if (tc !== null && tc >= rules.sameTitle && priceOk) {
+        // The photos are the independent witness: two listings whose titles read alike but whose
+        // store photos look different are two products, never one.
+        if (pc !== null && pc < rules.photoVeto) { today_.vetoed++; continue; }
+        how = "title"; conf = tc;
+      }
       else if (!tv && c.titles.has(nt)) { how = "exact title"; conf = 1; }
-      if (how && (!best || conf > best.conf)) best = { eid, how, conf };
+      if (how && (!best || conf > best.conf)) best = { eid, how, conf, tc, pc };
     }
     if (best) {
+      // The quality check, counts only: for every title join, how alike the photos are when both
+      // were read; for every photo join, how alike the titles are.
+      if (best.how === "title" && best.pc !== null) today_.check.titleJoins.push(best.pc);
+      if (best.how === "photo" && best.tc !== null) today_.check.photoJoins.push(best.tc);
       const ent = entities[best.eid];
       entities[best.eid] = { ...ent, members: [...(ent.members || []), id] };
       of[id] = { e: best.eid, how: best.how, conf: Math.round(best.conf * 1000) / 1000, at: today };
@@ -154,8 +164,11 @@ export function resolveEntities(registry = {}, pool = {}, { titleVecs = {}, phot
     cent.set(eid, c);
     areaOf(cat).push(eid);
   }
+  const q = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.length ? { n: a.length, p10: r2(a[Math.floor(a.length * 0.1)]), median: r2(a[Math.floor(a.length / 2)]), under85: a.filter((x) => x < 0.85).length } : { n: 0 }; };
+  today_.check = { titleJoinsPhoto: q(today_.check.titleJoins), photoJoinsTitle: q(today_.check.photoJoins) };
   return { registry: { v: 1, entities, of }, today: today_ };
 }
+const r2 = (x) => Math.round(x * 100) / 100;
 
 /**
  * The phrases an entity answers to today (its founding phrase and its members' most specific names in

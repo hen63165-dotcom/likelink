@@ -43,7 +43,8 @@ export function walkForward(registry = {}, ctx = {}, h, { rules = V2, v1Calls = 
   const days = historyDays(registry, items);
   if (days.length < minDays) return { h, days: 0, why: "not_enough_history", historyDays: days.length };
   const last = days.at(-1);
-  const tested = days.filter((d) => d >= days[Math.min(days.length - 1, 6)] && addDays(d, h) <= last);
+  // From the fourth day read (a base needs 3 days), to the last day whose due reading exists.
+  const tested = days.filter((d) => d >= days[Math.min(days.length - 1, 3)] && addDays(d, h) <= last);
   const learned = []; // [{ d, ex }] whose outcome is known by a later day
   const daily = [];
   const scores = { prior: [], walk: [], rank: [], labels: [] };
@@ -115,7 +116,7 @@ export function liveCalibration(registry = {}, ctx = {}, today, current = {}, { 
   for (const h of rules.horizons) {
     const byDay = [];
     for (const d of days) {
-      if (addDays(d, h + rules.grace) > today) continue;
+      if (addDays(d, h) > today) continue; // every reading up to today exists: a due day already read is graded
       const scored = scoreEntities(registry, d, { ...ctx, weights: PRIOR });
       const ex = examplesOf(scored, d, h, items, today, rules);
       if (ex.length) byDay.push({ d, ex });
