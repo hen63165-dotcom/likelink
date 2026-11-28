@@ -26,6 +26,12 @@ export const FIELD = Object.freeze([
   { id: "jungle-scout", name: "Jungle Scout", he: "הערכת מכירות באמזון מדירוג המוכרים", en: "Amazon sales estimates from Amazon's sales rank", claimHe: "84%, מחקר מקרה שלה מ־2019", claimEn: "84%, its own 2019 case study", race: "rivals", src: "https://www.helium10.com/blog/helium-10-jungle-scout-amazon-sales-data-accuracy/" },
   { id: "edited", name: "EDITED", he: "מחירים ומלאי אצל קמעונאים, 5 מיליארד מוצרים", en: "Retail prices and stock, 5bn products", claimHe: null, claimEn: null, race: null, src: "https://edited.com/blog/how-to-forecast-fashion-trends-with-data-in-2026/" },
   { id: "minea", name: "Minea", he: "מעקב מודעות למוכרים", en: "Ad spy for sellers", claimHe: null, claimEn: null, race: null, src: "https://www.minea.com/ad-spy-tool" },
+  // 28.11 (an outside audit listed them; each read on its own page that day):
+  { id: "particl", checked: "2026-11-28", name: "Particl", he: "מכירות, מחירים ומבצעים של קמעונאים מתחרים", en: "Competing retailers' sales, prices and promotions", claimHe: "״600M+ מק״טים, 20k+ קמעונאים״, במילים שלה", claimEn: "\"600M+ SKUs, 20k+ retailers\", in its own words", race: null, src: "https://particl.com/" },
+  { id: "similarweb", checked: "2026-11-28", name: "Similarweb", he: "תנועה לאתרים ולאפליקציות, מפאנל משתמשים וממדידה", en: "Web and app traffic, from a user panel and measurement", claimHe: null, claimEn: null, race: null, src: "https://support.similarweb.com/hc/articles/360001631538" },
+  { id: "autods", checked: "2026-11-28", name: "AutoDS", he: "מוצרים במגמה מהספקים שלה, ומוצרים שהצוות שלה בוחר", en: "Trending items from its own suppliers, and items its team hand-picks", claimHe: null, claimEn: null, race: null, src: "https://intercom.help/autods---new/en/articles/12700452-autods-product-finding-hub-3-tools-to-find-profitable-products-faster" },
+  { id: "amazon-poe", checked: "2026-11-28", name: "Amazon Product Opportunity Explorer", he: "נישות מהחיפושים והקניות של לקוחות אמזון, למוכרים באמזון", en: "Niches from Amazon shoppers' searches and purchases, for Amazon sellers", claimHe: null, claimEn: null, race: null, src: "https://sell.amazon.com/tools/product-opportunity-explorer" },
+  { id: "tiktok-creative-center", checked: "2026-11-28", name: "TikTok Creative Center", he: "האשטגים, שירים, יוצרים ומודעות לפי אזור, מהספירות של טיקטוק", en: "Hashtags, songs, creators and ads by region, from TikTok's own counts", claimHe: null, claimEn: null, race: null, src: "https://ads.tiktok.com/help/article/trend-discovery?lang=en" },
 ]);
 
 const n = (x) => (Number.isFinite(Number(x)) && Number(x) >= 0 ? Math.round(Number(x)) : 0);
@@ -57,7 +63,7 @@ export function fieldView(board = {}) {
     checked: FIELD_CHECKED,
     radar: side,
     rows: FIELD.map((c) => ({
-      id: c.id, name: c.name, he: c.he, en: c.en, claimHe: c.claimHe, claimEn: c.claimEn, src: c.src,
+      id: c.id, name: c.name, he: c.he, en: c.en, claimHe: c.claimHe, claimEn: c.claimEn, src: c.src, checked: c.checked || FIELD_CHECKED,
       race: c.race,
       measured: c.race === "google" ? side.google : c.race === "rivals" ? side.rivals : null,
     })),

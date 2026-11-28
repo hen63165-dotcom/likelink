@@ -325,10 +325,13 @@ export const SOURCE_STATES = Object.freeze({
   SKIPPED: { he: "דילג בריצה הזו", en: "Skipped this run", tone: "slow" },
   EMPTY: { he: "ענה ריק", en: "Answered empty", tone: "slow" },
   UNUSABLE: { he: "הנתונים נפסלו בבדיקה", en: "Data failed the checks", tone: "exit" },
+  // 28.11: the news door asked nothing because every sealed phrase had been read within its schedule;
+  // the receipt rightly refused "OK" for it, and an outside audit read the bare "skipped" as a weak source.
+  UP_TO_DATE: { he: "מעודכן: כל הקריאות נעשו לפי הלוח", en: "Up to date: every reading done on schedule", tone: "run" },
 });
 // The run's own words for a state → the page's state (every error, block and missing connection by name).
 const STATE_OF = (v) => (v === "OK" ? "OK" : v === "REQUIRES_CONNECTION" ? "REQUIRES_CONNECTION" : /ROBOTS/.test(String(v)) ? "CLOSED"
-  : v === "FAILED" || v === "FAILING" || /^HTTP_\d+$/.test(String(v)) ? "FAILED" : v === "EMPTY" ? "EMPTY" : v === "UNUSABLE" ? "UNUSABLE" : "SKIPPED");
+  : v === "FAILED" || v === "FAILING" || /^HTTP_\d+$/.test(String(v)) ? "FAILED" : v === "EMPTY" ? "EMPTY" : v === "UNUSABLE" ? "UNUSABLE" : v === "UP_TO_DATE" ? "UP_TO_DATE" : "SKIPPED");
 // The world categories' state from their own four counts (as runReceipt.js worldState; import-free here).
 const WORLD_STATE = (v) => {
   if (!v || typeof v !== "object") return "FAILED";

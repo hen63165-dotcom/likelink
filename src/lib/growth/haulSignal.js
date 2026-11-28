@@ -63,7 +63,8 @@ follow instagram facebook pinterest snapchat youtube twitter telegram whatsapp d
 shops page click below above comment comments like share save fyp foryou foryoupage trend trending
 new newest latest best top favorite favourite gift gifts idea ideas christmas asmr satisfying relaxing sound sounds
 unlock unlocked bundle bundles user users only check out now get got use using try buy bought order ordered
-para digo que los las con por una del el la en de com sem mais muito`.split(/\s+/));
+para digo que los las con por una del el la en de com sem mais muito
+amp quot nbsp apos welcome getting ready`.split(/\s+/));
 // 28.11's run, after 26.11's words: "unlock bundle", "users only", "check out" and "digo para" (an app's
 // "new users only" pitch and Spanish/Portuguese descriptions) rose as phrases; and phrases stored before
 // a word joined the list kept rising from the state. Every stored phrase is filtered again by today's
@@ -72,7 +73,10 @@ const HASHTAG_PART = /temu|haul|aliexpress|amazon|shein|tiktok|fyp|daiso|taobao|
 
 /** The product phrases one video shows (two adjacent meaningful words, without the haul's own words). */
 export function videoPhrases(text = "") {
-  const noLinks = String(text || "").toLowerCase().replace(/\b(?:https?:\/\/|www\.)\S+/g, " ").replace(/#\S+/g, " ");
+  // YouTube's API sends titles HTML-escaped ("&amp;", "&#39;"): an entity is markup, never a word
+  // (28.11's main run had "amp welcome" rising). Escaped quotes stay apostrophes; the rest is a break.
+  const unescaped = String(text || "").replace(/&#0*39;|&apos;/gi, "'").replace(/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/gi, " ");
+  const noLinks = unescaped.toLowerCase().replace(/\b(?:https?:\/\/|www\.)\S+/g, " ").replace(/#\S+/g, " ");
   const clean = noLinks.split(/[^a-z0-9']+/).filter((w) => w && !HAUL_WORDS.has(w) && !PROMO_WORDS.has(w) && !HASHTAG_PART.test(w) && !/\d/.test(w)).join(" ");
   return [...phrasesOf(clean)];
 }

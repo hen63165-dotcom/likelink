@@ -336,3 +336,46 @@ test("proof before display (28.11): a card says a horizon's range, level and cha
   assert.match(row.he, /החזיק ב־.*90\.9%.*מ־769 שנבדקו/);
   assert.match(row.en, /held in 90\.9% of 769 graded/);
 });
+
+// 📒 28.11, an outside audit: the 7-day ranges held 76.3% at 80% and 85.0% at 90% of 346 graded, and the
+// 7-day chance had a skill of −1.7%. The radar's own graded record now calibrates both.
+test("the graded record calibrates: wider real errors widen the range to the stated level, and a chance maps through what happened", async () => {
+  const P = await import("../src/lib/growth/radarPromise.js");
+  // A record whose errors are 0.5 in log growth for 9 of 10 ranges and 2.0 for the rest: at 80% the
+  // width must reach 0.5, at 90% the record says the next error can be as large as 2.0.
+  const rec = Array.from({ length: 200 }, (_, i) => [i % 10 === 9 ? 2 : 0.5, 1]);
+  const scores = P.recordScores(rec);
+  assert.equal(scores.n, 200);
+  assert.equal(P.conformalQuantile(scores.all, 0.2), 0.5);
+  assert.equal(P.conformalQuantile(scores.all, 0.1), 2);
+  assert.equal(P.recordScores(rec.slice(0, 50)), null, "under recordMin the record waits");
+  // The realised error of a stored range: its middle backed out of the 90% range when no middle was kept.
+  const e = { o: 99, r: [90, 110, 80, 124], h: 7 };
+  const mid = (Math.log(81) + Math.log(125)) / 2 - Math.log(100);
+  assert.ok(Math.abs(P.gradedError(e, 99) - Math.abs(-mid)) < 1e-9);
+  assert.ok(Math.abs(P.gradedError({ ...e, m: 0.1 }, 99) - 0.1) < 1e-9, "a kept middle wins");
+  // Histogram binning: a model that said 65% where 18 of 19 happened is pulled up, one that said 5%
+  // where none happened is pulled down, and an empty tenth leaves the chance as it was.
+  const table = Array.from({ length: 10 }, () => ({ n: 0, hits: 0 }));
+  table[6] = { n: 19, hits: 18 };
+  table[0] = { n: 400, hits: 0 };
+  assert.ok(P.recalibrate(0.65, table) > 0.75);
+  assert.ok(P.recalibrate(0.05, table) < 0.01);
+  assert.equal(P.recalibrate(0.35, table), 0.35);
+  assert.equal(P.recalTable(table.map((b, i) => (i === 0 ? { n: 50, hits: 0 } : { n: 0, hits: 0 }))), null, "under recordMin no mapping");
+});
+
+test("grading keeps the errors and the raw chances apart, seeded from what was kept before", async () => {
+  const P = await import("../src/lib/growth/radarPromise.js");
+  const items = { 1000001: [["2026-11-10", 100], ["2026-11-17", 140]] };
+  const open = [{ i: "1000001", a: "2026-11-10", h: 7, o: 100, r: [95, 120, 90, 130], c: 30, cr: 12 }];
+  const old = { ...P.newPromiseState(), chanceRule: P.PROMISE.chanceRule, open, chance: { 7: { n: 1, hits: 0, brier: 0.01, bins: Array.from({ length: 10 }, (_, i) => ({ n: i === 1 ? 1 : 0, p: i === 1 ? 0.1 : 0, hits: 0 })) } } };
+  delete old.scores;
+  old.recent = [{ i: "1000002", a: "2026-11-01", h: 7, o: 50, r: [40, 60, 35, 70], v: 80 }];
+  const g = P.gradePromises(old, items, "2026-11-17");
+  assert.equal(g.graded, 1);
+  assert.equal(g.state.scores[7].length, 2, "one seeded from the recent graded, one graded today");
+  const raw = g.state.chance[7].raw;
+  assert.equal(raw[1].n, 2, "the raw record starts from the public bins and adds today's raw 12%");
+  assert.equal(g.state.chance[7].bins[3].n, 1, "the public bins keep what was said: 30%");
+});

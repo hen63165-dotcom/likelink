@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BACKTEST, auc, backtest, backtestBoard, backtestPublic, cleanBacktest, recomputeCases, reached, signTest } from "../src/lib/growth/radarBacktest.js";
+import { BACKTEST, CASE_COLUMNS, auc, backtest, backtestBoard, backtestPublic, cleanBacktest, leaderOf, recomputeCases, reached, signTest } from "../src/lib/growth/radarBacktest.js";
 import { sanitizeBoard } from "../src/lib/growth/radarBoard.js";
 import { teaserBoard } from "../src/lib/growth/radarGate.js";
 import { SECTION_TABS } from "../src/lib/growth/radarCore.js";
@@ -56,7 +56,8 @@ test("every day the model, the simple ranking and chance meet on the same items"
     assert.equal(h.dayDuel.wins + h.dayDuel.losses + h.dayDuel.ties, h.days);
   }
   assert.ok(bt.cases.length > 0 && bt.cases.length <= BACKTEST.maxCases);
-  assert.equal(bt.cases[0].length, 12);
+  assert.equal(bt.cases[0].length, CASE_COLUMNS.length, "one value per published column");
+  assert.equal(CASE_COLUMNS.length, 14, "28.11: noiseZ and lpsChancePct joined the published cases");
   assert.ok(bt.horizons.every((h) => h.pick.of === h.rank.of), "the radar's pick meets them on the same picks count");
   assert.ok(bt.horizons.every((h) => h.learn.of === h.rank.of), "the learning model meets them on the same picks count");
   assert.equal(bt.daily.length, bt.horizons.reduce((s, h) => s + h.days, 0), "one daily row per tested day");
@@ -70,7 +71,27 @@ test("every day the model, the simple ranking and chance meet on the same items"
     assert.equal(again[h.h].radar, h.radar.rate);
     assert.equal(again[h.h].learn, h.learn.rate);
     assert.equal(again[h.h].pick, h.pick.rate);
+    assert.equal(again[h.h].noise, h.noise.rate);
+    assert.equal(again[h.h].leader, h.leader.rate, "the radar's pick recomputes from the published cases");
   }
+  // 28.11: the radar's pick follows the leader, so every morning it is one of the rules it tested, and
+  // the labels say what every key is (an outside audit read the key "radar" as the radar itself).
+  for (const h of bt.horizons) {
+    assert.equal(h.leader.of, h.rank.of);
+    assert.equal(h.leaderDuel.wins + h.leaderDuel.losses + h.leaderDuel.ties, h.days);
+    for (const v of h.leader.days) assert.match(v, /^\d{4}-\d{2}-\d{2}:(rank|pick|noise|lps|learn|radar)$/);
+    assert.equal(h.leader.days[0].split(":")[1], "rank", "the first morning knows no graded day: the simple ranking");
+  }
+  assert.ok(backtestBoard(bt).labels.leader.includes("radar's pick"));
+  assert.ok(backtestBoard(bt).labels.radar.includes("a rule the radar tested"));
+});
+
+test("the leader is chosen from mornings already graded only", () => {
+  const rows = [{ d: "2026-11-20", k: 20, rank: 5, pick: 9, noise: 1 }, { d: "2026-11-21", k: 20, rank: 5, pick: 0, noise: 20 }];
+  assert.equal(leaderOf(rows, "2026-11-22", 3), "rank", "nothing graded yet on 22.11 at 3 days");
+  assert.equal(leaderOf(rows, "2026-11-23", 3), "pick", "23.11 knows 20.11 only");
+  assert.equal(leaderOf(rows, "2026-11-24", 3), "noise", "24.11 knows both");
+  assert.equal(leaderOf([{ d: "2026-11-20", k: 20, rank: 5, pick: 5 }], "2026-11-24", 3), "rank", "a tie stays with the ranking");
 });
 
 test("no day sees its future: changing what happened later leaves every earlier forecast as it was", () => {

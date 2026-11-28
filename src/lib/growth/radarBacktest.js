@@ -30,9 +30,38 @@
 
 import { PROMISE, bandOf, calibrate, chanceFor, examples, featuresAt, targetAt } from "./radarPromise.js";
 import { growthOverDays } from "./freshRisers.js";
-import { learnOn, predictLogistic, richFeatures, xRich } from "./radarModels.js";
+import { learnOn, learnOnCols, predictCols, predictLogistic, richFeatures, xRich } from "./radarModels.js";
 
 export const BACKTEST = Object.freeze({ horizons: [3, 7], k: 20, minOrders: PROMISE.minOrders, perDay: 400, minPool: 40, maxDays: 30, paceBins: 10, maxCases: 30_000 });
+
+// What each contender is, in words an outside reader (or an AI research tool reading the JSON) needs:
+// 28.11, an outside audit read the key "radar" as "the radar" and wrote that the radar lost 0-7-1.
+export const CONTENDER_LABELS = Object.freeze({
+  leader: "the radar's pick: each morning the rule with the best graded record so far (walk-forward, follow the leader)",
+  pick: "confirmed momentum: the smaller of the week's and the three days' pace (a rule the radar tested)",
+  noise: "growth beyond the counting noise: the z of a Poisson test against a +20% week (a rule the radar tested)",
+  lps: "learning model on pace and size (a rule the radar tested)",
+  learn: "learning model on eight signals (a rule the radar tested)",
+  model: "the calibrated chance model (a rule the radar tested)",
+  radar: "the low end of a 95% Poisson bound on the week's growth (a rule the radar tested; it orders nothing since 28.11)",
+  rank: "the simple ranking: last week's order growth (the yardstick)",
+  random: "a random pick's expectation (the yardstick)",
+});
+// The rules the radar's pick chooses between each morning (the simple ranking among them: when it leads,
+// the radar takes it, so the radar never stays behind a rule its own record shows is better).
+export const LEADER_POOL = Object.freeze(["rank", "pick", "noise", "lps", "learn", "radar"]);
+/** The leader on a morning: the best hit share over the days already graded that morning (tie → the ranking). */
+export function leaderOf(dayHits, d, h, pool = LEADER_POOL) {
+  const known = dayHits.filter((x) => dayNum(x.d) + h <= dayNum(d));
+  let lead = "rank", best = -1;
+  for (const c of pool) {
+    const of = known.reduce((s, x) => s + (Number.isFinite(x[c]) ? x.k : 0), 0);
+    if (!of) continue;
+    const rate = known.reduce((s, x) => s + (Number.isFinite(x[c]) ? x[c] : 0), 0) / of;
+    if (rate > best + 1e-12 || (Math.abs(rate - best) <= 1e-12 && c === "rank")) { best = rate; lead = c; }
+  }
+  return lead;
+}
 
 // FNV-1a: the day's sample of items is a fixed, public shuffle (nobody picks them), so every case can be published.
 const fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
@@ -104,7 +133,8 @@ export function backtest(items = {}, today, { rules = BACKTEST, promise = PROMIS
   for (const h of rules.horizons) {
     const line = promise.chanceLine[h];
     const one = { ...promise, horizons: [h] };
-    const acc = { days: 0, cases: 0, model: { hits: 0, of: 0 }, radar: { hits: 0, of: 0 }, rank: { hits: 0, of: 0 }, radarDuel: { wins: 0, losses: 0, ties: 0 }, learn: { hits: 0, of: 0 }, learnDuel: { wins: 0, losses: 0, ties: 0 }, pick: { hits: 0, of: 0 }, pickDuel: { wins: 0, losses: 0, ties: 0 }, random: { exp: 0, of: 0 }, brier: { model: 0, rank: 0, base: 0, learn: 0 }, scores: { model: [], radar: [], rank: [], learn: [], pick: [], y: [] }, wins: 0, losses: 0, ties: 0, from: null, to: null, skipped: 0 };
+    const acc = { days: 0, cases: 0, model: { hits: 0, of: 0 }, radar: { hits: 0, of: 0 }, rank: { hits: 0, of: 0 }, radarDuel: { wins: 0, losses: 0, ties: 0 }, learn: { hits: 0, of: 0 }, learnDuel: { wins: 0, losses: 0, ties: 0 }, pick: { hits: 0, of: 0 }, pickDuel: { wins: 0, losses: 0, ties: 0 }, noise: { hits: 0, of: 0 }, noiseDuel: { wins: 0, losses: 0, ties: 0 }, lps: { hits: 0, of: 0 }, lpsDuel: { wins: 0, losses: 0, ties: 0 }, leader: { hits: 0, of: 0 }, leaderDuel: { wins: 0, losses: 0, ties: 0 }, leaders: [], random: { exp: 0, of: 0 }, brier: { model: 0, rank: 0, base: 0, learn: 0 }, scores: { model: [], radar: [], rank: [], learn: [], pick: [], noise: [], lps: [], y: [] }, wins: 0, losses: 0, ties: 0, from: null, to: null, skipped: 0 };
+    const dayHits = [];
     for (const d of all) {
       if (dayNum(d) + h + promise.gradeSlackDays > dayNum(today)) continue;
       const cal = calibrate(items, d, { rules: one })[h];
@@ -113,6 +143,7 @@ export function backtest(items = {}, today, { rules = BACKTEST, promise = PROMIS
       if (!pf) { acc.skipped++; continue; }
       const lm = learnOn(items, h, d, line, { promise });
       if (!lm) { acc.skipped++; continue; }
+      const lps = learnOnCols(items, h, d, line, undefined, { promise });
       const pool = [];
       const ids = Object.keys(items).filter((id) => (featuresAt(items[id], d, { rules: promise })?.o ?? -1) >= rules.minOrders).sort((a, b) => fnv(`${d}|${a}`) - fnv(`${d}|${b}`) || (a < b ? -1 : 1)).slice(0, rules.perDay);
       for (const id of ids) {
@@ -129,7 +160,7 @@ export function backtest(items = {}, today, { rules = BACKTEST, promise = PROMIS
         const g = growthOverDays({ before: Math.round(before), after: f.o, days: f.span });
         const rf = richFeatures(series, d, { promise });
         const pl = rf ? predictLogistic(lm, xRich(rf, h)) : 0;
-        pool.push({ id, o: f.o, pace: f.pace, cp: rf ? Math.min(rf.pace, rf.pace3) : f.pace, low: g ? g.lowWeekPct : -1e9, pm: c ? c.p / 100 : pf.base, pr: pf.p(f.pace * h), pl, hit: reached(f.o, y.v, line), y: y.v, band: bandOf(f.o, promise) });
+        pool.push({ id, o: f.o, pace: f.pace, cp: rf ? Math.min(rf.pace, rf.pace3) : f.pace, low: g ? g.lowWeekPct : -1e9, z: g && Number.isFinite(g.z) ? g.z : -1e9, ps: lps && rf ? predictCols(lps, rf, h) : -1, pm: c ? c.p / 100 : pf.base, pr: pf.p(f.pace * h), pl, hit: reached(f.o, y.v, line), y: y.v, band: bandOf(f.o, promise) });
       }
       if (pool.length < rules.minPool) { acc.skipped++; continue; }
       const k = Math.min(rules.k, Math.floor(pool.length / 5));
@@ -141,6 +172,19 @@ export function backtest(items = {}, today, { rules = BACKTEST, promise = PROMIS
       const ph = [...pool].sort((a, b) => b.cp - a.cp || b.pace - a.pace || (a.id < b.id ? -1 : 1)).slice(0, k).filter((x) => x.hit).length;
       const mh = byModel.filter((x) => x.hit).length;
       const rh = byRank.filter((x) => x.hit).length;
+      const nh = [...pool].sort((a, b) => b.z - a.z || b.pace - a.pace || (a.id < b.id ? -1 : 1)).slice(0, k).filter((x) => x.hit).length;
+      const sh = lps ? [...pool].sort((a, b) => b.ps - a.ps || b.pace - a.pace || (a.id < b.id ? -1 : 1)).slice(0, k).filter((x) => x.hit).length : null;
+      // The radar's pick: the leader over the mornings already graded (never this one or a later one).
+      const lead = leaderOf(dayHits, d, h);
+      const todays = { d, k, rank: rh, pick: ph, noise: nh, lps: sh, learn: lh, radar: dh };
+      const leadHits = Number.isFinite(todays[lead]) ? todays[lead] : rh;
+      dayHits.push(todays);
+      acc.leaders.push(`${d}:${lead}`);
+      acc.noise.hits += nh; acc.noise.of += k;
+      if (sh !== null) { acc.lps.hits += sh; acc.lps.of += k; if (sh > rh) acc.lpsDuel.wins++; else if (sh < rh) acc.lpsDuel.losses++; else acc.lpsDuel.ties++; }
+      acc.leader.hits += leadHits; acc.leader.of += k;
+      if (nh > rh) acc.noiseDuel.wins++; else if (nh < rh) acc.noiseDuel.losses++; else acc.noiseDuel.ties++;
+      if (leadHits > rh) acc.leaderDuel.wins++; else if (leadHits < rh) acc.leaderDuel.losses++; else acc.leaderDuel.ties++;
       const rate = pool.filter((x) => x.hit).length / pool.length;
       acc.days++;
       acc.cases += pool.length;
@@ -164,8 +208,8 @@ export function backtest(items = {}, today, { rules = BACKTEST, promise = PROMIS
         acc.brier.rank += (x.pr - yv) ** 2;
         acc.brier.base += (pf.base - yv) ** 2;
         acc.brier.learn += (x.pl - yv) ** 2;
-        acc.scores.model.push(x.pm); acc.scores.radar.push(x.low); acc.scores.rank.push(x.pace); acc.scores.learn.push(x.pl); acc.scores.pick.push(x.cp); acc.scores.y.push(yv);
-        if (out.cases.length < rules.maxCases) out.cases.push([h, d, x.id, x.o, Math.round(x.pace * 1e5) / 1e5, Math.round(x.pm * 100), Math.round(x.pr * 100), x.y, yv, x.low > -1e8 ? x.low : null, Math.round(x.pl * 1000) / 10, Math.round(x.cp * 1e5) / 1e5]);
+        acc.scores.model.push(x.pm); acc.scores.radar.push(x.low); acc.scores.rank.push(x.pace); acc.scores.learn.push(x.pl); acc.scores.pick.push(x.cp); acc.scores.noise.push(x.z); if (lps) acc.scores.lps.push(x.ps); acc.scores.y.push(yv);
+        if (out.cases.length < rules.maxCases) out.cases.push([h, d, x.id, x.o, Math.round(x.pace * 1e5) / 1e5, Math.round(x.pm * 100), Math.round(x.pr * 100), x.y, yv, x.low > -1e8 ? x.low : null, Math.round(x.pl * 1000) / 10, Math.round(x.cp * 1e5) / 1e5, x.z > -1e8 ? x.z : null, lps ? Math.round(x.ps * 1000) / 10 : null]);
       }
       acc.from = acc.from || d;
       acc.to = d;
@@ -182,14 +226,20 @@ export function backtest(items = {}, today, { rules = BACKTEST, promise = PROMIS
       rank: { hits: acc.rank.hits, of: acc.rank.of, rate: acc.rank.of ? r1((acc.rank.hits / acc.rank.of) * 100) : null },
       learn: { hits: acc.learn.hits, of: acc.learn.of, rate: acc.learn.of ? r1((acc.learn.hits / acc.learn.of) * 100) : null },
       pick: { hits: acc.pick.hits, of: acc.pick.of, rate: acc.pick.of ? r1((acc.pick.hits / acc.pick.of) * 100) : null },
+      noise: { hits: acc.noise.hits, of: acc.noise.of, rate: acc.noise.of ? r1((acc.noise.hits / acc.noise.of) * 100) : null },
+      lps: { hits: acc.lps.hits, of: acc.lps.of, rate: acc.lps.of ? r1((acc.lps.hits / acc.lps.of) * 100) : null },
+      leader: { hits: acc.leader.hits, of: acc.leader.of, rate: acc.leader.of ? r1((acc.leader.hits / acc.leader.of) * 100) : null, now: leaderOf(dayHits, today, h), days: acc.leaders.slice(-30) },
       random: { rate: acc.random.of ? r1((acc.random.exp / acc.random.of) * 100) : null },
       brier: { model: r3(bm), rank: r3(br), base: r3(bb), learn: r3(bl) },
       skill: { vsRank: bm !== null && br ? r1((1 - bm / br) * 100) : null, vsBase: bm !== null && bb ? r1((1 - bm / bb) * 100) : null, learnVsRank: bl !== null && br ? r1((1 - bl / br) * 100) : null, learnVsBase: bl !== null && bb ? r1((1 - bl / bb) * 100) : null },
-      auc: { model: r3(auc(acc.scores.model, acc.scores.y)), radar: r3(auc(acc.scores.radar, acc.scores.y)), learn: r3(auc(acc.scores.learn, acc.scores.y)), pick: r3(auc(acc.scores.pick, acc.scores.y)), rank: r3(auc(acc.scores.rank, acc.scores.y)) },
+      auc: { model: r3(auc(acc.scores.model, acc.scores.y)), radar: r3(auc(acc.scores.radar, acc.scores.y)), learn: r3(auc(acc.scores.learn, acc.scores.y)), pick: r3(auc(acc.scores.pick, acc.scores.y)), rank: r3(auc(acc.scores.rank, acc.scores.y)), noise: r3(auc(acc.scores.noise, acc.scores.y)), lps: acc.scores.lps.length === acc.scores.y.length ? r3(auc(acc.scores.lps, acc.scores.y)) : null },
       dayDuel: { wins: acc.wins, losses: acc.losses, ties: acc.ties, p: r3(signTest(acc.wins, acc.losses)) },
       radarDuel: { ...acc.radarDuel, p: r3(signTest(acc.radarDuel.wins, acc.radarDuel.losses)) },
       learnDuel: { ...acc.learnDuel, p: r3(signTest(acc.learnDuel.wins, acc.learnDuel.losses)) },
       pickDuel: { ...acc.pickDuel, p: r3(signTest(acc.pickDuel.wins, acc.pickDuel.losses)) },
+      noiseDuel: { ...acc.noiseDuel, p: r3(signTest(acc.noiseDuel.wins, acc.noiseDuel.losses)) },
+      lpsDuel: { ...acc.lpsDuel, p: r3(signTest(acc.lpsDuel.wins, acc.lpsDuel.losses)) },
+      leaderDuel: { ...acc.leaderDuel, p: r3(signTest(acc.leaderDuel.wins, acc.leaderDuel.losses)) },
     });
   }
   return out;
@@ -197,13 +247,13 @@ export function backtest(items = {}, today, { rules = BACKTEST, promise = PROMIS
 
 /** The board's copy (no cases: they are published apart). */
 export function backtestBoard(bt) {
-  return bt ? { at: bt.at, horizons: bt.horizons, cases: bt.cases.length } : null;
+  return bt ? { at: bt.at, horizons: bt.horizons, cases: bt.cases.length, labels: CONTENDER_LABELS } : null;
 }
 
 /** The published cases: one row per item, day and horizon, so anyone can recompute every number. */
-export const CASE_COLUMNS = Object.freeze(["horizon", "day", "item", "orders", "pacePerDay", "modelChancePct", "rankingChancePct", "ordersAfter", "grew", "radarLowWeekPct", "learnChancePct", "confirmedPacePerDay"]);
+export const CASE_COLUMNS = Object.freeze(["horizon", "day", "item", "orders", "pacePerDay", "modelChancePct", "rankingChancePct", "ordersAfter", "grew", "radarLowWeekPct", "learnChancePct", "confirmedPacePerDay", "noiseZ", "lpsChancePct"]);
 export function backtestPublic(bt) {
-  return bt ? { at: bt.at, rule: "items with at least 10 orders; grew = ordersAfter >= orders × (1 + line/100) and ordersAfter >= orders + 1; line: 3 days +10%, 7 days +25%; top k = 20 a day (or a fifth of a small pool)", columns: CASE_COLUMNS, cases: bt.cases } : null;
+  return bt ? { at: bt.at, rule: "items with at least 10 orders; grew = ordersAfter >= orders × (1 + line/100) and ordersAfter >= orders + 1; line: 3 days +10%, 7 days +25%; top k = 20 a day (or a fifth of a small pool); the radar's pick (leader) = each morning the rule with the best hit share over the days already graded that morning (day + horizon <= that morning), the simple ranking on a tie", labels: CONTENDER_LABELS, columns: CASE_COLUMNS, cases: bt.cases } : null;
 }
 
 /** Recomputes the top-k head-to-head from the published cases (the page runs it in the visitor's browser). */
@@ -214,7 +264,7 @@ export function recomputeCases(pub, { k = BACKTEST.k } = {}) {
     if (!Array.isArray(r) || r.length < 9) continue;
     const key = `${r[0]}|${r[1]}`;
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ h: r[0], id: String(r[2]), pace: r[4], pm: r[5], hit: r[8] === 1, low: Number.isFinite(r[9]) ? r[9] : -1e9, pl: Number.isFinite(r[10]) ? r[10] : -1, cp: Number.isFinite(r[11]) ? r[11] : r[4] });
+    groups.get(key).push({ h: r[0], d: String(r[1]), id: String(r[2]), pace: r[4], pm: r[5], hit: r[8] === 1, low: Number.isFinite(r[9]) ? r[9] : -1e9, pl: Number.isFinite(r[10]) ? r[10] : -1, cp: Number.isFinite(r[11]) ? r[11] : r[4], z: Number.isFinite(r[12]) ? r[12] : -1e9, ps: Number.isFinite(r[13]) ? r[13] : null });
   }
   const per = {};
   for (const [key, pool] of groups) {
@@ -226,10 +276,20 @@ export function recomputeCases(pub, { k = BACKTEST.k } = {}) {
     const dr = [...pool].sort((a, b) => b.low - a.low || b.pace - a.pace || (a.id < b.id ? -1 : 1)).slice(0, kk).filter((x) => x.hit).length;
     const lr = [...pool].sort((a, b) => b.pl - a.pl || b.pace - a.pace || (a.id < b.id ? -1 : 1)).slice(0, kk).filter((x) => x.hit).length;
     const pk = [...pool].sort((a, b) => b.cp - a.cp || b.pace - a.pace || (a.id < b.id ? -1 : 1)).slice(0, kk).filter((x) => x.hit).length;
-    const p = per[h] || (per[h] = { days: 0, model: 0, radar: 0, learn: 0, pick: 0, rank: 0, of: 0 });
-    p.days++; p.model += m; p.radar += dr; p.learn += lr; p.pick += pk; p.rank += r; p.of += kk;
+    const nz = [...pool].sort((a, b) => b.z - a.z || b.pace - a.pace || (a.id < b.id ? -1 : 1)).slice(0, kk).filter((x) => x.hit).length;
+    const ps = pool.some((x) => x.ps !== null) ? [...pool].sort((a, b) => (b.ps ?? -1) - (a.ps ?? -1) || b.pace - a.pace || (a.id < b.id ? -1 : 1)).slice(0, kk).filter((x) => x.hit).length : null;
+    const p = per[h] || (per[h] = { days: 0, model: 0, radar: 0, learn: 0, pick: 0, rank: 0, noise: 0, of: 0, dayHits: [] });
+    p.days++; p.model += m; p.radar += dr; p.learn += lr; p.pick += pk; p.rank += r; p.noise += nz; p.of += kk;
+    p.dayHits.push({ d: pool[0].d, k: kk, rank: r, pick: pk, noise: nz, lps: ps, learn: lr, radar: dr });
   }
-  return Object.fromEntries(Object.entries(per).map(([h, p]) => [h, { days: p.days, model: p.of ? r1((p.model / p.of) * 100) : null, radar: p.of ? r1((p.radar / p.of) * 100) : null, learn: p.of ? r1((p.learn / p.of) * 100) : null, pick: p.of ? r1((p.pick / p.of) * 100) : null, rank: p.of ? r1((p.rank / p.of) * 100) : null }]));
+  // The radar's pick, recomputed the same way: day by day, the leader over the days already graded.
+  const leaderRate = (h, p) => {
+    const sorted = [...p.dayHits].sort((a, b) => (a.d < b.d ? -1 : 1));
+    let hits = 0, of = 0;
+    sorted.forEach((x, i) => { const lead = leaderOf(sorted.slice(0, i), x.d, Number(h)); hits += Number.isFinite(x[lead]) ? x[lead] : x.rank; of += x.k; });
+    return of ? r1((hits / of) * 100) : null;
+  };
+  return Object.fromEntries(Object.entries(per).map(([h, p]) => [h, { days: p.days, model: p.of ? r1((p.model / p.of) * 100) : null, radar: p.of ? r1((p.radar / p.of) * 100) : null, learn: p.of ? r1((p.learn / p.of) * 100) : null, pick: p.of ? r1((p.pick / p.of) * 100) : null, rank: p.of ? r1((p.rank / p.of) * 100) : null, noise: p.of ? r1((p.noise / p.of) * 100) : null, leader: leaderRate(h, p) }]));
 }
 
 /** The browser's copy. */
@@ -246,14 +306,21 @@ export function cleanBacktest(b) {
       rank: { hits: n(x.rank?.hits) ?? 0, of: n(x.rank?.of) ?? 0, rate: n(x.rank?.rate, 100) },
       learn: { hits: n(x.learn?.hits) ?? 0, of: n(x.learn?.of) ?? 0, rate: n(x.learn?.rate, 100) },
       pick: { hits: n(x.pick?.hits) ?? 0, of: n(x.pick?.of) ?? 0, rate: n(x.pick?.rate, 100) },
+      noise: { hits: n(x.noise?.hits) ?? 0, of: n(x.noise?.of) ?? 0, rate: n(x.noise?.rate, 100) },
+      lps: { hits: n(x.lps?.hits) ?? 0, of: n(x.lps?.of) ?? 0, rate: n(x.lps?.rate, 100) },
+      leader: { hits: n(x.leader?.hits) ?? 0, of: n(x.leader?.of) ?? 0, rate: n(x.leader?.rate, 100), now: LEADER_POOL.includes(x.leader?.now) ? x.leader.now : null, days: (Array.isArray(x.leader?.days) ? x.leader.days : []).filter((v) => /^\d{4}-\d{2}-\d{2}:(rank|pick|noise|lps|learn|radar)$/.test(String(v))).slice(-30) },
       random: { rate: n(x.random?.rate, 100) },
       brier: { model: n(x.brier?.model, 1), rank: n(x.brier?.rank, 1), base: n(x.brier?.base, 1), learn: n(x.brier?.learn, 1) },
       skill: { vsRank: n(x.skill?.vsRank, 100), vsBase: n(x.skill?.vsBase, 100), learnVsRank: n(x.skill?.learnVsRank, 100), learnVsBase: n(x.skill?.learnVsBase, 100) },
-      auc: { model: n(x.auc?.model, 1), radar: n(x.auc?.radar, 1), learn: n(x.auc?.learn, 1), pick: n(x.auc?.pick, 1), rank: n(x.auc?.rank, 1) },
+      auc: { model: n(x.auc?.model, 1), radar: n(x.auc?.radar, 1), learn: n(x.auc?.learn, 1), pick: n(x.auc?.pick, 1), rank: n(x.auc?.rank, 1), noise: n(x.auc?.noise, 1), lps: n(x.auc?.lps, 1) },
       dayDuel: { wins: n(x.dayDuel?.wins) ?? 0, losses: n(x.dayDuel?.losses) ?? 0, ties: n(x.dayDuel?.ties) ?? 0, p: n(x.dayDuel?.p, 1) },
       radarDuel: { wins: n(x.radarDuel?.wins) ?? 0, losses: n(x.radarDuel?.losses) ?? 0, ties: n(x.radarDuel?.ties) ?? 0, p: n(x.radarDuel?.p, 1) },
       learnDuel: { wins: n(x.learnDuel?.wins) ?? 0, losses: n(x.learnDuel?.losses) ?? 0, ties: n(x.learnDuel?.ties) ?? 0, p: n(x.learnDuel?.p, 1) },
       pickDuel: { wins: n(x.pickDuel?.wins) ?? 0, losses: n(x.pickDuel?.losses) ?? 0, ties: n(x.pickDuel?.ties) ?? 0, p: n(x.pickDuel?.p, 1) },
+      noiseDuel: { wins: n(x.noiseDuel?.wins) ?? 0, losses: n(x.noiseDuel?.losses) ?? 0, ties: n(x.noiseDuel?.ties) ?? 0, p: n(x.noiseDuel?.p, 1) },
+      lpsDuel: { wins: n(x.lpsDuel?.wins) ?? 0, losses: n(x.lpsDuel?.losses) ?? 0, ties: n(x.lpsDuel?.ties) ?? 0, p: n(x.lpsDuel?.p, 1) },
+      leaderDuel: { wins: n(x.leaderDuel?.wins) ?? 0, losses: n(x.leaderDuel?.losses) ?? 0, ties: n(x.leaderDuel?.ties) ?? 0, p: n(x.leaderDuel?.p, 1) },
     })),
+    labels: b.labels && typeof b.labels === "object" ? Object.fromEntries(Object.keys(CONTENDER_LABELS).map((k) => [k, CONTENDER_LABELS[k]])) : null,
   };
 }

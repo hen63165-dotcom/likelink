@@ -117,3 +117,12 @@ export const predictLogistic = (m, x) => sig(m.w[0] + x.reduce((s, v, j) => s + 
 export function learnOn(items, h, d, line, { rules = MODELS, promise = PROMISE } = {}) {
   return fitLogistic(richExamples(items, h, d, line, { rules, promise }), { rules });
 }
+
+// 🧪 The lab's best learner on the real history (28.11, run 46191680947: from 21.11 it led the
+// walk-forward at 3 days, later half 33.3% against the simple ranking's 30.8%): the logistic model on
+// the week's pace, the three days' pace, their difference and the size only (xRich columns 0–3).
+export const LPS_COLS = Object.freeze([0, 1, 2, 3]);
+export function learnOnCols(items, h, d, line, cols = LPS_COLS, { rules = MODELS, promise = PROMISE } = {}) {
+  return fitLogistic(richExamples(items, h, d, line, { rules, promise }).map((e) => ({ x: cols.map((c) => e.x[c]), y: e.y })), { rules });
+}
+export const predictCols = (m, f, h, cols = LPS_COLS) => (m && f ? predictLogistic(m, cols.map((c) => xRich(f, h)[c])) : 0);
