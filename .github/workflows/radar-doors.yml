@@ -20,3 +20,5 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/ops/radar-doors.mjs
+        env:
+          CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
