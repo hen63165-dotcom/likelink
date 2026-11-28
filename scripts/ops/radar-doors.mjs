@@ -4,15 +4,13 @@
 //   node scripts/ops/radar-doors.mjs
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
 const month = (back) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7); };
+// The Census key (a GitHub secret) is added to the request only; it is never printed (GitHub masks it too).
+const CENSUS = String(process.env.CENSUS_API_KEY || "").trim();
+console.log(`census key: ${CENSUS ? "present" : "absent"}`);
+const withKey = (u) => (CENSUS ? `${u}&key=${encodeURIComponent(CENSUS)}` : u);
 const DOORS = [
-  ...[1, 2, 3, 4].map((b) => ({ id: `census-probe-${month(b)}`, url: `https://api.census.gov/data/timeseries/intltrade/imports/hs?get=GEN_VAL_MO&COMM_LVL=HS2&I_COMMODITY=95&CTY_CODE=5700&time=${month(b)}` })),
-  ...[1, 2, 3, 4].map((b) => ({ id: `census-chapters-${month(b)}`, url: `https://api.census.gov/data/timeseries/intltrade/imports/hs?get=I_COMMODITY,GEN_VAL_MO&COMM_LVL=HS2&CTY_CODE=5700&time=${month(b)}` })),
-  { id: "abs-robots", url: "https://data.api.abs.gov.au/robots.txt", max: 300 },
-  { id: "abs-dataflows", url: "https://data.api.abs.gov.au/rest/dataflow/ABS?detail=allstubs", headers: { "user-agent": UA, accept: "application/vnd.sdmx.structure+json" }, max: 0, grep: /MERCH|TRADE|IMP/i },
-  { id: "statcan-robots", url: "https://www150.statcan.gc.ca/robots.txt", max: 500 },
-  { id: "gnews-robots", url: "https://news.google.com/robots.txt", max: 700 },
-  { id: "gdelt-robots", url: "https://api.gdeltproject.org/robots.txt", max: 200 },
-  { id: "gdelt", url: "https://api.gdeltproject.org/api/v2/doc/doc?query=%22butter%20squishy%22&mode=timelinevolraw&format=json&timespan=1m" },
+  { id: "census-robots (radar UA)", url: "https://api.census.gov/robots.txt", headers: { "user-agent": UA, accept: "*/*" }, max: 300 },
+  ...[1, 2, 3, 4].map((b) => ({ id: `census-probe-${month(b)}`, url: withKey(`https://api.census.gov/data/timeseries/intltrade/imports/hs?get=GEN_VAL_MO&COMM_LVL=HS2&I_COMMODITY=95&CTY_CODE=5700&time=${month(b)}`) })),
 ];
 for (const d of DOORS) {
   const t0 = Date.now();
