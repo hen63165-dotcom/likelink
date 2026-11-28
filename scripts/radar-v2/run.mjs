@@ -35,6 +35,7 @@ const UA = "LikeLink2-radar-v2/1.0 (+https://likelink2.vercel.app/radar)";
 const sha256 = (t) => createHash("sha256").update(t).digest("hex");
 const readJson = (p, d) => { try { return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : d; } catch { return d; } };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const r3 = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 
 export const WORLD_READ = Object.freeze({ maxPhrases: 20, concurrency: 4, politeMs: 150, budgetMs: 360_000, maxFailures: 25, keepDays: 60 });
 
@@ -280,7 +281,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
       backtest[h] = summary;
       if (!bt.days) { log.push(`backtest ${h}d: ${bt.why || "no tested day"} (history ${bt.historyDays ?? bt.history?.days ?? 0} days)`); continue; }
       const f = (x) => `${x.rate ?? "–"}% (${x.hits}/${x.of})`;
-      log.push(`backtest ${h}d, growth ≥ ${bt.line}% · ${bt.days} days ${bt.from}→${bt.to}: V2 prior ${f(bt.prior)} auc ${bt.prior.auc} · V2 walk-forward ${f(bt.walk)} auc ${bt.walk.auc} · simple ranking ${f(bt.rank)} auc ${bt.rank.auc} · chance ${f(bt.random)} · base rate ${f(bt.base)} · V1's calls under V2's rule ${f(bt.v1)} · days vs the ranking: prior ${bt.prior.duel.wins}-${bt.prior.duel.losses}-${bt.prior.duel.ties} (p ${bt.prior.duel.p}), walk ${bt.walk.duel.wins}-${bt.walk.duel.losses}-${bt.walk.duel.ties} (p ${bt.walk.duel.p})`);
+      log.push(`backtest ${h}d, growth ≥ ${bt.line}% · ${bt.days} days ${bt.from}→${bt.to}: V2 prior ${f(bt.prior)} auc ${r3(bt.prior.auc)} · V2 walk-forward ${f(bt.walk)} auc ${r3(bt.walk.auc)} · simple ranking ${f(bt.rank)} auc ${r3(bt.rank.auc)} · chance ${f(bt.random)} · base rate ${f(bt.base)} · V1's calls under V2's rule ${f(bt.v1)} · days vs the ranking: prior ${bt.prior.duel.wins}-${bt.prior.duel.losses}-${bt.prior.duel.ties} (p ${bt.prior.duel.p}), walk ${bt.walk.duel.wins}-${bt.walk.duel.losses}-${bt.walk.duel.ties} (p ${bt.walk.duel.p})`);
     }
   }
 
@@ -317,7 +318,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   return { today, log, sealed: (ledger.days || []).some((e) => e.d === today), picks: picks.length, entities: st.entities };
 }
 
-const pick = (x) => (x ? { hits: x.hits, of: x.of, rate: x.rate, ...(x.auc !== undefined ? { auc: x.auc } : {}), ...(x.duel ? { duel: x.duel } : {}) } : null);
+const pick = (x) => (x ? { hits: x.hits, of: x.of, rate: x.rate, ...(x.auc !== undefined ? { auc: r3(x.auc) } : {}), ...(x.duel ? { duel: x.duel } : {}) } : null);
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [v1Dir = "v1-state", v2Dir = "v2-state"] = process.argv.slice(2);
