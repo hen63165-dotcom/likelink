@@ -78,6 +78,18 @@ export function topKShare(weights, byDay = [], k = CALIBRATE.k) {
   return of ? Math.round((hits / of) * 1000) / 10 : null;
 }
 
+/** The simple ranking's top-k hit share over the same days (its order is the weekly pace, feature `pace`). */
+export function topKRank(byDay = [], k = CALIBRATE.k) {
+  const i = FEATURES.indexOf("pace");
+  let hits = 0; let of = 0;
+  for (const day of byDay) {
+    const top = day.ex.map((e) => [e.x[i], e.y, e.id]).sort((a, b) => b[0] - a[0] || (a[2] < b[2] ? -1 : 1)).slice(0, k);
+    hits += top.reduce((s, t) => s + t[1], 0);
+    of += top.length;
+  }
+  return of ? Math.round((hits / of) * 1000) / 10 : null;
+}
+
 export const weightsId = (h, d, weights) => `fit-${h}-${d}-${fnv32(JSON.stringify(weights)).toString(16).padStart(8, "0")}`;
 
 /**
@@ -96,10 +108,13 @@ export function calibrateHorizon(byDay = [], h, d, current = PRIOR, { rules = CA
   const trial = fitLogistic(e.X, e.y, rules);
   const check = {
     days: byDay.length, examples: all.length, positives: pos,
-    later: { from: late[0].d, to: late.at(-1).d, lossNow: logLoss(current, l.X, l.y), lossFit: logLoss(trial, l.X, l.y), topNow: topKShare(current, late, rules.k), topFit: topKShare(trial, late, rules.k) },
+    later: { from: late[0].d, to: late.at(-1).d, lossNow: logLoss(current, l.X, l.y), lossFit: logLoss(trial, l.X, l.y), topNow: topKShare(current, late, rules.k), topFit: topKShare(trial, late, rules.k), topRank: topKRank(late, rules.k) },
   };
+  // Forecast value added, out of sample: on days the fit never saw, better than the weights in use
+  // on both measures AND at least as good as the simple ranking. Anything less stays as it is.
   const better = check.later.lossFit < check.later.lossNow && (check.later.topFit ?? -1) >= (check.later.topNow ?? 0);
   if (!better) return { adopt: false, weights: current, why: "not_better_on_later_days", check };
+  if ((check.later.topFit ?? -1) < (check.later.topRank ?? 0)) return { adopt: false, weights: current, why: "not_better_than_the_simple_ranking", check };
   const a = ex(byDay);
   const fitted = fitLogistic(a.X, a.y, rules);
   return { adopt: true, weights: { version: weightsId(h, d, fitted), ...fitted }, why: "better_on_later_days", check };
@@ -112,6 +127,34 @@ export function weightsLines(byH = {}) {
     lines.push(`w|${h}|version|${w.version}`);
     lines.push(`w|${h}|bias|${w.bias}`);
     for (const k of FEATURES) lines.push(`w|${h}|${k}|${w.w?.[k] ?? 0}`);
+  }
+  return lines;
+}
+
+// 🐤 The canary (the owner, 28.11: "a new version is tested in a shadow sandbox; only one that proves
+// a significant improvement is rolled out, with an automatic rollback"). A candidate that passed the
+// out-of-sample check above does NOT replace the weights in use: it becomes the canary, sealed every
+// morning beside V2 as its own contender, and graded by the same rule. It replaces them only when the
+// sealed record proves it; else it is rolled back.
+export const CANARY = Object.freeze({ minDays: 10, p: 0.1, maxDays: 45 });
+
+/** promote / rollback / keep, from the canary's sealed record at one horizon (recordOf's row). */
+export function canaryDecision(row, since, today, { rules = CANARY, daysBetween } = {}) {
+  const duel = row?.canaryDuel;
+  const age = since && daysBetween ? daysBetween(since, today) : 0;
+  if (!duel || duel.days < rules.minDays) return age > rules.maxDays ? "rollback" : "keep";
+  const beatsRank = (row.canary?.rate ?? -1) >= (row.rank?.rate ?? 0);
+  if (duel.wins > duel.losses && duel.p !== null && duel.p <= rules.p && beatsRank) return "promote";
+  if (duel.losses > duel.wins && duel.p !== null && duel.p <= rules.p) return "rollback";
+  return age > rules.maxDays ? "rollback" : "keep";
+}
+
+/** The weights book's lines: a commitment only — each set's version and the SHA-256 of its numbers.
+ *  The numbers stay in V2's encrypted state (the black box); the hash proves they were fixed in advance. */
+export function weightsCommitLines(byH = {}, sha256) {
+  const lines = [];
+  for (const [h, sets] of Object.entries(byH).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+    for (const [role, w] of Object.entries(sets)) if (w) lines.push(`w|${h}|${role}|${w.version}|${sha256(JSON.stringify({ bias: w.bias, w: w.w }))}`);
   }
   return lines;
 }

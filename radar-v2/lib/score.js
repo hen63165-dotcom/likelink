@@ -183,6 +183,7 @@ export function scoreEntities(registry = {}, d, ctx = {}) {
     const founderTitle = ctx.pool?.[ent.founder]?.title || "";
     const f = {
       id: ent.id,
+      category: ent.category || "",
       vel,
       sellers: shops.size,
       age: vel.first ? daysBetween(vel.first, d) : null,

@@ -25,9 +25,11 @@ export const V2 = Object.freeze({
   keepDays: 60, // graded predictions kept in the state this long after their due day
 });
 
-// The contenders of every sealed sheet: V2's early score, the simple ranking (the fastest weekly
-// pace, none of V2's checks) and chance (the day's hash order, chosen by nobody).
-export const CONTENDERS = Object.freeze(["v2", "rank", "random"]);
+// The contenders of every sealed sheet: V2's early score after its audit, the simple ranking (the
+// fastest weekly pace, none of V2's checks), chance (the day's hash order, chosen by nobody), each V2
+// pick's twin (the closest product V2 did not pick: the synthetic control) and, when calibration has
+// a candidate, the canary (that candidate tested forward beside V2 before it may replace it).
+export const CONTENDERS = Object.freeze(["v2", "rank", "random", "twin", "canary"]);
 
 export const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const isDay = (d) => DAY.test(String(d || ""));

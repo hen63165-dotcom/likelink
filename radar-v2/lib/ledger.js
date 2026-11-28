@@ -14,11 +14,24 @@
 // Pure: the SHA-256 function is passed in (node's crypto in the runner and the tests).
 import { V2, addDays, isDay } from "./config.js";
 
-export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1"]);
+export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k"]);
 export const GENESIS = "0".repeat(64);
 const HEX = /^[0-9a-f]{64}$/;
 
-/** The horizon a book's claims are due at (null for the weights and V1's root, published at once). */
+/** The key book: V2's public signing key, sealed into the chain on the first day (the genesis) and
+ *  again only if the key ever changes, so every later signature can be checked against a key the
+ *  chain itself fixed in advance. */
+export const keyLine = (k) => `k|${k.alg}|${k.kid}|${k.pub}|since=${k.since}`;
+export function keyOfLedger(pub = {}) {
+  for (const e of Array.isArray(pub.days) ? pub.days : []) {
+    const t = e.revealed?.k;
+    const m = typeof t === "string" ? /\nk\|(Ed25519)\|([0-9a-f]{16})\|([A-Za-z0-9+/=]{44})\|since=(\d{4}-\d{2}-\d{2})/.exec(t) : null;
+    if (m) return { d: e.d, alg: m[1], kid: m[2], pub: m[3], since: m[4] };
+  }
+  return null;
+}
+
+/** The horizon a book's claims are due at (null for the weights, V1's root and the key, published at once). */
 export function bookHorizon(book) {
   const m = /^[ga](\d+)$/.exec(String(book || ""));
   return m ? Number(m[1]) : null;

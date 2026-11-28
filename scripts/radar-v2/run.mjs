@@ -18,11 +18,12 @@ import { createHash, createPrivateKey, createPublicKey, randomBytes, sign } from
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { V2, addDays, daysBetween, fnv32, isDay } from "../../radar-v2/lib/config.js";
-import { BOOKS, appendDay, bookText, publicLedger, sealDay, signMessage, verifyLedger } from "../../radar-v2/lib/ledger.js";
+import { BOOKS, appendDay, bookText, keyLine, publicLedger, sealDay, signMessage, verifyLedger } from "../../radar-v2/lib/ledger.js";
 import { entityPhrases, registryStats, resolveEntities, vectorsOf } from "../../radar-v2/lib/entities.js";
 import { PRIOR, marketGap, scoreEntities } from "../../radar-v2/lib/score.js";
 import { gradeAll, pickDay, recordOf, sheetLines, worldQueue } from "../../radar-v2/lib/predict.js";
-import { weightsLines } from "../../radar-v2/lib/calibrate.js";
+import { canaryDecision, weightsCommitLines } from "../../radar-v2/lib/calibrate.js";
+import { addLags, lagMatrix } from "../../radar-v2/lib/leadlag.js";
 import { liveCalibration, walkForward } from "../../radar-v2/lib/backtest.js";
 import { phraseCounts } from "../../src/lib/growth/freshRisers.js";
 import { GAP_COUNTRIES, suggestFacts, worldGapOf } from "../../src/lib/growth/worldGap.js";
@@ -133,6 +134,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   const windowHist = v1("window.json", {})?.hist || {};
   const saturation = v1("saturation.json", {});
   const v1FreshCalls = v1("fresh-calls.json", []);
+  const prices = v1("prices.json", {}); // V1's daily store prices (the audit's promo check)
   log.push(`v1 (read only): board ${today} · ${Object.keys(items).length} measured items · ${Object.keys(pool).length} new listings · v1 root ${board.ledger?.sha256 ? board.ledger.sha256.slice(0, 12) : "none"}`);
 
   // 1. Entities.
@@ -169,6 +171,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   const phrasesOf = (ent) => { if (!phraseMemo.has(ent.id)) phraseMemo.set(ent.id, entityPhrases(ent, pool, df)); return phraseMemo.get(ent.id); };
   const weightsDoc = v2("v2-weights.json", { current: {}, history: [] });
   const wFor = (h) => weightsDoc.current?.[h] || PRIOR;
+  const canaryFor = (h) => weightsDoc.canary?.[h]?.weights || null;
   const ctxOf = (h) => ({ items, pool, phrasesOf, windowHist, saturation, v1Gap, v2World: world, weights: wFor(h) });
   const preds = v2("v2-predictions.json", { open: [], graded: [], totals: {} });
   const firstScore = scoreEntities(registry, today, ctxOf(V2.horizons[0]));
@@ -193,8 +196,11 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   const counts = {};
   for (const h of V2.horizons) {
     const scored = h === V2.horizons[0] && !Object.keys(worldRun.out || {}).length ? firstScore : scoreEntities(registry, today, ctxOf(h));
-    const day = pickDay(scored, today, { rules: { ...V2, horizons: [h] }, weights: wFor(h).version, items });
+    const cw = canaryFor(h);
+    const canaryScored = cw ? scoreEntities(registry, today, { ...ctxOf(h), weights: cw }) : null;
+    const day = pickDay(scored, today, { rules: { ...V2, horizons: [h] }, weights: wFor(h).version, items, ctx: { pool, prices }, canaryScored });
     picks.push(...day.picks);
+    if (h === V2.horizons[0]) log.push(`audit (the case against): ${day.passed} of ${day.early} early passed · ${["regulated", "spike", "promo", "one_listing", "one_seller"].map((k) => `${k} ${day.audit[k] || 0}`).join(", ")}${cw ? " · a canary is tested beside V2" : ""}`);
     counts[h] = { pool: day.pool, early: day.early, arrivable: day.arrivable };
     if (h === V2.horizons[0]) {
       const why = {};
@@ -218,7 +224,13 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   if (sealing && !already) {
     const texts = {};
     for (const b of BOOKS) {
-      if (b === "w") texts.w = bookText(today, "w", weightsLines(Object.fromEntries(V2.horizons.map((h) => [h, wFor(h)]))));
+      if (b === "w") texts.w = bookText(today, "w", weightsCommitLines(Object.fromEntries(V2.horizons.map((h) => [h, { current: wFor(h), canary: canaryFor(h) }])), sha256));
+      else if (b === "k") {
+        // The genesis of V2's key: its public half sealed into the chain the first time it signs (and
+        // again only if it ever changes), so every signature is checked against a key the chain fixed.
+        const sealedKey = Object.values(ledger.texts || {}).some((t) => typeof t?.k === "string" && signer && t.k.includes(`|${signer.kid}|`));
+        if (signer && !sealedKey) texts.k = bookText(today, "k", [keyLine({ alg: "Ed25519", kid: signer.kid, pub: signer.pub, since: signer.doc.since })]);
+      }
       else if (b === "v1") texts.v1 = bookText(today, "v1", [`v1|${board.ledger?.d || today}|${board.ledger?.sha256 || "none"}`]);
       else texts[b] = bookText(today, b, sheetLines(picks, b));
     }
@@ -236,14 +248,26 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   const check = verifyLedger(publicLedger(ledger, today), sha256);
   log.push(`ledger: ${check.checked} days · chain ${check.ok ? "intact" : `BROKEN ${JSON.stringify(check.broken)}`}`);
 
-  // 6. Calibration (Mondays, or when no weights were ever chosen) and the backtest.
+  // 6. The canary's sealed record decides it (daily): promoted only when it beat V2 and the ranking.
+  const recNow = recordOf({ graded: graded.graded, totals: graded.totals }, { signTest });
+  for (const h of V2.horizons) {
+    const c = weightsDoc.canary?.[h];
+    if (!c) continue;
+    const row = recNow.find((r) => r.kind === "g" && r.h === h);
+    const verdict = canaryDecision(row, c.since, today, { daysBetween });
+    if (verdict === "promote") { weightsDoc.current = { ...(weightsDoc.current || {}), [h]: c.weights }; weightsDoc.history = [...(weightsDoc.history || []), { d: today, h, version: c.weights.version, event: "promoted", duel: row?.canaryDuel }].slice(-60); delete weightsDoc.canary[h]; }
+    if (verdict === "rollback") { weightsDoc.history = [...(weightsDoc.history || []), { d: today, h, version: c.weights.version, event: "rolled_back", duel: row?.canaryDuel }].slice(-60); delete weightsDoc.canary[h]; }
+    log.push(`canary ${h}d: ${verdict}${row?.canaryDuel?.days ? ` · ${row.canaryDuel.wins}-${row.canaryDuel.losses}-${row.canaryDuel.ties} over ${row.canaryDuel.days} graded days (p ${row.canaryDuel.p})` : " · no graded day yet"}`);
+  }
+  // 7. Calibration (Mondays, or when no weights were ever chosen) and the backtest.
   const monday = new Date(`${today}T00:00:00Z`).getUTCDay() === 1;
   const ctx0 = ctxOf(V2.horizons[0]);
   if (env.V2_CALIBRATE !== "0" && (monday || !weightsDoc.checked)) {
     const cal = liveCalibration(registry, { ...ctx0, weights: undefined }, today, weightsDoc.current || {});
     for (const [h, c] of Object.entries(cal)) {
-      log.push(`calibration ${h}d: ${c.why}${c.check?.later ? ` · later days ${c.check.later.from}→${c.check.later.to}: loss ${c.check.later.lossNow} → ${c.check.later.lossFit}, top-${V2.k} ${c.check.later.topNow}% → ${c.check.later.topFit}%` : ` · ${JSON.stringify(c.check)}`}`);
-      if (c.adopt) { weightsDoc.current = { ...(weightsDoc.current || {}), [h]: c.weights }; weightsDoc.history = [...(weightsDoc.history || []), { d: today, h: Number(h), version: c.weights.version, check: c.check }].slice(-60); }
+      log.push(`calibration ${h}d: ${c.why}${c.check?.later ? ` · later days ${c.check.later.from}→${c.check.later.to}: loss ${c.check.later.lossNow} → ${c.check.later.lossFit}, top-${V2.k} ${c.check.later.topNow}% → ${c.check.later.topFit}% (the simple ranking ${c.check.later.topRank}%)` : ` · ${JSON.stringify(c.check)}`}`);
+      // A candidate that passed the out-of-sample check becomes the canary, never the weights in use.
+      if (c.adopt && !weightsDoc.canary?.[h]) { weightsDoc.canary = { ...(weightsDoc.canary || {}), [h]: { weights: c.weights, since: today } }; weightsDoc.history = [...(weightsDoc.history || []), { d: today, h: Number(h), version: c.weights.version, event: "canary", check: c.check }].slice(-60); }
     }
     weightsDoc.checked = today;
   }
@@ -262,7 +286,13 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
 
   lap("backtest");
   log.push(`timing: ${timing.join(" · ")}`);
-  // 7. Write V2's state and its public files (hashes, proofs and totals only; texts after their reveal day).
+  // The lead–lag matrix: learned from the arrivals V2 observed (empty until there are some).
+  const lagsDoc = v2("v2-leadlag.json", { lags: {} });
+  const lags = addLags(lagsDoc.lags, newly, (e) => registry.entities?.[e]?.category || "");
+  const matrix = lagMatrix(lags);
+  log.push(`lead–lag: ${Object.values(matrix).reduce((s, m) => s + Object.keys(m).length, 0)} area×country cells with ≥ 3 observed arrivals`);
+  writeFileSync(join(v2Dir, "v2-leadlag.json"), JSON.stringify({ lags, matrix }));
+  // 8. Write V2's state and its public files (hashes, proofs and totals only; texts after their reveal day).
   const nextPreds = { open, graded: graded.graded, totals: graded.totals };
   writeFileSync(join(v2Dir, "v2-entities.json"), JSON.stringify(registry));
   writeFileSync(join(v2Dir, "v2-world.json"), JSON.stringify({ phrases: world }));

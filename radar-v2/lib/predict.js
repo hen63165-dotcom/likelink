@@ -11,45 +11,93 @@
 // its due day is UNREAD: never a hit, never a miss, never counted.
 import { CONTENDERS, V2, addDays, daysBetween, fnv32, isDay } from "./config.js";
 import { basketOrders, readingAt } from "./score.js";
+import { auditOf } from "./audit.js";
 
-/** The day's picks: growth per horizon and contender, arrival per horizon. Pure. */
-export function pickDay(scored = [], d, { rules = V2, weights = null, items = {} } = {}) {
+/**
+ * The day's picks for every horizon in `rules.horizons`. Growth, per contender:
+ *   v2      the early score (the case for) times the audit's discount, among entities that passed
+ *           the hard filters and the audit (audit.js, the case against);
+ *   rank    the simple ranking: the fastest weekly pace, none of V2's checks;
+ *   random  chance: the day's hash order;
+ *   twin    for every V2 pick, the closest product V2 did not pick — same shop area, nearest size and
+ *           weekly pace (the synthetic control): what V2 adds beyond a product that looked the same;
+ *   canary  a candidate set of weights (calibrate.js) tested forward beside V2, when one exists.
+ * Arrival: V2's top kArrive among the audited entities whose world was read quiet or with first signs.
+ * `canaryScored`: the same entities scored with the candidate weights (or null). Pure.
+ */
+export function pickDay(scored = [], d, { rules = V2, weights = null, items = {}, ctx = {}, canaryScored = null } = {}) {
   const pool = scored.filter((f) => f.vel && f.vel.orders >= rules.minOrders && f.vel.orders <= rules.maxOrders && f.vel.pace !== null && f.basket.length);
   const early = pool.filter((f) => !f.why);
-  const byScore = [...early].sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
-  const byPace = [...pool].sort((a, b) => b.vel.pace - a.vel.pace || (a.id < b.id ? -1 : 1));
-  const byHash = [...pool].sort((a, b) => fnv32(`v2|random|${d}|${a.id}`) - fnv32(`v2|random|${d}|${b.id}`) || (a.id < b.id ? -1 : 1));
-  const arrivable = early.filter((f) => (f.window === "EARLY" || f.window === "ARBITRAGE") && f.phrase)
-    .map((f) => ({ f, s: f.score * (f.window === "ARBITRAGE" ? 1 : 0.8) }))
-    .sort((a, b) => b.s - a.s || (a.f.id < b.f.id ? -1 : 1));
+  const audit = new Map(early.map((f) => [f.id, auditOf(f, { items, ...ctx }, d)]));
+  const passed = early.filter((f) => audit.get(f.id).pass);
+  const counts = { early: early.length, passed: passed.length };
+  for (const a of audit.values()) for (const k of [...a.hard, ...a.soft]) counts[k] = (counts[k] || 0) + 1;
+  const tie = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const byScore = passed.map((f) => ({ f, s: f.score * audit.get(f.id).factor })).sort((a, b) => b.s - a.s || tie(a.f, b.f)).map((x) => x.f);
+  const canaryById = canaryScored ? new Map(canaryScored.map((f) => [f.id, f.score])) : null;
+  const byCanary = canaryById ? passed.map((f) => ({ f, s: (canaryById.get(f.id) ?? 0) * audit.get(f.id).factor })).sort((a, b) => b.s - a.s || tie(a.f, b.f)).map((x) => x.f) : null;
+  const byPace = [...pool].sort((a, b) => b.vel.pace - a.vel.pace || tie(a, b));
+  const byHash = [...pool].sort((a, b) => fnv32(`v2|random|${d}|${a.id}`) - fnv32(`v2|random|${d}|${b.id}`) || tie(a, b));
+  const arrivable = passed.filter((f) => (f.window === "EARLY" || f.window === "ARBITRAGE") && f.phrase)
+    .map((f) => ({ f, s: f.score * audit.get(f.id).factor * (f.window === "ARBITRAGE" ? 1 : 0.8) }))
+    .sort((a, b) => b.s - a.s || tie(a.f, b.f));
   const picks = [];
+  const push = (f, h, c, i, extra = {}) => picks.push({
+    id: `${d}|g|${h}|${c}|${i + 1}`, d, kind: "g", h, c, rank: i + 1, e: f.id, basket: f.basket,
+    base: basketOrders(f.basket, items, d), due: addDays(d, h), ...(weights ? { wv: weights } : {}), ...extra,
+  });
   for (const h of rules.horizons) {
-    const lists = { v2: byScore, rank: byPace, random: byHash };
-    for (const c of CONTENDERS) {
-      lists[c].slice(0, rules.k).forEach((f, i) => picks.push({
-        id: `${d}|g|${h}|${c}|${i + 1}`, d, kind: "g", h, c, rank: i + 1, e: f.id, basket: f.basket,
-        base: basketOrders(f.basket, items, d), due: addDays(d, h), s: c === "v2" ? f.score : null,
-        ...(weights ? { wv: weights } : {}),
-      }));
-    }
+    const top = byScore.slice(0, rules.k);
+    top.forEach((f, i) => push(f, h, "v2", i, { s: Math.round(f.score * audit.get(f.id).factor * 1000) / 1000, audit: audit.get(f.id).soft }));
+    byPace.slice(0, rules.k).forEach((f, i) => push(f, h, "rank", i));
+    byHash.slice(0, rules.k).forEach((f, i) => push(f, h, "random", i));
+    if (byCanary) byCanary.slice(0, rules.k).forEach((f, i) => push(f, h, "canary", i));
+    twinsOf(top, pool, d).forEach(([f, of], i) => push(f, h, "twin", i, { of }));
     arrivable.slice(0, rules.kArrive).forEach(({ f, s }, i) => picks.push({
       id: `${d}|a|${h}|v2|${i + 1}`, d, kind: "a", h, c: "v2", rank: i + 1, e: f.id, phrase: f.phrase,
       base: { searched: f.world.searched, measured: f.world.measured, state: f.world.state, where: [...(f.world.where || [])].sort() },
       due: addDays(d, h), s: Math.round(s * 1000) / 1000, ...(weights ? { wv: weights } : {}),
     }));
   }
-  return { picks, pool: pool.length, early: early.length, arrivable: arrivable.length };
+  return { picks, pool: pool.length, early: early.length, passed: passed.length, arrivable: arrivable.length, audit: counts };
 }
 
-/** The sealed lines of one day's book (growth `g<h>` or arrival `a<h>`), fixed format, sorted. */
+/**
+ * The synthetic control: for each pick, the product V2 did not pick that looked most like it on the
+ * day — the same shop area, the nearest size (log of its orders) and weekly pace — each twin used once.
+ * Returns [[twin, pick id], …] in the picks' order (a pick with no candidate in its area has none).
+ */
+export function twinsOf(top = [], pool = [], d) {
+  const picked = new Set(top.map((f) => f.id));
+  const used = new Set();
+  const out = [];
+  for (const f of top) {
+    let best = null;
+    for (const g of pool) {
+      if (picked.has(g.id) || used.has(g.id) || !g.basket.length || g.vel.pace === null) continue;
+      if ((g.category ?? "") !== (f.category ?? "")) continue;
+      const dist = Math.abs(Math.log10(g.vel.orders + 1) - Math.log10(f.vel.orders + 1)) + Math.abs(g.vel.pace - f.vel.pace) / 100;
+      const key = [dist, fnv32(`v2|twin|${d}|${f.id}|${g.id}`)];
+      if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) best = { g, key };
+    }
+    if (best) { used.add(best.g.id); out.push([best.g, f.id]); }
+  }
+  return out;
+}
+
+/**
+ * The sealed lines of one day's book (growth `g<h>` or arrival `a<h>`). The black box: what a sheet
+ * commits to is the set of claims (which product, its basket, its base, its due day) — never a score,
+ * never V2's order (lines sorted by contender, then product id). A twin names the pick it shadows.
+ */
 export function sheetLines(picks = [], book) {
   const kind = book[0];
   const h = Number(book.slice(1));
   return picks.filter((p) => p.kind === kind && p.h === h)
-    .sort((a, b) => (a.c < b.c ? -1 : a.c > b.c ? 1 : a.rank - b.rank))
+    .sort((a, b) => (a.c < b.c ? -1 : a.c > b.c ? 1 : a.e < b.e ? -1 : a.e > b.e ? 1 : 0))
     .map((p) => (kind === "g"
-      ? `g|${h}|${p.c}|${p.rank}|${p.e}|${p.basket.join(",")}|${p.base}|${p.due}${p.s === null ? "" : `|s=${p.s}`}`
-      : `a|${h}|${p.c}|${p.rank}|${p.e}|${String(p.phrase).replace(/[|\n]/g, " ")}|${p.base.searched}/${p.base.measured}|${p.base.state}|${p.due}|s=${p.s}`));
+      ? `g|${h}|${p.c}|${p.e}|${p.basket.join(",")}|${p.base}|${p.due}${p.of ? `|of=${p.of}` : ""}`
+      : `a|${h}|${p.c}|${p.e}|${String(p.phrase).replace(/[|\n]/g, " ")}|${p.base.searched}/${p.base.measured}|${p.base.state}|${p.due}`));
 }
 
 /** A growth pick's grade on `today` (null while it waits). */
@@ -127,24 +175,30 @@ export function recordOf(state = {}, { rules = V2, signTest = null } = {}) {
         const x = t[`${kind}${h}|${c}`] || { graded: 0, hits: 0, unread: 0, lead: [] };
         row[c] = { graded: x.graded, hits: x.hits, unread: x.unread, rate: x.graded ? Math.round((x.hits / x.graded) * 1000) / 10 : null, lead: median(x.lead) };
       }
-      if (kind === "g") row.duel = dayDuel(state.graded || [], h, signTest);
+      if (kind === "g") {
+        row.duel = dayDuel(state.graded || [], h, signTest, "v2", "rank");
+        row.alpha = dayDuel(state.graded || [], h, signTest, "v2", "twin");
+        row.canaryDuel = dayDuel(state.graded || [], h, signTest, "canary", "v2");
+      }
       rows.push(row);
     }
   }
   return rows;
 }
 
-function dayDuel(graded, h, signTest) {
+/** Days `a` beat `b` on hits among the same day's graded picks (only days both sides have). */
+export function dayDuel(graded, h, signTest, a = "v2", b = "rank") {
   const by = new Map();
   for (const p of graded) {
-    if (p.kind !== "g" || p.h !== h || p.g.r === "UNREAD") continue;
-    const x = by.get(p.d) || { v2: 0, rank: 0 };
-    if (p.g.r === "HIT" && (p.c === "v2" || p.c === "rank")) x[p.c]++;
+    if (p.kind !== "g" || p.h !== h || p.g.r === "UNREAD" || (p.c !== a && p.c !== b)) continue;
+    const x = by.get(p.d) || { [a]: 0, [b]: 0, has: new Set() };
+    x.has.add(p.c);
+    if (p.g.r === "HIT") x[p.c]++;
     by.set(p.d, x);
   }
-  let wins = 0; let losses = 0; let ties = 0;
-  for (const x of by.values()) { if (x.v2 > x.rank) wins++; else if (x.v2 < x.rank) losses++; else ties++; }
-  return { days: by.size, wins, losses, ties, p: signTest ? signTest(wins, losses) : null };
+  let wins = 0; let losses = 0; let ties = 0; let days = 0;
+  for (const x of by.values()) { if (!x.has.has(a) || !x.has.has(b)) continue; days++; if (x[a] > x[b]) wins++; else if (x[a] < x[b]) losses++; else ties++; }
+  return { days, wins, losses, ties, p: signTest ? signTest(wins, losses) : null };
 }
 
 function median(xs = []) {

@@ -58,9 +58,17 @@ test("the day's sheet: V2, the simple ranking and chance, k each per horizon, fr
   assert.deepEqual(paces, [...paces].sort((a, b) => b - a), "the ranking is the fastest pace first");
   assert.deepEqual(pickDay(scored, day(14), { items }).picks, picks, "deterministic (chance is the day's hash order)");
   assert.ok(picks.every((p) => p.kind !== "g" || p.base > 0), "every growth claim carries its sealed base");
+  const twins = picks.filter((p) => p.kind === "g" && p.h === 7 && p.c === "twin");
+  assert.equal(twins.length, V2.k, "every V2 pick has its twin (the synthetic control)");
+  const v2ids = new Set(picks.filter((p) => p.kind === "g" && p.h === 7 && p.c === "v2").map((p) => p.e));
+  assert.ok(twins.every((t) => !v2ids.has(t.e) && v2ids.has(t.of)), "a twin is a product V2 did not pick, paired with one it did");
+  assert.equal(new Set(twins.map((t) => t.e)).size, twins.length, "each twin once");
   const lines = sheetLines(picks, "g7");
-  assert.equal(lines.length, 3 * V2.k);
-  assert.ok(lines.every((l) => /^g\|7\|(v2|rank|random)\|\d+\|lk_[a-z2-9]{10}\|[\d,]+\|\d+\|\d{4}-\d{2}-\d{2}(\|s=[\d.]+)?$/.test(l)), "item numbers and counts only");
+  assert.equal(lines.length, 4 * V2.k);
+  assert.ok(lines.every((l) => /^g\|7\|(v2|rank|random|twin)\|lk_[a-z2-9]{10}\|[\d,]+\|\d+\|\d{4}-\d{2}-\d{2}(\|of=lk_[a-z2-9]{10})?$/.test(l)), "item numbers and counts only");
+  assert.ok(!lines.some((l) => /s=|score/.test(l)), "the black box: no score is sealed in the public text");
+  const v2lines = lines.filter((l) => l.startsWith("g|7|v2|")).map((l) => l.split("|")[3]);
+  assert.deepEqual(v2lines, [...v2lines].sort(), "V2's order is never in the sheet: sorted by product id");
 });
 
 test("growth grades: the store's orders on the due day, the same rule for all; unread waits, then is never counted", () => {

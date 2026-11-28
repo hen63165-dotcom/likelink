@@ -19,7 +19,7 @@ export const RESOLVE = Object.freeze({
   samePhoto: 0.95,
   titlePhoto: 0.86,
   photoTitle: 0.88,
-  sameTitle: 0.92,
+  sameTitle: 0.95, // 28.11, the first real run: joins between 0.92 and 0.95 were mostly two products of one kind (briefcases, rings, ear muffs)
   maxPriceRatio: 3,
   photoVeto: 0.75, // a title-only join is refused when both photos are read and look this different
   maxPerArea: 4000, // entities compared per area (the strongest first)
