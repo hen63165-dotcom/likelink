@@ -136,9 +136,9 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   const resolved = resolveEntities(v2("v2-entities.json", {}), pool, { titleVecs: vectorsOf(v1("embeds.json", {})), photoVecs: vectorsOf(v1("look-embeds.json", {})), today });
   const registry = resolved.registry;
   const st = registryStats(registry);
-  log.push(`entities: ${st.entities} (${st.listings} listings; ${st.multi} gather ${st.inMulti} listings, the biggest ${st.biggest}) · today founded ${resolved.today.founded}, joined ${Object.entries(resolved.today.joined).map(([k, v]) => `${k} ${v}`).join(", ")}, refused by the photos ${resolved.today.vetoed}`);
+  log.push(`entities: ${st.entities} (${st.listings} listings; ${st.multi} gather ${st.inMulti} listings, the biggest ${st.biggest}) · today founded ${resolved.today.founded}, joined ${Object.entries(resolved.today.joined).map(([k, v]) => `${k} ${v}`).join(", ")}, refused by the photos ${resolved.today.vetoed}, split by the photos ${resolved.today.split}`);
   const qc = resolved.today.check;
-  log.push(`entities check (counts only): title joins with both photos read ${qc.titleJoinsPhoto.n}${qc.titleJoinsPhoto.n ? ` · photo likeness median ${qc.titleJoinsPhoto.median}, 10th pct ${qc.titleJoinsPhoto.p10}, under 0.85: ${qc.titleJoinsPhoto.under85}` : ""} · photo joins with both titles read ${qc.photoJoinsTitle.n}${qc.photoJoinsTitle.n ? ` · title likeness median ${qc.photoJoinsTitle.median}` : ""}`);
+  log.push(`entities check (counts only): title joins with both photos read ${qc.titleJoinsPhoto.n}${qc.titleJoinsPhoto.n ? ` · photo likeness median ${qc.titleJoinsPhoto.median}, 10th pct ${qc.titleJoinsPhoto.p10}, under 0.85: ${qc.titleJoinsPhoto.under85}` : ""} · photo joins with both titles read ${qc.photoJoinsTitle.n}${qc.photoJoinsTitle.n ? ` · title likeness median ${qc.photoJoinsTitle.median}` : ""} · the whole registry's title joins against their founder's photo: ${qc.registryTitlePhoto.n}${qc.registryTitlePhoto.n ? ` (median ${qc.registryTitlePhoto.median}, 10th pct ${qc.registryTitlePhoto.p10}, under 0.85: ${qc.registryTitlePhoto.under85})` : ""}`);
 
   // 2. The world: V1's readings of the day copied into V2's history, then V2's own reads.
   const worldDoc = v2("v2-world.json", { phrases: {} });

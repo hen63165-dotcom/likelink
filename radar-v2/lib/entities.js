@@ -89,6 +89,31 @@ export function resolveEntities(registry = {}, pool = {}, { titleVecs = {}, phot
   const df = phraseCounts(items.map((e) => e.title));
   const byId = new Map(items.map((e) => [String(e.id), e]));
 
+  // The correction, never silent: a member that joined by its title alone and whose photo, read
+  // since, looks different from the founder's (cosine under photoVeto) leaves for its own entity.
+  // The move is an event in the append-only log; sealed sheets keep their item numbers, so no grade
+  // changes.
+  const events = [...(Array.isArray(registry.events) ? registry.events : [])];
+  today_.split = 0;
+  for (const [eid, ent] of Object.entries(entities)) {
+    const fp = photoVecs[ent.founder];
+    if (!fp) continue;
+    for (const m of [...(ent.members || [])]) {
+      if (m === ent.founder || of[m]?.how !== "title" || !photoVecs[m]) continue;
+      const pc = cos(fp, photoVecs[m]);
+      if (pc === null || pc >= rules.photoVeto) continue;
+      let salt = 0;
+      let nid = entityId("ae", m);
+      while (entities[nid]) nid = entityId("ae", m, ++salt);
+      entities[eid] = { ...entities[eid], members: entities[eid].members.filter((x) => x !== m) };
+      const it = byId.get(String(m));
+      entities[nid] = { id: nid, category: ent.category, phrase: it ? distinctPhrase(it.title, df) : ent.phrase, first: today, founder: m, members: [m] };
+      of[m] = { e: nid, how: "founder", conf: 1, at: today };
+      events.push({ d: today, kind: "split", from: eid, to: nid, member: m, why: "photo", pc: Math.round(pc * 1000) / 1000 });
+      today_.split++;
+    }
+  }
+
   // The entities of every area, with their centroids from the members still in today's pool.
   const area = new Map();
   const cent = new Map();
@@ -166,7 +191,12 @@ export function resolveEntities(registry = {}, pool = {}, { titleVecs = {}, phot
   }
   const q = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.length ? { n: a.length, p10: r2(a[Math.floor(a.length * 0.1)]), median: r2(a[Math.floor(a.length / 2)]), under85: a.filter((x) => x < 0.85).length } : { n: 0 }; };
   today_.check = { titleJoinsPhoto: q(today_.check.titleJoins), photoJoinsTitle: q(today_.check.photoJoins) };
-  return { registry: { v: 1, entities, of }, today: today_ };
+  // The quality check over the whole registry: every member joined by its title, against its
+  // founder's photo when both were read (counts only).
+  const all = [];
+  for (const ent of Object.values(entities)) { const fp = photoVecs[ent.founder]; if (!fp) continue; for (const m of ent.members || []) if (m !== ent.founder && of[m]?.how === "title" && photoVecs[m]) all.push(cos(fp, photoVecs[m])); }
+  today_.check.registryTitlePhoto = q(all);
+  return { registry: { v: 1, entities, of, events: events.slice(-5000) }, today: today_ };
 }
 const r2 = (x) => Math.round(x * 100) / 100;
 

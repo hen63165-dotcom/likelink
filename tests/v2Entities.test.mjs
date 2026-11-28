@@ -76,3 +76,17 @@ test("titles that read alike but photos that look different are two products (th
   assert.equal(ok.registry.of["3000002"].how, "title");
   assert.equal(ok.today.check.titleJoinsPhoto.n, 1, "the quality check counts it");
 });
+
+test("a title join that the photos read later contradict is split out, as a logged event", () => {
+  const pool = { 4000001: L("4000001", "led strip lights"), 4000002: L("4000002", "led strip lights usb") };
+  const titleVecs = { 4000001: unit([1, 0.01]), 4000002: unit([1, 0.02]) };
+  const day1 = resolveEntities({}, pool, { titleVecs, today: "2026-11-30" }).registry;
+  assert.equal(day1.of["4000002"].e, day1.of["4000001"].e, "joined by the title (no photo read yet)");
+  const photoVecs = { 4000001: unit([1, 0, 0]), 4000002: unit([0, 1, 0]) };
+  const { registry, today } = resolveEntities(day1, pool, { titleVecs, photoVecs, today: "2026-12-01" });
+  assert.equal(today.split, 1);
+  assert.notEqual(registry.of["4000002"].e, registry.of["4000001"].e);
+  assert.deepEqual(registry.entities[registry.of["4000001"].e].members, ["4000001"]);
+  assert.equal(registry.events.at(-1).kind, "split");
+  assert.equal(registry.events.at(-1).member, "4000002");
+});
