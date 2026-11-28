@@ -17,7 +17,7 @@
 import { createHash, createPrivateKey, createPublicKey, randomBytes, sign } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { V2, addDays, daysBetween, isDay } from "../../radar-v2/lib/config.js";
+import { V2, addDays, daysBetween, fnv32, isDay } from "../../radar-v2/lib/config.js";
 import { BOOKS, appendDay, bookText, publicLedger, sealDay, signMessage, verifyLedger } from "../../radar-v2/lib/ledger.js";
 import { entityPhrases, registryStats, resolveEntities, vectorsOf } from "../../radar-v2/lib/entities.js";
 import { PRIOR, marketGap, scoreEntities } from "../../radar-v2/lib/score.js";
@@ -143,6 +143,21 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   log.push(`entities: ${st.entities} (${st.listings} listings; ${st.multi} gather ${st.inMulti} listings, the biggest ${st.biggest}) · today founded ${resolved.today.founded}, joined ${Object.entries(resolved.today.joined).map(([k, v]) => `${k} ${v}`).join(", ")}, refused by the photos ${resolved.today.vetoed}, split by the photos ${resolved.today.split}`);
   const qc = resolved.today.check;
   log.push(`entities check (counts only): title joins with both photos read ${qc.titleJoinsPhoto.n}${qc.titleJoinsPhoto.n ? ` · photo likeness median ${qc.titleJoinsPhoto.median}, 10th pct ${qc.titleJoinsPhoto.p10}, under 0.85: ${qc.titleJoinsPhoto.under85}` : ""} · photo joins with both titles read ${qc.photoJoinsTitle.n}${qc.photoJoinsTitle.n ? ` · title likeness median ${qc.photoJoinsTitle.median}` : ""} · the whole registry's title joins against their founder's photo: ${qc.registryTitlePhoto.n}${qc.registryTitlePhoto.n ? ` (median ${qc.registryTitlePhoto.median}, 10th pct ${qc.registryTitlePhoto.p10}, under 0.85: ${qc.registryTitlePhoto.under85})` : ""}`);
+
+  // QA from a branch only (V2_SAMPLE=1, never main): a few merged entities and the title joins
+  // closest to the line, so a person can check the merge rules by eye. Never a listing any V1 book
+  // ever named (its new-product calls, today's risers), so no call reaches the public log this way.
+  if (env.V2_SAMPLE === "1" && !main) {
+    const named = new Set([...(Array.isArray(v1FreshCalls) ? v1FreshCalls : []).map((c) => String(c.id)), ...((board.fresh?.risers || []).map((r) => String(r.id)))]);
+    const clean = (ent) => (ent.members || []).every((m) => !named.has(String(m)));
+    const t = (m) => String(pool[m]?.title || "").slice(0, 70);
+    const multi = Object.values(registry.entities).filter((e) => (e.members || []).length > 1 && clean(e)).sort((a, b) => fnv32(`qa|${a.id}`) - fnv32(`qa|${b.id}`)).slice(0, 8);
+    for (const e of multi) log.push(`qa entity (${e.members.length}): ${e.members.slice(0, 4).map((m) => `[${registry.of[m]?.how} ${registry.of[m]?.conf}] ${t(m)}`).join(" | ")}`);
+    const near = Object.entries(registry.of).filter(([, o]) => o.how === "title" && o.conf < 0.94).map(([m, o]) => [m, o]).filter(([m, o]) => clean(registry.entities[o.e])).sort((a, b) => a[1].conf - b[1].conf).slice(0, 8);
+    for (const [m, o] of near) log.push(`qa near the line ${o.conf}: ${t(registry.entities[o.e].founder)} | ${t(m)}`);
+    const confs = Object.values(registry.of).filter((o) => o.how === "title").map((o) => o.conf).sort((a, b) => a - b);
+    log.push(`qa title joins by likeness: ${[0.92, 0.93, 0.94, 0.95, 0.96, 0.97].map((x) => `≥${x} ${confs.filter((c) => c >= x).length}`).join(" · ")}`);
+  }
 
   // 2. The world: V1's readings of the day copied into V2's history, then V2's own reads.
   const worldDoc = v2("v2-world.json", { phrases: {} });

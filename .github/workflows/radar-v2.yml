@@ -60,6 +60,9 @@ jobs:
           fi
           node scripts/radar-v2/state.mjs unpack v2-state
       - name: Radar V2
+        env:
+          # A few merged entities printed for a person to check the merge rules, from a branch push only.
+          V2_SAMPLE: ${{ github.event_name == 'push' && '1' || '0' }}
         run: |
           set -o pipefail
           timeout 1500 node scripts/radar-v2/run.mjs v1-state v2-state | tee /tmp/v2.txt
