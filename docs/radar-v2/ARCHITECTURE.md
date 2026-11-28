@@ -48,7 +48,11 @@ Radar V1 runs its 30-morning blind test from 29.11 to 28.12.2026, and its report
    - a near-identical title by meaning: MiniLM ≥ 0.92 from `embeds.json`, with the price within ×3;
    - an identical normalized title, when no vector exists.
 
-   An id is never moved. A listing joins on the day it is first seen, and the method and confidence are kept.
+   An id is never moved silently. A listing joins on the day it is first seen, and the method and confidence are kept.
+
+   The photos are the independent witness. A title-only join is refused when both store photos were read and look different (cosine under 0.75). A title join that a photo read later contradicts is split into its own entity, as a logged `split` event. Sealed sheets keep their item numbers, so no grade changes.
+
+   The run log counts, with no titles, how alike the photos of the title joins are (median, 10th percentile, how many are under 0.85).
 2. **Score** (`score.js`), per entity and per day, using only readings up to that day:
    - **Velocity** of the members read in both readings, with a base 3–14 days older (V1's `itemMomentum` rule): the weekly pace, and the growth at the low end of a one-sided 95% Poisson bound (`growthOverDays`).
    - **Turn:** acceleration in log-weekly units.
