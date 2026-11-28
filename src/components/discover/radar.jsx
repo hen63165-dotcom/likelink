@@ -5,7 +5,7 @@
 // (board.json next to the site) and passes radarBoard.js sanitizeBoard before anything renders.
 // Free during the trial. The store buttons are LikeLink2's tracked links, with the
 // disclosure above them; an exit is one click event (med "radar") in the owner's numbers.
-import { fieldView } from "../../lib/growth/radarField.js";
+import { radarSide } from "../../lib/growth/radarField.js";
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import { PARTNER_NAMES, bothMarkets } from "../../lib/growth/tradeSignal.js";
@@ -1557,31 +1557,37 @@ function RivalRace({ rivals }) {
 }
 
 // 🏟️ One by one (radarField.js): every company in its own words with its source; the radar's side from the board.
-function FieldTable({ board }) {
+// 🏔️ The radar's own standard (the owner, 28.11: "I don't want you to compare it to Exploding Topics or
+// any company; rise above them all"): what the radar proves every morning, each line read live from
+// today's board with the place on this page where anyone checks it. No other company is named here.
+function RadarStandard({ board }) {
   const { L } = useL();
-  const v = fieldView(board);
-  const r = v.radar;
-  const race = (m, kind) => {
-    if (!m) return L("התחזיות שלה סגורות לציבור: ההשוואה הפתוחה היא הרקורד החתום של הרדאר.", "Its forecasts are closed to the public: the open comparison is the radar's sealed record.");
-    if (kind === "google") return L(`מול גוגל עצמו: ${m.read} קביעות נקראו · הרדאר ראשון ${m.ahead} · גוגל ראשון ${m.googleFirst} · עוד שקט בגוגל ${m.quiet}${m.lateRead ? ` · ${m.lateRead} נספרות בנפרד` : ""}`, `Against Google itself: ${m.read} calls read · the radar first ${m.ahead} · Google first ${m.googleFirst} · still quiet at Google ${m.quiet}${m.lateRead ? ` · ${m.lateRead} counted apart` : ""}`);
-    return L(`מול הפיד הפתוח של הבלוג: ${m.compared} קביעות הושוו · הרדאר ראשון ${m.ahead} · הן ראשונות ${m.rivalFirst} · עוד שקט אצלן ${m.quiet}`, `Against its open blog feed: ${m.compared} calls compared · the radar first ${m.ahead} · they first ${m.rivalFirst} · still quiet there ${m.quiet}`);
-  };
+  const r = radarSide(board);
+  const p = board?.versus?.protocol || null;
+  const sig = board?.ledger?.sig || null;
+  const g = r.google;
+  const nf = (x) => Number(x || 0).toLocaleString(L("he-IL", "en-US"));
+  const rows = [
+    { href: "#ledger", he: "🔏 נחתם לפני שקורה משהו", en: "🔏 Sealed before anything happens", fact: L(`${r.books} ספרים חתומים בשורש של ${r.d ? dm(r.d) : "היום"}${r.block ? `, האחרון שנבדק בתוך בלוק ${r.block.toLocaleString("he-IL")} של ביטקוין` : ""}`, `${r.books} sealed books in the root of ${r.d ? dm(r.d) : "today"}${r.block ? `, the latest checked inside Bitcoin block ${r.block.toLocaleString("en-US")}` : ""}`) },
+    { href: "#ledger", he: "✍️ חתום בחתימה של הרדאר", en: "✍️ Signed with the radar's own key", fact: sig ? L(`מפתח ${RADAR_KEY.kid}, מ־${dm(RADAR_KEY.since)}: עותק של הקוד יוצר מפתח אחר`, `Key ${RADAR_KEY.kid}, since ${dm(RADAR_KEY.since)}: a copy of the code makes another key`) : L(`מפתח ${RADAR_KEY.kid}, החתימה הבאה בריצת הבוקר`, `Key ${RADAR_KEY.kid}, the next signature with the morning run`) },
+    { href: "#proof", he: "📖 כל קביעה מקבלת ציון בפומבי, גם הטעויות", en: "📖 Every call graded in public, misses included", fact: L(`${nf(r.given)} קביעות נאמרו מראש · ${nf(r.graded)} כבר קיבלו ציון`, `${nf(r.given)} calls said in advance · ${nf(r.graded)} already graded`) },
+    { href: "#backtest", he: "📜 מבחן עיוור של 60 בקרים, הכללים נחתמו מראש", en: "📜 A 60-morning blind test, its rules sealed in advance", fact: p ? L(`${dm(p.from)}–${dm(p.to)} · הרדאר מוביל רק עם p ≤ 0.05 · כל תוצאה מתפרסמת`, `${dm(p.from)}–${dm(p.to)} · the radar leads only with p ≤ 0.05 · every result published`) : L("מתחיל עם ריצת הבוקר", "Starts with the morning run") },
+    { href: "#verify", he: "🔁 כל ציון מחושב מחדש בדפדפן שלך", en: "🔁 Every grade recomputed in your own browser", fact: L("הראיות פתוחות להורדה, והדף מחשב את החתימות ואת הציונים מחדש אצלך", "The evidence is open to download, and the page recomputes the seals and the grades on your device") },
+    { href: "#sources", he: "🧾 כל מקור נמדד מתשובות אמיתיות בלבד", en: "🧾 Every source counted from real answers only", fact: L("קבלת הריצה מפרידה בין שאלה, תשובה תקינה, נתונים, ומה שעבר את הבדיקות", "The run's receipt keeps asked, valid answer, data and what passed the checks apart") },
+    { href: "#google", he: "🔎 מתוזמן מול החיפוש של גוגל עצמו", en: "🔎 Timed against Google's own search", fact: g ? L(`${g.read} קביעות נקראו · הרדאר ראשון ${g.ahead} · גוגל ראשון ${g.googleFirst} · עוד שקט בגוגל ${g.quiet}`, `${g.read} calls read · the radar first ${g.ahead} · Google first ${g.googleFirst} · still quiet at Google ${g.quiet}`) : L("נקרא בכל ריצה", "Read every run") },
+  ];
   return (
     <section className="lx-card lx-rdr-panel mt-4 p-5" id="field">
-      <h2 className="text-[20px] font-black">{L("🏟️ אחת־אחת: הרדאר מול כל שם בתחום", "🏟️ One by one: the radar against every name in the field")}</h2>
-      <p className="mt-1 text-[14px] leading-6">{L(`כל חברה כאן מוצגת במילים שלה, מהדפים שלה, עם הקישור והיום שנבדק (${dm(v.checked)}). הצד של הרדאר נקרא מהלוח של היום: ${r.books} ספרים חתומים בשורש היומי${r.block ? `, האחרון שנבדק בתוך בלוק ${r.block.toLocaleString("he-IL")} של ביטקוין` : ""}, ${r.given.toLocaleString("he-IL")} קביעות שנאמרו מראש ו־${r.graded.toLocaleString("he-IL")} שכבר נבדקו בפומבי, גם הטעויות. איפה שיש דלת פתוחה, הרדאר מתוזמן מולה.`, `Every company here is shown in its own words, from its own pages, with the link and the day it was read (${dm(v.checked)}). The radar's side is read from today's board: ${r.books} sealed books in the daily root${r.block ? `, the latest checked inside Bitcoin block ${r.block.toLocaleString("en-US")}` : ""}, ${r.given.toLocaleString("en-US")} calls said in advance and ${r.graded.toLocaleString("en-US")} already graded in public, misses included. Where an open door exists, the radar is timed against it.`)}</p>
-      <ul className="mt-3 grid gap-2 md:grid-cols-2">
-        {v.rows.map((c) => (
-          <li key={c.id} className="lx-card lx-rdr-item p-3">
-            <p className="text-[15px] font-black" dir="ltr" style={{ textAlign: "start" }}>{c.name}</p>
-            <p className="mt-1 text-[13px]">{L(c.he, c.en)}</p>
-            {c.claimHe ? <p className="mt-1 text-[13px]">{L(`מה שהיא מפרסמת על עצמה: ${c.claimHe}`, `What it publishes about itself: ${c.claimEn}`)}</p> : null}
-            <p className="mt-1 text-[13px] font-bold" style={{ color: c.measured ? "#067647" : "var(--lx-muted)" }}>{race(c.measured, c.race)}</p>
-            <a className="mt-1 inline-block text-[12px] underline" href={c.src} target="_blank" rel="noopener noreferrer">{L("המקור", "Source")}</a>
-          </li>
+      <h2 className="text-[20px] font-black">{L("🏔️ הסטנדרט של הרדאר", "🏔️ The radar's standard")}</h2>
+      <p className="mt-1 text-[14px] leading-6">{L("מה שהרדאר מוכיח כל בוקר, וכל אחד יכול לבדוק בעצמו. כל שורה נקראת מהלוח של היום.", "What the radar proves every morning, and anyone can check for themselves. Every line is read from today's board.")}</p>
+      <div className="mt-2">
+        {rows.map((x) => (
+          <a key={x.he} href={x.href} className="lx-card lx-rdr-item mt-2 block p-3" style={{ textDecoration: "none", color: "inherit" }}>
+            <p className="text-[15px] font-extrabold">{L(x.he, x.en)}</p>
+            <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{x.fact}</p>
+          </a>
         ))}
-      </ul>
-      <p className="mt-3 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("מה שכל אחד יכול לבדוק: כל קביעה של הרדאר חתומה ביום שלה בביטקוין ומקבלת ציון בפומבי, והקישורים כאן מובילים לדפים של החברות עצמן.", "What anyone can check: every radar call is sealed in Bitcoin on its day and graded in public, and the links here lead to the companies' own pages.")}</p>
+      </div>
     </section>
   );
 }
@@ -2934,7 +2940,7 @@ export function RadarPage() {
         {board ? <RecordTable board={board} /> : null}
         {board?.news?.all?.calls ? <NewsRace news={board.news} /> : null}
         {board?.rivals ? <RivalRace rivals={board.rivals} /> : null}
-        {board ? <FieldTable board={board} /> : null}
+        {board ? <RadarStandard board={board} /> : null}
         {board?.googleRace ? <GoogleRace race={board.googleRace} /> : null}
         {board ? <CapabilityMap board={board} /> : null}
         {board?.sourcesToday ? <SourcesToday sources={board.sourcesToday} receipt={board.receipt || null} scan={board.scan || null} health={board.sourceHealth || null} /> : null}
