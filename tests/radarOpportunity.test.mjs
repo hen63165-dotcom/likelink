@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ACTIONS, actionOf, addItemReading, itemMomentum, momentumLine, opportunityOf, siteHotness } from "../src/lib/growth/radarOpportunity.js";
+import { ACTIONS, PROMOTING, actionOf, addItemReading, gatedAction, itemMomentum, momentumLine, opportunityOf, siteHotness } from "../src/lib/growth/radarOpportunity.js";
 
 test("momentum: never from one reading or two readings too close", () => {
   assert.equal(itemMomentum([["2026-11-13", 4000]]).state, "UNVERIFIED");
@@ -70,4 +70,30 @@ test("a jump of more than 20× between two readings is a listing change to check
   assert.equal(after.ordersBefore, 20651, "readings after the jump are the base");
   assert.equal(after.state, "HOT");
   assert.equal(itemMomentum([["2026-11-10", 300], ["2026-11-17", 600]]).state, "HOT", "a real doubling still counts");
+});
+
+// 28.11, an outside audit of the live board: fidget-blind-box read "publish now" while the gate had kept
+// it out (buzz abroad, the world KNOWN), and two kinds Israel already searches read "the item itself is
+// hot: suitable for publishing". The gate has the last word on every card's action.
+test("the call gate has the last word: a kind kept out never carries a promoting action", () => {
+  // Israel already searches a steady kind: saturated, however hot its listing is.
+  assert.equal(actionOf({ stage: "STEADY", gap: { state: "ARRIVED" }, pick: {}, momentum: { state: "HOT" } }), "SATURATED");
+  assert.equal(actionOf({ stage: "STEADY", gap: { state: "GAP" }, pick: {}, momentum: { state: "HOT" } }), "HOT_ITEM");
+  for (const a of PROMOTING) {
+    for (const why of ["world_known", "world_spreading", "buzz", "israel_arrived", "saturated"]) assert.equal(gatedAction(a, { gateWhy: why }), "SATURATED", `${a} / ${why}`);
+    assert.equal(gatedAction(a, { gateWhy: "fading" }), "NOT_NOW");
+    assert.equal(gatedAction(a, { gateWhy: "noise" }), "WATCH");
+    assert.equal(gatedAction(a, { gateWhy: "world_unmeasured" }), "WAIT");
+    assert.equal(gatedAction(a, { gateWhy: null }), a, "a kind that passed the whole gate keeps its action");
+  }
+  // The live case: PUBLISH_NOW with buzz and the world KNOWN.
+  assert.equal(gatedAction("PUBLISH_NOW", { gateWhy: "buzz", gap: { state: "GAP" }, worldGap: { state: "KNOWN" } }), "SATURATED");
+  // A steady kind (the gate says "stage") keeps HOT_ITEM only while the world is quiet and Israel has yet to search it.
+  assert.equal(gatedAction("HOT_ITEM", { gateWhy: "stage", worldGap: { state: "KNOWN" } }), "SATURATED");
+  assert.equal(gatedAction("HOT_ITEM", { gateWhy: "stage", gap: { state: "ARRIVED" } }), "SATURATED");
+  assert.equal(gatedAction("HOT_ITEM", { gateWhy: "stage", gap: { state: "ARRIVING" } }), "WATCH");
+  assert.equal(gatedAction("HOT_ITEM", { gateWhy: "stage", gap: { state: "GAP" }, worldGap: { state: "WORLD_QUIET" } }), "HOT_ITEM");
+  assert.equal(gatedAction("HOT_ITEM", { gateWhy: "stage", gap: { state: "GAP" } }), "WAIT", "a world the sweep has yet to read is never open");
+  // Actions that promote nothing pass through untouched.
+  for (const a of Object.keys(ACTIONS).filter((k) => !PROMOTING.includes(k))) assert.equal(gatedAction(a, { gateWhy: "buzz" }), a);
 });

@@ -55,6 +55,17 @@ export const PROMISE = Object.freeze({
   minOrders: 10,
   chanceRule: 2,
   chanceBins: 10,
+  // 📒 The record calibrates (28.11, an outside audit: the 7-day ranges held 76.3% at 80% and 85.0% at
+  // 90% of 346 graded, and the 7-day chance had a skill of −1.7%). The split's held-out errors come from
+  // every measured item, while the ranges are given to the shown new products and the day's sample, which
+  // move more; the adaptive level (ACI) closes that gap only slowly. So the radar's own graded ranges are
+  // a second calibration set: once a horizon has `recordMin` of them, its width is the wider of the
+  // split's and the conformal quantile of the graded errors at the stated level (a finite-sample bound
+  // for ranges like the graded ones), and its chance is mapped through what happened at each chance the
+  // radar gave before (histogram binning, pulled toward the model's own chance by `recalShrink` cases).
+  recordMin: 100,
+  recordKeep: 600,
+  recalShrink: 20,
 });
 
 const DAY = 86_400_000;
@@ -152,8 +163,42 @@ const levelAlpha = (alphas, h, level) => {
   return Number.isFinite(a) ? a : 1 - level / 100;
 };
 
+/** The graded record's errors for one horizon, all together and per size band; null under `recordMin`. */
+export function recordScores(list, rules = PROMISE) {
+  const rows = (Array.isArray(list) ? list : []).filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && x[0] >= 0);
+  if (rows.length < rules.recordMin) return null;
+  const bands = {};
+  for (const b of [0, 1, 2]) { const sb = rows.filter((x) => x[1] === b).map((x) => x[0]); if (sb.length >= rules.minGroup) bands[b] = sb; }
+  return { n: rows.length, all: rows.map((x) => x[0]), bands };
+}
+
+/** What happened at each chance the radar gave before (raw), once a horizon has `recordMin` graded. */
+export function recalTable(bins, rules = PROMISE) {
+  const b = Array.isArray(bins) ? bins : [];
+  const n = b.reduce((t, x) => t + (Number(x?.n) || 0), 0);
+  return n >= rules.recordMin ? b.map((x) => ({ n: Number(x?.n) || 0, hits: Number(x?.hits) || 0 })) : null;
+}
+
+/** A raw chance (0–1) mapped through the record of its tenth, pulled toward itself by `recalShrink` cases. */
+export function recalibrate(p, table, rules = PROMISE) {
+  if (!table || !Number.isFinite(p)) return p;
+  const bin = table[Math.min(table.length - 1, Math.max(0, Math.floor(p * table.length)))];
+  if (!bin) return p;
+  return (bin.hits + rules.recalShrink * p) / (bin.n + rules.recalShrink);
+}
+
+/** The middle of a stored range in log growth (the 90% range, else the 80%), and the realised error. */
+export function gradedError(e, v) {
+  const pair = Array.isArray(e?.r) ? (e.r[2] !== null && e.r[3] !== null ? [e.r[2], e.r[3]] : e.r[0] !== null && e.r[1] !== null ? [e.r[0], e.r[1]] : null) : null;
+  if (!Number.isFinite(e?.o) || !Number.isFinite(v)) return null;
+  const base = Math.log(e.o + 1);
+  const mid = Number.isFinite(e.m) ? e.m : pair ? (Math.log(pair[0] + 1) + Math.log(pair[1] + 1)) / 2 - base : null;
+  if (!Number.isFinite(mid)) return null;
+  return Math.abs(Math.log(v + 1) - base - mid);
+}
+
 /** This morning's model and widths per horizon, from the item histories and the adaptive levels. */
-export function calibrate(items, today, { alphas = {}, rules = PROMISE } = {}) {
+export function calibrate(items, today, { alphas = {}, rules = PROMISE, record = null } = {}) {
   const out = {};
   for (const h of rules.horizons) {
     const ex = examples(items, h, today, { rules });
@@ -184,8 +229,26 @@ export function calibrate(items, today, { alphas = {}, rules = PROMISE } = {}) {
         if (sb.length >= rules.minGroup) bands[b] = conformalQuantile(sb, alpha);
       }
       q[level] = { alpha: Math.round(alpha * 10000) / 10000, all, bands };
+      // The graded record's own errors at the stated level: the width never stays under them.
+      const rec = recordScores(record?.scores?.[h], rules);
+      if (rec) {
+        const nominal = 1 - level / 100;
+        const rAll = conformalQuantile(rec.all, nominal);
+        if (Number.isFinite(rAll)) {
+          q[level].record = rAll;
+          q[level].all = Math.max(Number.isFinite(all) ? all : 0, rAll);
+          for (const b of [0, 1, 2]) {
+            const rb = rec.bands[b] ? conformalQuantile(rec.bands[b], nominal) : Infinity;
+            const own = Number.isFinite(rb) ? rb : rAll;
+            if (Number.isFinite(bands[b])) bands[b] = Math.max(bands[b], own);
+            else if (Number.isFinite(rb)) bands[b] = Math.max(q[level].all, rb);
+          }
+        }
+      }
     }
-    out[h] = { h, state: "READY", n: ex.length, train: train.length, cal: cal.length, beta: beta.map((v) => Math.round(v * 1e6) / 1e6), q, res };
+    const recal = recalTable(record?.raw?.[h], rules);
+    if (recal) res.recal = recal;
+    out[h] = { h, state: "READY", n: ex.length, train: train.length, cal: cal.length, beta: beta.map((v) => Math.round(v * 1e6) / 1e6), q, res, record: recordScores(record?.scores?.[h], rules)?.n || 0 };
   }
   return out;
 }
@@ -202,7 +265,7 @@ export function rangeFor(series, today, cal, level, { rules = PROMISE } = {}) {
   const mid = predict(cal.beta, xOf(f, cal.h));
   const lo = Math.max(0, Math.floor((f.o + 1) * Math.exp(mid - q) - 1));
   const hi = Math.ceil((f.o + 1) * Math.exp(mid + q) - 1);
-  return { h: cal.h, level, o: f.o, lo, hi, loPct: Math.round((Math.exp(mid - q) - 1) * 100), hiPct: Math.round((Math.exp(mid + q) - 1) * 100) };
+  return { h: cal.h, level, o: f.o, lo, hi, mid: Math.round(mid * 1e4) / 1e4, loPct: Math.round((Math.exp(mid - q) - 1) * 100), hiPct: Math.round((Math.exp(mid + q) - 1) * 100) };
 }
 
 /**
@@ -222,8 +285,10 @@ export function chanceFor(series, today, cal, { rules = PROMISE } = {}) {
   const need = Math.log((f.o * (1 + line / 100) + 1) / (f.o + 1)) - predict(cal.beta, xOf(f, cal.h));
   let lo = 0, hi = rs.length; // first index with r >= need (rs sorted ascending)
   while (lo < hi) { const m = (lo + hi) >> 1; if (rs[m] >= need) hi = m; else lo = m + 1; }
-  const p = (rs.length - lo + 0.5) / (rs.length + 1);
-  return { h: cal.h, line, p: Math.max(1, Math.min(99, Math.round(p * 100))) };
+  const raw = (rs.length - lo + 0.5) / (rs.length + 1);
+  const p = cal.res.recal ? recalibrate(raw, cal.res.recal, rules) : raw;
+  const pct = (x) => Math.max(1, Math.min(99, Math.round(x * 100)));
+  return { h: cal.h, line, p: pct(p), ...(cal.res.recal ? { raw: pct(raw) } : {}) };
 }
 
 // FNV-1a: a fixed, public shuffle of the items for the day's sample (nobody picks them by hand).
@@ -246,13 +311,13 @@ export function issuePromises(items, ids, today, calib, { rules = PROMISE } = {}
       const r = rules.levels.map((L) => rangeFor(items?.[id], today, calib?.[h], L, { rules }));
       if (!r.some(Boolean)) continue;
       const c = chanceFor(items?.[id], today, calib?.[h], { rules });
-      out.push({ i: String(id), a: today, h, o: (r.find(Boolean)).o, r: r.flatMap((x) => (x ? [x.lo, x.hi] : [null, null])), ...(c ? { c: c.p } : {}) });
+      out.push({ i: String(id), a: today, h, o: (r.find(Boolean)).o, r: r.flatMap((x) => (x ? [x.lo, x.hi] : [null, null])), m: (r.find(Boolean)).mid, ...(c ? { c: c.p } : {}), ...(c && Number.isFinite(c.raw) ? { cr: c.raw } : {}) });
     }
   }
   return out;
 }
 
-export const newPromiseState = () => ({ v: PROMISE.version, alphas: {}, totals: {}, chance: {}, chanceRule: PROMISE.chanceRule, chanceSince: null, open: [], recent: [] });
+export const newPromiseState = () => ({ v: PROMISE.version, alphas: {}, totals: {}, chance: {}, chanceRule: PROMISE.chanceRule, chanceSince: null, open: [], recent: [], scores: {} });
 
 /**
  * Grades every open range whose day came: HELD (1) when the real 30-day orders fell inside, else 0,
@@ -270,6 +335,12 @@ export function gradePromises(state, items, today, { rules = PROMISE } = {}) {
   const sameRule = (state || {}).chanceRule === rules.chanceRule;
   const chance = sameRule ? JSON.parse(JSON.stringify(s.chance || {})) : {};
   const chanceSince = sameRule ? s.chanceSince || today : today;
+  // The graded errors (seeded once from the recent graded ranges kept before this field existed).
+  const scores = JSON.parse(JSON.stringify((state || {}).scores || {}));
+  if (!(state || {}).scores) for (const r of [...(s.recent || [])].reverse()) { const err = gradedError(r, r.v); if (Number.isFinite(err) && Number.isInteger(r.h)) (scores[r.h] ||= []).push([Math.round(err * 1e4) / 1e4, bandOf(r.o, rules)]); }
+  // The raw chances' own record (what happened at each chance the model gave, before any mapping). Until
+  // this field existed every chance given was raw, so the public bins are its starting point.
+  for (const t of Object.values(chance)) if (t && !Array.isArray(t.raw)) t.raw = JSON.parse(JSON.stringify(t.bins || []));
   const open = [];
   const graded = [];
   let setAside = 0;
@@ -292,12 +363,17 @@ export function gradePromises(state, items, today, { rules = PROMISE } = {}) {
     if (Number.isFinite(g.c) && Number.isFinite(line) && g.o >= rules.minOrders) {
       const hit = g.v >= g.o * (1 + line / 100) && g.v >= g.o + 1 ? 1 : 0;
       const p = g.c / 100;
-      const t = (chance[g.h] ||= { n: 0, hits: 0, brier: 0, bins: Array.from({ length: rules.chanceBins }, () => ({ n: 0, p: 0, hits: 0 })) });
+      const t = (chance[g.h] ||= { n: 0, hits: 0, brier: 0, bins: Array.from({ length: rules.chanceBins }, () => ({ n: 0, p: 0, hits: 0 })), raw: Array.from({ length: rules.chanceBins }, () => ({ n: 0, p: 0, hits: 0 })) });
       t.n++; t.hits += hit; t.brier = Math.round((t.brier + (p - hit) ** 2) * 1e6) / 1e6;
       const bin = t.bins[Math.min(rules.chanceBins - 1, Math.floor(p * rules.chanceBins))];
       bin.n++; bin.p = Math.round((bin.p + p) * 1e4) / 1e4; bin.hits += hit;
+      const pr = (Number.isFinite(g.cr) ? g.cr : g.c) / 100;
+      const rb = (t.raw ||= Array.from({ length: rules.chanceBins }, () => ({ n: 0, p: 0, hits: 0 })))[Math.min(rules.chanceBins - 1, Math.floor(pr * rules.chanceBins))];
+      if (rb) { rb.n++; rb.p = Math.round((rb.p + pr) * 1e4) / 1e4; rb.hits += hit; }
       g.hit = hit;
     }
+    const err = gradedError(g, g.v);
+    if (Number.isFinite(err)) (scores[g.h] ||= []).push([Math.round(err * 1e4) / 1e4, bandOf(g.o, rules)]);
     rules.levels.forEach((L, k) => {
       if (g.held[k] === null) return;
       const tot = ((totals[g.h] ||= {})[L] ||= { n: 0, held: 0 });
@@ -307,7 +383,7 @@ export function gradePromises(state, items, today, { rules = PROMISE } = {}) {
     });
   }
   return {
-    state: { v: rules.version, alphas, totals, chance, chanceRule: rules.chanceRule, chanceSince, open, recent: [...graded.reverse(), ...(s.recent || [])].slice(0, rules.keepRecent) },
+    state: { v: rules.version, alphas, totals, chance, chanceRule: rules.chanceRule, chanceSince, open, recent: [...graded.reverse(), ...(s.recent || [])].slice(0, rules.keepRecent), scores: Object.fromEntries(Object.entries(scores).map(([h, l]) => [h, l.slice(-rules.recordKeep)])) },
     graded: graded.length,
     setAside,
   };

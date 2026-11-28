@@ -5,7 +5,8 @@
 // (board.json next to the site) and passes radarBoard.js sanitizeBoard before anything renders.
 // Free during the trial. The store buttons are LikeLink2's tracked links, with the
 // disclosure above them; an exit is one click event (med "radar") in the owner's numbers.
-import { fieldView } from "../../lib/growth/radarField.js";
+import { radarSide } from "../../lib/growth/radarField.js";
+import { scorecard } from "../../lib/growth/radarScorecard.js";
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import { PARTNER_NAMES, bothMarkets } from "../../lib/growth/tradeSignal.js";
@@ -1557,31 +1558,73 @@ function RivalRace({ rivals }) {
 }
 
 // 🏟️ One by one (radarField.js): every company in its own words with its source; the radar's side from the board.
-function FieldTable({ board }) {
+// 📋 The 30-day report (radarScorecard.js), built before the test began: ChatGPT's five questions from
+// the owner's plan, answered from today's board only; published as it stands on the report day.
+const SC_STATE = { MEASURING: ["נמדד", "Measuring"], MEASURED: ["נמדד עד עכשיו", "Measured so far"], LEADS: ["הרדאר מוביל", "The radar leads"], BEHIND: ["הרדאר מאחור", "The radar is behind"], EVEN: ["שווים", "Even"], NOT_YET_SIGNIFICANT: ["עוד צריך בקרים כדי שיהיה מובהק", "More mornings needed to be significant"] };
+function ThirtyDays({ board }) {
   const { L } = useL();
-  const v = fieldView(board);
-  const r = v.radar;
-  const race = (m, kind) => {
-    if (!m) return L("התחזיות שלה סגורות לציבור: ההשוואה הפתוחה היא הרקורד החתום של הרדאר.", "Its forecasts are closed to the public: the open comparison is the radar's sealed record.");
-    if (kind === "google") return L(`מול גוגל עצמו: ${m.read} קביעות נקראו · הרדאר ראשון ${m.ahead} · גוגל ראשון ${m.googleFirst} · עוד שקט בגוגל ${m.quiet}${m.lateRead ? ` · ${m.lateRead} נספרות בנפרד` : ""}`, `Against Google itself: ${m.read} calls read · the radar first ${m.ahead} · Google first ${m.googleFirst} · still quiet at Google ${m.quiet}${m.lateRead ? ` · ${m.lateRead} counted apart` : ""}`);
-    return L(`מול הפיד הפתוח של הבלוג: ${m.compared} קביעות הושוו · הרדאר ראשון ${m.ahead} · הן ראשונות ${m.rivalFirst} · עוד שקט אצלן ${m.quiet}`, `Against its open blog feed: ${m.compared} calls compared · the radar first ${m.ahead} · they first ${m.rivalFirst} · still quiet there ${m.quiet}`);
+  const s = scorecard(board, israelDay(new Date().toISOString()));
+  const q = {
+    rivals: ["כמה מוצרים הרדאר אמר לפני החברות", "How many products the radar named before the companies"],
+    record: ["כמה מהקביעות שלו התממשו", "How many of its calls came true"],
+    lead: ["כמה זמן יתרון הוא נתן מול החיפוש של גוגל", "How much lead it gave over Google's own search"],
+    israel: ["האם זיהה פערים בישראל לפני שהמוצרים הגיעו", "Whether it spotted gaps in Israel before the products arrived"],
+    duel: ["האם הוא טוב יותר מדירוג פשוט, במבחן העיוור", "Whether it beats a simple ranking, in the blind test"],
+  };
+  const fact = (r) => {
+    const v = r.value;
+    if (!v || (Array.isArray(v) && !v.length)) return L("הרישום מתחיל", "The record is starting");
+    if (r.id === "rivals") return L(`${v.compared} הושוו · הרדאר ראשון ${v.ahead} · הן ראשונות ${v.rivalFirst} · עוד שקט אצלן ${v.quiet}`, `${v.compared} compared · the radar first ${v.ahead} · they first ${v.rivalFirst} · still quiet there ${v.quiet}`);
+    if (r.id === "record") return L(`${v.graded} קיבלו ציון · ${v.hits} פגעו${v.accuracy !== null ? ` (${v.accuracy}%)` : ""} · ${v.pending} מחכות לציון`, `${v.graded} graded · ${v.hits} hit${v.accuracy !== null ? ` (${v.accuracy}%)` : ""} · ${v.pending} waiting`);
+    if (r.id === "lead") return L(`${v.read} נקראו · הרדאר ראשון ${v.ahead}${v.medianDays !== null ? ` (חציון ${v.medianDays} ימים לפחות)` : ""} · גוגל ראשון ${v.googleFirst} · עוד שקט ${v.quiet}`, `${v.read} read · the radar first ${v.ahead}${v.medianDays !== null ? ` (median at least ${v.medianDays} days)` : ""} · Google first ${v.googleFirst} · still quiet ${v.quiet}`);
+    if (r.id === "israel") return L(`${v.arrivals} הגעות לישראל נצפו אחרי קביעה${v.typicalDays !== null ? ` · בדרך כלל ${v.typicalDays} ימים אחרי` : ""}`, `${v.arrivals} arrivals in Israel observed after a call${v.typicalDays !== null ? ` · typically ${v.typicalDays} days later` : ""}`);
+    return v.map((x) => L(`${x.h} ימים: ${x.days} בקרים קיבלו ציון · הרדאר ${x.radar ?? "—"}% מול הדירוג ${x.rank ?? "—"}% · ניצח ${x.wins}, הפסיד ${x.losses}, תיקו ${x.ties}${x.p !== null ? ` · p ${x.p}` : ""}`, `${x.h} days: ${x.days} mornings graded · the radar ${x.radar ?? "—"}% vs the ranking ${x.rank ?? "—"}% · won ${x.wins}, lost ${x.losses}, tied ${x.ties}${x.p !== null ? ` · p ${x.p}` : ""}`)).join(" | ");
   };
   return (
+    <section className="lx-card lx-rdr-panel mt-4 p-5" id="report30">
+      <h2 className="text-[20px] font-black">{L(`📋 דוח 30 הימים: בוקר ${s.day} מתוך ${s.of}`, `📋 The 30-day report: morning ${s.day} of ${s.of}`)}</h2>
+      <p className="mt-1 text-[14px] leading-6">{L(`המבחן רץ מ־${dm(s.from)} עד ${dm(s.to)}, והדוח מתפרסם ב־${dm(s.report)} כפי שהוא, גם אם הרדאר מפסיד. חמש השאלות נקבעו לפני הבוקר הראשון, וכל תשובה נקראת מהלוח של היום.`, `The test runs ${dm(s.from)}–${dm(s.to)}, and the report is published on ${dm(s.report)} as it stands, a loss included. The five questions were set before the first morning, and every answer is read from today's board.`)}</p>
+      {s.rows.map((r) => (
+        <div key={r.id} className="lx-card lx-rdr-item mt-2 p-3">
+          <p className="text-[15px] font-extrabold">{L(q[r.id][0], q[r.id][1])} <span className="lx-rdr-pill ms-1">{L(SC_STATE[r.state][0], SC_STATE[r.state][1])}</span></p>
+          <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{fact(r)}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// 🏔️ The radar's own standard (the owner, 28.11: "I don't want you to compare it to Exploding Topics or
+// any company; rise above them all"): what the radar proves every morning, each line read live from
+// today's board with the place on this page where anyone checks it. No other company is named here.
+function RadarStandard({ board }) {
+  const { L } = useL();
+  const r = radarSide(board);
+  const p = board?.versus?.protocol || null;
+  const sig = board?.ledger?.sig || null;
+  const g = r.google;
+  const nf = (x) => Number(x || 0).toLocaleString(L("he-IL", "en-US"));
+  const rows = [
+    { href: "#ledger", he: "🔏 נחתם לפני שקורה משהו", en: "🔏 Sealed before anything happens", fact: L(`${r.books} ספרים חתומים בשורש של ${r.d ? dm(r.d) : "היום"}${r.block ? `, האחרון שנבדק בתוך בלוק ${r.block.toLocaleString("he-IL")} של ביטקוין` : ""}`, `${r.books} sealed books in the root of ${r.d ? dm(r.d) : "today"}${r.block ? `, the latest checked inside Bitcoin block ${r.block.toLocaleString("en-US")}` : ""}`) },
+    { href: "#ledger", he: "✍️ חתום בחתימה של הרדאר", en: "✍️ Signed with the radar's own key", fact: sig ? L(`מפתח ${RADAR_KEY.kid}, מ־${dm(RADAR_KEY.since)}: עותק של הקוד יוצר מפתח אחר`, `Key ${RADAR_KEY.kid}, since ${dm(RADAR_KEY.since)}: a copy of the code makes another key`) : L(`מפתח ${RADAR_KEY.kid}, החתימה הבאה בריצת הבוקר`, `Key ${RADAR_KEY.kid}, the next signature with the morning run`) },
+    { href: "#proof", he: "📖 כל קביעה מקבלת ציון בפומבי, גם הטעויות", en: "📖 Every call graded in public, misses included", fact: L(`${nf(r.given)} קביעות נאמרו מראש · ${nf(r.graded)} כבר קיבלו ציון`, `${nf(r.given)} calls said in advance · ${nf(r.graded)} already graded`) },
+    { href: "#backtest", he: "📜 מבחן עיוור של 30 בקרים, הכללים נחתמו מראש", en: "📜 A 30-morning blind test, its rules sealed in advance", fact: p ? L(`${dm(p.from)}–${dm(p.to)} · התוצאה ב־${dm(p.report || p.to)} · הרדאר מוביל רק עם p ≤ 0.05 · כל תוצאה מתפרסמת`, `${dm(p.from)}–${dm(p.to)} · the result on ${dm(p.report || p.to)} · the radar leads only with p ≤ 0.05 · every result published`) : L("מתחיל עם ריצת הבוקר", "Starts with the morning run") },
+    { href: "#verify", he: "🔁 כל ציון מחושב מחדש בדפדפן שלך", en: "🔁 Every grade recomputed in your own browser", fact: L("הראיות פתוחות להורדה, והדף מחשב את החתימות ואת הציונים מחדש אצלך", "The evidence is open to download, and the page recomputes the seals and the grades on your device") },
+    { href: "#sources", he: "🧾 כל מקור נמדד מתשובות אמיתיות בלבד", en: "🧾 Every source counted from real answers only", fact: L("קבלת הריצה מפרידה בין שאלה, תשובה תקינה, נתונים, ומה שעבר את הבדיקות", "The run's receipt keeps asked, valid answer, data and what passed the checks apart") },
+    { href: "#google", he: "🔎 מתוזמן מול החיפוש של גוגל עצמו", en: "🔎 Timed against Google's own search", fact: g ? L(`${g.read} קביעות נקראו · הרדאר ראשון ${g.ahead} · גוגל ראשון ${g.googleFirst} · עוד שקט בגוגל ${g.quiet}`, `${g.read} calls read · the radar first ${g.ahead} · Google first ${g.googleFirst} · still quiet at Google ${g.quiet}`) : L("נקרא בכל ריצה", "Read every run") },
+  ];
+  return (
     <section className="lx-card lx-rdr-panel mt-4 p-5" id="field">
-      <h2 className="text-[20px] font-black">{L("🏟️ אחת־אחת: הרדאר מול כל שם בתחום", "🏟️ One by one: the radar against every name in the field")}</h2>
-      <p className="mt-1 text-[14px] leading-6">{L(`כל חברה כאן מוצגת במילים שלה, מהדפים שלה, עם הקישור והיום שנבדק (${dm(v.checked)}). הצד של הרדאר נקרא מהלוח של היום: ${r.books} ספרים חתומים בשורש היומי${r.block ? `, האחרון שנבדק בתוך בלוק ${r.block.toLocaleString("he-IL")} של ביטקוין` : ""}, ${r.given.toLocaleString("he-IL")} קביעות שנאמרו מראש ו־${r.graded.toLocaleString("he-IL")} שכבר נבדקו בפומבי, גם הטעויות. איפה שיש דלת פתוחה, הרדאר מתוזמן מולה.`, `Every company here is shown in its own words, from its own pages, with the link and the day it was read (${dm(v.checked)}). The radar's side is read from today's board: ${r.books} sealed books in the daily root${r.block ? `, the latest checked inside Bitcoin block ${r.block.toLocaleString("en-US")}` : ""}, ${r.given.toLocaleString("en-US")} calls said in advance and ${r.graded.toLocaleString("en-US")} already graded in public, misses included. Where an open door exists, the radar is timed against it.`)}</p>
-      <ul className="mt-3 grid gap-2 md:grid-cols-2">
-        {v.rows.map((c) => (
-          <li key={c.id} className="lx-card lx-rdr-item p-3">
-            <p className="text-[15px] font-black" dir="ltr" style={{ textAlign: "start" }}>{c.name}</p>
-            <p className="mt-1 text-[13px]">{L(c.he, c.en)}</p>
-            {c.claimHe ? <p className="mt-1 text-[13px]">{L(`מה שהיא מפרסמת על עצמה: ${c.claimHe}`, `What it publishes about itself: ${c.claimEn}`)}</p> : null}
-            <p className="mt-1 text-[13px] font-bold" style={{ color: c.measured ? "#067647" : "var(--lx-muted)" }}>{race(c.measured, c.race)}</p>
-            <a className="mt-1 inline-block text-[12px] underline" href={c.src} target="_blank" rel="noopener noreferrer">{L("המקור", "Source")}</a>
-          </li>
+      <h2 className="text-[20px] font-black">{L("🏔️ הסטנדרט של הרדאר", "🏔️ The radar's standard")}</h2>
+      <p className="mt-1 text-[14px] leading-6">{L("מה שהרדאר מוכיח כל בוקר, וכל אחד יכול לבדוק בעצמו. כל שורה נקראת מהלוח של היום.", "What the radar proves every morning, and anyone can check for themselves. Every line is read from today's board.")}</p>
+      <div className="mt-2">
+        {rows.map((x) => (
+          <a key={x.he} href={x.href} className="lx-card lx-rdr-item mt-2 block p-3" style={{ textDecoration: "none", color: "inherit" }}>
+            <p className="text-[15px] font-extrabold">{L(x.he, x.en)}</p>
+            <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{x.fact}</p>
+          </a>
         ))}
-      </ul>
-      <p className="mt-3 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("מה שכל אחד יכול לבדוק: כל קביעה של הרדאר חתומה ביום שלה בביטקוין ומקבלת ציון בפומבי, והקישורים כאן מובילים לדפים של החברות עצמן.", "What anyone can check: every radar call is sealed in Bitcoin on its day and graded in public, and the links here lead to the companies' own pages.")}</p>
+      </div>
     </section>
   );
 }
@@ -2275,8 +2318,34 @@ function TenYears() {
 // simple ranking by order growth and against chance, on the same items; recomputable in the browser.
 const BACKTEST_URL = "https://github.com/hen63165-dotcom/likelink/releases/download/radar/backtest-public.json";
 const RADAR_BACKTEST_HOME = "https://hen63165-dotcom.github.io/likelink/radar/backtest.json";
+// 📜 The blind test's rules, written before its first morning and sealed with every sheet: the visitor's
+// own browser recomputes the SHA-256 of the text shown and compares it with the sealed line.
+function ProtocolBox({ p }) {
+  const { L } = useL();
+  const [check, setCheck] = useState(null);
+  const verify = async () => {
+    try {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(p.text));
+      const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      setCheck(hex === p.sha ? "OK" : "BAD");
+    } catch { setCheck("UNSUPPORTED"); }
+  };
+  return (
+    <div className="mt-2">
+      <p className="text-[14px] font-extrabold">{L(`📜 המבחן העיוור: 30 בקרים, ${dm(p.from)}–${dm(p.to)}. התוצאה מתפרסמת ב־${dm(p.report || p.to)}, גם אם הרדאר מפסיד`, `📜 The blind test: 30 mornings, ${dm(p.from)}–${dm(p.to)}. The result is published on ${dm(p.report || p.to)}, a loss included`)}</p>
+      <p className="mt-1 text-[13px] leading-6">{L("כל בוקר החתימה של הכללים נכנסת לדף הבוקר שנחתם בביטקוין. שינוי של מילה אחת היה משנה אותה. הרדאר מוביל רק עם יותר בקרים שניצח מאשר הפסיד מול הדירוג הפשוט, ובמבחן הסימן p ≤ 0.05. כל תוצאה מתפרסמת, גם הפסד. התחזיות של החברות הגדולות סגורות ובתשלום, ולכן קנה המידה הוא הדירוג הפשוט והמזל.", "Every morning the rules' hash goes into the sheet sealed in Bitcoin; changing one word would change it. The radar leads only with more mornings won than lost against the simple ranking and a sign test p ≤ 0.05. Every result is published, a loss included. The big companies' forecasts are closed and paid, so the yardsticks are the simple ranking and chance.")}</p>
+      <details className="lx-rdr-how mt-1"><summary className="text-[13px] font-bold">{L("הכללים המלאים, כפי שנחתמו", "The full rules, as sealed")}</summary><pre dir="ltr" className="mt-1 whitespace-pre-wrap text-[12px] leading-5">{p.text}</pre><p dir="ltr" className="mt-1 break-all text-[11px]">SHA-256 {p.sha}</p></details>
+      <button type="button" className="lx-btn lx-btn-ghost mt-1" style={{ minHeight: 34, padding: "4px 12px", fontSize: 13 }} onClick={verify}>{L("🔁 לבדוק את החתימה בדפדפן שלי", "🔁 Check the hash in my browser")}</button>
+      {check ? <span className="ms-2 text-[13px] font-bold">{check === "OK" ? L("✅ תואם לשורה שנחתמה", "✅ Matches the sealed line") : check === "BAD" ? L("⚠️ שונה מהשורה שנחתמה", "⚠️ Differs from the sealed line") : L("הדפדפן הזה בלי Web Crypto", "This browser has no Web Crypto")}</span> : null}
+    </div>
+  );
+}
+
+// The rules the radar's pick can follow (radarBacktest.js LEADER_POOL), in words.
+const LEAD_NAMES = { rank: ["הדירוג הפשוט", "the simple ranking"], pick: ["מומנטום מאושר", "confirmed momentum"], noise: ["מה שגדל מעבר לרעש", "growth beyond the noise"], lps: ["מודל הקצב והגודל", "the pace-and-size model"], learn: ["המודל הלומד", "the learning model"], radar: ["הגבול התחתון של הצמיחה", "the low end of the growth"] };
 function HeadToHead({ bt, versus }) {
   const { L } = useL();
+  const leadName = (c) => (LEAD_NAMES[c] ? L(LEAD_NAMES[c][0], LEAD_NAMES[c][1]) : "—");
   const [again, setAgain] = useState(null);
   const nf = (x) => Number(x || 0).toLocaleString(L("he-IL", "en-US"));
   const rows = (bt?.horizons || []).filter((h) => h.days > 0);
@@ -2299,21 +2368,24 @@ function HeadToHead({ bt, versus }) {
           <div className="lx-card lx-rdr-item mt-3 p-3">
             <p className="text-[16px] font-extrabold">{L("⚔️ הדו־קרב החתום, מכאן והלאה", "⚔️ The sealed head-to-head, from here on")}</p>
             <p className="mt-1 text-[13px] leading-6">{L(`כל בוקר הרדאר חותם מראש בביטקוין בחירות של 20 מוצרים מאותו מדגם ציבורי: הבחירה של הרדאר (מומנטום מאושר: מהיר גם השבוע וגם ב־3 הימים האחרונים, נבחר במעבדה על 17–19.11 ונבדק על 20–22.11), המודל הלומד שלו, הסדר אחרי בדיקת הרעש, ומ־28.11 גם מה שגדל הכי הרבה מעבר לרעש (הסדר של ההמראה, שבמעבדה על ההיסטוריה האמיתית יצא שווה או מעל הדירוג הפשוט בכל המבחנים, בפערים קטנים), הדירוג הפשוט, ובחירה אקראית. אחרי 3 ו־7 ימים ההזמנות של החנות נותנות ציון לכל אחת. נחתם מ־${versus.since ? dm(versus.since) : "היום"}: ${versus.sheets} בקרים.`, `Every morning the radar seals in Bitcoin, in advance, picks of 20 items from the same public sample: the radar's pick (confirmed momentum: fast both this week and over the last 3 days, chosen in the lab on 17–19.11 and checked on 20–22.11), its learning model, its noise-checked order, from 28.11 also the growth that beats the noise most (the takeoff's own order, at or above the simple ranking in every lab test on the real history, by small margins), the simple ranking and a random pick. After 3 and 7 days the store's orders grade each one. Sealed since ${versus.since ? dm(versus.since) : "today"}: ${versus.sheets} mornings.`)}</p>
+            {versus.protocol ? <ProtocolBox p={versus.protocol} /> : null}
+            <p className="mt-1 text-[13px] leading-6">{L("מ־29.11 הבחירה של הרדאר היא הכלל שהרקורד שלו הכי טוב עד אותו בוקר (בבדיקה לאחור, רק על ימים שכבר קיבלו ציון), וכשהדירוג הפשוט מוביל, הרדאר לוקח אותו. איזה כלל הוביל נחתם בכל בוקר. במעבדה על ההיסטוריה האמיתית (28.11, 12 ימים, 3 ימים קדימה): 3 ימים ניצח את הדירוג הפשוט, 0 הפסיד, 9 תיקו. יתרון קטן: את המובהקות יקבעו הבקרים החתומים.", "From 29.11 the radar's pick is the rule with the best record up to that morning (in the backtest, only on days already graded), and when the simple ranking leads, the radar takes it. Which rule led is sealed each morning. In the lab on the real history (28.11, 12 days, 3 days ahead): 3 days won against the simple ranking, 0 lost, 9 tied. A small edge: the sealed mornings decide whether it is significant.")}</p>
             {versus.horizons.map((x) => (x.days ? (
-              <p key={x.h} className="mt-1 text-[13px] font-bold">{L(`${x.h} ימים (${x.days} בקרים נבדקו): הבחירה של הרדאר ${x.pick.rate}% · המודל הלומד ${x.learn.rate}% · אחרי בדיקת הרעש ${x.radar.rate}%${x.noise?.of ? ` · מה שגדל מעבר לרעש ${x.noise.rate}%` : ""} · הדירוג הפשוט ${x.rank.rate}% · אקראי ${x.random.rate}% · ימים מול הדירוג: ${x.pickDuel.wins} ניצחונות, ${x.pickDuel.losses} הפסדים, ${x.pickDuel.ties} תיקו`, `${x.h} days (${x.days} mornings graded): the radar's pick ${x.pick.rate}% · the learning model ${x.learn.rate}% · noise-checked ${x.radar.rate}%${x.noise?.of ? ` · growth beyond the noise ${x.noise.rate}%` : ""} · the simple ranking ${x.rank.rate}% · random ${x.random.rate}% · days against the ranking: ${x.pickDuel.wins} won, ${x.pickDuel.losses} lost, ${x.pickDuel.ties} tied`)}</p>
+              <p key={x.h} className="mt-1 text-[13px] font-bold">{L(`${x.h} ימים (${x.days} בקרים נבדקו): ${x.leader?.of ? `הבחירה של הרדאר (הכלל המוביל) ${x.leader.rate}% · ` : ""}מומנטום מאושר ${x.pick.rate}% · המודל הלומד ${x.learn.rate}% · אחרי בדיקת הרעש ${x.radar.rate}%${x.noise?.of ? ` · מה שגדל מעבר לרעש ${x.noise.rate}%` : ""} · הדירוג הפשוט ${x.rank.rate}% · אקראי ${x.random.rate}% · ימים מול הדירוג: ${(x.leader?.of ? x.leaderDuel : x.pickDuel)?.wins ?? 0} ניצחונות, ${(x.leader?.of ? x.leaderDuel : x.pickDuel)?.losses ?? 0} הפסדים, ${(x.leader?.of ? x.leaderDuel : x.pickDuel)?.ties ?? 0} תיקו`, `${x.h} days (${x.days} mornings graded): ${x.leader?.of ? `the radar's pick (the leading rule) ${x.leader.rate}% · ` : ""}confirmed momentum ${x.pick.rate}% · the learning model ${x.learn.rate}% · noise-checked ${x.radar.rate}%${x.noise?.of ? ` · growth beyond the noise ${x.noise.rate}%` : ""} · the simple ranking ${x.rank.rate}% · random ${x.random.rate}% · days against the ranking: ${(x.leader?.of ? x.leaderDuel : x.pickDuel)?.wins ?? 0} won, ${(x.leader?.of ? x.leaderDuel : x.pickDuel)?.losses ?? 0} lost, ${(x.leader?.of ? x.leaderDuel : x.pickDuel)?.ties ?? 0} tied`)}</p>
             ) : <p key={x.h} className="mt-1 text-[13px]">{L(`${x.h} ימים: הציון הראשון ב־${x.nextDue ? dm(x.nextDue) : "—"}.`, `${x.h} days: the first grade on ${x.nextDue ? dm(x.nextDue) : "—"}.`)}</p>))}
           </div>
         ) : null}
         <p className="mt-1 text-[14px] leading-6">{L("בכל יום מהקריאות של הרדאר: המודל שלו (הסיכוי המכויל 🎯), שלומד רק ממה שהיה ידוע באותו יום, מול הדירוג הפשוט (המוצרים שצמחו הכי מהר בשבוע האחרון) ומול בחירה אקראית, על אותם מוצרים בדיוק (מדגם קבוע שנבחר בגיבוב ציבורי של היום והמוצר). זו בדיקה לאחור, כמו שבודקים תחזיות: כל יום רואה רק את המידע של אותו יום. כל המקרים פתוחים להורדה, ואפשר לחשב הכל מחדש בדפדפן.", "Every day of the radar's readings: its model (the 🎯 calibrated chance), trained only on what was known that day, against the simple ranking (the items that grew fastest over the last week) and a random pick, on exactly the same items (a fixed sample chosen by a public hash of the day and the item). A backtest, the way forecasts are tested: each day sees only that day's data. Every case is open to download, and the page recomputes it in your browser.")}</p>
         {bt && rows.length ? <p className="mt-3 text-[14px] font-extrabold">{L("📜 הבדיקה לאחור על כל ההיסטוריה", "📜 The backtest on the whole history")}</p> : null}
         {rows.length ? rows.map((h) => {
-          const mine = h.pick?.rate ?? h.model.rate;
+          const mine = h.leader?.of ? h.leader.rate : h.pick?.rate ?? h.model.rate;
           const lead = mine !== null && h.rank.rate !== null ? Math.round((mine - h.rank.rate) * 10) / 10 : null;
           return (
             <div key={h.h} className="lx-card lx-rdr-item mt-3 p-3">
               <p className="text-[16px] font-extrabold">{L(`תוך ${h.h} ימים: צמיחה של ${h.line}% לפחות`, `Within ${h.h} days: growth of at least ${h.line}%`)}</p>
               <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`${h.days} ימים (${dm(h.from)}–${dm(h.to)}) · ${nf(h.cases)} מקרים`, `${h.days} days (${dm(h.from)}–${dm(h.to)}) · ${nf(h.cases)} cases`)}</p>
-              <p className="mt-2 text-[14px] font-bold">{L(`מתוך ה־${h.k} שכל אחד שם ראשונים כל יום, כמה צמחו: הבחירה של הרדאר (מומנטום מאושר) ${h.pick?.rate ?? "—"}% · המודל הלומד ${h.learn?.rate ?? "—"}% · מודל הסיכוי ${h.model.rate}% · הסדר אחרי בדיקת הרעש ${h.radar.rate}% · הדירוג הפשוט ${h.rank.rate}% · בחירה אקראית ${h.random.rate}%`, `Of the ${h.k} each one put first every day, how many grew: the radar's pick (confirmed momentum) ${h.pick?.rate ?? "—"}% · the learning model ${h.learn?.rate ?? "—"}% · the chance model ${h.model.rate}% · the noise-checked order ${h.radar.rate}% · the simple ranking ${h.rank.rate}% · a random pick ${h.random.rate}%`)}</p>
+              <p className="mt-2 text-[14px] font-bold">{L(`מתוך ה־${h.k} שכל אחד שם ראשונים כל יום, כמה צמחו: ${h.leader?.of ? `הבחירה של הרדאר (בכל בוקר הכלל המוביל ברקורד; עכשיו: ${leadName(h.leader.now)}) ${h.leader.rate}% · ` : ""}מומנטום מאושר ${h.pick?.rate ?? "—"}%${h.noise?.of ? ` · מה שגדל מעבר לרעש ${h.noise.rate}%` : ""}${h.lps?.of ? ` · מודל הקצב והגודל ${h.lps.rate}%` : ""} · המודל הלומד ${h.learn?.rate ?? "—"}% · מודל הסיכוי ${h.model.rate}% · הסדר אחרי בדיקת הרעש ${h.radar.rate}% · הדירוג הפשוט ${h.rank.rate}% · בחירה אקראית ${h.random.rate}%`, `Of the ${h.k} each one put first every day, how many grew: ${h.leader?.of ? `the radar's pick (each morning the rule leading its record; now: ${leadName(h.leader.now)}) ${h.leader.rate}% · ` : ""}confirmed momentum ${h.pick?.rate ?? "—"}%${h.noise?.of ? ` · growth beyond the noise ${h.noise.rate}%` : ""}${h.lps?.of ? ` · the pace-and-size model ${h.lps.rate}%` : ""} · the learning model ${h.learn?.rate ?? "—"}% · the chance model ${h.model.rate}% · the noise-checked order ${h.radar.rate}% · the simple ranking ${h.rank.rate}% · a random pick ${h.random.rate}%`)}</p>
+              {h.leaderDuel ? <p className="mt-1 text-[13px] font-bold">{L(`ימים, הבחירה של הרדאר מול הדירוג הפשוט: ניצחה ב־${h.leaderDuel.wins}, הפסידה ב־${h.leaderDuel.losses}, תיקו ב־${h.leaderDuel.ties}${h.leaderDuel.p !== null ? ` (מבחן הסימן: p ${h.leaderDuel.p})` : ""}`, `Days, the radar's pick vs the simple ranking: won ${h.leaderDuel.wins}, lost ${h.leaderDuel.losses}, tied ${h.leaderDuel.ties}${h.leaderDuel.p !== null ? ` (sign test p ${h.leaderDuel.p})` : ""}`)}</p> : null}
               <p className="mt-1 text-[13px]">{L(`ימים: המודל ניצח ב־${h.dayDuel.wins}, הדירוג הפשוט ב־${h.dayDuel.losses}, תיקו ב־${h.dayDuel.ties}${h.dayDuel.p !== null ? ` (מבחן הסימן: p ${h.dayDuel.p})` : ""}`, `Days: the model won ${h.dayDuel.wins}, the simple ranking ${h.dayDuel.losses}, tied ${h.dayDuel.ties}${h.dayDuel.p !== null ? ` (sign test p ${h.dayDuel.p})` : ""}`)}</p>
               <p className="mt-1 text-[13px]">{L(`ציון Brier (נמוך יותר מדויק יותר): המודל ${h.brier.model} · הדירוג הפשוט ${h.brier.rank} · ניחוש קבוע ${h.brier.base} · AUC: המודל ${h.auc.model} · הסדר אחרי בדיקת הרעש ${h.auc.radar} · הדירוג הפשוט ${h.auc.rank}`, `Brier score (lower is more accurate): the model ${h.brier.model} · the simple ranking ${h.brier.rank} · a constant guess ${h.brier.base} · AUC: the model ${h.auc.model} · the noise-checked order ${h.auc.radar} · the simple ranking ${h.auc.rank}`)}</p>
               {lead !== null ? <p className="mt-1 text-[13px] font-bold" style={{ color: lead > 0 ? "#067647" : undefined }}>{lead > 0 ? L(`הבחירה של הרדאר מובילה על הדירוג הפשוט ב־${lead} נקודות בבדיקה לאחור.`, `The radar's pick leads the simple ranking by ${lead} points in the backtest.`) : lead < 0 ? L(`הדירוג הפשוט מוביל ב־${-lead} נקודות: זה מה שהרדאר משפר עכשיו, והמספרים יראו אם זה הצליח.`, `The simple ranking leads by ${-lead} points: this is what the radar is improving now, and the numbers will show whether it worked.`) : L("שווים.", "Even.")}</p> : null}
@@ -2902,10 +2974,11 @@ export function RadarPage() {
 
       <div role="tabpanel" id="rdr-panel-proof" aria-labelledby="rdr-tab-proof" hidden={tab !== "proof"}>
         {board?.callGate ? <GateLine g={board.callGate} /> : null}
+        {board ? <ThirtyDays board={board} /> : null}
         {board ? <RecordTable board={board} /> : null}
         {board?.news?.all?.calls ? <NewsRace news={board.news} /> : null}
         {board?.rivals ? <RivalRace rivals={board.rivals} /> : null}
-        {board ? <FieldTable board={board} /> : null}
+        {board ? <RadarStandard board={board} /> : null}
         {board?.googleRace ? <GoogleRace race={board.googleRace} /> : null}
         {board ? <CapabilityMap board={board} /> : null}
         {board?.sourcesToday ? <SourcesToday sources={board.sourcesToday} receipt={board.receipt || null} scan={board.scan || null} health={board.sourceHealth || null} /> : null}

@@ -8,12 +8,18 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { backtest } from "../../src/lib/growth/radarBacktest.js";
-import { VARIANTS, labRun, labTotals } from "../../src/lib/growth/radarLab.js";
+import { LEADER_POOL, VARIANTS, followLeader, labRun, labTotals } from "../../src/lib/growth/radarLab.js";
 
 const dir = process.argv[2] || "lab-state";
 const file = join(dir, "items.json");
 if (!existsSync(file)) { console.log("lab: no items.json in the state"); process.exit(0); }
 const items = JSON.parse(readFileSync(file, "utf8"));
+const pfile = join(dir, "prices.json");
+const prices = existsSync(pfile) ? JSON.parse(readFileSync(pfile, "utf8")) : null;
+if (prices) {
+  const ids = Object.keys(items).filter((id) => prices[id]);
+  console.log(`lab: price records for ${ids.length} of ${Object.keys(items).length} measured items · ${[...new Set(Object.values(prices).flatMap((r) => (Array.isArray(r) ? r.map((x) => x[0]) : [])))].sort().slice(0, 1)} → latest`);
+}
 const today = process.env.LAB_TODAY || new Date().toISOString().slice(0, 10);
 const readings = Object.values(items).reduce((s, r) => s + (Array.isArray(r) ? r.length : 0), 0);
 const days = [...new Set(Object.values(items).flatMap((r) => (Array.isArray(r) ? r.map((x) => x[0]) : [])))].sort();
@@ -43,7 +49,7 @@ for (const h of bt.horizons) {
 
 // The variants: chosen on the earlier half, checked on the later half (radarLab.js).
 for (const h of [3, 7]) {
-  const rows = labRun(items, today, { h });
+  const rows = labRun(items, today, { h, prices });
   if (!rows.length) { console.log(`\n--- variants ${h}d: no tested day yet`); continue; }
   const half = Math.floor(rows.length / 2);
   const early = labTotals(rows.slice(0, half));
@@ -53,6 +59,22 @@ for (const h of [3, 7]) {
   for (const v of VARIANTS) console.log(`${v.id.padEnd(20)} all ${String(all[v.id].rate).padStart(5)}% auc ${all[v.id].auc} · earlier ${String(early[v.id].rate).padStart(5)}% auc ${early[v.id].auc} · later ${String(late[v.id].rate).padStart(5)}% auc ${late[v.id].auc}`);
   const pick = VARIANTS.map((v) => v.id).filter((id) => early[id].rate !== null).sort((a, b) => early[b].rate - early[a].rate || (early[b].auc ?? 0) - (early[a].auc ?? 0))[0];
   console.log(`chosen on the earlier half: ${pick} · on the later half it got ${late[pick]?.rate}% (the simple ranking ${late.ranking?.rate}%)`);
+  printLeader(rows, h, `${h}d`);
+}
+
+// Follow the leader, walk-forward (radarLab.js followLeader): its hits against the simple ranking's.
+function printLeader(rows, h, label) {
+  printLeaderPool(rows, h, label, LEADER_POOL);
+  printLeaderPool(rows, h, `${label} with the price rules`, [...LEADER_POOL, "price-drop", "ranking+cut", "ranking+drop", "vote-rank-drop"]);
+}
+function printLeaderPool(rows, h, label, pool) {
+  const fl = followLeader(rows, h, { pool });
+  if (!fl.length) return;
+  const of = fl.reduce((s, r) => s + r.k, 0);
+  const hits = fl.reduce((s, r) => s + r.hits, 0);
+  const rk = fl.reduce((s, r) => s + (r.rank ?? 0), 0);
+  const w = fl.filter((r) => r.hits > (r.rank ?? 0)).length, l = fl.filter((r) => r.hits < (r.rank ?? 0)).length;
+  console.log(`follow the leader ${label}: ${Math.round((hits / of) * 1000) / 10}% vs the simple ranking ${Math.round((rk / of) * 1000) / 10}% · days ${w}-${l}-${fl.length - w - l} · leaders ${fl.map((r) => `${r.d.slice(5)}:${r.leader}`).join(" ")}`);
 }
 
 // 🚀 The takeoff test (the owner, 27.11: "something nobody has heard of, the next hit, live proof"):
@@ -60,7 +82,7 @@ for (const h of [3, 7]) {
 // doubling of their orders within h days. Walk-forward like the rest: chosen on the earlier half of
 // the days, checked on the later half. Totals only.
 for (const [h, lineT] of [[5, 100], [7, 100], [7, 50], [6, 100], [6, 50]]) {
-  const rows = labRun(items, today, { h, line: lineT, minO: 10, maxO: 300, perDay: 3000 });
+  const rows = labRun(items, today, { h, line: lineT, minO: 10, maxO: 300, perDay: 3000, prices });
   if (!rows.length) { console.log(`\n--- takeoff ${h}d +${lineT}%: no tested day yet`); continue; }
   const half = Math.max(1, Math.floor(rows.length / 2));
   const early = labTotals(rows.slice(0, half));
@@ -71,5 +93,6 @@ for (const [h, lineT] of [[5, 100], [7, 100], [7, 50], [6, 100], [6, 50]]) {
   for (const v of VARIANTS) console.log(`${v.id.padEnd(20)} all ${String(all[v.id].rate).padStart(5)}% ×${all[v.id].mult} auc ${all[v.id].auc} · earlier ${String(early[v.id].rate).padStart(5)}% · later ${String(late[v.id].rate).padStart(5)}% ×${late[v.id].mult} auc ${late[v.id].auc}`);
   const pick = VARIANTS.map((v) => v.id).filter((id) => early[id].rate !== null).sort((a, b) => early[b].rate - early[a].rate || (early[b].auc ?? 0) - (early[a].auc ?? 0))[0];
   console.log(`takeoff ${h}d +${lineT}% chosen on the earlier half: ${pick} · later half ${late[pick]?.rate}% (×${late[pick]?.mult}) · simple ranking ${late.ranking?.rate}% · base ${base(rows.slice(half))}%`);
+  printLeader(rows, h, `takeoff ${h}d +${lineT}%`);
   for (const r of rows) console.log(`  ${r.d}: pool ${r.n}, reached the line ${Math.round(r.rate * r.n)} (${Math.round(r.rate * 1000) / 10}%) · ${VARIANTS.filter((v) => r.v[v.id]).map((v) => `${v.id} ${r.v[v.id].hits}/${r.v[v.id].k}`).join(" · ")}`);
 }

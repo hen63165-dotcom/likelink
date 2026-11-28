@@ -123,11 +123,39 @@ export function actionOf({ stage = "UNVERIFIED", window = null, gap = null, pick
   if (window === "OPEN") return "PUBLISH_NOW";
   if (window === "CLOSING") return "PUBLISH_FAST";
   if (gap?.state === "ARRIVED" && ["EMERGING", "RISING"].includes(stage)) return "ANGLE";
-  if (hot === "HOT") return "HOT_ITEM";
+  // A kind Israel already searches is saturated, however hot one listing of it is (28.11: a fur bucket
+  // hat already in Israel read "the item itself is hot"; the owner's rule: a known kind is never a call).
   if (gap?.state === "ARRIVED" && ["PEAK", "STEADY"].includes(stage)) return "SATURATED";
+  if (hot === "HOT") return "HOT_ITEM";
   if (stage === "PEAK") return "SATURATED";
   if (stage === "UNVERIFIED") return "WAIT";
   return "WATCH";
+}
+
+// The actions that tell her to promote a kind.
+export const PROMOTING = Object.freeze(["PUBLISH_NOW", "PUBLISH_FAST", "ANGLE", "HOT_ITEM"]);
+
+/**
+ * The call gate has the last word on every action (callGate.js; the owner, 26.11: "never a saturated or
+ * known kind as a call, in any way"). 28.11, an outside audit of the live board: fidget-blind-box read
+ * "publish now" while the gate had kept it out for buzz and the world read it KNOWN. A kind the gate keeps
+ * out never carries a promoting action: known, spreading, buzzing, arrived or saturated is SATURATED,
+ * fading is NOT_NOW; a rise the counting noise explains is WATCH, a world the sweep has yet to read is
+ * WAIT. A steady kind (the gate says "stage") keeps HOT_ITEM only while the world was read quiet and
+ * Israel has yet to search it; a world the sweep has yet to read waits.
+ */
+export function gatedAction(action, { gateWhy = null, gap = null, worldGap = null } = {}) {
+  if (!PROMOTING.includes(action)) return action;
+  if (gateWhy === "fading") return "NOT_NOW";
+  if (["world_known", "world_spreading", "buzz", "israel_arrived", "saturated"].includes(gateWhy)) return "SATURATED";
+  if (gateWhy === "noise") return "WATCH";
+  if (gateWhy === "world_unmeasured" || gateWhy === "unmeasured") return "WAIT";
+  if (gateWhy === "stage") {
+    if (["KNOWN", "SPREADING"].includes(worldGap?.state) || gap?.state === "ARRIVED") return "SATURATED";
+    if (gap?.state === "ARRIVING") return "WATCH";
+    if (!["WORLD_QUIET", "FIRST_SIGNS"].includes(worldGap?.state)) return "WAIT"; // unread is never open
+  }
+  return action;
 }
 
 /**

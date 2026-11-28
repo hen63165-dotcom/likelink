@@ -73,3 +73,14 @@ test("28.11's run: an app's pitch and phrases stored before a word joined the ru
   assert.deepEqual(haulRisers(state, today, { vocab }).map((r) => r.phrase), ["butter squishy"]);
   assert.deepEqual(haulRisers(state, today, { vocab: new Set(["squishy"]) }).map((r) => r.phrase), ["butter squishy", "grip sock"], "a vocabulary too small to judge is not used");
 });
+
+// 28.11's main run: "amp welcome" and "getting ready" rose among the haul phrases. YouTube sends titles
+// HTML-escaped; an entity is markup, never a word, and both stored phrases leave the state.
+test("an HTML entity is never a product word, and the stored junk leaves", async () => {
+  const { videoPhrases, keepsPhrase } = await import("../src/lib/growth/haulSignal.js");
+  const out = videoPhrases("Cozy &amp; Welcome: butter squishy &#39;haul&#39; getting ready");
+  assert.ok(!out.some((p) => /\bamp\b|welcome|getting|ready|#39/.test(p)), out.join(", "));
+  assert.ok(out.includes("butter squishy"), out.join(", "));
+  assert.equal(keepsPhrase("amp welcome"), false);
+  assert.equal(keepsPhrase("getting ready"), false);
+});

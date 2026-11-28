@@ -79,7 +79,7 @@ import { TREND_CATEGORIES } from "../../src/lib/growth/trendBoard.js";
 import { buildHookSet, parseTrendsRss } from "../../src/lib/growth/likeloop.js";
 import { enrich } from "../../src/lib/growth/radarIntel.js";
 import { PRODUCTION_ORIGIN } from "../../src/constants/domain.js";
-import { HOT as HOT_RULES, addItemReading, itemMomentum, siteHotness } from "../../src/lib/growth/radarOpportunity.js";
+import { ACTIONS, HOT as HOT_RULES, addItemReading, gatedAction, itemMomentum, siteHotness } from "../../src/lib/growth/radarOpportunity.js";
 import { CLOUD } from "../../src/constants/cloud.js";
 import { aliItemId } from "./sync-aliexpress.mjs";
 import { ENGINES, TRENDS_GEOS, WORLD_MARKETS, addWorld, cjkExtensions, calibrationOf, earlyCall, echoOf, factoryOf, finishLinesOf, leadOf, ledgerOf, parseEngine, productTrend, sealOf, signalsNeeded, stampFirsts, trendingAbroad, trendsRssUrl, worldPulseOf, worldReading } from "../../src/lib/growth/worldPulse.js";
@@ -104,7 +104,7 @@ import { CATEGORY_GET, WORLD, categoriesOf, needsRefresh, rotation, worldSlice }
 import { backtest, backtestBoard, backtestPublic } from "../../src/lib/growth/radarBacktest.js";
 import { RIVALS, mergeRival, parseFeed, rivalsBoard } from "../../src/lib/growth/rivalSignal.js";
 import { GRACE, googleRaceBoard, raceQueue, recordBox, recordTrends } from "../../src/lib/growth/googleRace.js";
-import { gradeVersus, recordVersus, versusDueIds, versusRecord, versusSealText, versusSheet } from "../../src/lib/growth/radarVersus.js";
+import { PROTOCOL_DAYS, VERSUS_PROTOCOL, gradeVersus, recordVersus, versusDueIds, versusRecord, versusSealText, versusSheet } from "../../src/lib/growth/radarVersus.js";
 import { TAKEOFF, gradeTakeoff, recordTakeoff, takeoffOpenIds, takeoffOrders, takeoffPool, takeoffRecord, takeoffSealText, takeoffSheet } from "../../src/lib/growth/radarTakeoff.js";
 import { NOISE, keyOf as noiseKey, candidates as noiseCandidates, controlPool as noiseControls, doorSignals, mergeSignals as mergeNoise, noiseBoard, noiseQueue, noiseSealText, pruneNoise, quietCheck, readNoise, recordNoiseCalls } from "../../src/lib/growth/beforeNoise.js";
 import { PRELAUNCH, gradeWaveCalls, listingWaves, mergeListings, phraseDemand, prelaunchBoard, prelaunchEntry, prelaunchSealText, prunePrelaunch, recordWaveCalls, waveDueQueue, waveSkip } from "../../src/lib/growth/listingWave.js";
@@ -1774,7 +1774,9 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
   if (env.RADAR_PROMISE !== "0") {
     try {
       const g = gradePromises(readJson(join(dir, "promise.json"), null) || newPromiseState(), items, today);
-      const calib = calibrate(items, today, { alphas: g.state.alphas });
+      // The graded record calibrates too (radarPromise.js recordScores / recalTable, 28.11).
+      const record = { scores: g.state.scores, raw: Object.fromEntries(Object.entries(g.state.chance || {}).map(([h, t]) => [h, t?.raw])) };
+      const calib = calibrate(items, today, { alphas: g.state.alphas, record });
       const shown = board.fresh.risers.map((r) => r.id);
       const ids = [...new Set([...shown, ...samplePool(items, today, PROMISE.sample, shown)])];
       const issued = issuePromises(items, ids, today, calib);
@@ -1787,7 +1789,7 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
       const text = promiseSealText(issued);
       if (text) board.promise.seal = await sealBook({ text, count: text.split("\n").length }, prevBoard.promise?.seal, "promise");
       sources.promise = "OK";
-      log.push(`promise: ${PROMISE.horizons.map((h) => `${h}d ${calib[h].state === "READY" ? `ready (${calib[h].n} examples, α90 ${calib[h].q[90].alpha})` : `calibrating ${calib[h].n}/${PROMISE.minCalib}`}`).join(" · ")} · issued ${issued.length} · graded ${g.graded} · set aside ${g.setAside} · coverage ${board.promise.coverage.filter((c) => c.n).map((c) => `${c.h}d@${c.level}: ${c.held}/${c.n}`).join(", ") || "first grades pending"}`);
+      log.push(`promise: ${PROMISE.horizons.map((h) => `${h}d ${calib[h].state === "READY" ? `ready (${calib[h].n} examples, α90 ${calib[h].q[90].alpha}${calib[h].record ? `, the record's ${calib[h].record} graded errors${Number.isFinite(calib[h].q[90].record) ? ` widen 90% to ≥ ${Math.round(calib[h].q[90].record * 1000) / 1000}` : ""}${calib[h].res?.recal ? ", chance mapped through its record" : ""}` : ""})` : `calibrating ${calib[h].n}/${PROMISE.minCalib}`}`).join(" · ")} · issued ${issued.length} · graded ${g.graded} · set aside ${g.setAside} · coverage ${board.promise.coverage.filter((c) => c.n).map((c) => `${c.h}d@${c.level}: ${c.held}/${c.n}`).join(", ") || "first grades pending"}`);
     } catch (err) { sources.promise = "FAILED"; log.push(`promise: ${String(err?.message || err).slice(0, 80)}`); }
   }
   // ⏳ The window clock (radarWindow.js; the owner, 20.11: "if there are still gaps, rise above
@@ -1870,6 +1872,7 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
   const earlyRecordBefore = trackRecord(calls.filter((x) => x.kind === "early"));
   const need = signalsNeeded(earlyRecordBefore);
   const gates = [];
+  const gateFixed = [];
   for (const c of board.concepts || []) {
     c.world = worldPulseOf(worldMap[c.id] || []);
     c.early = earlyCall({ world: c.world, stage: c.stage, listings: c.listings, gap: c.gap, need, before: (prevBoard.concepts || []).find((x) => x.id === c.id)?.early, ads: c.social?.ads });
@@ -1878,6 +1881,9 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
     const gate = callGate(c, signals(readings[c.id] || []));
     gates.push({ id: c.id, ...gate });
     c.gateWhy = gate.ok ? "ok" : gate.why;
+    // The gate has the last word on the card's action too (radarOpportunity.js gatedAction).
+    const gated = gatedAction(c.action, { gateWhy: gate.ok ? null : gate.why, gap: c.gap, worldGap: c.worldGap });
+    if (gated !== c.action) { gateFixed.push(`${c.id} ${c.action}→${gated}`); c.action = gated; c.actionHe = ACTIONS[gated]; }
     if (gate.ok) calls = updateCalls(calls, c.id, c.stage, readings[c.id], { now, open: true });
     // A call is saved the day it is made (graded by updateCalls after 14 days like every call).
     const latest = (readings[c.id] || []).at(-1);
@@ -1894,6 +1900,7 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
   // The gate's morning (callGate.js): how many kinds rose, how many were called, why the others were kept
   // out. The record includes today's calls (they open here now, after the whole gate).
   board.callGate = { d: today, ...gateTally(gates) };
+  if (gateFixed.length) log.push(`call gate on the cards' actions: ${gateFixed.length} changed · ${gateFixed.slice(0, 12).join(", ")}`);
   board.record = trackRecord(calls);
   log.push(`call gate: ${board.callGate.rising} kinds rising · called ${board.callGate.called} · kept out: ${["israel_arrived", "world_known", "world_spreading", "world_unmeasured", "buzz", "fading", "saturated", "noise", "unmeasured"].map((k) => `${k} ${board.callGate[k]}`).join(", ")} · out: ${gates.filter((g) => !g.ok && g.why !== "stage").slice(0, 10).map((g) => `${g.id} (${g.why})`).join(", ") || "none"}`);
   board.supply = supplyBoard(board.concepts);
@@ -2099,7 +2106,7 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
       const bt = backtest(items, today);
       board.backtest = backtestBoard(bt);
       writeFileSync(join(dir, "backtest-public.json"), JSON.stringify(backtestPublic(bt)));
-      log.push(`backtest: ${bt.horizons.map((h) => `${h.h}d: ${h.days} days (${h.skipped} without enough history), ${h.cases} cases · top ${h.k}: model ${h.model.rate}%, simple ranking ${h.rank.rate}%, chance ${h.random.rate}% · Brier model ${h.brier.model}, ranking ${h.brier.rank}, constant ${h.brier.base} · AUC ${h.auc.model} vs ${h.auc.rank} · days won ${h.dayDuel.wins}, lost ${h.dayDuel.losses}, tied ${h.dayDuel.ties} (sign test p ${h.dayDuel.p})`).join(" | ")} · ${Math.round((Date.now() - t0) / 1000)} s`);
+      log.push(`backtest: ${bt.horizons.map((h) => `${h.h}d: ${h.days} days (${h.skipped} without enough history), ${h.cases} cases · top ${h.k}: model ${h.model.rate}%, simple ranking ${h.rank.rate}%, chance ${h.random.rate}% · Brier model ${h.brier.model}, ranking ${h.brier.rank}, constant ${h.brier.base} · AUC ${h.auc.model} vs ${h.auc.rank} · days won ${h.dayDuel.wins}, lost ${h.dayDuel.losses}, tied ${h.dayDuel.ties} (sign test p ${h.dayDuel.p}) · the radar's pick (follow the leader) ${h.leader.rate}%, days vs ranking ${h.leaderDuel.wins}-${h.leaderDuel.losses}-${h.leaderDuel.ties}, leader now ${h.leader.now} · noise ${h.noise.rate}% · pace-size ${h.lps.rate}%`).join(" | ")} · ${Math.round((Date.now() - t0) / 1000)} s`);
     } catch (err) { log.push(`backtest: ${String(err?.message || err).slice(0, 120)}`); }
   }
   // ⚔️ The sealed head-to-head (radarVersus.js; the owner, 26.11: "start now, so we can know, not always
@@ -2109,14 +2116,17 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
   if (env.RADAR_VERSUS !== "0" && !late("versus", 90_000)) {
     try {
       let vs = gradeVersus(readJson(join(dir, "versus.json"), {}), items, today);
-      const sheet = vs.days?.[today] ? null : versusSheet(items, today);
+      // v3: the radar's pick follows the rule whose walk-forward record leads (radarBacktest.js leaderOf).
+      const leaders = Object.fromEntries((board.backtest?.horizons || []).map((x) => [x.h, x.leader?.now]).filter(([, v]) => v));
+      const protocol = createHash("sha256").update(VERSUS_PROTOCOL).digest("hex");
+      const sheet = vs.days?.[today] ? null : versusSheet(items, today, { leaders, protocol });
       vs = recordVersus(vs, sheet, today);
       writeFileSync(join(dir, "versus.json"), JSON.stringify(vs));
       const todays = vs.days?.[today] || null;
       const text = versusSealText(todays);
-      board.versus = { ...versusRecord(vs, today), today: todays ? today : null };
+      board.versus = { ...versusRecord(vs, today), today: todays ? today : null, protocol: { sha: protocol, text: VERSUS_PROTOCOL, ...PROTOCOL_DAYS } };
       if (text) board.versus.seal = await sealBook({ text, count: text.split("\n").length }, prevBoard.versus?.seal, "versus");
-      log.push(`versus: ${todays ? `sheet sealed for ${today} (${todays.pool.length} items in the sample, ${Object.values(todays.picks).map((p) => Object.entries(p).map(([c, l]) => `${c} ${l.length}`).join("/")).join(" | ")})` : "no sheet today (too few measured items)"} · ${board.versus.horizons.map((x) => `${x.h}d: ${x.days} days graded${x.days ? ` · the radar's pick ${x.pick.rate}% · learning ${x.learn.rate}% · noise-checked ${x.radar.rate}% · ranking ${x.rank.rate}% · random ${x.random.rate}%` : ""} · next grade ${x.nextDue || "-"}`).join(" | ")}`);
+      log.push(`versus: ${todays ? `sheet sealed for ${today} (${todays.pool.length} items in the sample, ${Object.values(todays.picks).map((p) => Object.entries(p).map(([c, l]) => `${c} ${l.length}`).join("/")).join(" | ")})` : "no sheet today (too few measured items)"} · ${board.versus.horizons.map((x) => `${x.h}d: ${x.days} days graded${x.days ? ` · the radar's pick (leader) ${x.leader?.rate ?? "-"}% · confirmed ${x.pick.rate}% · learning ${x.learn.rate}% · noise-checked ${x.radar.rate}% · ranking ${x.rank.rate}% · random ${x.random.rate}%` : ""} · next grade ${x.nextDue || "-"}`).join(" | ")}`);
     } catch (err) { log.push(`versus: ${String(err?.message || err).slice(0, 120)}`); }
   }
   // 🚀 The takeoff (radarTakeoff.js; the owner, 27.11: "something nobody has heard of, the next hit,
@@ -2394,7 +2404,8 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
       }
       writeFileSync(join(dir, "news.json"), JSON.stringify(newsState));
       board.news = newsBoard(entries, newsState, today);
-      sources.news = read || Object.keys(newsState).length ? "OK" : "FAILED";
+      // Nothing due (every phrase read within its schedule) is its own state, never a claimed answer.
+      sources.news = read ? "OK" : !asked && Object.keys(newsState).length ? "UP_TO_DATE" : "FAILED";
       const a = board.news.all;
       log.push(`news: ${asked} phrases asked · ${read} read · ${failed} failed · ${limited} only answered "too many requests"${limitedRow >= 2 ? " (stopped for this run)" : ""} · calls ${a.calls}: read ${a.read}, quiet ${a.quiet}, the radar first ${a.ahead}${a.medianAheadDays !== null ? ` (median ${a.medianAheadDays} days ahead)` : ""}, the news first ${a.newsFirst}`);
     } else {

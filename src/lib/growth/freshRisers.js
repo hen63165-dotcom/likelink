@@ -230,9 +230,13 @@ export function freshRisers(pool = {}, items = {}, { rules = FRESH } = {}) {
     if (isSeasonal(e.title)) { seasonal.push(e.id); return; }
     const age = listingAge(items?.[e.id], { rules });
     if (age?.state !== "NEW") { established.push({ id: e.id, weekPct: m.weekPct, firstOrders: age?.firstOrders ?? null, firstDay: age?.firstDay ?? null }); return; }
-    rows.push({ age, id: e.id, title: e.title, image: e.image, buy: e.link, price: e.price, category: e.category, first: e.first, orders: m.orders, ordersBefore: m.ordersBefore, from: m.from, to: m.to, weekPct: m.weekPct, heldPct: before.weekPct, lowPct: ev.lowWeekPct, check: `/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${e.id}.html`)}` });
+    rows.push({ age, id: e.id, title: e.title, image: e.image, buy: e.link, price: e.price, category: e.category, first: e.first, orders: m.orders, ordersBefore: m.ordersBefore, from: m.from, to: m.to, weekPct: m.weekPct, heldPct: before.weekPct, lowPct: ev.lowWeekPct, z: Number.isFinite(ev.z) ? ev.z : null, check: `/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${e.id}.html`)}` });
   });
-  rows.sort((a, b) => b.lowPct - a.lowPct || b.weekPct - a.weekPct || a.orders - b.orders);
+  // Ordered by the growth that beats the counting noise most (the z of the Poisson test). 28.11, the lab
+  // on the real history (run 46191680947): on small listings it stood at or above the simple ranking in
+  // every takeoff test on the later half of the days, while the low end of the bound (the old order)
+  // was the weakest rule at 3 days (AUC 0.54 against the ranking's 0.92).
+  rows.sort((a, b) => (b.z ?? -1e9) - (a.z ?? -1e9) || b.lowPct - a.lowPct || b.weekPct - a.weekPct || a.orders - b.orders);
   const since = entries.map((e) => e.first).filter(Boolean).sort()[0] || null;
   const fastRaw = tested.filter(({ m }) => m.weekPct >= rules.minWeekPct).length;
   established.sort((a, b) => b.weekPct - a.weekPct || (a.id < b.id ? -1 : 1));
