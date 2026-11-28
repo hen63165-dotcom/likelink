@@ -8,12 +8,18 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { backtest } from "../../src/lib/growth/radarBacktest.js";
-import { VARIANTS, followLeader, labRun, labTotals } from "../../src/lib/growth/radarLab.js";
+import { LEADER_POOL, VARIANTS, followLeader, labRun, labTotals } from "../../src/lib/growth/radarLab.js";
 
 const dir = process.argv[2] || "lab-state";
 const file = join(dir, "items.json");
 if (!existsSync(file)) { console.log("lab: no items.json in the state"); process.exit(0); }
 const items = JSON.parse(readFileSync(file, "utf8"));
+const pfile = join(dir, "prices.json");
+const prices = existsSync(pfile) ? JSON.parse(readFileSync(pfile, "utf8")) : null;
+if (prices) {
+  const ids = Object.keys(items).filter((id) => prices[id]);
+  console.log(`lab: price records for ${ids.length} of ${Object.keys(items).length} measured items · ${[...new Set(Object.values(prices).flatMap((r) => (Array.isArray(r) ? r.map((x) => x[0]) : [])))].sort().slice(0, 1)} → latest`);
+}
 const today = process.env.LAB_TODAY || new Date().toISOString().slice(0, 10);
 const readings = Object.values(items).reduce((s, r) => s + (Array.isArray(r) ? r.length : 0), 0);
 const days = [...new Set(Object.values(items).flatMap((r) => (Array.isArray(r) ? r.map((x) => x[0]) : [])))].sort();
@@ -43,7 +49,7 @@ for (const h of bt.horizons) {
 
 // The variants: chosen on the earlier half, checked on the later half (radarLab.js).
 for (const h of [3, 7]) {
-  const rows = labRun(items, today, { h });
+  const rows = labRun(items, today, { h, prices });
   if (!rows.length) { console.log(`\n--- variants ${h}d: no tested day yet`); continue; }
   const half = Math.floor(rows.length / 2);
   const early = labTotals(rows.slice(0, half));
@@ -58,7 +64,11 @@ for (const h of [3, 7]) {
 
 // Follow the leader, walk-forward (radarLab.js followLeader): its hits against the simple ranking's.
 function printLeader(rows, h, label) {
-  const fl = followLeader(rows, h);
+  printLeaderPool(rows, h, label, LEADER_POOL);
+  printLeaderPool(rows, h, `${label} with the price rules`, [...LEADER_POOL, "price-drop", "ranking+cut", "ranking+drop", "vote-rank-drop"]);
+}
+function printLeaderPool(rows, h, label, pool) {
+  const fl = followLeader(rows, h, { pool });
   if (!fl.length) return;
   const of = fl.reduce((s, r) => s + r.k, 0);
   const hits = fl.reduce((s, r) => s + r.hits, 0);
@@ -72,7 +82,7 @@ function printLeader(rows, h, label) {
 // doubling of their orders within h days. Walk-forward like the rest: chosen on the earlier half of
 // the days, checked on the later half. Totals only.
 for (const [h, lineT] of [[5, 100], [7, 100], [7, 50], [6, 100], [6, 50]]) {
-  const rows = labRun(items, today, { h, line: lineT, minO: 10, maxO: 300, perDay: 3000 });
+  const rows = labRun(items, today, { h, line: lineT, minO: 10, maxO: 300, perDay: 3000, prices });
   if (!rows.length) { console.log(`\n--- takeoff ${h}d +${lineT}%: no tested day yet`); continue; }
   const half = Math.max(1, Math.floor(rows.length / 2));
   const early = labTotals(rows.slice(0, half));

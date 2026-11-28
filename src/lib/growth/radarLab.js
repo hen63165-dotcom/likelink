@@ -52,7 +52,27 @@ export const VARIANTS = Object.freeze([
   // pace confirmed by the noise test (a fast week that the counting noise explains drops back).
   { id: "ranking-shrunk", rule: (f) => f.pace * (f.o / (f.o + 30)) },
   { id: "ranking-if-real", rule: (f) => (f.z > 0 ? f.pace : f.pace - 1) },
+  // 28.11 (the owner: "upgrade it so the blind test shows it unequivocally"): information the simple
+  // ranking lacks. The radar records every item's shekel price each morning (prices.json); a real price
+  // cut comes before more orders, above all in a sale season. drop = log(highest price over the 7 days
+  // before ÷ today's price), 0 without a price record. Rules only, so no day sees its future.
+  { id: "price-drop", rule: (f) => f.drop },
+  { id: "ranking+cut", rule: (f) => f.pace + (f.drop >= 0.05 ? 1 : 0) },
+  { id: "ranking+drop", rule: (f) => f.pace + f.drop / 7 },
+  { id: "vote-rank-drop", vote: ["ranking", "price-drop"] },
 ]);
+
+/** The price cut on day d: log(highest price over the 7 days before d ÷ the latest price on or before d). */
+export function dropAt(series, d) {
+  const rows = (Array.isArray(series) ? series : []).filter((r) => Array.isArray(r) && r[1] > 0 && r[0] <= d);
+  if (!rows.length) return 0;
+  const now = rows[rows.length - 1];
+  if (dayNum(d) - dayNum(now[0]) > 2) return 0; // no price read near that morning
+  const before = rows.filter((r) => { const g = dayNum(now[0]) - dayNum(r[0]); return g >= 1 && g <= 7; });
+  if (!before.length) return 0;
+  const hi = Math.max(...before.map((r) => r[1]));
+  return Math.max(-1, Math.min(2, Math.log(hi / now[1])));
+}
 
 // Follow the leader (28.11): each morning the radar takes the rule whose top-k hit share is the best
 // over the earlier days whose outcome was already known that morning (d' + h <= d); with no such day,
@@ -89,7 +109,7 @@ export function lineScore(o, pace, { h = 3, line = 10 } = {}) {
 }
 
 /** Every variant, day by day, horizon h: per day the pool size, its base rate and each variant's top-k hits and AUC. */
-export function labRun(items, today, { h = 3, k = 20, perDay = 400, maxDays = 30, promise = PROMISE, variants = VARIANTS, line: lineAt = null, minO = null, maxO = Infinity } = {}) {
+export function labRun(items, today, { h = 3, k = 20, perDay = 400, maxDays = 30, promise = PROMISE, variants = VARIANTS, line: lineAt = null, minO = null, maxO = Infinity, prices = null } = {}) {
   // `line`, `minO` and `maxO` default to the head-to-head's own pool and line; the takeoff test asks
   // for small listings only (minO–maxO orders in 30 days) and a doubling (line 100).
   const line = Number.isFinite(lineAt) ? lineAt : promise.chanceLine[h];
@@ -101,9 +121,10 @@ export function labRun(items, today, { h = 3, k = 20, perDay = 400, maxDays = 30
     const ids = Object.keys(items).filter((id) => inSize(featuresAt(items[id], d, { rules: promise })?.o ?? -1)).sort((a, b) => fnv(`${d}|${a}`) - fnv(`${d}|${b}`) || (a < b ? -1 : 1)).slice(0, perDay);
     const pool = [];
     for (const id of ids) {
-      const f = richFeatures(items[id], d, { promise });
+      const f0 = richFeatures(items[id], d, { promise });
       const y = targetAt(items[id], dayStr(dayNum(d) + h), { rules: promise });
-      if (!f || !y) continue;
+      if (!f0 || !y) continue;
+      const f = { ...f0, drop: prices ? dropAt(prices[id], d) : 0 };
       pool.push({ id, f, y: y.v, hit: reached(f.o, y.v, line) });
     }
     if (pool.length < 40) continue;
