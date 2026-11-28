@@ -43,12 +43,13 @@ export const DUELLISTS = Object.freeze(["pick", "learn", "radar", "noise", "lps"
 // hash, and every earlier morning shows the text it ran under. The competitors' own picks are closed
 // and paid, so the yardsticks are the simple ranking and chance; the field table names each company.
 export const VERSUS_PROTOCOL = `LikeLink2 radar - the sealed blind test - protocol v1
-Start: 2026-11-29. End: 2027-01-27 (60 mornings).
+Primary test: 30 mornings, 2026-11-29 to 2026-12-28. The result is read once, on 2026-12-29, and published that day. The test then continues every morning under the same rules, and a second reading on 2027-01-27 (60 mornings) is published apart.
+During the 30 mornings the code that makes and grades the picks stays as it is on 2026-11-29; any change to it is published with its date.
 Every morning, before anything happens, the radar seals a sheet: one public sample of up to 400 AliExpress listings with at least 10 orders in their last 30 days, chosen by a hash of the day and the item number, and from it 20 picks for each contender.
 Contenders: the radar's pick (each morning the rule with the best graded record so far, in a walk-forward backtest that sees only days already graded; the simple ranking when it leads), the simple ranking (fastest order growth over the last week), a random pick (the first 20 of the hash order), and the other rules the radar tests (confirmed momentum, growth beyond the counting noise, the low end of the growth, two learning models).
 Grading: by the store's own 30-day order count. After 3 days a pick grew when it reached +10% and at least one more order; after 7 days, +25%. A pick the radar could not read within 3 days of its due day is left out. No grade is ever edited.
 Result: the radar's pick against the simple ranking, mornings won and lost, with a two-sided sign test, at 3 days and at 7 days. The radar leads only with more mornings won than lost and p <= 0.05. Every result is published, a loss included.`;
-export const PROTOCOL_DAYS = Object.freeze({ from: "2026-11-29", to: "2027-01-27" });
+export const PROTOCOL_DAYS = Object.freeze({ from: "2026-11-29", to: "2026-12-28", report: "2026-12-29", second: "2027-01-27" });
 
 /** The rules the leader can be (radarBacktest.js LEADER_POOL). */
 export const LEADS = Object.freeze(["rank", "pick", "noise", "lps", "learn", "radar"]);

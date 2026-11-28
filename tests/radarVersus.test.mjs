@@ -139,7 +139,8 @@ test("the blind test's protocol is sealed with every sheet and kept only as writ
   assert.match(VERSUS_PROTOCOL, /2026-11-29/);
   assert.match(VERSUS_PROTOCOL, /p <= 0\.05/);
   assert.match(VERSUS_PROTOCOL, /a loss included/);
-  assert.deepEqual(PROTOCOL_DAYS, { from: "2026-11-29", to: "2027-01-27" });
+  assert.deepEqual(PROTOCOL_DAYS, { from: "2026-11-29", to: "2026-12-28", report: "2026-12-29", second: "2027-01-27" });
+  assert.match(VERSUS_PROTOCOL, /30 mornings, 2026-11-29 to 2026-12-28/);
   const kept = cleanVersus({ horizons: [], protocol: { sha, text: VERSUS_PROTOCOL } });
   assert.equal(kept.protocol.sha, sha);
   assert.equal(cleanVersus({ horizons: [], protocol: { sha, text: `${VERSUS_PROTOCOL} (edited)` } }).protocol, null, "an edited text never reaches the page");
