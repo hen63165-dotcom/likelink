@@ -6,6 +6,7 @@
 // Free during the trial. The store buttons are LikeLink2's tracked links, with the
 // disclosure above them; an exit is one click event (med "radar") in the owner's numbers.
 import { radarSide } from "../../lib/growth/radarField.js";
+import { scorecard } from "../../lib/growth/radarScorecard.js";
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import { PARTNER_NAMES, bothMarkets } from "../../lib/growth/tradeSignal.js";
@@ -1557,6 +1558,42 @@ function RivalRace({ rivals }) {
 }
 
 // 🏟️ One by one (radarField.js): every company in its own words with its source; the radar's side from the board.
+// 📋 The 30-day report (radarScorecard.js), built before the test began: ChatGPT's five questions from
+// the owner's plan, answered from today's board only; published as it stands on the report day.
+const SC_STATE = { MEASURING: ["נמדד", "Measuring"], MEASURED: ["נמדד עד עכשיו", "Measured so far"], LEADS: ["הרדאר מוביל", "The radar leads"], BEHIND: ["הרדאר מאחור", "The radar is behind"], EVEN: ["שווים", "Even"], NOT_YET_SIGNIFICANT: ["עוד צריך בקרים כדי שיהיה מובהק", "More mornings needed to be significant"] };
+function ThirtyDays({ board }) {
+  const { L } = useL();
+  const s = scorecard(board, israelDay(new Date().toISOString()));
+  const q = {
+    rivals: ["כמה מוצרים הרדאר אמר לפני החברות", "How many products the radar named before the companies"],
+    record: ["כמה מהקביעות שלו התממשו", "How many of its calls came true"],
+    lead: ["כמה זמן יתרון הוא נתן מול החיפוש של גוגל", "How much lead it gave over Google's own search"],
+    israel: ["האם זיהה פערים בישראל לפני שהמוצרים הגיעו", "Whether it spotted gaps in Israel before the products arrived"],
+    duel: ["האם הוא טוב יותר מדירוג פשוט, במבחן העיוור", "Whether it beats a simple ranking, in the blind test"],
+  };
+  const fact = (r) => {
+    const v = r.value;
+    if (!v || (Array.isArray(v) && !v.length)) return L("הרישום מתחיל", "The record is starting");
+    if (r.id === "rivals") return L(`${v.compared} הושוו · הרדאר ראשון ${v.ahead} · הן ראשונות ${v.rivalFirst} · עוד שקט אצלן ${v.quiet}`, `${v.compared} compared · the radar first ${v.ahead} · they first ${v.rivalFirst} · still quiet there ${v.quiet}`);
+    if (r.id === "record") return L(`${v.graded} קיבלו ציון · ${v.hits} פגעו${v.accuracy !== null ? ` (${v.accuracy}%)` : ""} · ${v.pending} מחכות לציון`, `${v.graded} graded · ${v.hits} hit${v.accuracy !== null ? ` (${v.accuracy}%)` : ""} · ${v.pending} waiting`);
+    if (r.id === "lead") return L(`${v.read} נקראו · הרדאר ראשון ${v.ahead}${v.medianDays !== null ? ` (חציון ${v.medianDays} ימים לפחות)` : ""} · גוגל ראשון ${v.googleFirst} · עוד שקט ${v.quiet}`, `${v.read} read · the radar first ${v.ahead}${v.medianDays !== null ? ` (median at least ${v.medianDays} days)` : ""} · Google first ${v.googleFirst} · still quiet ${v.quiet}`);
+    if (r.id === "israel") return L(`${v.arrivals} הגעות לישראל נצפו אחרי קביעה${v.typicalDays !== null ? ` · בדרך כלל ${v.typicalDays} ימים אחרי` : ""}`, `${v.arrivals} arrivals in Israel observed after a call${v.typicalDays !== null ? ` · typically ${v.typicalDays} days later` : ""}`);
+    return v.map((x) => L(`${x.h} ימים: ${x.days} בקרים קיבלו ציון · הרדאר ${x.radar ?? "—"}% מול הדירוג ${x.rank ?? "—"}% · ניצח ${x.wins}, הפסיד ${x.losses}, תיקו ${x.ties}${x.p !== null ? ` · p ${x.p}` : ""}`, `${x.h} days: ${x.days} mornings graded · the radar ${x.radar ?? "—"}% vs the ranking ${x.rank ?? "—"}% · won ${x.wins}, lost ${x.losses}, tied ${x.ties}${x.p !== null ? ` · p ${x.p}` : ""}`)).join(" | ");
+  };
+  return (
+    <section className="lx-card lx-rdr-panel mt-4 p-5" id="report30">
+      <h2 className="text-[20px] font-black">{L(`📋 דוח 30 הימים: בוקר ${s.day} מתוך ${s.of}`, `📋 The 30-day report: morning ${s.day} of ${s.of}`)}</h2>
+      <p className="mt-1 text-[14px] leading-6">{L(`המבחן רץ מ־${dm(s.from)} עד ${dm(s.to)}, והדוח מתפרסם ב־${dm(s.report)} כפי שהוא, גם אם הרדאר מפסיד. חמש השאלות נקבעו לפני הבוקר הראשון, וכל תשובה נקראת מהלוח של היום.`, `The test runs ${dm(s.from)}–${dm(s.to)}, and the report is published on ${dm(s.report)} as it stands, a loss included. The five questions were set before the first morning, and every answer is read from today's board.`)}</p>
+      {s.rows.map((r) => (
+        <div key={r.id} className="lx-card lx-rdr-item mt-2 p-3">
+          <p className="text-[15px] font-extrabold">{L(q[r.id][0], q[r.id][1])} <span className="lx-rdr-pill ms-1">{L(SC_STATE[r.state][0], SC_STATE[r.state][1])}</span></p>
+          <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{fact(r)}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 // 🏔️ The radar's own standard (the owner, 28.11: "I don't want you to compare it to Exploding Topics or
 // any company; rise above them all"): what the radar proves every morning, each line read live from
 // today's board with the place on this page where anyone checks it. No other company is named here.
@@ -2937,6 +2974,7 @@ export function RadarPage() {
 
       <div role="tabpanel" id="rdr-panel-proof" aria-labelledby="rdr-tab-proof" hidden={tab !== "proof"}>
         {board?.callGate ? <GateLine g={board.callGate} /> : null}
+        {board ? <ThirtyDays board={board} /> : null}
         {board ? <RecordTable board={board} /> : null}
         {board?.news?.all?.calls ? <NewsRace news={board.news} /> : null}
         {board?.rivals ? <RivalRace rivals={board.rivals} /> : null}
