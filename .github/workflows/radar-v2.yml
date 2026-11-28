@@ -1,0 +1,76 @@
+# 📡 Radar V2 in the shadow (docs/radar-v2/ARCHITECTURE.md; the owner, 28.11: "כן לארכיטקטורה"):
+# after Radar V1's morning run on main succeeded, V2 downloads V1's encrypted state READ ONLY (nothing
+# is ever uploaded back to the `radar` release), computes its own entities, scores, sealed sheets,
+# grades, weights and backtest, and keeps them on its OWN release: `radar-v2` from main,
+# `radar-v2-preview` from any other branch. It gets none of the keys whose quotas or powers are V1's
+# (no AliExpress, no YouTube, no database, no API); the only network it asks is Google's public
+# suggestions for its own claims (robots.txt first) and, from main, the OpenTimestamps calendars.
+# V1's workflow is not changed by this file: this one only listens for it to finish.
+name: Radar V2 (shadow)
+on:
+  workflow_run:
+    workflows: ["Trend radar"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - radar-v2/**
+      - scripts/radar-v2/**
+      - .github/workflows/radar-v2.yml
+permissions:
+  contents: write
+concurrency:
+  group: radar-v2-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  shadow:
+    # Only after a successful V1 run on main (or by hand / a V2 branch push).
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Which release is V2's
+        run: |
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then echo "RELEASE=radar-v2" >> "$GITHUB_ENV"; echo "V2_MAIN=1" >> "$GITHUB_ENV"; else echo "RELEASE=radar-v2-preview" >> "$GITHUB_ENV"; echo "V2_MAIN=0" >> "$GITHUB_ENV"; fi
+      - name: Radar V1's state (read only)
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          mkdir -p v1-state
+          gh release download radar --dir v1-state --pattern state.enc --clobber
+          node scripts/catalog/radar-state.mjs unpack v1-state
+          rm -f v1-state/state.enc
+      - name: V2's own state
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_V2_STATE_KEY: ${{ secrets.RADAR_V2_STATE_KEY }}
+        run: |
+          mkdir -p v2-state
+          if gh release view "$RELEASE" >/dev/null 2>&1; then
+            gh release download "$RELEASE" --dir v2-state --pattern state-v2.enc --clobber || true
+          fi
+          node scripts/radar-v2/state.mjs unpack v2-state
+      - name: Radar V2
+        run: |
+          set -o pipefail
+          timeout 1500 node scripts/radar-v2/run.mjs v1-state v2-state | tee /tmp/v2.txt
+          { echo "### Radar V2 (shadow)"; echo '```'; cat /tmp/v2.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep V2's state (encrypted) and its public ledger
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_V2_STATE_KEY: ${{ secrets.RADAR_V2_STATE_KEY }}
+        run: |
+          node scripts/radar-v2/state.mjs pack v2-state
+          if ! gh release view "$RELEASE" >/dev/null 2>&1; then
+            gh release create "$RELEASE" --prerelease --title "Radar V2 (shadow) state" --notes "Radar V2 in shadow mode beside Radar V1: its encrypted state, its public hash-chained ledger and its totals. Nothing here changes V1."
+          fi
+          gh release upload "$RELEASE" v2-state/state-v2.enc v2-state/v2-ledger-public.json v2-state/v2-record-public.json --clobber
