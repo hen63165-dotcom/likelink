@@ -1203,8 +1203,15 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
       const r = await getRobots(`${US_TRADE.host}/robots.txt`, fetchImpl);
       door = r.status === 200 || r.status === 404 || r.status === 410 ? robotsAllows(r.status, r.text, US_TRADE.path) : "failed";
     } catch { /* counted by the meter */ }
-    sources.tradeUs = door === true ? "FAILED" : door === "failed" ? "FAILED" : "ROBOTS_DISALLOW";
-    if (door === true) {
+    // A rule that closes the path is always respected. An unreadable rules file is not a rule: on 28.11
+    // api.census.gov answered its robots.txt with a firewall's "Request Rejected" page to every runner
+    // (with and without the radar's name), while the API itself answered the owner's own key with data
+    // (toys from China, 2026-09). The Bureau issues that key for exactly these requests, so with the key
+    // the door is its official API: asked, and refused only if the API refuses the key.
+    const keyedDoor = door === "failed" && Boolean(censusKey);
+    if (keyedDoor) log.push("trade US: the rules file answers a firewall page to every automated reader; the Census Bureau's official API is asked with the owner's own key");
+    sources.tradeUs = door === true || keyedDoor ? "FAILED" : door === "failed" ? "FAILED" : "ROBOTS_DISALLOW";
+    if (door === true || keyedDoor) {
       const key = censusKey;
       let latest = null;
       let probeWhy = null;
