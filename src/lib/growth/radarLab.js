@@ -47,7 +47,37 @@ export const VARIANTS = Object.freeze([
   { id: "vote-4", vote: ["ranking", "beats-noise", "line-week", "confirmed"] },
   { id: "vote-5", vote: ["ranking", "beats-noise", "line-week", "confirmed", "learn-pace-size"] },
   { id: "vote-noise-rank", vote: ["ranking", "beats-noise"] },
+  // 28.11 (an outside audit: "the radar's ordering lags the simple ranking"): the week's pace shrunk
+  // toward zero for small counts (a jump from 10 to 15 orders is mostly counting noise), and the week's
+  // pace confirmed by the noise test (a fast week that the counting noise explains drops back).
+  { id: "ranking-shrunk", rule: (f) => f.pace * (f.o / (f.o + 30)) },
+  { id: "ranking-if-real", rule: (f) => (f.z > 0 ? f.pace : f.pace - 1) },
 ]);
+
+// Follow the leader (28.11): each morning the radar takes the rule whose top-k hit share is the best
+// over the earlier days whose outcome was already known that morning (d' + h <= d); with no such day,
+// or on a tie, the simple ranking. Walk-forward: no day sees its own outcome or a later one.
+export const LEADER_POOL = Object.freeze(["ranking", "confirmed", "beats-noise", "line-week", "ranking-shrunk", "ranking-if-real", "learn-pace-size"]);
+export function followLeader(rows, h, { pool = LEADER_POOL, fallback = "ranking" } = {}) {
+  const sorted = [...rows].sort((a, b) => (a.d < b.d ? -1 : 1));
+  const out = [];
+  for (const row of sorted) {
+    const known = sorted.filter((r) => dayNum(r.d) + h <= dayNum(row.d));
+    let leader = fallback;
+    let best = -1;
+    for (const id of pool) {
+      const part = known.filter((r) => r.v[id]);
+      const of = part.reduce((s, r) => s + r.v[id].k, 0);
+      if (!of) continue;
+      const rate = part.reduce((s, r) => s + r.v[id].hits, 0) / of;
+      if (rate > best + 1e-12 || (Math.abs(rate - best) <= 1e-12 && id === fallback)) { best = rate; leader = id; }
+    }
+    const v = row.v[leader] || row.v[fallback];
+    if (!v) continue;
+    out.push({ d: row.d, leader: row.v[leader] ? leader : fallback, hits: v.hits, k: v.k, rank: row.v[fallback]?.hits ?? null });
+  }
+  return out;
+}
 
 /** How many noise units the expected gain of the 30-day count stands above the line's need, h days on. */
 export function lineScore(o, pace, { h = 3, line = 10 } = {}) {
