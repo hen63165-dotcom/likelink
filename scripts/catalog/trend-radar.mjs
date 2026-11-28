@@ -79,7 +79,7 @@ import { TREND_CATEGORIES } from "../../src/lib/growth/trendBoard.js";
 import { buildHookSet, parseTrendsRss } from "../../src/lib/growth/likeloop.js";
 import { enrich } from "../../src/lib/growth/radarIntel.js";
 import { PRODUCTION_ORIGIN } from "../../src/constants/domain.js";
-import { HOT as HOT_RULES, addItemReading, itemMomentum, siteHotness } from "../../src/lib/growth/radarOpportunity.js";
+import { ACTIONS, HOT as HOT_RULES, addItemReading, gatedAction, itemMomentum, siteHotness } from "../../src/lib/growth/radarOpportunity.js";
 import { CLOUD } from "../../src/constants/cloud.js";
 import { aliItemId } from "./sync-aliexpress.mjs";
 import { ENGINES, TRENDS_GEOS, WORLD_MARKETS, addWorld, cjkExtensions, calibrationOf, earlyCall, echoOf, factoryOf, finishLinesOf, leadOf, ledgerOf, parseEngine, productTrend, sealOf, signalsNeeded, stampFirsts, trendingAbroad, trendsRssUrl, worldPulseOf, worldReading } from "../../src/lib/growth/worldPulse.js";
@@ -1870,6 +1870,7 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
   const earlyRecordBefore = trackRecord(calls.filter((x) => x.kind === "early"));
   const need = signalsNeeded(earlyRecordBefore);
   const gates = [];
+  const gateFixed = [];
   for (const c of board.concepts || []) {
     c.world = worldPulseOf(worldMap[c.id] || []);
     c.early = earlyCall({ world: c.world, stage: c.stage, listings: c.listings, gap: c.gap, need, before: (prevBoard.concepts || []).find((x) => x.id === c.id)?.early, ads: c.social?.ads });
@@ -1878,6 +1879,9 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
     const gate = callGate(c, signals(readings[c.id] || []));
     gates.push({ id: c.id, ...gate });
     c.gateWhy = gate.ok ? "ok" : gate.why;
+    // The gate has the last word on the card's action too (radarOpportunity.js gatedAction).
+    const gated = gatedAction(c.action, { gateWhy: gate.ok ? null : gate.why, gap: c.gap, worldGap: c.worldGap });
+    if (gated !== c.action) { gateFixed.push(`${c.id} ${c.action}→${gated}`); c.action = gated; c.actionHe = ACTIONS[gated]; }
     if (gate.ok) calls = updateCalls(calls, c.id, c.stage, readings[c.id], { now, open: true });
     // A call is saved the day it is made (graded by updateCalls after 14 days like every call).
     const latest = (readings[c.id] || []).at(-1);
@@ -1894,6 +1898,7 @@ export async function run(dir, { env = process.env, fetchImpl = globalThis.fetch
   // The gate's morning (callGate.js): how many kinds rose, how many were called, why the others were kept
   // out. The record includes today's calls (they open here now, after the whole gate).
   board.callGate = { d: today, ...gateTally(gates) };
+  if (gateFixed.length) log.push(`call gate on the cards' actions: ${gateFixed.length} changed · ${gateFixed.slice(0, 12).join(", ")}`);
   board.record = trackRecord(calls);
   log.push(`call gate: ${board.callGate.rising} kinds rising · called ${board.callGate.called} · kept out: ${["israel_arrived", "world_known", "world_spreading", "world_unmeasured", "buzz", "fading", "saturated", "noise", "unmeasured"].map((k) => `${k} ${board.callGate[k]}`).join(", ")} · out: ${gates.filter((g) => !g.ok && g.why !== "stage").slice(0, 10).map((g) => `${g.id} (${g.why})`).join(", ") || "none"}`);
   board.supply = supplyBoard(board.concepts);
