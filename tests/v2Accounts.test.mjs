@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
-const FILES = ["radar-v2/supabase/v2_tables.sql", "radar-v2/supabase/v2_accounts.sql"];
+const FILES = ["radar-v2/supabase/v2_tables.sql", "radar-v2/supabase/v2_accounts.sql", "radar-v2/supabase/v2_billing.sql"];
 const DB = `v2acc_${process.pid}`;
 const psqlOk = (() => { try { return spawnSync("pg_isready", [], { encoding: "utf8" }).status === 0 && spawnSync("su", ["postgres", "-c", "psql -tAc 'select 1'"], { encoding: "utf8" }).stdout.trim() === "1"; } catch { return false; } })();
 const sql = (q, { db = DB, role = null, fail = false } = {}) => {
@@ -15,9 +15,9 @@ const sql = (q, { db = DB, role = null, fail = false } = {}) => {
   return r.stdout.trim();
 };
 
-test("the file adds only v2_* tables, no person's details and no IP, outside supabase/migrations/", () => {
-  const text = readFileSync(FILES[1], "utf8");
-  assert.ok(!existsSync("supabase/migrations/v2_accounts.sql"));
+test("the files add only v2_* tables, no person's details and no IP, outside supabase/migrations/", () => {
+  const text = readFileSync(FILES[1], "utf8") + readFileSync(FILES[2], "utf8");
+  assert.ok(!existsSync("supabase/migrations/v2_accounts.sql") && !existsSync("supabase/migrations/v2_billing.sql"));
   for (const m of text.matchAll(/create table public\.(\w+)/g)) assert.match(m[1], /^v2_/);
   assert.ok(!/\b(email|phone|full_name|first_name|address|ip)\s+(text|inet|varchar|citext)/i.test(text), "no e-mail, phone, name, address or IP column");
   assert.ok(!/public\.(kv|profiles|app_state)\b/.test(text), "never V1's or the site's tables");
@@ -37,7 +37,7 @@ test("on a real Postgres: one owner key, payments kept, brain versions fixed, th
     assert.equal(chk.tables, chk.rls_forced, "RLS forced on every V2 table");
     assert.equal(chk.append_only_triggers, 9, "the 8 proof tables and the payment records");
     assert.deepEqual(chk.anon_readable, ["v2_ledger", "v2_ledger_reveals"]);
-    for (const t of ["v2_accounts", "v2_passkeys", "v2_config", "v2_daily_digests", "v2_brain_vault", "v2_payment_events"]) {
+    for (const t of ["v2_accounts", "v2_passkeys", "v2_config", "v2_daily_digests", "v2_brain_vault", "v2_payment_events", "v2_refund_requests"]) {
       assert.match(sql(`select count(*) from public.${t}`, { role: "anon", fail: true }) || "", /permission denied/, `${t} closed to anon`);
       assert.match(sql(`select count(*) from public.${t}`, { role: "authenticated", fail: true }) || "", /permission denied/, `${t} closed to signed-in users`);
     }
@@ -83,6 +83,16 @@ test("on a real Postgres: one owner key, payments kept, brain versions fixed, th
     assert.equal(Number(d.money.revenue_ils), 149);
     assert.equal(sql(`select count(*) from public.v2_daily_digests`), "1");
     assert.ok(!/[0-9a-f]{32}/.test(JSON.stringify(d)), "no hash in the digest");
+
+    // The command room's overview: counts and sums only; only the service role may run it.
+    const ov = JSON.parse(sql(`select public.v2_overview()`));
+    assert.equal(Number(ov.money.revenue_total_ils), 149);
+    assert.equal(ov.users.accounts, 1);
+    assert.equal(ov.digests_unread, 1);
+    assert.ok(!/[0-9a-f]{32}/.test(JSON.stringify(ov)), "no hash in the overview");
+    assert.match(sql(`select public.v2_overview()`, { role: "anon", fail: true }) || "", /permission denied/);
+    assert.equal(sql(`select string_agg(name, ',' order by name) from public.v2_flags`), "accounts,billing,go,ingest,public,pulse,verify");
+    assert.match(sql(`insert into public.v2_refund_requests (id, provider_ref, env, amount, reason) values ('rr_x', 'I-1', 'live', 1, 'gift')`, { fail: true }) || "", /check/, "only the two lawful reasons");
   } finally {
     sql(`drop database if exists ${DB}`, { db: "postgres" });
   }

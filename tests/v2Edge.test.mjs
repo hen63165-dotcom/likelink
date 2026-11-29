@@ -178,4 +178,15 @@ test("the files in the repository are exactly what radar-v2 runs (a change needs
   for (const [f, sha] of Object.entries(pin.files)) assert.equal(createHash("sha256").update(readFileSync(`radar-v2/${f}`)).digest("hex"), sha, `radar-v2/${f} differs from deployed version ${pin.version}: deploy it, then re-pin`);
   const imports = [...readFileSync("radar-v2/edge/index.js", "utf8").matchAll(/from "\.\/([a-z]+\.js)"/g)].map((m) => `edge/${m[1]}`);
   for (const f of imports) assert.ok(pin.files[f], `${f} is imported but not in the deployed set`);
+  // Every file any deployed file imports is deployed too (a missing one fails at load time).
+  for (const f of Object.keys(pin.files)) {
+    const dir = f.split("/").slice(0, -1).join("/");
+    for (const m of readFileSync(`radar-v2/${f}`, "utf8").matchAll(/from "(\.{1,2}\/[a-z/]+\.js)"/g)) {
+      const target = new URL(m[1], `file:///${dir}/`).pathname.slice(1);
+      assert.ok(pin.files[target], `${target} (imported by ${f}) is not in the deployed set`);
+    }
+  }
+  // The running code's fingerprint (shown on /api/v2/pulse) is the repository's.
+  const { codeFingerprint } = await import("../radar-v2/edge/fingerprint.js");
+  assert.equal(await codeFingerprint(async (t) => createHash("sha256").update(t).digest("hex")), pin.build, "the pinned build fingerprint is the repository's code");
 });

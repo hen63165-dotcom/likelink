@@ -37,7 +37,11 @@ test("the probes: both doors, every route, the honeypot only once a day and last
   for (const r of ["pulse", "verify", "go", "ingest", "selfcheck"]) assert.ok(fn.some((p) => p.route === r), r);
 });
 
-function fakeV2({ leakPulse = false } = {}) {
+const { codeFingerprint } = await import("../radar-v2/edge/fingerprint.js");
+const { createHash } = await import("node:crypto");
+const BUILD = await codeFingerprint(async (t) => createHash("sha256").update(t).digest("hex"));
+
+function fakeV2({ leakPulse = false, build = BUILD, openRoom = false } = {}) {
   const sent = [];
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(url);
@@ -45,7 +49,10 @@ function fakeV2({ leakPulse = false } = {}) {
     const res = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
     if (path === "/api/v2/selfcheck" && init.headers?.authorization === "Bearer machine-secret-ok") { sent.push(JSON.parse(init.body)); return res(200, { ok: true, tables: 23, rls_forced: 23, append_only: 8, isolated: JSON.parse(init.body).isolate }); }
     if (path === "/api/v2/selfcheck" || path === "/api/v2/ingest") return res(401, { error: "unauthorized", message: "Not allowed." });
-    if (path === "/api/v2/pulse") return res(200, leakPulse ? { sealedDays: 0, threshold: 0.4 } : { sealedDays: 0, first: null, latest: null, chainOk: null });
+    if (path === "/api/v2/pulse") return res(200, leakPulse ? { sealedDays: 0, threshold: 0.4, build } : { sealedDays: 0, first: null, latest: null, chainOk: null, build });
+    if (path === "/api/v2/me") return res(401, { error: "sign_in_required", message: "Please sign in first." });
+    if (path === "/api/v2/paypal/webhook") return res(401, { error: "unauthorized", message: "Not allowed." });
+    if (openRoom && path === "/api/v2/admin/overview") return res(200, { money: {} });
     if (path.startsWith("/go/")) return res(404, { error: path === "/go/aaaaaaaaaaaa" ? "unknown_link" : "not_found", message: "x" });
     return res(404, { error: "not_found", message: "Not found." });
   };
@@ -60,6 +67,16 @@ test("all clear: every probe as it must be, the report and no isolation sent to 
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].isolate, []);
   assert.deepEqual({ ...sent[0].report, probes: undefined }, { probes: undefined, failed: [], npm_audit_ok: true, v1_freeze_ok: true });
+});
+
+test("a function running other code than the repository's, or a command room open to a stranger, is red", async () => {
+  const drift = await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" }, fetchImpl: fakeV2({ build: "0000000000000000" }).fetchImpl });
+  assert.ok(drift.failed.includes("fn_pulse_build_drift"));
+  assert.equal(drift.ok, false);
+  const open = await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" }, fetchImpl: fakeV2({ openRoom: true }).fetchImpl });
+  assert.ok(open.failed.includes("fn_admin_overview_open"));
+  assert.equal(open.ok, false);
+  assert.deepEqual(isolateFor(["fn_me_noauth_open"]), ["accounts"]);
 });
 
 test("a leak is isolated and reported; without the machine secret, or with V1 changed, the run is red", async () => {
