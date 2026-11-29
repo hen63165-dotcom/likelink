@@ -2,9 +2,8 @@
 // product, full screen, no talking, little text. The footage is the store's own product video
 // (fetched through her affiliate account), labelled on every frame as the seller's video, never
 // as ours or as a customer's. One caption at a time in the grid's style (black on a white box,
-// upper third), then the end card "תגיבי 'אני'". The clips are silent; a soft generated bed plays.
+// upper third), then the end card "תגיבי 'אני'". The clips are silent and no music is added (27.11).
 import { loadFont } from "@remotion/fonts";
-import { Audio } from "@remotion/media";
 import { AbsoluteFill, Easing, Freeze, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
 const he = (w: string) => loadFont({ family: "HeeboHe", url: staticFile(`heebo-hebrew-${w}-normal.woff2`), weight: w });
@@ -133,7 +132,7 @@ export const HandsReel: React.FC<HandsProps> = (p) => {
           />
         </Freeze>
       </Sequence>
-      <Audio src={staticFile("bed.m4a")} volume={(f) => interpolate(f, [0, 10, totalSeconds(p) * fps - 20, totalSeconds(p) * fps], [0, 0.8, 0.8, 0], clamp)} />
+      {/* no music under any post (the owner, 27.11): the render is silent; a silent AAC track is added after it */}
       <Caption lines={p.lines} />
       <EndCard name={p.name} from={endFrom} />
       <div style={{ ...pill, top: 120, padding: "10px 30px", fontSize: 36, fontWeight: 800 }}>#פרסומת · קישור שותפים</div>
