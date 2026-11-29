@@ -40,7 +40,7 @@ export function sitemapOk(xml) {
 }
 
 /** The visible words of a page (tags, styles, scripts and the doctype left out). Pure. */
-export const visibleText = (html) => String(html || "").replace(/<!doctype[^>]*>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ");
+export const visibleText = (html) => String(html || "").replace(/<!doctype[^>]*>/gi, " ").replace(/<style\b[\s\S]*?<\/style[^>]*>/gi, " ").replace(/<script\b[\s\S]*?<\/script[^>]*>/gi, " ").replace(/<[^>]+>/g, " ");
 
 /** Why a page is refused, or null when it is the function's proof page for this id. Pure. */
 export function pageProblem(id, html) {

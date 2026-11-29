@@ -173,7 +173,7 @@ test("the routes: the manifest answers from the rows, a watch needs the site's o
     const url = new URL(String(u));
     const p = url.pathname + url.search;
     const json = (x) => new Response(JSON.stringify(x), { status: 200 });
-    if (url.hostname.endsWith("github.io")) return json({ promise: { chanceSince: "2026-11-01", chance: [{ h: 3, n: 361, brier: 0.036 }] } });
+    if (url.hostname === "hen63165-dotcom.github.io") return json({ promise: { chanceSince: "2026-11-01", chance: [{ h: 3, n: 361, brier: 0.036 }] } });
     if (p.startsWith("/rest/v1/v2_flags")) return json([]);
     if (p.startsWith("/rest/v1/v2_ledger_reveals?book=eq.i")) return json([{ d: "2026-11-20", text: "v2|2026-11-20|i|v1\ni|LOCK" }]);
     if (p.startsWith("/rest/v1/v2_ledger_reveals?book=eq.k")) return json([]);
