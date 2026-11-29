@@ -24,7 +24,10 @@
   .skip:focus { top: 12px; }
   header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 16px; }
   header { display: flex; justify-content: space-between; align-items: center; padding-block: 18px; border-bottom: 1px solid var(--line); }
-  header a { color: var(--ink); text-decoration: none; font-weight: 700; }
+  header { gap: 6px 16px; flex-wrap: wrap; }
+  header a { color: var(--ink); text-decoration: none; font-weight: 700; white-space: nowrap; }
+  h1, h2 { text-wrap: balance; }
+  p, li, dd { text-wrap: pretty; }
   .hero { padding: 40px 0 8px; }
   .eyebrow { display: inline-block; background: var(--sky); color: var(--sky-ink); font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 999px; }
   h1 { font-family: "Frank Ruhl Libre", Georgia, "Times New Roman", serif; font-size: clamp(32px, 6vw, 46px); line-height: 1.15; margin: 14px 0 12px; letter-spacing: -0.01em; }
@@ -62,7 +65,8 @@
   .rel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
   .rel-head [data-release-msg] { font-size: 19px; font-weight: 700; margin: 0; }
   .rel-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 14px 0 0; min-height: 9.5em; }
-  .rel-dl dt { color: var(--muted); } .rel-dl dd { margin: 0; overflow-wrap: anywhere; }
+  .rel-dl dt { color: var(--muted); } .rel-dl dd { margin: 0; overflow-wrap: break-word; }
+  @media (max-width: 520px) { .rel-dl { grid-template-columns: minmax(0, 8.5em) 1fr; } }
   ul.notes { margin: 12px 0 0; padding-inline-start: 22px; }
   .btn { display: inline-block; background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 16px; font-weight: 700; text-decoration: none; }
   .btn[hidden] { display: none; }
