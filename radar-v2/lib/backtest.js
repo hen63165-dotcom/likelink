@@ -11,7 +11,7 @@
 // listings that left it earlier are not tested (survivorship, said on every report).
 import { V2, addDays, isDay } from "./config.js";
 import { PRIOR, basketOrders, scoreEntities } from "./score.js";
-import { gradeGrowth, pickDay } from "./predict.js";
+import { gradeGrowth, gradeTrap, pickDay } from "./predict.js";
 import { CALIBRATE, calibrateHorizon, fitLogistic } from "./calibrate.js";
 import { auc, signTest } from "../../src/lib/growth/radarBacktest.js";
 
@@ -56,18 +56,23 @@ export function walkForward(registry = {}, ctx = {}, h, { rules = V2, v1Calls = 
     if (cal.adopt) weights = cal.weights;
     const scored = scoreEntities(registry, d, { ...ctx, weights: PRIOR });
     const walkScored = weights === PRIOR ? scored : scoreEntities(registry, d, { ...ctx, weights });
-    const prior = pickDay(scored, d, { rules: { ...rules, horizons: [h] }, items }).picks.filter((p) => p.kind === "g");
+    const dayPicks = pickDay(scored, d, { rules: { ...rules, horizons: [h] }, items }).picks;
+    const prior = dayPicks.filter((p) => p.kind === "g");
+    const traps = dayPicks.filter((p) => p.kind === "t");
     const walk = pickDay(walkScored, d, { rules: { ...rules, horizons: [h] }, items }).picks.filter((p) => p.kind === "g" && p.c === "v2");
     const grade = (p) => gradeGrowth(p, items, last, { rules });
-    const hitsOf = (list) => { let hits = 0; let of = 0; for (const p of list) { const g = grade(p); if (!g || g.r === "UNREAD") continue; of++; if (g.r === "HIT") hits++; } return { hits, of }; };
+    const hitsOf = (list, by = grade) => { let hits = 0; let of = 0; for (const p of list) { const g = by(p); if (!g || g.r === "UNREAD") continue; of++; if (g.r === "HIT") hits++; } return { hits, of }; };
     const row = {
       d, pool: scored.length,
       prior: hitsOf(prior.filter((p) => p.c === "v2")),
       walk: hitsOf(walk),
       rank: hitsOf(prior.filter((p) => p.c === "rank")),
       random: hitsOf(prior.filter((p) => p.c === "random")),
+      // Traps held (stayed under the line) against the simple ranking's own picks that stayed under it.
+      trap: hitsOf(traps, (p) => gradeTrap(p, items, last, { rules })),
       weights: weights.version,
     };
+    row.rankMiss = { hits: row.rank.of - row.rank.hits, of: row.rank.of };
     // V1's own new-product calls of the day, graded under V2's rule on their entity's basket.
     const v1 = (v1Calls || []).filter((c) => c.at === d && registry.of?.[String(c.id)]);
     const byE = new Map(scored.map((f) => [f.id, f]));
@@ -97,6 +102,8 @@ export function walkForward(registry = {}, ctx = {}, h, { rules = V2, v1Calls = 
     walk: { ...sum("walk"), rate: rate(sum("walk")), auc: auc(scores.walk, scores.labels), duel: duel("walk") },
     rank: { ...sum("rank"), rate: rate(sum("rank")), auc: auc(scores.rank, scores.labels) },
     random: { ...sum("random"), rate: rate(sum("random")) },
+    trap: { ...sum("trap"), rate: rate(sum("trap")) },
+    rankMiss: { ...sum("rankMiss"), rate: rate(sum("rankMiss")) },
     v1: { ...sum("v1"), rate: rate(sum("v1")) },
     base: { ...sum("base"), rate: rate(sum("base")) },
     weights: weights.version,

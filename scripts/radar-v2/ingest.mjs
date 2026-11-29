@@ -26,7 +26,7 @@ const read = (dir, f, fallback) => { const p = join(dir, f); return existsSync(p
 
 /** A pick as a claim: what was said and what it is graded against, never how V2 ranked it. */
 export function claimOf(p) {
-  return p.kind === "g"
+  return p.kind === "g" || p.kind === "t"
     ? { rank: p.rank, basket: Array.isArray(p.basket) ? p.basket.map(String).slice(0, 50) : [], base: Number(p.base) || 0, ...(p.of ? { of: p.of } : {}) }
     : { rank: p.rank, phrase: String(p.phrase || "").slice(0, 120), base: { searched: p.base?.searched ?? null, measured: p.base?.measured ?? null, state: p.base?.state ?? null } };
 }
@@ -38,7 +38,7 @@ export function payloadOf({ pub = {}, preds = {}, registry = {} } = {}, today, {
   const reveals = days.flatMap((e) => Object.entries(e.revealed || {}).filter(([, t]) => typeof t === "string" && t).map(([book, text]) => ({ d: e.d, book, text })));
   const from = addDays(today, -window);
   const all = [...(Array.isArray(preds.open) ? preds.open : []), ...(Array.isArray(preds.graded) ? preds.graded : [])]
-    .filter((p) => isDay(p?.d) && p.d >= from && (p.kind === "g" || p.kind === "a") && ENTITY.test(String(p.e || "")));
+    .filter((p) => isDay(p?.d) && p.d >= from && (p.kind === "g" || p.kind === "a" || p.kind === "t") && ENTITY.test(String(p.e || "")));
   const seen = new Set();
   const predictions = [];
   const outcomes = [];
@@ -46,7 +46,8 @@ export function payloadOf({ pub = {}, preds = {}, registry = {} } = {}, today, {
     if (seen.has(p.id)) continue;
     seen.add(p.id);
     predictions.push({ id: p.id, d: p.d, kind: p.kind, h: p.h, contender: p.c, canonical_id: p.e, claim: claimOf(p), due: p.due, weights_version: p.wv?.version || null });
-    if (p.g?.r) outcomes.push({ prediction_id: p.id, result: p.g.r, pct: Number.isFinite(p.g.pct) ? p.g.pct : null, lead_days: Number.isFinite(p.g.lead) ? p.g.lead : null, graded_on: isDay(p.g.at) ? p.g.at : today });
+    // The inclusion proof travels with the grade (its line, salt and Merkle path), so one claim is provable alone.
+    if (p.g?.r) outcomes.push({ prediction_id: p.id, result: p.g.r, pct: Number.isFinite(p.g.pct) ? p.g.pct : null, lead_days: Number.isFinite(p.g.lead) ? p.g.lead : null, graded_on: isDay(p.g.at) ? p.g.at : today, ...(proofRow(p.proof) ? { proof: proofRow(p.proof) } : {}) });
   }
   const ents = registry.entities || {};
   const entities = [...new Set(predictions.map((p) => p.canonical_id))].map((id) => {
@@ -55,6 +56,13 @@ export function payloadOf({ pub = {}, preds = {}, registry = {} } = {}, today, {
     return { canonical_id: id, category: String(e?.category || ""), founder_id: String(e?.founder || first?.claim?.basket?.[0] || id), first_seen: isDay(e?.first) ? e.first : first.d };
   });
   return { ledger, reveals, entities, predictions, outcomes };
+}
+
+/** A claim's inclusion proof as stored (shape-checked; nothing but the claim's own line, salt and path). */
+export function proofRow(x) {
+  if (!x || !/^[gat]\d+$/.test(String(x.book)) || !Number.isInteger(x.i) || !/^[0-9a-f]{32}$/.test(String(x.salt)) || !/^[0-9a-f]{64}$/.test(String(x.leaf)) || !/^[0-9a-f]{64}$/.test(String(x.root))) return null;
+  const path = (Array.isArray(x.path) ? x.path : []).filter((s) => /^[LR]:[0-9a-f]{64}$/.test(String(s))).slice(0, 40);
+  return { d: x.d, book: x.book, i: x.i, line: String(x.line || "").slice(0, 2000), salt: x.salt, leaf: x.leaf, path, n: Number(x.n) || 0, root: x.root };
 }
 
 const chunks = (rows) => { const out = []; for (let i = 0; i < rows.length; i += CHUNK) out.push(rows.slice(i, i + CHUNK)); return out; };

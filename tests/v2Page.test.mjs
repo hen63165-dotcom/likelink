@@ -68,7 +68,7 @@ test("the page reads only V2's own endpoints and says what it found", async () =
 });
 
 test("the days ahead are the ones the rules fix: each horizon's grading day and its text's reveal day", () => {
-  assert.deepEqual(page.milestones("2026-11-30", "2026-11-29").map((m) => [m.h, m.due, m.reveal, m.inDays]), [[7, "2026-12-07", "2026-12-10", 8], [14, "2026-12-14", "2026-12-17", 15], [30, "2026-12-30", "2027-01-02", 31]]);
+  assert.deepEqual(page.milestones("2026-11-30", "2026-11-29").map((m) => [m.h, m.due, m.reveal, m.inDays]), [[3, "2026-12-03", "2026-12-06", 4], [7, "2026-12-07", "2026-12-10", 8], [14, "2026-12-14", "2026-12-17", 15], [30, "2026-12-30", "2027-01-02", 31]]);
   assert.equal(page.milestones("2026-11-30", "2027-02-01")[0].inDays, 0);
 });
 

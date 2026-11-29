@@ -15,7 +15,7 @@
 //   that post and channel, the first-party cookie names them for the funnel, and the visitor lands on the home.
 import { SITE, cron, db, env, fail, out, patch, post, sha256hex } from "./io.js";
 import { channelDetails, postThenLink } from "./channels.js";
-import { CHANNEL_CODES, KINDS, TEMPLATES, creativeQa, parseCleanSlug, postId, quietIsrael, wornTemplates } from "../lib/creative.js";
+import { CHANNEL_CODES, KINDS, TEMPLATES, activeIndices, creativeQa, parseCleanSlug, postId, quietIsrael, wornTemplates } from "../lib/creative.js";
 
 export const QUEUE = Object.freeze({ keep: 14, expireDays: 3, maxAttempts: 3, release: "https://github.com/hen63165-dotcom/likelink/releases/download/v2-creative/" });
 const AUTO = Object.freeze(["telegram", "bluesky", "mastodon", "threads"]);
@@ -69,10 +69,14 @@ async function growthRows(row) {
   }
 }
 
+/** The gate as it stands today, run again on a stored package: a package made before a rule joined the gate (29.11:
+ *  the morning's "13 ספרים" reel, made before no_books_word) is held, never approved or published on its old result. */
+export const gateNow = (row) => (row?.qa?.ok === true && row.pkg && row.facts ? creativeQa(row.pkg, row.facts, { measured: row.measured || null }) : { ok: false, checks: row?.qa?.checks || [] });
+
 /** Publishes an approved package to every connected channel; the rest are ready by hand. Never on the quiet hours. */
 export async function publish(row, now = Date.now(), { details = null } = {}) {
   if (quietIsrael(now)) return { deferred: "quiet" };
-  if (row.qa?.ok !== true) return { refused: "qa" };
+  if (!gateNow(row).ok) return { refused: "qa" };
   await growthRows(row);
   const sent = { ...(row.sent || {}) };
   const det = details || (await channelDetails().catch(() => ({})));
@@ -97,7 +101,7 @@ async function decide(id, decision, now = Date.now()) {
   if (!row) return { code: "not_found", status: 404 };
   if (row.status !== "PENDING") return { code: "already_decided", status: 409 };
   if (decision === "reject") { await patch(`v2_creative_queue?id=eq.${id}`, { status: "REJECTED", decided_at: new Date(now).toISOString() }); return { ok: true, status: "REJECTED" }; }
-  if (row.qa?.ok !== true) return { code: "qa_failed", status: 409 };
+  if (!gateNow(row).ok) return { code: "qa_failed", status: 409 };
   await patch(`v2_creative_queue?id=eq.${id}`, { status: "APPROVED", decided_at: new Date(now).toISOString() });
   const res = await publish({ ...row, status: "APPROVED" }, now);
   return { ok: true, status: res.status || "APPROVED", deferred: res.deferred || null, sent: res.sent || null };
@@ -105,7 +109,7 @@ async function decide(id, decision, now = Date.now()) {
 
 /* ------------------------------------------------------------------------------ the routes */
 
-const SELECT = "id,d,status,pkg,files,qa,measured,sent,attempts,run,decided_at,published_at,created_at";
+const SELECT = "id,d,status,pkg,files,qa,measured,facts,sent,attempts,run,decided_at,published_at,created_at";
 
 /** The machine's doors and the clean link. `ctx`: { feedCron, chooseVariant, postValue, livePrefs, alert, v1Board, person }. */
 export async function creativeRoute(req, path, ctx) {
@@ -130,7 +134,13 @@ export async function creativeRoute(req, path, ctx) {
     const made = (await db(`v2_growth_posts?angle=in.(${Object.values(KINDS).join(",")})&select=angle,variant,clicks,signups,revenue,created_at&order=created_at.asc&limit=2000`)) || [];
     let prefs = {};
     try { prefs = await ctx.livePrefs(); } catch { prefs = {}; }
-    const variants = Object.fromEntries(Object.entries(KINDS).map(([kind, angle]) => [kind, ctx.chooseVariant(made.filter((p) => p.angle === angle), TEMPLATES[kind].length, Math.random, prefs[angle] ?? null)]));
+    // The bandit chooses among the active versions only (a retired version keeps its index and its record).
+    const variants = Object.fromEntries(Object.entries(KINDS).map(([kind, angle]) => {
+      const act = activeIndices(kind);
+      const pref = act.indexOf(prefs[angle] ?? -1);
+      const k = ctx.chooseVariant(made.filter((p) => p.angle === angle && act.includes(p.variant)).map((p) => ({ ...p, variant: act.indexOf(p.variant) })), act.length, Math.random, pref >= 0 ? pref : null);
+      return [kind, act[k] ?? act[0]];
+    }));
     // The adapter: the built-in ₪0 renderer, always; an outside provider's sealed key stays locked (see channels.js).
     const external = (await channelDetails().catch(() => ({}))).ugc ? "saved_locked" : "none";
     return out({ variants, worn: wornTemplates(made, ctx.postValue), adapter: { active: "builtin", external } });
@@ -187,7 +197,9 @@ export async function creativeRoom(req, path, { ok, renew, fail: failRoom, bodyJ
       const x = (perf[k] ||= { angle: p.angle, variant: p.variant, template: TEMPLATES[Object.keys(KINDS).find((kk) => KINDS[kk] === p.angle)]?.[p.variant]?.id || null, posts: 0, clicks: 0, signups: 0, paid: 0 });
       x.posts += 1; x.clicks += Number(p.clicks) || 0; x.signups += Number(p.signups) || 0; x.paid += Number(p.upgrades) || 0;
     }
-    return ok({ queue: rows, perf: Object.values(perf), worn: wornTemplates(posts, postValue), channels: { auto: AUTO, byHand: BY_HAND }, codes: CHANNEL_CODES });
+    // Her tab shows today's gate on every waiting package (never the facts themselves).
+    const queue = rows.map(({ facts, ...r }) => (r.status === "PENDING" ? { ...r, qa: (({ ok: k, checks }) => ({ ok: k, checks }))(gateNow({ ...r, facts })) } : r));
+    return ok({ queue, perf: Object.values(perf), worn: wornTemplates(posts, postValue), channels: { auto: AUTO, byHand: BY_HAND }, codes: CHANNEL_CODES });
   }
   if (path === "/api/v2/admin/creative/decide" && req.method === "POST") {
     const b = await bodyJson(req, 256);

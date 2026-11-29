@@ -66,8 +66,8 @@ test("a NO_LOCK morning is sealed in the chain with its input book only: no shee
   const ledger = JSON.parse(readFileSync(join(root, "v2", "v2-ledger.json"), "utf8"));
   const e = ledger.days.at(-1);
   assert.equal(L.lockOf(e.books), "NO_LOCK");
-  assert.ok(!Object.keys(e.books).some((b) => /^[ga]\d+$/.test(b)), "no sheet book");
-  assert.equal(ledger.texts["2026-11-30"].i, "v2|2026-11-30|i|v1\ni|NO_LOCK|partial_input");
+  assert.ok(!Object.keys(e.books).some((b) => /^[gat]\d+$/.test(b)), "no sheet book");
+  assert.equal(ledger.texts["2026-11-30"].i, "v2|2026-11-30|i|v2\ni|NO_LOCK|partial_input");
   const preds = JSON.parse(readFileSync(join(root, "v2", "v2-predictions.json"), "utf8"));
   assert.equal(preds.open.length, 0, "no forecast opened");
   assert.equal(L.verifyLedger(L.publicLedger(ledger, "2026-11-30"), sha).ok, true, "the chain stays whole");
@@ -79,12 +79,12 @@ test("a NO_LOCK morning is sealed in the chain with its input book only: no shee
   assert.equal(full.lock, true);
   const l2 = JSON.parse(readFileSync(join(ok, "v2", "v2-ledger.json"), "utf8"));
   assert.equal(L.lockOf(l2.days.at(-1).books), "LOCK");
-  assert.equal(l2.texts["2026-11-30"].i, "v2|2026-11-30|i|v1\ni|LOCK");
+  assert.equal(l2.texts["2026-11-30"].i, "v2|2026-11-30|i|v2\ni|LOCK");
 });
 
 test("the pulse counts records that do not recompute and names the newest day's lock", async () => {
   let ledger = {};
-  const a = L.sealDay("2026-11-30", { g7: "v2|2026-11-30|g7|v1\nx", i: "v2|2026-11-30|i|v1\ni|LOCK" }, L.GENESIS, sha);
+  const a = L.sealDay("2026-11-30", { g7: "v2|2026-11-30|g7|v1\nx", i: "v2|2026-11-30|i|v2\ni|LOCK" }, L.GENESIS, sha);
   ({ ledger } = L.appendDay(ledger, a));
   const b = L.sealDay("2026-12-01", { i: "v2|2026-12-01|i|v1\ni|NO_LOCK|partial_input" }, a.entry.chain, sha);
   ({ ledger } = L.appendDay(ledger, b));

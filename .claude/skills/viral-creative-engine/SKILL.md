@@ -40,6 +40,31 @@ the owner approves it.
 | Spelling allowlist | `words.txt` beside this file (a word is added only after a person checked it) |
 | Tests | `tests/v2Creative.test.mjs` |
 
+## Version 2 (29.11): the 80/20 order and three formats
+
+- **80/20.** The first 80% says what is at stake for the viewer — the products and trends locked before the market moves,
+  the day the envelope opens (misses included), a product that rose after it was locked, a hyped product marked as a trap.
+  Only the last 20% lands the Bitcoin seal (the block, the SHA-256 prefix) as the proof nobody can fake. Never open on
+  SHA-256, a block number or a count of books (`tests/v2Creative.test.mjs` pins the order).
+- **Formats** (`FORMATS`, one per package, chosen by the bandit among the eligible ones): `live` — open sealed forecasts and
+  the opening day ("הימור חי"); `receipt` — a graded V2 claim that hit, its measured rise ("הקבלה מהביטקוין"); `trap` — a graded
+  trap warning that held ("אזהרת מלכודת"). `receipt` and `trap` use a claim only after its offline proof bundle verified on the
+  runner (`v2GradedFacts` → `verifyBundle`). v1 templates are retired (`retired`), never deleted: their indices and records stay.
+- **Visuals** drawn by Chromium (`visualHtml`): a sealed envelope, a blurred locked card with the countdown (days from the
+  record), the verification stamp, a relative demand chart (no axis numbers), the trap sign.
+- **The system is named** (`subject.name`: "הרדאר" for the existing radar, "רדאר V2" once V2 seals). A lock is never a "book".
+- **The owner's four Hebrew rules** in the gate: `no_books_word` (never "ספרים" — "ימי נעילה" / "נעילות מאומתות"),
+  `no_tviah_word` ("משנה את כל החתימה", never "הטביעה"), `date_line_alone` (a date never on one line with another number:
+  "ב־28.11 ננעלו…", never "28.11: 13…"), `no_widow` (no caption line of one word) and, on the runner, `no_widow_rendered`
+  (Chromium's own line boxes: no last line holding one word). Plus `no_lo_word` (the owner, 16.11, "המילה לא כבר מרחיקה":
+  never "לא" / "אין" as a word, prefixed forms such as "שלא" included — a trap "נשאר מתחת לקו", the money line "הכסף נשאר
+  בכיס", the hook "נועלים מראש ובודקים בפומבי"; 29.11 the first v2 carousel opened with "לא בדיעבד" and the gate now refuses it).
+- **Today's gate on every stored package** (`gateNow` in `radar-v2/edge/creative.js`): approval, the publish step and the
+  room's queue run the current gate again on the stored package and its facts; a package made before a rule joined the
+  gate is held (29.11: the morning's PENDING reel said "13 ספרים"), never approved on its old "ok".
+- **Word is word:** a reel rendered without its voice drops "קריינות: קול ממוחשב" from every text (`withoutVoiceLabel`); the
+  gate refuses the label on a silent reel. `#ביטקוין` only with a verified anchor.
+
 ## The package
 
 - **Reel (9:16, 9–20 s).** A new picture every 1–2 s: each scene shows its first caption line, then the whole

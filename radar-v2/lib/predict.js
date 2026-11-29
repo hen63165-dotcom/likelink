@@ -1,11 +1,15 @@
-// 🎯 V2's sealed predictions and their grades (layers 5–6). Two kinds of claim, every day from
-// V2.startDay, each per horizon (7, 14, 30 days):
+// 🎯 V2's sealed predictions and their grades (layers 5–6). Three kinds of claim, every day from
+// V2.startDay, each per horizon (growth 3, 7, 14, 30 days; arrival 7, 14, 30; traps 3, 7, 14):
 //   growth   "this entity's 30-day orders grow at least growLine[h]% by the due day" — V2's top k by
 //            its early score, side by side with the simple ranking's top k (the fastest weekly pace)
 //            and chance's (the day's hash order), all from the same eligible pool;
 //   arrival  "Google's suggestions complete this entity's phrase in at least arriveFrom countries by
 //            the due day" — V2's top kArrive among entities whose world was read quiet or with first
-//            signs (the window before the world).
+//            signs (the window before the world);
+//   trap     "this entity's 30-day orders do NOT reach growLine[h]% by the due day" — the products the simple
+//            ranking would pick among its fastest (rules.trapLook) that V2 refused as saturated, known to the
+//            world, fading, or carried by one jump (the audit's spike): the warning a naive trader never gets.
+//            Graded by the same growth rule: HIT when it stayed under the line, MISS when it reached it.
 // Graded by the same rule for everyone, on the store's own orders (V1's readings) and Google's own
 // suggestions (V1's and V2's readings), never edited. A claim without a reading by grace days past
 // its due day is UNREAD: never a hit, never a miss, never counted.
@@ -46,6 +50,10 @@ export function pickDay(scored = [], d, { rules = V2, weights = null, items = {}
     id: `${d}|g|${h}|${c}|${i + 1}`, d, kind: "g", h, c, rank: i + 1, e: f.id, basket: f.basket,
     base: basketOrders(f.basket, items, d), due: addDays(d, h), ...(weights ? { wv: weights } : {}), ...extra,
   });
+  // Traps: among the simple ranking's fastest, those V2 refused for a reason that marks a fading or saturated
+  // hype (never for being small, unmeasured, big, seasonal or within the noise), fastest first.
+  const traps = byPace.slice(0, rules.trapLook ?? 60).filter((f) => TRAP_WHY.has(f.why) || (!f.why && audit.get(f.id)?.hard.includes("spike")));
+  counts.traps = traps.length;
   for (const h of rules.horizons) {
     const top = byScore.slice(0, rules.k);
     top.forEach((f, i) => push(f, h, "v2", i, { s: Math.round(f.score * audit.get(f.id).factor * 1000) / 1000, audit: audit.get(f.id).soft }));
@@ -53,14 +61,22 @@ export function pickDay(scored = [], d, { rules = V2, weights = null, items = {}
     byHash.slice(0, rules.k).forEach((f, i) => push(f, h, "random", i));
     if (byCanary) byCanary.slice(0, rules.k).forEach((f, i) => push(f, h, "canary", i));
     twinsOf(top, pool, d).forEach(([f, of], i) => push(f, h, "twin", i, { of }));
+    if ((rules.trapHorizons || []).includes(h)) traps.slice(0, rules.kTrap ?? 10).forEach((f, i) => picks.push({
+      id: `${d}|t|${h}|v2|${i + 1}`, d, kind: "t", h, c: "v2", rank: i + 1, e: f.id, basket: f.basket,
+      base: basketOrders(f.basket, items, d), due: addDays(d, h), ...(weights ? { wv: weights } : {}),
+    }));
+    if (!(rules.arriveHorizons || rules.horizons).includes(h)) continue;
     arrivable.slice(0, rules.kArrive).forEach(({ f, s }, i) => picks.push({
       id: `${d}|a|${h}|v2|${i + 1}`, d, kind: "a", h, c: "v2", rank: i + 1, e: f.id, phrase: f.phrase,
       base: { searched: f.world.searched, measured: f.world.measured, state: f.world.state, where: [...(f.world.where || [])].sort() },
       due: addDays(d, h), s: Math.round(s * 1000) / 1000, ...(weights ? { wv: weights } : {}),
     }));
   }
-  return { picks, pool: pool.length, early: early.length, passed: passed.length, arrivable: arrivable.length, audit: counts };
+  return { picks, pool: pool.length, early: early.length, passed: passed.length, arrivable: arrivable.length, traps: traps.length, audit: counts };
 }
+
+// The refusals that mark a trap (a fading or saturated hype), from score.js keptOut and the audit's hard checks.
+export const TRAP_WHY = new Set(["saturated", "world_known", "fading"]);
 
 /**
  * The synthetic control: for each pick, the product V2 did not pick that looked most like it on the
@@ -95,8 +111,8 @@ export function sheetLines(picks = [], book) {
   const h = Number(book.slice(1));
   return picks.filter((p) => p.kind === kind && p.h === h)
     .sort((a, b) => (a.c < b.c ? -1 : a.c > b.c ? 1 : a.e < b.e ? -1 : a.e > b.e ? 1 : 0))
-    .map((p) => (kind === "g"
-      ? `g|${h}|${p.c}|${p.e}|${p.basket.join(",")}|${p.base}|${p.due}${p.of ? `|of=${p.of}` : ""}`
+    .map((p) => (kind === "g" || kind === "t"
+      ? `${kind}|${h}|${p.c}|${p.e}|${p.basket.join(",")}|${p.base}|${p.due}${p.of ? `|of=${p.of}` : ""}`
       : `a|${h}|${p.c}|${p.e}|${String(p.phrase).replace(/[|\n]/g, " ")}|${p.base.searched}/${p.base.measured}|${p.base.state}|${p.due}`));
 }
 
@@ -116,6 +132,13 @@ export function gradeGrowth(p, items = {}, today, { rules = V2 } = {}) {
   if (covered < 0.5) return today > addDays(p.due, rules.grace) ? { r: "UNREAD", at: today } : null;
   const pct = before > 0 ? Math.round(((after / before) - 1) * 1000) / 10 : null;
   return { r: pct !== null && pct >= rules.growLine[p.h] ? "HIT" : "MISS", pct, read, at: today };
+}
+
+/** A trap's grade: the growth rule inverted — HIT when the entity stayed under its line, MISS when it reached it. */
+export function gradeTrap(p, items = {}, today, { rules = V2 } = {}) {
+  const g = gradeGrowth(p, items, today, { rules });
+  if (!g || g.r === "UNREAD") return g;
+  return { ...g, r: g.r === "HIT" ? "MISS" : "HIT" };
 }
 
 /** An arrival pick's grade on `today` from the world readings of its phrase (V2's own + V1's copies). */
@@ -143,7 +166,7 @@ export function gradeAll(state = {}, { items = {}, world = {} } = {}, today, { r
   const open = [];
   const graded = [...(Array.isArray(state.graded) ? state.graded : [])];
   for (const p of Array.isArray(state.open) ? state.open : []) {
-    const g = p.kind === "g" ? gradeGrowth(p, items, today, { rules }) : gradeArrival(p, world[String(p.phrase || "").toLowerCase()] || [], today, { rules });
+    const g = p.kind === "g" ? gradeGrowth(p, items, today, { rules }) : p.kind === "t" ? gradeTrap(p, items, today, { rules }) : gradeArrival(p, world[String(p.phrase || "").toLowerCase()] || [], today, { rules });
     if (!g) { open.push(p); continue; }
     graded.push({ ...p, g, ...(p.kind === "a" ? { markets: arrivalsByMarket(p, world[String(p.phrase || "").toLowerCase()] || []) } : {}) });
   }
@@ -168,9 +191,10 @@ export function tally(prev = {}, newly = []) {
 export function recordOf(state = {}, { rules = V2, signTest = null } = {}) {
   const t = state.totals || {};
   const rows = [];
-  for (const kind of ["g", "a"]) {
-    for (const h of rules.horizons) {
-      const row = { kind, h, line: kind === "g" ? rules.growLine[h] : rules.arriveFrom };
+  for (const kind of ["g", "a", "t"]) {
+    const hs = kind === "g" ? rules.horizons : kind === "a" ? (rules.arriveHorizons || rules.horizons) : (rules.trapHorizons || []);
+    for (const h of hs) {
+      const row = { kind, h, line: kind === "a" ? rules.arriveFrom : rules.growLine[h] };
       for (const c of kind === "g" ? CONTENDERS : ["v2"]) {
         const x = t[`${kind}${h}|${c}`] || { graded: 0, hits: 0, unread: 0, lead: [] };
         row[c] = { graded: x.graded, hits: x.hits, unread: x.unread, rate: x.graded ? Math.round((x.hits / x.graded) * 1000) / 10 : null, lead: median(x.lead) };
@@ -179,6 +203,10 @@ export function recordOf(state = {}, { rules = V2, signTest = null } = {}) {
         row.duel = dayDuel(state.graded || [], h, signTest, "v2", "rank");
         row.alpha = dayDuel(state.graded || [], h, signTest, "v2", "twin");
         row.canaryDuel = dayDuel(state.graded || [], h, signTest, "canary", "v2");
+        // The alpha spread in points: V2's hit share minus chance's and minus the simple ranking's, on the same
+        // grading rule (null until both sides have graded claims; the sample size is always beside it).
+        const spread = (x) => (row.v2.rate !== null && row[x].rate !== null ? Math.round((row.v2.rate - row[x].rate) * 10) / 10 : null);
+        row.spread = { random: spread("random"), rank: spread("rank"), n: row.v2.graded };
       }
       rows.push(row);
     }

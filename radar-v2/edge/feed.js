@@ -55,7 +55,7 @@ const join = (lines) => lines.filter(Boolean).join("\n");
 /** The post for the newest sealed day, or null. */
 export function sealFacts(row) {
   if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(String(row.d))) return null;
-  const claims = Object.entries(row.books || {}).filter(([b]) => /^[ga]\d+$/.test(b)).reduce((s, [, x]) => s + (Number(x?.lines) || 0), 0);
+  const claims = Object.entries(row.books || {}).filter(([b]) => /^[gat]\d+$/.test(b)).reduce((s, [, x]) => s + (Number(x?.lines) || 0), 0);
   if (!claims) return null;
   return { id: `seal-${row.d.replace(/-/g, "")}`, angle: "proof", event_kind: "sealed_day", d: row.d, claims, root: short(row.root), signed: Boolean(row.sig?.b64), bitcoin: Array.isArray(row.ots) ? row.ots.length : 0 };
 }

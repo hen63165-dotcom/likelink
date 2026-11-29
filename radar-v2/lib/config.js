@@ -4,19 +4,28 @@
 // and writes only to its own release (`radar-v2` from main, `radar-v2-preview` from a branch). It
 // never asks AliExpress or YouTube anything (V1's quotas stay V1's), never writes a V1 file or key,
 // and V1 never reads anything of V2. Architecture: docs/radar-v2/ARCHITECTURE.md.
+import { HORIZONS, RELEASE } from "./registry.js";
+
 export const V2 = Object.freeze({
-  version: 1,
+  version: RELEASE.format, // the sealed book's format (lib/registry.js): format 2 from the first seal
+  engine: RELEASE.engine,
   // The first day V2's ledger seals (the owner, 28.11: "ספר חתימות שמתחיל לחתום ב־30.11"). Before
   // it a run computes everything and seals nothing (a rehearsal).
   startDay: "2026-11-30",
-  horizons: Object.freeze([7, 14, 30]),
-  // A growth claim is a hit when the entity's 30-day orders grew at least this much by its due day.
-  growLine: Object.freeze({ 7: 25, 14: 50, 30: 100 }),
+  // The growth horizons (3, 7, 14, 30), the arrival horizons (7, 14, 30) and the trap horizons (3, 7, 14): the registry's.
+  horizons: HORIZONS.growth,
+  arriveHorizons: HORIZONS.arrival,
+  trapHorizons: HORIZONS.trap,
+  // A growth claim is a hit when the entity's 30-day orders grew at least this much by its due day (3 days: the
+  // existing radar's own 3-day line, +10%). A trap holds when its entity did NOT reach the same line.
+  growLine: Object.freeze({ 3: 10, 7: 25, 14: 50, 30: 100 }),
   // An arrival claim is a hit when Google's suggestions complete the phrase in at least this many
   // countries (worldGap.js `spreadFrom`, the radar's SPREADING) by its due day.
   arriveFrom: 3,
   k: 20, // growth picks per horizon and contender a day
   kArrive: 10, // arrival picks per horizon a day
+  kTrap: 10, // trap warnings per horizon a day
+  trapLook: 60, // traps come from the simple ranking's top this-many (what a naive trader would pick)
   grace: 3, // days after the due day a reading may still come; then the claim is UNREAD, never counted
   minOrders: 10, // an entity under this many 30-day orders is not measured (V1's PROMISE.minOrders)
   maxOrders: 25_000, // above it a kind is past "early" (V1's EMERGING ceiling)

@@ -41,7 +41,8 @@ const { codeFingerprint } = await import("../radar-v2/edge/fingerprint.js");
 const { createHash } = await import("node:crypto");
 const BUILD = await codeFingerprint(async (t) => createHash("sha256").update(t).digest("hex"));
 
-function fakeV2({ leakPulse = false, build = BUILD, openRoom = false } = {}) {
+const { RELEASE } = await import("../radar-v2/lib/registry.js");
+function fakeV2({ leakPulse = false, build = BUILD, openRoom = false, sealed = false, bundle = null } = {}) {
   const sent = [];
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(url);
@@ -49,7 +50,11 @@ function fakeV2({ leakPulse = false, build = BUILD, openRoom = false } = {}) {
     const res = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
     if (path === "/api/v2/selfcheck" && init.headers?.authorization === "Bearer machine-secret-ok") { sent.push(JSON.parse(init.body)); return res(200, { ok: true, tables: 23, rls_forced: 23, append_only: 8, isolated: JSON.parse(init.body).isolate }); }
     if (path === "/api/v2/selfcheck" || path === "/api/v2/ingest") return res(401, { error: "unauthorized", message: "Not allowed." });
-    if (path === "/api/v2/pulse") return res(200, leakPulse ? { sealedDays: 0, threshold: 0.4, build } : { sealedDays: 0, first: null, latest: null, chainOk: null, build });
+    if (path === "/api/v2/pulse") return res(200, leakPulse ? { sealedDays: 0, threshold: 0.4, build, release: { engine: RELEASE.engine } } : { sealedDays: sealed ? 1 : 0, first: sealed ? "2026-11-30" : null, latest: sealed ? { d: "2026-11-30" } : null, chainOk: sealed ? true : null, build, release: { engine: RELEASE.engine } });
+    if (path === "/api/v2/release") return res(200, { release: RELEASE });
+    if (path === "/api/v2/openapi.json") return res(200, { openapi: "3.1.0" });
+    if (path === "/api/v2/proofs/2000-01-01") return res(200, { d: "2000-01-01", claims: [] });
+    if (sealed && path === "/api/v2/bundle/2026-11-30") return res(200, bundle || {});
     if (path === "/api/v2/manifest") return res(200, { spec: "likelink-proof/1", latest_date: null, tampered_records_count: 0, build });
     if (path === "/api/v2/me") return res(401, { error: "sign_in_required", message: "Please sign in first." });
     if (path === "/api/v2/paypal/webhook") return res(401, { error: "unauthorized", message: "Not allowed." });
@@ -91,4 +96,12 @@ test("a leak is isolated and reported; without the machine secret, or with V1 ch
   assert.equal((await runSentinel({ env: {}, fetchImpl: plain.fetchImpl })).ok, false, "no database check, no all-clear");
   assert.equal(plain.sent.length, 0);
   assert.equal((await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", V1_FREEZE_OK: "0" }, fetchImpl: fakeV2().fetchImpl })).ok, false);
+});
+
+test("self-attestation: once a day is sealed, its offline bundle is verified every hour, and a bad one is red", async () => {
+  const bad = await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" }, fetchImpl: fakeV2({ sealed: true, bundle: { spec: "other" } }).fetchImpl, now: new Date("2026-11-30T10:17:00Z") });
+  assert.ok(bad.failed.includes("fn_bundle_spec"));
+  assert.equal(bad.ok, false);
+  const stale = await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" }, fetchImpl: fakeV2({ build: BUILD }).fetchImpl });
+  assert.ok(!stale.failed.some((f) => f.startsWith("fn_bundle")), "before the first seal there is no bundle to check");
 });

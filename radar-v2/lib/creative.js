@@ -11,7 +11,7 @@
 
 export const SITE = "https://likelink2.vercel.app";
 export const CREATIVE = Object.freeze({
-  version: 1,
+  version: 2, // 2 (29.11): the 80/20 order — what is at stake first, the Bitcoin seal last; three formats (live, receipt, trap)
   trigger: "רדאר",
   minSec: 9,
   maxSec: 20,
@@ -68,12 +68,17 @@ export function creativeFacts({ pulse = null, board = null, today, verified = {}
   const facts = { today, subject: null, anchor: null, open: null, graded: null, test: null };
   const l2 = pulse?.latest;
   // V2 first: a locked day whose whole chain recomputed (never a day after today).
+  // A subject names its system (the existing radar, or Radar V2) so a reader never takes one for the other (29.11: a
+  // reel said "the radar locked 13 books" from the existing radar's ledger while V2 had sealed nothing yet).
   if (verified.v2 === true && pulse?.chainOk === true && Number(pulse?.sealedDays) > 0 && l2 && DAY.test(String(l2.d)) && l2.d <= today && l2.lock === "LOCK" && HEX64.test(String(l2.root || "")) && Number(l2.claims) > 0) {
-    facts.subject = { system: "V2", d: l2.d, root: l2.root, n: Number(l2.claims), unit: "תחזיות", signed: Boolean(l2.signed), verified: true };
+    facts.subject = { system: "V2", name: "רדאר V2", d: l2.d, root: l2.root, n: Number(l2.claims), unit: "תחזיות", signed: Boolean(l2.signed), verified: true };
+    if (Number(pulse.unbrokenDays) > 0) facts.lockedDays = Number(pulse.unbrokenDays);
   } else {
     const L = board?.ledger;
     if (verified.v1Root === true && verified.v1Sig === true && L && DAY.test(String(L.d)) && L.d <= today && HEX64.test(String(L.sha256 || "")) && Number(L.count) > 0) {
-      facts.subject = { system: "V1", d: L.d, root: L.sha256, n: Number(L.count), unit: "ספרים", signed: true, verified: true };
+      facts.subject = { system: "V1", name: "הרדאר", d: L.d, root: L.sha256, n: Number(L.count), unit: "נעילות מאומתות", signed: true, verified: true };
+      const days = Number(board?.anchors?.days);
+      if (Number.isInteger(days) && days > 0) facts.lockedDays = days;
     }
   }
   if (!facts.subject) return null;
@@ -83,7 +88,19 @@ export function creativeFacts({ pulse = null, board = null, today, verified = {}
   const books = [board?.record, board?.fresh?.record].filter((r) => r && typeof r === "object");
   const pending = books.reduce((s, r) => s + (Number(r.pending) || 0), 0);
   const dues = books.map((r) => r.nextDue).filter((d) => DAY.test(String(d || "")) && d > today).sort();
-  if (pending > 0 && dues.length) facts.open = { pending, due: dues[0] };
+  if (pending > 0 && dues.length) {
+    facts.open = { pending, due: dues[0], inDays: Math.max(0, dayNum(dues[0]) - dayNum(today)) };
+    const products = Number(board?.fresh?.record?.pending) || 0;
+    const trends = Number(board?.record?.pending) || 0;
+    if (products + trends === pending && products > 0 && trends > 0) Object.assign(facts.open, { products, trends });
+  }
+  // V2's own open claims, once V2 has sealed (they replace the existing radar's: one system per package).
+  if (facts.subject.system === "V2" && DAY.test(String(pulse?.nextGrade || "")) && pulse.nextGrade > today) facts.open = { pending: Number(l2.claims), due: pulse.nextGrade, inDays: dayNum(pulse.nextGrade) - dayNum(today) };
+  // A graded V2 claim, used only when its offline proof bundle verified on the runner (verified.hit / verified.trap).
+  for (const k of ["hit", "trap"]) {
+    const x = verified[k];
+    if (x && x.ok === true && DAY.test(String(x.d)) && x.d < today && Number.isFinite(Number(x.pct)) && Number.isInteger(Number(x.h))) facts[k] = { d: x.d, h: Number(x.h), pct: Math.round(Number(x.pct)), line: Number(x.line) || null, graded: x.graded };
+  }
   const graded = books.reduce((s, r) => s + (Number(r.graded) || 0), 0);
   const hits = books.reduce((s, r) => s + (Number(r.hits) || 0), 0);
   if (graded > 0) facts.graded = { graded, hits, misses: Math.max(0, graded - hits) };
@@ -103,6 +120,9 @@ export function factWhitelist(f) {
   if (f?.open) { addN(f.open.pending); due.add(dm(f.open.due)); }
   if (f?.graded) { addN(f.graded.graded); addN(f.graded.hits); addN(f.graded.misses); }
   if (f?.test) { addN(f.test.morning); addN(f.test.of); }
+  if (f?.open) { addN(f.open.inDays); addN(f.open.products); addN(f.open.trends); }
+  if (f?.lockedDays) addN(f.lockedDays);
+  for (const k of ["hit", "trap"]) if (f?.[k]) { addN(Math.abs(f[k].pct)); addN(f[k].h); addN(f[k].line); past.add(dm(f[k].d)); if (DAY.test(String(f[k].graded || ""))) past.add(dm(f[k].graded)); }
   if (f?.today) past.add(dm(f.today));
   return { numbers, past, due };
 }
@@ -134,10 +154,123 @@ const anchorScene = (f) => (f.anchor
 const proofScene = (f) => ({ key: "proof", caption: "טביעת אצבע SHA-256", mono: short(f.subject.root), say: "שינוי של אות אחת משנה הכל." });
 const ctaScene = () => ({ key: "cta", caption: `כתבו "${CREATIVE.trigger}"\nונשלח לכם את דף האימות`, say: "כתבו רדאר, ושלחו למי שבודק לבד." });
 
+/* ------------------------------------------------- version 2: the 80/20 order and three formats (29.11) */
+// The owner, 29.11: never open on SHA-256, a block number or a count of books. The first 80% says what is at stake
+// for the viewer — the products and trends locked before the market moves, the day the envelope opens (misses
+// included), a product that took off after it was locked, a hyped product marked as a trap — and only the last 20%
+// lands the Bitcoin seal as the proof nobody can fake. Three formats, each eligible only when its facts exist:
+//   live     an open, sealed forecast set and the day it opens (format A, "הימור חי")
+//   receipt  a graded claim that hit, its measured rise, and the seal that preceded it (format B, "הקבלה מהביטקוין")
+//   trap     a graded trap warning that held: the product stayed under its line (format C, "אזהרת מלכודת")
+// A date never shares a line with another number; every caption line has at least two words.
+export const FORMATS = Object.freeze({
+  live: (f) => Boolean(f?.open?.pending && f.open.due),
+  receipt: (f) => Boolean(f?.hit && f.hit.pct > 0),
+  trap: (f) => Boolean(f?.trap),
+});
+const whatLocked = (f) => (f.open?.products && f.open?.trends ? `${f.open.products} מוצרים חדשים ו־${f.open.trends} טרנדים` : `${f.open.pending} תחזיות`);
+const sealScene = (f) => ({
+  key: "seal",
+  caption: f.anchor ? `חתום ומעוגן בביטקוין\nבלוק ${num(f.anchor.height)}` : `חתום במפתח\nשל ${f.subject.name}`,
+  mono: short(f.subject.root),
+  say: f.anchor ? "הכל חתום בביטקוין, ואי אפשר לשנות בדיעבד." : "הכל חתום במפתח, ואי אפשר לשנות בדיעבד.",
+  visual: "stamp",
+});
+const ctaV2 = () => ({ key: "cta", caption: `כתבו "${CREATIVE.trigger}"\nונשלח לכם את דף האימות`, say: "כתבו רדאר, ושלחו למי שמזמין מלאי.", visual: "cta" });
+const REEL_V2 = [
+  Object.freeze({
+    id: "reel.live@1", hook: "stake", format: "live",
+    scenes: (f) => [
+      { key: "hook", caption: "לפני שמזמינים מלאי\nבודקים מי צדק מראש", say: "לפני שמזמינים מלאי, בודקים מראש.", visual: "question" },
+      { key: "stake", caption: `${f.open.pending} תחזיות נעולות\nעל מוצרים וטרנדים`, say: `${f.subject.name} נעל ${f.open.pending} תחזיות, לפני שהשוק זז.`, visual: "envelope" },
+      { key: "open", caption: `המעטפה נפתחת ב־${dm(f.open.due)}\nגם אם זו החטאה`, say: `ב־${dm(f.open.due)} פותחים, גם את הטעויות.`, visual: "blur", countdown: f.open.inDays },
+      sealScene(f),
+      ctaV2(),
+    ],
+  }),
+  Object.freeze({
+    id: "reel.receipt@1", hook: "result", format: "receipt",
+    scenes: (f) => [
+      { key: "hook", caption: `מוצר אחד זינק\nב־${f.hit.pct}% אחרי הנעילה`, say: `מוצר אחד זינק ב־${f.hit.pct} אחוז, אחרי הנעילה.`, visual: "curve" },
+      { key: "when", caption: `ננעל ב־${dm(f.hit.d)}\nלפני שהשוק זז`, say: `הוא ננעל ב־${dm(f.hit.d)}, לפני כולם.`, visual: "envelope" },
+      { key: "graded", caption: `הציון אחרי ${f.hit.h} ימים\nבאותו כלל לכולם`, say: `הציון אחרי ${f.hit.h} ימים, באותו כלל לכולם.`, visual: "curve" },
+      sealScene(f),
+      ctaV2(),
+    ],
+  }),
+  Object.freeze({
+    id: "reel.trap@1", hook: "warning", format: "trap",
+    scenes: (f) => [
+      { key: "hook", caption: "מוצר שנראה חם\nוהרדאר סימן כמלכודת", say: "מוצר שנראה חם, והרדאר סימן כמלכודת.", visual: "trap" },
+      { key: "result", caption: `הוא נשאר מתחת לקו\nשל ${f.trap.line}% עלייה`, say: `הוא נשאר מתחת לקו של ${f.trap.line} אחוז.`, visual: "curve" },
+      { key: "money", caption: "הכסף נשאר בכיס\nבמקום מלאי על המדף", say: "הכסף נשאר בכיס, במקום מלאי על המדף.", visual: "trap" },
+      sealScene(f),
+      ctaV2(),
+    ],
+  }),
+];
+const CAROUSEL_V2 = [
+  Object.freeze({
+    id: "carousel.live@1", hook: "stake", format: "live",
+    slides: (f) => [
+      { key: "hook", title: "מה יימכר בשבוע הבא?\nאת זה בודקים מראש", body: "נעול לפני שהשוק זז, ונבדק באותו כלל לכולם.", visual: "question" },
+      { key: "stake", title: `${f.open.pending} תחזיות נעולות`, body: `${f.subject.name} נעל ${whatLocked(f)}. התוכן סגור עד יום הבדיקה.`, visual: "envelope" },
+      { key: "open", title: `המעטפה נפתחת ב־${dm(f.open.due)}`, body: "גם אם זו החטאה, היא תתפרסם באותו מקום, ליד הפגיעות.", visual: "blur" },
+      { key: "money", title: "למה זה חשוב למי שמוכר", body: "מלאי שהוזמן אחרי שכולם כבר יודעים נשאר על המדף.", visual: "question" },
+      { key: "seal", title: f.anchor ? "חתום ומעוגן בביטקוין" : "חתום במפתח של הרדאר", mono: short(f.subject.root), body: f.anchor ? `שינוי של אות אחת משנה את כל החתימה. היום הקודם כבר בתוך בלוק ${num(f.anchor.height)}.` : "שינוי של אות אחת משנה את כל החתימה.", visual: "stamp" },
+      { key: "cta", title: `כתבו "${CREATIVE.trigger}" בתגובות`, body: "ונשלח לכם את דף האימות. שתפו עם מי שמזמין מלאי.", visual: "cta" },
+    ],
+  }),
+  Object.freeze({
+    id: "carousel.receipt@1", hook: "result", format: "receipt",
+    slides: (f) => [
+      { key: "hook", title: `מוצר אחד זינק ב־${f.hit.pct}%\nאחרי שנעלנו אותו`, body: "הקבלה נחתמה לפני שהשוק זז.", visual: "curve" },
+      { key: "when", title: `ננעל ב־${dm(f.hit.d)}`, body: "השורה שלו נכנסה לעץ החתום של אותו בוקר.", visual: "envelope" },
+      { key: "graded", title: `הציון אחרי ${f.hit.h} ימים`, body: "באותו כלל של הדירוג הפשוט וההגרלה, באותם ימים.", visual: "curve" },
+      { key: "alone", title: "תחזית אחת מוכחת לבד", body: "אפשר להוריד את ההוכחה שלה בלי לפתוח אף תחזית אחרת.", visual: "envelope" },
+      { key: "seal", title: f.anchor ? "חתום ומעוגן בביטקוין" : "חתום במפתח של הרדאר", mono: short(f.subject.root), body: "שינוי של אות אחת משנה את כל החתימה.", visual: "stamp" },
+      { key: "cta", title: `כתבו "${CREATIVE.trigger}" בתגובות`, body: "ונשלח לכם את דף האימות וקובץ ההוכחה.", visual: "cta" },
+    ],
+  }),
+  Object.freeze({
+    id: "carousel.trap@1", hook: "warning", format: "trap",
+    slides: (f) => [
+      { key: "hook", title: "מוצר שנראה חם\nוהרדאר סימן כמלכודת", body: "האזהרה ננעלה מראש, כמו כל תחזית.", visual: "trap" },
+      { key: "when", title: `ננעל ב־${dm(f.trap.d)}`, body: "לפני שמישהו הזמין מלאי.", visual: "envelope" },
+      { key: "result", title: `הוא נשאר מתחת לקו של ${f.trap.line}%`, body: `הבדיקה נעשתה אחרי ${f.trap.h} ימים, באותו כלל לכולם.`, visual: "curve" },
+      { key: "money", title: "הכסף נשאר בכיס", body: "במקום מלאי תקוע על המדף.", visual: "trap" },
+      { key: "seal", title: f.anchor ? "חתום ומעוגן בביטקוין" : "חתום במפתח של הרדאר", mono: short(f.subject.root), body: "שינוי של אות אחת משנה את כל החתימה.", visual: "stamp" },
+      { key: "cta", title: `כתבו "${CREATIVE.trigger}" בתגובות`, body: "ונשלח לכם את דף האימות. שתפו עם מי שמזמין מלאי.", visual: "cta" },
+    ],
+  }),
+];
+const POST_V2 = [
+  Object.freeze({
+    id: "post.live@1", hook: "stake", format: "live",
+    lines: (f) => ["מה יימכר בשבוע הבא? את זה נועלים מראש ובודקים בפומבי.", `${f.subject.name} נעל ${whatLocked(f)}, לפני שהשוק זז.`, `המעטפה הראשונה נפתחת ב־${dm(f.open.due)}, גם אם זו החטאה.`, f.anchor ? `הכל חתום ומעוגן בביטקוין, בבלוק ${num(f.anchor.height)}.` : "הכל חתום במפתח של הרדאר.", triggerLine()],
+  }),
+  Object.freeze({
+    id: "post.receipt@1", hook: "result", format: "receipt",
+    lines: (f) => [`מוצר אחד זינק ב־${f.hit.pct}% אחרי שהרדאר נעל אותו.`, `התחזית ננעלה ב־${dm(f.hit.d)}, לפני שהשוק זז.`, `הציון ניתן אחרי ${f.hit.h} ימים, באותו כלל לכולם.`, f.anchor ? "הקבלה חתומה ומעוגנת בביטקוין." : "הקבלה חתומה במפתח של הרדאר.", triggerLine()],
+  }),
+  Object.freeze({
+    id: "post.trap@1", hook: "warning", format: "trap",
+    lines: (f) => ["מוצר שנראה חם, והרדאר סימן אותו מראש כמלכודת.", `הוא נשאר מתחת לקו של ${f.trap.line}% עלייה.`, `האזהרה ננעלה ב־${dm(f.trap.d)}, לפני שמישהו הזמין מלאי.`, f.anchor ? "האזהרה חתומה ומעוגנת בביטקוין." : "האזהרה חתומה במפתח של הרדאר.", triggerLine()],
+  }),
+];
+const triggerLine = () => `כתבו "${CREATIVE.trigger}" ונשלח לכם את דף האימות.`;
+
+/** The template indices a kind may use today: never a retired version, and only a format whose facts exist. */
+export function eligible(kind, facts) {
+  return (TEMPLATES[kind] || []).map((t, i) => [t, i]).filter(([t]) => !t.retired && (!t.format || FORMATS[t.format]?.(facts))).map(([, i]) => i);
+}
+/** The active (not retired) indices of a kind, for the bandit. */
+export const activeIndices = (kind) => (TEMPLATES[kind] || []).map((t, i) => [t, i]).filter(([t]) => !t.retired).map(([, i]) => i);
+
 /** The reel templates, by version. A new version is appended (never edited in place) so its record stays its own. */
 export const REEL_TEMPLATES = Object.freeze([
   Object.freeze({
-    id: "reel.number@1", hook: "number",
+    id: "reel.number@1", hook: "number", retired: "2026-11-29",
     scenes: (f) => [
       { key: "hook", caption: `${f.subject.n} ${f.subject.unit}\nננעלו לפני שהשוק זז`, say: `הרדאר נעל ${f.subject.n} ${f.subject.unit}, לפני שהשוק זז.` },
       proofScene(f),
@@ -147,7 +280,7 @@ export const REEL_TEMPLATES = Object.freeze([
     ],
   }),
   Object.freeze({
-    id: "reel.question@1", hook: "question",
+    id: "reel.question@1", hook: "question", retired: "2026-11-29",
     scenes: (f) => [
       { key: "hook", caption: "איך יודעים שתחזית\nלא נערכה בדיעבד?", say: "איך יודעים שתחזית לא נערכה בדיעבד?" },
       { key: "lock", caption: `${dm(f.subject.d)}: ${f.subject.n} ${f.subject.unit}\nננעלו מראש`, say: `הרדאר נעל ${f.subject.n} ${f.subject.unit} מראש.` },
@@ -156,6 +289,7 @@ export const REEL_TEMPLATES = Object.freeze([
       ctaScene(),
     ],
   }),
+  ...REEL_V2,
 ]);
 
 const hookSlides = Object.freeze({
@@ -176,20 +310,21 @@ function carouselBody(f, hook) {
   ];
 }
 export const CAROUSEL_TEMPLATES = Object.freeze([
-  Object.freeze({ id: "carousel.proof@1", hook: "proof", slides: (f) => carouselBody(f, "proof") }),
-  Object.freeze({ id: "carousel.mistake@1", hook: "mistake", slides: (f) => carouselBody(f, "mistake") }),
+  Object.freeze({ id: "carousel.proof@1", hook: "proof", retired: "2026-11-29", slides: (f) => carouselBody(f, "proof") }),
+  Object.freeze({ id: "carousel.mistake@1", hook: "mistake", retired: "2026-11-29", slides: (f) => carouselBody(f, "mistake") }),
+  ...CAROUSEL_V2,
 ]);
 
-const triggerLine = () => `כתבו "${CREATIVE.trigger}" ונשלח לכם את דף האימות.`;
 export const POST_TEMPLATES = Object.freeze([
   Object.freeze({
-    id: "post.short@1", hook: "number",
+    id: "post.short@1", hook: "number", retired: "2026-11-29",
     lines: (f) => [lockLine(f.subject), `טביעת האצבע של ${dm(f.subject.d)}: ${short(f.subject.root)}`, f.anchor ? `הספר של ${dm(f.anchor.d)} כבר בבלוק ${num(f.anchor.height)} של ביטקוין.` : null, marketLines(f).post, triggerLine()],
   }),
   Object.freeze({
-    id: "post.contrast@1", hook: "contrast",
+    id: "post.contrast@1", hook: "contrast", retired: "2026-11-29",
     lines: (f) => ["תחזית שאפשר לשנות אחר כך לא מוכיחה כלום.", lockLine(f.subject), `טביעת אצבע: ${short(f.subject.root)}`, marketLines(f).post, triggerLine()],
   }),
+  ...POST_V2,
 ]);
 export const TEMPLATES = Object.freeze({ reel: REEL_TEMPLATES, carousel: CAROUSEL_TEMPLATES, post: POST_TEMPLATES });
 
@@ -209,17 +344,29 @@ export function fitLines(lines, max) {
   return [...keep, last].join("\n");
 }
 
-const pick = (list, i) => list[Number.isInteger(i) && list[i] ? i : 0];
+/** The bandit's choice when it is eligible today, else the first eligible version of the same format as the reel
+ *  (one format per package), else the first eligible one. */
+function choose(kind, facts, i, format = null) {
+  const ok = eligible(kind, facts);
+  if (!ok.length) return null;
+  const list = TEMPLATES[kind];
+  if (Number.isInteger(i) && ok.includes(i) && (!format || list[i].format === format)) return list[i];
+  return list[ok.find((k) => !format || list[k].format === format) ?? ok[0]];
+}
 
 /** The day's package. `variants`: the template index per kind (the bandit's choice). */
 export function buildPackage(facts, { variants = {} } = {}) {
   if (!facts?.subject) return null;
   const id = packageId(facts.today);
-  const reelT = pick(REEL_TEMPLATES, variants.reel);
-  const carT = pick(CAROUSEL_TEMPLATES, variants.carousel);
-  const postT = pick(POST_TEMPLATES, variants.post);
+  const reelT = choose("reel", facts, variants.reel);
+  if (!reelT) return null;
+  const carT = choose("carousel", facts, variants.carousel, reelT.format);
+  const postT = choose("post", facts, variants.post, reelT.format);
+  if (!carT || !postT) return null;
   const lines = postT.lines(facts).filter(Boolean);
   const body = (max) => fitLines(lines, max);
+  // "#ביטקוין" only when the Bitcoin anchor was checked against its block (word is word).
+  const tags = CREATIVE.hashtags.filter((t) => facts.anchor || t !== "#ביטקוין");
   const social = (extra) => [body(1800), "", CREATIVE.voiceLabel, extra].filter((x) => x !== undefined).join("\n");
   const posts = {
     telegram: body(LIMITS.telegram),
@@ -228,8 +375,8 @@ export function buildPackage(facts, { variants = {} } = {}) {
     mastodon: body(LIMITS.mastodon),
     facebook: body(LIMITS.facebook),
     whatsapp: body(LIMITS.whatsapp),
-    instagram: social(CREATIVE.hashtags.join(" ")),
-    tiktok: social(CREATIVE.hashtags.slice(0, 4).join(" ")),
+    instagram: social(tags.join(" ")),
+    tiktok: social(tags.slice(0, 4).join(" ")),
   };
   const links = Object.fromEntries(Object.keys(SUFFIX).map((k) => [k, Object.fromEntries(Object.values(CHANNEL_CODES).map((ch) => [ch, cleanLink(id, k, ch)]))]));
   return {
@@ -238,11 +385,12 @@ export function buildPackage(facts, { variants = {} } = {}) {
     v: CREATIVE.version,
     variants: { reel: REEL_TEMPLATES.indexOf(reelT), carousel: CAROUSEL_TEMPLATES.indexOf(carT), post: POST_TEMPLATES.indexOf(postT) },
     templates: { reel: reelT.id, carousel: carT.id, post: postT.id },
+    format: reelT.format || null,
     subject: { system: facts.subject.system, d: facts.subject.d, root: facts.subject.root },
     reel: { scenes: reelT.scenes(facts) },
     carousel: { slides: carT.slides(facts) },
     posts,
-    youtube: { title: `${dm(facts.subject.d)}: ${facts.subject.n} ${facts.subject.unit} ננעלו לפני שהשוק זז`.slice(0, 95), description: [body(1800), "", CREATIVE.voiceLabel, "#Shorts"].join("\n") },
+    youtube: { title: String(lines[0]).slice(0, 95), description: [body(1800), "", CREATIVE.voiceLabel, "#Shorts"].join("\n") },
     links,
     pinned: { reel: `דף האימות 👈 ${links.reel.instagram}`, carousel: `דף האימות 👈 ${links.carousel.instagram}` },
     dm: `היי, הנה דף האימות של הרדאר: ${links.reel.instagram}`,
@@ -277,6 +425,12 @@ const HEB = /[א-ת]/;
 // A hash as a package shows it: the first 8 and last 4 hex digits around an ellipsis.
 const SHORT_HASH = /\b([0-9a-f]{8})…([0-9a-f]{4})\b/g;
 const DATE_RE = /\b(\d{1,2})\.(\d{1,2})(?:\.\d{2,4})?\b/g;
+const DATE_ALONE = /\b\d{1,2}\.\d{1,2}\b/;
+// "ספרים" / "ספרי" with any one-letter prefix (ה, ו, ב, ל, מ, ש), never inside another word.
+export const BOOKS_WORD = /(?:^|[^א-ת])[הובלמש]?ספרי(?:ם)?(?=[^א-ת]|$)/;
+// "לא" / "אין" as a word, with up to two one-letter prefixes (שלא, ללא, כשאין): the owner, 16.11, "המילה לא כבר
+// מרחיקה" — public copy says what IS (the proof, the next step), never what is not.
+export const NO_WORD = /(?:^|[^א-ת])[ושכלבמה]{0,2}(?:לא|אין)(?=[^א-ת]|$)/;
 
 /** Every text of a package, labelled, for the checks. */
 export function packageTexts(pkg) {
@@ -325,6 +479,26 @@ export function creativeQa(pkg, facts, { measured = null } = {}) {
   const linked = texts.filter((x) => x.kind === "post" && /(https?:\/\/|www\.|utm_|\.app\/|\.com\/)/i.test(x.text)).map((x) => x.where);
   add("no_link_in_body", linked.length === 0, linked);
   add("no_limit_line", texts.every((x) => !/עד \d+ (מוצרים|פריטים|תחזיות)/.test(x.text)), null);
+  // The owner's four Hebrew rules (29.11): never "ספרים" for locks (ימי נעילה / נעילות מאומתות), never "הטביעה" (החתימה),
+  // a date never on one line with another number ("28.11: 13…" reads as a clock), and no caption line of one word.
+  const books = texts.filter((x) => x.kind !== "mono" && BOOKS_WORD.test(x.text)).map((x) => x.where);
+  add("no_books_word", books.length === 0, books);
+  const tviah = texts.filter((x) => x.kind !== "mono" && /טביעה/.test(x.text)).map((x) => x.where);
+  add("no_tviah_word", tviah.length === 0, tviah);
+  const neg = texts.filter((x) => x.kind !== "mono" && NO_WORD.test(x.text)).map((x) => x.where);
+  add("no_lo_word", neg.length === 0, neg);
+  const crowded = [];
+  for (const x of texts) {
+    if (x.kind === "mono") continue;
+    for (const line of String(x.text).split("\n")) {
+      if (!DATE_ALONE.test(line)) continue;
+      const rest = line.replace(SHORT_HASH, " ").replace(/\b[0-9a-f]{64}\b/g, " ").replace(DATE_RE, " ").replace(/SHA-256/g, " ");
+      if (/\d/.test(rest) || /^\s*\d{1,2}\.\d{1,2}\s*:/.test(line)) crowded.push(`${x.where}:${line.slice(0, 24)}`);
+    }
+  }
+  add("date_line_alone", crowded.length === 0, crowded.slice(0, 5));
+  const lone = texts.filter((x) => (x.kind === "caption" || (x.kind === "slide" && /\.title$/.test(x.where))) && String(x.text).split("\n").some((l) => l.trim() && l.trim().split(/\s+/).length < 2)).map((x) => x.where);
+  add("no_widow", lone.length === 0, lone);
   // Dates: only days that already happened, or the scheduled grading days the facts name.
   const badDates = [];
   for (const x of texts) {
@@ -356,7 +530,11 @@ export function creativeQa(pkg, facts, { measured = null } = {}) {
   const longCaps = scenes.filter((s) => String(s.caption).split("\n").length > 2 || String(s.caption).split("\n").some((l) => [...l].length > 28)).map((s) => s.key);
   add("captions_short", longCaps.length === 0, longCaps);
   add("slides_count", slides.length === CREATIVE.slides, slides.length);
-  add("voice_label", ["instagram", "tiktok"].every((ch) => String(pkg.posts?.[ch] || "").includes(CREATIVE.voiceLabel)) && String(pkg.youtube?.description || "").includes(CREATIVE.voiceLabel), null);
+  // "Word is word": the label says a computer voice narrates only when the rendered reel has that voice.
+  const silent = measured && measured.voice === "none";
+  const labelled = ["instagram", "tiktok"].every((ch) => String(pkg.posts?.[ch] || "").includes(CREATIVE.voiceLabel)) && String(pkg.youtube?.description || "").includes(CREATIVE.voiceLabel);
+  const anyLabel = Object.values(pkg.posts || {}).some((t) => String(t).includes(CREATIVE.voiceLabel)) || String(pkg.youtube?.description || "").includes(CREATIVE.voiceLabel);
+  add("voice_label", silent ? !anyLabel : labelled, silent ? "silent reel: no voice label" : null);
   const secs = Number(measured?.seconds) || estimateSeconds(scenes);
   add("duration", secs >= CREATIVE.minSec && secs <= CREATIVE.maxSec, Math.round(secs * 10) / 10);
   if (measured) {
@@ -364,8 +542,16 @@ export function creativeQa(pkg, facts, { measured = null } = {}) {
     add("ocr_hebrew", Array.isArray(measured.ocr) && measured.ocr.length > 0 && measured.ocr.every((o) => o.forward >= 0.6 && o.forward > o.backward), (measured.ocr || []).filter((o) => !(o.forward >= 0.6 && o.forward > o.backward)).map((o) => `${o.where}:${o.forward}/${o.backward}`).slice(0, 6));
     add("spelling", Array.isArray(measured.unknownWords) && measured.unknownWords.length === 0, (measured.unknownWords || []).slice(0, 10));
     add("slides_rendered", measured.slides === CREATIVE.slides, measured.slides);
+    // As laid out by Chromium: no rendered line that holds one word alone (the browser's own line boxes).
+    add("no_widow_rendered", Array.isArray(measured.widows) && measured.widows.length === 0, (measured.widows || []).slice(0, 6));
   }
   return { ok: checks.every((c) => c.ok), checks };
+}
+
+/** A package rendered without its voice: the voice label leaves every text that carried it (nothing else changes). */
+export function withoutVoiceLabel(pkg) {
+  const strip = (t) => String(t).split("\n").filter((l) => l !== CREATIVE.voiceLabel).join("\n").replace(/\n{3,}/g, "\n\n");
+  return { ...pkg, posts: Object.fromEntries(Object.entries(pkg.posts || {}).map(([k, v]) => [k, strip(v)])), youtube: pkg.youtube ? { ...pkg.youtube, description: strip(pkg.youtube.description) } : pkg.youtube, voiced: false };
 }
 
 /** Hebrew letters only, finals folded, for comparing what the frame shows with what was meant (OCR). */

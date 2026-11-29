@@ -49,6 +49,12 @@ export function probesFor(base, { honeypot = false, via = "fn" } = {}) {
     // The verification manifest and the .ots files are public: a leak in them pauses the verify door with them.
     p("verify_manifest", "/api/v2/manifest", { status: [200, 503] }),
     p("verify_ots_unsealed", "/api/v2/ots/2000-01-01/0.ots", { status: [404, 503] }),
+    // Format 2's public doors: the offline bundle, one claim's proof, the release and the API description.
+    p("verify_bundle_unsealed", "/api/v2/bundle/2000-01-01", { status: [404, 503] }),
+    p("verify_proof_forged", "/api/v2/proof/2000-01-01/0", { status: [404, 503] }),
+    p("verify_proofs_empty", "/api/v2/proofs/2000-01-01", { status: [200, 503] }),
+    p("pulse_release", "/api/v2/release", { status: [200, 503] }),
+    p("pulse_openapi", "/api/v2/openapi.json", { status: 200 }),
     // A browser alert can be asked only from the site's own pages.
     p("watch_cross", "/api/v2/watch", { status: 404, auth: true }, { method: "POST", body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/fcm/send/sentinel", topic: "seal" }), headers: { "content-type": "application/json", origin: "https://evil.example" } }),
     p("go_forged", "/go/aaaaaaaaaaaa", { status: [404, 503] }),
@@ -68,6 +74,10 @@ export function probesFor(base, { honeypot = false, via = "fn" } = {}) {
     p("shorts_token_noauth", "/api/v2/shorts/token", { status: 404, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json" } }),
     p("evolve_noauth", "/api/v2/evolve/run", { status: 404, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json" } }),
     p("channels_noauth", "/api/v2/admin/channels", { status: 404, auth: true }),
+    // The seats, the leak finder and the block: the command room's, a 404 to everyone else.
+    p("admin_seats", "/api/v2/admin/seats", { status: 404, auth: true }),
+    p("admin_leak", "/api/v2/admin/leak", { status: 404, auth: true }, { method: "POST", body: JSON.stringify({ text: "1005000000001" }), headers: { "content-type": "application/json", origin: "https://likelink2.vercel.app" } }),
+    p("admin_block", "/api/v2/admin/block", { status: 404, auth: true }, { method: "POST", body: JSON.stringify({ account: "00000000-0000-4000-8000-000000000000" }), headers: { "content-type": "application/json", origin: "https://likelink2.vercel.app" } }),
     p("webhook_forged", "/api/v2/paypal/webhook", { status: 401, auth: true }, { method: "POST", body: JSON.stringify({ id: "WH-SENTINEL-0001", event_type: "BILLING.SUBSCRIPTION.ACTIVATED", resource: { id: "I-SENTINEL" } }), headers: { "content-type": "application/json" } }),
   ];
   if (honeypot) {
@@ -86,6 +96,18 @@ export function isolateFor(fails = []) {
     if (m && (m[2] !== "redirect" || m[1] === "go")) out.add(m[1] === "me" ? "accounts" : m[1]);
   }
   return [...out];
+}
+
+/** The newest day's bundle from the function, verified with the zero-dependency checker (scripts/radar-v2/verify-bundle.mjs):
+ *  no failure codes when every step passes; a day whose timestamps are still on their way is reported apart. */
+export async function bundleCheck(base, day, fetchImpl = globalThis.fetch) {
+  try {
+    const r = await fetchImpl(`${base}/api/v2/bundle/${day}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(20_000) });
+    if (r.status !== 200) return ["fn_bundle_unreadable"];
+    const { verifyBundle } = await import("./verify-bundle.mjs");
+    const v = verifyBundle(await r.json());
+    return v.steps.filter((x) => !x.ok && x.step !== "timestamps").map((x) => `fn_bundle_${x.step}`);
+  } catch { return ["fn_bundle_unreadable"]; }
 }
 
 let built = null;
@@ -115,9 +137,13 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
       const fails = res.status === 0 ? [`${probe.name}_unreachable`] : judge(probe.name, res, probe.expect);
       // The running code is the repository's: the pulse carries the function's own fingerprint.
       if (probe.name === "fn_pulse" && res.status === 200) {
-        let build = null;
-        try { build = JSON.parse(res.body).build || null; } catch { build = null; }
-        if (build !== (await repoBuild())) fails.push("fn_pulse_build_drift");
+        let pulse = null;
+        try { pulse = JSON.parse(res.body); } catch { pulse = null; }
+        if ((pulse?.build || null) !== (await repoBuild())) fails.push("fn_pulse_build_drift");
+        const { RELEASE } = await import("../../radar-v2/lib/registry.js");
+        if (pulse && pulse.release?.engine !== RELEASE.engine) fails.push("fn_pulse_release_drift");
+        // Self-attestation: the newest sealed day's offline bundle, checked here exactly as anyone checks it.
+        if (pulse?.sealedDays > 0 && pulse.latest?.d) fails.push(...(await bundleCheck(base, pulse.latest.d, fetchImpl)));
       }
       results.push({ name: probe.name, status: res.status, fails });
     }

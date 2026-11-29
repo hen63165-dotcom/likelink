@@ -27,6 +27,8 @@ const macWith = (info) => async (t) => new Uint8Array(await crypto.subtle.sign("
 export const hmac = macWith("token");
 /** The sessions' key: a cookie signed with it cannot be made without the machine secret. */
 export const sessionMac = macWith("session");
+/** The paid lists' canary watermark key (row order, basket order, CSV references): its own HKDF info. */
+export const watermarkMac = macWith("watermark");
 const sealKey = () => derive("seal", { name: "AES-GCM", length: 256 }, ["encrypt", "decrypt"]);
 export const sealText = async (t) => seal(await sealKey(), t);
 export const openText = async (t) => open(await sealKey(), t);

@@ -7,8 +7,9 @@
 <meta name="description" content="כל תחזית של רדאר V2 ננעלת מראש, לפני שהשוק זז, ונשארת בדיוק כפי שנחתמה. הציון של כל אחת מתפרסם בפומבי, ואת הנעילה בודקים בדפדפן.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://likelink2.vercel.app/v2">
+<link rel="alternate" hreflang="en" href="https://likelink2.vercel.app/en">
 <link rel="alternate" type="application/atom+xml" href="https://likelink2.vercel.app/api/v2/feed.xml" title="LikeLink · רדאר V2">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Dataset","@id":"https://likelink2.vercel.app/v2#ledger","name":"LikeLink Radar V2 · ספר התחזיות החתום","url":"https://likelink2.vercel.app/v2","isAccessibleForFree":true,"inLanguage":"he","temporalCoverage":"2026-11-30/..","creator":{"@type":"Organization","name":"LikeLink","url":"https://likelink2.vercel.app/"},"description":"כל יום: טביעת אצבע SHA-256 של כל גיליון תחזיות, שורש יומי שנקשר ליום שלפניו, חתימה דיגיטלית Ed25519 ועיגון בביטקוין דרך OpenTimestamps. הציונים של כל תחזית (7, 14 ו־30 ימים) מתפרסמים בדפי ההוכחה, גם ההחטאות.","measurementTechnique":["SHA-256 hash chain","Ed25519 signature","OpenTimestamps (Bitcoin)"],"distribution":[{"@type":"DataDownload","encodingFormat":"application/atom+xml","contentUrl":"https://likelink2.vercel.app/api/v2/feed.xml"},{"@type":"DataDownload","encodingFormat":"application/xml","contentUrl":"https://likelink2.vercel.app/sitemap-v2.xml"}]},{"@type":"SoftwareApplication","@id":"https://likelink2.vercel.app/#radar","name":"LikeLink Radar V2","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://likelink2.vercel.app/","offers":[{"@type":"Offer","name":"Free","price":"0","priceCurrency":"ILS"},{"@type":"Offer","name":"Pro","price":"149","priceCurrency":"ILS"},{"@type":"Offer","name":"Business","price":"399","priceCurrency":"ILS"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Dataset","@id":"https://likelink2.vercel.app/v2#ledger","name":"LikeLink Radar V2 · ספר התחזיות החתום","url":"https://likelink2.vercel.app/v2","isAccessibleForFree":true,"inLanguage":"he","temporalCoverage":"2026-11-30/..","creator":{"@type":"Organization","name":"LikeLink","url":"https://likelink2.vercel.app/"},"description":"כל יום: טביעת אצבע SHA-256 של כל גיליון תחזיות, שורש יומי שנקשר ליום שלפניו, חתימה דיגיטלית Ed25519 ועיגון בביטקוין דרך OpenTimestamps. הציונים של כל תחזית (3, 7, 14 ו־30 ימים) מתפרסמים בדפי ההוכחה, גם ההחטאות. כל תחזית היא עלה מומלח בעץ מרקל יומי, ואפשר להוכיח אותה לבד בחבילת אימות אופליין.","measurementTechnique":["SHA-256 hash chain","Ed25519 signature","OpenTimestamps (Bitcoin)"],"distribution":[{"@type":"DataDownload","encodingFormat":"application/atom+xml","contentUrl":"https://likelink2.vercel.app/api/v2/feed.xml"},{"@type":"DataDownload","encodingFormat":"application/xml","contentUrl":"https://likelink2.vercel.app/sitemap-v2.xml"}]},{"@type":"SoftwareApplication","@id":"https://likelink2.vercel.app/#radar","name":"LikeLink Radar V2","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://likelink2.vercel.app/","offers":[{"@type":"Offer","name":"Free","price":"0","priceCurrency":"ILS"},{"@type":"Offer","name":"Pro","price":"149","priceCurrency":"ILS"},{"@type":"Offer","name":"Business","price":"399","priceCurrency":"ILS"}]}]}</script>
 <style>
   :root { --bg: #ffffff; --ink: #0b0b0c; --muted: #4a4f57; --line: #e3e7ec; --sky: #e8f4fd; --sky-ink: #0b4a75; --ok: #0f6b3f; --ok-bg: #e7f6ee; --warn: #8a4b00; --card: #ffffff; --focus: #1167b1; color-scheme: light; }
   @media (prefers-color-scheme: dark) {
@@ -57,6 +58,16 @@
   .cert-dl dt { color: var(--muted); }
   .cert-dl dd { margin: 0; }
   .note { color: var(--muted); font-size: 15px; }
+  .rel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .rel-head [data-release-msg] { font-size: 19px; font-weight: 700; margin: 0; }
+  .rel-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 14px 0 0; min-height: 9.5em; }
+  .rel-dl dt { color: var(--muted); } .rel-dl dd { margin: 0; overflow-wrap: anywhere; }
+  ul.notes { margin: 12px 0 0; padding-inline-start: 22px; }
+  .btn { display: inline-block; background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 16px; font-weight: 700; text-decoration: none; }
+  .btn[hidden] { display: none; }
+  ul.checks { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; min-height: 1.6em; }
+  ul.checks li[data-ok="false"] { color: var(--warn); } ul.checks li.sum { font-weight: 700; }
+  input[type=file] { font: inherit; max-width: 100%; }
   ul.feed { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
   ul.feed li { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; white-space: pre-line; overflow-wrap: anywhere; }
   ul.feed time { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
@@ -69,7 +80,7 @@
 <a class="skip" href="#main">דילוג לתוכן</a>
 <header>
   <a href="/radar">LikeLink2 · הרדאר</a>
-  <span><a href="/v1-benchmark">מבחן 30 הבקרים של V1</a> · <a href="/v2-account">החשבון שלי</a></span>
+  <span><a href="/v1-benchmark">מבחן 30 הבקרים של V1</a> · <a href="/v2-account">החשבון שלי</a> · <a href="/en" hreflang="en" lang="en">English</a></span>
 </header>
 <main id="main">
   <div class="hero">
@@ -95,6 +106,28 @@
     </div>
   </section>
 
+  <section aria-labelledby="release">
+    <div class="card" data-release aria-live="polite">
+      <div class="rel-head"><h2 id="release">גרסה ומצב המערכת</h2><p data-release-msg>טוען…</p></div>
+      <dl class="rel-dl" data-release-dl></dl>
+      <h3>מה חדש בגרסה</h3>
+      <ul class="notes" data-release-notes></ul>
+      <p class="note">הגרסה ננעלת כל בוקר בספר עצמו (ספר <bdi dir="ltr">r</bdi>), עם טביעת ה־<bdi dir="ltr">SHA-256</bdi> של מאגר הליבה. כל ערך כאן נקרא מהשרת ומהספר עצמו, ברגע הטעינה.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="bundle">
+    <div class="card" data-bundle>
+      <h2 id="bundle">חבילת אימות אופליין</h2>
+      <p>קובץ אחד עם כל מה שצריך כדי לבדוק יום חתום במחשב שלך, בלי שרתי LikeLink: השרשרת מהיום הראשון, המפתח, החתימה, שורש המרקל וחותמות הזמן.</p>
+      <p><a class="btn" data-bundle-link hidden>הורדת חבילת האימות של היום האחרון</a></p>
+      <p>ואז בטרמינל:<code class="block" dir="ltr">curl -sO https://raw.githubusercontent.com/hen63165-dotcom/likelink/main/scripts/radar-v2/verify-bundle.mjs &amp;&amp; node verify-bundle.mjs likelink-v2-proof-YYYY-MM-DD.json</code></p>
+      <label>או בדיקה כאן בדפדפן: <input type="file" accept="application/json,.json" data-bundle-file></label>
+      <ul class="checks" data-bundle-out aria-live="polite"></ul>
+      <p class="note">תחזית אחת מוכחת לבד: לכל תחזית שקיבלה ציון יש קובץ משלה בדף ההוכחה של היום, עם העלה המומלח שלה ומסלול המרקל, בלי לפתוח אף תחזית אחרת.</p>
+    </div>
+  </section>
+
   <section aria-labelledby="feed">
     <h2 id="feed">עדכונים מהספר</h2>
     <div class="card">
@@ -115,11 +148,15 @@
       </ol>
       <h3>מה ננעל כל בוקר</h3>
       <ul class="books">
-        <li><strong dir="ltr">g7 · g14 · g30</strong> · מוצרים שההזמנות שלהם יעלו (<bdi dir="ltr">+25%</bdi> ב־7 ימים, <bdi dir="ltr">+50%</bdi> ב־14, <bdi dir="ltr">+100%</bdi> ב־30).</li>
+        <li><strong dir="ltr">g3 · g7 · g14 · g30</strong> · מוצרים שההזמנות שלהם יעלו (<bdi dir="ltr">+10%</bdi> ב־3 ימים, <bdi dir="ltr">+25%</bdi> ב־7, <bdi dir="ltr">+50%</bdi> ב־14, <bdi dir="ltr">+100%</bdi> ב־30).</li>
         <li><strong dir="ltr">a7 · a14 · a30</strong> · מוצרים שיתחילו לחפש בשלוש מדינות או יותר.</li>
+        <li><strong dir="ltr">t3 · t7 · t14</strong> · אזהרות מלכודת: מוצרים שנראים חמים ושלא יגיעו לקו שלהם. נבדקות באותו כלל.</li>
         <li><strong>w</strong> · טביעת האצבע של השיטה של אותו בוקר.</li>
         <li><strong>v1</strong> · השורש של הרדאר הקיים מאותו בוקר, כך ששני הספרים קשורים זה לזה.</li>
         <li><strong>k</strong> · המפתח הציבורי של החתימה, ביום הראשון.</li>
+        <li><strong>i</strong> · מפסק הקלט: <bdi dir="ltr">LOCK</bdi>, או <bdi dir="ltr">NO_LOCK</bdi> כשהקריאה של הבוקר הייתה חלקית.</li>
+        <li><strong>m</strong> · שורש המרקל של היום: כל תחזית היא עלה עם מלח משלה.</li>
+        <li><strong>r</strong> · הגרסה של המנוע, הקריאייטיב והאבטחה, וטביעת מאגר הליבה.</li>
       </ul>
     </details>
   </section>

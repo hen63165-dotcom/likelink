@@ -25,7 +25,8 @@ test("facts come only from verified records, never a day after today", () => {
   assert.equal(f.subject.system, "V1");
   assert.equal(f.subject.n, 13);
   assert.deepEqual(f.anchor, { d: "2026-11-27", height: 977779 });
-  assert.deepEqual(f.open, { pending: 9, due: "2026-12-04" });
+  assert.deepEqual(f.open, { pending: 9, due: "2026-12-04", inDays: 5, products: 6, trends: 3 });
+  assert.deepEqual([f.subject.name, f.subject.unit], ["הרדאר", "נעילות מאומתות"], "the system is named, and a lock is never a 'book'");
   assert.equal(f.graded, null);
   assert.deepEqual(f.test, { morning: 1, of: 30 });
   assert.equal(creativeFacts({ board, today: "2026-11-29", verified: { v1Root: true, v1Sig: false } }), null, "an unchecked signature is no subject");
@@ -52,10 +53,18 @@ test("every template builds a package that passes the gate, with no link or UTM 
   }
   const pkg = buildPackage(facts());
   assert.equal(pkg.id, "cr-20261129");
-  assert.match(pkg.posts.telegram, /הרדאר נעל 13 ספרים/);
-  assert.match(pkg.posts.telegram, /30d31d0a…ed3e/);
-  assert.match(pkg.posts.telegram, /הציון הראשון ב־4\.12/);
+  assert.equal(pkg.format, "live", "only the format whose facts exist: open, sealed forecasts (no graded hit or trap yet)");
+  assert.match(pkg.posts.telegram, /הרדאר נעל 6 מוצרים חדשים ו־3 טרנדים/);
+  assert.match(pkg.posts.telegram, /המעטפה הראשונה נפתחת ב־4\.12, גם אם זו החטאה/);
+  assert.match(pkg.posts.telegram, /בבלוק 977,779/);
   assert.match(pkg.posts.instagram, /קריינות: קול ממוחשב/);
+  // The 80/20 order: what is at stake first, the Bitcoin seal only at the end.
+  const crypto = /SHA|ביטקוין|בלוק|[0-9a-f]{8}…/;
+  assert.doesNotMatch(`${pkg.reel.scenes[0].caption} ${pkg.reel.scenes[0].say} ${pkg.reel.scenes[1].caption} ${pkg.reel.scenes[2].caption}`, crypto);
+  assert.doesNotMatch(`${pkg.carousel.slides.slice(0, 4).map((x) => `${x.title} ${x.body}`).join(" ")}`, crypto);
+  assert.doesNotMatch(pkg.posts.telegram.split("\n").slice(0, 3).join(" "), crypto);
+  assert.match(`${pkg.reel.scenes[3].caption}`, /ביטקוין/);
+  for (const t of [JSON.stringify(pkg.reel), JSON.stringify(pkg.carousel), ...Object.values(pkg.posts)]) assert.doesNotMatch(t, /ספרים|טביעה/);
 });
 
 test("the gate refuses each kind of fault", () => {
@@ -78,8 +87,16 @@ test("the gate refuses each kind of fault", () => {
   assert.ok(failed((p) => { p.reel.scenes[0].caption = "שורה אחת\nשורה שתיים\nשורה שלוש"; }).includes("captions_short"));
   assert.ok(failed((p) => { p.posts.instagram = p.posts.instagram.replace(CREATIVE.voiceLabel, ""); }).includes("voice_label"));
   // The renderer's own measurements: format, OCR direction, spelling, slides.
-  const m = { seconds: 15.2, width: 1080, height: 1920, codec: "h264", audio: "aac", slides: 6, unknownWords: [], ocr: [ocrVerdict("hook", "ננעלו לפני שהשוק זז", "ננעלו לפני שהשוק זז")] };
+  // The owner's four Hebrew rules.
+  assert.ok(failed((p) => { p.reel.scenes[1].caption = "13 ספרים\nננעלו לפני שהשוק זז"; }).includes("no_books_word"));
+  assert.ok(failed((p) => { p.carousel.slides[4].body = "שינוי של אות אחת משנה את כל הטביעה."; }).includes("no_tviah_word"));
+  assert.ok(failed((p) => { p.carousel.slides[0].body = "לא בדיעבד, ולא לפי מי שצעק הכי חזק."; }).includes("no_lo_word"), "the owner, 16.11: public copy says what is");
+  assert.ok(failed((p) => { p.reel.scenes[1].caption = "מלאי שלא הוזמן\nהוא כסף בכיס"; }).includes("no_lo_word"), "with a prefix too");
+  assert.ok(failed((p) => { p.posts.whatsapp = `28.11: 13 ננעלו\n${p.posts.whatsapp}`; }).includes("date_line_alone"), "a date beside another number reads as a clock");
+  assert.ok(failed((p) => { p.reel.scenes[1].caption = "ננעלו לפני שהשוק\nזז"; }).includes("no_widow"));
+  const m = { seconds: 15.2, width: 1080, height: 1920, codec: "h264", audio: "aac", slides: 6, unknownWords: [], widows: [], ocr: [ocrVerdict("hook", "ננעלו לפני שהשוק זז", "ננעלו לפני שהשוק זז")] };
   assert.ok(creativeQa(ok, f, { measured: m }).ok);
+  assert.ok(creativeQa(ok, f, { measured: { ...m, widows: ["carousel.seal.body:זז"] } }).checks.find((c) => c.id === "no_widow_rendered").ok === false, "a word alone on the last rendered line");
   assert.ok(creativeQa(ok, f, { measured: { ...m, seconds: 24 } }).checks.find((c) => c.id === "duration").ok === false);
   assert.ok(creativeQa(ok, f, { measured: { ...m, unknownWords: ["תחזיתות"] } }).checks.find((c) => c.id === "spelling").ok === false);
   const rev = ocrVerdict("hook", "ננעלו לפני שהשוק זז", [..."ננעלו לפני שהשוק זז"].reverse().join(""));
@@ -112,6 +129,20 @@ test("helpers: dates, links, slugs, fitting, direction, similarity, wear", () =>
   assert.deepEqual(wornTemplates(posts.slice(0, 15), (p) => p.clicks), [], "too few posts to call it worn");
 });
 
+test("a stored package is approved or published only if today's gate still passes it (29.11: the morning's '13 ספרים' reel)", async () => {
+  const { gateNow } = await import("../radar-v2/edge/creative.js");
+  const f = facts();
+  const pkg = buildPackage(f);
+  assert.equal(gateNow({ pkg, facts: f, qa: { ok: true } }).ok, true);
+  const old = structuredClone(pkg);
+  old.reel.scenes[0].caption = "13 ספרים\nננעלו לפני שהשוק זז";
+  assert.equal(gateNow({ pkg: old, facts: f, qa: { ok: true, checks: [] } }).ok, false, "its old 'ok' is never enough");
+  assert.equal(gateNow({ pkg, facts: null, qa: { ok: true } }).ok, false, "no stored facts: held");
+  assert.equal(gateNow({ pkg, facts: f, qa: { ok: false } }).ok, false);
+  const src = readFileSync("radar-v2/edge/creative.js", "utf8");
+  assert.equal((src.match(/if \(!gateNow\(row\)\.ok\)/g) || []).length, 2, "both the approval and the publish run it");
+});
+
 test("the function's side: files on its own release, quiet hours equal to the feed's, no link in a post's body", async () => {
   const { filesOk, QUEUE } = await import("../radar-v2/edge/creative.js");
   const { quietNow, telegramBody } = await import("../radar-v2/edge/feed.js");
@@ -132,4 +163,29 @@ test("the function's side: files on its own release, quiet hours equal to the fe
   assert.doesNotMatch(calls[0].body.status, /https?:/);
   assert.equal(calls[1].body.in_reply_to_id, "111");
   assert.match(calls[1].body.status, /\/l\/cr-20261129-p\.ma$/);
+});
+
+test("the visuals: an envelope, a blurred locked card with its countdown, the stamp, a relative chart, the trap sign", async () => {
+  const { visualHtml } = await import("../scripts/radar-v2/creative.mjs");
+  const hit = { d: "2026-11-30", h: 3, pct: 32, line: 10 };
+  const trap = { d: "2026-11-30", h: 3, pct: 4, line: 10 };
+  for (const v of ["envelope", "stamp", "question", "cta", "trap"]) assert.match(visualHtml(v, {}), /^<svg class="vis/);
+  assert.match(visualHtml("blur", {}, { countdown: 5 }), /עוד <b>5<\/b> ימים/);
+  assert.doesNotMatch(visualHtml("blur", {}, {}), /עוד/, "no countdown without a measured number of days");
+  assert.match(visualHtml("curve", { hit }), /אחרי 3 ימים/);
+  assert.match(visualHtml("curve", { trap }), /stroke-dasharray="10 8"/, "the trap's chart draws its line");
+  assert.equal(visualHtml("curve", {}), "", "no chart without a graded claim");
+  for (const v of ["envelope", "blur", "stamp", "curve", "trap"]) assert.doesNotMatch(visualHtml(v, { hit }, { countdown: 2 }).replace(/font-weight/g, ""), /weight|threshold|score/i);
+});
+
+test("word is word: a silent reel's posts never carry the computer-voice label; a voiced one always does", async () => {
+  const { withoutVoiceLabel } = await import("../radar-v2/lib/creative.js");
+  const f = facts();
+  const pkg = buildPackage(f);
+  const m = { seconds: 15.2, width: 1080, height: 1920, codec: "h264", audio: "aac", slides: 6, unknownWords: [], widows: [], ocr: [ocrVerdict("hook", "שלום עולם", "שלום עולם")] };
+  assert.equal(creativeQa(pkg, f, { measured: { ...m, voice: "he-IL-HilaNeural" } }).checks.find((c) => c.id === "voice_label").ok, true);
+  assert.equal(creativeQa(pkg, f, { measured: { ...m, voice: "none" } }).checks.find((c) => c.id === "voice_label").ok, false, "a label on a silent reel is refused");
+  const silent = withoutVoiceLabel(pkg);
+  assert.equal(creativeQa(silent, f, { measured: { ...m, voice: "none" } }).checks.find((c) => c.id === "voice_label").ok, true);
+  assert.ok(Object.values(silent.posts).every((t) => !t.includes(CREATIVE.voiceLabel)));
 });

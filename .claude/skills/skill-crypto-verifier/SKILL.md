@@ -12,6 +12,16 @@ Nothing here is trusted because it is written; each step recomputes.
 - `GET https://likelink2.vercel.app/api/v2/pulse` → `sealedDays`, `latest`, `chainOk`, `build`.
   `chainOk` is the server's recomputation; recompute it yourself too.
 - `GET /api/v2/verify/<YYYY-MM-DD>` → `root`, `prev`, `chain`, `books{sha256, lines}`, `signature`, `timestamps`.
+- Format 2 (from the first seal, 30.11.2026): the root's book order is `radar-v2/lib/registry.js` `BOOKS` —
+  `g3 g7 g14 g30 a7 a14 a30 t3 t7 t14 w v1 k i m r` — under the header `v2root|<d>|v2`. Book `m` holds the day's
+  Merkle root over every claim as a salted leaf (`radar-v2/lib/merkle.js`: leaf `v2leaf|d|book|salt|line`, node
+  `v2node|left|right`); book `r` the release and the core registry's SHA-256 (`releaseOfText`).
+- One day or one graded claim, offline: `curl -sO https://likelink2.vercel.app/api/v2/bundle/<d>` (or
+  `/api/v2/proof/<d>/<leaf>`, listed at `/api/v2/proofs/<d>`), then `node scripts/radar-v2/verify-bundle.mjs <file> --ots-out ots`
+  and `ots verify ots/<file>.ots` (opentimestamps-client) for the Bitcoin step. Every step must print PASS.
+- The existing radar's (V1's) anchors: its board's `anchors.list[].b64` walks, with the reference library
+  (`npm i opentimestamps@0.4.9`), to the block's Merkle root; compare it byte-reversed with two explorers
+  (mempool.space, blockstream.info). 29.11: 27.11's root `3a94117b…` → block 977,779, Merkle root `5e22732c…be6f`, both agree.
 - Recompute with `radar-v2/lib/ledger.js` (pure; pass Node's SHA-256):
   - `rootText(d, {book: sha})` → SHA-256 = `root`.
   - `chainText(d, root, prev)` → SHA-256 = `chain`; `prev` of the first day = `GENESIS` (64 zeros).

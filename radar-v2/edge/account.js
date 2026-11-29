@@ -5,8 +5,9 @@
 // PayPal's own word: a webhook PayPal itself verifies, then the subscription read back from PayPal.
 import { loginOptions, registrationOptions, verifyAssertion, verifyRegistration } from "./webauthn.js";
 import { cookieOf, makeSession, readSession, setCookie } from "./session.js";
+import { businessSeats, crowdingFor, permute, refOf } from "./seats.js";
 import { CURRENCY, FIRST_CYCLE_CAP, V2_PLANS, cancelTerms, client as paypal, eventEffect, paypalEnv, readSubscription, tierOf } from "./paypal.js";
-import { SITE, bodyJson, bodyText, config, db, env, fail, openText, out, patch, post, sameSite, sessionMac, sha256hex } from "./io.js";
+import { SITE, bodyJson, bodyText, config, db, env, fail, openText, out, patch, post, sameSite, sessionMac, sha256hex, watermarkMac } from "./io.js";
 import { alert, newChallenge, takeChallenge } from "./owner.js";
 
 export const V2_TERMS_VERSION = "v2-2026-11-29c";
@@ -24,7 +25,7 @@ export function sourceOf(req) {
 const step = (postId, channel, stage, amount = null) => db("rpc/v2_feed_step", { method: "POST", body: JSON.stringify({ p_id: postId, p_channel: channel, p_stage: stage, p_amount: amount }) }).catch(() => {});
 
 const pp = () => paypal({ env: paypalEnv(env("PAYPAL_ENV")), id: env("PAYPAL_CLIENT_ID"), secret: env("PAYPAL_CLIENT_SECRET") });
-async function billingNow() {
+export async function billingNow() {
   const b = (await config("billing")) || {};
   const e = paypalEnv(env("PAYPAL_ENV"));
   const ready = Boolean(b[e]?.webhook && Object.keys(V2_PLANS).every((k) => b[e]?.plans?.[k]));
@@ -34,8 +35,8 @@ async function billingNow() {
 async function signedIn(req) {
   const s = await readSession(cookieOf(req, "user"), "user", sessionMac);
   if (!s || !UUID.test(String(s.account || ""))) return null;
-  const [a] = (await db(`v2_accounts?id=eq.${s.account}&select=id,goal,tier,locale,terms_version,terms_at,session_epoch,created_at,last_seen_at`)) || [];
-  if (!a || a.session_epoch !== s.epoch) return null;
+  const [a] = (await db(`v2_accounts?id=eq.${s.account}&select=id,goal,tier,locale,terms_version,terms_at,session_epoch,created_at,last_seen_at,blocked_at`)) || [];
+  if (!a || a.session_epoch !== s.epoch || a.blocked_at) return null;
   if (Date.now() - Date.parse(a.last_seen_at) > 3_600_000) await patch(`v2_accounts?id=eq.${a.id}`, { last_seen_at: new Date().toISOString() }).catch(() => {});
   return a;
 }
@@ -87,7 +88,7 @@ async function seatsLeft(billing) {
 
 // The Business daily file as CSV: one row per item (growth) or phrase (arrival). A cell that a spreadsheet could
 // read as a formula (=, +, -, @, tab, return) is prefixed with an apostrophe; every cell is quoted.
-const CSV_HEAD = ["sealed_day", "kind", "horizon_days", "contender", "due_day", "rank", "item_id", "item_url", "phrase", "base"];
+const CSV_HEAD = ["sealed_day", "kind", "horizon_days", "contender", "due_day", "rank", "item_id", "item_url", "phrase", "base", "ref"];
 export function csvCell(v) {
   let t = v == null ? "" : String(v);
   if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
@@ -97,8 +98,9 @@ export function picksCsv(picks = []) {
   const rows = [CSV_HEAD];
   for (const p of picks) {
     const base = p.base == null ? "" : typeof p.base === "object" ? JSON.stringify(p.base) : p.base;
-    if (Array.isArray(p.items) && p.items.length) for (const it of p.items) rows.push([p.d, p.kind, p.h, p.contender, p.due, p.rank, it.id, it.url, "", base]);
-    else rows.push([p.d, p.kind, p.h, p.contender, p.due, p.rank, "", "", p.phrase || "", base]);
+    if (p.capped) continue; // held for the accounts that already hold it (crowding guard): never in a file
+    if (Array.isArray(p.items) && p.items.length) for (const it of p.items) rows.push([p.d, p.kind, p.h, p.contender, p.due, p.rank, it.id, it.url, "", base, p.ref || ""]);
+    else rows.push([p.d, p.kind, p.h, p.contender, p.due, p.rank, "", "", p.phrase || "", base, p.ref || ""]);
   }
   return String.fromCharCode(0xfeff) + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
@@ -155,7 +157,9 @@ export async function accountRoute(req, path, ctx) {
   // The plans in shekels and whether checkout is open, for the home page (the seats left stay on /api/v2/me).
   if (path === "/api/v2/plans" && req.method === "GET") {
     const billing = await billingNow();
-    return out({ on: Boolean(billing.on), currency: CURRENCY, plans: Object.fromEntries(Object.entries(V2_PLANS).map(([k, p]) => [k, { tier: p.tier, months: p.months, price: p.price }])), firstCycleCap: FIRST_CYCLE_CAP });
+    let seats = null;
+    try { const v = await businessSeats(billing); seats = { cap: v.cap, left: v.left }; } catch { seats = null; }
+    return out({ on: Boolean(billing.on), currency: CURRENCY, plans: Object.fromEntries(Object.entries(V2_PLANS).map(([k, p]) => [k, { tier: p.tier, months: p.months, price: p.price }])), firstCycleCap: FIRST_CYCLE_CAP, businessSeats: seats });
   }
 
   if (!/^\/api\/v2\/(auth|me|billing)(\/|$)/.test(path)) return null;
@@ -233,15 +237,23 @@ export async function accountRoute(req, path, ctx) {
     const own = rows.filter((r) => r.contender === "v2");
     if (a.tier === "free") return out({ tier: "free", open: own.length, picks: [] });
     const show = a.tier === "business" ? rows : own;
-    const picks = show.map((r) => ({
-      d: r.d, kind: r.kind === "g" ? "growth" : "arrival", h: r.h, contender: r.contender, due: r.due, rank: r.claim?.rank ?? null,
-      ...(r.kind === "g" ? { items: (r.claim?.basket || []).slice(0, 50).map((id) => ({ id, url: `https://www.aliexpress.com/item/${encodeURIComponent(id)}.html` })), base: r.claim?.base ?? null } : { phrase: r.claim?.phrase || "", base: r.claim?.base || null }),
-    }));
+    // Crowding guard: a pick opened by the cap's number of accounts is held for those who have it.
+    let held = new Set();
+    try { held = await crowdingFor(a.id, show.map((r) => r.id)); } catch { held = new Set(); }
+    const KIND = { g: "growth", a: "arrival", t: "trap" };
+    // Canary watermark: the rows' order and each basket's order follow this account (values never change).
+    const ordered = await permute(show, (r) => r.id, watermarkMac, a.id, today);
+    const picks = await Promise.all(ordered.map(async (r) => (held.has(r.id)
+      ? { d: r.d, kind: KIND[r.kind] || "growth", h: r.h, contender: r.contender, due: r.due, capped: true }
+      : {
+        d: r.d, kind: KIND[r.kind] || "growth", h: r.h, contender: r.contender, due: r.due, rank: r.claim?.rank ?? null, ref: await refOf(watermarkMac, a.id, r.id),
+        ...(r.kind === "a" ? { phrase: r.claim?.phrase || "", base: r.claim?.base || null } : { items: (await permute((r.claim?.basket || []).slice(0, 50), (id) => id, watermarkMac, a.id, `${today}|${r.id}`)).map((id) => ({ id, url: `https://www.aliexpress.com/item/${encodeURIComponent(id)}.html` })), base: r.claim?.base ?? null }),
+      })));
     const q = new URL(req.url).searchParams;
     if (a.tier === "business" && q.get("download") === "1" && q.get("format") === "csv") {
       return new Response(picksCsv(picks), { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="likelink-radar-v2-sealed-${today}.csv"`, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex", "referrer-policy": "no-referrer" } });
     }
-    return out({ tier: a.tier, open: own.length, picks }, 200, a.tier === "business" && q.get("download") === "1" ? { "content-disposition": `attachment; filename="likelink-radar-v2-sealed-${today}.json"` } : {});
+    return out({ tier: a.tier, open: own.length, capped: held.size, picks }, 200, a.tier === "business" && q.get("download") === "1" ? { "content-disposition": `attachment; filename="likelink-radar-v2-sealed-${today}.json"` } : {});
   }
   if (path === "/api/v2/me/goal" && req.method === "POST") {
     const b = await bodyJson(req, 512);
@@ -302,6 +314,7 @@ export async function accountRoute(req, path, ctx) {
     const subs = await subsOf();
     if (subs.some((s) => s.env === billing.env && (s.status === "ACTIVE" || (s.status === "PENDING" && Date.now() - Date.parse(s.created_at) < 3_600_000)))) return fail(route, "already_subscribed", 409);
     if ((await seatsLeft(billing)) <= 0) return fail(route, "first_cycle_full", 409);
+    if (V2_PLANS[plan].tier === "business" && (await businessSeats(billing)).left <= 0) return fail(route, "business_seats_full", 409);
     let created;
     try { created = await pp().subscribe(billing.plans[plan], a.id, { ok: `${SITE}/v2-account?paypal=ok`, cancel: `${SITE}/v2-account?paypal=cancel` }); } catch { return fail(route, "paypal_unavailable", 502); }
     const approve = (created.links || []).find((l) => l.rel === "approve")?.href || "";

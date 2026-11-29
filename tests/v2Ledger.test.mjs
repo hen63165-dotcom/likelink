@@ -14,7 +14,7 @@ test("a sealed day: every book hashed, a fixed-order root, a chain link after th
   assert.equal(Object.keys(s.entry.books).length, BOOKS.length);
   assert.equal(s.entry.books.g7.lines, 2);
   assert.equal(s.entry.root, sha(rootText("2026-11-30", Object.fromEntries(Object.entries(s.entry.books).map(([b, x]) => [b, x.sha])))));
-  assert.match(rootText("2026-11-30", {}), /^v2root\|2026-11-30\|v1\ng7=-\n/, "a book with no text is a dash, never left out");
+  assert.match(rootText("2026-11-30", {}), /^v2root\|2026-11-30\|v2\ng3=-\ng7=-\n/, "format 2 from the first seal: a book with no text is a dash, never left out");
   assert.equal(s.entry.prev, GENESIS);
   assert.throws(() => sealDay("not a day", {}, GENESIS, sha));
 });
@@ -42,7 +42,9 @@ test("commit, then reveal: an open sheet's text stays private until its due day 
   let ledger = {};
   ({ ledger } = appendDay(ledger, sealDay("2026-11-30", texts("2026-11-30"), GENESIS, sha)));
   const pub = publicLedger(ledger, "2026-12-01");
-  assert.deepEqual(Object.keys(pub.days[0].revealed).sort(), ["i", "k", "v1", "w"], "the input gate's decision, the key, V1's root and the weights commitment at once");
+  assert.deepEqual(Object.keys(pub.days[0].revealed).sort(), ["i", "k", "m", "r", "v1", "w"], "the input gate's decision, the key, the Merkle root, the release, V1's root and the weights commitment at once");
+  assert.equal(revealable("2026-11-30", "t3", "2026-12-05"), false, "a trap is revealed like its growth twin");
+  assert.equal(revealable("2026-11-30", "t3", "2026-12-06"), true);
   assert.ok(!JSON.stringify(pub).includes("g7|line|0"), "no open sheet's line in the public file");
 });
 

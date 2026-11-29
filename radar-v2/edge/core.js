@@ -102,9 +102,10 @@ export function rates({ clicks = 0, purchases = 0, commission = 0 } = {}, { min 
   return { clicks, cvr: Math.round((purchases / clicks) * 10_000) / 100, epc: Math.round((commission / clicks) * 100) / 100 };
 }
 
-// The books whose revealed text the endpoint returns: the key, V1's root, the input gate's decision and the
-// claims after their reveal day. The weights book stays a hash here (its text is in the public ledger file).
-export const TEXT_BOOKS = /^(k|v1|i|[ga](?:7|14|30))$/;
+// The books whose revealed text the endpoint returns: the key, V1's root, the input gate's decision, the day's
+// Merkle root (m), the release (r) and the claims after their reveal day. The weights book stays a hash here (its
+// text is in the public ledger file).
+export const TEXT_BOOKS = /^(k|v1|i|m|r|g(?:3|7|14|30)|a(?:7|14|30)|t(?:3|7|14))$/;
 
 /** The proof of one sealed day, as anyone may see it: never a score, a weight or a reason. */
 export function verifyView(entry, { book = null, line = null } = {}) {

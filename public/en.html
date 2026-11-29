@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LikeLink Radar V2 · Forecasts locked before the market moves</title>
+<meta name="description" content="LikeLink Radar V2 locks every product forecast in advance: a salted leaf in a daily Merkle tree, a SHA-256 chain, an Ed25519 signature and a Bitcoin timestamp. Every forecast is graded in public after 3, 7, 14 and 30 days, misses included.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://likelink2.vercel.app/en">
+<link rel="alternate" hreflang="he" href="https://likelink2.vercel.app/v2">
+<link rel="alternate" hreflang="en" href="https://likelink2.vercel.app/en">
+<link rel="alternate" type="application/atom+xml" href="https://likelink2.vercel.app/api/v2/feed.xml" title="LikeLink · Radar V2">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Dataset","@id":"https://likelink2.vercel.app/en#ledger","name":"LikeLink Radar V2 · the sealed forecast ledger","url":"https://likelink2.vercel.app/en","isAccessibleForFree":true,"inLanguage":"en","temporalCoverage":"2026-11-30/..","creator":{"@type":"Organization","name":"LikeLink","url":"https://likelink2.vercel.app/"},"description":"Every day: each forecast a salted leaf of a Merkle tree, every book's SHA-256 in a daily root chained to the day before, an Ed25519 signature and a Bitcoin timestamp through OpenTimestamps. Every forecast is graded after 3, 7, 14 and 30 days on the proof pages, misses included.","measurementTechnique":["SHA-256 hash chain","Merkle tree with salted leaves","Ed25519 signature","OpenTimestamps (Bitcoin)"],"distribution":[{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://likelink2.vercel.app/.well-known/likelink-proof.json"},{"@type":"DataDownload","encodingFormat":"application/atom+xml","contentUrl":"https://likelink2.vercel.app/api/v2/feed.xml"},{"@type":"DataDownload","encodingFormat":"application/xml","contentUrl":"https://likelink2.vercel.app/sitemap-v2.xml"}]},{"@type":"SoftwareApplication","@id":"https://likelink2.vercel.app/#radar","name":"LikeLink Radar V2","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://likelink2.vercel.app/en","offers":[{"@type":"Offer","name":"Free","price":"0","priceCurrency":"ILS"},{"@type":"Offer","name":"Pro","price":"149","priceCurrency":"ILS"},{"@type":"Offer","name":"Business","price":"399","priceCurrency":"ILS"}]}]}</script>
+<style>
+  :root { --bg: #ffffff; --ink: #0b0b0c; --muted: #4a4f57; --line: #e3e7ec; --sky: #e8f4fd; --sky-ink: #0b4a75; --ok: #0f6b3f; --ok-bg: #e7f6ee; --warn: #8a4b00; --card: #ffffff; --focus: #1167b1; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #0d1117; --ink: #f2f4f7; --muted: #b3bac4; --line: #2a313b; --sky: #10233a; --sky-ink: #bfe0fb; --ok: #7ddfa8; --ok-bg: #0f2a1c; --warn: #ffc27a; --card: #121820; --focus: #7cc1ff; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  a { color: var(--sky-ink); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+  .skip { position: absolute; inset-inline-start: 12px; top: -60px; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; }
+  .skip:focus { top: 12px; }
+  header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  header { display: flex; justify-content: space-between; align-items: center; padding-block: 18px; border-bottom: 1px solid var(--line); }
+  header a { color: var(--ink); text-decoration: none; font-weight: 700; }
+  .hero { padding: 40px 0 8px; }
+  .eyebrow { display: inline-block; background: var(--sky); color: var(--sky-ink); font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 999px; }
+  h1 { font-family: "Frank Ruhl Libre", Georgia, "Times New Roman", serif; font-size: clamp(32px, 6vw, 46px); line-height: 1.15; margin: 14px 0 12px; letter-spacing: -0.01em; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 8px; max-width: 62ch; }
+  section { margin: 34px 0; }
+  h2 { font-size: 22px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .status { border-color: var(--sky-ink); }
+  .status [data-msg] { font-size: 19px; font-weight: 600; margin: 0; }
+  .stats { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
+  .stats li { background: var(--sky); border-radius: 12px; padding: 10px 14px; }
+  .stats strong { font-size: 20px; }
+  .badge { margin-top: 16px; display: inline-flex; gap: 8px; align-items: center; background: var(--ok-bg); color: var(--ok); border: 1px solid currentColor; border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+  .badge[hidden] { display: none; }
+  ol.steps, ul.books, ul.ms { padding-inline-start: 22px; margin: 0; }
+  details.how summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  details.how summary::-webkit-details-marker { display: none; }
+  details.how summary::after { content: "▾"; font-size: 20px; color: var(--muted); transition: transform .15s; }
+  details.how[open] summary::after { transform: rotate(180deg); }
+  details.how summary h2 { margin: 0; font-size: 19px; }
+  details.how h3 { font-size: 17px; margin: 18px 0 6px; }
+  ol.steps li, ul.books li, ul.ms li { margin: 8px 0; }
+  code, .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 14px; overflow-wrap: anywhere; }
+  code.block { display: block; direction: ltr; text-align: left; margin-top: 6px; background: var(--sky); border-radius: 8px; padding: 6px 10px; }
+  dialog { border: 1px solid var(--line); border-radius: 18px; padding: 0; max-width: min(680px, calc(100vw - 32px)); background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+  .cert-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .cert-head h2 { margin: 0; font-size: 20px; }
+  .cert-head button { font: inherit; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+  [data-cert-body] { padding: 8px 20px 20px; }
+  .cert-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 12px 0 0; }
+  .cert-dl dt { color: var(--muted); }
+  .cert-dl dd { margin: 0; }
+  .note { color: var(--muted); font-size: 15px; }
+  .rel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .rel-head [data-release-msg] { font-size: 19px; font-weight: 700; margin: 0; }
+  .rel-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 14px 0 0; min-height: 9.5em; }
+  .rel-dl dt { color: var(--muted); } .rel-dl dd { margin: 0; overflow-wrap: anywhere; }
+  ul.notes { margin: 12px 0 0; padding-inline-start: 22px; }
+  .btn { display: inline-block; background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 16px; font-weight: 700; text-decoration: none; }
+  .btn[hidden] { display: none; }
+  ul.checks { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; min-height: 1.6em; }
+  ul.checks li[data-ok="false"] { color: var(--warn); } ul.checks li.sum { font-weight: 700; }
+  input[type=file] { font: inherit; max-width: 100%; }
+  ul.feed { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+  ul.feed li { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; white-space: pre-line; overflow-wrap: anywhere; }
+  ul.feed time { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+  footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  @media (max-width: 520px) { .cert-dl { grid-template-columns: 1fr; } .cert-dl dd { margin-bottom: 8px; } }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <a href="/en">LikeLink · Radar V2</a>
+  <span><a href="/v2-account">My account</a> · <a href="/v2" hreflang="he" lang="he">עברית</a></span>
+</header>
+<main id="main">
+  <div class="hero">
+    <span class="eyebrow">Radar V2 · runs beside the existing radar</span>
+    <h1>Forecasts locked before the market moves</h1>
+    <p class="lead">Every forecast is locked in advance, before the market moves, and cannot be edited afterwards. Every one is graded in public, misses included, against a simple ranking and chance on the same days.</p>
+  </div>
+
+  <section aria-labelledby="now">
+    <h2 id="now">What the ledger holds now</h2>
+    <div class="card status" data-v2-status aria-live="polite" aria-busy="false">
+      <p data-msg>Checking the sealed ledger…</p>
+      <ul class="stats" data-stats></ul>
+      <button type="button" class="badge" data-badge hidden aria-haspopup="dialog">Cryptographically verified in advance ✓</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="release">
+    <div class="card" data-release aria-live="polite">
+      <div class="rel-head"><h2 id="release">Release and system status</h2><p data-release-msg>Loading…</p></div>
+      <dl class="rel-dl" data-release-dl></dl>
+      <h3>What is new in this release</h3>
+      <ul class="notes" data-release-notes></ul>
+      <p class="note">The release is sealed into the ledger every morning (book r), with the SHA-256 of the core registry. Every value here is read from the server and the ledger; nothing is typed in.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="when">
+    <h2 id="when">The first grades</h2>
+    <div class="card">
+      <p>Each forecast is graded on the day fixed for it in advance, by the same rule for V2, the simple ranking and the random pick sealed beside it.</p>
+      <ul class="ms" data-milestones></ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="verify">
+    <div class="card" data-bundle id="verify">
+      <h2 id="bundle">Verify it yourself, offline</h2>
+      <p>One file holds everything needed to check a sealed day on your own computer, with no LikeLink server: the chain from the genesis, the key, the signature, the Merkle root and the timestamps.</p>
+      <p><a class="btn" data-bundle-link hidden>Download the latest day's proof bundle</a></p>
+      <p>Then, in a terminal:<code class="block">curl -sO https://raw.githubusercontent.com/hen63165-dotcom/likelink/main/scripts/radar-v2/verify-bundle.mjs &amp;&amp; node verify-bundle.mjs likelink-v2-proof-YYYY-MM-DD.json</code></p>
+      <label>Or check a bundle here, in your browser: <input type="file" accept="application/json,.json" data-bundle-file></label>
+      <ul class="checks" data-bundle-out aria-live="polite"></ul>
+      <p class="note">One forecast proven alone: every graded forecast has its own file on its day's proof page (/en/proof/…), with its salted leaf and its Merkle path, without opening any other forecast of that day.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="agents">
+    <h2 id="agents">For engineers and AI agents</h2>
+    <div class="card">
+      <ul class="books">
+        <li><a href="/.well-known/likelink-proof.json">/.well-known/likelink-proof.json</a> · the verification manifest: the key, the newest root, chain and Merkle root, unbroken days, records that do not recompute, graded measures (null until a record carries them).</li>
+        <li><a href="/.well-known/likelink-proof.openapi.json">/.well-known/likelink-proof.openapi.json</a> · the public verification API, OpenAPI 3.1.</li>
+        <li><a href="/llms.txt">/llms.txt</a> · the facts for answer engines.</li>
+        <li><a href="/sitemap-v2.xml">/sitemap-v2.xml</a> · every proof page, in Hebrew and in English.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="feed">
+    <h2 id="feed">Ledger updates</h2>
+    <div class="card">
+      <p class="note" data-feed-note>Loading…</p>
+      <ul class="feed" data-feed lang="he" dir="rtl"></ul>
+      <p class="note">The same updates as an <a href="/api/v2/feed.xml">Atom</a> feed (in Hebrew).</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="how">
+    <details class="card how">
+      <summary><h2 id="how">Technical verification spec</h2></summary>
+      <ol class="steps">
+        <li>Each claim line of the day's sheets is a leaf: SHA-256 of <code>v2leaf|day|book|salt|line</code>, with 16 random bytes of salt kept private until the claim is graded; nodes are SHA-256 of <code>v2node|left|right</code>. The root is book m.</li>
+        <li>Every book's SHA-256 joins the day's root in a fixed order (g3 g7 g14 g30 a7 a14 a30 t3 t7 t14 w v1 k i m r), and the root is chained to yesterday's: SHA-256 of <code>likelink2-radar-v2|chain|day|root|prev</code>. A change to any past day breaks every later link.</li>
+        <li>The chain is signed with Ed25519 under the key sealed in the genesis book k, and its digest is sent to OpenTimestamps and anchored in Bitcoin (check at <a href="https://opentimestamps.org" rel="noopener">opentimestamps.org</a>).</li>
+        <li>This page recomputes everything in your browser. Each day's proof is also open at <code>/api/v2/verify/YYYY-MM-DD</code>.</li>
+      </ol>
+    </details>
+  </section>
+</main>
+<dialog data-cert aria-labelledby="cert-title">
+  <div class="cert-head"><h2 id="cert-title">Verification certificate · the latest day</h2><button type="button" data-close>Close</button></div>
+  <div data-cert-body></div>
+</dialog>
+<footer>
+  <span>LikeLink · Radar V2's sealed ledger</span>
+  <a href="/v2-terms">Terms</a>
+  <a href="/v2-privacy">Privacy</a>
+  <span>Not investment advice.</span>
+</footer>
+<script type="module" src="/v2-verify.js"></script>
+</body>
+</html>

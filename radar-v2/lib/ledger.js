@@ -1,11 +1,12 @@
 // 🔐 V2's sealed ledger (layer 5, "Immutable Cryptographic Proof Ledger"). Every day from V2.startDay:
-//   books   one text per sheet — the growth picks per horizon (g7, g14, g30: V2, the simple ranking and
-//           chance, side by side), the arrival picks per horizon (a7, a14, a30), the weights V2 used (w)
-//           and Radar V1's own root of the same day (v1), so the two engines' books are tied together
-//           and anyone can see V2 ran after V1 and never changed it, V2's key on its first day (k) and the
-//           input gate's decision (i: LOCK, or NO_LOCK when the morning's input was partial or stale —
-//           then no sheet is sealed that day, lib/gate.js);
-//   root    SHA-256 of `book=<sha>` lines in a fixed order;
+//   books   one text per sheet — the growth picks per horizon (g3, g7, g14, g30: V2, the simple ranking and
+//           chance, side by side), the arrival picks per horizon (a7, a14, a30), the trap warnings (t3, t7,
+//           t14), the weights V2 used (w) and Radar V1's own root of the same day (v1), so the two engines'
+//           books are tied together and anyone can see V2 ran after V1 and never changed it, V2's key on its
+//           first day (k), the input gate's decision (i: LOCK, or NO_LOCK when the morning's input was partial
+//           or stale — then no sheet is sealed that day, lib/gate.js), the day's Merkle root over every claim as
+//           a salted leaf (m, lib/merkle.js: one claim provable alone) and the release (r, lib/registry.js);
+//   root    SHA-256 of `book=<sha>` lines in the registry's fixed order (format 2);
 //   chain   SHA-256 of the day, the root and the previous day's chain: change any past day and every
 //           later link breaks;
 //   proofs  the chain's digest sent to the public OpenTimestamps calendars (Bitcoin), and a signature
@@ -15,8 +16,10 @@
 // recompute every hash (verifyLedger). A day already sealed is never replaced (appendDay refuses).
 // Pure: the SHA-256 function is passed in (node's crypto in the runner and the tests).
 import { V2, addDays, isDay } from "./config.js";
+import { BOOKS, RELEASE, SHEET } from "./registry.js";
+import { merkleLines, treeOf } from "./merkle.js";
 
-export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k", "i"]);
+export { BOOKS };
 export const GENESIS = "0".repeat(64);
 const HEX = /^[0-9a-f]{64}$/;
 
@@ -37,13 +40,13 @@ export function keyOfLedger(pub = {}) {
  *  the day's companions, no sheet), or null for a day sealed before the input book existed. */
 export function lockOf(books = {}) {
   const b = books && typeof books === "object" ? books : {};
-  if (Object.keys(b).some((k) => /^[ga]\d+$/.test(k))) return "LOCK";
+  if (Object.keys(b).some((k) => SHEET.test(k))) return "LOCK";
   return b.i ? "NO_LOCK" : null;
 }
 
-/** The horizon a book's claims are due at (null for the weights, V1's root, the key and the input gate, published at once). */
+/** The horizon a book's claims are due at (null for the books published at once: w, v1, k, i, m, r). */
 export function bookHorizon(book) {
-  const m = /^[ga](\d+)$/.exec(String(book || ""));
+  const m = /^[gat](\d+)$/.exec(String(book || ""));
   return m ? Number(m[1]) : null;
 }
 
@@ -54,11 +57,20 @@ export function bookText(d, book, lines = [], { version = V2.version } = {}) {
 
 /** The day's root text: every book's SHA-256 in BOOKS order ("-" for a book with no text that day). */
 export function rootText(d, shas = {}) {
-  return [`v2root|${d}|v1`, ...BOOKS.map((b) => `${b}=${HEX.test(String(shas[b] || "")) ? shas[b] : "-"}`)].join("\n");
+  return [`v2root|${d}|v${RELEASE.format}`, ...BOOKS.map((b) => `${b}=${HEX.test(String(shas[b] || "")) ? shas[b] : "-"}`)].join("\n");
 }
 
 export const chainText = (d, root, prev) => `likelink2-radar-v2|chain|${d}|${root}|${prev}`;
 export const signMessage = (d, chain) => `likelink2-radar-v2|chain|v1|${d}|${chain}`;
+
+/**
+ * Adds the day's Merkle book m to the texts: every claim line of the sheets as a salted leaf (`salts[i]` for
+ * leaf i, 16 random bytes as hex, kept only in V2's state). Returns { texts, tree }.
+ */
+export function withMerkle(d, texts = {}, salts = [], sha256, { version = V2.version } = {}) {
+  const tree = treeOf(d, texts, salts, sha256);
+  return { texts: { ...texts, m: bookText(d, "m", merkleLines(tree), { version }) }, tree };
+}
 
 /**
  * Seals one day: the books' texts → their hashes → the root → the chain link after `prev`.

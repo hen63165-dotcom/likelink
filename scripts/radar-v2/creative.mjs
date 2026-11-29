@@ -18,8 +18,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { CREATIVE, buildPackage, creativeFacts, creativeQa, estimateSeconds, ocrVerdict } from "../../radar-v2/lib/creative.js";
+import { CREATIVE, buildPackage, creativeFacts, creativeQa, estimateSeconds, ocrVerdict, withoutVoiceLabel } from "../../radar-v2/lib/creative.js";
+import { V2 } from "../../radar-v2/lib/config.js";
 import { loadRows, verifyRows } from "../../src/lib/v2/verify.js";
+import { verifyBundle } from "./verify-bundle.mjs";
 
 const FN = "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2";
 const CLOUD = { url: "https://vjitiuirqfysexsxdxqx.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqaXRpdWlycWZ5c2V4c3hkeHF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxODA4NDgsImV4cCI6MjEwNzc1Njg0OH0.zjxyDbAQggiFAUwlldvcDFoL8Sae5hyhqXITZLclD4Y" };
@@ -80,6 +82,33 @@ async function v2Checks() {
   }
 }
 
+/**
+ * The newest graded V2 claim that hit (growth) and the newest trap that held, each used only when its offline proof
+ * bundle verified here with the same zero-dependency checker anyone runs (scripts/radar-v2/verify-bundle.mjs).
+ */
+export async function v2GradedFacts(pulse, today, { fetchImpl = fetch, maxDays = 10 } = {}) {
+  const out = {};
+  if (!(Number(pulse?.sealedDays) > 0) || !pulse.latest?.d) return out;
+  const add = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  for (let k = 0, d = add(today, -3); k < maxDays && d >= String(pulse.first || d); k++, d = add(d, -1)) {
+    let list = [];
+    try { const r = await fetchImpl(`${FN}/api/v2/proofs/${d}`, { signal: AbortSignal.timeout(20_000) }); list = r.ok ? ((await r.json())?.claims || []) : []; } catch { list = []; }
+    for (const [key, kind] of [["hit", "g"], ["trap", "t"]]) {
+      if (out[key]) continue;
+      const c = list.find((x) => x.contender === "v2" && x.kind === kind && x.result === "HIT");
+      if (!c) continue;
+      try {
+        const b = await (await fetchImpl(`${FN}/api/v2/proof/${d}/${c.i}`, { signal: AbortSignal.timeout(20_000) })).json();
+        const v = verifyBundle(b);
+        if (v.ok && Number.isFinite(Number(b.grade?.pct))) out[key] = { ok: true, d, h: Number(c.h), pct: Number(b.grade.pct), line: V2.growLine[Number(c.h)], graded: b.grade.graded_on };
+        log(`v2 ${key} ${d} #${c.i}: bundle ${v.ok ? "verified" : `REFUSED (${v.steps.filter((x) => !x.ok).map((x) => x.step).join(",")})`}`);
+      } catch (e) { log(`v2 ${key} ${d}: ${String(e.message || e).slice(0, 60)}`); }
+    }
+    if (out.hit && out.trap) break;
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------------------ 4. the frames */
 
 const FONT_DIR = resolve("marketing/remotion/public");
@@ -96,6 +125,72 @@ const GLYPH = {
   cta: '<path d="M22 30h76v46H54l-18 16V76H22z"/>',
 };
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// The visual of a scene or slide (scene.visual), drawn in SVG/CSS by Chromium: a sealed envelope, a locked product
+// shown blurred (never the product itself before its day), the verification stamp, the demand chart of a graded
+// claim (its own measured change against its line) and the trap's warning. Decoration carries no number that is not
+// in the facts; the chart is relative (no axis numbers).
+export function visualHtml(v, facts, scene = {}) {
+  const teal = "#5eead4";
+  if (v === "envelope") return `<svg class="vis" viewBox="0 0 320 220"><defs><linearGradient id="ev" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1b2f52"/><stop offset="1" stop-color="#0f1c33"/></linearGradient></defs>
+<rect x="10" y="30" width="300" height="180" rx="18" fill="url(#ev)" stroke="${teal}" stroke-width="4"/><path d="M10 48 L160 140 L310 48" fill="none" stroke="${teal}" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="160" cy="140" r="34" fill="#0b6b5e" stroke="${teal}" stroke-width="4"/><path d="M147 140v-8a13 13 0 0 1 26 0v8" fill="none" stroke="#e8fffa" stroke-width="5"/><rect x="142" y="139" width="36" height="24" rx="5" fill="#e8fffa"/></svg>`;
+  if (v === "blur") return `<div class="locked"><div class="ph"><i></i><i></i><i></i></div><div class="lk"><svg viewBox="0 0 64 64"><rect x="14" y="28" width="36" height="28" rx="6" fill="${teal}"/><path d="M22 28v-8a10 10 0 0 1 20 0v8" fill="none" stroke="${teal}" stroke-width="6"/></svg></div>${Number.isInteger(scene.countdown) && scene.countdown > 0 ? `<div class="cd">עוד <b>${esc(scene.countdown)}</b> ימים</div>` : ""}</div>`;
+  if (v === "stamp") return `<svg class="vis stamp" viewBox="0 0 260 300"><circle cx="130" cy="130" r="118" fill="none" stroke="${teal}" stroke-width="6"/><circle cx="130" cy="130" r="96" fill="none" stroke="${teal}" stroke-width="2" stroke-dasharray="6 6"/>
+<path d="M84 132l30 30 62-66" fill="none" stroke="${teal}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><text x="130" y="290" text-anchor="middle" font-size="24" font-weight="800" fill="${teal}" font-family="DejaVu Sans Mono">SHA-256 · Ed25519</text></svg>`;
+  if (v === "curve") {
+    const x = facts?.hit || facts?.trap;
+    if (!x) return "";
+    const line = facts?.trap && !facts?.hit ? Number(facts.trap.line) : null;
+    const rise = Math.max(4, Math.min(100, Number(x.pct)));
+    const lineY = line ? 200 - Math.min(150, line * 3) : null;
+    const top = 200 - Math.min(150, rise * (line ? 3 : 1.5));
+    return `<svg class="vis chart" viewBox="0 0 360 230"><path d="M30 200H340" stroke="rgba(255,255,255,.35)" stroke-width="3"/>
+<rect x="70" y="150" width="80" height="50" rx="10" fill="rgba(255,255,255,.28)"/><rect x="210" y="${top}" width="80" height="${200 - top}" rx="10" fill="${line ? "#f59e0b" : teal}"/>
+${lineY ? `<path d="M30 ${lineY}H340" stroke="#f87171" stroke-width="4" stroke-dasharray="10 8"/>` : `<path d="M110 150 Q 200 140 250 ${top}" fill="none" stroke="${teal}" stroke-width="5" stroke-dasharray="4 8"/>`}
+<text x="110" y="226" text-anchor="middle" font-size="22" fill="#cbd5e1" font-family="Heebo">בנעילה</text><text x="250" y="226" text-anchor="middle" font-size="22" fill="#cbd5e1" font-family="Heebo">אחרי ${esc(x.h)} ימים</text></svg>`;
+  }
+  if (v === "question") return `<svg class="vis q" viewBox="0 0 220 220"><circle cx="110" cy="110" r="96" fill="rgba(94,234,212,.08)" stroke="${teal}" stroke-width="6"/><path d="M80 86a30 30 0 1 1 42 28c-8 4-12 10-12 18v8" fill="none" stroke="${teal}" stroke-width="14" stroke-linecap="round"/><circle cx="110" cy="168" r="9" fill="${teal}"/></svg>`;
+  if (v === "cta") return `<svg class="vis q" viewBox="0 0 220 200"><path d="M20 28h180v110H96l-42 38v-38H20z" fill="rgba(94,234,212,.08)" stroke="${teal}" stroke-width="7" stroke-linejoin="round"/><path d="M62 72h96M62 100h60" stroke="${teal}" stroke-width="9" stroke-linecap="round"/></svg>`;
+  if (v === "trap") return `<svg class="vis" viewBox="0 0 240 220"><path d="M120 16 L228 204 H12 Z" fill="rgba(245,158,11,.14)" stroke="#f59e0b" stroke-width="8" stroke-linejoin="round"/><path d="M120 80v62" stroke="#f59e0b" stroke-width="14" stroke-linecap="round"/><circle cx="120" cy="172" r="9" fill="#f59e0b"/></svg>`;
+  return "";
+}
+
+/** Rendered lines that hold one word alone (Chromium's own line boxes), per caption and body. Runs after the screenshot:
+ *  each word of the element itself is wrapped in a span (inline spans do not move a line break) and the spans' tops
+ *  are grouped into lines; a block of 3+ words whose last line holds one word is a widow. */
+function measureWidows() {
+  const out = [];
+  for (const el of document.querySelectorAll(".cap, .body")) {
+    const total = el.textContent.trim().split(/\s+/).filter(Boolean).length;
+    if (total < 3) continue;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    const spans = [];
+    for (const n of nodes) {
+      const frag = document.createDocumentFragment();
+      for (const part of n.textContent.split(/(\s+)/)) {
+        if (!part) continue;
+        if (/^\s+$/.test(part)) { frag.append(document.createTextNode(part)); continue; }
+        const sp = document.createElement("span");
+        sp.textContent = part;
+        spans.push(sp);
+        frag.append(sp);
+      }
+      n.replaceWith(frag);
+    }
+    // A <br> starts a new block of lines: check the last line of each block.
+    const lines = [];
+    for (const sp of spans) {
+      const top = Math.round(sp.getBoundingClientRect().top);
+      const last = lines.at(-1);
+      if (last && Math.abs(last.top - top) <= 4) last.words.push(sp.textContent); else lines.push({ top, words: [sp.textContent] });
+    }
+    if (lines.length > 1 && lines.at(-1).words.length < 2) out.push(lines.at(-1).words[0]);
+  }
+  return out;
+}
 const STYLE = `${fontFace}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:#060b16;color:#f4f7fb;font-family:Heebo,"DejaVu Sans",sans-serif}
@@ -114,7 +209,15 @@ html,body{background:#060b16;color:#f4f7fb;font-family:Heebo,"DejaVu Sans",sans-
 .bar{position:absolute;bottom:200px;left:120px;right:120px;display:flex;gap:12px;direction:rtl}
 .bar b{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.18)}
 .bar b.on{background:#5eead4}
-.body{font-weight:500;color:rgba(244,247,251,.78);text-align:center;line-height:1.35}`;
+.body{font-weight:500;color:rgba(244,247,251,.78);text-align:center;line-height:1.35;text-wrap:pretty}
+.cap{text-wrap:balance}
+.vis{width:420px;height:auto;filter:drop-shadow(0 18px 40px rgba(0,0,0,.45))}.vis.stamp{width:300px}.vis.chart{width:520px}.vis.q{width:240px}
+.locked{position:relative;width:520px;height:300px;border-radius:32px;background:linear-gradient(160deg,#1c2f50,#0f1b31);border:3px solid rgba(94,234,212,.4);overflow:hidden}
+.locked .ph{position:absolute;inset:26px;filter:blur(14px);display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.locked .ph i{display:block;border-radius:20px;background:linear-gradient(135deg,#5eead4,#3b82f6 60%,#a855f7)}
+.locked .ph i:first-child{grid-row:span 2}
+.locked .lk{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.locked .lk svg{width:110px;height:110px;filter:drop-shadow(0 0 22px rgba(94,234,212,.6))}
+.locked .cd{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:34px;font-weight:800;color:#e8fffa}.locked .cd b{color:#5eead4}`;
 
 // A caption line that opens with a number shows the number big (the hook's "stop": a verified number).
 function capHtml(line, size) {
@@ -130,7 +233,7 @@ function reelFrame(scene, i, total, { full, voice }) {
 .f{width:1080px;height:1920px}.mid{position:absolute;top:300px;bottom:400px;left:60px;right:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px}
 .glyph{width:190px;height:190px;margin-bottom:22px}.mono{font-size:66px;padding:30px 44px;margin-top:22px}</style></head><body><div class="f"><div class="grid"></div>
 <div class="brand"><i></i>LikeLink · רדאר</div><div class="count">${i + 1}/${total}</div>
-<div class="mid"><svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>
+<div class="mid">${scene.visual && visualHtml(scene.visual, FACTS, scene) ? visualHtml(scene.visual, FACTS, scene) : `<svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>`}
 ${capHtml(l1, size)}${full && l2 ? `<div class="cap l2" style="font-size:${l2.length > 15 ? Math.round(size * 0.8) : size}px">${esc(l2)}</div>` : ""}
 ${full && scene.mono ? `<div class="mono">${esc(scene.mono)}</div>` : ""}</div>
 ${voice ? `<div class="label">${esc(CREATIVE.voiceLabel)}</div>` : ""}
@@ -146,7 +249,7 @@ function slideFrame(slide, i, total) {
 .cap{font-size:${first ? 84 : 74}px}.mono{font-size:58px;padding:26px 40px}.body{font-size:44px;max-width:880px}
 .bar{bottom:80px}.glyph{width:${first ? 0 : 120}px;height:${first ? 0 : 120}px}</style></head><body><div class="f"><div class="grid"></div>
 <div class="brand"><i></i>LikeLink · רדאר</div><div class="count">${i + 1}/${total}</div>
-<div class="mid">${first ? "" : `<svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>`}
+<div class="mid">${slide.visual && visualHtml(slide.visual, FACTS, slide) ? visualHtml(slide.visual, FACTS, slide) : first ? "" : `<svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>`}
 <div class="cap">${esc(t1)}${t2 ? `<br><span class="l2">${esc(t2)}</span>` : ""}</div>
 ${slide.mono ? `<div class="mono">${esc(slide.mono)}</div>` : ""}
 <div class="body">${esc(slide.body || "")}</div></div>
@@ -166,9 +269,12 @@ async function shoot(browser, html, file, w, h) {
   await page.goto(pathToFileURL(tmp).href);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: file, type: "png" });
+  const widows = await page.evaluate(measureWidows);
   await page.close();
   rmSync(tmp);
+  return widows;
 }
+let FACTS = null;
 
 /* ------------------------------------------------------------------------------ 4b. voice, video */
 
@@ -219,8 +325,11 @@ export async function main() {
   const anchor = process.env.BOARD_FILE && process.env.NO_NET ? true : await anchorOk(board);
   const v2 = process.env.NO_NET ? { pulse: null, ok: false } : await v2Checks();
   log(`facts: V1 root ${rootOk ? "recomputed" : "FAILED"}, signature ${sigOk ? "OK" : "FAILED"}, anchor ${anchor ? "matches mempool.space" : "not verified"}, V2 ${v2.ok ? "chain verified" : "not sealed or not verified"}`);
-  const facts = creativeFacts({ pulse: v2.pulse, board, today, verified: { v1Root: rootOk, v1Sig: sigOk, anchor, v2: v2.ok } });
+  const graded = v2.ok && !process.env.NO_NET ? await v2GradedFacts(v2.pulse, today) : {};
+  const facts = creativeFacts({ pulse: v2.pulse, board, today, verified: { v1Root: rootOk, v1Sig: sigOk, anchor, v2: v2.ok, ...graded } });
   if (!facts) { log("no verified subject today: no package"); process.exitCode = 1; return null; }
+  FACTS = facts;
+  log(`formats with facts today: live ${facts.open ? "yes" : "no"} · receipt ${facts.hit ? "yes (bundle verified)" : "no graded hit yet"} · trap ${facts.trap ? "yes (bundle verified)" : "no graded trap yet"}`);
 
   let variants = {};
   if (MAIN && process.env.AUTOPILOT_SECRET) {
@@ -229,7 +338,7 @@ export async function main() {
     const [reel, carousel, post] = process.env.CREATIVE_VARIANTS.split(",").map(Number);
     variants = { reel, carousel, post };
   }
-  const pkg = buildPackage(facts, { variants });
+  let pkg = buildPackage(facts, { variants });
   const textQa = creativeQa(pkg, facts);
   log(`package ${pkg.id}: ${pkg.templates.reel} · ${pkg.templates.carousel} · ${pkg.templates.post}; text gate ${textQa.ok ? "passed" : "REFUSED"}`);
   if (!textQa.ok) { for (const c of textQa.checks.filter((x) => !x.ok)) log(`  ✗ ${c.id} ${JSON.stringify(c.detail)}`); process.exitCode = 1; return null; }
@@ -242,16 +351,18 @@ export async function main() {
   if (voiced && spoken() > CREATIVE.maxSec - 0.5) { log(`voice: ${spoken().toFixed(1)}s at +12%, again at +28%`); voiced = scenes.every((s, i) => speak(s.say, join(OUT, `v${i}.mp3`), "+28%")); }
   if (voiced) log(`voice per scene: ${scenes.map((_, i) => seconds(join(OUT, `v${i}.mp3`)).toFixed(1)).join(" ")}`);
   if (!voiced && !process.env.NO_TTS) log("voice: edge-tts did not answer; the reel is rendered silent with its captions");
+  if (!voiced) pkg = withoutVoiceLabel(pkg); // the posts never say a voice narrates a silent reel
   const durs = scenes.map((s, i) => Math.max(1.8, voiced ? seconds(join(OUT, `v${i}.mp3`)) + 0.3 : estimateSeconds([s])));
 
   const browser = await launch();
   const parts = [];
   const ocrs = [];
+  const widows = [];
   try {
     for (let i = 0; i < scenes.length; i++) {
       const a = join(OUT, `f${i}a.png`); const b = join(OUT, `f${i}b.png`);
       await shoot(browser, reelFrame(scenes[i], i, scenes.length, { full: false, voice: voiced }), a, 1080, 1920);
-      await shoot(browser, reelFrame(scenes[i], i, scenes.length, { full: true, voice: voiced }), b, 1080, 1920);
+      for (const w of await shoot(browser, reelFrame(scenes[i], i, scenes.length, { full: true, voice: voiced }), b, 1080, 1920)) widows.push(`reel.${scenes[i].key}:${w}`);
       // A new picture every 1–2 s: the first line, then the whole caption (and the hash) with the voice.
       const first = Math.min(Math.max(0.8, durs[i] * 0.42), 1.6);
       clip(a, first, join(OUT, `c${i}a.mp4`), true); parts.push(join(OUT, `c${i}a.mp4`));
@@ -261,7 +372,7 @@ export async function main() {
     for (let i = 0; i < pkg.carousel.slides.length; i++) {
       const s = pkg.carousel.slides[i];
       const f = join(OUT, `${pkg.id}-s${i + 1}.png`);
-      await shoot(browser, slideFrame(s, i, pkg.carousel.slides.length), f, 1080, 1350);
+      for (const w of await shoot(browser, slideFrame(s, i, pkg.carousel.slides.length), f, 1080, 1350)) widows.push(`carousel.${s.key}:${w}`);
       ocrs.push(ocrVerdict(`carousel.${s.key}`, `${s.title} ${s.body || ""}`, ocr(f)));
     }
   } finally { await browser.close(); }
@@ -284,8 +395,9 @@ export async function main() {
   const v = p.streams.find((s) => s.codec_type === "video") || {};
   const au = p.streams.find((s) => s.codec_type === "audio") || {};
   const sp = spelling(pkg);
-  const measured = { seconds: Math.round(seconds(reel) * 10) / 10, width: v.width, height: v.height, codec: v.codec_name, audio: au.codec_name, voice: voiced ? VOICE : "none", slides: pkg.carousel.slides.length, ocr: ocrs, unknownWords: sp.unknown, spellChecked: sp.checked };
+  const measured = { seconds: Math.round(seconds(reel) * 10) / 10, width: v.width, height: v.height, codec: v.codec_name, audio: au.codec_name, voice: voiced ? VOICE : "none", slides: pkg.carousel.slides.length, ocr: ocrs, unknownWords: sp.unknown, spellChecked: sp.checked, widows };
   const qa = creativeQa(pkg, facts, { measured });
+  log(`widows (one word alone on a rendered line): ${widows.length ? widows.join(", ") : "none"}`);
   log(`reel ${measured.seconds}s ${measured.width}×${measured.height} ${measured.codec}/${measured.audio} voice=${measured.voice}; OCR ${ocrs.map((o) => `${o.where}=${o.forward}`).join(" ")}; spelling ${sp.checked} words, unknown ${JSON.stringify(sp.unknown)}`);
   log(`measured gate: ${qa.ok ? "passed" : "REFUSED"}`);
   for (const c of qa.checks.filter((x) => !x.ok)) log(`  ✗ ${c.id} ${JSON.stringify(c.detail)}`);
