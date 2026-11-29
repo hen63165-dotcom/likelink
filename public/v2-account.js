@@ -31,7 +31,8 @@ const why = (r) => ({ 0: "אין חיבור כרגע. אפשר לנסות שוב
   billing_off: "הרכישה עדיין סגורה.", billing_not_ready: "המסלולים ב־PayPal עדיין לא הוכנו.", already_subscribed: "לחשבון כבר יש מסלול פעיל.", first_cycle_full: "מחזור הגישה הראשון מלא.", paypal_unavailable: "PayPal לא אישר. שום דבר לא השתנה. אפשר לנסות שוב.",
 }[r.data?.error] || "הפעולה לא הושלמה. אפשר לנסות שוב.");
 
-let period = "m";
+// A plan chosen on the home page (?plan=pro_y) opens this page on its period.
+let period = /^(pro|biz)_y$/.test(new URLSearchParams(location.search).get("plan") || "") ? "y" : "m";
 let me = null;
 const KIND = { growth: "צמיחה בהזמנות", arrival: "הגעה למדינה" };
 const WHO = { v2: "רדאר V2", rank: "הדירוג הפשוט", random: "הגרלה" };
@@ -168,7 +169,7 @@ $("[data-accept]").addEventListener("click", async () => {
 });
 
 for (const b of $$("[data-period]")) b.addEventListener("click", () => { period = b.dataset.period; paint(); });
-$("[data-picks-file]").addEventListener("click", () => { location.href = "/api/v2/me/picks?download=1"; });
+$("[data-picks-file]").addEventListener("click", () => { location.href = "/api/v2/me/picks?download=1&format=csv"; });
 for (const card of $$("[data-plan]")) {
   card.querySelector("[data-buy]").addEventListener("click", async () => {
     const plan = `${card.dataset.plan}_${period}`;

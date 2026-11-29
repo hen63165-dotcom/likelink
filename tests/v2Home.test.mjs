@@ -1,0 +1,78 @@
+// 🏠 The home page is Radar V2 (the owner, 29.11: "החלף אוטומטית את דף הבית הראשי"): the exact proof
+// sentence, the badge only after the server recomputed the chain, the technical spec isolated left to right,
+// the plans in shekels equal to what PayPal is asked to charge, the passkey sign-in, and the creators' home
+// kept whole at /shop. The voice is skill-zero-hype-authority: no exclamation mark, no hype word.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { HOME, HOME_PLANS, envelopeLines, hashGroups, homeStaticMain, plansFrom, priceNote, withHomeMain, yearly } from "../src/lib/v2Home.js";
+import { V2_PLANS } from "../radar-v2/edge/paypal.js";
+import { parsePath } from "../src/utils/routing.js";
+
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const HYPE = /!|מדהים|מטורף|ענק|מהפכני|חסר תקדים|הכי טוב|מספר 1|מובטח|היחיד בעולם|the only one|guarantee/i;
+
+test("home: the plans in shekels are exactly the ones PayPal charges", () => {
+  assert.equal(HOME_PLANS.pro.m, V2_PLANS.pro_m.price);
+  assert.equal(HOME_PLANS.pro.y, V2_PLANS.pro_y.price);
+  assert.equal(HOME_PLANS.biz.m, V2_PLANS.biz_m.price);
+  assert.equal(HOME_PLANS.biz.y, V2_PLANS.biz_y.price);
+  assert.equal(HOME_PLANS.free.m, 0);
+  assert.deepEqual(yearly(149, 1390), { pct: 22, perMonth: 116 });
+  assert.deepEqual(yearly(399, 3790), { pct: 21, perMonth: 316 });
+  assert.match(priceNote(HOME_PLANS.pro, "y"), /כ־22%.*₪116 לחודש.*בלי חידוש אוטומטי/);
+  assert.match(priceNote(HOME_PLANS.pro, "m"), /מתחדש כל חודש עד ביטול/);
+  // The function's own answer wins; a missing or broken price falls back to the constants.
+  const live = plansFrom({ plans: { pro_m: { price: 150 }, pro_y: { price: "x" } } });
+  assert.equal(live.pro.m, 150);
+  assert.equal(live.pro.y, 1390);
+  assert.equal(plansFrom(null).biz.y, 3790);
+});
+
+test("home: the exact proof sentence and badge, the spec left to right, no hype", () => {
+  assert.equal(HOME.sentence, "כל תחזית ננעלת מראש לפני שהשוק זז — ללא אפשרות עריכה או שינוי בדיעבד.");
+  assert.equal(HOME.badge, "מאומת קריפטוגרפית מראש ✓");
+  assert.equal(HOME.spec, "מפרט אימות טכני");
+  const page = read("src/components/discover/radarHome.jsx");
+  const lib = read("src/lib/v2Home.js");
+  for (const [name, src] of [["radarHome.jsx", page], ["v2Home.js", lib]]) {
+    const words = src.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/!==?|!\(|!\w|!\[|!Number|!\/|!==/g, "");
+    const strings = [...words.matchAll(/(["'`])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2]).join("\n");
+    assert.doesNotMatch(strings, HYPE, `${name}: no exclamation mark or hype word in what the page says`);
+  }
+  assert.match(page, /const verified = Number\(pulse\?\.sealedDays\) > 0 && pulse\?\.chainOk === true;/, "the badge only after the server recomputed the chain");
+  assert.match(page, /\{verified\s*\?\s*<button type="button" className="v2h-badge"/);
+  assert.match(page, /<dl dir="ltr">/, "the technical spec is isolated left to right");
+  assert.match(page, /<summary>\{L\(HOME\.spec/);
+  assert.match(page, /signWithPasskey\(o\.data\.publicKey\)/, "the passkey sign-in runs on the page");
+  assert.match(page, /\/api\/v2\/plans/);
+  assert.doesNotMatch(page, /localStorage|sessionStorage/);
+});
+
+test("home: the seal shows a real root or placeholders, and envelopes never say what is inside", () => {
+  const h = "0123456789abcdef".repeat(4);
+  assert.deepEqual(hashGroups(h), h.match(/.{8}/g));
+  assert.deepEqual(hashGroups("nope"), Array(8).fill(null));
+  const lines = envelopeLines({ envelopes: [{ book: "fresh", sealed: "2026-11-28", due: "2026-12-12", dayN: 2, change: 12, similar: 840, concept: "secret-kind", title: "Secret" }, { book: "unknown", sealed: "2026-11-28" }] });
+  assert.equal(lines.length, 1);
+  assert.deepEqual(Object.keys(lines[0]).sort(), ["change", "countries", "dayN", "due", "kind", "measured", "sealed", "similar"]);
+  assert.equal(lines[0].kind, "מוצר חדש");
+  assert.equal(JSON.stringify(lines).includes("secret"), false, "the call itself never reaches the home");
+});
+
+test("home: the first paint says the home's own words, and the creators' home lives at /shop", () => {
+  const main = homeStaticMain();
+  assert.ok(main.includes(HOME.title) && main.includes(HOME.sentence) && main.includes("₪149") && main.includes("₪3,790"));
+  assert.match(main, /href="\/shop"/);
+  const html = withHomeMain("<html><body><main>old</main></body></html>");
+  assert.ok(html.includes(HOME.title) && !html.includes("old"));
+  const shell = read("index.html");
+  assert.match(shell, /<title>LikeLink · רדאר V2: תחזיות מוצר שננעלות מראש<\/title>/);
+  assert.match(read("scripts/prerender-products.mjs"), /writeFileSync\(shellPath, withHomeMain\(shell\)\)/);
+  assert.deepEqual(parsePath("/shop"), { type: "shop" });
+  assert.deepEqual(parsePath("/"), { type: "landing" });
+  const pages = read("src/components/discover/pages.jsx");
+  assert.match(pages, /export function HomePage\(\) \{[\s\S]*?return <RadarHome \/>;/);
+  assert.match(pages, /export function ShopHomePage\(\{ graph \}\) \{[\s\S]*?<LuxeHome graph=\{graph\}/);
+  assert.match(read("vercel.json"), /"source": "\/shop"/);
+});

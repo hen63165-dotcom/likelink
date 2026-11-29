@@ -148,9 +148,10 @@ export function getCreatorSEO(creator, products = []) {
 export function getDefaultSEO(page = "home") {
   const pages = {
     home: {
-      title: "לייקלינק — גילוי מוצרים דרך יוצרים, תוכן וטרנדים",
+      // The home is Radar V2 (the owner, 29.11); the words are src/lib/v2Home.js's HOME.
+      title: "LikeLink · רדאר V2: תחזיות מוצר שננעלות מראש",
       description:
-        "גלו מוצרים דרך אנשים: יוצרים, אוספים, סרטונים וטרנדים — עם קישור ישיר לחנות המקורית וגילוי נאות. ויוצרים ויוצרות פותחים כאן חנות מההמלצות שלהם, בחינם.",
+        "רדאר V2 של LikeLink מסמן כל בוקר מוצרים שההזמנות שלהם מתחילות לעלות. כל תחזית ננעלת מראש, נחתמת ומעוגנת בביטקוין, והציון שלה מתפרסם בפומבי ביום שנקבע לה. מסלולים בשקלים: Free, Pro ו־Business.",
       type: "website",
       url: `${PUBLIC_ORIGIN}/`,
       robots: INDEX_ROBOTS,

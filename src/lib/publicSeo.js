@@ -30,6 +30,7 @@ export const SECTION_SEO = Object.freeze({
   reels: { path: "/reels", he: "סרטוני מוצר מהיוצרים", en: "Product reels from creators", description: "סרטונים וסיפורי מוצר מהיוצרים בלייקלינק, מסומנים בכנות." },
   trends: { path: "/trends", he: "טרנדים לפי צפיות וקליקים אמיתיים", en: "Trends from real views and clicks", description: "טרנדים שמבוססים על צפיות וקליקים שנרשמו בפועל." },
   collections: { path: "/collections", he: "אוספים של יוצרים", en: "Creator collections", description: "לוחות עריכה ואוספים של יוצרים בלייקלינק." },
+  shop: { path: "/shop", he: "ההמלצות של היוצרים שאתם אוהבים, במקום אחד", en: "The picks of the creators you love, in one place", description: "יוצרים ויוצרות מראים בסרטון את המוצרים שהם בוחרים, ואתם קונים ישר בחנות המקורית, עם קישור ישיר וגילוי נאות. בלי להירשם ובלי תוספת למחיר." },
   deals: { path: "/deals", he: "ירידות מחיר אמיתיות", en: "Real price drops", description: "ירידות מחיר אמיתיות בלבד: מוצג רק מה שהמחיר הקודם שלו בחנות מתועד." },
   guide: { path: "/guide", he: `המדריך החינמי: ${GUIDE.title.he}`, en: "Free guide: 8 checks before buying on AliExpress", description: "המדריך של לונה: כסף 925, מידת טבעת וצמיד, מואסניט, מתנות, מבצעים אמיתיים, בדיקת קישור והגנת קונה." },
   size: { path: "/size", he: SIZE_PAGE.seoTitle, en: "Ring and bracelet size meter, free, on your screen", description: SIZE_PAGE.seoDescription, jsonLd: sizeJsonLd },

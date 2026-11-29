@@ -114,6 +114,16 @@ jobs:
             echo "::warning::no ops/creative branch yet"
           fi
 
+      - name: The proof pages (ops/proof → proof/, sitemap-v2.xml)
+        # The sealed record's answer-first pages, saved on ops/proof by their own workflow; the main host serves
+        # /proof/<id> and /sitemap-v2.xml from here, as text/html and XML. A failure here never blocks the site.
+        run: |
+          if git fetch -q origin "+refs/heads/ops/proof:refs/remotes/origin/ops/proof" 2>/dev/null; then
+            git archive refs/remotes/origin/ops/proof proof sitemap-v2.xml | tar -x -C dist && echo "proof pages published" || echo "::warning::no proof pages yet"
+          else
+            echo "::warning::no ops/proof branch yet"
+          fi
+
       - name: Pinterest feed (pins.xml, read by Pinterest's auto-publish)
         # Products, reel covers and the size meter as an RSS feed the owner's
         # Pinterest account picks up by itself (scripts/pins-feed.mjs).

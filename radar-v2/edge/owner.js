@@ -10,6 +10,8 @@ import { cookieOf, makeSession, readSession, setCookie } from "./session.js";
 import { ALERTS, newVapid, wake } from "./webpush.js";
 import { V2_PLANS, client as paypal, paypalEnv } from "./paypal.js";
 import { SITE, bodyJson, config, cron, db, env, fail, openText, out, patch, post, randomId, sameSite, sealText, sessionMac, setConfig } from "./io.js";
+import { backupRoom } from "./backup.js";
+import { channelsRoom } from "./channels.js";
 
 const nf = (route) => fail(route, "not_found", 404);
 const CH_TTL = 5 * 60_000;
@@ -17,7 +19,7 @@ const strikes = new Map();
 let lastBlockAlert = 0;
 
 // ── alerts to her device ───────────────────────────────────────────────────────────────────────
-const PUSH_HOSTS = /^(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
+export const PUSH_HOSTS = /^(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
 export async function vapidKeys(create = false) {
   const v = await config("vapid");
   if (v?.pub && v?.sealed) return { pub: v.pub, jwk: JSON.parse(await openText(v.sealed)) };
@@ -326,6 +328,16 @@ export async function ownerRoute(req, path, ctx) {
     if (!/^rr_[A-Za-z0-9_-]{6,80}$/.test(String(b?.id || "")) || !/^[A-Z0-9]{8,30}$/.test(String(b?.ref || ""))) return fail(route, "bad_request", 400, renew);
     await patch(`v2_refund_requests?id=eq.${b.id}&done_at=is.null`, { done_at: new Date().toISOString(), done_ref: b.ref });
     return ok();
+  }
+  // The hourly snapshots: the history, a check of what a restore would add, the restore (adds only).
+  const bk = await backupRoom(req, path, { ok, renew });
+  if (bk) return bk;
+  // The channels (sealed details, the per-channel funnel) and the governed evolution's state.
+  const chn = await channelsRoom(req, path, { ok, renew, fail, bodyJson });
+  if (chn) return chn;
+  if (path === "/api/v2/admin/evolve" && req.method === "GET") {
+    const e = (await config("evolve")) || {};
+    return ok({ at: e.at || null, secure: e.secure ?? null, replay: e.replay || {}, actions: e.actions || [], canary: e.canary || null, versions: e.versions || [] });
   }
   if (path === "/api/v2/admin/logout" && req.method === "POST") {
     await setConfig("owner", { ...((await config("owner")) || {}), epoch: s.epoch + 1 });

@@ -31,8 +31,9 @@ function walk(dir, out = []) {
 }
 
 test("nothing outside V2 loads V2 (the site, the API and V1 stay as they were)", () => {
-  const v2Own = (p) => p.startsWith("radar-v2/") || p.startsWith("scripts/radar-v2/") || p.startsWith("tests/") || p === ".github/workflows/radar-v2.yml" || p === ".github/workflows/radar-v2-sentinel.yml";
-  const offenders = [...walk("src"), ...walk("api"), ...walk("scripts"), ...walk(".github/workflows")].filter((p) => !v2Own(p) && /radar-v2/.test(readFileSync(p, "utf8")));
+  const v2Own = (p) => p.startsWith("radar-v2/") || p.startsWith("scripts/radar-v2/") || p.startsWith("tests/") || /^\.github\/workflows\/radar-v2(-[a-z0-9]+)?\.yml$/.test(p);
+  const offenders = [...walk("src"), ...walk("api"), ...walk("scripts"), ...walk(".github/workflows")].filter((p) => !v2Own(p) && /radar-v2/.test(readFileSync(p, "utf8").replace(/likelink2-radar-v2\|/g, "")));
+  // (The sealed texts' own namespace, "likelink2-radar-v2|…", is a format the browser recomputes, never a load of V2.)
   assert.deepEqual(offenders, []);
 });
 

@@ -50,6 +50,7 @@ function fakeV2({ leakPulse = false, build = BUILD, openRoom = false } = {}) {
     if (path === "/api/v2/selfcheck" && init.headers?.authorization === "Bearer machine-secret-ok") { sent.push(JSON.parse(init.body)); return res(200, { ok: true, tables: 23, rls_forced: 23, append_only: 8, isolated: JSON.parse(init.body).isolate }); }
     if (path === "/api/v2/selfcheck" || path === "/api/v2/ingest") return res(401, { error: "unauthorized", message: "Not allowed." });
     if (path === "/api/v2/pulse") return res(200, leakPulse ? { sealedDays: 0, threshold: 0.4, build } : { sealedDays: 0, first: null, latest: null, chainOk: null, build });
+    if (path === "/api/v2/manifest") return res(200, { spec: "likelink-proof/1", latest_date: null, tampered_records_count: 0, build });
     if (path === "/api/v2/me") return res(401, { error: "sign_in_required", message: "Please sign in first." });
     if (path === "/api/v2/paypal/webhook") return res(401, { error: "unauthorized", message: "Not allowed." });
     if (openRoom && path === "/api/v2/admin/overview") return res(200, { money: {} });

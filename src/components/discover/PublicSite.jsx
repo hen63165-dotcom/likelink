@@ -20,6 +20,7 @@ import {
   SizePage,
   DiscoverPage,
   HomePage,
+  ShopHomePage,
   NotFound,
   ProductPage,
   ProductsPage,
@@ -32,6 +33,7 @@ import {
 import { categoryName, findCollection, findCreator } from "../../lib/publicDiscovery.js";
 import { getCreatorSEO, getDefaultSEO, updatePageSEO, PUBLIC_ORIGIN } from "../../lib/seo.js";
 import { guideCheckSeo, saleSeo, sectionSeo } from "../../lib/publicSeo.js";
+import { homeJsonLd } from "../../lib/v2Home.js";
 import { buildProductSeo, canonicalProduct } from "../../lib/discovery/surfaces.js";
 import { publicUrl } from "../../lib/acquisition.js";
 import { INDEX_ROBOTS } from "../../constants/seo.js";
@@ -47,6 +49,7 @@ export const PUBLIC_ROUTE_TYPES = Object.freeze([
   "trends",
   "collections",
   "deals",
+  "shop",
   "search",
   "saved",
 ]);
@@ -62,7 +65,8 @@ function pageSEO(route, graph, lang) {
   };
   switch (route.type) {
     case "landing":
-      return base;
+      // The home is Radar V2: its structured data is the one the build writes into dist/index.html.
+      return { ...base, jsonLd: homeJsonLd() };
     case "product": {
       const p = graph.byId.get(route.id);
       const owner = p ? graph.creatorById.get(p.marketerId) : null;
@@ -99,6 +103,8 @@ function pageSEO(route, graph, lang) {
     }
     case "deals":
       return section("deals");
+    case "shop":
+      return section("shop");
     case "guide": {
       // An answer page (/guide/<id>): the same head the build writes into guide/<id>.html.
       const g = route.check ? guideCheckSeo(route.check, { lang: he ? "he" : "en" }) : null;
@@ -186,6 +192,9 @@ export default function PublicSite({ route, navigate }) {
       break;
     case "deals":
       page = <DealsPage graph={graph} />;
+      break;
+    case "shop":
+      page = <ShopHomePage graph={graph} />;
       break;
     case "guide":
       page = route.check ? <GuideCheckPage key={route.check} graph={graph} id={route.check} /> : <GuidePage graph={graph} />;

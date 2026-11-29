@@ -2,7 +2,9 @@
 //   books   one text per sheet — the growth picks per horizon (g7, g14, g30: V2, the simple ranking and
 //           chance, side by side), the arrival picks per horizon (a7, a14, a30), the weights V2 used (w)
 //           and Radar V1's own root of the same day (v1), so the two engines' books are tied together
-//           and anyone can see V2 ran after V1 and never changed it;
+//           and anyone can see V2 ran after V1 and never changed it, V2's key on its first day (k) and the
+//           input gate's decision (i: LOCK, or NO_LOCK when the morning's input was partial or stale —
+//           then no sheet is sealed that day, lib/gate.js);
 //   root    SHA-256 of `book=<sha>` lines in a fixed order;
 //   chain   SHA-256 of the day, the root and the previous day's chain: change any past day and every
 //           later link breaks;
@@ -14,7 +16,7 @@
 // Pure: the SHA-256 function is passed in (node's crypto in the runner and the tests).
 import { V2, addDays, isDay } from "./config.js";
 
-export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k"]);
+export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k", "i"]);
 export const GENESIS = "0".repeat(64);
 const HEX = /^[0-9a-f]{64}$/;
 
@@ -31,7 +33,15 @@ export function keyOfLedger(pub = {}) {
   return null;
 }
 
-/** The horizon a book's claims are due at (null for the weights, V1's root and the key, published at once). */
+/** A sealed day's lock state from its books alone: LOCK (a sheet was sealed), NO_LOCK (only the input book and
+ *  the day's companions, no sheet), or null for a day sealed before the input book existed. */
+export function lockOf(books = {}) {
+  const b = books && typeof books === "object" ? books : {};
+  if (Object.keys(b).some((k) => /^[ga]\d+$/.test(k))) return "LOCK";
+  return b.i ? "NO_LOCK" : null;
+}
+
+/** The horizon a book's claims are due at (null for the weights, V1's root, the key and the input gate, published at once). */
 export function bookHorizon(book) {
   const m = /^[ga](\d+)$/.exec(String(book || ""));
   return m ? Number(m[1]) : null;

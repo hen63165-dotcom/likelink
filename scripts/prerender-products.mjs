@@ -26,6 +26,7 @@ import { GUIDE } from "../src/lib/guide.js";
 import { getCreatorSEO } from "../src/lib/seo.js";
 import { INDEX_ROBOTS } from "../src/constants/seo.js";
 import { withRadarMain } from "../src/lib/growth/radarStatic.js";
+import { withHomeMain } from "../src/lib/v2Home.js";
 import { sanitizeBoard } from "../src/lib/growth/radarBoard.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -151,6 +152,9 @@ export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "pu
     writeFileSync(join(dist, "u", `${creator.slug}.html`), pageHead(shell, page));
     rules.push(`/u/${creator.slug}  /u/${creator.slug}.html  200`);
   }
+  // The home is Radar V2 (the owner, 29.11): its first paint says what a person reads there, not the
+  // creators' line every other page keeps (/shop is the creators' home now).
+  writeFileSync(shellPath, withHomeMain(shell));
   // The per-product and section rules go before the SPA fallback.
   const redirectsPath = join(dist, "_redirects");
   if (existsSync(redirectsPath) && rules.length) {
@@ -160,7 +164,7 @@ export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "pu
     writeFileSync(redirectsPath, at >= 0 ? text.slice(0, at) + block + text.slice(at) : `${text}\n${block}`);
   }
   const today = now.toISOString().slice(0, 10);
-  const paths = ["/", "/discover", "/products", "/creators", "/reels", "/trends", "/collections", "/deals", "/guide", ...GUIDE_CHECK_PATHS, ...SALE_PATHS, "/size", "/magic", "/radar", "/radar-pro", "/join", "/pricing", "/legal",
+  const paths = ["/", "/shop", "/discover", "/products", "/creators", "/reels", "/trends", "/collections", "/deals", "/guide", ...GUIDE_CHECK_PATHS, ...SALE_PATHS, "/size", "/magic", "/radar", "/radar-pro", "/join", "/pricing", "/legal",
     ...creators.map((c) => `/u/${c.slug}`), ...products.map(({ product }) => `/p/${product.id}`)];
   writeFileSync(join(dist, "sitemap-static.xml"), sitemapXml(origin, paths, today));
   return { pages: products.length, urls: paths.length };

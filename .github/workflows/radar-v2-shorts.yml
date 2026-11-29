@@ -1,0 +1,46 @@
+# 🎬 Radar V2 → YouTube Shorts (the owner, 29.11): every new graded horizon becomes a 12-second vertical video
+# (the day it was locked, its SHA-256 commitment, the graded result beside the simple ranking and chance, how to
+# check it), uploaded with YouTube's own API. Rendering runs here, never in a Vercel or Supabase function. The
+# YouTube refresh token stays sealed in the radar-v2 function; this job receives a one-hour access token only.
+# Nothing is made on Saturday or on Friday from 15:00 (Israel time), or while YouTube is not connected in /admin.
+name: Radar V2 Shorts
+
+on:
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: radar-v2-shorts
+  cancel-in-progress: false
+
+jobs:
+  short:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Is there a new graded horizon without a Short?
+        id: check
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: node scripts/radar-v2/shorts.mjs --check
+      - name: Tools for the render (ffmpeg, Hebrew fonts)
+        if: steps.check.outputs.has_next == '1'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-dejavu-core > /dev/null
+      - name: Render and upload
+        if: steps.check.outputs.has_next == '1'
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: |
+          node scripts/radar-v2/shorts.mjs | tee /tmp/short.txt
+          code=${PIPESTATUS[0]}
+          { echo "### Radar V2 Short"; echo '```'; cat /tmp/short.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"

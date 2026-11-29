@@ -12,10 +12,11 @@ description: The rules for changing anything Radar V2 uses to choose its calls (
 3. **Signed version.** The winner is stored in `v2_brain_vault` as a new `version` (its content encrypted, AES-256-GCM, decrypted only in memory; `committed_sha` = the commit that produced it; `metrics` = the out-of-sample record that decided; `sig` = the radar's Ed25519 signature over `version|sha|status`). The table refuses any change to a version's content; only `status` moves (`shadow → canary → live → retired / rolled_back`), and a version is never deleted.
 4. **Rollback.** If the live version's graded record falls below its parent's over the same mornings, the parent goes back to `live` and the child to `rolled_back`, written in the security log.
 
-## What exists today (29.11)
+## What exists today (29.11, evening)
 
 - The vault table with its fixed-content trigger (`radar-v2/supabase/v2_accounts.sql`), the `canary` contender in the sealed books, the walk-forward backtest and calibration (`radar-v2/lib/backtest.js`, `calibrate.js`).
-- Not yet built: the daily job that trains a candidate, the automatic proof gate and promotion, and the automatic rollback. Until they are, a version changes only by a reviewed commit, and nothing may be described as "self-upgrading".
+- **The daily governed run** (`radar-v2/edge/evolve.js`, pg_cron `v2-evolve` at 02:41 UTC, `tests/v2Growth.test.mjs`): layer 1 replays the logged posts per wording variant (value = the funnel: click, sign-up, shekels); layer 2 promotes a wording only with p ≤ 0.05 on ≥ 20 posts per arm AND both security checks passed within 3 hours, as a new `kind: copy` version (content sealed, SHA-256, Ed25519 signature with the vault key `vault_sign`), and rolls a live version back automatically when its posts since promotion fall clearly below what came before (both logged in `v2_security_audits`); for the radar's own picks it reads canary vs V2 on the graded mornings (two-sided sign test, ≥ 10 mornings) and records `PROMOTION_DUE` / `HOLD` / `CANARY_WORSE`; layer 3 writes notes (rules and counts only) that the weekly "Radar V2 distill" workflow commits to `LEARNED.md` here and in `growth-distributor`.
+- Not automatic: replacing the radar's picking rule itself. A `PROMOTION_DUE` verdict is the evidence for a reviewed change; the runner's weights are never edited by the Edge function.
 
 ## Never
 

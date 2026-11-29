@@ -7,6 +7,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import { api } from "../../lib/v2/passkey.js";
 
 const AdminView = lazy(() => import("./AdminView"));
+const ChannelsTab = lazy(() => import("./ChannelsTab"));
 const IDLE_MS = 15 * 60_000;
 const nf = new Intl.NumberFormat("he-IL");
 const ils = (n) => `₪${nf.format(Math.round(Number(n) || 0))}`;
@@ -18,11 +19,19 @@ const TABS = [
   ["digests", "דוחות יומיים"],
   ["security", "אבטחה"],
   ["billing", "תשלומים"],
+  ["backups", "גיבויים"],
+  ["channels", "חיבורי ערוצים"],
   ["alerts", "התראות"],
   ["site", "ניהול האתר"],
 ];
 const FLAG_LABELS = { public: "כל הנתיבים הציבוריים", go: "קישורים חכמים", verify: "אימות יום חתום", pulse: "הדופק הציבורי", ingest: "קליטה מהריצה היומית", accounts: "כניסה והרשמה", billing: "רכישת מסלולים" };
-const CHECK_LABELS = { sentinel_outside: "בדיקת השומר מבחוץ", rls_and_triggers: "הרשאות ונעילות במסד", isolate: "נתיב הושהה", admin_block: "ניסיון כניסה נחסם", owner_flag: "שינוי מתג", owner_key_registered: "מפתח הבעלים נרשם", owner_reset: "מפתח הבעלים אופס", billing_setup: "הכנת PayPal", billing_switch: "מתג התשלומים", business_details: "פרטי העסק", paypal_webhook: "הודעת PayPal שלא אומתה" };
+const CHECK_LABELS = { sentinel_outside: "בדיקת השומר מבחוץ", rls_and_triggers: "הרשאות ונעילות במסד", isolate: "נתיב הושהה", admin_block: "ניסיון כניסה נחסם", owner_flag: "שינוי מתג", owner_key_registered: "מפתח הבעלים נרשם", owner_reset: "מפתח הבעלים אופס", billing_setup: "הכנת PayPal", billing_switch: "מתג התשלומים", business_details: "פרטי העסק", paypal_webhook: "הודעת PayPal שלא אומתה", backup_restore: "שחזור מגיבוי", channel_connected: "ערוץ חובר", channel_removed: "ערוץ הוסר", evolve_promote: "ניסוח קודם אחרי מבחן", evolve_rollback: "גרסה הוחזרה אוטומטית" };
+// The parts of an hourly snapshot (the V2 function's backup module, BACKUP.tables), as she reads them.
+const PART_LABELS = { days: "ימים חתומים", reveals: "גיליונות שנחשפו", entities: "מוצרים במעקב", predictions: "תחזיות", outcomes: "ציונים", vault: "גרסאות במוח", config: "הגדרות הכספת", accounts: "חשבונות", keys: "מפתחות גישה", subs: "מנויים", refunds: "בקשות החזר" };
+const STATE_LABELS = { made: "נוצר", stored: "שמור מחוץ למסד", pruned: "הוסר מההיסטוריה" };
+const BACKUP_ERRORS = { backup_missing: "הקובץ לא נמצא בשמירה החיצונית.", backup_unreadable: "אי אפשר לקרוא את הקובץ.", backup_damaged: "הקובץ לא תואם לרישום שלו.", backup_signature: "החתימה של הקובץ לא תואמת.", backup_other_key: "הקובץ נוצר במפתח אחר." };
+const kb = (n) => (Number(n) >= 1024 * 1024 ? `${nf.format(Math.round(Number(n) / 104857.6) / 10)} MB` : `${nf.format(Math.max(1, Math.round(Number(n) / 1024)))} KB`);
+const partsLine = (c = {}) => Object.entries(c).filter(([, n]) => Number(n) > 0).map(([k, n]) => `${PART_LABELS[k] || k} ${nf.format(n)}`).join(" · ") || "ריק";
 
 function Stat({ label, value, note }) {
   return (
@@ -51,6 +60,8 @@ export default function CommandRoom({ onClosed }) {
   const [audits, setAudits] = useState([]);
   const [refunds, setRefunds] = useState([]);
   const [biz, setBiz] = useState(null);
+  const [bk, setBk] = useState(null);
+  const [check, setCheck] = useState(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const last = useRef(Date.now());
@@ -62,8 +73,9 @@ export default function CommandRoom({ onClosed }) {
   }, [onClosed]);
 
   const load = useCallback(async () => {
-    const [o, d, s, rf, bz] = await Promise.all([call("/admin/overview"), call("/admin/digests"), call("/admin/security"), call("/admin/refunds"), call("/admin/business")]);
+    const [o, d, s, rf, bz, bu] = await Promise.all([call("/admin/overview"), call("/admin/digests"), call("/admin/security"), call("/admin/refunds"), call("/admin/business"), call("/admin/backups")]);
     if (o?.status === 200) setOv(o.data);
+    if (bu?.status === 200) setBk(bu.data);
     if (bz?.status === 200) setBiz(bz.data);
     if (d?.status === 200) setDigests(d.data.digests || []);
     if (s?.status === 200) setAudits(s.data.audits || []);
@@ -89,6 +101,30 @@ export default function CommandRoom({ onClosed }) {
     if (!r) return;
     setNote(r.status === 200 ? done : r.data?.message ? `לא בוצע (${r.data.error}).` : "לא בוצע.");
     load();
+  };
+
+  // A check opens the snapshot (its hash, its signature, its key) and says what a restore would add; the
+  // restore itself only adds missing rows, after she confirms.
+  const checkBackup = async (id) => {
+    setBusy(true); setNote(""); setCheck(null);
+    const r = await call("/admin/backups/check", { method: "POST", body: { id } });
+    setBusy(false);
+    if (!r) return;
+    if (r.status === 200) setCheck(r.data);
+    else setNote(BACKUP_ERRORS[r.data?.error] || "הבדיקה לא הושלמה.");
+  };
+  const restoreBackup = async (id) => {
+    if (!window.confirm("לשחזר מהגיבוי הזה? יתווספו רק שורות שחסרות עכשיו. שום שורה קיימת לא תשתנה ולא תימחק.")) return;
+    setBusy(true); setNote("");
+    const r = await call("/admin/backups/restore", { method: "POST", body: { id, confirm: "restore" } });
+    setBusy(false);
+    if (!r) return;
+    if (r.status === 200) {
+      const added = Object.entries(r.data.added || {}).filter(([, n]) => n > 0).map(([k, n]) => `${PART_LABELS[k] || k} ${nf.format(n)}`).join(" · ");
+      setNote(added ? `השחזור הושלם. נוספו: ${added}.` : "השחזור הושלם. לא חסרה אף שורה.");
+      setCheck(null);
+      load();
+    } else setNote(BACKUP_ERRORS[r.data?.error] || "השחזור לא הושלם. שום דבר לא השתנה.");
   };
 
   const enablePush = async () => {
@@ -301,6 +337,59 @@ export default function CommandRoom({ onClosed }) {
         </div>
       )}
 
+      {tab === "backups" && (
+        <div className="space-y-6">
+          <Section title="גיבוי שעתי">
+            <p className="text-sm opacity-80">כל שעה נשמר גיבוי של ספר החתימות, הגדרות הכספת ונתוני המנויים. הוא מוצפן וחתום, ונשמר מחוץ למסד הנתונים. נשמרים {nf.format(bk?.policy?.hourly || 48)} הגיבויים האחרונים וגיבוי אחד לכל יום ב־{nf.format(bk?.policy?.daily || 30)} הימים האחרונים.</p>
+            <p className="text-sm">הגיבוי האחרון: {bk?.backups?.[0] ? <><Ltr>{when(bk.backups[0].at)}</Ltr> · {STATE_LABELS[bk.backups[0].state] || bk.backups[0].state}</> : "עוד לא נוצר. הגיבוי הראשון נוצר בבדיקה השעתית הבאה."}</p>
+            <details className="rounded-xl border border-white/10 p-3 text-sm">
+              <summary className="cursor-pointer">מפרט טכני ▾</summary>
+              <ul className="mt-2 space-y-1">
+                <li>הצפנה: <Ltr>AES-256-GCM</Ltr> · חתימה: <Ltr>Ed25519</Ltr></li>
+                <li>מזהה מפתח ההצפנה: <Ltr>{bk?.kid || "—"}</Ltr></li>
+                <li>המפתח הציבורי של החתימה: <Ltr>{bk?.pub || "—"}</Ltr></li>
+                {bk?.release ? <li>השמירה החיצונית: <a className="underline" href={bk.release} target="_blank" rel="noopener noreferrer"><Ltr>{bk.release.replace(/^https:\/\//, "")}</Ltr></a></li> : null}
+              </ul>
+            </details>
+          </Section>
+          {check ? (
+            <Section title="בדיקת שחזור">
+              <p className="text-sm">הגיבוי מ־<Ltr>{when(check.at)}</Ltr> נפתח: הטביעה, החתימה והמפתח תואמים.</p>
+              <ul className="text-sm space-y-1">
+                {Object.entries(check.plan || {}).filter(([, p]) => p.inBackup > 0).map(([k, p]) => (
+                  <li key={k}>{PART_LABELS[k] || k}: {nf.format(p.inBackup)} בגיבוי · {nf.format(p.present)} קיימים · {p.add ? <strong>{nf.format(p.add)} חסרים ויתווספו</strong> : "אין חסרים"}{p.skipped ? ` · ${nf.format(p.skipped)} לא יוחזרו (חשבון שנמחק או מפתח הבעלים)` : ""}</li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap gap-2">
+                <Btn tone="danger" disabled={busy || !Object.values(check.plan || {}).some((p) => p.add > 0)} onClick={() => restoreBackup(check.id)}>שחזור השורות החסרות</Btn>
+                <Btn tone="ghost" disabled={busy} onClick={() => setCheck(null)}>סגירה</Btn>
+              </div>
+            </Section>
+          ) : null}
+          <Section title="היסטוריית הגיבויים">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="text-right opacity-60"><th className="py-1">מתי</th><th>גודל</th><th>מה בפנים</th><th>מצב</th><th></th></tr></thead>
+                <tbody>
+                  {(bk?.backups || []).map((b) => (
+                    <tr key={b.id} className="border-t border-white/10 align-top">
+                      <td className="py-1"><Ltr>{when(b.at)}</Ltr></td>
+                      <td><Ltr>{kb(b.size)}</Ltr></td>
+                      <td>{partsLine(b.counts)}</td>
+                      <td>{STATE_LABELS[b.state] || b.state}</td>
+                      <td>{b.state === "stored" ? <Btn tone="ghost" disabled={busy} onClick={() => checkBackup(b.id)}>בדיקה</Btn> : null}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+        </div>
+      )}
+
+      {tab === "channels" && (
+        <Suspense fallback={<p className="text-sm opacity-70">טוען…</p>}><ChannelsTab /></Suspense>
+      )}
       {tab === "alerts" && (
         <Section title="התראות חיות למכשיר">
           <p className="text-sm opacity-80">התראה על כל תשלום, ביטול, חיוב שנכשל, נתיב שהושהה וניסיון כניסה שנחסם. ההתראה עצמה לא נושאת פרטים אישיים.</p>

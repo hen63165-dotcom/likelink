@@ -77,3 +77,27 @@ jobs:
           code=${PIPESTATUS[0]}
           { echo "### Radar V2 sentinel"; echo '```'; cat /tmp/sentinel.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
+
+  # The hourly snapshot (the owner, 29.11): encrypted and signed by the radar-v2 function, kept on the
+  # radar-v2-backups release (outside the database), 48 hourly and one a day for 30 days. Its own job, the
+  # only one that may write: the sentinel above stays read-only, and a failed probe never costs the backup.
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Hourly snapshot backup (encrypted, signed, kept outside the database)
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/radar-v2/backup.mjs | tee /tmp/backup.txt
+          code=${PIPESTATUS[0]}
+          { echo "### Hourly snapshot"; echo '```'; cat /tmp/backup.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"

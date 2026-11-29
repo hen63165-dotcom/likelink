@@ -99,6 +99,7 @@ globalThis.fetch = async (u, init = {}) => {
   }
   if (url.host !== "db.test") return new Response("", { status: 404 });
   const rest = url.pathname.replace("/rest/v1/", "");
+  if (rest === "rpc/v2_feed_step") { const p = T.v2_growth_posts.find((x) => x.id === body.p_id); if (p && body.p_stage === "click") p.clicks = (p.clicks || 0) + 1; return new Response(null, { status: 204 }); }
   if (rest === "rpc/v2_feed_click") { const p = T.v2_growth_posts.find((x) => x.id === body.p_id); if (p) p.clicks = (p.clicks || 0) + 1; return new Response(null, { status: 204 }); }
   const rows = T[rest];
   if (!rows) return new Response("", { status: 404 });
@@ -170,7 +171,10 @@ test("the schedule's beat: one post per event, Telegram's own id, nothing twice,
   assert.equal(bot.status, 302);
   assert.equal(T.v2_growth_posts.find((p) => p.id === "grade-20261130-h7").clicks, 0);
   const person = await req("/api/v2/f/grade-20261130-h7", { headers: { "user-agent": "Mozilla/5.0" } });
-  assert.match(person.headers.get("location"), /^https:\/\/likelink2\.vercel\.app\/v2\?/);
+  // A person lands on the answer-first proof page; the first-party cookie names only the post and the channel.
+  assert.match(person.headers.get("location"), /^https:\/\/likelink2\.vercel\.app\/proof\/grade-20261130-h7\?utm_source=web&/);
+  assert.match(person.headers.get("set-cookie") || "", /^ll2_src=grade-20261130-h7\.web; Path=\/api\/v2; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/);
+  assert.equal(bot.headers.get("set-cookie"), null, "a preview bot gets no cookie");
   assert.equal(T.v2_growth_posts.find((p) => p.id === "grade-20261130-h7").clicks, 1);
   assert.equal((await req("/api/v2/f/unknown-post")).status, 404);
 });

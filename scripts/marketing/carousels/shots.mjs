@@ -75,7 +75,15 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || "/
 for (const shot of plan.pages) {
   if (!/^[a-z0-9-]+$/.test(shot.name)) throw new Error(`bad name ${shot.name}`);
   if (!String(shot.path).startsWith("/")) throw new Error(`bad path ${shot.name}`);
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "he-IL" });
+  // Optional per shot: `viewport` ({ width, height }; a desktop size when width > 600), `theme` ("light" | "dark":
+  // the site's own switch, ll_theme, and the browser's colour scheme), `click` (a selector pressed after the page
+  // settles, then `-click.png`) and `measure` (selectors whose colours are logged, the shop dock's visibility and
+  // whether the page scrolls sideways), so a design check reads the live page's own numbers.
+  const vp = shot.viewport && Number(shot.viewport.width) > 0 ? { width: Number(shot.viewport.width), height: Number(shot.viewport.height) || 900 } : { width: 390, height: 844 };
+  const phone = vp.width <= 600;
+  const theme = shot.theme === "dark" || shot.theme === "light" ? shot.theme : null;
+  const context = await browser.newContext({ viewport: vp, deviceScaleFactor: phone ? 3 : 2, isMobile: phone, hasTouch: phone, locale: "he-IL", ...(theme ? { colorScheme: theme } : {}) });
+  if (theme) await context.addInitScript((t) => { try { localStorage.setItem("ll_theme", t); } catch { /* private mode */ } }, theme);
   await context.route("**/*", (route) => (route.request().method() === "GET" ? route.continue() : route.abort()));
   const page = await context.newPage();
   try {
@@ -84,6 +92,28 @@ for (const shot of plan.pages) {
     await page.waitForTimeout(shot.settle || 4_000);
     await page.screenshot({ path: `${OUT}/${shot.name}.png` });
     if (shot.full) await page.screenshot({ path: `${OUT}/${shot.name}-full.png`, fullPage: true });
+    if (Array.isArray(shot.measure) && shot.measure.length) {
+      const m = await page.evaluate((sels) => {
+        const css = (el) => { const c = getComputedStyle(el); return { color: c.color, background: c.backgroundColor, text: (el.textContent || "").trim().slice(0, 40) }; };
+        const dock = document.querySelector(".lx-dock");
+        return {
+          theme: document.querySelector(".lx")?.getAttribute("data-theme") || null,
+          sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          dock: dock ? getComputedStyle(dock).display : "absent",
+          els: Object.fromEntries(sels.map((sel) => [sel, [...document.querySelectorAll(sel)].slice(0, 6).map(css)])),
+        };
+      }, shot.measure.map(String));
+      console.log("measure", shot.name, JSON.stringify(m));
+    }
+    if (shot.click) {
+      const target = page.locator(String(shot.click)).first();
+      if (await target.count()) {
+        await target.scrollIntoViewIfNeeded().catch(() => {});
+        await target.click().catch((e) => console.log(shot.name, "click failed:", e.message));
+        await page.waitForTimeout(shot.clickSettle || 6_000);
+        await page.screenshot({ path: `${OUT}/${shot.name}-click.png` });
+      } else console.log(shot.name, "no click target", shot.click);
+    }
     for (const [i, sel] of (shot.elements || []).entries()) {
       const el = page.locator(sel).first();
       if (await el.count()) {

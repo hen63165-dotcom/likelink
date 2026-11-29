@@ -46,6 +46,11 @@ export function probesFor(base, { honeypot = false, via = "fn" } = {}) {
     // page; seen 29.11) or reaches the function and gets a 404: both are a pass, a 2xx never is.
     p("verify_quote", "/api/v2/verify/2026-11-30'%20or%201=1--", { status: [403, 404], json: false }),
     p("verify_traversal", "/api/v2/verify/2026-11-30?book=../../etc/passwd&line=" + "x".repeat(900), { status: [200, 404, 503] }),
+    // The verification manifest and the .ots files are public: a leak in them pauses the verify door with them.
+    p("verify_manifest", "/api/v2/manifest", { status: [200, 503] }),
+    p("verify_ots_unsealed", "/api/v2/ots/2000-01-01/0.ots", { status: [404, 503] }),
+    // A browser alert can be asked only from the site's own pages.
+    p("watch_cross", "/api/v2/watch", { status: 404, auth: true }, { method: "POST", body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/fcm/send/sentinel", topic: "seal" }), headers: { "content-type": "application/json", origin: "https://evil.example" } }),
     p("go_forged", "/go/aaaaaaaaaaaa", { status: [404, 503] }),
     p("go_garbage", "/go/%3Cscript%3E", { status: 404 }),
     p("ingest_noauth", "/api/v2/ingest", { status: 401, auth: true }, { method: "POST", body: JSON.stringify({ ledger: [{ d: "2000-01-01" }] }), headers: { "content-type": "application/json" } }),
@@ -57,6 +62,12 @@ export function probesFor(base, { honeypot = false, via = "fn" } = {}) {
     p("admin_overview", "/api/v2/admin/overview", { status: 404, auth: true }),
     p("admin_register", "/api/v2/admin/register/options", { status: 404, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json", origin: "https://likelink2.vercel.app", authorization: "Bearer not.a.real.session-token" } }),
     p("me_noauth", "/api/v2/me", { status: 401, auth: true }),
+    // The hourly snapshot's doors answer only the machine secret.
+    p("backup_noauth", "/api/v2/backup/make", { status: 404, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json" } }),
+    // The Shorts token, the evolution's beat and the channels' sealed keys answer only the machine or her session.
+    p("shorts_token_noauth", "/api/v2/shorts/token", { status: 404, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json" } }),
+    p("evolve_noauth", "/api/v2/evolve/run", { status: 404, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json" } }),
+    p("channels_noauth", "/api/v2/admin/channels", { status: 404, auth: true }),
     p("webhook_forged", "/api/v2/paypal/webhook", { status: 401, auth: true }, { method: "POST", body: JSON.stringify({ id: "WH-SENTINEL-0001", event_type: "BILLING.SUBSCRIPTION.ACTIVATED", resource: { id: "I-SENTINEL" } }), headers: { "content-type": "application/json" } }),
   ];
   if (honeypot) {

@@ -51,6 +51,7 @@ import { trackLanding } from "../../lib/funnel.js";
 import { enginePicksFrom } from "../../lib/growth/enginePicks.js";
 import { imageHandoff, SearchBox } from "./hero";
 import { LuxeHome } from "./luxe";
+import { RadarHome } from "./radarHome";
 import { STORE_GALLERY_PICKS, lookLabel, lookOf } from "../../lib/looks.js";
 import { rankProducts } from "../../lib/skills/catalogRules.js";
 import { SELLER_REVIEWED } from "../../lib/reelsFeed.js";
@@ -229,12 +230,21 @@ const MATCH_LABEL_HE = { same_photo: "נראה כמו אותה תמונה", simi
 const MATCH_LABEL_EN = { same_photo: "Looks like the same photo", similar: "Similar match" };
 /* --------------------------------------------------------------------- home */
 
-export function HomePage({ graph }) {
+export function HomePage() {
   useEffect(() => {
     trackSiteEvent("landing_view", { page: "/" });
   }, []);
-  // One promise, real footage, clean imagery (luxe.jsx). The engine's own
-  // published picks join only when it has some.
+  // The home is Radar V2 (the owner, 29.11): product forecasts locked before the market moves
+  // (radarHome.jsx). The creators' home moved to /shop, as it was.
+  return <RadarHome />;
+}
+
+/** The creators' home (/shop): one promise, real footage, clean imagery (luxe.jsx). The engine's own
+ *  published picks join only when it has some. */
+export function ShopHomePage({ graph }) {
+  useEffect(() => {
+    trackSiteEvent("landing_view", { page: "/shop" });
+  }, []);
   return <LuxeHome graph={graph} extra={<EnginePicks graph={graph} />} />;
 }
 
