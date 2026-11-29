@@ -90,6 +90,8 @@ test("the gate refuses each kind of fault", () => {
   // The owner's four Hebrew rules.
   assert.ok(failed((p) => { p.reel.scenes[1].caption = "13 ספרים\nננעלו לפני שהשוק זז"; }).includes("no_books_word"));
   assert.ok(failed((p) => { p.carousel.slides[4].body = "שינוי של אות אחת משנה את כל הטביעה."; }).includes("no_tviah_word"));
+  assert.ok(failed((p) => { p.carousel.slides[0].body = "לא בדיעבד, ולא לפי מי שצעק הכי חזק."; }).includes("no_lo_word"), "the owner, 16.11: public copy says what is");
+  assert.ok(failed((p) => { p.reel.scenes[1].caption = "מלאי שלא הוזמן\nהוא כסף בכיס"; }).includes("no_lo_word"), "with a prefix too");
   assert.ok(failed((p) => { p.posts.whatsapp = `28.11: 13 ננעלו\n${p.posts.whatsapp}`; }).includes("date_line_alone"), "a date beside another number reads as a clock");
   assert.ok(failed((p) => { p.reel.scenes[1].caption = "ננעלו לפני שהשוק\nזז"; }).includes("no_widow"));
   const m = { seconds: 15.2, width: 1080, height: 1920, codec: "h264", audio: "aac", slides: 6, unknownWords: [], widows: [], ocr: [ocrVerdict("hook", "ננעלו לפני שהשוק זז", "ננעלו לפני שהשוק זז")] };

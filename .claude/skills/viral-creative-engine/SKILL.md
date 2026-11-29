@@ -56,7 +56,9 @@ the owner approves it.
 - **The owner's four Hebrew rules** in the gate: `no_books_word` (never "ספרים" — "ימי נעילה" / "נעילות מאומתות"),
   `no_tviah_word` ("משנה את כל החתימה", never "הטביעה"), `date_line_alone` (a date never on one line with another number:
   "ב־28.11 ננעלו…", never "28.11: 13…"), `no_widow` (no caption line of one word) and, on the runner, `no_widow_rendered`
-  (Chromium's own line boxes: no last line holding one word).
+  (Chromium's own line boxes: no last line holding one word). Plus `no_lo_word` (the owner, 16.11, "המילה לא כבר מרחיקה":
+  never "לא" / "אין" as a word, prefixed forms such as "שלא" included — a trap "נשאר מתחת לקו", the money line "הכסף נשאר
+  בכיס", the hook "נועלים מראש ובודקים בפומבי"; 29.11 the first v2 carousel opened with "לא בדיעבד" and the gate now refuses it).
 - **Word is word:** a reel rendered without its voice drops "קריינות: קול ממוחשב" from every text (`withoutVoiceLabel`); the
   gate refuses the label on a silent reel. `#ביטקוין` only with a verified anchor.
 
