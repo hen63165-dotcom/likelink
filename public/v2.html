@@ -55,6 +55,9 @@
   .cert-dl dt { color: var(--muted); }
   .cert-dl dd { margin: 0; }
   .note { color: var(--muted); font-size: 15px; }
+  ul.feed { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+  ul.feed li { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; white-space: pre-line; overflow-wrap: anywhere; }
+  ul.feed time { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
   footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
   @media (max-width: 520px) { .cert-dl { grid-template-columns: 1fr; } .cert-dl dd { margin-bottom: 8px; } }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
@@ -64,13 +67,13 @@
 <a class="skip" href="#main">דילוג לתוכן</a>
 <header>
   <a href="/radar">LikeLink2 · הרדאר</a>
-  <a href="/v1-benchmark">מבחן 30 הבקרים של V1</a>
+  <span><a href="/v1-benchmark">מבחן 30 הבקרים של V1</a> · <a href="/v2-account">החשבון שלי</a></span>
 </header>
 <main id="main">
   <div class="hero">
     <span class="eyebrow">רדאר V2 · רץ לצד הרדאר הקיים</span>
     <h1>תחזיות שננעלות לפני שהשוק זז</h1>
-    <p class="lead">כל תחזית ננעלת מראש, לפני שהשוק זז, ונשארת בדיוק כפי שנחתמה: בלי עריכה, בלי מחיקה, בלי זיוף בדיעבד. הציון של כל אחת מתפרסם בפומבי, גם של ההחטאות.</p>
+    <p class="lead">כל תחזית ננעלת מראש לפני שהשוק זז — ללא אפשרות עריכה או שינוי בדיעבד. הציון של כל אחת מתפרסם בפומבי, גם של ההחטאות.</p>
   </div>
 
   <section aria-labelledby="now">
@@ -90,9 +93,18 @@
     </div>
   </section>
 
+  <section aria-labelledby="feed">
+    <h2 id="feed">עדכונים מהספר</h2>
+    <div class="card">
+      <p class="note" data-feed-note>טוען…</p>
+      <ul class="feed" data-feed></ul>
+      <p class="note">אותם עדכונים כקובץ <a href="/api/v2/feed.xml"><bdi dir="ltr">Atom</bdi></a>, לקוראי חדשות ולמערכות אחרות.</p>
+    </div>
+  </section>
+
   <section aria-labelledby="how">
     <details class="card how">
-      <summary><h2 id="how">איך האימות עובד מאחורי הקלעים</h2></summary>
+      <summary><h2 id="how">מפרט אימות טכני</h2></summary>
       <ol class="steps">
         <li>כל בוקר נשמרת טביעת אצבע (<bdi dir="ltr">SHA-256</bdi>) של כל גיליון תחזיות. הטקסט עצמו נחשף שלושה ימים אחרי יום הבדיקה שלו.</li>
         <li>טביעות האצבע של היום מצטרפות לשורש אחד, והשורש נקשר לשורש של אתמול, כך שכל שינוי ביום קודם שובר את כל השרשרת שאחריו.</li>

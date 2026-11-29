@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>החשבון שלי · רדאר V2 · LikeLink</title>
+<meta name="description" content="חשבון ברדאר V2: כניסה במפתח גישה של המכשיר, בלי סיסמה ובלי מייל. המסלולים, המנוי והנתונים שלך במקום אחד.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://likelink2.vercel.app/v2-account">
+<style>
+  :root { --bg: #ffffff; --ink: #0b0b0c; --muted: #4a4f57; --line: #e3e7ec; --sky: #e8f4fd; --sky-ink: #0b4a75; --ok: #0f6b3f; --ok-bg: #e7f6ee; --bad: #9b1c1c; --card: #ffffff; --focus: #1167b1; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #0d1117; --ink: #f2f4f7; --muted: #b3bac4; --line: #2a313b; --sky: #10233a; --sky-ink: #bfe0fb; --ok: #7ddfa8; --ok-bg: #0f2a1c; --bad: #ff9b9b; --card: #121820; --focus: #7cc1ff; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  a { color: var(--sky-ink); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+  .skip { position: absolute; inset-inline-start: 12px; top: -60px; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; }
+  .skip:focus { top: 12px; }
+  header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  header { display: flex; justify-content: space-between; align-items: center; padding-block: 18px; border-bottom: 1px solid var(--line); }
+  header a { color: var(--ink); text-decoration: none; font-weight: 700; }
+  .hero { padding: 36px 0 4px; }
+  .eyebrow { display: inline-block; background: var(--sky); color: var(--sky-ink); font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 999px; }
+  h1 { font-family: "Frank Ruhl Libre", Georgia, "Times New Roman", serif; font-size: clamp(30px, 6vw, 42px); line-height: 1.15; margin: 14px 0 10px; }
+  .lead { font-size: 18px; color: var(--muted); margin: 0; max-width: 62ch; }
+  section { margin: 30px 0; }
+  h2 { font-size: 21px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+  legend { font-weight: 700; margin-bottom: 8px; }
+  .choices { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .choices label, .check { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+  .choices input:checked + span { font-weight: 700; }
+  .check { border: 0; padding: 0; align-items: flex-start; }
+  .check input { margin-top: 6px; }
+  button.primary, button.ghost, button.danger { font: inherit; font-weight: 700; border-radius: 12px; padding: 12px 18px; cursor: pointer; }
+  button.primary { background: var(--ink); color: var(--bg); border: 1px solid var(--ink); }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  button.danger { background: transparent; color: var(--bad); border: 1px solid currentColor; }
+  button[disabled] { opacity: .5; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .plans { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .plan h3 { margin: 0 0 4px; font-size: 19px; }
+  .price { font-size: 26px; font-weight: 700; }
+  .per { color: var(--muted); font-size: 15px; }
+  .tag { display: inline-block; margin: 0 0 14px; background: var(--sky); color: var(--sky-ink); border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 700; }
+  .period { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 14px; }
+  .period button { font: inherit; background: transparent; color: var(--ink); border: 0; padding: 8px 14px; cursor: pointer; }
+  .period button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 700; }
+  dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+  dl.facts dt { color: var(--muted); }
+  dl.facts dd { margin: 0; }
+  [role="status"] { min-height: 1.6em; font-weight: 600; }
+  .note { color: var(--muted); font-size: 15px; }
+  .gets { margin: 10px 0 0; padding-inline-start: 18px; color: var(--muted); font-size: 15px; }
+  .gets li { margin: 2px 0; }
+  .b2b { margin: 16px 0 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+  .dealer { margin-top: 14px; }
+  .picks { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .picks li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 15px; }
+  .picks .k { color: var(--muted); font-size: 14px; }
+  footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 520px) { dl.facts { grid-template-columns: 1fr; } dl.facts dd { margin-bottom: 8px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">דילוג לתוכן</a>
+<header>
+  <a href="/radar">LikeLink · הרדאר</a>
+  <a href="/v2">התחזיות הנעולות</a>
+</header>
+<main id="main">
+  <div class="hero">
+    <span class="eyebrow">רדאר V2</span>
+    <h1>החשבון שלי</h1>
+    <p class="lead">כניסה במפתח גישה של המכשיר: טביעת אצבע, זיהוי פנים או נעילת המכשיר. בלי סיסמה ובלי מייל.</p>
+  </div>
+
+  <p role="status" aria-live="polite" data-msg></p>
+
+  <section data-out class="card" hidden>
+    <h2>חשבון חדש</h2>
+    <form data-signup>
+      <fieldset>
+        <legend>מה הכי קרוב אלייך?</legend>
+        <div class="choices">
+          <label><input type="radio" name="goal" value="store" required> <span>יש לי חנות</span></label>
+          <label><input type="radio" name="goal" value="affiliate"> <span>אני משווק/ת בקישורי שותפים</span></label>
+          <label><input type="radio" name="goal" value="creator"> <span>אני יוצר/ת תוכן</span></label>
+        </div>
+      </fieldset>
+      <label class="check"><input type="checkbox" name="terms" required> <span>קראתי ואני מאשר/ת את <a href="/v2-terms" target="_blank" rel="noopener">תנאי השימוש</a> ואת <a href="/v2-privacy" target="_blank" rel="noopener">מדיניות הפרטיות</a>.</span></label>
+      <div class="row">
+        <button class="primary" type="submit">יצירת חשבון עם מפתח גישה</button>
+        <button class="ghost" type="button" data-login>כבר יש לי חשבון: כניסה</button>
+      </div>
+    </form>
+    <p class="note">המפתח נשמר במכשיר, ואפשר לשמור אותו גם במנהל הסיסמאות של הטלפון. השרת מקבל רק את החלק הציבורי שלו.</p>
+  </section>
+
+  <section data-in hidden>
+    <div class="card">
+      <h2>הפרטים</h2>
+      <dl class="facts">
+        <dt>מסלול</dt><dd data-tier></dd>
+        <dt>מנוי</dt><dd data-sub></dd>
+        <dt>חשבון מאז</dt><dd data-since></dd>
+        <dt>מטרה</dt><dd data-goal></dd>
+      </dl>
+      <div data-reterms hidden>
+        <p>התנאים עודכנו. כדי להמשיך יש לאשר את הגרסה החדשה.</p>
+        <button class="primary" type="button" data-accept>קראתי ואני מאשר/ת את <span>התנאים המעודכנים</span></button>
+      </div>
+      <div class="row">
+        <button class="danger" type="button" data-cancel hidden>ביטול המנוי</button>
+        <button class="ghost" type="button" data-export>ייצוא הנתונים שלי</button>
+        <button class="ghost" type="button" data-logout>יציאה</button>
+        <button class="ghost" type="button" data-logout-all>יציאה מכל המכשירים</button>
+      </div>
+      <div class="row">
+        <button class="danger" type="button" data-delete>מחיקת החשבון והנתונים לצמיתות</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>התחזיות הנעולות שלי</h2>
+      <p class="note" data-picks-note>טוען…</p>
+      <ul class="picks" data-picks></ul>
+      <div class="row"><button class="ghost" type="button" data-picks-file hidden>הורדת הקובץ של היום</button></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>מסלולים</h2>
+    <p class="tag">מחזור גישה ראשון — מוגבל ל־100 חשבונות פעילים</p>
+    <div><div class="period" role="group" aria-label="תקופת חיוב">
+      <button type="button" data-period="m" aria-pressed="true">חודשי</button>
+      <button type="button" data-period="y" aria-pressed="false">שנתי</button>
+    </div></div>
+    <div class="plans">
+      <div class="card plan">
+        <h3>Free</h3>
+        <div class="price">₪0</div>
+        <ul class="gets">
+          <li>התראות נבחרות</li>
+          <li>ספר ההוכחות הפתוח: כל תחזית נעולה ואימות שלה בדפדפן</li>
+        </ul>
+      </div>
+      <div class="card plan" data-plan="pro">
+        <h3>Pro</h3>
+        <div class="price" data-price></div>
+        <div class="per" data-per></div>
+        <ul class="gets">
+          <li>כל מה שב־Free</li>
+          <li>התחזיות הנעולות של היום, לפני שהן נחשפות לציבור ביום הציון שלהן</li>
+        </ul>
+        <div class="row"><button class="primary" type="button" data-buy hidden>תשלום ב־PayPal</button></div>
+      </div>
+      <div class="card plan" data-plan="biz">
+        <h3>Business</h3>
+        <div class="price" data-price></div>
+        <div class="per" data-per></div>
+        <ul class="gets">
+          <li>כל מה שב־Pro</li>
+          <li>כל המתחרים הנעולים של היום, כולל הדירוג הפשוט וההגרלה</li>
+          <li>קובץ יומי להורדה</li>
+        </ul>
+        <div class="row"><button class="primary" type="button" data-buy hidden>תשלום ב־PayPal</button></div>
+      </div>
+    </div>
+    <div class="b2b" data-b2b hidden>
+      <label class="check"><input type="checkbox" data-b2b-ok> <span>הרכישה לצורך עסקי או מסחרי (לא חובה)</span></label>
+      <p class="note" style="margin:8px 0 0">התשלום ל־LikeLink דרך PayPal, בשקלים, כולל הכול. ביטול בקליק אחד באזור החשבון: החיוב הבא נעצר מיד ב־PayPal. <a href="/v2-terms" target="_blank" rel="noopener">תנאי השימוש</a></p>
+    </div>
+    <dl class="facts dealer" data-dealer hidden>
+      <dt>העסק</dt><dd data-dealer-name></dd>
+      <dt>מספר עוסק</dt><dd><bdi dir="ltr" data-dealer-id></bdi></dd>
+      <dt>כתובת למכתבים</dt><dd data-dealer-address></dd>
+      <dt>פנייה</dt><dd data-dealer-contact></dd>
+    </dl>
+    <p class="note" data-billing-note>הרכישה נפתחת בעמוד הזה. המחירים בשקלים, כולל הכול.</p>
+    <p class="note">המסלולים בתשלום פתוחים לעסקים, לחנויות, למשווקים ולאנשים פרטיים. התוכן בתשלום קיים מהיום שבו נחתם גיליון ראשון של רדאר V2.</p>
+    <p class="note">המסלול השנתי הוא תקופה אחת של 12 חודשים, בלי חידוש אוטומטי. ביטול בקליק אחד: החיוב הבא נעצר מיד ב־PayPal. ביטול תוך 14 יום מזכה בהחזר בניכוי 5% או ₪100, הנמוך מביניהם.</p>
+  </section>
+</main>
+<footer>
+  <a href="/v2-terms">תנאי שימוש</a>
+  <a href="/v2-privacy">פרטיות</a>
+  <span>אין באמור ייעוץ השקעות. קישורים לחנויות הם קישורי שותפים.</span>
+  <span>© LikeLink</span>
+</footer>
+<script src="/v2-account.js" type="module"></script>
+</body>
+</html>

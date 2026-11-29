@@ -9,6 +9,15 @@ on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      reset_owner_key:
+        description: "Lost device: remove the command room's passkey so the owner registers a new one (type RESET)"
+        required: false
+        default: ""
+      billing:
+        description: "Paid plans: OPEN (make the PayPal plans once and switch checkout on) or CLOSE"
+        required: false
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -24,6 +33,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The command room's lost-key door: only a person who can run this workflow on main, only with
+      # the word RESET. The key is removed and every session ends; the owner registers her new device
+      # with her own Studio session, as on the first day.
+      - name: Reset the command room's passkey (on request only)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.reset_owner_key == 'RESET'
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: |
+          code=$(curl -s -o /tmp/reset.json -w "%{http_code}" -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H "content-type: application/json" -d '{}' https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/admin/reset)
+          echo "reset: HTTP $code $(cat /tmp/reset.json)"
+          test "$code" = "200"
+      # The paid plans' door (the owner, 29.11: "השאר את הסליקה דלוקה ופעילה כבר עכשיו לכולם"): the same
+      # setup and switch as the command room's buttons, on main only, with the word OPEN or CLOSE.
+      - name: Open or close the paid plans (on request only)
+        if: github.event_name == 'workflow_dispatch' && (github.event.inputs.billing == 'OPEN' || github.event.inputs.billing == 'CLOSE')
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          BILLING: ${{ github.event.inputs.billing }}
+        run: |
+          on=false; if [ "$BILLING" = "OPEN" ]; then on=true; fi
+          code=$(curl -s -o /tmp/billing.json -w "%{http_code}" -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H "content-type: application/json" -d "{\"on\":$on}" https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/admin/billing/open)
+          echo "billing: HTTP $code $(cat /tmp/billing.json)"
+          test "$code" = "200"
       - name: Dependency scan (production dependencies, high and above)
         id: audit
         run: |

@@ -1,16 +1,26 @@
 {
   "function": "radar-v2",
   "project": "vjitiuirqfysexsxdxqx",
-  "version": 3,
+  "version": 7,
   "deployed": "2026-11-29",
   "entrypoint": "edge/index.js",
   "verify_jwt": false,
-  "ezbr_sha256": "ea22d9339d05744b7618c7fc5647eed75dc4f2c425e8a4631d33e0b26a658c76",
+  "ezbr_sha256": "f7ac6551bd3d6235a14b459f1649828a9e1035e23263074338d8e5c19979530a",
+  "build": "cd0e864f24da3018",
   "files": {
-    "edge/index.js": "2fb7d9f8b2038745e55b2a7ac487bff8902774d752372431bfc6f7e5f585332f",
+    "edge/index.js": "3064acf912a06677baf042ca29d475ef2e4031f0d5c2666f346891502c9bed84",
+    "edge/fingerprint.js": "a329c0f63218d787695d66b2a6a636ee738f22851ea1d1adc0ae1767b656c868",
     "edge/core.js": "d734808e6ad3405d0b5a2967c4793d22b3f309e25914ae5db81ce85df4b2431e",
-    "edge/public.js": "dc7df40d8c01a85200f1cab7ab661ada7ba830271f69489be8ae3359e7c060ee",
+    "edge/public.js": "0a9d1766b5e572115d58ce69ca8c87824971c95e774f43d432cbb354c9eabddb",
+    "edge/io.js": "c2810c9793b33b382491ebf43398905269b9f97ed79fbca78a8f06bec652e46e",
+    "edge/webauthn.js": "f599477760890031d968ec1f22fb213ee8cd2a9f01967dbb443b5d5be2e912a9",
+    "edge/session.js": "9fd186c7f3cb4982a5d6bc7d43634eae82c10ac2ff88d3dc75d3ac4412ca8cd4",
+    "edge/webpush.js": "3d02e2857c79312c8ddd289f9d01ef6f966278a686e7064d9d073b407304ff33",
+    "edge/paypal.js": "0f526a194ba96bf005915e8226675f753e5a33f4f948b186b3e26b621d007598",
+    "edge/owner.js": "8743fc184443f9cfc41ea8271c99a1091282f988ab4a9d25370c40f1a481d175",
+    "edge/account.js": "92ea7386bcaca5897d383762c175d4c15fac71c7e517125941c4cadf71c4b89b",
     "lib/ledger.js": "fab8b513f6091e4bee7cbb7ea5d37b986380f76700353a28b91b07dd6a736fc1",
-    "lib/config.js": "328a5c8c1b4f888e8c7d0a6a5a84877b09d06d4c25182c3bb7b09f9da7b851d3"
+    "lib/config.js": "328a5c8c1b4f888e8c7d0a6a5a84877b09d06d4c25182c3bb7b09f9da7b851d3",
+    "edge/feed.js": "23946cccf5e2c59afbac173f33ec456d7dea4465e102483c3def802964ebb363"
   }
 }

@@ -1,0 +1,203 @@
+// 📣 Radar V2's own feed (the owner, 29.11: "an autonomous engine that publishes cold, accurate,
+// verified market updates from the radar's true events, to the live feed on the site and to the
+// webhooks/RSS, running by itself 24/7 through Supabase Cron, on the channels V1 already uses").
+// Every post is built from V2's own records only: a day the ledger sealed (how many claims, its root,
+// its signature and Bitcoin timestamps) and the claims graded on their due day (hits of V2, the simple
+// ranking and chance, misses included). No product is named before its reveal day, no number is
+// invented, no exclamation mark, no hype word (skill-zero-hype-authority). Out: the site's feed
+// (/api/v2/feed, /api/v2/feed.xml), the brand Telegram channel and the brand webhook V1 already uses
+// (BRAND_TELEGRAM_BOT + BRAND_TELEGRAM_CHAT, BRAND_WEBHOOK_URL; a channel without its secrets is
+// skipped and named). Nothing is sent on Saturday or on Friday from 15:00 (Israel time). The wording
+// learns from real clicks on each post's own link: two variants per kind, chosen by Thompson sampling
+// on clicks per post (Gamma-Poisson), never from a view count nobody measured.
+import { SITE, config, cron, db, env, fail, out, post, setConfig, sha256hex } from "./io.js";
+import { rng } from "./core.js";
+import { alert } from "./owner.js";
+
+export const FEED = Object.freeze({ keep: 60, perRun: 2, maxAttempts: 3, gradeDays: 3 });
+const WHO = Object.freeze({ v2: "רדאר V2", rank: "הדירוג הפשוט", random: "הגרלה", twin: "התאום" });
+const WHO_EN = Object.freeze({ v2: "Radar V2", rank: "the simple ranking", random: "chance", twin: "the twin" });
+const ORDER = ["v2", "rank", "random", "twin"];
+
+export const heDate = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+const short = (hex) => `${String(hex).slice(0, 8)}…${String(hex).slice(-8)}`;
+
+/** Israel's quiet hours: Saturday, and Friday from 15:00. */
+export function quietNow(now = Date.now()) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jerusalem", weekday: "short", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date(now));
+  const wd = parts.find((p) => p.type === "weekday")?.value;
+  const h = Number(parts.find((p) => p.type === "hour")?.value);
+  return wd === "Sat" || (wd === "Fri" && h >= 15);
+}
+export const israelDay = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now));
+
+/** The wording, two variants per kind. Each line is a fact from the record or a fixed rule. */
+export const VARIANTS = Object.freeze({
+  proof: Object.freeze([
+    (x) => [`רדאר V2 · ${heDate(x.d)}`, `ננעלו ${x.claims} תחזיות לפני שהשוק זז.`, `שורש היום: ${x.root}`, x.signed ? "חתום בחתימה הדיגיטלית של הרדאר." : null, x.bitcoin ? `נשלח ל־${x.bitcoin} יומני זמן של ביטקוין.` : null, "כל תחזית מקבלת ציון בפומבי ביום שנקבע לה, גם כשהיא מחטיאה.", `אימות: ${x.link}`],
+    (x) => [`${heDate(x.d)} · ${x.claims} תחזיות חדשות נחתמו מראש ברדאר V2.`, "החתימה נבדקת בדפדפן, בלי לסמוך עלינו.", `שורש היום: ${x.root}`, `אימות: ${x.link}`],
+  ]),
+  log: Object.freeze([
+    (x) => [`רדאר V2 · ציון ${x.h} ימים לתחזיות של ${heDate(x.d)}`, ...x.lines, "ההחטאות נשארות בספר.", `אימות: ${x.link}`],
+    (x) => [`נבדקו היום ${x.graded} תחזיות שננעלו ב־${heDate(x.d)}, ${x.h} ימים קדימה.`, ...x.lines, `הספר המלא: ${x.link}`],
+  ]),
+});
+const EN = Object.freeze({
+  proof: (x) => [`Radar V2 · ${x.d}`, `${x.claims} forecasts sealed before the market moved.`, `Root: ${x.root}`, `Verify: ${x.link}`],
+  log: (x) => [`Radar V2 · ${x.h}-day grades for ${x.d}`, ...x.linesEn, "Misses stay in the book.", `Verify: ${x.link}`],
+});
+const join = (lines) => lines.filter(Boolean).join("\n");
+
+/** The post for the newest sealed day, or null. */
+export function sealFacts(row) {
+  if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(String(row.d))) return null;
+  const claims = Object.entries(row.books || {}).filter(([b]) => /^[ga]\d+$/.test(b)).reduce((s, [, x]) => s + (Number(x?.lines) || 0), 0);
+  if (!claims) return null;
+  return { id: `seal-${row.d.replace(/-/g, "")}`, angle: "proof", event_kind: "sealed_day", d: row.d, claims, root: short(row.root), signed: Boolean(row.sig?.b64), bitcoin: Array.isArray(row.ots) ? row.ots.length : 0 };
+}
+
+/** The graded claims per sealed day and horizon: hits and graded per contender (UNREAD left out). */
+export function gradeFacts(rows = []) {
+  const groups = new Map();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const p = r?.v2_predictions;
+    if (!p || !ORDER.includes(p.contender) || r.result === "UNREAD") continue;
+    const key = `${p.d}|${p.h}`;
+    const g = groups.get(key) || { d: p.d, h: p.h, by: {} };
+    const c = g.by[p.contender] || { hits: 0, graded: 0 };
+    c.graded += 1;
+    if (r.result === "HIT") c.hits += 1;
+    g.by[p.contender] = c;
+    groups.set(key, g);
+  }
+  return [...groups.values()].filter((g) => g.by.v2?.graded).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.h - b.h)).map((g) => ({
+    id: `grade-${g.d.replace(/-/g, "")}-h${g.h}`, angle: "log", event_kind: "graded", d: g.d, h: g.h,
+    graded: Object.values(g.by).reduce((s, c) => s + c.graded, 0),
+    lines: ORDER.filter((k) => g.by[k]).map((k) => `${WHO[k]}: ${g.by[k].hits} מתוך ${g.by[k].graded}`),
+    linesEn: ORDER.filter((k) => g.by[k]).map((k) => `${WHO_EN[k]}: ${g.by[k].hits} of ${g.by[k].graded}`),
+  }));
+}
+
+// A Gamma(k, 1) draw for k ≥ 1 (Marsaglia–Tsang), enough for clicks + 1.
+function gammaDraw(k, r) {
+  const d = k - 1 / 3; const c = 1 / Math.sqrt(9 * d);
+  for (;;) {
+    let x; let v;
+    do { x = Math.sqrt(-2 * Math.log(r() || 1e-12)) * Math.cos(2 * Math.PI * r()); v = 1 + c * x; } while (v <= 0);
+    v = v * v * v;
+    const u = r();
+    if (u < 1 - 0.0331 * x ** 4 || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
+  }
+}
+/** The variant to use: clicks per post, Gamma(1 + clicks, 1 + posts) per variant; untried ones first. */
+export function chooseVariant(stats = [], n = 2, r = Math.random) {
+  const by = Array.from({ length: n }, (_, i) => ({ posts: 0, clicks: 0, i }));
+  for (const s of stats) if (Number.isInteger(s?.variant) && by[s.variant]) { by[s.variant].posts += 1; by[s.variant].clicks += Math.max(0, Number(s.clicks) || 0); }
+  const untried = by.filter((v) => v.posts === 0);
+  if (untried.length) return untried[0].i;
+  let best = 0; let top = -1;
+  for (const v of by) { const draw = gammaDraw(1 + v.clicks, r) / (1 + v.posts); if (draw > top) { top = draw; best = v.i; } }
+  return best;
+}
+
+/** The text of a post (Hebrew and English) with its own tracked link. */
+export function render(facts, variant) {
+  const link = `${SITE}/api/v2/f/${facts.id}`;
+  const x = { ...facts, link };
+  const v = VARIANTS[facts.angle][variant] || VARIANTS[facts.angle][0];
+  return { text_he: join(v(x)).slice(0, 3500), text_en: join(EN[facts.angle](x)).slice(0, 3500), link };
+}
+
+const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** The public Atom feed of the published posts. */
+export function atom(posts = []) {
+  const updated = posts[0]?.created_at || new Date(0).toISOString();
+  const entries = posts.map((p) => `<entry><id>urn:likelink:radar-v2:${esc(p.id)}</id><title>${esc(String(p.text_he).split("\n")[0])}</title><updated>${esc(p.created_at)}</updated><link href="${esc(p.link || `${SITE}/v2`)}"/><content type="text">${esc(p.text_he)}</content></entry>`).join("");
+  return `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xml:lang="he"><id>${SITE}/v2</id><title>LikeLink · רדאר V2</title><subtitle>כל תחזית ננעלת מראש ומקבלת ציון בפומבי.</subtitle><link rel="self" href="${SITE}/api/v2/feed.xml"/><link href="${SITE}/v2"/><updated>${esc(updated)}</updated>${entries}</feed>`;
+}
+
+// The schedule's own key: a random token made inside the database (Supabase Vault), sent by pg_cron;
+// only its SHA-256 is kept in v2_config. The machine secret works too (the workflows).
+async function feedCron(req) {
+  if (cron(req)) return true;
+  const t = req.headers.get("x-v2-cron") || "";
+  if (!/^[0-9a-f]{64}$/.test(t)) return false;
+  const c = await config("feed_cron");
+  return Boolean(c?.sha) && (await sha256hex(t)) === c.sha;
+}
+
+async function sendTelegram(text) {
+  const bot = env("BRAND_TELEGRAM_BOT"); const chat = env("BRAND_TELEGRAM_CHAT");
+  if (!bot || !chat) return { skip: "telegram_not_connected" };
+  const r = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }) });
+  const j = await r.json().catch(() => null);
+  return j?.ok && Number.isInteger(j.result?.message_id) ? { id: j.result.message_id } : { error: `telegram_${r.status}` };
+}
+async function sendWebhook(p) {
+  const url = env("BRAND_WEBHOOK_URL");
+  if (!/^https:\/\//.test(url)) return { skip: "webhook_not_connected" };
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ source: "likelink-radar-v2", id: p.id, kind: p.event_kind, text: p.text_he, text_en: p.text_en, link: p.link, at: p.created_at }) });
+  return r.ok ? { status: r.status } : { error: `webhook_${r.status}` };
+}
+
+/** One beat of the schedule: new posts from the record, sends still owed, the daily report's alert. */
+export async function runFeed(now = Date.now()) {
+  const today = israelDay(now);
+  const res = { quiet: quietNow(now), created: [], sent: [], skipped: [] };
+  if (res.quiet) return res;
+  const made = (await db("v2_growth_posts?select=id,angle,variant,clicks,published&order=created_at.desc&limit=200")) || [];
+  const have = new Set(made.map((p) => p.id));
+  const facts = [];
+  const [last] = (await db("v2_ledger?select=d,root,books,ots,sig&order=d.desc&limit=1")) || [];
+  const seal = sealFacts(last);
+  // Only the newest sealed day, and only while it is fresh: a catch-up never posts a run of old days.
+  if (seal && !have.has(seal.id) && seal.d >= israelDay(now - 2 * 86_400_000)) facts.push(seal);
+  const since = israelDay(now - FEED.gradeDays * 86_400_000);
+  const graded = (await db(`v2_outcomes?graded_on=gte.${since}&select=result,graded_on,v2_predictions(d,h,contender)&limit=5000`)) || [];
+  for (const g of gradeFacts(graded)) if (!have.has(g.id)) facts.push(g);
+  for (const f of facts.slice(0, FEED.perRun)) {
+    const variant = chooseVariant(made.filter((p) => p.angle === f.angle), VARIANTS[f.angle].length, rng(now ^ f.id.length));
+    const text = render(f, variant);
+    const row = { id: f.id, event_kind: f.event_kind, angle: f.angle, variant, ...text, published: true };
+    try { await db("v2_growth_posts?on_conflict=id", { method: "POST", body: JSON.stringify(row), headers: { prefer: "resolution=ignore-duplicates,return=minimal" } }); res.created.push(f.id); } catch { res.skipped.push(`${f.id}:db`); }
+  }
+  // Sends still owed (a channel that failed is tried again on the next beats, at most 3 times).
+  const owed = (await db(`v2_growth_posts?published=is.true&attempts=lt.${FEED.maxAttempts}&created_at=gt.${encodeURIComponent(new Date(now - 2 * 86_400_000).toISOString())}&select=id,event_kind,text_he,text_en,link,sent,attempts,created_at&order=created_at.asc&limit=${FEED.perRun}`)) || [];
+  for (const p of owed) {
+    const sent = { ...(p.sent || {}) };
+    if (sent.telegram == null) { const t = await sendTelegram(p.text_he).catch(() => ({ error: "telegram_unreachable" })); if (t.id) sent.telegram = t.id; else if (t.skip) sent.telegram_state = t.skip; else sent.telegram_error = t.error; }
+    if (sent.webhook == null) { const w = await sendWebhook(p).catch(() => ({ error: "webhook_unreachable" })); if (w.status) sent.webhook = w.status; else if (w.skip) sent.webhook_state = w.skip; else sent.webhook_error = w.error; }
+    const done = (sent.telegram != null || sent.telegram_state) && (sent.webhook != null || sent.webhook_state);
+    await db(`v2_growth_posts?id=eq.${encodeURIComponent(p.id)}`, { method: "PATCH", body: JSON.stringify({ sent, attempts: done ? FEED.maxAttempts : (Number(p.attempts) || 0) + 1 }), headers: { prefer: "return=minimal" } });
+    res.sent.push({ id: p.id, telegram: sent.telegram != null ? "PUBLISHED" : sent.telegram_state || sent.telegram_error || "pending", webhook: sent.webhook != null ? "DELIVERED" : sent.webhook_state || sent.webhook_error || "pending" });
+  }
+  // The daily report is in the command room: her device is told once a day when it is there.
+  const st = (await config("feed")) || {};
+  if (st.digestAlerted !== today) {
+    const [dg] = (await db(`v2_daily_digests?d=gte.${israelDay(now - 86_400_000)}&select=d&limit=1`)) || [];
+    if (dg) { await alert("digest"); await setConfig("feed", { ...st, digestAlerted: today }); res.digest = true; }
+  }
+  return res;
+}
+
+export async function feedRoute(req, path, ctx) {
+  if (!/^\/api\/v2\/(feed(\.xml|\/run)?|f\/[a-z0-9-]{6,64})$/.test(path)) return null;
+  const route = "feed";
+  if (path === "/api/v2/feed/run") {
+    if (req.method !== "POST" || !(await feedCron(req))) return fail(route, "not_found", 404);
+    return out({ ok: true, ...(await runFeed()) });
+  }
+  if (!(await ctx.enabled("feed"))) return fail(route, "paused", 503);
+  const click = /^\/api\/v2\/f\/([a-z0-9-]{6,64})$/.exec(path);
+  if (click) {
+    const [p] = (await db(`v2_growth_posts?id=eq.${click[1]}&published=is.true&select=id,event_kind`)) || [];
+    if (!p) return fail(route, "unknown_link", 404);
+    if (!/bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram/i.test(req.headers.get("user-agent") || "")) {
+      try { await db("rpc/v2_feed_click", { method: "POST", body: JSON.stringify({ p_id: p.id }) }); } catch { /* the redirect never waits on the count */ }
+    }
+    return new Response(null, { status: 302, headers: { location: `${SITE}/v2?utm_source=radar_v2_feed&utm_medium=${p.event_kind === "graded" ? "grade" : "seal"}`, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+  }
+  const posts = (await db(`v2_growth_posts?published=is.true&select=id,event_kind,angle,text_he,text_en,link,created_at&order=created_at.desc&limit=${FEED.keep}`)) || [];
+  if (path === "/api/v2/feed.xml") return new Response(atom(posts), { status: 200, headers: { "content-type": "application/atom+xml; charset=utf-8", "cache-control": "public, max-age=600", "x-content-type-options": "nosniff", "access-control-allow-origin": "*" } });
+  return out({ posts: posts.map((p) => ({ id: p.id, kind: p.event_kind, text: p.text_he, text_en: p.text_en, link: p.link, at: p.created_at })) }, 200, { "cache-control": "public, max-age=300" });
+}

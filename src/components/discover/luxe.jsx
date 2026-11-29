@@ -10,7 +10,7 @@
 // screens are LikeLink2's own pages drawn with the same real records. No
 // counters. Everything comes from the public graph (src/lib/publicDiscovery.js).
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Compass, Heart, Home, Play, Ruler, Search, Send, ShoppingBag, Sparkles } from "lucide-react";
+import { BookOpen, Compass, Heart, Home, Lock, Play, Ruler, Search, Send, ShoppingBag, Sparkles } from "lucide-react";
 import { REEL_STYLE_LABELS } from "../../lib/publicDiscovery.js";
 import { creatorPath, productPath } from "../../lib/acquisition.js";
 import { curatedProducts, footageByProduct, shopCircles, spotlight } from "../../lib/homeShowcase.js";
@@ -494,6 +494,37 @@ function TelegramStrip() {
   );
 }
 
+/** Radar V2 on the home page (the owner, 29.11): the locked forecasts and the account, no counters. The
+ *  badge shows only after the live chain recomputed on the server (`chainOk`); before the first sealed
+ *  day it says when the book opens. The numbers themselves live on /v2. */
+function LockedForecastsStrip() {
+  const { L, Forward } = useL();
+  // "verified" only from the server's own recomputation; "before" before the first sealed day; else nothing.
+  const [state, setState] = useState("none");
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/v2/pulse", { headers: { accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => { if (alive && p) setState(p.sealedDays > 0 ? (p.chainOk === true ? "verified" : "none") : "before"); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  return (
+    <div className="lx-wrap" style={{ paddingTop: 8 }}>
+      <a href="/v2" className="lx-btn lx-btn-ghost" style={{ display: "flex", width: "100%", justifyContent: "center", flexWrap: "wrap", gap: 8, minHeight: 44 }}>
+        <Lock size={16} aria-hidden="true" />
+        <span>{L("תחזיות שננעלות לפני שהשוק זז", "Forecasts locked before the market moves")}</span>
+        {state !== "none" ? (
+          <span className="opacity-80" style={{ fontWeight: 600 }}>
+            {state === "verified" ? L("· מאומת קריפטוגרפית מראש ✓", "· cryptographically verified in advance ✓") : L("· ספר החתימות נפתח ב־30.11", "· the sealed book opens on 30.11")}
+          </span>
+        ) : null}
+        <Forward size={15} aria-hidden="true" />
+      </a>
+    </div>
+  );
+}
+
 /** The home page. `extra` sits after the videos (e.g. the engine's own picks). */
 export function LuxeHome({ graph, extra = null }) {
   const footage = useMemo(() => footageByProduct(graph.reels), [graph.reels]);
@@ -506,6 +537,7 @@ export function LuxeHome({ graph, extra = null }) {
       <Hero items={items} featured={featured} reel={featuredReel} />
       <MagicStrip />
       <TelegramStrip />
+      <LockedForecastsStrip />
       <HowItWorks graph={graph} items={items} footage={footage} featured={featured} />
       <Circles products={graph.products} />
       <Collection items={items} footage={footage} />

@@ -7,45 +7,31 @@
 // fixed code, never a message, a stack, a table, a source or a number of the engine; the log line is
 // the route and the code only.
 import { GO, chooseArm, isHoneypot, limiter, pickDestination, rng, tokenOk, verifyView, withTracking } from "./core.js";
-import { publicError, pulseView } from "./public.js";
+import { pulseView } from "./public.js";
+import { SITE, cron, db, fail as failWith, hmac, out as outWith, sha256hex, visitorHash } from "./io.js";
+import { alert, ownerRoute } from "./owner.js";
+import { accountRoute } from "./account.js";
+import { feedRoute } from "./feed.js";
+import { codeFingerprint } from "./fingerprint.js";
 
-const enc = new TextEncoder();
 const lim = limiter({ rate: 60, burst: 20 });
-const env = (k) => (typeof Deno !== "undefined" ? Deno.env.get(k) : globalThis.process?.env?.[k]) || "";
-const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const authLim = limiter({ rate: 12, burst: 8, blockMs: 15 * 60_000 }); // sign-in, sign-up, billing: tighter
+// CORS: the site's own pages only (the owner, 29.11). Anyone can still read the proof from a terminal
+// or a script; only another website's page cannot read it in a visitor's browser.
+const cors = (req) => (req.headers.get("origin") === SITE ? { "access-control-allow-origin": SITE, vary: "Origin" } : { vary: "Origin" });
+const out = (body, status = 200, extra = {}) => outWith(body, status, extra);
+const fail = (route, code, status) => failWith(route, code, status);
 
-async function hkdfKey(info) {
-  const base = await crypto.subtle.importKey("raw", enc.encode(env("AUTOPILOT_SECRET")), "HKDF", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: enc.encode("likelink-radar-v2|edge|2026-11-29"), info: enc.encode(info) }, base, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
-}
-let tokenKey = null;
-const hmac = async (t) => { tokenKey ||= await hkdfKey("token"); return new Uint8Array(await crypto.subtle.sign("HMAC", tokenKey, enc.encode(t))); };
-// The visitor's daily-salted hash: today's date and a key only the server has; never the IP itself.
-async function visitorHash(req) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
-  const ua = req.headers.get("user-agent") || "";
-  return hex(await hmac(`visit|${new Date().toISOString().slice(0, 10)}|${ip}|${ua}`)).slice(0, 32);
-}
-const sha256hex = async (t) => hex(await crypto.subtle.digest("SHA-256", enc.encode(t)));
-
-async function db(path, init = {}) {
-  const res = await fetch(`${env("SUPABASE_URL")}/rest/v1/${path}`, { ...init, headers: { apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`, "content-type": "application/json", ...(init.headers || {}) } });
-  if (!res.ok) throw new Error("db");
-  const t = await res.text();
-  return t ? JSON.parse(t) : null;
-}
-const out = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", "x-content-type-options": "nosniff", ...extra } });
-const fail = (route, code, status) => { console.log(JSON.stringify({ route, code })); return out(publicError(code), status); };
-
-// The sentinel's switches (v2_flags), read at most once a minute.
+// The switches (v2_flags), read at most once a minute: the sentinel's isolations and the owner's own
+// (the lockdown switch `public` pauses every public route at once; the command room stays open to her).
 let flags = { at: 0, v: {} };
 async function enabled(name) {
   if (Date.now() - flags.at > 60_000) {
     try { flags = { at: Date.now(), v: Object.fromEntries((await db("v2_flags?select=name,enabled") || []).map((f) => [f.name, f.enabled])) }; } catch { flags = { at: Date.now(), v: flags.v }; }
   }
-  return flags.v[name] !== false;
+  return flags.v[name] !== false && (name === "ingest" || flags.v.public !== false);
 }
-const cron = (req) => env("AUTOPILOT_SECRET").length >= 8 && req.headers.get("authorization") === `Bearer ${env("AUTOPILOT_SECRET")}`;
+const resetFlags = () => { flags = { at: 0, v: flags.v }; };
 
 export async function handle(req) {
   const url = new URL(req.url);
@@ -61,6 +47,16 @@ export async function handle(req) {
     }
     const gate = lim.take(who);
     if (!gate.ok) return fail("limit", gate.why === "blocked" ? "blocked" : "slow_down", 429);
+    const ctx = { who, lim, authLim, enabled, resetFlags };
+
+    // The command room (owner only; 404 to everyone else) and the accounts, sign-in and billing.
+    const own = await ownerRoute(req, path, ctx);
+    if (own) return own;
+    const acc = await accountRoute(req, path, ctx);
+    if (acc) return acc;
+    // The feed: the site's live list, the Atom file, each post's counted link and the schedule's beat.
+    const fd = await feedRoute(req, path, ctx);
+    if (fd) return fd;
 
     // The smart link.
     const go = /^\/go\/([a-z2-9]{12})$/.exec(path);
@@ -93,7 +89,7 @@ export async function handle(req) {
       e.revealed = Object.fromEntries(rev.map((r) => [r.book, r.text]));
       const book = url.searchParams.get("book");
       const line = url.searchParams.get("line");
-      return out(verifyView(e, { book: /^[gawvk]\d{0,2}$/.test(book || "") ? book : null, line: line ? line.slice(0, 400) : null }), 200, { "access-control-allow-origin": "*" });
+      return out(verifyView(e, { book: /^[gawvk]\d{0,2}$/.test(book || "") ? book : null, line: line ? line.slice(0, 400) : null }), 200, cors(req));
     }
 
     // The public pulse: how many days are sealed, the newest, and whether the whole chain recomputes.
@@ -101,7 +97,7 @@ export async function handle(req) {
       route = "pulse";
       if (!(await enabled("pulse"))) return fail(route, "paused", 503);
       const days = (await db("v2_ledger?select=d,root,prev,chain,books,ots,sig&order=d.asc")) || [];
-      return out(await pulseView(days, sha256hex), 200, { "access-control-allow-origin": "*", "cache-control": "public, max-age=300" });
+      return out({ ...(await pulseView(days, sha256hex)), build: await codeFingerprint(sha256hex) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
     }
 
     // The machine's own writes: the daily run sends what it sealed (cron auth only).
@@ -142,12 +138,12 @@ export async function handle(req) {
         const detail = { probes: Math.max(0, Math.min(200, Number(rep.probes) || 0)), failed: codes(rep.failed), npm_audit_ok: bool(rep.npm_audit_ok), v1_freeze_ok: bool(rep.v1_freeze_ok) };
         await audit({ check_name: "sentinel_outside", ok: detail.failed.length === 0 && detail.npm_audit_ok !== false && detail.v1_freeze_ok !== false, detail });
       }
-      const isolate = [...new Set((Array.isArray(body?.isolate) ? body.isolate : []).filter((r) => ["go", "verify", "pulse", "ingest"].includes(r)))];
+      const isolate = [...new Set((Array.isArray(body?.isolate) ? body.isolate : []).filter((r) => ["go", "verify", "pulse", "ingest", "accounts", "billing"].includes(r)))];
       for (const r of isolate) {
         await db(`v2_flags?name=eq.${r}`, { method: "PATCH", body: JSON.stringify({ enabled: false, reason: "sentinel_isolated", updated_at: new Date().toISOString() }), headers: { prefer: "return=minimal" } });
         await audit({ check_name: "isolate", ok: false, detail: { route: r }, action: `isolate:${r}` });
       }
-      if (isolate.length) flags = { at: 0, v: flags.v };
+      if (isolate.length) { resetFlags(); for (const r of isolate) await alert("isolated", r); }
       return out({ ok, tables: chk?.tables ?? null, rls_forced: chk?.rls_forced ?? null, append_only: chk?.append_only_triggers ?? null, isolated: isolate });
     }
     return fail(route, "not_found", 404);

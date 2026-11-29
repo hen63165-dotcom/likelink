@@ -67,6 +67,11 @@ jobs:
           set -o pipefail
           timeout 1500 node scripts/radar-v2/run.mjs v1-state v2-state | tee /tmp/v2.txt
           { echo "### Radar V2 (shadow)"; echo '```'; cat /tmp/v2.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: The world's context (weather and holidays, background only)
+        # MET Norway (CC BY 4.0), Nager.Date and Hebcal, robots.txt first; kept in V2's encrypted state.
+        # No pick uses it until a candidate that does passes the proof gate; a failure here changes nothing.
+        continue-on-error: true
+        run: timeout 300 node scripts/radar-v2/context.mjs v2-state | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Keep V2's state (encrypted) and its public ledger
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}

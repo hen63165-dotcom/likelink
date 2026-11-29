@@ -51,6 +51,13 @@ export function probesFor(base, { honeypot = false, via = "fn" } = {}) {
     p("ingest_noauth", "/api/v2/ingest", { status: 401, auth: true }, { method: "POST", body: JSON.stringify({ ledger: [{ d: "2000-01-01" }] }), headers: { "content-type": "application/json" } }),
     p("ingest_badauth", "/api/v2/ingest", { status: 401, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json", authorization: "Bearer not-the-secret" } }),
     p("selfcheck_noauth", "/api/v2/selfcheck", { status: 401, auth: true }, { method: "POST", body: JSON.stringify({ isolate: ["go"] }), headers: { "content-type": "application/json" } }),
+    // The command room is a 404 to everyone without her session; an account needs its own session;
+    // a payment event PayPal did not sign is refused.
+    p("admin_hello", "/api/v2/admin/hello", { status: 404, auth: true }),
+    p("admin_overview", "/api/v2/admin/overview", { status: 404, auth: true }),
+    p("admin_register", "/api/v2/admin/register/options", { status: 404, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json", origin: "https://likelink2.vercel.app", authorization: "Bearer not.a.real.session-token" } }),
+    p("me_noauth", "/api/v2/me", { status: 401, auth: true }),
+    p("webhook_forged", "/api/v2/paypal/webhook", { status: 401, auth: true }, { method: "POST", body: JSON.stringify({ id: "WH-SENTINEL-0001", event_type: "BILLING.SUBSCRIPTION.ACTIVATED", resource: { id: "I-SENTINEL" } }), headers: { "content-type": "application/json" } }),
   ];
   if (honeypot) {
     list.push(p("honeypot_trap", "/api/v2/internal/dump", { status: 404 }));
@@ -64,10 +71,19 @@ export function probesFor(base, { honeypot = false, via = "fn" } = {}) {
 export function isolateFor(fails = []) {
   const out = new Set();
   for (const f of fails) {
-    const m = /^(?:fn|site)_(pulse|verify|go|ingest)(?:_[a-z]+)*?_(leak|open|redirect)$/.exec(f);
-    if (m && (m[2] !== "redirect" || m[1] === "go")) out.add(m[1]);
+    const m = /^(?:fn|site)_(pulse|verify|go|ingest|me)(?:_[a-z]+)*?_(leak|open|redirect)$/.exec(f);
+    if (m && (m[2] !== "redirect" || m[1] === "go")) out.add(m[1] === "me" ? "accounts" : m[1]);
   }
   return [...out];
+}
+
+let built = null;
+async function repoBuild() {
+  if (built) return built;
+  const { codeFingerprint } = await import("../../radar-v2/edge/fingerprint.js");
+  const { createHash } = await import("node:crypto");
+  built = await codeFingerprint(async (t) => createHash("sha256").update(t).digest("hex"));
+  return built;
 }
 
 async function ask(probe, fetchImpl) {
@@ -86,6 +102,12 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
     for (const probe of probesFor(base, { via, honeypot: daily && via === "fn" })) {
       const res = await ask(probe, fetchImpl);
       const fails = res.status === 0 ? [`${probe.name}_unreachable`] : judge(probe.name, res, probe.expect);
+      // The running code is the repository's: the pulse carries the function's own fingerprint.
+      if (probe.name === "fn_pulse" && res.status === 200) {
+        let build = null;
+        try { build = JSON.parse(res.body).build || null; } catch { build = null; }
+        if (build !== (await repoBuild())) fails.push("fn_pulse_build_drift");
+      }
       results.push({ name: probe.name, status: res.status, fails });
     }
   }

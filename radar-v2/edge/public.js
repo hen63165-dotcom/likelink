@@ -13,6 +13,18 @@ const ERRORS = Object.freeze({
   slow_down: "Too many requests. Please wait a minute.",
   blocked: "Access is blocked.",
   unavailable: "Something went wrong on our side. Please try again later.",
+  bad_request: "The request is not valid.",
+  challenge_expired: "This step expired. Please start again.",
+  passkey_refused: "The passkey was not accepted. Please try again.",
+  already_registered: "A key is already registered.",
+  sign_in_required: "Please sign in first.",
+  terms_required: "Please accept the current terms first.",
+  billing_off: "Paid plans are not open yet.",
+  billing_not_ready: "The paid plans are not set up yet.",
+  already_subscribed: "This account already has an active plan.",
+  first_cycle_full: "The first access cycle is full.",
+  paypal_not_connected: "PayPal is not connected.",
+  paypal_unavailable: "PayPal did not confirm. Nothing was changed. Please try again later.",
 });
 
 export function publicError(code) {
