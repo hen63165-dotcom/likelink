@@ -55,8 +55,8 @@ function authenticator() {
 }
 
 // ── the stand-in backend ───────────────────────────────────────────────────────────────────────
-const T = { v2_flags: ["public", "go", "verify", "pulse", "ingest", "accounts", "billing"].map((name) => ({ name, enabled: true })), v2_config: [], v2_challenges: [], v2_passkeys: [], v2_accounts: [], v2_subscriptions: [], v2_payment_events: [], v2_refund_requests: [], v2_security_audits: [], v2_daily_digests: [{ d: "2026-11-30", body: { money: { payments: 0 } }, read_at: null }], v2_push_subscriptions: [], v2_ledger: [], v2_predictions: [] };
-const KEY = { v2_flags: ["name"], v2_config: ["name"], v2_challenges: ["id"], v2_passkeys: ["credential_id"], v2_accounts: ["id"], v2_subscriptions: ["provider", "provider_ref"], v2_payment_events: ["event_id"], v2_refund_requests: ["id"], v2_daily_digests: ["d"], v2_push_subscriptions: ["endpoint"] };
+const T = { v2_flags: ["public", "go", "verify", "pulse", "ingest", "accounts", "billing"].map((name) => ({ name, enabled: true })), v2_config: [], v2_challenges: [], v2_passkeys: [], v2_accounts: [], v2_subscriptions: [], v2_payment_events: [], v2_refund_requests: [], v2_security_audits: [], v2_daily_digests: [{ d: "2026-11-30", body: { money: { payments: 0 } }, read_at: null }], v2_push_subscriptions: [], v2_ledger: [], v2_predictions: [], v2_deleted_accounts: [] };
+const KEY = { v2_flags: ["name"], v2_config: ["name"], v2_challenges: ["id"], v2_passkeys: ["credential_id"], v2_accounts: ["id"], v2_subscriptions: ["provider", "provider_ref"], v2_payment_events: ["event_id"], v2_refund_requests: ["id"], v2_daily_digests: ["d"], v2_push_subscriptions: ["endpoint"], v2_deleted_accounts: ["account_hash"] };
 let seq = 0;
 const cmp = (a, b) => { const x = Date.parse(a); const y = Date.parse(b); return Number.isFinite(x) && Number.isFinite(y) ? x - y : String(a).localeCompare(String(b)); };
 function cond(row, col, expr) {
@@ -414,6 +414,7 @@ test("accounts and billing: terms first, a passkey, PayPal's own word, one-click
   const del = await call("/api/v2/me/delete", { method: "POST", cookie: user, body: { confirm: "delete" } });
   assert.equal(del.status, 200);
   assert.equal(T.v2_accounts.length, 0);
+  assert.deepEqual(T.v2_deleted_accounts.map((r) => r.account_hash), [createHash("sha256").update(acc.id).digest("hex")], "only the id's SHA-256 stays, so a restore never brings the account back");
   assert.equal(T.v2_passkeys.filter((k) => !k.owner).length, 0);
   assert.equal(T.v2_payment_events.length, 4);
   assert.equal((await call("/api/v2/me", { cookie: user })).status, 401);

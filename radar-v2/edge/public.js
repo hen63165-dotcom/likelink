@@ -25,6 +25,11 @@ const ERRORS = Object.freeze({
   first_cycle_full: "The first access cycle is full.",
   paypal_not_connected: "PayPal is not connected.",
   paypal_unavailable: "PayPal did not confirm. Nothing was changed. Please try again later.",
+  backup_missing: "This backup is not on the backup release.",
+  backup_unreadable: "This backup file cannot be read.",
+  backup_damaged: "This backup file does not match its record.",
+  backup_signature: "This backup's signature does not match.",
+  backup_other_key: "This backup was made under another key.",
 });
 
 export function publicError(code) {

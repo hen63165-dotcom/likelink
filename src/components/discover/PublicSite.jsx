@@ -20,6 +20,7 @@ import {
   SizePage,
   DiscoverPage,
   HomePage,
+  ShopHomePage,
   NotFound,
   ProductPage,
   ProductsPage,
@@ -47,6 +48,7 @@ export const PUBLIC_ROUTE_TYPES = Object.freeze([
   "trends",
   "collections",
   "deals",
+  "shop",
   "search",
   "saved",
 ]);
@@ -99,6 +101,8 @@ function pageSEO(route, graph, lang) {
     }
     case "deals":
       return section("deals");
+    case "shop":
+      return section("shop");
     case "guide": {
       // An answer page (/guide/<id>): the same head the build writes into guide/<id>.html.
       const g = route.check ? guideCheckSeo(route.check, { lang: he ? "he" : "en" }) : null;
@@ -186,6 +190,9 @@ export default function PublicSite({ route, navigate }) {
       break;
     case "deals":
       page = <DealsPage graph={graph} />;
+      break;
+    case "shop":
+      page = <ShopHomePage graph={graph} />;
       break;
     case "guide":
       page = route.check ? <GuideCheckPage key={route.check} graph={graph} id={route.check} /> : <GuidePage graph={graph} />;

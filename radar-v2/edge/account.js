@@ -6,7 +6,7 @@
 import { loginOptions, registrationOptions, verifyAssertion, verifyRegistration } from "./webauthn.js";
 import { cookieOf, makeSession, readSession, setCookie } from "./session.js";
 import { CURRENCY, FIRST_CYCLE_CAP, V2_PLANS, cancelTerms, client as paypal, eventEffect, paypalEnv, readSubscription, tierOf } from "./paypal.js";
-import { SITE, bodyJson, bodyText, config, db, env, fail, openText, out, patch, post, sameSite, sessionMac } from "./io.js";
+import { SITE, bodyJson, bodyText, config, db, env, fail, openText, out, patch, post, sameSite, sessionMac, sha256hex } from "./io.js";
 import { alert, newChallenge, takeChallenge } from "./owner.js";
 
 export const V2_TERMS_VERSION = "v2-2026-11-29c";
@@ -115,6 +115,12 @@ export async function accountRoute(req, path, ctx) {
     let d = {};
     try { d = JSON.parse(await openText(b.sealed)); } catch { return out({ set: false }); }
     return out({ set: true, name: d.name || null, dealerId: d.dealerId || null, address: d.address || null, contact: d.contact || null });
+  }
+
+  // The plans in shekels and whether checkout is open, for the home page (the seats left stay on /api/v2/me).
+  if (path === "/api/v2/plans" && req.method === "GET") {
+    const billing = await billingNow();
+    return out({ on: Boolean(billing.on), currency: CURRENCY, plans: Object.fromEntries(Object.entries(V2_PLANS).map(([k, p]) => [k, { tier: p.tier, months: p.months, price: p.price }])), firstCycleCap: FIRST_CYCLE_CAP });
   }
 
   if (!/^\/api\/v2\/(auth|me|billing)(\/|$)/.test(path)) return null;
@@ -239,6 +245,8 @@ export async function accountRoute(req, path, ctx) {
     const b = await bodyJson(req, 512);
     if (b?.confirm !== "delete") return fail(route, "bad_request", 400);
     try { await cancelActive("delete"); } catch { return fail(route, "paypal_unavailable", 502); }
+    // A restore of an hourly snapshot never brings the account back: only the SHA-256 of its random id stays.
+    await db("v2_deleted_accounts?on_conflict=account_hash", { method: "POST", body: JSON.stringify({ account_hash: await sha256hex(a.id) }), headers: { prefer: "resolution=ignore-duplicates,return=minimal" } });
     await db(`v2_accounts?id=eq.${a.id}`, { method: "DELETE" });
     return out({ ok: true, deleted: true }, 200, { "set-cookie": setCookie("user", "", { clear: true }) });
   }

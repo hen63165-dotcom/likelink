@@ -172,6 +172,10 @@
       "destination": "/"
     },
     {
+      "source": "/shop",
+      "destination": "/"
+    },
+    {
       "source": "/guide",
       "destination": "/"
     },

@@ -12,6 +12,7 @@ import { SITE, cron, db, fail as failWith, hmac, out as outWith, sha256hex, visi
 import { alert, ownerRoute } from "./owner.js";
 import { accountRoute } from "./account.js";
 import { feedRoute } from "./feed.js";
+import { backupRoute } from "./backup.js";
 import { codeFingerprint } from "./fingerprint.js";
 
 const lim = limiter({ rate: 60, burst: 20 });
@@ -57,6 +58,9 @@ export async function handle(req) {
     // The feed: the site's live list, the Atom file, each post's counted link and the schedule's beat.
     const fd = await feedRoute(req, path, ctx);
     if (fd) return fd;
+    // The hourly snapshot's machine doors (the sentinel only; a 404 to everyone else).
+    const bk = await backupRoute(req, path);
+    if (bk) return bk;
 
     // The smart link.
     const go = /^\/go\/([a-z2-9]{12})$/.exec(path);
