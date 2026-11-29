@@ -16,7 +16,12 @@
     ".v2h a.v2h-btn:not(.is-quiet)",
     ".v2h button.v2h-btn:not(.is-quiet)",
     ".v2h-seal-link",
-    ".v2h-badge"
+    ".v2h-badge",
+    ".v2h-genesis",
+    ".v2h-live",
+    ".v2h-count",
+    ".v2h-watch .v2h-btn",
+    ".v2h a.v2h-btn.is-quiet"
    ],
    "click": ".v2h-seal-link",
    "clickSettle": 8000
@@ -36,7 +41,12 @@
     ".v2h a.v2h-btn:not(.is-quiet)",
     ".v2h button.v2h-btn:not(.is-quiet)",
     ".v2h-seal-link",
-    ".v2h-badge"
+    ".v2h-badge",
+    ".v2h-genesis",
+    ".v2h-live",
+    ".v2h-count",
+    ".v2h-watch .v2h-btn",
+    ".v2h a.v2h-btn.is-quiet"
    ],
    "click": ".v2h-seal-link",
    "clickSettle": 8000
@@ -56,7 +66,12 @@
     ".v2h a.v2h-btn:not(.is-quiet)",
     ".v2h button.v2h-btn:not(.is-quiet)",
     ".v2h-seal-link",
-    ".v2h-badge"
+    ".v2h-badge",
+    ".v2h-genesis",
+    ".v2h-live",
+    ".v2h-count",
+    ".v2h-watch .v2h-btn",
+    ".v2h a.v2h-btn.is-quiet"
    ],
    "click": ".v2h-seal-link",
    "clickSettle": 8000
@@ -76,7 +91,12 @@
     ".v2h a.v2h-btn:not(.is-quiet)",
     ".v2h button.v2h-btn:not(.is-quiet)",
     ".v2h-seal-link",
-    ".v2h-badge"
+    ".v2h-badge",
+    ".v2h-genesis",
+    ".v2h-live",
+    ".v2h-count",
+    ".v2h-watch .v2h-btn",
+    ".v2h a.v2h-btn.is-quiet"
    ],
    "click": ".v2h-seal-link",
    "clickSettle": 8000
