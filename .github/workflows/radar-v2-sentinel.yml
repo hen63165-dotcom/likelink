@@ -1,0 +1,47 @@
+# 🛡️ Radar V2's hourly sentinel (the owner, 29.11: "Hourly Security Sentinel"). From outside, every hour:
+# the production dependencies' scan (high and above), Radar V1's engine still exactly as pinned for its
+# blind test, and scripts/radar-v2/sentinel.mjs — simulated attacks on V2's own doors (/api/v2/*, /go/*,
+# straight at the radar-v2 function and through the site), the database's own RLS/trigger check, all of
+# it recorded in v2_security_audits, and a route that leaked or let an unauthenticated write through
+# switched off (v2_flags) until a person switches it back on. It changes no code, no table, no key.
+name: Radar V2 sentinel
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: radar-v2-sentinel
+  cancel-in-progress: false
+jobs:
+  sentinel:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dependency scan (production dependencies, high and above)
+        id: audit
+        run: |
+          if npm audit --omit=dev --audit-level=high > /tmp/audit.txt 2>&1; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "ok=0" >> "$GITHUB_OUTPUT"; fi
+          tail -n 5 /tmp/audit.txt
+      - name: Radar V1's engine exactly as pinned
+        id: freeze
+        run: |
+          if node --test --test-name-pattern="exactly as pinned" tests/v2Isolation.test.mjs > /tmp/freeze.txt 2>&1; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "ok=0" >> "$GITHUB_OUTPUT"; fi
+          grep -E "^# (pass|fail|skipped)" /tmp/freeze.txt || true
+      - name: Probe V2 from outside, record, isolate a leaking route
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          NPM_AUDIT_OK: ${{ steps.audit.outputs.ok }}
+          V1_FREEZE_OK: ${{ steps.freeze.outputs.ok }}
+        run: |
+          set +e
+          node scripts/radar-v2/sentinel.mjs | tee /tmp/sentinel.txt
+          code=${PIPESTATUS[0]}
+          { echo "### Radar V2 sentinel"; echo '```'; cat /tmp/sentinel.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"

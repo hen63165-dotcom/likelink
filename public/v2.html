@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ספר החתימות · רדאר V2 · LikeLink2</title>
+<meta name="description" content="כל בוקר רדאר V2 חותם מראש את הקביעות שלו, לצד דירוג פשוט ובחירה אקראית, ומפרסם בפומבי את הציון של כל אחת, גם את ההחטאות. את כל החתימות אפשר לבדוק בדפדפן.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://likelink2.vercel.app/v2">
+<style>
+  :root { --bg: #ffffff; --ink: #0b0b0c; --muted: #4a4f57; --line: #e3e7ec; --sky: #e8f4fd; --sky-ink: #0b4a75; --ok: #0f6b3f; --ok-bg: #e7f6ee; --warn: #8a4b00; --card: #ffffff; --focus: #1167b1; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #0d1117; --ink: #f2f4f7; --muted: #b3bac4; --line: #2a313b; --sky: #10233a; --sky-ink: #bfe0fb; --ok: #7ddfa8; --ok-bg: #0f2a1c; --warn: #ffc27a; --card: #121820; --focus: #7cc1ff; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  a { color: var(--sky-ink); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+  .skip { position: absolute; inset-inline-start: 12px; top: -60px; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; }
+  .skip:focus { top: 12px; }
+  header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  header { display: flex; justify-content: space-between; align-items: center; padding-block: 18px; border-bottom: 1px solid var(--line); }
+  header a { color: var(--ink); text-decoration: none; font-weight: 700; }
+  .hero { padding: 40px 0 8px; }
+  .eyebrow { display: inline-block; background: var(--sky); color: var(--sky-ink); font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 999px; }
+  h1 { font-family: "Frank Ruhl Libre", Georgia, "Times New Roman", serif; font-size: clamp(32px, 6vw, 46px); line-height: 1.15; margin: 14px 0 12px; letter-spacing: -0.01em; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 8px; max-width: 62ch; }
+  section { margin: 34px 0; }
+  h2 { font-size: 22px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .status { border-color: var(--sky-ink); }
+  .status [data-msg] { font-size: 19px; font-weight: 600; margin: 0; }
+  .stats { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
+  .stats li { background: var(--sky); border-radius: 12px; padding: 10px 14px; }
+  .stats strong { font-size: 20px; }
+  .badge { margin-top: 16px; display: inline-flex; gap: 8px; align-items: center; background: var(--ok-bg); color: var(--ok); border: 1px solid currentColor; border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+  .badge[hidden] { display: none; }
+  ol.steps, ul.books, ul.ms { padding-inline-start: 22px; margin: 0; }
+  ol.steps li, ul.books li, ul.ms li { margin: 8px 0; }
+  code, .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 14px; overflow-wrap: anywhere; }
+  code.block { display: block; direction: ltr; text-align: left; margin-top: 6px; background: var(--sky); border-radius: 8px; padding: 6px 10px; }
+  dialog { border: 1px solid var(--line); border-radius: 18px; padding: 0; max-width: min(680px, calc(100vw - 32px)); background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+  .cert-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .cert-head h2 { margin: 0; font-size: 20px; }
+  .cert-head button { font: inherit; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+  [data-cert-body] { padding: 8px 20px 20px; }
+  .cert-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 12px 0 0; }
+  .cert-dl dt { color: var(--muted); }
+  .cert-dl dd { margin: 0; }
+  .note { color: var(--muted); font-size: 15px; }
+  footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  @media (max-width: 520px) { .cert-dl { grid-template-columns: 1fr; } .cert-dl dd { margin-bottom: 8px; } }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">דילוג לתוכן</a>
+<header>
+  <a href="/radar">LikeLink2 · הרדאר</a>
+  <a href="/v1-benchmark">מבחן 30 הבקרים של V1</a>
+</header>
+<main id="main">
+  <div class="hero">
+    <span class="eyebrow">רדאר V2 · במצב צל, לצד הרדאר הקיים</span>
+    <h1>ספר החתימות של רדאר V2</h1>
+    <p class="lead">כל בוקר V2 חותם מראש את הקביעות שלו, לצד דירוג פשוט ובחירה אקראית שנחתמים איתן באותו רגע, ומפרסם בפומבי את הציון של כל אחת, גם את ההחטאות.</p>
+  </div>
+
+  <section aria-labelledby="now">
+    <h2 id="now">מה בספר עכשיו</h2>
+    <div class="card status" data-v2-status aria-live="polite" aria-busy="false">
+      <p data-msg>בודקים את ספר החתימות…</p>
+      <ul class="stats" data-stats></ul>
+      <button type="button" class="badge" data-badge hidden aria-haspopup="dialog">🔐 מאומת קריפטוגרפית · לתעודה</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="when">
+    <h2 id="when">מתי רואים תוצאות</h2>
+    <div class="card">
+      <p>כל קביעה נבדקת ביום שנקבע לה מראש, באותו כלל לכל המתמודדים: V2, הדירוג הפשוט והבחירה האקראית. תאריכי הגיליון הראשון:</p>
+      <ul class="ms" data-milestones></ul>
+      <p class="note">עד יום החשיפה רק טביעת האצבע (SHA-256) של כל גיליון פומבית: כל קביעה נשארת בדיוק כפי שנחתמה, והתוכן שלה נשאר חתום עד יום החשיפה.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="how">
+    <h2 id="how">איך בודקים בעצמכם</h2>
+    <div class="card">
+      <ol class="steps">
+        <li>הדף הזה מחשב מחדש בדפדפן שלכם את שורש היום ואת החוליה בשרשרת, מטביעות האצבע של הגיליונות, ובודק את החתימה הדיגיטלית במפתח שנחתם בספר ביום הראשון.</li>
+        <li>הוכחת היום פתוחה לכל אחד, עם ההוראות לחישוב, בכתובת:<code class="block" dir="ltr">/api/v2/verify/YYYY-MM-DD</code></li>
+        <li>חותמות הזמן נשלחות כל בוקר ל־OpenTimestamps, ונבדקות באתר <a href="https://opentimestamps.org" rel="noopener">opentimestamps.org</a> מול הבלוקצ׳יין של ביטקוין.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="books">
+    <h2 id="books">מה נחתם כל בוקר</h2>
+    <div class="card">
+      <ul class="books">
+        <li><strong>g7, g14, g30</strong> · מוצרים שההזמנות שלהם יעלו (<bdi dir="ltr">+25%</bdi> ב־7 ימים, <bdi dir="ltr">+50%</bdi> ב־14, <bdi dir="ltr">+100%</bdi> ב־30), של V2 ושל שני מדדי ההשוואה.</li>
+        <li><strong>a7, a14, a30</strong> · מוצרים שיתחילו לחפש בשלוש מדינות או יותר.</li>
+        <li><strong>w</strong> · טביעת האצבע של השיטה ש־V2 השתמש בה באותו בוקר.</li>
+        <li><strong>v1</strong> · השורש של הרדאר הקיים מאותו בוקר, כך ששני הספרים קשורים זה לזה.</li>
+        <li><strong>k</strong> · המפתח הציבורי של החתימה, ביום הראשון.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<dialog data-cert aria-labelledby="cert-title">
+  <div class="cert-head"><h2 id="cert-title">תעודת אימות · היום האחרון</h2><button type="button" data-close>סגירה</button></div>
+  <div data-cert-body></div>
+</dialog>
+<footer>
+  <span>LikeLink2 · ספר החתימות של רדאר V2</span>
+  <a href="/radar#proof">ההוכחות של הרדאר הקיים</a>
+  <a href="/legal">תנאים ופרטיות</a>
+</footer>
+<script type="module" src="/v2-verify.js"></script>
+</body>
+</html>

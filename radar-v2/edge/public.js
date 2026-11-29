@@ -1,0 +1,55 @@
+// 🛡️ What radar-v2 may say to the world (zero leakage). Every public answer is built here, from an
+// allow-list of fields; an error is a fixed code with a plain sentence — never an exception's message,
+// a stack, a table or column name, a source, a weight, a score or a threshold. Pure.
+import { GENESIS, chainText, rootText } from "../lib/ledger.js";
+
+const ERRORS = Object.freeze({
+  not_found: "Not found.",
+  unknown_link: "This link is not active.",
+  no_store_available: "The store is not available right now. Please try again later.",
+  not_sealed: "Nothing was sealed on this day.",
+  paused: "This part is paused for a check. Please try again later.",
+  unauthorized: "Not allowed.",
+  slow_down: "Too many requests. Please wait a minute.",
+  blocked: "Access is blocked.",
+  unavailable: "Something went wrong on our side. Please try again later.",
+});
+
+export function publicError(code) {
+  const c = Object.prototype.hasOwnProperty.call(ERRORS, code) ? code : "unavailable";
+  return { error: c, message: ERRORS[c] };
+}
+
+// Words no public answer may carry (the sentinel and the tests check every answer against them).
+export const FORBIDDEN = /\b(weight|weights|score|scores|threshold|bias|feature|features|prior|calibrat\w*|items\.json|fresh\.json|world-gap|saturation|supabase|postgres|service_role|stack|exception|aliexpress\.affiliate|productdetail|AUTOPILOT|SECRET|apikey)\b/i;
+export const leaks = (body) => FORBIDDEN.test(typeof body === "string" ? body : JSON.stringify(body));
+
+/**
+ * The public pulse: the sealed days, the newest one's books (their line counts only), and whether the
+ * whole chain recomputes from its own hashes (every root from its books, every link from the one
+ * before). The browser recomputes the same; nothing about the engine is in it.
+ */
+export async function pulseView(days = [], sha256hex) {
+  let prev = GENESIS;
+  let chainOk = true;
+  const rows = Array.isArray(days) ? days : [];
+  for (const e of rows) {
+    const root = await sha256hex(rootText(e.d, Object.fromEntries(Object.entries(e.books || {}).map(([b, x]) => [b, x?.sha]))));
+    const chain = await sha256hex(chainText(e.d, e.root, e.prev));
+    if (e.prev !== prev || root !== e.root || chain !== e.chain) { chainOk = false; break; }
+    prev = e.chain;
+  }
+  const last = rows.at(-1) || null;
+  return {
+    sealedDays: rows.length,
+    first: rows[0]?.d || null,
+    latest: last ? {
+      d: last.d,
+      chain: last.chain,
+      claims: Object.entries(last.books || {}).filter(([b]) => /^[ga]\d+$/.test(b)).reduce((s, [, x]) => s + (Number(x?.lines) || 0), 0),
+      signed: Boolean(last.sig?.b64),
+      bitcoin: Array.isArray(last.ots) ? last.ots.length : 0,
+    } : null,
+    chainOk: rows.length ? chainOk : null,
+  };
+}

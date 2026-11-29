@@ -77,3 +77,11 @@ jobs:
             gh release create "$RELEASE" --prerelease --title "Radar V2 (shadow) state" --notes "Radar V2 in shadow mode beside Radar V1: its encrypted state, its public hash-chained ledger and its totals. Nothing here changes V1."
           fi
           gh release upload "$RELEASE" v2-state/state-v2.enc v2-state/v2-ledger-public.json v2-state/v2-record-public.json --clobber
+      - name: Mirror V2's sealed ledger to its own tables (main only)
+        # Stage 6 (the owner, 29.11: "כן לטבלאות", "כן לפונקציה ולנתיבים"): what V2 sealed goes to V2's own
+        # Edge Function (radar-v2, never `api`), which writes only v2_* tables, insert or ignore. The state
+        # is already kept above, so a failed mirror loses nothing: the next morning resends the window.
+        if: env.V2_MAIN == '1'
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: node scripts/radar-v2/ingest.mjs v2-state

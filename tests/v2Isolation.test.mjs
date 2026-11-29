@@ -31,7 +31,7 @@ function walk(dir, out = []) {
 }
 
 test("nothing outside V2 loads V2 (the site, the API and V1 stay as they were)", () => {
-  const v2Own = (p) => p.startsWith("radar-v2/") || p.startsWith("scripts/radar-v2/") || p.startsWith("tests/") || p === ".github/workflows/radar-v2.yml";
+  const v2Own = (p) => p.startsWith("radar-v2/") || p.startsWith("scripts/radar-v2/") || p.startsWith("tests/") || p === ".github/workflows/radar-v2.yml" || p === ".github/workflows/radar-v2-sentinel.yml";
   const offenders = [...walk("src"), ...walk("api"), ...walk("scripts"), ...walk(".github/workflows")].filter((p) => !v2Own(p) && /radar-v2/.test(readFileSync(p, "utf8")));
   assert.deepEqual(offenders, []);
 });
@@ -43,14 +43,21 @@ test("V2 never writes into V1: its own release only, none of V1's keys or quotas
   assert.match(wf, /RELEASE=radar-v2\b/);
   assert.match(wf, /gh release download radar --dir v1-state --pattern state\.enc/, "V1's state is downloaded, read only");
   assert.ok(!/YOUTUBE_API_KEY|ALIEXPRESS_|META_ADLIB|PINTEREST_TOKEN|IG_ACCESS_TOKEN|CENSUS_API_KEY|BRAND_TELEGRAM|SUPABASE_SERVICE_ROLE/.test(wf), "V2 gets none of the keys whose quotas or powers are V1's");
-  assert.ok(!/push-board|radar-board|mode=|api\/store/.test(wf), "V2 calls no API (stages 1–4: no database, no site)");
+  assert.ok(!/push-board|radar-board|mode=|api\/store/.test(wf), "V2 calls none of the site's API");
   assert.match(wf, /workflows: \["Trend radar"\]/);
   assert.match(wf, /conclusion == 'success'/);
   for (const f of readdirSync("scripts/radar-v2")) {
     const src = readFileSync(join("scripts/radar-v2", f), "utf8");
     assert.ok(!/writeFileSync\(\s*join\(\s*v1Dir/.test(src), `${f} writes into V1's directory`);
     assert.ok(!/aliexpress\.affiliate|aeCall|googleapis\.com\/youtube|functions\/v1\/api|SUPABASE/.test(src), `${f} asks a door V2 must not ask`);
+    // Stage 6 (the owner's go-live yes, 29.11): V2 may reach its OWN Edge Function and nothing else there.
+    for (const m of src.matchAll(/functions\/v1\/([a-z0-9-]+)/g)) assert.equal(m[1], "radar-v2", `${f} reaches the Edge Function ${m[1]}`);
   }
+  for (const wfName of ["radar-v2.yml", "radar-v2-sentinel.yml"]) {
+    const w = readFileSync(join(".github/workflows", wfName), "utf8");
+    assert.ok(!/SUPABASE_SERVICE_ROLE|gh release (upload|create|delete|edit) radar\b(?!-v2)/.test(w), `${wfName} holds no database key and never writes V1's release`);
+  }
+  assert.match(readFileSync(".github/workflows/radar-v2-sentinel.yml", "utf8"), /permissions:\s*\n\s*contents: read/, "the sentinel only reads the repository");
 });
 
 test("a V2 run leaves V1's state byte for byte as it was", async () => {

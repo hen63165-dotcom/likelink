@@ -1,0 +1,35 @@
+# Radar V2 — the go-live of stages 5–9 (the owner's "כן", 29.11.2026)
+
+The owner approved the tables, the function and the routes, and the V2 terms ("כן לטבלאות", "כן לפונקציה ולנתיבים", "כן לתנאים"). Radar V1, its routes and its 30-morning test stay untouched: `tests/v2Isolation.test.mjs` pins all 86 of V1's engine files, and the hourly sentinel checks the same pin from outside.
+
+| # | Step | State | How it was checked |
+|---|---|---|---|
+| 1 | `radar-v2/supabase/v2_tables.sql` applied (Supabase MCP `apply_migration`: `radar_v2_tables`, `radar_v2_append_only_search_path`, `radar_v2_ledger_reveals`) | **Live** 29.11 | 23 `v2_*` tables, RLS forced on all 23, 8 append-only triggers, anon reads only `v2_ledger` and `v2_ledger_reveals` (`v2_security_check()`). V1 unchanged: the `kv` policies' md5 `50fd4546…` before and after, the 84 grants and the 1,402 kv rows the same. `tests/v2Sql.test.mjs` runs the same file on a local Postgres 16. |
+| 2 | Edge Function `radar-v2` (`radar-v2/edge/index.js`, `core.js`, `public.js`, `../lib/ledger.js`, `../lib/config.js`), `verify_jwt: false` | **Live**, version 3 | Probed from the database (pg_net) and through the site: pulse 200, an unsealed day 404 `not_sealed`, a forged `/go` token 404 before any read, ingest and selfcheck 401 without the machine secret, a honeypot 404 and the same visitor 429 after it, a 32-hex daily hash stored and never an IP. `radar-v2/edge/deployed.json` pins the deployed files' SHA-256 and `tests/v2Edge.test.mjs` fails when the repository differs from what runs. `api` was not redeployed. |
+| 3 | The run mirrors what it sealed (`scripts/radar-v2/ingest.mjs`, the last step of `radar-v2.yml`, main only, `AUTOPILOT_SECRET`) | Ready; first real mirror after the first sealed morning (30.11) | `tests/v2Ingest.test.mjs`: claims only (never a score, flag or weight), tables in reference order, insert-or-ignore, stops at the first refusal, sends nothing without the secret. |
+| 4 | Routes: `/api/v2/*` → `radar-v2` | **Live** | A Vercel project route `api-v2-to-radar-v2` placed **before** the existing `api-to-edge` (the dashboard's `/api/*` route runs first; that route was not edited). Checked on the staged alias first: `/api/v2/pulse` reached radar-v2 and `/api/autopilot?mode=status` still reached `api`. Undo: restore route version `401e1d2c-ab0f-4cf8-b103-89f50920aa2f`. The same rewrite is in `vercel.json` too. |
+| 4b | `/go/:token` → `radar-v2` | With the merge to main | A `vercel.json` rewrite only (no project route matches `/go`). |
+| 5 | The V2 terms and privacy | Drafts in `radar-v2/legal/` | They are shown and accepted in the login flow before anything of a user is stored; the `[OWNER_INPUT: …]` places (contact e-mail, retention periods) need the owner, and a lawyer's review is recommended. |
+| 6 | `/v2` (the ledger, checked in the visitor's browser) and `/v1-benchmark` (V1's 30-morning test) | With the merge to main | `tests/v2Page.test.mjs`: the page's texts equal the ledger's byte for byte, a real Ed25519 signature passes and a forged one fails, the GitHub Pages mirror's HTML is never read as data, no outside script or font, `noindex` for now, and public copy says only what is. |
+| 7 | The hourly sentinel (`.github/workflows/radar-v2-sentinel.yml`, `scripts/radar-v2/sentinel.mjs`) | From the merge to main | `tests/v2Sentinel.test.mjs`. Every hour: the dependency scan (high and above), V1's freeze, simulated attacks on both doors (the function and the site), the database's own check; all recorded in `v2_security_audits`. A route that leaked, let an unauthenticated write through, or redirected a forged link is switched off in `v2_flags` (it answers "paused") until a person switches it back on. A slow or failed answer is reported and never isolates. |
+
+## What the sentinel never does by itself
+
+- **Rotate a key.** Every `/go` token's check letters, every visitor hash and every signature depend on the keys; a rotated key breaks them all. Rotation is the owner's decision, done by hand.
+- **Change a table, a policy or code.** It reports; the fix goes through a branch, the tests, a PR and the owner's yes.
+- **Turn an isolated route back on.** That is a person's step: `update v2_flags set enabled = true, reason = null where name = '<route>'`.
+
+## Not built yet (each waits for the owner)
+
+- **Login** (magic link / one-time code; Google needs her OAuth client), **PayPal tiers** (Free / Pro / Business: the prices are hers to set) and the **webhook** to radar-v2 (verified by fetching the subscription from PayPal itself).
+- **The main site's redesign**: shown to her as a design first, before it replaces the live home page.
+
+## Honest limits
+
+- **AliExpress's sub-tracking.** `/go/` adds `af` (channel), `dp` (token) and `cn` (campaign), the parameters AliExpress Portals' help page names. Whether the order report returns them is known only from the first real order; until then a sale is matched by item and time and labelled `MATCHED_BY_ITEM_TIME`, never `VERIFIED_BY_STORE`.
+- **Failover** moves a click to another listing of the same product. Each destination needs the owner's tracked link for that listing (`link.generate`, on the app V1 uses, so it is capped and runs after V1's morning run).
+- **No rates before 30 real clicks.** No CVR, EPC or "winning variant" is shown below 30 real clicks.
+- **The rate limit is per instance** (in memory): a determined scraper across many instances is slowed, not stopped. The honeypots and robots.txt (`Disallow: /api/`) are the other layers.
+- **Commit, then reveal** is not zero-knowledge: an open sheet's text is hidden by its SHA-256 until its reveal day; the reveal shows it whole.
+- **The world pulse** is context only; weather is left out (the free weather APIs found are non-commercial).
+- **Stock and returns.** Stock is in no open door V2 reads. Returns exist only in the owner's own order report.
