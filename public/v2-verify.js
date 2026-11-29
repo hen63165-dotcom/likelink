@@ -174,7 +174,7 @@ export async function renderRelease(root = document, { fetchImpl = fetch } = {})
     ["מנוע הרדאר", ltr(`v${r.engine}`)], ["קריאייטיב", ltr(`v${r.creative}`)], ["אבטחה", ltr(`v${r.security}`)], ["פורמט הספר", ltr(r.format)], ["שוחרר", he(r.date)],
     ["חתום בספר", sealed ? ltr(`engine v${sealed.engine} · registry ${sealed.registry.slice(0, 12)}…`) : "מהיום החתום הראשון"],
     ["השרשרת", pulse?.chainOk === true ? `שלמה · ${ltr(pulse.unbrokenDays)} ימים מהיום הראשון` : pulse?.sealedDays ? "שונה מהחישוב" : `הנעילה הראשונה ב־${he(START)}`],
-    ["רשומות שלא מתחשבות מחדש", pulse ? ltr(Number(pulse.tampered) || 0) : "נקרא בהמשך"],
+    ["רשומות ערוכות בדיעבד", pulse ? ltr(Number(pulse.tampered) || 0) : "נקרא בהמשך"],
     ["בדיקת האבטחה השעתית", pulse?.watch ? (pulse.watch.ok && watchFresh ? "עברה בשעתיים האחרונות" : "ביומן האבטחה") : "נקרא בהמשך"],
   ];
   box.querySelector("[data-release-msg]").textContent = en ? `Radar Engine v${r.engine}` : `מנוע הרדאר ${ltr(`v${r.engine}`)}`;
