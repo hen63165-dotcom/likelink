@@ -15,12 +15,22 @@ description: Run and read Radar V2's security checks and keep the command room l
 - Payments: nothing is written before PayPal's own `verify-webhook-signature` says SUCCESS for this webhook id; the subscription is then read back from PayPal.
 - No IP is stored anywhere; the visitor hash is daily-salted and erased after 24 hours (`v2_purge`).
 
+- The seats, the leak finder and the block (`radar-v2/edge/seats.js` `seatsRoom`) sit behind the owner's session like every
+  room door; the watermark key is its own HKDF info (`io.js` `watermarkMac`); the caps live only in `v2_config` and the room.
+- `/v2` and `/en` carry a strict CSP (`script-src 'self'`, no inline script) — a page change that needs an inline script
+  breaks them; move the code into `public/v2-verify.js`.
+
 ## Checks
 
 - Locally: `node --test tests/v2*.test.mjs` (auth flow, stealth 404, strikes, lockdown, push, webhook, isolation, sentinel).
 - Live, from the database (the sandbox cannot reach supabase.co): `select net.http_get('https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/admin/overview')`, then read `net._http_response`. Expect 404 for the room, 401 for `/api/v2/me`, 401 for a forged webhook.
 - Database: `select public.v2_security_check()` → `tables = rls_forced`, `anon_readable` only `v2_ledger`, `v2_ledger_reveals`.
 - The hourly sentinel (Actions → "Radar V2 sentinel", from main) records in `v2_security_audits`; the room's "אבטחה" tab shows it.
+  Since format 2 it also verifies the newest sealed day's offline bundle every hour (`bundleCheck`: `fn_bundle_<step>`),
+  compares the running release with the registry (`fn_pulse_release_drift`) and probes `/api/v2/bundle`, `/proof`,
+  `/proofs`, `/release`, `/openapi.json` and the room's `/admin/seats|leak|block` (404 without her session).
+- What "self-healing" is here, said plainly: a leak, an open write or a forged redirect switches that route off and wakes her
+  device; the deployed code is never rolled back automatically (no deploy token lives in the workflows) — a person redeploys.
 
 ## When something fails
 

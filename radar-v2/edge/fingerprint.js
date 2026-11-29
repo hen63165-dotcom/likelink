@@ -27,8 +27,9 @@ import * as cr from "../lib/creative.js";
 import * as registry from "../lib/registry.js";
 import * as merkle from "../lib/merkle.js";
 import * as bundle from "../lib/bundle.js";
+import * as seats from "./seats.js";
 
-const MODULES = { account, backup, bundle, channels, config, core, cr, creative, evolve, feed, gate, geo, io, ledger, manifest, merkle, owner, paypal, pub, registry, session, watch, webauthn, webpush };
+const MODULES = { account, backup, bundle, channels, config, core, cr, creative, evolve, feed, gate, geo, io, ledger, manifest, merkle, owner, paypal, pub, registry, seats, session, watch, webauthn, webpush };
 
 export function serialize(v, depth = 0) {
   if (depth > 6) return "…";

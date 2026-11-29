@@ -31,6 +31,10 @@ description: Radar V2's ₪0 distribution and its closed-loop measurement — th
 ## Search and answer engines (GEO)
 
 - `/proof/seal-YYYYMMDD`, `/proof/grade-YYYYMMDD-hN`: rendered by `radar-v2/edge/geo.js` from commitments and results (the answer, the verified number and the SHA-256 in the first screen; Dataset + FAQPage JSON-LD that repeats only the visible words), then saved as the site's own static files. Supabase answers a function's HTML (and XML) as `text/plain`, so the function is never the page's host: Actions → "Radar V2 pages" (after every V2 run and every six hours, main only; `scripts/radar-v2/pages.mjs`) reads and checks every page, keeps them on the branch `ops/proof` (a normal commit, only on a change) and dispatches the GitHub Pages deploy, which copies them into the mirror; `vercel.json` serves `/proof/:id` and `/sitemap-v2.xml` from there as `text/html` and XML. A failed read writes nothing (`tests/v2Pages.test.mjs`).
+- English: `/en` (static, LTR) and `/en/proof/<id>` (the same proofs in English, saved as `proof/en/<id>.html`, served from
+  github.io by `vercel.json`); both languages are in `/sitemap-v2.xml` with `hreflang` alternates.
+- Machines: `/.well-known/likelink-proof.json` (the manifest), `/.well-known/likelink-proof.openapi.json` (OpenAPI 3.1 of the
+  public verification routes), `/api/v2/release`; all linked from `llms.txt` and open in `robots.txt`.
 - `/sitemap-v2.xml` (the function's sitemap, saved with the pages), IndexNow (key file `public/1caa053a0d899c42b9c92e13e7a7cc2c.txt`) pinged by the feed for every new seal or grade, WebSub for the Atom feed.
 - `public/robots.txt` opens `/`, `/v2`, `/proof/`, `/api/v2/feed.xml`, `/api/v2/verify/` to every search and AI crawler (OAI-SearchBot, ChatGPT-User, Googlebot, PerplexityBot, ClaudeBot, …) and keeps `/admin` and the rest of `/api/` closed. `public/llms.txt` carries V2's facts, no mechanism.
 

@@ -28,13 +28,13 @@ async function api(path, { method = "GET", body } = {}) {
 }
 const why = (r) => ({ 0: "אין חיבור כרגע. אפשר לנסות שוב.", 429: "יותר מדי ניסיונות. אפשר לנסות שוב בעוד דקה.", 503: "החלק הזה מושהה לבדיקה. אפשר לנסות שוב מאוחר יותר." }[r.status] || {
   challenge_expired: "השלב פג. אפשר להתחיל שוב.", passkey_refused: "המפתח לא התקבל. אפשר לנסות שוב.", terms_required: "יש לאשר את התנאים.",
-  billing_off: "הרכישה עדיין סגורה.", billing_not_ready: "המסלולים ב־PayPal עדיין לא הוכנו.", already_subscribed: "לחשבון כבר יש מסלול פעיל.", first_cycle_full: "מחזור הגישה הראשון מלא.", paypal_unavailable: "PayPal לא אישר. שום דבר לא השתנה. אפשר לנסות שוב.",
+  billing_off: "הרכישה עדיין סגורה.", billing_not_ready: "המסלולים ב־PayPal עדיין לא הוכנו.", already_subscribed: "לחשבון כבר יש מסלול פעיל.", first_cycle_full: "מחזור הגישה הראשון מלא.", business_seats_full: "כל מושבי Business תפוסים. מושב נפתח כשמנוי משחרר אותו.", paypal_unavailable: "PayPal לא אישר. שום דבר לא השתנה. אפשר לנסות שוב.",
 }[r.data?.error] || "הפעולה לא הושלמה. אפשר לנסות שוב.");
 
 // A plan chosen on the home page (?plan=pro_y) opens this page on its period.
 let period = /^(pro|biz)_y$/.test(new URLSearchParams(location.search).get("plan") || "") ? "y" : "m";
 let me = null;
-const KIND = { growth: "צמיחה בהזמנות", arrival: "הגעה למדינה" };
+const KIND = { growth: "צמיחה בהזמנות", arrival: "הגעה למדינה", trap: "אזהרת מלכודת" };
 const WHO = { v2: "רדאר V2", rank: "הדירוג הפשוט", random: "הגרלה" };
 
 function paint() {
@@ -49,7 +49,7 @@ function paint() {
   $("[data-b2b]").hidden = !canBuy();
   for (const b of $$("[data-period]")) b.setAttribute("aria-pressed", String(b.dataset.period === period));
   $("[data-billing-note]").textContent = me?.billing?.on
-    ? `התשלום ב־PayPal. נותרו ${nf.format(me.billing.seatsLeft)} מקומות במחזור הראשון.`
+    ? `התשלום ב־PayPal. נותרו ${nf.format(me.billing.seatsLeft)} מקומות במחזור הראשון.${seats ? ` במסלול Business פנויים ${nf.format(seats.left)} מושבים מתוך ${nf.format(seats.cap)}.` : ""}`
     : "הרכישה נפתחת בעמוד הזה. המחירים בשקלים, כולל הכול.";
 }
 
@@ -86,7 +86,10 @@ async function picks() {
     head.textContent = `${WHO[p.contender] || p.contender} · ${KIND[p.kind] || p.kind} · ${p.h} ימים · נחתמה ${day(p.d)} · ציון ${day(p.due)}`;
     li.append(head);
     const row = document.createElement("div");
-    if (p.kind === "growth") {
+    if (p.capped) {
+      // The crowding guard: held for the subscribers who already hold it; graded in public like every claim.
+      row.textContent = "נעולה להגנת מנויים קיימים. הציון שלה מתפרסם בפומבי ביום שנקבע לה.";
+    } else if (p.kind === "growth" || p.kind === "trap") {
       (p.items || []).slice(0, 10).forEach((it, i) => {
         if (i) row.append(" · ");
         row.append(Object.assign(document.createElement("a"), { href: it.url, target: "_blank", rel: "noopener nofollow", textContent: `פריט ${it.id}` }));
@@ -117,7 +120,15 @@ function show(data) {
   paint();
 }
 
+// The Business seats, live from the server (counts only; null when unread, then nothing is said about them).
+let seats = null;
+async function loadSeats() {
+  const r = await api("/plans");
+  seats = r.status === 200 && r.data?.businessSeats && Number.isInteger(r.data.businessSeats.left) ? r.data.businessSeats : null;
+}
+
 async function load() {
+  await loadSeats();
   const r = await api("/me");
   if (r.status === 200) return show(r.data);
   if (r.status === 401) return show(null);

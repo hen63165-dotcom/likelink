@@ -161,3 +161,15 @@ test("the visuals: an envelope, a blurred locked card with its countdown, the st
   assert.equal(visualHtml("curve", {}), "", "no chart without a graded claim");
   for (const v of ["envelope", "blur", "stamp", "curve", "trap"]) assert.doesNotMatch(visualHtml(v, { hit }, { countdown: 2 }).replace(/font-weight/g, ""), /weight|threshold|score/i);
 });
+
+test("word is word: a silent reel's posts never carry the computer-voice label; a voiced one always does", async () => {
+  const { withoutVoiceLabel } = await import("../radar-v2/lib/creative.js");
+  const f = facts();
+  const pkg = buildPackage(f);
+  const m = { seconds: 15.2, width: 1080, height: 1920, codec: "h264", audio: "aac", slides: 6, unknownWords: [], widows: [], ocr: [ocrVerdict("hook", "שלום עולם", "שלום עולם")] };
+  assert.equal(creativeQa(pkg, f, { measured: { ...m, voice: "he-IL-HilaNeural" } }).checks.find((c) => c.id === "voice_label").ok, true);
+  assert.equal(creativeQa(pkg, f, { measured: { ...m, voice: "none" } }).checks.find((c) => c.id === "voice_label").ok, false, "a label on a silent reel is refused");
+  const silent = withoutVoiceLabel(pkg);
+  assert.equal(creativeQa(silent, f, { measured: { ...m, voice: "none" } }).checks.find((c) => c.id === "voice_label").ok, true);
+  assert.ok(Object.values(silent.posts).every((t) => !t.includes(CREATIVE.voiceLabel)));
+});

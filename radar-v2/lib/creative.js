@@ -365,6 +365,8 @@ export function buildPackage(facts, { variants = {} } = {}) {
   if (!carT || !postT) return null;
   const lines = postT.lines(facts).filter(Boolean);
   const body = (max) => fitLines(lines, max);
+  // "#ביטקוין" only when the Bitcoin anchor was checked against its block (word is word).
+  const tags = CREATIVE.hashtags.filter((t) => facts.anchor || t !== "#ביטקוין");
   const social = (extra) => [body(1800), "", CREATIVE.voiceLabel, extra].filter((x) => x !== undefined).join("\n");
   const posts = {
     telegram: body(LIMITS.telegram),
@@ -373,8 +375,8 @@ export function buildPackage(facts, { variants = {} } = {}) {
     mastodon: body(LIMITS.mastodon),
     facebook: body(LIMITS.facebook),
     whatsapp: body(LIMITS.whatsapp),
-    instagram: social(CREATIVE.hashtags.join(" ")),
-    tiktok: social(CREATIVE.hashtags.slice(0, 4).join(" ")),
+    instagram: social(tags.join(" ")),
+    tiktok: social(tags.slice(0, 4).join(" ")),
   };
   const links = Object.fromEntries(Object.keys(SUFFIX).map((k) => [k, Object.fromEntries(Object.values(CHANNEL_CODES).map((ch) => [ch, cleanLink(id, k, ch)]))]));
   return {
@@ -523,7 +525,11 @@ export function creativeQa(pkg, facts, { measured = null } = {}) {
   const longCaps = scenes.filter((s) => String(s.caption).split("\n").length > 2 || String(s.caption).split("\n").some((l) => [...l].length > 28)).map((s) => s.key);
   add("captions_short", longCaps.length === 0, longCaps);
   add("slides_count", slides.length === CREATIVE.slides, slides.length);
-  add("voice_label", ["instagram", "tiktok"].every((ch) => String(pkg.posts?.[ch] || "").includes(CREATIVE.voiceLabel)) && String(pkg.youtube?.description || "").includes(CREATIVE.voiceLabel), null);
+  // "Word is word": the label says a computer voice narrates only when the rendered reel has that voice.
+  const silent = measured && measured.voice === "none";
+  const labelled = ["instagram", "tiktok"].every((ch) => String(pkg.posts?.[ch] || "").includes(CREATIVE.voiceLabel)) && String(pkg.youtube?.description || "").includes(CREATIVE.voiceLabel);
+  const anyLabel = Object.values(pkg.posts || {}).some((t) => String(t).includes(CREATIVE.voiceLabel)) || String(pkg.youtube?.description || "").includes(CREATIVE.voiceLabel);
+  add("voice_label", silent ? !anyLabel : labelled, silent ? "silent reel: no voice label" : null);
   const secs = Number(measured?.seconds) || estimateSeconds(scenes);
   add("duration", secs >= CREATIVE.minSec && secs <= CREATIVE.maxSec, Math.round(secs * 10) / 10);
   if (measured) {
@@ -535,6 +541,12 @@ export function creativeQa(pkg, facts, { measured = null } = {}) {
     add("no_widow_rendered", Array.isArray(measured.widows) && measured.widows.length === 0, (measured.widows || []).slice(0, 6));
   }
   return { ok: checks.every((c) => c.ok), checks };
+}
+
+/** A package rendered without its voice: the voice label leaves every text that carried it (nothing else changes). */
+export function withoutVoiceLabel(pkg) {
+  const strip = (t) => String(t).split("\n").filter((l) => l !== CREATIVE.voiceLabel).join("\n").replace(/\n{3,}/g, "\n\n");
+  return { ...pkg, posts: Object.fromEntries(Object.entries(pkg.posts || {}).map(([k, v]) => [k, strip(v)])), youtube: pkg.youtube ? { ...pkg.youtube, description: strip(pkg.youtube.description) } : pkg.youtube, voiced: false };
 }
 
 /** Hebrew letters only, finals folded, for comparing what the frame shows with what was meant (OCR). */

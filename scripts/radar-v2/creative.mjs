@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { CREATIVE, buildPackage, creativeFacts, creativeQa, estimateSeconds, ocrVerdict } from "../../radar-v2/lib/creative.js";
+import { CREATIVE, buildPackage, creativeFacts, creativeQa, estimateSeconds, ocrVerdict, withoutVoiceLabel } from "../../radar-v2/lib/creative.js";
 import { V2 } from "../../radar-v2/lib/config.js";
 import { loadRows, verifyRows } from "../../src/lib/v2/verify.js";
 import { verifyBundle } from "./verify-bundle.mjs";
@@ -338,7 +338,7 @@ export async function main() {
     const [reel, carousel, post] = process.env.CREATIVE_VARIANTS.split(",").map(Number);
     variants = { reel, carousel, post };
   }
-  const pkg = buildPackage(facts, { variants });
+  let pkg = buildPackage(facts, { variants });
   const textQa = creativeQa(pkg, facts);
   log(`package ${pkg.id}: ${pkg.templates.reel} · ${pkg.templates.carousel} · ${pkg.templates.post}; text gate ${textQa.ok ? "passed" : "REFUSED"}`);
   if (!textQa.ok) { for (const c of textQa.checks.filter((x) => !x.ok)) log(`  ✗ ${c.id} ${JSON.stringify(c.detail)}`); process.exitCode = 1; return null; }
@@ -351,6 +351,7 @@ export async function main() {
   if (voiced && spoken() > CREATIVE.maxSec - 0.5) { log(`voice: ${spoken().toFixed(1)}s at +12%, again at +28%`); voiced = scenes.every((s, i) => speak(s.say, join(OUT, `v${i}.mp3`), "+28%")); }
   if (voiced) log(`voice per scene: ${scenes.map((_, i) => seconds(join(OUT, `v${i}.mp3`)).toFixed(1)).join(" ")}`);
   if (!voiced && !process.env.NO_TTS) log("voice: edge-tts did not answer; the reel is rendered silent with its captions");
+  if (!voiced) pkg = withoutVoiceLabel(pkg); // the posts never say a voice narrates a silent reel
   const durs = scenes.map((s, i) => Math.max(1.8, voiced ? seconds(join(OUT, `v${i}.mp3`)) + 0.3 : estimateSeconds([s])));
 
   const browser = await launch();
