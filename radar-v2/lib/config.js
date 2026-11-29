@@ -1,0 +1,45 @@
+// 📡 Radar V2, shadow mode (the owner, 28.11: "כן לארכיטקטורה — stages 1 to 4, without touching the
+// live database or the live site"). V2 lives only in new files (radar-v2/lib/, scripts/radar-v2/,
+// .github/workflows/radar-v2.yml). It READS what Radar V1 measured (V1's encrypted state, read only)
+// and writes only to its own release (`radar-v2` from main, `radar-v2-preview` from a branch). It
+// never asks AliExpress or YouTube anything (V1's quotas stay V1's), never writes a V1 file or key,
+// and V1 never reads anything of V2. Architecture: docs/radar-v2/ARCHITECTURE.md.
+export const V2 = Object.freeze({
+  version: 1,
+  // The first day V2's ledger seals (the owner, 28.11: "ספר חתימות שמתחיל לחתום ב־30.11"). Before
+  // it a run computes everything and seals nothing (a rehearsal).
+  startDay: "2026-11-30",
+  horizons: Object.freeze([7, 14, 30]),
+  // A growth claim is a hit when the entity's 30-day orders grew at least this much by its due day.
+  growLine: Object.freeze({ 7: 25, 14: 50, 30: 100 }),
+  // An arrival claim is a hit when Google's suggestions complete the phrase in at least this many
+  // countries (worldGap.js `spreadFrom`, the radar's SPREADING) by its due day.
+  arriveFrom: 3,
+  k: 20, // growth picks per horizon and contender a day
+  kArrive: 10, // arrival picks per horizon a day
+  grace: 3, // days after the due day a reading may still come; then the claim is UNREAD, never counted
+  minOrders: 10, // an entity under this many 30-day orders is not measured (V1's PROMISE.minOrders)
+  maxOrders: 25_000, // above it a kind is past "early" (V1's EMERGING ceiling)
+  satLine: 2_000, // matching listings above this = saturated (V1's FRESH.maxSimilar)
+  revealAfter: 3, // a book's text is published this many days after its horizon's due day
+  keepDays: 60, // graded predictions kept in the state this long after their due day
+});
+
+// The contenders of every sealed sheet: V2's early score after its audit, the simple ranking (the
+// fastest weekly pace, none of V2's checks), chance (the day's hash order, chosen by nobody), each V2
+// pick's twin (the closest product V2 did not pick: the synthetic control) and, when calibration has
+// a candidate, the canary (that candidate tested forward beside V2 before it may replace it).
+export const CONTENDERS = Object.freeze(["v2", "rank", "random", "twin", "canary"]);
+
+export const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const isDay = (d) => DAY.test(String(d || ""));
+export const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
+/** FNV-1a 32-bit (deterministic, no crypto): the day's random order and the entity ids. */
+export function fnv32(s) {
+  let h = 0x811c9dc5;
+  const t = String(s);
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
