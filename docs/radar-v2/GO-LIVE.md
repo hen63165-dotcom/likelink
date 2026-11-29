@@ -42,3 +42,12 @@ The owner approved the tables, the function and the routes, and the V2 terms ("�
 - Lost device: Actions → "Radar V2 sentinel" → Run workflow → `reset_owner_key` = `RESET`, then register the new device as on the first day.
 - Paid plans: the room's "תשלומים" tab → "הכנת המסלולים ב־PayPal" (creates the product, 4 plans and the webhook in the current `PAYPAL_ENV`), then "פתיחת הרכישה". Before opening: the dealer's identity that 14ג requires for a distance sale.
 - Checked live after the deploy: the room's addresses answer 404 exactly like an unknown address, `/api/v2/me` 401, a forged PayPal event 401, the running build = the repository's.
+
+## Stage 6d: sold to businesses, the dealer's details, what a plan opens (29.11, function version 6)
+
+- Checkout asks the buyer to confirm a business or commercial purchase; without it nothing reaches PayPal (428 `business_required`). The confirmation is stored with the subscription (`purpose`, `purpose_at`). Terms `v2-2026-11-29b`.
+- The command room's "תשלומים" tab has "פרטי העסק": saved encrypted, shown on `/v2-account` before payment only when "show" is ticked and name, dealer number and address are filled.
+- `/api/v2/me/picks`: Free sees the count of open sealed picks, Pro V2's own open picks, Business every contender and a daily file. Real content exists from the first sealed sheet (30.11).
+- Live checks after the deploy (pg_net): pulse `build` 0c29f5c496099749 = the repository; `/api/v2/business` 200 `{"set":false}` (also through likelink2.vercel.app); `/api/v2/admin/business` 404 without her session; `/api/v2/me/picks` 401 without a sign-in.
+- Her three steps to open paid plans: `/admin` (signed in to the Studio in the same browser) → register the passkey → "הכנת המסלולים ב־PayPal" → "פתיחת הרכישה". Nothing in PayPal is created before she presses the button.
+

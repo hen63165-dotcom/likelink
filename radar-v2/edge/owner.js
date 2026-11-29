@@ -272,6 +272,23 @@ export async function ownerRoute(req, path, ctx) {
     await post("v2_security_audits", { check_name: "billing_switch", ok: true, detail: { on: b.on, env: e }, action: `billing:${b.on ? "on" : "off"}` });
     return ok();
   }
+  // The dealer's details (14ג), kept encrypted; shown before payment only once she chooses to show them.
+  if (path === "/api/v2/admin/business" && req.method === "GET") {
+    const b = await config("business");
+    let d = {};
+    if (b?.sealed) { try { d = JSON.parse(await openText(b.sealed)); } catch { d = {}; } }
+    return ok({ name: d.name || "", dealerId: d.dealerId || "", address: d.address || "", contact: d.contact || "", show: b?.show === true, saved: b?.saved_at || null });
+  }
+  if (path === "/api/v2/admin/business" && req.method === "POST") {
+    const b = await bodyJson(req, 2048);
+    const clean = (x, n) => String(x ?? "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
+    const d = { name: clean(b?.name, 80), dealerId: clean(b?.dealerId, 20), address: clean(b?.address, 160), contact: clean(b?.contact, 120) };
+    if (d.dealerId && !/^[0-9]{5,12}$/.test(d.dealerId)) return fail(route, "bad_request", 400, renew);
+    const show = b?.show === true && Boolean(d.name && d.dealerId && d.address);
+    await setConfig("business", { sealed: await sealText(JSON.stringify(d)), show, saved_at: new Date().toISOString() });
+    await post("v2_security_audits", { check_name: "business_details", ok: true, detail: { show, complete: Boolean(d.name && d.dealerId && d.address) }, action: "business_details_saved" });
+    return ok({ ok: true, show });
+  }
   if (path === "/api/v2/admin/refunds" && req.method === "GET") {
     return ok({ refunds: (await db("v2_refund_requests?select=id,provider_ref,env,amount,fee,currency,reason,created_at,done_at,done_ref&order=created_at.desc&limit=50")) || [] });
   }

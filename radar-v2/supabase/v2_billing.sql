@@ -61,3 +61,8 @@ language sql stable security definer set search_path = public, pg_catalog as $$
 $$;
 revoke all on function public.v2_overview() from public, anon, authenticated;
 grant execute on function public.v2_overview() to service_role;
+
+-- The buyer's confirmation that the purchase is for business use (the owner, 29.11: Radar V2 is sold to
+-- businesses, shops and marketers), recorded with the subscription it was given for.
+alter table public.v2_subscriptions add column if not exists purpose text check (purpose is null or purpose = 'business');
+alter table public.v2_subscriptions add column if not exists purpose_at timestamptz;

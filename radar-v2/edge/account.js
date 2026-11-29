@@ -6,10 +6,10 @@
 import { loginOptions, registrationOptions, verifyAssertion, verifyRegistration } from "./webauthn.js";
 import { cookieOf, makeSession, readSession, setCookie } from "./session.js";
 import { CURRENCY, FIRST_CYCLE_CAP, V2_PLANS, cancelTerms, client as paypal, eventEffect, paypalEnv, readSubscription, tierOf } from "./paypal.js";
-import { SITE, bodyJson, bodyText, config, db, env, fail, out, patch, post, sameSite, sessionMac } from "./io.js";
+import { SITE, bodyJson, bodyText, config, db, env, fail, openText, out, patch, post, sameSite, sessionMac } from "./io.js";
 import { alert, newChallenge, takeChallenge } from "./owner.js";
 
-export const V2_TERMS_VERSION = "v2-2026-11-29";
+export const V2_TERMS_VERSION = "v2-2026-11-29b";
 const GOALS = ["store", "affiliate", "creator"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -108,6 +108,15 @@ export async function accountRoute(req, path, ctx) {
     return out({ ok: true });
   }
 
+  // The dealer's details, shown before payment once the owner saved them and chose to show them.
+  if (path === "/api/v2/business" && req.method === "GET") {
+    const b = await config("business");
+    if (!b?.sealed || b.show !== true) return out({ set: false });
+    let d = {};
+    try { d = JSON.parse(await openText(b.sealed)); } catch { return out({ set: false }); }
+    return out({ set: true, name: d.name || null, dealerId: d.dealerId || null, address: d.address || null, contact: d.contact || null });
+  }
+
   if (!/^\/api\/v2\/(auth|me|billing)(\/|$)/.test(path)) return null;
   if (!(await ctx.enabled("accounts"))) return fail(route, "paused", 503);
   if (req.method === "POST" && !sameSite(req)) return fail(route, "not_found", 404);
@@ -173,6 +182,20 @@ export async function accountRoute(req, path, ctx) {
     const [fresh] = (await db(`v2_accounts?id=eq.${a.id}&select=id,goal,tier,locale,terms_version,terms_at,session_epoch,created_at,last_seen_at`)) || [a];
     return withSession(fresh, publicAccount(fresh, subs, billing, await seatsLeft(billing)));
   }
+  // The paid plans' content: the day's sealed V2 forecasts before their public reveal (Pro: V2's own
+  // picks; Business: every contender of the sheet, also as a file). Free sees how many are sealed.
+  if (path === "/api/v2/me/picks" && req.method === "GET") {
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = (await db(`v2_predictions?due=gte.${today}&select=id,d,kind,h,contender,claim,due&order=d.desc,kind.asc,h.asc&limit=2000`)) || [];
+    const own = rows.filter((r) => r.contender === "v2");
+    if (a.tier === "free") return out({ tier: "free", open: own.length, picks: [] });
+    const show = a.tier === "business" ? rows : own;
+    const picks = show.map((r) => ({
+      d: r.d, kind: r.kind === "g" ? "growth" : "arrival", h: r.h, contender: r.contender, due: r.due, rank: r.claim?.rank ?? null,
+      ...(r.kind === "g" ? { items: (r.claim?.basket || []).slice(0, 50).map((id) => ({ id, url: `https://www.aliexpress.com/item/${encodeURIComponent(id)}.html` })), base: r.claim?.base ?? null } : { phrase: r.claim?.phrase || "", base: r.claim?.base || null }),
+    }));
+    return out({ tier: a.tier, open: own.length, picks }, 200, a.tier === "business" && new URL(req.url).searchParams.get("download") === "1" ? { "content-disposition": `attachment; filename="likelink-radar-v2-sealed-${today}.json"` } : {});
+  }
   if (path === "/api/v2/me/goal" && req.method === "POST") {
     const b = await bodyJson(req, 512);
     if (!GOALS.includes(b?.goal)) return fail(route, "bad_request", 400);
@@ -227,6 +250,7 @@ export async function accountRoute(req, path, ctx) {
     const plan = V2_PLANS[b?.plan] ? b.plan : null;
     if (!plan) return fail(route, "bad_request", 400);
     if (a.terms_version !== V2_TERMS_VERSION) return fail(route, "terms_required", 428);
+    if (b.business !== true) return fail(route, "business_required", 428); // a business purchase (B2B), confirmed by the buyer
     const subs = await subsOf();
     if (subs.some((s) => s.env === billing.env && (s.status === "ACTIVE" || (s.status === "PENDING" && Date.now() - Date.parse(s.created_at) < 3_600_000)))) return fail(route, "already_subscribed", 409);
     if ((await seatsLeft(billing)) <= 0) return fail(route, "first_cycle_full", 409);
@@ -234,7 +258,7 @@ export async function accountRoute(req, path, ctx) {
     try { created = await pp().subscribe(billing.plans[plan], a.id, { ok: `${SITE}/v2-account?paypal=ok`, cancel: `${SITE}/v2-account?paypal=cancel` }); } catch { return fail(route, "paypal_unavailable", 502); }
     const approve = (created.links || []).find((l) => l.rel === "approve")?.href || "";
     if (!/^https:\/\/www\.(sandbox\.)?paypal\.com\//.test(approve) || !/^I-[A-Z0-9]{6,40}$/.test(String(created.id || ""))) return fail(route, "paypal_unavailable", 502);
-    await post("v2_subscriptions", { account_id: a.id, tier: V2_PLANS[plan].tier, provider: "paypal", provider_ref: created.id, env: billing.env, status: "PENDING" });
+    await post("v2_subscriptions", { account_id: a.id, tier: V2_PLANS[plan].tier, provider: "paypal", provider_ref: created.id, env: billing.env, status: "PENDING", purpose: "business", purpose_at: new Date().toISOString() });
     return out({ ok: true, approve });
   }
   return fail(route, "not_found", 404);

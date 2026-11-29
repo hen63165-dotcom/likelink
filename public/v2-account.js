@@ -1,7 +1,8 @@
 // 👤 The account page of Radar V2: sign up with the terms and a passkey, sign in with the passkey, see
 // the plan, pay through PayPal (only while the owner has opened the paid plans), cancel in one click,
-// export or delete the account's data. Every number on the page comes from /api/v2/me.
-const TERMS = "v2-2026-11-29";
+// export or delete the account's data, see the day's sealed forecasts the plan opens. Every number on
+// the page comes from /api/v2/me and /api/v2/me/picks; the dealer's details from /api/v2/business.
+const TERMS = "v2-2026-11-29b";
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const msg = (t) => { $("[data-msg]").textContent = t || ""; };
@@ -27,11 +28,13 @@ async function api(path, { method = "GET", body } = {}) {
 }
 const why = (r) => ({ 0: "אין חיבור כרגע. אפשר לנסות שוב.", 429: "יותר מדי ניסיונות. אפשר לנסות שוב בעוד דקה.", 503: "החלק הזה מושהה לבדיקה. אפשר לנסות שוב מאוחר יותר." }[r.status] || {
   challenge_expired: "השלב פג. אפשר להתחיל שוב.", passkey_refused: "המפתח לא התקבל. אפשר לנסות שוב.", terms_required: "יש לאשר את התנאים.",
-  billing_off: "הרכישה עדיין סגורה.", already_subscribed: "לחשבון כבר יש מסלול פעיל.", first_cycle_full: "מחזור הגישה הראשון מלא.", paypal_unavailable: "PayPal לא אישר. שום דבר לא השתנה. אפשר לנסות שוב.",
+  billing_off: "הרכישה עדיין סגורה.", business_required: "יש לאשר שהרכישה לצורך עסקי או מסחרי.", billing_not_ready: "המסלולים ב־PayPal עדיין לא הוכנו.", already_subscribed: "לחשבון כבר יש מסלול פעיל.", first_cycle_full: "מחזור הגישה הראשון מלא.", paypal_unavailable: "PayPal לא אישר. שום דבר לא השתנה. אפשר לנסות שוב.",
 }[r.data?.error] || "הפעולה לא הושלמה. אפשר לנסות שוב.");
 
 let period = "m";
 let me = null;
+const KIND = { growth: "צמיחה בהזמנות", arrival: "הגעה למדינה" };
+const WHO = { v2: "רדאר V2", rank: "הדירוג הפשוט", random: "הגרלה" };
 
 function paint() {
   for (const card of $$("[data-plan]")) {
@@ -39,12 +42,61 @@ function paint() {
     card.querySelector("[data-price]").textContent = `₪${nf.format(p)}`;
     card.querySelector("[data-per]").textContent = period === "m" ? "לחודש" : `לשנה · כ־₪${nf.format(Math.round(p / 12))} לחודש`;
     const buy = card.querySelector("[data-buy]");
-    buy.hidden = !(me && me.billing?.on && me.account.tier === "free");
+    buy.hidden = !canBuy();
+    buy.disabled = !$("[data-b2b-ok]").checked;
   }
+  $("[data-b2b]").hidden = !canBuy();
   for (const b of $$("[data-period]")) b.setAttribute("aria-pressed", String(b.dataset.period === period));
   $("[data-billing-note]").textContent = me?.billing?.on
     ? `התשלום ב־PayPal. נותרו ${nf.format(me.billing.seatsLeft)} מקומות במחזור הראשון.`
     : "הרכישה נפתחת בעמוד הזה. המחירים בשקלים, כולל הכול.";
+}
+
+const canBuy = () => Boolean(me && me.billing?.on && me.account.tier === "free");
+
+async function dealer() {
+  const r = await api("/business");
+  if (r.status !== 200 || r.data?.set !== true) return;
+  $("[data-dealer-name]").textContent = r.data.name || "—";
+  $("[data-dealer-id]").textContent = r.data.dealerId || "—";
+  $("[data-dealer-address]").textContent = r.data.address || "—";
+  $("[data-dealer-contact]").textContent = r.data.contact || "—";
+  $("[data-dealer]").hidden = false;
+}
+
+async function picks() {
+  const list = $("[data-picks]");
+  list.textContent = "";
+  $("[data-picks-file]").hidden = true;
+  const r = await api("/me/picks");
+  if (r.status !== 200) { $("[data-picks-note]").textContent = why(r); return; }
+  const { tier, open = 0, picks: rows = [] } = r.data;
+  if (tier === "free") {
+    $("[data-picks-note]").textContent = open
+      ? `נעולות עכשיו ${nf.format(open)} תחזיות של רדאר V2. במסלול Free הן נפתחות ביום הציון שלהן, בספר ההוכחות.`
+      : "עוד שקט: אין כרגע תחזית נעולה פתוחה של רדאר V2.";
+    return;
+  }
+  $("[data-picks-note]").textContent = rows.length ? `${nf.format(rows.length)} תחזיות נעולות פתוחות. כל אחת מקבלת ציון בפומבי ביום שנקבע לה.` : "עוד שקט: אין כרגע תחזית נעולה פתוחה.";
+  for (const p of rows.slice(0, 60)) {
+    const li = document.createElement("li");
+    const head = document.createElement("div");
+    head.className = "k";
+    head.textContent = `${WHO[p.contender] || p.contender} · ${KIND[p.kind] || p.kind} · ${p.h} ימים · נחתמה ${day(p.d)} · ציון ${day(p.due)}`;
+    li.append(head);
+    const row = document.createElement("div");
+    if (p.kind === "growth") {
+      (p.items || []).slice(0, 10).forEach((it, i) => {
+        if (i) row.append(" · ");
+        row.append(Object.assign(document.createElement("a"), { href: it.url, target: "_blank", rel: "noopener nofollow", textContent: `פריט ${it.id}` }));
+      });
+    } else {
+      row.textContent = p.phrase || "";
+    }
+    li.append(row);
+    list.append(li);
+  }
+  $("[data-picks-file]").hidden = tier !== "business";
 }
 
 function show(data) {
@@ -59,6 +111,7 @@ function show(data) {
     $("[data-goal]").textContent = GOAL[me.account.goal] || "—";
     $("[data-reterms]").hidden = me.account.termsCurrent;
     $("[data-cancel]").hidden = !sub || !["ACTIVE", "PENDING", "PAYMENT_FAILED", "SUSPENDED"].includes(sub.status);
+    picks();
   }
   paint();
 }
@@ -115,11 +168,14 @@ $("[data-accept]").addEventListener("click", async () => {
 });
 
 for (const b of $$("[data-period]")) b.addEventListener("click", () => { period = b.dataset.period; paint(); });
+$("[data-b2b-ok]").addEventListener("change", paint);
+$("[data-picks-file]").addEventListener("click", () => { location.href = "/api/v2/me/picks?download=1"; });
 for (const card of $$("[data-plan]")) {
   card.querySelector("[data-buy]").addEventListener("click", async () => {
     const plan = `${card.dataset.plan}_${period}`;
+    if (!$("[data-b2b-ok]").checked) return msg(why({ status: 428, data: { error: "business_required" } }));
     msg("מעביר ל־PayPal…");
-    const r = await api("/billing/checkout", { method: "POST", body: { plan } });
+    const r = await api("/billing/checkout", { method: "POST", body: { plan, business: true } });
     if (r.status === 200 && /^https:\/\/www\.(sandbox\.)?paypal\.com\//.test(r.data?.approve || "")) { location.href = r.data.approve; return; }
     msg(why(r));
   });
@@ -156,6 +212,7 @@ $("[data-logout-all]").addEventListener("click", async () => { await api("/auth/
 // Back from PayPal: the page asks again until PayPal's own word arrives (at most a minute and a half).
 (async () => {
   const back = new URLSearchParams(location.search).get("paypal");
+  dealer();
   await load();
   if (back === "cancel") msg("התשלום ב־PayPal לא הושלם. שום דבר לא חויב.");
   if (back === "ok") {

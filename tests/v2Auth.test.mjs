@@ -55,7 +55,7 @@ function authenticator() {
 }
 
 // ── the stand-in backend ───────────────────────────────────────────────────────────────────────
-const T = { v2_flags: ["public", "go", "verify", "pulse", "ingest", "accounts", "billing"].map((name) => ({ name, enabled: true })), v2_config: [], v2_challenges: [], v2_passkeys: [], v2_accounts: [], v2_subscriptions: [], v2_payment_events: [], v2_refund_requests: [], v2_security_audits: [], v2_daily_digests: [{ d: "2026-11-30", body: { money: { payments: 0 } }, read_at: null }], v2_push_subscriptions: [], v2_ledger: [] };
+const T = { v2_flags: ["public", "go", "verify", "pulse", "ingest", "accounts", "billing"].map((name) => ({ name, enabled: true })), v2_config: [], v2_challenges: [], v2_passkeys: [], v2_accounts: [], v2_subscriptions: [], v2_payment_events: [], v2_refund_requests: [], v2_security_audits: [], v2_daily_digests: [{ d: "2026-11-30", body: { money: { payments: 0 } }, read_at: null }], v2_push_subscriptions: [], v2_ledger: [], v2_predictions: [] };
 const KEY = { v2_flags: ["name"], v2_config: ["name"], v2_challenges: ["id"], v2_passkeys: ["credential_id"], v2_accounts: ["id"], v2_subscriptions: ["provider", "provider_ref"], v2_payment_events: ["event_id"], v2_refund_requests: ["id"], v2_daily_digests: ["d"], v2_push_subscriptions: ["endpoint"] };
 let seq = 0;
 const cmp = (a, b) => { const x = Date.parse(a); const y = Date.parse(b); return Number.isFinite(x) && Number.isFinite(y) ? x - y : String(a).localeCompare(String(b)); };
@@ -65,6 +65,7 @@ function cond(row, col, expr) {
   if (op === "eq") return String(row[col]) === val;
   if (op === "is") return val === "true" ? row[col] === true : val === "false" ? row[col] === false : row[col] == null;
   if (op === "gt") return row[col] != null && cmp(row[col], val) > 0;
+  if (op === "gte") return row[col] != null && cmp(row[col], val) >= 0;
   throw new Error(`op ${op}`);
 }
 function splitTop(s) { const parts = []; let depth = 0; let cur = ""; for (const ch of s) { if (ch === "(") depth++; if (ch === ")") depth--; if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch; } if (cur) parts.push(cur); return parts; }
@@ -312,10 +313,17 @@ test("accounts and billing: terms first, a passkey, PayPal's own word, one-click
   assert.equal(Object.keys(pp.plans).length, 4);
   assert.equal((await call("/api/v2/admin/billing/switch", { method: "POST", cookie: room, body: { on: true } })).status, 200);
 
-  const co = await call("/api/v2/billing/checkout", { method: "POST", cookie: user, body: { plan: "pro_m" } });
+  // Sold for business use (B2B): no checkout without the buyer's confirmation, which is kept with the plan.
+  const noBiz = await call("/api/v2/billing/checkout", { method: "POST", cookie: user, body: { plan: "pro_m" } });
+  assert.equal(noBiz.status, 428);
+  assert.equal(noBiz.json.error, "business_required");
+  assert.equal(Object.keys(pp.subs).length, 0, "nothing reaches PayPal without the confirmation");
+  const co = await call("/api/v2/billing/checkout", { method: "POST", cookie: user, body: { plan: "pro_m", business: true } });
   assert.equal(co.status, 200);
+  assert.equal(T.v2_subscriptions[0].purpose, "business");
+  assert.ok(T.v2_subscriptions[0].purpose_at);
   assert.match(co.json.approve, /^https:\/\/www\.sandbox\.paypal\.com\//);
-  assert.equal((await call("/api/v2/billing/checkout", { method: "POST", cookie: user, body: { plan: "biz_m" } })).status, 409, "one plan at a time");
+  assert.equal((await call("/api/v2/billing/checkout", { method: "POST", cookie: user, body: { plan: "biz_m", business: true } })).status, 409, "one plan at a time");
   const subId = Object.keys(pp.subs)[0];
   assert.equal(pp.subs[subId].custom_id, acc.id);
 
@@ -343,6 +351,20 @@ test("accounts and billing: terms first, a passkey, PayPal's own word, one-click
   assert.equal(T.v2_accounts[0].tier, "pro");
   const m2 = await call("/api/v2/me", { cookie: user });
   assert.equal(m2.json.subscriptions[0].status, "ACTIVE");
+
+  // What the plan opens: the day's sealed V2 picks before their reveal (Pro: V2's own; Business: all).
+  const today = new Date().toISOString().slice(0, 10);
+  const later = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  T.v2_predictions.push(
+    { id: 1, d: today, kind: "g", h: 3, contender: "v2", claim: { rank: 1, basket: ["1005001"], base: 40 }, due: later },
+    { id: 2, d: today, kind: "g", h: 3, contender: "rank", claim: { rank: 1, basket: ["1005002"], base: 30 }, due: later },
+    { id: 3, d: "2026-01-01", kind: "g", h: 3, contender: "v2", claim: { rank: 1, basket: ["1005003"] }, due: "2026-01-04" });
+  const mine = await call("/api/v2/me/picks", { cookie: user });
+  assert.equal(mine.status, 200);
+  assert.equal(mine.json.tier, "pro");
+  assert.deepEqual(mine.json.picks.map((x) => [x.contender, x.items[0].id]), [["v2", "1005001"]], "Pro: V2's own open picks only, never a graded one");
+  assert.equal(mine.json.picks[0].items[0].url, "https://www.aliexpress.com/item/1005001.html");
+  assert.equal((await call("/api/v2/me/picks?download=1", { cookie: user })).headers.get("content-disposition"), null, "the file is Business only");
   assert.equal(m2.json.billing.seatsLeft, 99);
 
   // Export: her own records, as a file.
@@ -362,6 +384,23 @@ test("accounts and billing: terms first, a passkey, PayPal's own word, one-click
   assert.equal(T.v2_refund_requests.length, 1, "within 14 days: a refund request for her to pay in PayPal");
   assert.equal(T.v2_refund_requests[0].amount, 141.55);
   assert.equal(T.v2_accounts[0].tier, "free", "within 14 days access ends now");
+
+  // Free sees how many are sealed, never which.
+  const freePicks = await call("/api/v2/me/picks", { cookie: user });
+  assert.deepEqual(freePicks.json, { tier: "free", open: 1, picks: [] });
+
+  // The dealer's details: saved sealed in the room, shown before payment only once she chose to show them.
+  assert.deepEqual((await call("/api/v2/business")).json, { set: false });
+  assert.equal((await call("/api/v2/admin/business", { cookie: user })).status, 404, "the room's address is a 404 to a user");
+  assert.equal((await call("/api/v2/admin/business", { method: "POST", cookie: room, body: { name: "LikeLink", dealerId: "12a45", address: "x", show: true } })).status, 400, "a dealer number is digits only");
+  const saved = await call("/api/v2/admin/business", { method: "POST", cookie: room, body: { name: "LikeLink", dealerId: "000000000", address: "ת.ד. 1", contact: "a@b.c", show: false } });
+  assert.deepEqual(saved.json, { ok: true, show: false });
+  assert.ok(!JSON.stringify(T.v2_config).includes("000000000"), "stored sealed, never in the clear");
+  assert.deepEqual((await call("/api/v2/business")).json, { set: false }, "saved but not shown");
+  assert.equal((await call("/api/v2/admin/business", { cookie: room })).json.dealerId, "000000000");
+  assert.equal((await call("/api/v2/admin/business", { method: "POST", cookie: room, body: { name: "LikeLink", dealerId: "000000000", address: "ת.ד. 1", contact: "a@b.c", show: true } })).json.show, true);
+  assert.deepEqual((await call("/api/v2/business")).json, { set: true, name: "LikeLink", dealerId: "000000000", address: "ת.ד. 1", contact: "a@b.c" });
+  assert.equal((await call("/api/v2/admin/business", { method: "POST", cookie: room, body: { name: "LikeLink", show: true } })).json.show, false, "shown only with name, number and address");
 
   // Delete my data: the account and its passkeys go; the payment records stay (the law: 7 years).
   assert.equal((await call("/api/v2/me/delete", { method: "POST", cookie: user, body: {} })).status, 400, "only with the confirmation");

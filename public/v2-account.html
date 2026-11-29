@@ -54,6 +54,13 @@
   dl.facts dd { margin: 0; }
   [role="status"] { min-height: 1.6em; font-weight: 600; }
   .note { color: var(--muted); font-size: 15px; }
+  .gets { margin: 10px 0 0; padding-inline-start: 18px; color: var(--muted); font-size: 15px; }
+  .gets li { margin: 2px 0; }
+  .b2b { margin: 16px 0 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+  .dealer { margin-top: 14px; }
+  .picks { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .picks li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 15px; }
+  .picks .k { color: var(--muted); font-size: 14px; }
   footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
   [hidden] { display: none !important; }
   @media (max-width: 520px) { dl.facts { grid-template-columns: 1fr; } dl.facts dd { margin-bottom: 8px; } }
@@ -118,6 +125,12 @@
         <button class="danger" type="button" data-delete>מחיקת החשבון והנתונים לצמיתות</button>
       </div>
     </div>
+    <div class="card" style="margin-top:12px">
+      <h2>התחזיות הנעולות שלי</h2>
+      <p class="note" data-picks-note>טוען…</p>
+      <ul class="picks" data-picks></ul>
+      <div class="row"><button class="ghost" type="button" data-picks-file hidden>הורדת הקובץ של היום</button></div>
+    </div>
   </section>
 
   <section>
@@ -131,22 +144,45 @@
       <div class="card plan">
         <h3>Free</h3>
         <div class="price">₪0</div>
-        <p class="note">התראות נבחרות וספר ההוכחות הפתוח: כל תחזית נעולה ואימות שלה בדפדפן.</p>
+        <ul class="gets">
+          <li>התראות נבחרות</li>
+          <li>ספר ההוכחות הפתוח: כל תחזית נעולה ואימות שלה בדפדפן</li>
+        </ul>
       </div>
       <div class="card plan" data-plan="pro">
         <h3>Pro</h3>
         <div class="price" data-price></div>
         <div class="per" data-per></div>
-        <div class="row"><button class="primary" type="button" data-buy hidden>תשלום ב־PayPal</button></div>
+        <ul class="gets">
+          <li>כל מה שב־Free</li>
+          <li>התחזיות הנעולות של היום, לפני שהן נחשפות לציבור ביום הציון שלהן</li>
+        </ul>
+        <div class="row"><button class="primary" type="button" data-buy hidden disabled>תשלום ב־PayPal</button></div>
       </div>
       <div class="card plan" data-plan="biz">
         <h3>Business</h3>
         <div class="price" data-price></div>
         <div class="per" data-per></div>
-        <div class="row"><button class="primary" type="button" data-buy hidden>תשלום ב־PayPal</button></div>
+        <ul class="gets">
+          <li>כל מה שב־Pro</li>
+          <li>כל המתחרים הנעולים של היום, כולל הדירוג הפשוט וההגרלה</li>
+          <li>קובץ יומי להורדה</li>
+        </ul>
+        <div class="row"><button class="primary" type="button" data-buy hidden disabled>תשלום ב־PayPal</button></div>
       </div>
     </div>
+    <div class="b2b" data-b2b hidden>
+      <label class="check"><input type="checkbox" data-b2b-ok> <span>אני מאשר/ת כי הרכישה מתבצעת לצורך עסקי/מסחרי ובהתאם ל<a href="/v2-terms" target="_blank" rel="noopener">תנאי השימוש</a> של LikeLink</span></label>
+      <p class="note" style="margin:8px 0 0">ביטול בקליק אחד באזור החשבון: החיוב הבא נעצר מיד ב־PayPal.</p>
+    </div>
+    <dl class="facts dealer" data-dealer hidden>
+      <dt>העסק</dt><dd data-dealer-name></dd>
+      <dt>מספר עוסק</dt><dd><bdi dir="ltr" data-dealer-id></bdi></dd>
+      <dt>כתובת למכתבים</dt><dd data-dealer-address></dd>
+      <dt>פנייה</dt><dd data-dealer-contact></dd>
+    </dl>
     <p class="note" data-billing-note>הרכישה נפתחת בעמוד הזה. המחירים בשקלים, כולל הכול.</p>
+    <p class="note">המסלולים בתשלום מיועדים לשימוש עסקי ומסחרי: לעסקים, לחנויות ולמשווקים. התוכן בתשלום קיים מהיום שבו נחתם גיליון ראשון של רדאר V2.</p>
     <p class="note">המסלול השנתי הוא תקופה אחת של 12 חודשים, בלי חידוש אוטומטי. ביטול בקליק אחד: החיוב הבא נעצר מיד ב־PayPal. ביטול תוך 14 יום מזכה בהחזר בניכוי 5% או ₪100, הנמוך מביניהם.</p>
   </section>
 </main>

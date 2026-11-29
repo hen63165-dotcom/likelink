@@ -22,7 +22,7 @@ const TABS = [
   ["site", "ניהול האתר"],
 ];
 const FLAG_LABELS = { public: "כל הנתיבים הציבוריים", go: "קישורים חכמים", verify: "אימות יום חתום", pulse: "הדופק הציבורי", ingest: "קליטה מהריצה היומית", accounts: "כניסה והרשמה", billing: "רכישת מסלולים" };
-const CHECK_LABELS = { sentinel_outside: "בדיקת השומר מבחוץ", rls_and_triggers: "הרשאות ונעילות במסד", isolate: "נתיב הושהה", admin_block: "ניסיון כניסה נחסם", owner_flag: "שינוי מתג", owner_key_registered: "מפתח הבעלים נרשם", owner_reset: "מפתח הבעלים אופס", billing_setup: "הכנת PayPal", billing_switch: "מתג התשלומים", paypal_webhook: "הודעת PayPal שלא אומתה" };
+const CHECK_LABELS = { sentinel_outside: "בדיקת השומר מבחוץ", rls_and_triggers: "הרשאות ונעילות במסד", isolate: "נתיב הושהה", admin_block: "ניסיון כניסה נחסם", owner_flag: "שינוי מתג", owner_key_registered: "מפתח הבעלים נרשם", owner_reset: "מפתח הבעלים אופס", billing_setup: "הכנת PayPal", billing_switch: "מתג התשלומים", business_details: "פרטי העסק", paypal_webhook: "הודעת PayPal שלא אומתה" };
 
 function Stat({ label, value, note }) {
   return (
@@ -50,6 +50,7 @@ export default function CommandRoom({ onClosed }) {
   const [openDigest, setOpenDigest] = useState(null);
   const [audits, setAudits] = useState([]);
   const [refunds, setRefunds] = useState([]);
+  const [biz, setBiz] = useState(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const last = useRef(Date.now());
@@ -61,8 +62,9 @@ export default function CommandRoom({ onClosed }) {
   }, [onClosed]);
 
   const load = useCallback(async () => {
-    const [o, d, s, rf] = await Promise.all([call("/admin/overview"), call("/admin/digests"), call("/admin/security"), call("/admin/refunds")]);
+    const [o, d, s, rf, bz] = await Promise.all([call("/admin/overview"), call("/admin/digests"), call("/admin/security"), call("/admin/refunds"), call("/admin/business")]);
     if (o?.status === 200) setOv(o.data);
+    if (bz?.status === 200) setBiz(bz.data);
     if (d?.status === 200) setDigests(d.data.digests || []);
     if (s?.status === 200) setAudits(s.data.audits || []);
     if (rf?.status === 200) setRefunds(rf.data.refunds || []);
@@ -265,8 +267,20 @@ export default function CommandRoom({ onClosed }) {
               {ov?.billing?.ready && !ov?.billing?.on ? <Btn disabled={busy} onClick={() => act("/admin/billing/switch", { on: true }, "הרכישה פתוחה.")}>פתיחת הרכישה</Btn> : null}
               {ov?.billing?.on ? <Btn tone="ghost" disabled={busy} onClick={() => act("/admin/billing/switch", { on: false }, "הרכישה נסגרה.")}>סגירת הרכישה</Btn> : null}
             </div>
-            <p className="text-xs opacity-70">לפני פתיחת הרכישה: חוק הגנת הצרכן (סעיף 14ג) מחייב להציג ללקוח בעסקה מרחוק את שם העוסק, מספר העוסק וכתובתו. הפרטים האלה לא מפורסמים כרגע באתר.</p>
+            <p className="text-xs opacity-70">המסלולים נמכרים לשימוש עסקי ומסחרי: לפני התשלום הקונה מאשר זאת בתיבה ייעודית, והאישור נשמר עם המנוי. האישור אינו גורע מזכות שהדין מקנה לצרכן.</p>
             <p className="text-xs opacity-70">המחירים: Pro ‏₪149 לחודש או ₪1,390 לשנה · Business ‏₪399 לחודש או ₪3,790 לשנה. המסלול השנתי הוא תקופה אחת של 12 חודשים, בלי חידוש אוטומטי.</p>
+          </Section>
+          <Section title="פרטי העסק">
+            <p className="text-sm opacity-80">הפרטים נשמרים מוצפנים. כשהתיבה ״להציג בעמוד המסלולים״ מסומנת והשם, מספר העוסק והכתובת מלאים, הם מוצגים לקונה לפני התשלום.</p>
+            <form key={biz?.saved || "new"} className="space-y-2" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); act("/admin/business", { name: String(f.get("name") || ""), dealerId: String(f.get("dealerId") || ""), address: String(f.get("address") || ""), contact: String(f.get("contact") || ""), show: f.get("show") === "on" }, "הפרטים נשמרו."); }}>
+              <label className="block text-sm">שם העסק<input name="name" maxLength={80} defaultValue={biz?.name || ""} className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2" /></label>
+              <label className="block text-sm">מספר עוסק<input name="dealerId" dir="ltr" inputMode="numeric" pattern="[0-9]{5,12}" maxLength={12} defaultValue={biz?.dealerId || ""} className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2" /></label>
+              <label className="block text-sm">כתובת למכתבים (למשל תא דואר)<input name="address" maxLength={160} defaultValue={biz?.address || ""} className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2" /></label>
+              <label className="block text-sm">פנייה (מייל או טלפון של העסק)<input name="contact" maxLength={120} defaultValue={biz?.contact || ""} className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2" /></label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="show" defaultChecked={biz?.show === true} /> להציג בעמוד המסלולים</label>
+              <button type="submit" disabled={busy} className="rounded-xl px-4 py-2 text-sm font-semibold bg-white text-black disabled:opacity-50">שמירת הפרטים</button>
+            </form>
+            <p className="text-xs opacity-70">מצב: {biz?.show ? "מוצג לקונים" : "לא מוצג"}{biz?.saved ? <> · נשמר <Ltr>{when(biz.saved)}</Ltr></> : null}</p>
           </Section>
           <Section title="בקשות החזר">
             {!refunds.length ? <p className="text-sm opacity-70">אין בקשות.</p> : null}
