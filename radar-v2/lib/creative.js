@@ -19,6 +19,9 @@ export const CREATIVE = Object.freeze({
   // The pre-registered 30-morning blind test of the existing radar (CLAUDE.md, the owner's plan).
   test: Object.freeze({ start: "2026-11-29", end: "2026-12-28", mornings: 30 }),
   voiceLabel: "קריינות: קול ממוחשב",
+  // The owner's Telegram channel (29.11: "bring people to Telegram without my posting by hand"): every package's DM
+  // carries it after the verification page, so each "רדאר" comment also brings a reader to the channel.
+  telegram: "https://t.me/likelink_deals",
   hashtags: Object.freeze(["#רדאר", "#טרנדים", "#אליאקספרס", "#יזמות", "#ביטקוין"]),
 });
 
@@ -393,7 +396,7 @@ export function buildPackage(facts, { variants = {} } = {}) {
     youtube: { title: String(lines[0]).slice(0, 95), description: [body(1800), "", CREATIVE.voiceLabel, "#Shorts"].join("\n") },
     links,
     pinned: { reel: `דף האימות 👈 ${links.reel.instagram}`, carousel: `דף האימות 👈 ${links.carousel.instagram}` },
-    dm: `היי, הנה דף האימות של הרדאר: ${links.reel.instagram}`,
+    dm: `היי, הנה דף האימות של הרדאר: ${links.reel.instagram}\nעדכוני הבוקר של הרדאר גם בערוץ הטלגרם: ${CREATIVE.telegram}`,
     trigger: CREATIVE.trigger,
     sound: {
       shorts: "קריינות בלבד, בלי מוזיקה.",

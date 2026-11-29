@@ -234,3 +234,13 @@ test("Telegram gets the reel's bytes (GitHub serves release assets as octet-stre
   assert.deepEqual(await telegram(pkg, files, { fetchImpl: refuse, creds }), { id: 9 });
   assert.deepEqual(await telegram(pkg, files, { fetchImpl: fake, creds: async () => ({ bot: "", chat: "" }) }), { skip: "telegram_not_connected" });
 });
+
+test("every package's DM carries the verification page and then the owner's Telegram channel; never a post body", async () => {
+  const pkg = buildPackage(facts());
+  const [first, second] = pkg.dm.split("\n");
+  assert.match(first, /דף האימות/);
+  assert.match(second, /https:\/\/t\.me\/likelink_deals$/);
+  for (const t of Object.values(pkg.posts)) assert.doesNotMatch(t, /t\.me\//, "the channel's link only in the DM");
+  assert.ok(creativeQa(pkg, facts()).ok);
+  assert.doesNotMatch(pkg.dm, /(^|[^א-ת])[ושכלבמה]{0,2}(לא|אין)([^א-ת]|$)/);
+});
