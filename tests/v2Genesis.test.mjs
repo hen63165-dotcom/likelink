@@ -146,6 +146,10 @@ test("the Genesis Lock card: the countdown to the morning run, the sentinel's li
   assert.equal(H.countdown(n.at, Date.parse("2026-11-29T21:00:00Z")), "08:37:00");
   assert.equal(H.ilTime(n.at), "07:37");
   assert.equal(H.nextLock(Date.parse("2026-11-30T06:10:00Z")).state, "due", "after the run's time, before its seal");
+  // GitHub has started the 05:37 UTC schedule 9–11 hours late (24–28.11): the card never says the seal lands at 07:37.
+  assert.match(H.GENESIS.next, /מתוזמנת/);
+  assert.match(H.GENESIS.late, /באיחור/);
+  assert.match(H.GENESIS.due, /באיחור/);
   assert.equal(H.nextLock(Date.parse("2026-11-30T06:10:00Z"), "2026-11-30").d, "2026-12-01", "today sealed: tomorrow's run");
   assert.equal(H.nextLock(Date.parse("2026-11-20T06:10:00Z")).d, "2026-11-30", "never before V2's first day");
   const now = Date.parse("2026-11-29T12:00:00Z");

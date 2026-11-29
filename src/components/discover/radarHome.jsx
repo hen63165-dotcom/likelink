@@ -100,11 +100,12 @@ function GenesisCard({ pulse, onVerify }) {
         <span className="v2h-seal-day" dir="ltr">{GENESIS.tag}</span>
       </div>
       <p className={`v2h-live${live.ok ? " is-ok" : ""}`} role="status"><span className="v2h-dot" aria-hidden="true" /> {L(live.he, live.en)}</p>
-      <p className="v2h-seal-label">{L(GENESIS.next, "The next cryptographic seal")}</p>
+      <p className="v2h-seal-label">{L(GENESIS.next, "The run that writes the next seal is scheduled in")}</p>
       {left ? (
         <p className="v2h-count" dir="ltr" aria-label={L(`בעוד ${left}`, `In ${left}`)}><span>{left}</span></p>
-      ) : <p className="v2h-count is-due" dir="rtl">{L("בריצה", "Running")}</p>}
-      <p className="v2h-when">{L(`${dmy(next.d)} · ${ilTime(next.at)} שעון ישראל`, `${next.d} · ${ilTime(next.at)} Israel time`)}{next.state === "due" ? ` · ${L(GENESIS.due, "The morning run is scheduled for 07:37 and has not finished yet. The seal is written when it does.")}` : ""}</p>
+      ) : <p className="v2h-count is-due" dir="rtl">{L("ממתינה לריצת הבוקר", "Waiting for the morning run")}</p>}
+      <p className="v2h-when">{L(`${dmy(next.d)} · ${ilTime(next.at)} שעון ישראל`, `${next.d} · ${ilTime(next.at)} Israel time`)}</p>
+      <p className="v2h-when">{next.state === "due" ? L(GENESIS.due, "The morning run is scheduled for 07:37 and has not finished yet. GitHub sometimes starts it hours late; the seal is written when it finishes.") : L(GENESIS.late, "GitHub sometimes starts it hours late; the seal is written when it finishes.")}</p>
       <ul className="v2h-seal-facts">
         {GENESIS.facts.map((f, i) => <li key={i}>{L(f, i === 0 ? "Every day links to the day before; a later change breaks the chain" : "The root, the signature and the Bitcoin anchoring appear here the moment the seal is written")}</li>)}
       </ul>
