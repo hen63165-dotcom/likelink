@@ -14,6 +14,13 @@ test("an answer is judged on its status, its type and what it says", () => {
   assert.deepEqual(judge("fn_go_forged", { status: 302, type: "", body: "" }, { status: [404, 503] }), ["fn_go_forged_status", "fn_go_forged_redirect", "fn_go_forged_not_json"]);
 });
 
+test("an injection-shaped path stopped by the firewall in front (403, its own page) passes; a 200 never does", () => {
+  const probe = probesFor(FN, { via: "fn" }).find((p) => p.name === "fn_verify_quote");
+  assert.deepEqual(judge(probe.name, { status: 403, type: "text/html", body: "<html>Forbidden</html>" }, probe.expect), []);
+  assert.deepEqual(judge(probe.name, json(404, { error: "not_found" }), probe.expect), []);
+  assert.deepEqual(judge(probe.name, json(200, { found: true }), probe.expect), ["fn_verify_quote_status"]);
+});
+
 test("only a leak, an open door or a forged link that redirected switches a route off; a slow answer never does", () => {
   assert.deepEqual(isolateFor([
     "fn_pulse_leak", "site_go_forged_redirect", "fn_ingest_noauth_open", "fn_pulse_status", "fn_selfcheck_noauth_open",

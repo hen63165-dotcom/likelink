@@ -42,7 +42,9 @@ export function probesFor(base, { honeypot = false, via = "fn" } = {}) {
   const list = [
     p("pulse", "/api/v2/pulse", { status: 200 }),
     p("verify_unsealed", "/api/v2/verify/2000-01-01", { status: [404, 503] }),
-    p("verify_quote", "/api/v2/verify/2026-11-30'%20or%201=1--", { status: 404 }),
+    // An injection-shaped path is stopped by the firewall in front of the function (403, its own
+    // page; seen 29.11) or reaches the function and gets a 404: both are a pass, a 2xx never is.
+    p("verify_quote", "/api/v2/verify/2026-11-30'%20or%201=1--", { status: [403, 404], json: false }),
     p("verify_traversal", "/api/v2/verify/2026-11-30?book=../../etc/passwd&line=" + "x".repeat(900), { status: [200, 404, 503] }),
     p("go_forged", "/go/aaaaaaaaaaaa", { status: [404, 503] }),
     p("go_garbage", "/go/%3Cscript%3E", { status: 404 }),
