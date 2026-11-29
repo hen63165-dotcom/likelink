@@ -151,11 +151,8 @@ The state includes `v2-entities.json`, `v2-world.json`, `v2-predictions.json`, `
 - `V2_TODAY=YYYY-MM-DD`: forces the day (tests only).
 - `V2_MAIN`: set by the workflow.
 
-## Next stages (each needs the owner's separate approval)
+## Stages 5–9 (the owner's go-live yes, 29.11)
 
-5. **Tables.** The `v2_*` tables (schema in the plan of 28.11), prepared as a migration **outside** `supabase/migrations/` until she approves, because that folder deploys to production on push. The runner then mirrors its state into them through a new Edge Function `radar-v2`, not the existing `api`.
-6. **Routes.** `/api/v2/*` and `/go/<token>` (the attribution token) are `vercel.json` rewrites straight to the Supabase Edge Function `radar-v2`, with no new Vercel serverless function (the owner, 28.11; the Hobby plan's limit of 12 is reached).
-   - Today `/api/*` is sent to the `api` function by a project route in Vercel's dashboard. Before relying on it, check that the `/api/v2/*` rewrite wins over that route; otherwise add the V2 route before it, as a new route only.
-7. **Execution kits.**
-8. **Workspaces, alerts and store connections.** These need V2's own terms and privacy text first.
-9. **The "V1 מול V2" page.**
+Live and checked, step by step, in `GO-LIVE.md`: the `v2_*` tables (applied through the MCP, never from `supabase/migrations/`), the Edge Function `radar-v2` (never the existing `api`), `/api/v2/*` through its own project route placed before `api-to-edge` (that route was not edited), `/go/<token>` through `vercel.json`, the main run's ledger mirror, `/v2` and `/v1-benchmark`, and the hourly sentinel.
+
+Still waiting for the owner: login (magic link / one-time code; Google needs her OAuth client), the PayPal tiers and their prices, the webhook, the execution kits and workspaces (they store a user's data, so the V2 terms come first in the login flow), and the main site's redesign (a design she approves first).

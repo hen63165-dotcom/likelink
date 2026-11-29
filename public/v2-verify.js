@@ -1,0 +1,143 @@
+// 🔐 Radar V2's ledger, checked in the visitor's own browser (Web Crypto only; nothing is sent anywhere
+// but V2's own public endpoints). The texts below are the ledger's own formats (radar-v2/lib/ledger.js);
+// tests/v2Page.test.mjs keeps them equal to it byte for byte.
+export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k"]);
+export const GENESIS = "0".repeat(64);
+export const START = "2026-11-30";
+const HEX = /^[0-9a-f]{64}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+export const rootText = (d, shas = {}) => [`v2root|${d}|v1`, ...BOOKS.map((b) => `${b}=${HEX.test(String(shas[b] || "")) ? shas[b] : "-"}`)].join("\n");
+export const chainText = (d, root, prev) => `likelink2-radar-v2|chain|${d}|${root}|${prev}`;
+export const signMessage = (d, chain) => `likelink2-radar-v2|chain|v1|${d}|${chain}`;
+
+const enc = new TextEncoder();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const fromB64 = (s) => Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0));
+export const sha256hex = async (t) => hex(await crypto.subtle.digest("SHA-256", enc.encode(t)));
+
+/** The key line sealed in the genesis book `k`. */
+export function keyFromText(t) {
+  const m = /(?:^|\n)k\|(Ed25519)\|([0-9a-f]{16})\|([A-Za-z0-9+/=]{44})\|since=(\d{4}-\d{2}-\d{2})/.exec(String(t || ""));
+  return m ? { alg: m[1], kid: m[2], pub: m[3], since: m[4] } : null;
+}
+
+/**
+ * One sealed day, recomputed here: its root from its books' hashes, its chain link from the root and
+ * the day before, and its signature with the key the chain itself sealed on the first day.
+ * sig: OK · BAD · OTHER_KEY · NO_SIG · NO_KEY · UNSUPPORTED (a browser without Ed25519).
+ */
+export async function checkDay(view, key) {
+  if (!view || !DAY.test(String(view.d)) || !HEX.test(String(view.root)) || !HEX.test(String(view.chain))) return { ok: false, root: false, chain: false, sig: "NO_SIG" };
+  const shas = Object.fromEntries(Object.entries(view.books || {}).map(([b, x]) => [b, x?.sha256]));
+  const root = (await sha256hex(rootText(view.d, shas))) === view.root;
+  const chain = (await sha256hex(chainText(view.d, view.root, view.prev))) === view.chain;
+  let sig = "NO_SIG";
+  if (view.signature?.b64) {
+    if (!key) sig = "NO_KEY";
+    else if (view.signature.kid !== key.kid) sig = "OTHER_KEY";
+    else if (hex(await crypto.subtle.digest("SHA-256", fromB64(key.pub))).slice(0, 16) !== key.kid) sig = "NO_KEY";
+    else {
+      try {
+        const pub = await crypto.subtle.importKey("raw", fromB64(key.pub), { name: "Ed25519" }, false, ["verify"]);
+        sig = (await crypto.subtle.verify({ name: "Ed25519" }, pub, fromB64(view.signature.b64), enc.encode(signMessage(view.d, view.chain)))) ? "OK" : "BAD";
+      } catch { sig = "UNSUPPORTED"; }
+    }
+  }
+  return { ok: root && chain && sig !== "BAD" && sig !== "OTHER_KEY", root, chain, sig };
+}
+
+/** Everything the page shows, from V2's public endpoints only. */
+export async function loadLedger({ fetchImpl = fetch, base = "" } = {}) {
+  const get = async (p) => {
+    const r = await fetchImpl(`${base}${p}`, { headers: { accept: "application/json" } });
+    const type = r.headers?.get?.("content-type") || "";
+    if (!/json/.test(type)) return { status: 0, body: null };
+    return { status: r.status, body: await r.json() };
+  };
+  let pulse;
+  try { pulse = await get("/api/v2/pulse"); } catch { return { state: "UNAVAILABLE" }; }
+  if (pulse.status !== 200 || !pulse.body) return { state: pulse.status === 503 ? "PAUSED" : "UNAVAILABLE" };
+  const p = pulse.body;
+  if (!p.sealedDays || !p.latest) return { state: "BEFORE_START", pulse: p };
+  const [latest, genesis] = await Promise.all([get(`/api/v2/verify/${p.latest.d}`), get(`/api/v2/verify/${p.first}?book=k`)]);
+  if (latest.status !== 200 || !latest.body?.found) return { state: "UNAVAILABLE", pulse: p };
+  const key = genesis.status === 200 ? keyFromText(genesis.body?.text) : null;
+  const check = await checkDay(latest.body, key);
+  return { state: "SEALED", pulse: p, latest: latest.body, key, check };
+}
+
+/** The verifiable days ahead: each horizon's first grading day and the day its sheet's text is revealed (due + 3). */
+export function milestones(start = START, today = new Date().toISOString().slice(0, 10)) {
+  const add = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const days = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+  return [7, 14, 30].map((h) => ({ h, due: add(start, h), reveal: add(start, h + 3), inDays: Math.max(0, days(today, add(start, h))) }));
+}
+
+// ---- the page (only in a browser) ----
+const he = (d) => (DAY.test(String(d)) ? `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}` : "");
+const short = (h) => (HEX.test(String(h)) ? `${h.slice(0, 12)}…${h.slice(-6)}` : "");
+const SIG_HE = { OK: "החתימה הדיגיטלית תקינה", BAD: "החתימה הדיגיטלית שונה מהמפתח שנחתם ביום הראשון", OTHER_KEY: "חתום במפתח אחר מזה שנחתם ביום הראשון", NO_SIG: "היום הזה נחתם בלי חתימה דיגיטלית", NO_KEY: "מפתח החתימה עוד בטעינה", UNSUPPORTED: "את החתימה (Ed25519) בודקים בכרום, ספארי או פיירפוקס עדכניים" };
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) n.setAttribute(k, v);
+  for (const k of kids.flat()) n.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return n;
+}
+
+function renderMilestones(box) {
+  const list = box.querySelector("[data-milestones]");
+  if (!list) return;
+  list.replaceChildren(...milestones().map((m) => el("li", {}, el("strong", {}, `${m.h} ימים`), ` · הציון הראשון ב־${he(m.due)}${m.inDays ? ` (בעוד ${m.inDays} ימים)` : ""} · הטקסט המלא נחשף ב־${he(m.reveal)}`)));
+}
+
+function renderCert(dlg, r) {
+  const body = dlg.querySelector("[data-cert-body]");
+  const rows = [
+    ["היום", he(r.latest.d)],
+    ["שורש היום (SHA-256)", r.latest.root],
+    ["החוליה הקודמת", r.latest.prev],
+    ["החוליה של היום", r.latest.chain],
+    ["השורש חושב מחדש בדפדפן", r.check.root ? "תואם" : "שונה מהחתום"],
+    ["החוליה חושבה מחדש בדפדפן", r.check.chain ? "תואמת" : "שונה מהחתומה"],
+    ["חתימה דיגיטלית (Ed25519)", `${SIG_HE[r.check.sig] || r.check.sig}${r.key ? ` · מפתח ${r.key.kid}, נחתם בספר ב־${he(r.key.since)}` : ""}`],
+    ["חותמות זמן בביטקוין (OpenTimestamps)", r.latest.timestamps?.length ? `${r.latest.timestamps.length} הוכחות .ots` : "עוד בדרך"],
+  ];
+  body.replaceChildren(el("dl", { class: "cert-dl" }, rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", { dir: /^[0-9a-f]{64}$/.test(v) ? "ltr" : null, class: /^[0-9a-f]{64}$/.test(v) ? "mono" : null }, v)])));
+}
+
+export async function mount(root = document) {
+  const box = root.querySelector("[data-v2-status]");
+  if (!box) return;
+  renderMilestones(root);
+  const r = await loadLedger().catch(() => ({ state: "UNAVAILABLE" }));
+  const msg = box.querySelector("[data-msg]");
+  const stats = box.querySelector("[data-stats]");
+  const badge = box.querySelector("[data-badge]");
+  box.dataset.state = r.state;
+  if (r.state === "BEFORE_START") {
+    msg.textContent = `הספר נפתח בבוקר ${he(START)}, אחרי הקריאה היומית של הרדאר. מאז נחתם כאן יום חדש בכל בוקר.`;
+    return;
+  }
+  if (r.state === "PAUSED") { msg.textContent = "ספר החתימות בבדיקה שגרתית של מערכת האבטחה. אפשר לרענן בעוד כמה דקות."; return; }
+  if (r.state !== "SEALED") { msg.textContent = "ספר החתימות נטען מהכתובת likelink2.vercel.app/v2. אפשר לרענן בעוד רגע."; return; }
+  const p = r.pulse;
+  msg.textContent = `נחתמו ${p.sealedDays === 1 ? "יום אחד" : `${p.sealedDays} ימים`}, מ־${he(p.first)} עד ${he(p.latest.d)}.`;
+  stats.replaceChildren(
+    el("li", {}, el("strong", {}, String(p.latest.claims)), " קביעות נחתמו ביום האחרון, לצד דירוג פשוט ובחירה אקראית"),
+    el("li", {}, el("strong", {}, p.chainOk ? "שלמה" : "נשברה"), " השרשרת מהיום הראשון ועד היום"),
+    el("li", {}, el("strong", {}, String(p.latest.bitcoin)), " חותמות זמן בביטקוין ליום האחרון"),
+  );
+  if (r.check.ok && p.chainOk) {
+    badge.hidden = false;
+    const dlg = root.querySelector("[data-cert]");
+    renderCert(dlg, r);
+    badge.addEventListener("click", () => dlg.showModal());
+    dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
+  } else {
+    msg.textContent += " הבדיקה בדפדפן מצאה אי־התאמה, והיא מוצגת כאן כמו שהיא.";
+  }
+}
+
+if (typeof document !== "undefined") mount();

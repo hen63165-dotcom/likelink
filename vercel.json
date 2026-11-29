@@ -24,6 +24,14 @@
   ],
   "rewrites": [
     {
+      "source": "/api/v2/:path*",
+      "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/:path*"
+    },
+    {
+      "source": "/go/:token",
+      "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/go/:token"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/google-feed?kind=sitemap"
     },

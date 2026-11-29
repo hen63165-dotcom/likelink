@@ -1,4 +1,4 @@
-// 🔗 The radar-v2 Edge Function's core (stage 6) — PREPARED, NOT DEPLOYED. Pure, so the same code is
+// 🔗 The radar-v2 Edge Function's core (stage 6), deployed 29.11 after the owner's go-live yes. Pure, so the same code is
 // tested in Node and runs in Supabase's Deno. The function is a NEW Edge Function (`radar-v2`), never
 // the existing `api`; Vercel reaches it through vercel.json rewrites only (no new Vercel function).
 //   /go/<token>            the smart link: the token's checked store links in order (failover), the
@@ -102,6 +102,10 @@ export function rates({ clicks = 0, purchases = 0, commission = 0 } = {}, { min 
   return { clicks, cvr: Math.round((purchases / clicks) * 10_000) / 100, epc: Math.round((commission / clicks) * 100) / 100 };
 }
 
+// The books whose revealed text the endpoint returns: the key, V1's root and the claims after their
+// reveal day. The weights book stays a hash here (its text is in the public ledger file).
+export const TEXT_BOOKS = /^(k|v1|[ga](?:7|14|30))$/;
+
 /** The proof of one sealed day, as anyone may see it: never a score, a weight or a reason. */
 export function verifyView(entry, { book = null, line = null } = {}) {
   if (!entry || !/^\d{4}-\d{2}-\d{2}$/.test(String(entry.d))) return { found: false };
@@ -116,7 +120,7 @@ export function verifyView(entry, { book = null, line = null } = {}) {
     books,
     signature: entry.sig ? { alg: entry.sig.alg, kid: entry.sig.kid, b64: entry.sig.b64 } : null,
     timestamps: (entry.ots || []).map((o) => ({ calendar: o.cal, ots_b64: o.b64 })),
-    ...(book ? { book, revealed: revealed !== null, ...(revealed !== null && line ? { lineFound: revealed.split("\n").includes(line) } : {}) } : {}),
+    ...(book ? { book, revealed: revealed !== null, ...(revealed !== null && TEXT_BOOKS.test(book) ? { text: revealed.slice(0, 200_000) } : {}), ...(revealed !== null && line ? { lineFound: revealed.split("\n").includes(line) } : {}) } : {}),
     how: "sha256(book text) = books[book].sha256; sha256(rootText) = root; sha256('likelink2-radar-v2|chain|' + d + '|' + root + '|' + prev) = chain; the signature over 'likelink2-radar-v2|chain|v1|' + d + '|' + chain checks with the key in the genesis book k; each .ots proof checks at opentimestamps.org.",
   };
 }

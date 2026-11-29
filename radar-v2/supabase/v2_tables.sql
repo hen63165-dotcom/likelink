@@ -1,6 +1,8 @@
--- 📡 Radar V2's tables (stage 5). PREPARED ONLY — kept outside supabase/migrations/ on purpose: a file
--- there is applied to PRODUCTION on the next push to main (CLAUDE.md). It runs only after the owner's
--- go-live "כן", by the Supabase MCP or the SQL editor, once, in one transaction.
+-- 📡 Radar V2's tables (stage 5). Kept outside supabase/migrations/ on purpose: a file there is applied
+-- to PRODUCTION on the next push to main (CLAUDE.md). APPLIED on 2026-11-29 after the owner's go-live
+-- "כן", through the Supabase MCP (migrations radar_v2_tables + radar_v2_append_only_search_path):
+-- 22 tables, RLS forced on all 22, anon reads v2_ledger only, 7 append-only tables; V1's policies,
+-- grants and kv rows compared before and after, unchanged. Never run it twice.
 -- Rules: new tables only (every name starts with v2_), nothing of Radar V1 or the site is touched;
 -- RLS on every table; the proof tables are append only (a trigger refuses UPDATE, DELETE and TRUNCATE,
 -- for every role, the service role included); no IP address, no buyer's name, no e-mail is stored:
@@ -13,6 +15,7 @@ language plpgsql as $$
 begin
   raise exception 'radar v2: % is append only (% refused)', tg_table_name, tg_op using errcode = '42501';
 end $$;
+alter function public.v2_append_only() set search_path = pg_catalog;
 
 -- 1. Entities: one product, one id.
 create table public.v2_entities (
@@ -202,11 +205,57 @@ create table public.v2_honeypot_hits (
   visitor_hash text not null check (visitor_hash ~ '^[0-9a-f]{32}$')   -- daily-salted; never an IP
 );
 
+-- 5. Subscriptions (PayPal today, any provider later: `provider` + `provider_ref`), the security
+-- sentinel's hourly record, and the switches the sentinel may turn off (a route isolated, never deleted).
+create table public.v2_subscriptions (
+  id bigserial primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  tier text not null check (tier in ('free', 'pro', 'business')),
+  provider text not null check (provider in ('paypal')),
+  provider_ref text not null,                      -- the provider's own subscription id
+  env text not null check (env in ('sandbox', 'live')),
+  status text not null check (status in ('PENDING', 'ACTIVE', 'SUSPENDED', 'CANCELLED', 'EXPIRED', 'PAYMENT_FAILED')),
+  period_end timestamptz,
+  checked_at timestamptz,                          -- the last time the provider itself was asked
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (provider, provider_ref)
+);
+create table public.v2_security_audits (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  check_name text not null,
+  ok boolean not null,
+  detail jsonb not null default '{}',              -- counts and codes only; never a key, a token or an IP
+  action text                                      -- what the sentinel did (isolate, restore), if anything
+);
+create table public.v2_flags (
+  name text primary key check (name ~ '^[a-z0-9_]{2,40}$'),
+  enabled boolean not null default true,
+  reason text,
+  updated_at timestamptz not null default now()
+);
+insert into public.v2_flags (name, enabled) values ('go', true), ('verify', true), ('ingest', true), ('pulse', true);
+
+-- The sentinel's own check, readable only by the service role: RLS and the append-only triggers on
+-- every V2 table, and that no V2 table is readable by anon besides the ledger.
+create or replace function public.v2_security_check() returns jsonb
+language sql stable security definer set search_path = public, pg_catalog as $$
+  select jsonb_build_object(
+    'tables', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname like 'v2\_%'),
+    'rls_forced', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname like 'v2\_%' and c.relrowsecurity and c.relforcerowsecurity),
+    'append_only_triggers', (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relname like 'v2\_%' and t.tgname like '%\_no\_change' and not t.tgisinternal and t.tgenabled <> 'D'),
+    'anon_readable', (select coalesce(jsonb_agg(table_name order by table_name), '[]'::jsonb) from information_schema.role_table_grants where grantee = 'anon' and privilege_type = 'SELECT' and table_schema = 'public' and table_name like 'v2\_%')
+  )
+$$;
+revoke all on function public.v2_security_check() from public, anon, authenticated;
+grant execute on function public.v2_security_check() to service_role;
+
 -- Append only: the proof never changes once written.
 do $$
 declare t text;
 begin
-  foreach t in array array['v2_ledger', 'v2_predictions', 'v2_outcomes', 'v2_entity_events', 'v2_conversion_events', 'v2_weights_vault'] loop
+  foreach t in array array['v2_ledger', 'v2_predictions', 'v2_outcomes', 'v2_entity_events', 'v2_conversion_events', 'v2_weights_vault', 'v2_security_audits'] loop
     execute format('create trigger %I before update or delete on public.%I for each row execute function public.v2_append_only()', t || '_no_change', t);
     execute format('create trigger %I before truncate on public.%I for each statement execute function public.v2_append_only()', t || '_no_truncate', t);
   end loop;
@@ -237,6 +286,10 @@ create policy v2_ws_update on public.v2_workspaces for update to authenticated
   using (owner = auth.uid()) with check (owner = auth.uid());
 
 grant select on public.v2_workspace_members to authenticated;
+
+-- A subscriber reads her own subscription; only the server (the provider's answer) writes it.
+grant select on public.v2_subscriptions to authenticated;
+create policy v2_subs_read on public.v2_subscriptions for select to authenticated using (user_id = auth.uid());
 create policy v2_members_read on public.v2_workspace_members for select to authenticated using (user_id = auth.uid());
 
 -- The workspace's own records: members read and add; nobody reads another workspace's.
@@ -254,3 +307,20 @@ grant usage, select on sequence public.v2_alerts_id_seq, public.v2_decisions_id_
 -- The owner of a new workspace is its first member (the server writes it with the service role, in
 -- the same request that creates the workspace).
 commit;
+
+-- Applied separately on 2026-11-29 (migration radar_v2_ledger_reveals): a sealed day's book texts are
+-- published after their reveal day as their own append-only rows (the ledger row never changes).
+create table public.v2_ledger_reveals (
+  d date not null references public.v2_ledger(d),
+  book text not null check (book ~ '^(g7|g14|g30|a7|a14|a30|w|v1|k)$'),
+  text text not null,
+  created_at timestamptz not null default now(),
+  primary key (d, book)
+);
+create trigger v2_ledger_reveals_no_change before update or delete on public.v2_ledger_reveals for each row execute function public.v2_append_only();
+create trigger v2_ledger_reveals_no_truncate before truncate on public.v2_ledger_reveals for each statement execute function public.v2_append_only();
+alter table public.v2_ledger_reveals enable row level security;
+alter table public.v2_ledger_reveals force row level security;
+revoke all on public.v2_ledger_reveals from anon, authenticated;
+grant select on public.v2_ledger_reveals to anon, authenticated;
+create policy v2_reveals_public_read on public.v2_ledger_reveals for select to anon, authenticated using (true);

@@ -47,7 +47,8 @@ test("on a real Postgres: RLS everywhere, append-only proof, the ledger public, 
     // The proof: written once, then refused.
     const h = "a".repeat(64);
     sql(`insert into public.v2_ledger (d, root, prev, chain, books) values ('2026-11-30', '${h}', '${"0".repeat(64)}', '${"b".repeat(64)}', '{}')`);
-    for (const q of [`update public.v2_ledger set ots='[1]'`, `delete from public.v2_ledger`, `truncate public.v2_ledger`]) assert.match(sql(q, { fail: true }) || "", /append only/, q);
+    for (const q of [`update public.v2_ledger set ots='[1]'`, `delete from public.v2_ledger`]) assert.match(sql(q, { fail: true }) || "", /append only/, q);
+    assert.match(sql(`truncate public.v2_ledger cascade`, { fail: true }) || "", /append only/, "truncate refused, cascade included");
     assert.equal(sql(`select count(*) from public.v2_ledger`), "1");
     // Anonymous: the ledger, nothing else.
     assert.equal(sql(`select count(*) from public.v2_ledger`, { role: "anon" }), "1");
@@ -64,6 +65,18 @@ test("on a real Postgres: RLS everywhere, append-only proof, the ledger public, 
     assert.match(sql(`insert into public.v2_decisions (workspace_id, canonical_id, decision) values ('bbbbbbbb-0000-0000-0000-000000000002', 'lk_aaaaaaaaaa', 'bought')`, { role: "authenticated", uid: A, fail: true }) || "", /row-level security/, "never into another's workspace");
     assert.match(sql(`insert into public.v2_workspaces (owner, name, persona, consent_version, consent_at) values ('${A}', 'no consent', 'shop', '', now())`, { role: "authenticated", uid: A, fail: true }) || "", /row-level security/, "no workspace without consent");
     assert.match(sql(`insert into public.v2_workspaces (owner, name, persona, consent_version, consent_at) values ('${B}', 'as someone else', 'shop', 'v2', now())`, { role: "authenticated", uid: A, fail: true }) || "", /row-level security/, "never in another's name");
+    // Subscriptions: each reads her own; nobody writes one from the browser.
+    sql(`insert into public.v2_subscriptions (user_id, tier, provider, provider_ref, env, status) values ('${A}', 'pro', 'paypal', 'I-A', 'live', 'ACTIVE'), ('${B}', 'business', 'paypal', 'I-B', 'live', 'ACTIVE')`);
+    assert.equal(sql(`select string_agg(provider_ref, ',') from public.v2_subscriptions`, { role: "authenticated", uid: A }), "I-A");
+    assert.match(sql(`update public.v2_subscriptions set tier='business'`, { role: "authenticated", uid: A, fail: true }) || "", /permission denied/, "a tier is never changed from the browser");
+    // The sentinel's own check: the service role only; it sees every table locked.
+    const chk = JSON.parse(sql(`select public.v2_security_check()`, { role: "service_role" }));
+    assert.equal(chk.tables, chk.rls_forced, "every V2 table has RLS forced");
+    assert.equal(chk.append_only_triggers, 8);
+    assert.deepEqual(chk.anon_readable, ["v2_ledger", "v2_ledger_reveals"]);
+    assert.match(sql(`select public.v2_security_check()`, { role: "anon", fail: true }) || "", /permission denied/);
+    sql(`insert into public.v2_security_audits (check_name, ok) values ('rls', true)`);
+    assert.match(sql(`delete from public.v2_security_audits`, { fail: true }) || "", /append only/, "the security record is never erased");
   } finally {
     sql(`drop database if exists ${DB}`, { db: "postgres" });
   }
