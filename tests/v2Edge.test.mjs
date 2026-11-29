@@ -80,7 +80,7 @@ test("honeypots and the limiter: a scraper's pattern is blocked, a person's pace
 
 // The deployed handler (radar-v2/edge/index.js) against a stand-in database: every answer goes
 // through the allow-list, a failure is a fixed code, a forged link never reaches the database.
-test("the handler: honeypots block, forged links never touch the database, errors leak nothing, the pulse recomputes the chain", async () => {
+test("the handler: honeypots block, forged links never touch the database, errors leak nothing, the pulse recomputes the chain", async (t) => {
   process.env.AUTOPILOT_SECRET = "test-machine-secret";
   process.env.SUPABASE_URL = "https://db.test";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "srk";
@@ -128,7 +128,12 @@ test("the handler: honeypots block, forged links never touch the database, error
     assert.equal(leaks(v.body), false, v.body);
     assert.equal((await handle(req("/api/v2/verify/2026-12-01", { ip: "9.9.9.2" }))).status, 404);
 
+    // The runtime guard: before its day has come (Israel time) a sealed day is not shown; from that day it is.
+    t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-11-29T12:00:00Z") });
+    assert.equal(JSON.parse((await read(await handle(req("/api/v2/pulse", { ip: "9.9.9.15" })))).body).sealedDays, 0, "a future day is never shown as sealed");
+    t.mock.timers.setTime(Date.parse("2026-11-30T09:00:00Z"));
     const p = JSON.parse((await read(await handle(req("/api/v2/pulse", { ip: "9.9.9.3" })))).body);
+    t.mock.timers.reset();
     assert.equal(p.sealedDays, 1);
     assert.equal(p.chainOk, true);
     assert.equal(p.latest.claims, 1);

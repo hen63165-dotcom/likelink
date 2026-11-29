@@ -169,7 +169,7 @@ $("[data-accept]").addEventListener("click", async () => {
 });
 
 for (const b of $$("[data-period]")) b.addEventListener("click", () => { period = b.dataset.period; paint(); });
-$("[data-picks-file]").addEventListener("click", () => { location.href = "/api/v2/me/picks?download=1"; });
+$("[data-picks-file]").addEventListener("click", () => { location.href = "/api/v2/me/picks?download=1&format=csv"; });
 for (const card of $$("[data-plan]")) {
   card.querySelector("[data-buy]").addEventListener("click", async () => {
     const plan = `${card.dataset.plan}_${period}`;

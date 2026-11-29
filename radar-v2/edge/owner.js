@@ -11,6 +11,7 @@ import { ALERTS, newVapid, wake } from "./webpush.js";
 import { V2_PLANS, client as paypal, paypalEnv } from "./paypal.js";
 import { SITE, bodyJson, config, cron, db, env, fail, openText, out, patch, post, randomId, sameSite, sealText, sessionMac, setConfig } from "./io.js";
 import { backupRoom } from "./backup.js";
+import { channelsRoom } from "./channels.js";
 
 const nf = (route) => fail(route, "not_found", 404);
 const CH_TTL = 5 * 60_000;
@@ -331,6 +332,13 @@ export async function ownerRoute(req, path, ctx) {
   // The hourly snapshots: the history, a check of what a restore would add, the restore (adds only).
   const bk = await backupRoom(req, path, { ok, renew });
   if (bk) return bk;
+  // The channels (sealed details, the per-channel funnel) and the governed evolution's state.
+  const chn = await channelsRoom(req, path, { ok, renew, fail, bodyJson });
+  if (chn) return chn;
+  if (path === "/api/v2/admin/evolve" && req.method === "GET") {
+    const e = (await config("evolve")) || {};
+    return ok({ at: e.at || null, secure: e.secure ?? null, replay: e.replay || {}, actions: e.actions || [], canary: e.canary || null, versions: e.versions || [] });
+  }
   if (path === "/api/v2/admin/logout" && req.method === "POST") {
     await setConfig("owner", { ...((await config("owner")) || {}), epoch: s.epoch + 1 });
     return out({ ok: true }, 200, { "set-cookie": setCookie("owner", "", { clear: true }) });

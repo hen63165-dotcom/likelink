@@ -3,11 +3,14 @@
 // as the server recomputed it. Everything else is quiet. Every number is read from a record (the V2
 // function's pulse, verify, feed and plans; the existing radar's public board); before the first sealed
 // day the page says when the book opens, never a badge it has not earned. Voice: skill-zero-hype-authority.
-import React, { useEffect, useState } from "react";
-import { KeyRound, Lock } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { KeyRound, Lock, Share2 } from "lucide-react";
 import { Go, useL } from "./kit";
-import { HOME, dmy, envelopeLines, hashGroups, plansFrom, priceNote } from "../../lib/v2Home.js";
+import { HOME, dmy, envelopeLines, hashGroups, plansFrom, priceNote, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
 import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
+import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
+import { shareCard } from "../../lib/v2/proofCard.js";
+import { CLOUD } from "../../constants/cloud.js";
 import "./radarHome.css";
 
 const nf = new Intl.NumberFormat("he-IL");
@@ -29,7 +32,7 @@ function useJson(url) {
 }
 
 /** The seal: the newest sealed day's root in eight groups, and what the server recomputed about it. */
-function SealCard({ pulse, verify }) {
+function SealCard({ pulse, verify, onVerify }) {
   const { L } = useL();
   const sealed = Number(pulse?.sealedDays) > 0 ? pulse.latest : null;
   const groups = hashGroups(verify?.root);
@@ -53,11 +56,91 @@ function SealCard({ pulse, verify }) {
             <li>{sealed.signed ? L("נחתם בחתימה דיגיטלית", "Signed with a digital signature") : L("החתימה הדיגיטלית בדרך", "The digital signature is on its way")}{sealed.bitcoin ? L(` · נשלח לעיגון בביטקוין (${nf.format(sealed.bitcoin)})`, ` · sent to Bitcoin anchoring (${sealed.bitcoin})`) : ""}</li>
           </>
         ) : (
-          <li>{L(`${HOME.firstSeal}. מאותו בוקר כל יום נקשר לקודם לו, וכל שינוי בדיעבד שובר את השרשרת.`, "The first seal is written by the coming morning run. From then on every day links to the one before, and any later change breaks the chain.")}</li>
+          <li>{L(`${waitingLine(pulse).he}. ${HOME.runNote} מאותו בוקר כל יום נקשר לקודם לו, וכל שינוי בדיעבד שובר את השרשרת.`, `${waitingLine(pulse).en}. It runs right after the existing radar's morning run (scheduled for 07:37 Israel time; GitHub sometimes starts it late). From then on every day links to the one before, and any later change breaks the chain.`)}</li>
         )}
       </ul>
-      <a className="v2h-seal-link" href="/v2">{L("לבדוק את הספר בדפדפן שלך", "Check the book in your own browser")}</a>
+      <button type="button" className="v2h-seal-link" onClick={onVerify} aria-haspopup="dialog">{L("לבדוק את הספר בדפדפן שלך", "Check the book in your own browser")}</button>
     </aside>
+  );
+}
+
+const CHAIN_HE = { OK: "תקינה", BROKEN: "נשברה", EMPTY: "הספר עוד ריק" };
+const SIG_HE = { OK: "תקינה", BAD: "שונה מהמפתח שנחתם ביום הראשון", OTHER_KEY: "חתומה במפתח אחר", NO_SIG: "ליום הזה אין חתימה", NO_KEY: "מפתח החתימה עוד בטעינה", UNSUPPORTED: "את Ed25519 בודקים בכרום, ספארי או פיירפוקס עדכניים" };
+const BTC_HE = { ANCHORED: "מעוגן בבלוק של ביטקוין", PENDING: "נשלח ליומני הזמן; העיגון בבלוק בדרך", NONE: "עוד אין הוכחת זמן" };
+
+/** The zero-trust check, in the visitor's own browser: the public rows, recomputed here (src/lib/v2/verify.js). */
+function VerifyPanel({ dialogRef }) {
+  const { L } = useL();
+  const [res, setRes] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const run = async () => {
+    setRes({ state: "running" });
+    try {
+      const { rows, keyText } = await loadRows({ url: CLOUD.url, anonKey: CLOUD.anonKey });
+      setRes({ state: "done", ...(await verifyRows(rows, keyText)) });
+    } catch { setRes({ state: "failed" }); }
+  };
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return undefined;
+    const onOpen = () => run();
+    d.addEventListener("v2h-open", onOpen);
+    return () => d.removeEventListener("v2h-open", onOpen);
+  }, [dialogRef]);
+  const day = res?.latest?.d || null;
+  const cmd = cliCommand(day);
+  const copy = async () => { try { await navigator.clipboard.writeText(cmd); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); } };
+  const row = (label, value, ok) => <><dt>{label}</dt><dd className={ok === true ? "is-ok" : ok === false ? "is-bad" : ""}>{value}</dd></>;
+  return (
+    <dialog ref={dialogRef} className="v2h-dialog" aria-labelledby="v2h-verify-title">
+      <div className="v2h-dialog-head">
+        <h2 id="v2h-verify-title">{L("הבדיקה רצה אצלך, בדפדפן", "The check runs here, in your browser")}</h2>
+        <button type="button" className="v2h-btn is-quiet" onClick={() => dialogRef.current?.close()}>{L("סגירה", "Close")}</button>
+      </div>
+      <p className="v2h-sub">{L("הדפדפן שלך קורא את שורות הספר הציבוריות ישר ממסד הנתונים ומחשב הכול מחדש בעצמו: השרשרת, החתימה והעיגון בביטקוין.", "Your browser reads the book's public rows straight from the database and recomputes everything itself: the chain, the signature and the Bitcoin anchoring.")}</p>
+      {!res || res.state === "running" ? <p className="v2h-quiet" role="status">{L("מחשב…", "Computing…")}</p> : res.state === "failed" ? <p className="v2h-quiet" role="status">{L("שורות הספר לא נקראו. אפשר לנסות שוב.", "The book's rows could not be read. Please try again.")}</p> : (
+        <dl className="v2h-checks" role="status">
+          {row(L("1 · שלמות שרשרת SHA-256", "1 · SHA-256 chain integrity"), res.chain.state === "OK" ? L(`${CHAIN_HE.OK} · ${nf.format(res.chain.days)} ימים`, `Intact · ${res.chain.days} days`) : res.chain.state === "BROKEN" ? L(`${CHAIN_HE.BROKEN} ב־${dmy(res.chain.at)}`, `Broken at ${res.chain.at}`) : L(`${CHAIN_HE.EMPTY}: הנעילה הראשונה ב־${dmy("2026-11-30")}`, "The book is empty: the first seal is on 30.11.2026"), res.chain.state === "OK" ? true : res.chain.state === "BROKEN" ? false : null)}
+          {row(L("2 · חתימת Ed25519", "2 · Ed25519 signature"), `${L(SIG_HE[res.sig.state] || res.sig.state, res.sig.state)}${res.sig.kid ? ` · kid ${res.sig.kid}` : ""}`, res.sig.state === "OK" ? true : res.sig.state === "BAD" || res.sig.state === "OTHER_KEY" ? false : null)}
+          {row(L("3 · עיגון OpenTimestamps בביטקוין", "3 · OpenTimestamps anchoring in Bitcoin"), L(`${BTC_HE[res.btc.state]}${res.btc.proofs ? ` (${res.btc.anchored}/${res.btc.proofs})` : ""}`, `${res.btc.state}${res.btc.proofs ? ` (${res.btc.anchored}/${res.btc.proofs})` : ""}`), res.btc.state === "ANCHORED" ? true : null)}
+        </dl>
+      )}
+      <h3 className="v2h-h3">{L("לבדוק בטרמינל, מחוץ לאתר", "Check it in a terminal, outside the site")}</h3>
+      <pre className="v2h-cli" dir="ltr">{cmd}</pre>
+      <div className="v2h-dialog-actions">
+        <button type="button" className="v2h-btn" onClick={copy}>{copied ? L("הועתק", "Copied") : L("העתקת פקודת אימות עצמאית", "Copy the independent check")}</button>
+        <a className="v2h-btn is-quiet" href="/v2">{L("לבדיקה המלאה", "The full check")}</a>
+      </div>
+      <p className="v2h-fine">{L("השורה הראשונה והשלישית שמחושבות חייבות להיות זהות לשורש ולחוליה הרשומים. לא נדרש שום פרט על אופן הבחירה.", "The first and third computed lines must equal the recorded root and chain. Nothing about how picks are made is needed.")}</p>
+    </dialog>
+  );
+}
+
+/** The verified numbers: each only from a graded record, each with where it comes from. */
+function Metrics({ board }) {
+  const { L } = useL();
+  const ch = Array.isArray(board?.promise?.chance) ? board.promise.chance.find((c) => c?.h === 3) : null;
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(String(board?.promise?.chanceSince || "")) ? board.promise.chanceSince : null;
+  const days = since ? Math.floor((Date.now() - Date.parse(`${since}T00:00:00Z`)) / 86_400_000) : 0;
+  const brierOk = ch && Number(ch.n) >= 100 && Number.isFinite(Number(ch.brier)) && days >= 10;
+  return (
+    <section className="v2h-wrap v2h-metrics" aria-labelledby="v2h-metrics">
+      <h2 id="v2h-metrics" className="v2h-h3">{L("המדדים המאומתים", "The verified measures")}</h2>
+      <div className="v2h-metric-grid">
+        <div className="v2h-metric">
+          <p className="v2h-metric-label">{L("ימי הקדמה לפני השוק · רדאר V2", "Lead time before the market · Radar V2")}</p>
+          <p className="v2h-metric-value">{L("נמדדים מהציון הראשון", "Measured from the first grade")}</p>
+          <p className="v2h-fine">{L(`מרגע הנעילה החתומה ועד שהשוק הגיע. הציון הראשון ב־${dmy("2026-12-07")}, ואחריו בכל דף הוכחה.`, "From the sealed lock until the market arrived. The first grade is on 7.12.2026, then on every proof page.")}</p>
+        </div>
+        <div className="v2h-metric">
+          <p className="v2h-metric-label">{L("ציון כיול מתגלגל (Brier) · הרדאר הקיים, 3 ימים קדימה", "Rolling Brier · the existing radar, 3 days ahead")}</p>
+          {brierOk ? <>
+            <p className="v2h-metric-value"><Ltr>{Number(ch.brier).toFixed(3)}</Ltr></p>
+            <p className="v2h-fine">{L(`על ${nf.format(ch.n)} סיכויים שנבדקו מאז ${dmy(since)}${Number.isFinite(Number(ch.skill)) ? ` · ${Number(ch.skill) >= 0 ? "טוב" : "חלש"} ב־${Math.abs(Number(ch.skill))}% מניחוש קבוע של שיעור הבסיס` : ""}. נמוך יותר עדיף.`, `Over ${ch.n} graded chances since ${since}${Number.isFinite(Number(ch.skill)) ? ` · ${ch.skill}% vs always guessing the base rate` : ""}. Lower is better.`)} <a href="/radar#promise">{L("המקור", "Source")}</a></p>
+          </> : <p className="v2h-metric-value">{board === undefined ? L("טוען…", "Loading…") : L("מוצג מ־10 ימי בדיקה", "Shown from 10 graded days")}</p>}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -109,7 +192,10 @@ function Alerts({ feed, board }) {
                   <li key={p.id}>
                     <time dateTime={p.at}><Ltr>{p.at ? new Date(p.at).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" }) : ""}</Ltr></time>
                     <p>{p.text}</p>
-                    {p.link ? <a href={p.link}>{L("לרשומה בספר", "Open the record")}</a> : null}
+                    <div className="v2h-post-actions">
+                      {p.id ? <a href={`/proof/${p.id}`}>{L("לדף ההוכחה", "The proof page")}</a> : null}
+                      {p.id ? <button type="button" className="v2h-share" onClick={() => shareCard(p)}><Share2 size={14} aria-hidden="true" /> {L("שיתוף כרטיס הוכחה", "Share a proof card")}</button> : null}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -214,14 +300,19 @@ function SignIn({ me }) {
 
 export function RadarHome() {
   const { L } = useL();
-  const pulse = useJson("/api/v2/pulse");
+  // The no-fixture guard: a future day, a malformed or placeholder-looking hash is never shown as a seal.
+  const rawPulse = useJson("/api/v2/pulse");
+  const pulse = rawPulse === undefined ? undefined : trustedPulse(rawPulse);
   const latest = Number(pulse?.sealedDays) > 0 ? pulse.latest?.d : null;
-  const verify = useJson(latest ? `/api/v2/verify/${latest}` : null);
+  const rawVerify = useJson(latest ? `/api/v2/verify/${latest}` : null);
+  const verify = trustedVerify(rawVerify, latest);
   const feed = useJson("/api/v2/feed");
   const board = useJson("/radar/board.json");
   const plans = useJson("/api/v2/plans");
   const me = useJson("/api/v2/me");
   const [specOpen, setSpecOpen] = useState(false);
+  const verifyRef = useRef(null);
+  const openVerify = () => { const d = verifyRef.current; if (!d) return; if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", ""); d.dispatchEvent(new Event("v2h-open")); };
   // The badge only after the server recomputed the whole chain; before the first sealed day, when it opens.
   const verified = Number(pulse?.sealedDays) > 0 && pulse?.chainOk === true;
   const openSpec = () => {
@@ -240,17 +331,18 @@ export function RadarHome() {
           <div className="v2h-proof">
             {verified
               ? <button type="button" className="v2h-badge" onClick={openSpec} aria-controls="spec">{L(HOME.badge, "Cryptographically verified in advance ✓")}</button>
-              : <span className="v2h-pending">{pulse === undefined ? L("בודק את ספר החתימות…", "Checking the sealed book…") : L(HOME.firstSeal, "The first seal is written by the coming morning run")}</span>}
-            <button type="button" className="v2h-link" onClick={openSpec} aria-controls="spec">{L(`${HOME.spec} ▾`, "Technical verification spec ▾")}</button>
+              : <span className="v2h-pending">{rawPulse === undefined ? L("בודק את ספר החתימות…", "Checking the sealed book…") : L(waitingLine(pulse).he, waitingLine(pulse).en)}</span>}
           </div>
           <div className="v2h-cta">
             <a className="v2h-btn" href="/v2-account">{L("פתיחת חשבון עם Passkey", "Open an account with a passkey")}</a>
             <a className="v2h-btn is-quiet" href="#plans">{L("המסלולים", "Plans")}</a>
           </div>
         </div>
-        <SealCard pulse={pulse} verify={verify} />
+        <SealCard pulse={pulse} verify={verify} onVerify={openVerify} />
       </section>
       <div className="v2h-wrap"><Spec pulse={pulse} verify={verify} open={specOpen} onToggle={setSpecOpen} /></div>
+      <Metrics board={board} />
+      <VerifyPanel dialogRef={verifyRef} />
       <Alerts feed={feed} board={board} />
       <Plans plans={plans} open={plans?.on === true} />
       <SignIn me={me} />

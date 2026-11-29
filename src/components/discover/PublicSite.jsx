@@ -33,6 +33,7 @@ import {
 import { categoryName, findCollection, findCreator } from "../../lib/publicDiscovery.js";
 import { getCreatorSEO, getDefaultSEO, updatePageSEO, PUBLIC_ORIGIN } from "../../lib/seo.js";
 import { guideCheckSeo, saleSeo, sectionSeo } from "../../lib/publicSeo.js";
+import { homeJsonLd } from "../../lib/v2Home.js";
 import { buildProductSeo, canonicalProduct } from "../../lib/discovery/surfaces.js";
 import { publicUrl } from "../../lib/acquisition.js";
 import { INDEX_ROBOTS } from "../../constants/seo.js";
@@ -64,7 +65,8 @@ function pageSEO(route, graph, lang) {
   };
   switch (route.type) {
     case "landing":
-      return base;
+      // The home is Radar V2: its structured data is the one the build writes into dist/index.html.
+      return { ...base, jsonLd: homeJsonLd() };
     case "product": {
       const p = graph.byId.get(route.id);
       const owner = p ? graph.creatorById.get(p.marketerId) : null;

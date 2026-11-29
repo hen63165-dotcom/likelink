@@ -30,6 +30,7 @@ const ERRORS = Object.freeze({
   backup_damaged: "This backup file does not match its record.",
   backup_signature: "This backup's signature does not match.",
   backup_other_key: "This backup was made under another key.",
+  channel_refused: "The service did not accept these details. Nothing was saved.",
 });
 
 export function publicError(code) {

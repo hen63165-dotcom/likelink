@@ -59,6 +59,10 @@ export function probesFor(base, { honeypot = false, via = "fn" } = {}) {
     p("me_noauth", "/api/v2/me", { status: 401, auth: true }),
     // The hourly snapshot's doors answer only the machine secret.
     p("backup_noauth", "/api/v2/backup/make", { status: 404, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json" } }),
+    // The Shorts token, the evolution's beat and the channels' sealed keys answer only the machine or her session.
+    p("shorts_token_noauth", "/api/v2/shorts/token", { status: 404, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json" } }),
+    p("evolve_noauth", "/api/v2/evolve/run", { status: 404, auth: true }, { method: "POST", body: "{}", headers: { "content-type": "application/json" } }),
+    p("channels_noauth", "/api/v2/admin/channels", { status: 404, auth: true }),
     p("webhook_forged", "/api/v2/paypal/webhook", { status: 401, auth: true }, { method: "POST", body: JSON.stringify({ id: "WH-SENTINEL-0001", event_type: "BILLING.SUBSCRIPTION.ACTIVATED", resource: { id: "I-SENTINEL" } }), headers: { "content-type": "application/json" } }),
   ];
   if (honeypot) {

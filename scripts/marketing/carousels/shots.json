@@ -1,6 +1,85 @@
-{ "photos": [], "pages": [
-  { "name": "radar-live", "path": "/radar", "full": true, "settle": 6000 },
-  { "name": "radar-capybara", "path": "/radar#capybara-squishy", "settle": 7000 },
-  { "name": "magic-earrings", "path": "/magic?u=https%3A%2F%2Fwww.aliexpress.com%2Fitem%2F1005011942976222.html", "waitFor": "#magic-result", "settle": 6000, "elements": ["text=ברדאר הטרנדים"] },
-  { "name": "magic-capybara", "path": "/magic?u=https%3A%2F%2Fwww.aliexpress.com%2Fitem%2F1005011969924330.html", "waitFor": "#magic-result", "settle": 6000, "elements": ["text=ברדאר הטרנדים"] }
-] }
+{
+ "photos": [],
+ "pages": [
+  {
+   "name": "home-desk-light",
+   "path": "/",
+   "viewport": {
+    "width": 1280,
+    "height": 900
+   },
+   "theme": "light",
+   "full": true,
+   "waitFor": ".v2h",
+   "settle": 6000,
+   "measure": [
+    ".v2h a.v2h-btn:not(.is-quiet)",
+    ".v2h button.v2h-btn:not(.is-quiet)",
+    ".v2h-seal-link",
+    ".v2h-badge"
+   ],
+   "click": ".v2h-seal-link",
+   "clickSettle": 8000
+  },
+  {
+   "name": "home-desk-dark",
+   "path": "/",
+   "viewport": {
+    "width": 1280,
+    "height": 900
+   },
+   "theme": "dark",
+   "full": true,
+   "waitFor": ".v2h",
+   "settle": 6000,
+   "measure": [
+    ".v2h a.v2h-btn:not(.is-quiet)",
+    ".v2h button.v2h-btn:not(.is-quiet)",
+    ".v2h-seal-link",
+    ".v2h-badge"
+   ],
+   "click": ".v2h-seal-link",
+   "clickSettle": 8000
+  },
+  {
+   "name": "home-phone-light",
+   "path": "/",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "theme": "light",
+   "full": true,
+   "waitFor": ".v2h",
+   "settle": 6000,
+   "measure": [
+    ".v2h a.v2h-btn:not(.is-quiet)",
+    ".v2h button.v2h-btn:not(.is-quiet)",
+    ".v2h-seal-link",
+    ".v2h-badge"
+   ],
+   "click": ".v2h-seal-link",
+   "clickSettle": 8000
+  },
+  {
+   "name": "home-phone-dark",
+   "path": "/",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "theme": "dark",
+   "full": true,
+   "waitFor": ".v2h",
+   "settle": 6000,
+   "measure": [
+    ".v2h a.v2h-btn:not(.is-quiet)",
+    ".v2h button.v2h-btn:not(.is-quiet)",
+    ".v2h-seal-link",
+    ".v2h-badge"
+   ],
+   "click": ".v2h-seal-link",
+   "clickSettle": 8000
+  }
+ ]
+}

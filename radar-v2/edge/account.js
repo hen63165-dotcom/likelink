@@ -13,6 +13,16 @@ export const V2_TERMS_VERSION = "v2-2026-11-29c";
 const GOALS = ["store", "affiliate", "creator"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+// Which post and channel brought this visitor (the feed's first-party cookie, set on a person's click only).
+export function sourceOf(req) {
+  for (const part of String(req.headers.get("cookie") || "").split(/;\s*/)) {
+    const m = /^ll2_src=([a-z0-9-]{6,64})\.(web|telegram|bluesky|mastodon|threads|youtube|rss|webhook)$/.exec(part);
+    if (m) return { post: m[1], channel: m[2] };
+  }
+  return null;
+}
+const step = (postId, channel, stage, amount = null) => db("rpc/v2_feed_step", { method: "POST", body: JSON.stringify({ p_id: postId, p_channel: channel, p_stage: stage, p_amount: amount }) }).catch(() => {});
+
 const pp = () => paypal({ env: paypalEnv(env("PAYPAL_ENV")), id: env("PAYPAL_CLIENT_ID"), secret: env("PAYPAL_CLIENT_SECRET") });
 async function billingNow() {
   const b = (await config("billing")) || {};
@@ -75,6 +85,24 @@ async function seatsLeft(billing) {
   return Math.max(0, FIRST_CYCLE_CAP - rows.length);
 }
 
+// The Business daily file as CSV: one row per item (growth) or phrase (arrival). A cell that a spreadsheet could
+// read as a formula (=, +, -, @, tab, return) is prefixed with an apostrophe; every cell is quoted.
+const CSV_HEAD = ["sealed_day", "kind", "horizon_days", "contender", "due_day", "rank", "item_id", "item_url", "phrase", "base"];
+export function csvCell(v) {
+  let t = v == null ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+  return `"${t.replace(/"/g, '""')}"`;
+}
+export function picksCsv(picks = []) {
+  const rows = [CSV_HEAD];
+  for (const p of picks) {
+    const base = p.base == null ? "" : typeof p.base === "object" ? JSON.stringify(p.base) : p.base;
+    if (Array.isArray(p.items) && p.items.length) for (const it of p.items) rows.push([p.d, p.kind, p.h, p.contender, p.due, p.rank, it.id, it.url, "", base]);
+    else rows.push([p.d, p.kind, p.h, p.contender, p.due, p.rank, "", "", p.phrase || "", base]);
+  }
+  return String.fromCharCode(0xfeff) + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
 export async function accountRoute(req, path, ctx) {
   const route = "account";
 
@@ -101,7 +129,14 @@ export async function accountRoute(req, path, ctx) {
     }
     const [fresh] = (await db("v2_payment_events?on_conflict=event_id", { method: "POST", body: JSON.stringify({ event_id: evt.id, type: String(evt.event_type || "").slice(0, 60), resource_id: fx.sub, account_id: sync.account, tier: sync.live?.tier || null, amount: fx.amount, currency: fx.currency, env: billing.env, verified: true }), headers: { prefer: "resolution=ignore-duplicates,return=representation" } })) || [];
     if (fresh) {
-      if (evt.event_type === "PAYMENT.SALE.COMPLETED") await alert("payment", sync.live?.tier);
+      if (evt.event_type === "PAYMENT.SALE.COMPLETED") {
+        await alert("payment", sync.live?.tier);
+        // The paid step of the funnel: credited to the post and channel that brought the account, in shekels only.
+        if (sync.account && fx.currency === CURRENCY && fx.amount > 0) {
+          const [acc] = (await db(`v2_accounts?id=eq.${sync.account}&select=src_post,src_channel`)) || [];
+          if (acc?.src_post) await step(acc.src_post, acc.src_channel || "web", "paid", fx.amount);
+        }
+      }
       else if (evt.event_type === "BILLING.SUBSCRIPTION.CANCELLED") await alert("cancel");
       else if (fx.state === "PAYMENT_FAILED") await alert("failed");
     }
@@ -142,12 +177,14 @@ export async function accountRoute(req, path, ctx) {
     if (!challenge) return fail(route, "challenge_expired", 400);
     let k;
     try { k = await verifyRegistration(b.credential && typeof b.credential === "object" ? b.credential : {}, { challenge }); } catch { return fail(route, "passkey_refused", 400); }
-    const [a] = (await post("v2_accounts", { goal: GOALS.includes(b.goal) ? b.goal : null, locale: b.locale === "en" ? "en" : "he", terms_version: V2_TERMS_VERSION, terms_at: new Date().toISOString() }, "return=representation")) || [];
+    const src = sourceOf(req);
+    const [a] = (await post("v2_accounts", { goal: GOALS.includes(b.goal) ? b.goal : null, locale: b.locale === "en" ? "en" : "he", terms_version: V2_TERMS_VERSION, terms_at: new Date().toISOString(), ...(src ? { src_post: src.post, src_channel: src.channel } : {}) }, "return=representation")) || [];
     if (!a) return fail(route, "unavailable", 503);
     try { await post("v2_passkeys", { credential_id: k.credentialId, account_id: a.id, owner: false, alg: k.alg, jwk: k.jwk, sign_count: k.signCount, synced: k.synced }); } catch {
       await db(`v2_accounts?id=eq.${a.id}`, { method: "DELETE" }).catch(() => {});
       return fail(route, "passkey_refused", 400);
     }
+    if (src) await step(src.post, src.channel, "signup");
     return withSession(a, { ok: true });
   }
   if (path === "/api/v2/auth/login/options" && req.method === "POST") {
@@ -200,7 +237,11 @@ export async function accountRoute(req, path, ctx) {
       d: r.d, kind: r.kind === "g" ? "growth" : "arrival", h: r.h, contender: r.contender, due: r.due, rank: r.claim?.rank ?? null,
       ...(r.kind === "g" ? { items: (r.claim?.basket || []).slice(0, 50).map((id) => ({ id, url: `https://www.aliexpress.com/item/${encodeURIComponent(id)}.html` })), base: r.claim?.base ?? null } : { phrase: r.claim?.phrase || "", base: r.claim?.base || null }),
     }));
-    return out({ tier: a.tier, open: own.length, picks }, 200, a.tier === "business" && new URL(req.url).searchParams.get("download") === "1" ? { "content-disposition": `attachment; filename="likelink-radar-v2-sealed-${today}.json"` } : {});
+    const q = new URL(req.url).searchParams;
+    if (a.tier === "business" && q.get("download") === "1" && q.get("format") === "csv") {
+      return new Response(picksCsv(picks), { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="likelink-radar-v2-sealed-${today}.csv"`, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex", "referrer-policy": "no-referrer" } });
+    }
+    return out({ tier: a.tier, open: own.length, picks }, 200, a.tier === "business" && q.get("download") === "1" ? { "content-disposition": `attachment; filename="likelink-radar-v2-sealed-${today}.json"` } : {});
   }
   if (path === "/api/v2/me/goal" && req.method === "POST") {
     const b = await bodyJson(req, 512);

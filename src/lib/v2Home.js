@@ -12,17 +12,20 @@ export const HOME = Object.freeze({
   graded: "הציון של כל תחזית מתפרסם ביום שנקבע לה, גם כשהיא מחטיאה.",
   badge: "מאומת קריפטוגרפית מראש ✓",
   firstSeal: "הנעילה הראשונה נכתבת בריצת הבוקר הקרובה",
+  runNote: "היא רצה מיד אחרי ריצת הבוקר של הרדאר הקיים (מתוזמנת ל־07:37 שעון ישראל; GitHub מתחיל אותה לפעמים באיחור).",
   spec: "מפרט אימות טכני",
   cap: "מחזור גישה ראשון — מוגבל ל־100 חשבונות פעילים",
   seoTitle: "LikeLink · רדאר V2: תחזיות מוצר שננעלות מראש",
   seoDescription: "רדאר V2 של LikeLink מסמן כל בוקר מוצרים שההזמנות שלהם מתחילות לעלות. כל תחזית ננעלת מראש, נחתמת ומעוגנת בביטקוין, והציון שלה מתפרסם בפומבי ביום שנקבע לה. מסלולים בשקלים: Free, Pro ו־Business.",
 });
 
+const SITE = "https://likelink2.vercel.app"; // src/constants/domain.js PRODUCTION_ORIGIN (a test keeps them equal)
+
 /** The plans (₪, VAT included). The live answer of /api/v2/plans wins; these are its fallback only. */
 export const HOME_PLANS = Object.freeze({
   free: { name: "Free", m: 0, y: 0, gets: ["התראות נבחרות", "ספר ההוכחות הפתוח: כל תחזית נעולה ואימות שלה בדפדפן"] },
   pro: { name: "Pro", m: 149, y: 1390, gets: ["כל מה שב־Free", "התחזיות הנעולות של היום, לפני שהן נחשפות לציבור ביום הציון שלהן"] },
-  biz: { name: "Business", m: 399, y: 3790, gets: ["כל מה שב־Pro", "כל המתחרים הנעולים של היום, כולל הדירוג הפשוט וההגרלה", "קובץ יומי להורדה"] },
+  biz: { name: "Business", m: 399, y: 3790, gets: ["כל מה שב־Pro", "כל המוצרים והמועמדים הנעולים של היום, כולל הדירוג המלא וייצוא קובץ CSV יומי"] },
 });
 
 /** The plans from the function's answer ({ plans: { pro_m: { price }, … } }), else the fallback. */
@@ -50,6 +53,43 @@ export function priceNote(plan, period) {
   if (period === "m") return "לחודש · מתחדש כל חודש עד ביטול";
   const s = yearly(plan.m, plan.y);
   return `לשנה · חיסכון של כ־${s.pct}% · כ־${ils(s.perMonth)} לחודש · תקופה אחת בלי חידוש אוטומטי`;
+}
+
+// ── The no-fixture guard (the owner, 29.11: "האתר החי יציג אך ורק נעילות אמת חתומות"). The server's own
+// tables refuse a future day and a placeholder hash (the ledger guard trigger, applied 29.11); the page checks
+// again, so a test value can never read as a seal: a day after today (Israel), a hash that is not 64 hex
+// characters, or one made of a single repeated character (aaaa…, eeee…) is dropped, and the page says it waits.
+export const V2_START_DAY = "2026-11-30";
+export const israelDay = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now));
+const HEX64 = /^[0-9a-f]{64}$/;
+const ZEROS = "0".repeat(64);
+/** A hash that reads as a real SHA-256: 64 hex characters, never one character repeated. */
+export const realHash = (h, { genesis = false } = {}) => HEX64.test(String(h || "")) && (!/^(.)\1{63}$/.test(h) || (genesis && h === ZEROS));
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The pulse as the page may show it: a sealed day only when it is a real day that has already come. */
+export function trustedPulse(p, now = Date.now()) {
+  if (!p || typeof p !== "object") return null;
+  const today = israelDay(now);
+  const n = Number(p.sealedDays);
+  const l = p.latest;
+  const ok = n > 0 && l && DAY.test(String(l.d)) && l.d <= today && l.d >= V2_START_DAY && realHash(l.chain) && (!p.first || (DAY.test(p.first) && p.first <= l.d));
+  return ok ? p : { ...p, sealedDays: 0, latest: null, chainOk: null, guarded: n > 0 };
+}
+
+/** The proof of one day as the page may show it: real hashes for that very day, else nothing. */
+export function trustedVerify(v, day) {
+  if (!v || !day || v.d !== day) return null;
+  if (!realHash(v.root) || !realHash(v.chain) || !realHash(v.prev, { genesis: true })) return null;
+  return v;
+}
+
+/** What the page says while it waits for a seal: before the first day, the first day; after it, today's run. */
+export function waitingLine(p, now = Date.now()) {
+  const today = israelDay(now);
+  if (today < V2_START_DAY) return { he: `ממתין לנעילה היומית הראשונה · ${dmy(V2_START_DAY)}`, en: `Waiting for the first daily seal · ${dmy(V2_START_DAY)}` };
+  if (p?.latest?.d && p.latest.d < today) return { he: `נעילת היום (${dmy(today)}) ממתינה לריצת הבוקר`, en: `Today's seal (${dmy(today)}) waits for the morning run` };
+  return { he: "ממתין לנעילה היומית הראשונה", en: "Waiting for the first daily seal" };
 }
 
 /** A 64-character hash in eight groups of eight (left to right); placeholders before the first seal. */
@@ -92,5 +132,37 @@ export function homeStaticMain() {
         </main>`;
 }
 
-/** The home's HTML: the shell with its <main> replaced by the home's own first paint. */
-export const withHomeMain = (html) => String(html).replace(/<main>[\s\S]*?<\/main>/, homeStaticMain());
+/** The home's structured data (schema.org): the radar as an application with its plans in shekels, and the sealed
+ *  ledger as a dataset. Facts only: what it does, how it is checked, where the graded results are; never how a
+ *  pick is made, never a number a graded proof page does not carry. */
+export function homeJsonLd() {
+  const org = { "@type": "Organization", "@id": `${SITE}/#org`, name: "LikeLink", url: `${SITE}/` };
+  const offer = (name, price, period) => ({ "@type": "Offer", name, price: String(price), priceCurrency: "ILS", ...(period ? { priceSpecification: { "@type": "UnitPriceSpecification", price: String(price), priceCurrency: "ILS", billingDuration: period, unitText: period === "P1M" ? "חודש" : "שנה" } } : {}) });
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      org,
+      {
+        "@type": "SoftwareApplication", "@id": `${SITE}/#radar`, name: "LikeLink Radar V2", applicationCategory: "BusinessApplication", operatingSystem: "Web", url: `${SITE}/`, inLanguage: ["he", "en"], publisher: { "@id": `${SITE}/#org` },
+        description: `${HOME.lead} ${HOME.sentence} ${HOME.graded}`,
+        offers: [offer("Free", 0), offer("Pro · חודשי", HOME_PLANS.pro.m, "P1M"), offer("Pro · שנתי", HOME_PLANS.pro.y, "P1Y"), offer("Business · חודשי", HOME_PLANS.biz.m, "P1M"), offer("Business · שנתי", HOME_PLANS.biz.y, "P1Y")],
+      },
+      {
+        "@type": "Dataset", "@id": `${SITE}/#ledger`, name: "LikeLink Radar V2 · ספר התחזיות החתום", url: `${SITE}/v2`, creator: { "@id": `${SITE}/#org` }, isAccessibleForFree: true, inLanguage: "he", temporalCoverage: `${V2_START_DAY}/..`,
+        description: "כל יום: טביעת אצבע SHA-256 של כל גיליון תחזיות, שורש יומי שנקשר ליום שלפניו, חתימה דיגיטלית Ed25519 ועיגון בביטקוין דרך OpenTimestamps. הציונים של כל תחזית (7, 14 ו־30 ימים) מתפרסמים בדפי ההוכחה, גם ההחטאות, מול דירוג פשוט והגרלה.",
+        measurementTechnique: ["SHA-256 hash chain", "Ed25519 signature", "OpenTimestamps (Bitcoin)"],
+        distribution: [
+          { "@type": "DataDownload", encodingFormat: "application/atom+xml", contentUrl: `${SITE}/api/v2/feed.xml` },
+          { "@type": "DataDownload", encodingFormat: "application/xml", contentUrl: `${SITE}/sitemap-v2.xml` },
+        ],
+      },
+    ],
+  };
+}
+
+const ldTag = () => `<script type="application/ld+json" id="likelink-jsonld">${JSON.stringify(homeJsonLd()).replace(/</g, "\\u003c")}</script>`;
+/** The home's HTML: the shell with its <main> replaced by the home's own first paint and its structured data. */
+export const withHomeMain = (html) => {
+  const s = String(html).replace(/<main>[\s\S]*?<\/main>/, homeStaticMain());
+  return s.includes('id="likelink-jsonld"') ? s.replace(/<script type="application\/ld\+json" id="likelink-jsonld">[\s\S]*?<\/script>/, ldTag()) : s.replace("</head>", `${ldTag()}\n</head>`);
+};

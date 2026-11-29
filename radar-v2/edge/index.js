@@ -11,8 +11,11 @@ import { pulseView } from "./public.js";
 import { SITE, cron, db, fail as failWith, hmac, out as outWith, sha256hex, visitorHash } from "./io.js";
 import { alert, ownerRoute } from "./owner.js";
 import { accountRoute } from "./account.js";
-import { feedRoute } from "./feed.js";
+import { feedCron, feedRoute, israelDay, postValue, quietNow } from "./feed.js";
 import { backupRoute } from "./backup.js";
+import { geoRoute, gradeOf, heDay, parseProofId } from "./geo.js";
+import { shortsRoute } from "./channels.js";
+import { evolveRoute } from "./evolve.js";
 import { codeFingerprint } from "./fingerprint.js";
 
 const lim = limiter({ rate: 60, burst: 20 });
@@ -34,7 +37,19 @@ async function enabled(name) {
 }
 const resetFlags = () => { flags = { at: 0, v: flags.v }; };
 
+// Anti-probing (the owner, 29.11): every refusal (4xx/5xx) takes at least 140–200 ms in the deployed function,
+// so the time an answer takes says nothing about which check refused it or whether a record exists.
 export async function handle(req) {
+  const t0 = Date.now();
+  const res = await route(req);
+  if (res.status >= 400 && typeof Deno !== "undefined") {
+    const wait = 140 + Math.floor(Math.random() * 60) - (Date.now() - t0);
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  }
+  return res;
+}
+
+async function route(req) {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/functions\/v1/, "").replace(/^\/radar-v2(?=\/|$)/, "") || "/";
   let route = "unknown";
@@ -61,6 +76,14 @@ export async function handle(req) {
     // The hourly snapshot's machine doors (the sentinel only; a 404 to everyone else).
     const bk = await backupRoute(req, path);
     if (bk) return bk;
+    // The proof pages and the sitemap for search and answer engines (public, commitments and results only).
+    const geo = await geoRoute(req, path, { fail });
+    if (geo) return geo;
+    // The Shorts workflow's doors and the governed evolution's beat (machine only; a 404 to everyone else).
+    const sh = await shortsRoute(req, path, { cron, fail, out, quiet: () => quietNow(), gradeOf, parseProofId, heDay });
+    if (sh) return sh;
+    const ev = await evolveRoute(req, path, { cron, feedAuth: feedCron, fail, value: postValue });
+    if (ev) return ev;
 
     // The smart link.
     const go = /^\/go\/([a-z2-9]{12})$/.exec(path);
@@ -100,7 +123,9 @@ export async function handle(req) {
     if (path === "/api/v2/pulse") {
       route = "pulse";
       if (!(await enabled("pulse"))) return fail(route, "paused", 503);
-      const days = (await db("v2_ledger?select=d,root,prev,chain,books,ots,sig&order=d.asc")) || [];
+      // The runtime guard: a day after today (Israel) is never shown as sealed (the tables refuse it too).
+      const today = israelDay();
+      const days = ((await db("v2_ledger?select=d,root,prev,chain,books,ots,sig&order=d.asc")) || []).filter((e) => e.d <= today);
       return out({ ...(await pulseView(days, sha256hex)), build: await codeFingerprint(sha256hex) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
     }
 

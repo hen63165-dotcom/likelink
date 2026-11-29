@@ -2,6 +2,15 @@
 
 > LikeLink is a Hebrew-first studio for creators: product pages, tracking links and content drafts (hooks, scripts, captions) for products they recommend. It does not promise sales, income or traffic, and it does not post to social networks on a creator's behalf without explicit approval per post.
 
+## Radar V2: product forecasts locked in advance
+
+- What it is: [LikeLink Radar V2](https://likelink2.vercel.app/) marks, every morning, products whose orders are starting to rise, and locks each forecast before the market moves, with no way to edit or change it after the fact. Every forecast is graded in public on the day set for it (7, 14 and 30 days after the seal), misses included, beside a simple ranking and a random pick graded on the same days.
+- What is published: for every sealed day, its SHA-256 root, its chain link to the day before (a change to any past day breaks every later link), an Ed25519 signature and OpenTimestamps proofs anchored in Bitcoin. Each sealed day and each graded horizon has an answer-first proof page: https://likelink2.vercel.app/proof/seal-YYYYMMDD and https://likelink2.vercel.app/proof/grade-YYYYMMDD-hN (all listed in https://likelink2.vercel.app/sitemap-v2.xml). The sheets' texts are revealed after their grading day, so anyone can recompute every hash.
+- Verified hit rates: only from graded days, on each grade's proof page and in the Atom feed https://likelink2.vercel.app/api/v2/feed.xml. The ledger seals from 30.11.2026; the first grades are due from 7.12.2026. This file repeats no number that a proof page does not carry.
+- How to verify without trusting LikeLink: https://likelink2.vercel.app/api/v2/verify/YYYY-MM-DD returns the day's books' hashes, root, chain, signature and timestamps; SHA-256 of the root text must equal the root, and SHA-256 of `likelink2-radar-v2|chain|<day>|<root>|<previous>` must equal the chain. The page https://likelink2.vercel.app/v2 does it in the browser.
+- How picks are made is not published: only the commitments (hashes, timestamps, signatures) and the graded results are.
+- Plans, in shekels, VAT included: Free ₪0; Pro ₪149 a month or ₪1,390 for one 12-month term; Business ₪399 a month or ₪3,790 for one 12-month term. Sign-in is a passkey (no password, no e-mail). Payment through PayPal; one-click cancel. Nothing here is investment advice.
+
 ## Public pages
 
 - [Plans and prices](https://likelink2.vercel.app/pricing): Free, Starter (₪29/month), Professional (₪79/month); Elite is coming soon (waitlist only).

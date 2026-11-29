@@ -72,11 +72,15 @@ test("the days ahead are the ones the rules fix: each horizon's grading day and 
   assert.equal(page.milestones("2026-11-30", "2027-02-01")[0].inDays, 0);
 });
 
-test("the pages: Hebrew, right to left, kept out of search for now, no outside script or font, and only what is", () => {
+test("the pages: Hebrew, right to left, /v2 open to search (the owner, 29.11), no outside script or font, and only what is", () => {
   for (const f of ["public/v2.html", "public/v1-benchmark.html"]) {
     const html = readFileSync(f, "utf8");
     assert.match(html, /<html lang="he" dir="rtl">/, f);
-    assert.match(html, /<meta name="robots" content="noindex, follow">/, f);
+    if (f === "public/v2.html") {
+      assert.match(html, /<meta name="robots" content="index, follow, max-image-preview:large">/, f);
+      const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]);
+      assert.deepEqual(ld["@graph"].map((x) => x["@type"]), ["Dataset", "SoftwareApplication"], "the ledger as a Dataset, the radar as an application");
+    } else assert.match(html, /<meta name="robots" content="noindex, follow">/, f);
     assert.match(html, /<a class="skip" href="#main">/, `${f}: a skip link`);
     assert.ok(!/<script[^>]+src="https?:|<link[^>]+href="https?:\/\/fonts/.test(html), `${f}: nothing loaded from another site (no visitor's address sent anywhere)`);
     const text = html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>|<[^>]+>/g, " ");

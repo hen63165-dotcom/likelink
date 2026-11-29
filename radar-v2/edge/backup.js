@@ -73,7 +73,7 @@ export const gunzip = (bytes) => pipe(bytes, new DecompressionStream("gzip"));
 export function backupId(now = new Date(), rnd = crypto.getRandomValues(new Uint8Array(4))) {
   const d = new Date(now);
   const p = (n, w = 2) => String(n).padStart(w, "0");
-  const abc = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const abc = "abcdefghijkmnpqrstuvwxyz23456789"; // 32 letters: a byte modulo 32 is uniform (no bias)
   const tail = [...rnd].slice(0, 4).map((b) => abc[b % abc.length]).join("");
   return `v2b-${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}T${p(d.getUTCHours())}${p(d.getUTCMinutes())}Z-${tail}`;
 }

@@ -1,0 +1,44 @@
+# 🧬 Radar V2's skill distillation (the owner, 29.11: "Autonomous Skill Distillation"): once a week the notes the
+# governed evolution wrote (signed vault versions, the replay's verdicts, the canary against V2; rules and counts
+# only, never a weight, a threshold, a source or an amount of money) are written into the skills' LEARNED.md
+# files and committed to main when they changed. It touches nothing but those two files.
+name: Radar V2 distill
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  distill:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the notes and write LEARNED.md
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: |
+          code=$(curl -s -o /tmp/notes.json -w "%{http_code}" -H "authorization: Bearer $AUTOPILOT_SECRET" https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/evolve/notes)
+          if [ "$code" != "200" ]; then echo "notes: HTTP $code"; exit 1; fi
+          node -e '
+            const fs = require("node:fs");
+            const j = JSON.parse(fs.readFileSync("/tmp/notes.json", "utf8"));
+            const t = String(j.text || "");
+            if (!t.startsWith("# Learned by Radar V2") || t.length > 20000 || /[0-9]+(\.[0-9]+)? ?(₪|ILS)/.test(t)) { console.log("notes refused"); process.exit(1); }
+            for (const s of ["growth-distributor", "skill-model-evolver"]) fs.writeFileSync(`.claude/skills/${s}/LEARNED.md`, t);
+          '
+      - name: Commit when changed
+        run: |
+          if git diff --quiet -- .claude/skills; then echo "no change"; exit 0; fi
+          git config user.name "radar-v2-distill"
+          git config user.email "radar-v2-distill@users.noreply.github.com"
+          git add .claude/skills/growth-distributor/LEARNED.md .claude/skills/skill-model-evolver/LEARNED.md
+          git commit -m "Radar V2: distilled notes from the governed loop"
+          git push origin HEAD:main

@@ -7,6 +7,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import { api } from "../../lib/v2/passkey.js";
 
 const AdminView = lazy(() => import("./AdminView"));
+const ChannelsTab = lazy(() => import("./ChannelsTab"));
 const IDLE_MS = 15 * 60_000;
 const nf = new Intl.NumberFormat("he-IL");
 const ils = (n) => `₪${nf.format(Math.round(Number(n) || 0))}`;
@@ -19,11 +20,12 @@ const TABS = [
   ["security", "אבטחה"],
   ["billing", "תשלומים"],
   ["backups", "גיבויים"],
+  ["channels", "חיבורי ערוצים"],
   ["alerts", "התראות"],
   ["site", "ניהול האתר"],
 ];
 const FLAG_LABELS = { public: "כל הנתיבים הציבוריים", go: "קישורים חכמים", verify: "אימות יום חתום", pulse: "הדופק הציבורי", ingest: "קליטה מהריצה היומית", accounts: "כניסה והרשמה", billing: "רכישת מסלולים" };
-const CHECK_LABELS = { sentinel_outside: "בדיקת השומר מבחוץ", rls_and_triggers: "הרשאות ונעילות במסד", isolate: "נתיב הושהה", admin_block: "ניסיון כניסה נחסם", owner_flag: "שינוי מתג", owner_key_registered: "מפתח הבעלים נרשם", owner_reset: "מפתח הבעלים אופס", billing_setup: "הכנת PayPal", billing_switch: "מתג התשלומים", business_details: "פרטי העסק", paypal_webhook: "הודעת PayPal שלא אומתה", backup_restore: "שחזור מגיבוי" };
+const CHECK_LABELS = { sentinel_outside: "בדיקת השומר מבחוץ", rls_and_triggers: "הרשאות ונעילות במסד", isolate: "נתיב הושהה", admin_block: "ניסיון כניסה נחסם", owner_flag: "שינוי מתג", owner_key_registered: "מפתח הבעלים נרשם", owner_reset: "מפתח הבעלים אופס", billing_setup: "הכנת PayPal", billing_switch: "מתג התשלומים", business_details: "פרטי העסק", paypal_webhook: "הודעת PayPal שלא אומתה", backup_restore: "שחזור מגיבוי", channel_connected: "ערוץ חובר", channel_removed: "ערוץ הוסר", evolve_promote: "ניסוח קודם אחרי מבחן", evolve_rollback: "גרסה הוחזרה אוטומטית" };
 // The parts of an hourly snapshot (the V2 function's backup module, BACKUP.tables), as she reads them.
 const PART_LABELS = { days: "ימים חתומים", reveals: "גיליונות שנחשפו", entities: "מוצרים במעקב", predictions: "תחזיות", outcomes: "ציונים", vault: "גרסאות במוח", config: "הגדרות הכספת", accounts: "חשבונות", keys: "מפתחות גישה", subs: "מנויים", refunds: "בקשות החזר" };
 const STATE_LABELS = { made: "נוצר", stored: "שמור מחוץ למסד", pruned: "הוסר מההיסטוריה" };
@@ -385,6 +387,9 @@ export default function CommandRoom({ onClosed }) {
         </div>
       )}
 
+      {tab === "channels" && (
+        <Suspense fallback={<p className="text-sm opacity-70">טוען…</p>}><ChannelsTab /></Suspense>
+      )}
       {tab === "alerts" && (
         <Section title="התראות חיות למכשיר">
           <p className="text-sm opacity-80">התראה על כל תשלום, ביטול, חיוב שנכשל, נתיב שהושהה וניסיון כניסה שנחסם. ההתראה עצמה לא נושאת פרטים אישיים.</p>
