@@ -12,7 +12,6 @@ import { initReferral } from "./lib/referral.js";
 import { trackLanding } from "./lib/funnel.js";
 
 // Modern Layout & UI
-import { AppShell } from "./components/layout/AppShell";
 import { Toast, LoadingScreen } from "./components/ui";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Cart } from "./components/cart/Cart";
@@ -35,7 +34,9 @@ function sameRoute(a, route) {
 // View Components — lazy-loaded for faster first paint (code-splitting)
 // The Studio is its own surface — public visitors never download it.
 const StudioShell = lazy(() => import("./components/studio/StudioShell").then((m) => ({ default: m.StudioShell })));
-const AdminView = lazy(() => import("./components/admin/AdminView"));
+// /admin is the command room's gate (a 404 to everyone but the owner; the room and the site's admin
+// view load only after the V2 function confirmed her passkey session).
+const AdminGate = lazy(() => import("./components/admin/AdminGate"));
 const OwnerConsole = lazy(() => import("./components/admin/OwnerConsole"));
 const MerchantAcquisition = lazy(() => import("./components/public/MerchantAcquisition"));
 // The public LikeLink2 site (home, discover, products, creators, reels, trends,
@@ -292,15 +293,13 @@ function App() {
     );
   }
 
-  // Admin keeps its own shell.
+  // The command room: the gate decides (the owner's passkey); everyone else sees the site's 404.
   return (
-    <AppShell>
-      <main className="flex-1 w-full max-w-app mx-auto pb-24 px-4">
-        <Suspense fallback={<LoadingScreen />}>
-          <AdminView />
-        </Suspense>
-      </main>
+    <>
+      <Suspense fallback={<LoadingScreen />}>
+        <AdminGate navigate={navigate} />
+      </Suspense>
       <Toast message={toast?.msg} />
-    </AppShell>
+    </>
   );
 }

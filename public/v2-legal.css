@@ -1,0 +1,26 @@
+/* The V2 terms and privacy pages (public/v2-terms.html, public/v2-privacy.html). */
+:root { --bg: #ffffff; --ink: #0b0b0c; --muted: #4a4f57; --line: #e3e7ec; --sky: #e8f4fd; --sky-ink: #0b4a75; --focus: #1167b1; color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #0d1117; --ink: #f2f4f7; --muted: #b3bac4; --line: #2a313b; --sky: #10233a; --sky-ink: #bfe0fb; --focus: #7cc1ff; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.75 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+a { color: var(--sky-ink); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+.skip { position: absolute; inset-inline-start: 12px; top: -60px; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; }
+.skip:focus { top: 12px; }
+header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+header { display: flex; justify-content: space-between; align-items: center; padding-block: 18px; border-bottom: 1px solid var(--line); }
+header a { color: var(--ink); text-decoration: none; font-weight: 700; }
+h1 { font-family: "Frank Ruhl Libre", Georgia, "Times New Roman", serif; font-size: clamp(30px, 5vw, 40px); line-height: 1.2; margin: 32px 0 6px; }
+.meta { color: var(--muted); margin: 0 0 18px; }
+.summary { background: var(--sky); border-radius: 16px; padding: 16px 20px; margin: 18px 0 28px; }
+.summary ul { margin: 6px 0 0; padding-inline-start: 22px; }
+h2 { font-size: 21px; margin: 30px 0 8px; }
+ul, ol { padding-inline-start: 22px; }
+li { margin: 6px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: start; vertical-align: top; }
+th { background: var(--sky); }
+.table-wrap { overflow-x: auto; }
+footer { border-top: 1px solid var(--line); margin-top: 40px; padding-block: 22px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 18px; }

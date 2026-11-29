@@ -33,3 +33,12 @@ The owner approved the tables, the function and the routes, and the V2 terms ("�
 - **Commit, then reveal** is not zero-knowledge: an open sheet's text is hidden by its SHA-256 until its reveal day; the reveal shows it whole.
 - **The world pulse** is context only; weather is left out (the free weather APIs found are non-commercial).
 - **Stock and returns.** Stock is in no open door V2 reads. Returns exist only in the owner's own order report.
+
+## Stage 6b–6c: the command room, passkey accounts and PayPal (29.11)
+
+- Function `radar-v2` version 5 (`radar-v2/edge/deployed.json`, build fingerprint on `/api/v2/pulse`).
+- Tables: `v2_accounts`, `v2_passkeys`, `v2_challenges`, `v2_daily_digests`, `v2_push_subscriptions`, `v2_config`, `v2_payment_events` (append only, 7 years), `v2_brain_vault`, `v2_growth_posts`, `v2_refund_requests`; functions `v2_purge()`, `v2_build_digest()`, `v2_overview()`; pg_cron jobs `v2-purge` 01:30 UTC and `v2-digest` 03:50 UTC. Applied through the MCP (`radar-v2/supabase/v2_accounts.sql`, `v2_cron.sql`, `v2_billing.sql`).
+- The owner's first visit: sign in to the Studio in the same browser, open `/admin`, press "רישום המכשיר הזה". From then on the passkey alone opens the room.
+- Lost device: Actions → "Radar V2 sentinel" → Run workflow → `reset_owner_key` = `RESET`, then register the new device as on the first day.
+- Paid plans: the room's "תשלומים" tab → "הכנת המסלולים ב־PayPal" (creates the product, 4 plans and the webhook in the current `PAYPAL_ENV`), then "פתיחת הרכישה". Before opening: the dealer's identity that 14ג requires for a distance sale.
+- Checked live after the deploy: the room's addresses answer 404 exactly like an unknown address, `/api/v2/me` 401, a forged PayPal event 401, the running build = the repository's.
