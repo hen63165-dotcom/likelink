@@ -18,7 +18,7 @@ import { channelDetails, sendTo } from "./channels.js";
 import { livePrefs } from "./evolve.js";
 
 export const FEED = Object.freeze({ keep: 60, perRun: 2, maxAttempts: 3, gradeDays: 3 });
-export const CLICK_CHANNELS = Object.freeze(["web", "telegram", "bluesky", "mastodon", "threads", "youtube", "rss", "webhook"]);
+export const CLICK_CHANNELS = Object.freeze(["web", "telegram", "bluesky", "mastodon", "threads", "youtube", "rss", "webhook", "instagram", "tiktok", "facebook", "whatsapp"]);
 const WHO = Object.freeze({ v2: "רדאר V2", rank: "הדירוג הפשוט", random: "הגרלה", twin: "התאום" });
 const WHO_EN = Object.freeze({ v2: "Radar V2", rank: "the simple ranking", random: "chance", twin: "the twin" });
 const ORDER = ["v2", "rank", "random", "twin"];
@@ -142,10 +142,14 @@ export async function feedCron(req) {
 /** The post's text with its link counted for one channel (?c=<channel>). */
 export const forChannel = (text, link, ch) => (link ? String(text).split(link).join(`${link}?c=${ch}`) : String(text));
 
-async function sendTelegram(text) {
+/** Telegram's text: the post's lines without the link line (the 29.11 audit: no link in a post's body); the counted
+ *  link rides on a button under the post instead. */
+export const telegramBody = (text) => String(text || "").split("\n").filter((l) => l && !/https?:\/\//.test(l)).join("\n");
+async function sendTelegram(text, link) {
   const bot = env("BRAND_TELEGRAM_BOT"); const chat = env("BRAND_TELEGRAM_CHAT");
   if (!bot || !chat) return { skip: "telegram_not_connected" };
-  const r = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }) });
+  const markup = link ? { reply_markup: { inline_keyboard: [[{ text: "אימות", url: link }]] } } : {};
+  const r = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: telegramBody(text), disable_web_page_preview: true, ...markup }) });
   const j = await r.json().catch(() => null);
   return j?.ok && Number.isInteger(j.result?.message_id) ? { id: j.result.message_id } : { error: `telegram_${r.status}` };
 }
@@ -161,7 +165,7 @@ export async function runFeed(now = Date.now()) {
   const today = israelDay(now);
   const res = { quiet: quietNow(now), created: [], sent: [], skipped: [] };
   if (res.quiet) return res;
-  const made = (await db("v2_growth_posts?select=id,angle,variant,clicks,signups,upgrades,revenue,published&order=created_at.desc&limit=200")) || [];
+  const made = (await db("v2_growth_posts?event_kind=neq.creative&select=id,angle,variant,clicks,signups,upgrades,revenue,published&order=created_at.desc&limit=200")) || [];
   let prefs = {};
   try { prefs = await livePrefs(); } catch { prefs = {}; }
   const have = new Set(made.map((p) => p.id));
@@ -180,12 +184,12 @@ export async function runFeed(now = Date.now()) {
     try { await db("v2_growth_posts?on_conflict=id", { method: "POST", body: JSON.stringify(row), headers: { prefer: "resolution=ignore-duplicates,return=minimal" } }); res.created.push(f.id); } catch { res.skipped.push(`${f.id}:db`); }
   }
   // Sends still owed (a channel that failed is tried again on the next beats, at most 3 times).
-  const owed = (await db(`v2_growth_posts?published=is.true&attempts=lt.${FEED.maxAttempts}&created_at=gt.${encodeURIComponent(new Date(now - 2 * 86_400_000).toISOString())}&select=id,event_kind,text_he,text_en,link,sent,attempts,created_at&order=created_at.asc&limit=${FEED.perRun}`)) || [];
+  const owed = (await db(`v2_growth_posts?published=is.true&event_kind=neq.creative&attempts=lt.${FEED.maxAttempts}&created_at=gt.${encodeURIComponent(new Date(now - 2 * 86_400_000).toISOString())}&select=id,event_kind,text_he,text_en,link,sent,attempts,created_at&order=created_at.asc&limit=${FEED.perRun}`)) || [];
   let details = {};
   if (owed.length) { try { details = await channelDetails(); } catch { details = {}; } }
   for (const p of owed) {
     const sent = { ...(p.sent || {}) };
-    if (sent.telegram == null) { const t = await sendTelegram(forChannel(p.text_he, p.link, "telegram")).catch(() => ({ error: "telegram_unreachable" })); if (t.id) sent.telegram = t.id; else if (t.skip) sent.telegram_state = t.skip; else sent.telegram_error = t.error; }
+    if (sent.telegram == null) { const t = await sendTelegram(p.text_he, p.link ? `${p.link}?c=telegram` : null).catch(() => ({ error: "telegram_unreachable" })); if (t.id) sent.telegram = t.id; else if (t.skip) sent.telegram_state = t.skip; else sent.telegram_error = t.error; }
     if (sent.webhook == null) { const w = await sendWebhook(p).catch(() => ({ error: "webhook_unreachable" })); if (w.status) sent.webhook = w.status; else if (w.skip) sent.webhook_state = w.skip; else sent.webhook_error = w.error; }
     // Search and answer engines hear at once (IndexNow → Bing, Yandex, Seznam, Naver; WebSub → feed readers).
     if (sent.indexnow == null) { const a = await announce([`${SITE}/proof/${p.id}`, `${SITE}/v2`, `${SITE}/`]); sent.indexnow = a.indexnow ?? "skipped"; sent.websub = a.websub ?? "skipped"; }
@@ -234,7 +238,7 @@ export async function feedRoute(req, path, ctx) {
     if (person) headers["set-cookie"] = `ll2_src=${p.id}.${ch}; Path=/api/v2; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`;
     return new Response(null, { status: 302, headers });
   }
-  const posts = (await db(`v2_growth_posts?published=is.true&select=id,event_kind,angle,text_he,text_en,link,created_at&order=created_at.desc&limit=${FEED.keep}`)) || [];
+  const posts = (await db(`v2_growth_posts?published=is.true&event_kind=neq.creative&select=id,event_kind,angle,text_he,text_en,link,created_at&order=created_at.desc&limit=${FEED.keep}`)) || [];
   if (path === "/api/v2/feed.xml") return new Response(atom(posts), { status: 200, headers: { "content-type": "application/atom+xml; charset=utf-8", "cache-control": "public, max-age=600", "x-content-type-options": "nosniff", "access-control-allow-origin": "*" } });
   return out({ posts: posts.map((p) => ({ id: p.id, kind: p.event_kind, text: p.text_he, text_en: p.text_en, link: p.link, at: p.created_at })) }, 200, { "cache-control": "public, max-age=300" });
 }

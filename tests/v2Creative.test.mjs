@@ -1,0 +1,135 @@
+// 🎬 Radar V2's creative factory: facts only from verified public records, versioned templates, a package with
+// no link in any post's body, and a QA gate that refuses reversed Hebrew, hype, leaks, untraceable numbers or
+// dates, a hash that is not the verified root, a missing trigger word or an over-long post.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  CHANNEL_CODES, CREATIVE, KINDS, LEAK, LIMITS, REEL_TEMPLATES, CAROUSEL_TEMPLATES, POST_TEMPLATES,
+  buildPackage, cleanLink, creativeFacts, creativeQa, dm, factWhitelist, fitLines, ocrVerdict, parseCleanSlug,
+  reversedWords, similarity, wornTemplates,
+} from "../radar-v2/lib/creative.js";
+
+const ROOT = "30d31d0afd8a2b67abe9fbef0a887b9c24a6b309256c1a7516e895d9a174ed3e";
+const board = {
+  ledger: { d: "2026-11-28", sha256: ROOT, count: 13 },
+  anchors: { list: [{ d: "2026-11-27", height: 977779 }] },
+  record: { calls: 3, graded: 0, hits: 0, pending: 3, nextDue: "2026-12-05" },
+  fresh: { record: { calls: 6, graded: 0, hits: 0, pending: 6, nextDue: "2026-12-04" } },
+};
+const verified = { v1Root: true, v1Sig: true, anchor: true };
+const facts = () => creativeFacts({ board, today: "2026-11-29", verified });
+
+test("facts come only from verified records, never a day after today", () => {
+  const f = facts();
+  assert.equal(f.subject.system, "V1");
+  assert.equal(f.subject.n, 13);
+  assert.deepEqual(f.anchor, { d: "2026-11-27", height: 977779 });
+  assert.deepEqual(f.open, { pending: 9, due: "2026-12-04" });
+  assert.equal(f.graded, null);
+  assert.deepEqual(f.test, { morning: 1, of: 30 });
+  assert.equal(creativeFacts({ board, today: "2026-11-29", verified: { v1Root: true, v1Sig: false } }), null, "an unchecked signature is no subject");
+  assert.equal(creativeFacts({ board: { ...board, ledger: { ...board.ledger, d: "2026-11-30" } }, today: "2026-11-29", verified }), null, "a future seal is refused");
+  assert.equal(creativeFacts({ board, today: "2026-11-29", verified: { v1Root: true, v1Sig: true } }).anchor, null, "an unverified anchor is left out");
+  // V2 wins once a locked day verifies; a NO_LOCK day or an unverified chain does not.
+  const pulse = { sealedDays: 1, chainOk: true, latest: { d: "2026-11-30", root: ROOT, claims: 120, signed: true, lock: "LOCK" } };
+  assert.equal(creativeFacts({ pulse, board, today: "2026-11-30", verified: { ...verified, v2: true } }).subject.system, "V2");
+  assert.equal(creativeFacts({ pulse: { ...pulse, latest: { ...pulse.latest, lock: "NO_LOCK" } }, board, today: "2026-11-30", verified: { ...verified, v2: true } }).subject.system, "V1");
+  assert.equal(creativeFacts({ pulse, board, today: "2026-11-30", verified }).subject.system, "V1");
+});
+
+test("every template builds a package that passes the gate, with no link or UTM in any post", () => {
+  for (let r = 0; r < REEL_TEMPLATES.length; r++) for (let c = 0; c < CAROUSEL_TEMPLATES.length; c++) for (let p = 0; p < POST_TEMPLATES.length; p++) {
+    const pkg = buildPackage(facts(), { variants: { reel: r, carousel: c, post: p } });
+    const qa = creativeQa(pkg, facts());
+    assert.ok(qa.ok, `${pkg.templates.reel} ${pkg.templates.carousel} ${pkg.templates.post}: ${JSON.stringify(qa.checks.filter((x) => !x.ok))}`);
+    for (const [ch, text] of Object.entries(pkg.posts)) {
+      assert.doesNotMatch(text, /https?:|utm_|www\./, ch);
+      if (LIMITS[ch]) assert.ok([...text].length <= LIMITS[ch], ch);
+    }
+    assert.equal(pkg.carousel.slides.length, CREATIVE.slides);
+    assert.match(pkg.pinned.reel, /^דף האימות 👈 https:\/\/likelink2\.vercel\.app\/l\/cr-20261129-r\.ig$/);
+  }
+  const pkg = buildPackage(facts());
+  assert.equal(pkg.id, "cr-20261129");
+  assert.match(pkg.posts.telegram, /הרדאר נעל 13 ספרים/);
+  assert.match(pkg.posts.telegram, /30d31d0a…ed3e/);
+  assert.match(pkg.posts.telegram, /הציון הראשון ב־4\.12/);
+  assert.match(pkg.posts.instagram, /קריינות: קול ממוחשב/);
+});
+
+test("the gate refuses each kind of fault", () => {
+  const f = facts();
+  const ok = buildPackage(f);
+  const failed = (mut) => { const p = structuredClone(ok); mut(p); return creativeQa(p, f).checks.filter((c) => !c.ok).map((c) => c.id); };
+  assert.ok(failed((p) => { const [first, ...rest] = p.posts.telegram.split("\n"); p.posts.telegram = [[...first].reverse().join(""), ...rest].join("\n"); }).includes("hebrew_direction"), "a line typed backwards (a non-final letter closes a word)");
+  assert.ok(failed((p) => { p.reel.scenes[0].caption = "רדאר!"; }).includes("no_exclamation"));
+  assert.ok(failed((p) => { p.posts.bluesky = `הכי טוב בעולם\n${p.posts.bluesky}`; }).includes("no_hype"));
+  assert.ok(failed((p) => { p.carousel.slides[1].body = "the weights of the radar"; }).includes("no_leak"));
+  assert.ok(failed((p) => { p.posts.mastodon = `${p.posts.mastodon}\nAUTOPILOT_SECRET`; }).includes("no_leak"));
+  assert.ok(failed((p) => { p.posts.threads = `https://likelink2.vercel.app/?utm_source=x\n${p.posts.threads}`; }).includes("no_link_in_body"));
+  assert.ok(failed((p) => { p.posts.facebook = `במסלול החינמי עד 5 מוצרים\n${p.posts.facebook}`; }).includes("no_limit_line"));
+  assert.ok(failed((p) => { p.reel.scenes[3].say = "71 תחזיות פגעו"; }).includes("numbers_traceable"), "a number not in the facts");
+  assert.ok(failed((p) => { p.carousel.slides[4].body = "הציון ב־9.12"; }).includes("dates_traceable"), "a date not in the facts");
+  assert.ok(failed((p) => { p.carousel.slides[2].mono = "deadbeef…0000"; }).includes("hash_matches"), "a hash that is not the root");
+  assert.ok(failed((p) => { p.subject.root = "0".repeat(64); }).includes("hash_verified"));
+  assert.ok(failed((p) => { p.posts.telegram = p.posts.telegram.split("\n").slice(0, -1).join("\n"); }).includes("trigger_last"));
+  assert.ok(failed((p) => { p.posts.bluesky = `${"א".repeat(320)}\nכתבו "רדאר"`; }).includes("lengths"));
+  assert.ok(failed((p) => { p.reel.scenes[0].caption = "שורה אחת\nשורה שתיים\nשורה שלוש"; }).includes("captions_short"));
+  assert.ok(failed((p) => { p.posts.instagram = p.posts.instagram.replace(CREATIVE.voiceLabel, ""); }).includes("voice_label"));
+  // The renderer's own measurements: format, OCR direction, spelling, slides.
+  const m = { seconds: 15.2, width: 1080, height: 1920, codec: "h264", audio: "aac", slides: 6, unknownWords: [], ocr: [ocrVerdict("hook", "ננעלו לפני שהשוק זז", "ננעלו לפני שהשוק זז")] };
+  assert.ok(creativeQa(ok, f, { measured: m }).ok);
+  assert.ok(creativeQa(ok, f, { measured: { ...m, seconds: 24 } }).checks.find((c) => c.id === "duration").ok === false);
+  assert.ok(creativeQa(ok, f, { measured: { ...m, unknownWords: ["תחזיתות"] } }).checks.find((c) => c.id === "spelling").ok === false);
+  const rev = ocrVerdict("hook", "ננעלו לפני שהשוק זז", [..."ננעלו לפני שהשוק זז"].reverse().join(""));
+  assert.ok(rev.backward > rev.forward, "a reversed render reads closer to the reversed words");
+  assert.ok(creativeQa(ok, f, { measured: { ...m, ocr: [rev] } }).checks.find((c) => c.id === "ocr_hebrew").ok === false);
+});
+
+test("the gate's leak words are the function's own FORBIDDEN words", () => {
+  const src = readFileSync(new URL("../radar-v2/edge/public.js", import.meta.url), "utf8");
+  const m = /export const FORBIDDEN = \/(.+)\/i;/.exec(src);
+  assert.ok(m, "FORBIDDEN found");
+  assert.equal(LEAK.source, m[1]);
+});
+
+test("helpers: dates, links, slugs, fitting, direction, similarity, wear", () => {
+  assert.equal(dm("2026-12-04"), "4.12");
+  assert.equal(cleanLink("cr-20261129", "carousel", "telegram"), "https://likelink2.vercel.app/l/cr-20261129-c.tg");
+  assert.deepEqual(parseCleanSlug("cr-20261129-r.ig"), { post: "cr-20261129-r", channel: "instagram" });
+  assert.equal(parseCleanSlug("cr-20261129-r.zz"), null);
+  assert.equal(parseCleanSlug("../etc"), null);
+  assert.equal(Object.keys(CHANNEL_CODES).length, 9);
+  assert.equal(fitLines(["אחת", "x".repeat(50), "שלוש", "כתבו \"רדאר\""], 30), "אחת\nשלוש\nכתבו \"רדאר\"");
+  assert.deepEqual(reversedWords("הרדאר נעל ספרים"), []);
+  assert.deepEqual(reversedWords("םירפס לענ"), ["םירפס", "לענ"]);
+  assert.equal(similarity("שלום", "שלום"), 1);
+  assert.ok(factWhitelist(facts()).numbers.has("977779"));
+  const posts = [];
+  for (let i = 0; i < 20; i++) posts.push({ angle: KINDS.reel, variant: 0, created_at: `2026-12-${String(i + 1).padStart(2, "0")}`, clicks: i < 10 ? 10 : 1 });
+  assert.deepEqual(wornTemplates(posts, (p) => p.clicks), [{ angle: "cr_reel", variant: 0, early: 10, late: 1 }]);
+  assert.deepEqual(wornTemplates(posts.slice(0, 15), (p) => p.clicks), [], "too few posts to call it worn");
+});
+
+test("the function's side: files on its own release, quiet hours equal to the feed's, no link in a post's body", async () => {
+  const { filesOk, QUEUE } = await import("../radar-v2/edge/creative.js");
+  const { quietNow, telegramBody } = await import("../radar-v2/edge/feed.js");
+  const { quietIsrael } = await import("../radar-v2/lib/creative.js");
+  const { postThenLink } = await import("../radar-v2/edge/channels.js");
+  const u = (f) => `${QUEUE.release}${f}`;
+  const files = { reel: u("cr-20261129-reel.mp4"), poster: u("cr-20261129-poster.jpg"), slides: [1, 2, 3, 4, 5, 6].map((i) => u(`cr-20261129-s${i}.png`)) };
+  assert.ok(filesOk(files));
+  assert.ok(!filesOk({ ...files, reel: "https://evil.example/x.mp4" }));
+  assert.ok(!filesOk({ ...files, slides: files.slides.slice(0, 5) }));
+  assert.ok(!filesOk({ ...files, reel: u("../x.mp4") }));
+  for (const t of ["2026-12-04T12:00:00Z", "2026-12-04T13:30:00Z", "2026-12-05T10:00:00Z", "2026-12-06T08:00:00Z", "2026-12-04T11:59:00Z"]) assert.equal(quietIsrael(Date.parse(t)), quietNow(Date.parse(t)), t);
+  assert.equal(telegramBody("שורה\nאימות: https://likelink2.vercel.app/api/v2/f/x\nסוף"), "שורה\nסוף");
+  const calls = [];
+  const fake = async (url, init) => { calls.push({ url, body: init?.body ? JSON.parse(init.body) : null }); return Response.json({ id: calls.length === 1 ? "111" : "222" }); };
+  const r = await postThenLink("mastodon", { instance: "https://m.example", token: "t".repeat(30) }, "פוסט בלי קישור", "https://likelink2.vercel.app/l/cr-20261129-p.ma", fake);
+  assert.deepEqual(r, { id: "111" });
+  assert.doesNotMatch(calls[0].body.status, /https?:/);
+  assert.equal(calls[1].body.in_reply_to_id, "111");
+  assert.match(calls[1].body.status, /\/l\/cr-20261129-p\.ma$/);
+});

@@ -1,0 +1,317 @@
+// 🎬 Radar V2's daily creative package, rendered on a GitHub runner (never in a Vercel or Supabase function).
+// 1. Facts, verified here first: the existing radar's public root recomputed from its books (SHA-256) and its
+//    Ed25519 signature checked with the pinned key; the Bitcoin anchor's block hash compared with mempool.space;
+//    V2's chain recomputed from the public rows (src/lib/v2/verify.js) once a day is sealed.
+// 2. The template per kind: the function's bandit chooses (POST /api/v2/creative/plan, main only).
+// 3. The package (radar-v2/lib/creative.js) and its text gate; a refused package stops here.
+// 4. A natural Hebrew voice (edge-tts, he-IL-HilaNeural, free), frames drawn by Chromium in RTL (so Hebrew is
+//    never reversed and the font is the site's own), FFmpeg for the 9:16 reel, six 1080×1350 carousel slides.
+// 5. The measured gate: format, length, OCR of every frame (Hebrew read forward, never backward), spelling
+//    (hunspell he_IL + the skill's word list), six slides. Only a package that passes is uploaded.
+// 6. Main only: the files on the `v2-creative` pre-release and the package in her approval queue (ingest).
+//    Any other branch writes to `v2-creative-preview` and never reaches the queue.
+// No music is made or added (the owner, 27.11): the reel carries the voice only; the trending sound is picked in
+// the app at posting time. Run: node scripts/radar-v2/creative.mjs  (BOARD_FILE=… NO_TTS=1 for a local check).
+import { createHash, createPublicKey, verify as edVerify } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import { CREATIVE, buildPackage, creativeFacts, creativeQa, ocrVerdict } from "../../radar-v2/lib/creative.js";
+import { loadRows, verifyRows } from "../../src/lib/v2/verify.js";
+
+const FN = "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2";
+const CLOUD = { url: "https://vjitiuirqfysexsxdxqx.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqaXRpdWlycWZ5c2V4c3hkeHF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxODA4NDgsImV4cCI6MjEwNzc1Njg0OH0.zjxyDbAQggiFAUwlldvcDFoL8Sae5hyhqXITZLclD4Y" };
+const BOARD_URL = "https://hen63165-dotcom.github.io/likelink/radar/board.json";
+const REPO = "hen63165-dotcom/likelink";
+const OUT = resolve(process.env.CREATIVE_OUT || "creative-out");
+const MAIN = process.env.CREATIVE_PUBLISH === "main";
+const TAG = MAIN ? "v2-creative" : "v2-creative-preview";
+const VOICE = "he-IL-HilaNeural";
+const FPS = 30;
+const israelDay = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now));
+const sha = (b) => createHash("sha256").update(b).digest("hex");
+const log = (...a) => console.log(...a);
+const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024, ...opts });
+
+async function getJson(url, init) {
+  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
+  if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
+  return r.json();
+}
+
+/* ------------------------------------------------------------------------------ 1. the facts, verified here */
+
+const ED_SPKI = Buffer.from("302a300506032b6570032100", "hex");
+export function v1Checks(board, keyFile = "public/radar-key.json") {
+  const L = board?.ledger || {};
+  const rootOk = typeof L.text === "string" && /^[0-9a-f]{64}$/.test(String(L.sha256)) && sha(L.text) === L.sha256;
+  let sigOk = false;
+  try {
+    const key = JSON.parse(readFileSync(keyFile, "utf8"));
+    if (L.sig?.kid === key.kid && L.sig?.b64) {
+      const pub = createPublicKey({ key: Buffer.concat([ED_SPKI, Buffer.from(key.pub, "base64")]), format: "der", type: "spki" });
+      sigOk = edVerify(null, Buffer.from(`likelink2-radar|root|v1|${L.d}|${L.sha256}`), pub, Buffer.from(L.sig.b64, "base64"));
+    }
+  } catch { sigOk = false; }
+  return { rootOk, sigOk };
+}
+
+async function anchorOk(board) {
+  const a = board?.anchors?.list?.[0];
+  if (!a?.height || !/^[0-9a-f]{64}$/.test(String(a.block || ""))) return false;
+  try {
+    const r = await fetch(`https://mempool.space/api/block-height/${Number(a.height)}`, { signal: AbortSignal.timeout(20_000) });
+    return r.ok && (await r.text()).trim() === a.block;
+  } catch { return false; }
+}
+
+async function v2Checks() {
+  try {
+    const pulse = await getJson(`${FN}/api/v2/pulse`);
+    if (!(Number(pulse?.sealedDays) > 0)) return { pulse, ok: false };
+    const { rows, keyText } = await loadRows(CLOUD);
+    const v = await verifyRows(rows, keyText);
+    return { pulse, ok: v.chain.state === "OK" && v.sig.state === "OK" && v.latest?.root === pulse.latest?.root };
+  } catch (e) {
+    log("v2 checks:", String(e.message || e).slice(0, 80));
+    return { pulse: null, ok: false };
+  }
+}
+
+/* ------------------------------------------------------------------------------ 4. the frames */
+
+const FONT_DIR = resolve("marketing/remotion/public");
+const fontFace = ["500", "800", "900"].map((w) => `@font-face{font-family:Heebo;font-weight:${w};src:url("${pathToFileURL(join(FONT_DIR, `heebo-hebrew-${w}-normal.woff2`)).href}") format("woff2");unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Heebo;font-weight:${w};src:url("${pathToFileURL(join(FONT_DIR, `heebo-latin-${w}-normal.woff2`)).href}") format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+2190-22FF}`).join("\n");
+
+const GLYPH = {
+  hook: '<path d="M30 70h60M30 50h60M30 30h40" /><circle cx="88" cy="30" r="6"/>',
+  lock: '<rect x="28" y="52" width="64" height="48" rx="8"/><path d="M42 52V38a18 18 0 0 1 36 0v14"/>',
+  proof: '<path d="M44 22l-8 76M76 22l-8 76M24 44h76M20 76h76"/>',
+  anchor: '<path d="M60 18l34 20v40L60 98 26 78V38z"/><path d="M26 38l34 20 34-20M60 58v40"/>',
+  sign: '<path d="M24 86c14-30 26-30 34 0s20 30 38-4"/><path d="M24 100h72"/>',
+  market: '<path d="M24 96h72"/><rect x="30" y="62" width="12" height="30"/><rect x="54" y="44" width="12" height="48"/><rect x="78" y="28" width="12" height="64"/>',
+  cta: '<path d="M22 30h76v46H54l-18 16V76H22z"/>',
+};
+const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const STYLE = `${fontFace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#060b16;color:#f4f7fb;font-family:Heebo,"DejaVu Sans",sans-serif}
+.f{position:relative;overflow:hidden;background:radial-gradient(120% 70% at 50% 35%,#13223f 0%,#0a1428 55%,#050912 100%)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:60px 60px}
+.brand{position:absolute;top:118px;right:72px;display:flex;align-items:center;gap:14px;font-size:34px;font-weight:800;color:rgba(244,247,251,.78)}
+.brand i{width:16px;height:16px;border-radius:50%;background:#5eead4;box-shadow:0 0 18px #5eead4}
+.count{position:absolute;top:118px;left:72px;font-size:30px;font-weight:800;color:rgba(244,247,251,.55);direction:ltr}
+.glyph{width:150px;height:150px;fill:none;stroke:#5eead4;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 18px rgba(94,234,212,.35))}
+.cap{font-weight:900;line-height:1.12;text-align:center;letter-spacing:-.5px;text-wrap:balance}
+.cap.l2,.cap .l2{color:#5eead4}
+.big{font-size:300px;font-weight:900;line-height:.9;color:#5eead4;direction:ltr;letter-spacing:-6px;text-shadow:0 0 60px rgba(94,234,212,.35)}
+.f::after{content:"";position:absolute;inset:0;background:radial-gradient(80% 60% at 50% 45%,transparent 55%,rgba(0,0,0,.45) 100%);pointer-events:none}
+.mono{direction:ltr;unicode-bidi:isolate;font-family:"DejaVu Sans Mono",monospace;font-weight:700;color:#5eead4;background:rgba(94,234,212,.08);border:2px solid rgba(94,234,212,.45);border-radius:28px;letter-spacing:2px}
+.label{position:absolute;bottom:250px;left:0;right:0;text-align:center;font-size:28px;font-weight:500;color:rgba(244,247,251,.6)}
+.bar{position:absolute;bottom:200px;left:120px;right:120px;display:flex;gap:12px;direction:rtl}
+.bar b{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.18)}
+.bar b.on{background:#5eead4}
+.body{font-weight:500;color:rgba(244,247,251,.78);text-align:center;line-height:1.35}`;
+
+// A caption line that opens with a number shows the number big (the hook's "stop": a verified number).
+function capHtml(line, size) {
+  const m = /^([\d.,]+)(?::)?\s+(.+)$/.exec(String(line || ""));
+  if (m && !/\./.test(m[1])) return `<div class="big">${esc(m[1])}</div><div class="cap" style="font-size:${size}px">${esc(m[2])}</div>`;
+  return `<div class="cap" style="font-size:${String(line).length > 15 ? Math.round(size * 0.86) : size}px">${esc(line)}</div>`;
+}
+function reelFrame(scene, i, total, { full, voice }) {
+  const [l1, l2] = String(scene.caption).split("\n");
+  const glyph = GLYPH[scene.key] || GLYPH.hook;
+  const size = scene.key === "hook" ? 100 : 92;
+  return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>${STYLE}
+.f{width:1080px;height:1920px}.mid{position:absolute;top:300px;bottom:400px;left:60px;right:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px}
+.glyph{width:190px;height:190px;margin-bottom:22px}.mono{font-size:66px;padding:30px 44px;margin-top:22px}</style></head><body><div class="f"><div class="grid"></div>
+<div class="brand"><i></i>LikeLink · רדאר</div><div class="count">${i + 1}/${total}</div>
+<div class="mid"><svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>
+${capHtml(l1, size)}${full && l2 ? `<div class="cap l2" style="font-size:${l2.length > 15 ? Math.round(size * 0.8) : size}px">${esc(l2)}</div>` : ""}
+${full && scene.mono ? `<div class="mono">${esc(scene.mono)}</div>` : ""}</div>
+${voice ? `<div class="label">${esc(CREATIVE.voiceLabel)}</div>` : ""}
+<div class="bar">${Array.from({ length: total }, (_, k) => `<b class="${k <= i ? "on" : ""}"></b>`).join("")}</div></div></body></html>`;
+}
+
+function slideFrame(slide, i, total) {
+  const [t1, t2] = String(slide.title).split("\n");
+  const glyph = GLYPH[slide.key] || GLYPH.hook;
+  const first = i === 0;
+  return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>${STYLE}
+.f{width:1080px;height:1350px}.brand{top:70px}.count{top:70px}.mid{position:absolute;top:190px;bottom:170px;left:80px;right:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px}
+.cap{font-size:${first ? 84 : 74}px}.mono{font-size:58px;padding:26px 40px}.body{font-size:44px;max-width:880px}
+.bar{bottom:80px}.glyph{width:${first ? 0 : 120}px;height:${first ? 0 : 120}px}</style></head><body><div class="f"><div class="grid"></div>
+<div class="brand"><i></i>LikeLink · רדאר</div><div class="count">${i + 1}/${total}</div>
+<div class="mid">${first ? "" : `<svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>`}
+<div class="cap">${esc(t1)}${t2 ? `<br><span class="l2">${esc(t2)}</span>` : ""}</div>
+${slide.mono ? `<div class="mono">${esc(slide.mono)}</div>` : ""}
+<div class="body">${esc(slide.body || "")}</div></div>
+<div class="bar">${Array.from({ length: total }, (_, k) => `<b class="${k <= i ? "on" : ""}"></b>`).join("")}</div></div></body></html>`;
+}
+
+async function launch() {
+  let pw;
+  try { pw = await import("playwright-core"); } catch { pw = createRequire(import.meta.url)("playwright"); }
+  const exe = process.env.CHROME || (existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
+  return pw.chromium.launch({ executablePath: exe, args: ["--no-sandbox", "--allow-file-access-from-files"] });
+}
+async function shoot(browser, html, file, w, h) {
+  const tmp = `${file}.html`;
+  writeFileSync(tmp, html);
+  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+  await page.goto(pathToFileURL(tmp).href);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: file, type: "png" });
+  await page.close();
+  rmSync(tmp);
+}
+
+/* ------------------------------------------------------------------------------ 4b. voice, video */
+
+const probe = (file) => JSON.parse(run("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "json", file]).toString());
+const seconds = (file) => Number(probe(file).format?.duration) || 0;
+
+function speak(text, file) {
+  for (let t = 0; t < 3; t++) {
+    try {
+      run("edge-tts", ["--voice", VOICE, "--rate=+6%", "--text", text, "--write-media", file], { timeout: 60_000 });
+      if (existsSync(file) && seconds(file) > 0.3) return true;
+    } catch { /* try again */ }
+  }
+  return false;
+}
+
+function clip(png, dur, out, push) {
+  const n = Math.max(1, Math.round(dur * FPS));
+  const z = push ? `1+0.04*on/${n}` : `1.04-0.04*on/${n}`;
+  run("ffmpeg", ["-y", "-v", "error", "-loop", "1", "-framerate", String(FPS), "-t", (n / FPS).toFixed(3), "-i", png,
+    "-vf", `scale=2160:3840,zoompan=z='${z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=${FPS},format=yuv420p`,
+    "-frames:v", String(n), "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-r", String(FPS), out]);
+}
+
+/* ------------------------------------------------------------------------------ 5. the measured checks */
+
+function ocr(png) {
+  try { return run("tesseract", [png, "-", "-l", "heb", "--psm", "6"], { timeout: 60_000 }).toString(); } catch { return ""; }
+}
+function spelling(pkg) {
+  const words = new Set();
+  const all = [...pkg.reel.scenes.flatMap((s) => [s.caption, s.say]), ...pkg.carousel.slides.flatMap((s) => [s.title, s.body]), ...Object.values(pkg.posts)];
+  for (const t of all) for (const w of String(t).split(/[^א-ת]+/)) if (w.length > 1) words.add(w);
+  const allow = new Set(readFileSync(".claude/skills/viral-creative-engine/words.txt", "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")));
+  let unknown = [];
+  try { unknown = run("hunspell", ["-i", "utf-8", "-d", "he_IL", "-l"], { input: [...words].join("\n"), stdio: ["pipe", "pipe", "pipe"] }).toString().split("\n").map((x) => x.trim()).filter(Boolean); } catch (e) { return { unknown: ["hunspell_unavailable"], checked: 0 }; }
+  return { unknown: [...new Set(unknown)].filter((w) => !allow.has(w)), checked: words.size };
+}
+
+/* ------------------------------------------------------------------------------ the run */
+
+export async function main() {
+  const today = process.env.CREATIVE_DAY || israelDay();
+  rmSync(OUT, { recursive: true, force: true });
+  mkdirSync(OUT, { recursive: true });
+  const board = process.env.BOARD_FILE ? JSON.parse(readFileSync(process.env.BOARD_FILE, "utf8")) : await getJson(BOARD_URL);
+  const { rootOk, sigOk } = v1Checks(board);
+  const anchor = process.env.BOARD_FILE && process.env.NO_NET ? true : await anchorOk(board);
+  const v2 = process.env.NO_NET ? { pulse: null, ok: false } : await v2Checks();
+  log(`facts: V1 root ${rootOk ? "recomputed" : "FAILED"}, signature ${sigOk ? "OK" : "FAILED"}, anchor ${anchor ? "matches mempool.space" : "not verified"}, V2 ${v2.ok ? "chain verified" : "not sealed or not verified"}`);
+  const facts = creativeFacts({ pulse: v2.pulse, board, today, verified: { v1Root: rootOk, v1Sig: sigOk, anchor, v2: v2.ok } });
+  if (!facts) { log("no verified subject today: no package"); process.exitCode = 1; return null; }
+
+  let variants = {};
+  if (MAIN && process.env.AUTOPILOT_SECRET) {
+    try { variants = (await getJson(`${FN}/api/v2/creative/plan`, { method: "POST", headers: { authorization: `Bearer ${process.env.AUTOPILOT_SECRET}`, "content-type": "application/json" }, body: "{}" })).variants || {}; } catch (e) { log("plan:", String(e.message || e).slice(0, 80)); }
+  } else if (process.env.CREATIVE_VARIANTS) {
+    const [reel, carousel, post] = process.env.CREATIVE_VARIANTS.split(",").map(Number);
+    variants = { reel, carousel, post };
+  }
+  const pkg = buildPackage(facts, { variants });
+  const textQa = creativeQa(pkg, facts);
+  log(`package ${pkg.id}: ${pkg.templates.reel} · ${pkg.templates.carousel} · ${pkg.templates.post}; text gate ${textQa.ok ? "passed" : "REFUSED"}`);
+  if (!textQa.ok) { for (const c of textQa.checks.filter((x) => !x.ok)) log(`  ✗ ${c.id} ${JSON.stringify(c.detail)}`); process.exitCode = 1; return null; }
+
+  // Voice: one line per scene; all or nothing, so the reel never mixes a voiced and a silent scene.
+  const scenes = pkg.reel.scenes;
+  const voiced = process.env.NO_TTS ? false : scenes.every((s, i) => speak(s.say, join(OUT, `v${i}.mp3`)));
+  if (!voiced && !process.env.NO_TTS) log("voice: edge-tts did not answer; the reel is rendered silent with its captions");
+  const durs = scenes.map((s, i) => Math.max(1.8, voiced ? seconds(join(OUT, `v${i}.mp3`)) + 0.3 : 0.8 + String(s.say).split(/\s+/).length / 2.8));
+
+  const browser = await launch();
+  const parts = [];
+  const ocrs = [];
+  try {
+    for (let i = 0; i < scenes.length; i++) {
+      const a = join(OUT, `f${i}a.png`); const b = join(OUT, `f${i}b.png`);
+      await shoot(browser, reelFrame(scenes[i], i, scenes.length, { full: false, voice: voiced }), a, 1080, 1920);
+      await shoot(browser, reelFrame(scenes[i], i, scenes.length, { full: true, voice: voiced }), b, 1080, 1920);
+      // A new picture every 1–2 s: the first line, then the whole caption (and the hash) with the voice.
+      const first = Math.min(Math.max(0.8, durs[i] * 0.42), 1.6);
+      clip(a, first, join(OUT, `c${i}a.mp4`), true); parts.push(join(OUT, `c${i}a.mp4`));
+      clip(b, durs[i] - first, join(OUT, `c${i}b.mp4`), false); parts.push(join(OUT, `c${i}b.mp4`));
+      ocrs.push(ocrVerdict(`reel.${scenes[i].key}`, scenes[i].caption, ocr(b)));
+    }
+    for (let i = 0; i < pkg.carousel.slides.length; i++) {
+      const s = pkg.carousel.slides[i];
+      const f = join(OUT, `${pkg.id}-s${i + 1}.png`);
+      await shoot(browser, slideFrame(s, i, pkg.carousel.slides.length), f, 1080, 1350);
+      ocrs.push(ocrVerdict(`carousel.${s.key}`, `${s.title} ${s.body || ""}`, ocr(f)));
+    }
+  } finally { await browser.close(); }
+
+  writeFileSync(join(OUT, "parts.txt"), parts.map((p) => `file '${p}'`).join("\n"));
+  run("ffmpeg", ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", join(OUT, "parts.txt"), "-c", "copy", join(OUT, "video.mp4")]);
+  const total = durs.reduce((s, d) => s + d, 0);
+  if (voiced) {
+    const pads = scenes.map((_, i) => { const w = join(OUT, `p${i}.wav`); run("ffmpeg", ["-y", "-v", "error", "-i", join(OUT, `v${i}.mp3`), "-af", `apad=whole_dur=${durs[i].toFixed(3)}`, "-t", durs[i].toFixed(3), "-ar", "48000", "-ac", "2", w]); return w; });
+    writeFileSync(join(OUT, "voice.txt"), pads.map((p) => `file '${p}'`).join("\n"));
+    run("ffmpeg", ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", join(OUT, "voice.txt"), "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", join(OUT, "voice.wav")]);
+  } else {
+    run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", total.toFixed(3), join(OUT, "voice.wav")]);
+  }
+  const reel = join(OUT, `${pkg.id}-reel.mp4`);
+  run("ffmpeg", ["-y", "-v", "error", "-i", join(OUT, "video.mp4"), "-i", join(OUT, "voice.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-shortest", "-movflags", "+faststart", reel]);
+  run("ffmpeg", ["-y", "-v", "error", "-i", join(OUT, "f0b.png"), "-q:v", "3", join(OUT, `${pkg.id}-poster.jpg`)]);
+
+  const p = probe(reel);
+  const v = p.streams.find((s) => s.codec_type === "video") || {};
+  const au = p.streams.find((s) => s.codec_type === "audio") || {};
+  const sp = spelling(pkg);
+  const measured = { seconds: Math.round(seconds(reel) * 10) / 10, width: v.width, height: v.height, codec: v.codec_name, audio: au.codec_name, voice: voiced ? VOICE : "none", slides: pkg.carousel.slides.length, ocr: ocrs, unknownWords: sp.unknown, spellChecked: sp.checked };
+  const qa = creativeQa(pkg, facts, { measured });
+  log(`reel ${measured.seconds}s ${measured.width}×${measured.height} ${measured.codec}/${measured.audio} voice=${measured.voice}; OCR ${ocrs.map((o) => `${o.where}=${o.forward}`).join(" ")}; spelling ${sp.checked} words, unknown ${JSON.stringify(sp.unknown)}`);
+  log(`measured gate: ${qa.ok ? "passed" : "REFUSED"}`);
+  for (const c of qa.checks.filter((x) => !x.ok)) log(`  ✗ ${c.id} ${JSON.stringify(c.detail)}`);
+
+  const files = [reel, join(OUT, `${pkg.id}-poster.jpg`), ...pkg.carousel.slides.map((_, i) => join(OUT, `${pkg.id}-s${i + 1}.png`))];
+  const url = (f) => `https://github.com/${REPO}/releases/download/${TAG}/${f.split("/").pop()}`;
+  const record = {
+    pkg, facts, qa: { ok: qa.ok, checks: qa.checks }, measured,
+    files: { reel: url(reel), poster: url(files[1]), slides: files.slice(2).map(url), sha256: Object.fromEntries(files.map((f) => [f.split("/").pop(), sha(readFileSync(f))])) },
+    run: process.env.GITHUB_RUN_ID ? `https://github.com/${REPO}/actions/runs/${process.env.GITHUB_RUN_ID}` : null,
+  };
+  writeFileSync(join(OUT, `${pkg.id}.json`), JSON.stringify(record, null, 1));
+  for (const f of readdirSafe(OUT)) if (/^(f\d+[ab]\.png|c\d+[ab]\.mp4|v\d+\.mp3|p\d+\.wav|parts\.txt|voice\.(txt|wav)|video\.mp4)$/.test(f)) rmSync(join(OUT, f));
+  if (!qa.ok) { process.exitCode = 1; return record; }
+
+  if (process.env.CREATIVE_UPLOAD === "1") {
+    try { run("gh", ["release", "view", TAG, "-R", REPO]); } catch { run("gh", ["release", "create", TAG, "-R", REPO, "--prerelease", "--title", MAIN ? "Radar V2 creative (approval queue)" : "Radar V2 creative (preview)", "--notes", "Daily reels, carousels and posts made from Radar V2's verified public records. Nothing here is published before the owner approves it in /admin."]); }
+    run("gh", ["release", "upload", TAG, "-R", REPO, "--clobber", ...files, join(OUT, `${pkg.id}.json`)]);
+    log(`uploaded to ${TAG}: ${record.files.reel}`);
+  }
+  if (MAIN && process.env.AUTOPILOT_SECRET && process.env.CREATIVE_UPLOAD === "1") {
+    const r = await fetch(`${FN}/api/v2/creative/ingest`, { method: "POST", headers: { authorization: `Bearer ${process.env.AUTOPILOT_SECRET}`, "content-type": "application/json" }, body: JSON.stringify({ pkg, facts, qa: record.qa, measured, files: record.files, run: record.run }), signal: AbortSignal.timeout(30_000) });
+    const j = await r.json().catch(() => null);
+    log(`approval queue: ${r.status} ${JSON.stringify(j)}`);
+    if (!r.ok) process.exitCode = 1;
+  }
+  return record;
+}
+function readdirSafe(d) { try { return run("ls", ["-1", d]).toString().split("\n").filter(Boolean); } catch { return []; } }
+
+if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+  main().catch((e) => { console.error("creative:", String(e?.stack || e).slice(0, 600)); process.exit(1); });
+}

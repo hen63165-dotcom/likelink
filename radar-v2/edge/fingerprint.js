@@ -22,8 +22,10 @@ import * as manifest from "./manifest.js";
 import * as ledger from "../lib/ledger.js";
 import * as config from "../lib/config.js";
 import * as gate from "../lib/gate.js";
+import * as creative from "./creative.js";
+import * as cr from "../lib/creative.js";
 
-const MODULES = { account, backup, channels, config, core, evolve, feed, gate, geo, io, ledger, manifest, owner, paypal, pub, session, watch, webauthn, webpush };
+const MODULES = { account, backup, channels, config, core, cr, creative, evolve, feed, gate, geo, io, ledger, manifest, owner, paypal, pub, session, watch, webauthn, webpush };
 
 export function serialize(v, depth = 0) {
   if (depth > 6) return "…";

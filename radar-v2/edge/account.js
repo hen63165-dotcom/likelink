@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Which post and channel brought this visitor (the feed's first-party cookie, set on a person's click only).
 export function sourceOf(req) {
   for (const part of String(req.headers.get("cookie") || "").split(/;\s*/)) {
-    const m = /^ll2_src=([a-z0-9-]{6,64})\.(web|telegram|bluesky|mastodon|threads|youtube|rss|webhook)$/.exec(part);
+    const m = /^ll2_src=([a-z0-9-]{6,64})\.(web|telegram|bluesky|mastodon|threads|youtube|rss|webhook|instagram|tiktok|facebook|whatsapp)$/.exec(part);
     if (m) return { post: m[1], channel: m[2] };
   }
   return null;
