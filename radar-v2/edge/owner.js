@@ -13,6 +13,8 @@ import { SITE, bodyJson, config, cron, db, env, fail, openText, out, patch, post
 import { backupRoom } from "./backup.js";
 import { channelsRoom } from "./channels.js";
 import { creativeRoom } from "./creative.js";
+import { seatsRoom } from "./seats.js";
+import { billingNow } from "./account.js";
 
 const nf = (route) => fail(route, "not_found", 404);
 const CH_TTL = 5 * 60_000;
@@ -339,6 +341,9 @@ export async function ownerRoute(req, path, ctx) {
   // The creative approval queue: the day's package, approve or reject, and how each template version performs.
   const cr = await creativeRoom(req, path, { ok, renew, fail, bodyJson, postValue: ctx.postValue });
   if (cr) return cr;
+  // The Business seats and the crowding cap, the leak finder and the block.
+  const st = await seatsRoom(req, path, { ok, renew, fail, bodyJson, billingNow });
+  if (st) return st;
   if (path === "/api/v2/admin/evolve" && req.method === "GET") {
     const e = (await config("evolve")) || {};
     return ok({ at: e.at || null, secure: e.secure ?? null, replay: e.replay || {}, actions: e.actions || [], canary: e.canary || null, versions: e.versions || [] });

@@ -149,3 +149,26 @@ export function otsBytes(row, n) {
   if (!o || typeof o.b64 !== "string" || o.b64.length > 20_000) return null;
   try { return Uint8Array.from(atob(o.b64), (c) => c.charCodeAt(0)); } catch { return null; }
 }
+
+/** The public verification API as OpenAPI 3.1 (/.well-known/likelink-proof.openapi.json): read-only routes that return
+ *  commitments and graded results only. Nothing here describes how a forecast is made. */
+export function openApiOf() {
+  const day = { name: "day", in: "path", required: true, schema: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" } };
+  const ok = (description) => ({ 200: { description, content: { "application/json": { schema: { type: "object" } } } }, 404: { description: "not_sealed / not_found (a fixed code)" } });
+  return {
+    openapi: "3.1.0",
+    info: { title: "LikeLink Radar V2 · public verification API", version: RELEASE.engine, description: "Commitments (SHA-256 roots, the hash chain, Merkle roots, Ed25519 signatures, OpenTimestamps proofs) and graded results only. Every answer can be recomputed offline with scripts/radar-v2/verify-bundle.mjs." },
+    servers: [{ url: SITE }],
+    paths: {
+      "/.well-known/likelink-proof.json": { get: { summary: "The verification manifest", responses: ok("engine_version, public_key_ed25519, latest_sha256_root, latest_chain, latest_merkle_root, unbroken_chain_days, ots_proof_url, verified_alpha_spread, verified_lead_time_days, rolling_brier_score, sample_size_closed, trap_accuracy, tampered_records_count") } },
+      "/api/v2/pulse": { get: { summary: "Sealed days, the newest day, the chain recomputed, the running release", responses: ok("pulse") } },
+      "/api/v2/release": { get: { summary: "The running release, its changelog and the core registry's SHA-256", responses: ok("release") } },
+      "/api/v2/verify/{day}": { get: { summary: "One sealed day: books' SHA-256, root, chain, signature, timestamps; ?book= returns a revealed text", parameters: [day, { name: "book", in: "query", schema: { type: "string" } }], responses: ok("day") } },
+      "/api/v2/bundle/{day}": { get: { summary: "The offline proof bundle of a sealed day (likelink-proof-bundle/1)", parameters: [day], responses: ok("bundle") } },
+      "/api/v2/proofs/{day}": { get: { summary: "The graded claims of a day that can be proven alone", parameters: [day], responses: ok("claims") } },
+      "/api/v2/proof/{day}/{leaf}": { get: { summary: "One graded claim's proof bundle: its line, salt and Merkle path", parameters: [day, { name: "leaf", in: "path", required: true, schema: { type: "integer", minimum: 0 } }], responses: ok("bundle") } },
+      "/api/v2/ots/{day}/{n}.ots": { get: { summary: "An OpenTimestamps proof of the day's chain", parameters: [day, { name: "n", in: "path", required: true, schema: { type: "integer", minimum: 0, maximum: 4 } }], responses: { 200: { description: "application/octet-stream" }, 404: { description: "not_sealed" } } } },
+      "/api/v2/feed.xml": { get: { summary: "Atom feed of sealed days and graded horizons", responses: { 200: { description: "application/atom+xml" } } } },
+    },
+  };
+}

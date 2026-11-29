@@ -15,6 +15,8 @@ const CHECKS = {
   dates_traceable: "כל תאריך מאומת", numbers_traceable: "כל מספר מאומת", trigger_last: "מילת הטריגר בסוף", lengths: "אורך מתאים לכל ערוץ", captions_short: "כתוביות קצרות",
   slides_count: "6 שקופיות", voice_label: "סימון קריינות ממוחשבת", duration: "אורך 9–20 שניות", render_format: "1080×1920, H.264, AAC", ocr_hebrew: "OCR קרא את העברית נכון",
   spelling: "בדיקת איות", slides_rendered: "כל השקופיות נוצרו",
+  no_books_word: "בלי המילה ״ספרים״ (רק ימי נעילה / נעילות מאומתות)", no_tviah_word: "בלי ״טביעה״ (רק ״חתימה״)", date_line_alone: "תאריך לא צמוד למספר אחר באותה שורה",
+  no_widow: "בלי שורת כתובית של מילה אחת", no_widow_rendered: "בלי מילה יתומה בשורה האחרונה (כפי שהדפדפן צייר)",
 };
 
 function Copy({ text, label = "העתקה" }) {

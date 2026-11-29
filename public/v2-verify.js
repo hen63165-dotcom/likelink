@@ -124,8 +124,14 @@ export async function checkBundle(b = {}) {
 // ---- the page (only in a browser) ----
 // Dates and numbers inside Hebrew text are isolated left to right (U+2066…U+2069), so a phone never flips them.
 const ltr = (x) => `\u2066${x}\u2069`;
-const he = (d) => (DAY.test(String(d)) ? ltr(`${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}`) : "");
+const EN = () => typeof document !== "undefined" && document.documentElement.lang === "en";
+const he = (d) => (DAY.test(String(d)) ? (EN() ? d : ltr(`${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}`)) : "");
 const short = (h) => (HEX.test(String(h)) ? `${h.slice(0, 12)}…${h.slice(-6)}` : "");
+const SIG_EN = { OK: "The digital signature is valid", BAD: "The signature differs from the key sealed on the first day", OTHER_KEY: "Signed with a key other than the one sealed on the first day", NO_SIG: "This day was sealed without a signature", NO_KEY: "The signing key is still loading", UNSUPPORTED: "The Ed25519 signature checks in a current Chrome, Safari or Firefox" };
+const STEP = {
+  he: { spec: "מבנה החבילה", key_book: "ספר המפתח של היום הראשון", key_day_root: "השורש של היום הראשון", chain: "השרשרת מהיום הראשון", day_root: "השורש של היום", day_chain: "החוליה של היום", signature: "החתימה הדיגיטלית", merkle_book: "ספר המרקל", claim_leaf: "העלה המומלח של התחזית", claim_in_book: "הספר של התחזית", claim_path: "מסלול המרקל", timestamps: "חותמות הזמן" },
+  en: { spec: "the bundle's format", key_book: "the genesis key book", key_day_root: "the genesis day's root", chain: "the chain from the genesis", day_root: "the day's root", day_chain: "the day's chain link", signature: "the Ed25519 signature", merkle_book: "the Merkle book", claim_leaf: "the claim's salted leaf", claim_in_book: "the claim's book", claim_path: "the Merkle path", timestamps: "the OpenTimestamps digests" },
+};
 const SIG_HE = { OK: "החתימה הדיגיטלית תקינה", BAD: "החתימה הדיגיטלית שונה מהמפתח שנחתם ביום הראשון", OTHER_KEY: "חתום במפתח אחר מזה שנחתם ביום הראשון", NO_SIG: "היום הזה נחתם בלי חתימה דיגיטלית", NO_KEY: "מפתח החתימה עוד בטעינה", UNSUPPORTED: "את החתימה (Ed25519) בודקים בכרום, ספארי או פיירפוקס עדכניים" };
 
 function el(tag, attrs = {}, ...kids) {
@@ -138,7 +144,65 @@ function el(tag, attrs = {}, ...kids) {
 function renderMilestones(box) {
   const list = box.querySelector("[data-milestones]");
   if (!list) return;
-  list.replaceChildren(...milestones().map((m) => el("li", {}, el("strong", {}, `תחזיות ל־${ltr(m.h)} ימים`), ` · הציון הראשון ב־${he(m.due)}${m.inDays ? ` (בעוד ${ltr(m.inDays)} ימים)` : ""}`)));
+  list.replaceChildren(...milestones().map((m) => (EN()
+    ? el("li", {}, el("strong", {}, `${m.h}-day forecasts`), ` · first grade on ${m.due}${m.inDays ? ` (in ${m.inDays} days)` : ""}`)
+    : el("li", {}, el("strong", {}, `תחזיות ל־${ltr(m.h)} ימים`), ` · הציון הראשון ב־${he(m.due)}${m.inDays ? ` (בעוד ${ltr(m.inDays)} ימים)` : ""}`))));
+}
+
+/**
+ * The release and system panel: the running version (the registry's, from /api/v2/release), the version the newest
+ * day sealed in its release book, the chain recomputed by the server, records that do not recompute, and the hourly
+ * watch. Every value is read from an answer; nothing is typed in, and an unread value says so.
+ */
+export async function renderRelease(root = document, { fetchImpl = fetch } = {}) {
+  const box = root.querySelector("[data-release]");
+  if (!box) return;
+  const en = EN();
+  const get = async (p) => { try { const r = await fetchImpl(p, { headers: { accept: "application/json" } }); return r.status === 200 && /json/.test(r.headers?.get?.("content-type") || "") ? r.json() : null; } catch { return null; } };
+  const [rel, pulse] = await Promise.all([get("/api/v2/release"), get("/api/v2/pulse")]);
+  if (!rel?.release) { box.querySelector("[data-release-msg]").textContent = en ? "The release record loads from likelink2.vercel.app/v2. Refresh in a moment." : "פרטי הגרסה נטענים מהכתובת likelink2.vercel.app/v2. אפשר לרענן בעוד רגע."; return; }
+  const r = rel.release;
+  const sealed = pulse?.latest?.release;
+  const watchFresh = pulse?.watch?.at && Date.now() - Date.parse(pulse.watch.at) < 2 * 3_600_000;
+  const rows = en ? [
+    ["Radar Engine", `v${r.engine}`], ["Creative", `v${r.creative}`], ["Security", `v${r.security}`], ["Ledger format", String(r.format)], ["Released", r.date],
+    ["Sealed in the book", sealed ? `engine v${sealed.engine} · registry ${sealed.registry.slice(0, 12)}…` : "from the first sealed day"],
+    ["Chain", pulse?.chainOk === true ? `intact · ${pulse.unbrokenDays} day(s) from the genesis` : pulse?.sealedDays ? "does not recompute" : "the first seal is on 2026-11-30"],
+    ["Records that do not recompute", pulse ? String(Number(pulse.tampered) || 0) : "not read"],
+    ["Hourly security watch", pulse?.watch ? (pulse.watch.ok && watchFresh ? "passed within the last 2 hours" : "see the security log") : "not read"],
+  ] : [
+    ["מנוע הרדאר", ltr(`v${r.engine}`)], ["קריאייטיב", ltr(`v${r.creative}`)], ["אבטחה", ltr(`v${r.security}`)], ["פורמט הספר", ltr(r.format)], ["שוחרר", he(r.date)],
+    ["חתום בספר", sealed ? ltr(`engine v${sealed.engine} · registry ${sealed.registry.slice(0, 12)}…`) : "מהיום החתום הראשון"],
+    ["השרשרת", pulse?.chainOk === true ? `שלמה · ${ltr(pulse.unbrokenDays)} ימים מהיום הראשון` : pulse?.sealedDays ? "שונה מהחישוב" : `הנעילה הראשונה ב־${he(START)}`],
+    ["רשומות שלא מתחשבות מחדש", pulse ? ltr(Number(pulse.tampered) || 0) : "נקרא בהמשך"],
+    ["בדיקת האבטחה השעתית", pulse?.watch ? (pulse.watch.ok && watchFresh ? "עברה בשעתיים האחרונות" : "ביומן האבטחה") : "נקרא בהמשך"],
+  ];
+  box.querySelector("[data-release-msg]").textContent = en ? `Radar Engine v${r.engine}` : `מנוע הרדאר ${ltr(`v${r.engine}`)}`;
+  box.querySelector("[data-release-dl]").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+  const notes = box.querySelector("[data-release-notes]");
+  if (notes) notes.replaceChildren(...(rel.changelog?.[0]?.[en ? "en" : "he"] || []).map((t) => el("li", {}, t)));
+}
+
+/** The offline proof bundle box: the newest day's bundle to download, and a bundle file checked here, step by step. */
+export function mountBundleBox(root = document, { latest = null } = {}) {
+  const box = root.querySelector("[data-bundle]");
+  if (!box) return;
+  const en = EN();
+  const link = box.querySelector("[data-bundle-link]");
+  if (link && latest?.d) { link.href = `/api/v2/bundle/${latest.d}`; link.hidden = false; link.setAttribute("download", `likelink-v2-proof-${latest.d}.json`); }
+  const input = box.querySelector("[data-bundle-file]");
+  const out = box.querySelector("[data-bundle-out]");
+  if (!input || !out) return;
+  input.addEventListener("change", async () => {
+    const f = input.files?.[0];
+    if (!f) return;
+    let b = null;
+    try { b = JSON.parse(await f.text()); } catch { out.replaceChildren(el("li", {}, en ? "This file is not a proof bundle." : "הקובץ הזה אינו חבילת אימות.")); return; }
+    const r = await checkBundle(b);
+    const names = STEP[en ? "en" : "he"];
+    out.replaceChildren(...r.steps.map((x) => el("li", { "data-ok": String(x.ok) }, `${x.ok ? "✓" : x.unsupported ? "–" : "✗"} ${names[x.step] || x.step}${x.unsupported ? (en ? " (Ed25519 checks in a current browser)" : " (את Ed25519 בודקים בדפדפן עדכני)") : ""}`)),
+      el("li", { class: "sum" }, r.ok ? (en ? `Every check passed for ${b.day}.` : `כל הבדיקות עברו ליום ${he(b.day)}.`) : (en ? "This bundle does not verify." : "החבילה הזו נכשלה בבדיקה.")));
+  });
 }
 
 function renderCert(dlg, r) {
@@ -166,9 +230,10 @@ export async function renderFeed(root = document, { fetchImpl = fetch } = {}) {
     const r = await fetchImpl("/api/v2/feed", { headers: { accept: "application/json" } });
     posts = r.status === 200 && /json/.test(r.headers?.get?.("content-type") || "") ? ((await r.json())?.posts || []) : null;
   } catch { posts = null; }
-  if (posts === null) { note.textContent = "העדכונים נטענים מהכתובת likelink2.vercel.app/v2. אפשר לרענן בעוד רגע."; return; }
-  if (!posts.length) { note.textContent = `עוד שקט: העדכון הראשון מתפרסם אחרי הנעילה הראשונה, ב־${he(START)}.`; return; }
-  note.textContent = "כל עדכון נכתב מתוך הספר עצמו: יום שננעל, או תחזיות שקיבלו ציון.";
+  const en = EN();
+  if (posts === null) { note.textContent = en ? "The updates load from likelink2.vercel.app. Refresh in a moment." : "העדכונים נטענים מהכתובת likelink2.vercel.app/v2. אפשר לרענן בעוד רגע."; return; }
+  if (!posts.length) { note.textContent = en ? `Still quiet: the first update is published after the first lock, on ${START}.` : `עוד שקט: העדכון הראשון מתפרסם אחרי הנעילה הראשונה, ב־${he(START)}.`; return; }
+  note.textContent = en ? "Every update is written from the ledger itself: a sealed day, or forecasts that were graded (shown in Hebrew, as published)." : "כל עדכון נכתב מתוך הספר עצמו: יום שננעל, או תחזיות שקיבלו ציון.";
   list.replaceChildren(...posts.slice(0, 12).map((p) => el("li", {}, el("time", { datetime: String(p.at || "") }, ltr(String(p.at || "").slice(0, 10))), String(p.text || ""))));
 }
 
@@ -177,7 +242,10 @@ export async function mount(root = document) {
   if (!box) return;
   renderMilestones(root);
   renderFeed(root);
+  renderRelease(root);
   const r = await loadLedger().catch(() => ({ state: "UNAVAILABLE" }));
+  mountBundleBox(root, { latest: r.state === "SEALED" ? r.latest : null });
+  if (EN()) return mountEn(root, box, r);
   const msg = box.querySelector("[data-msg]");
   const stats = box.querySelector("[data-stats]");
   const badge = box.querySelector("[data-badge]");
@@ -206,4 +274,31 @@ export async function mount(root = document) {
   }
 }
 
-if (typeof document !== "undefined") mount();
+/** The English page's status card (the same record, the same checks). */
+function mountEn(root, box, r) {
+  const msg = box.querySelector("[data-msg]");
+  const stats = box.querySelector("[data-stats]");
+  const badge = box.querySelector("[data-badge]");
+  box.dataset.state = r.state;
+  if (r.state === "BEFORE_START") { msg.textContent = `The first lock: the morning of ${START}, after the radar's daily reading. From then on, every morning a new day of forecasts is sealed here.`; return; }
+  if (r.state === "PAUSED") { msg.textContent = "The sealed ledger is in a routine security check. Refresh in a few minutes."; return; }
+  if (r.state !== "SEALED") { msg.textContent = "The sealed ledger loads from likelink2.vercel.app/en. Refresh in a moment."; return; }
+  const p = r.pulse;
+  msg.textContent = `${p.sealedDays} day(s) of forecasts sealed, from ${p.first} to ${p.latest.d}.`;
+  stats.replaceChildren(
+    el("li", {}, el("strong", {}, String(p.latest.claims)), " forecasts locked on the latest day, beside a simple ranking and a random pick"),
+    el("li", {}, el("strong", {}, p.chainOk ? "intact" : "broken"), " the chain, from the first day to today"),
+    el("li", {}, el("strong", {}, String(p.latest.bitcoin)), " Bitcoin timestamp proof(s) for the latest day"),
+  );
+  if (r.check.ok && p.chainOk) {
+    badge.hidden = false;
+    const dlg = root.querySelector("[data-cert]");
+    const body = dlg.querySelector("[data-cert-body]");
+    const rows = [["Day", r.latest.d], ["Root (SHA-256)", r.latest.root], ["Previous link", r.latest.prev], ["Today's link", r.latest.chain], ["Root recomputed here", r.check.root ? "matches" : "differs"], ["Link recomputed here", r.check.chain ? "matches" : "differs"], ["Ed25519 signature", `${SIG_EN[r.check.sig] || r.check.sig}${r.key ? ` · key ${r.key.kid}, sealed ${r.key.since}` : ""}`], ["Bitcoin timestamps", r.latest.timestamps?.length ? `${r.latest.timestamps.length} .ots proof(s)` : "on their way"]];
+    body.replaceChildren(el("dl", { class: "cert-dl" }, rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", { class: /^[0-9a-f]{64}$/.test(v) ? "mono" : null }, v)])));
+    badge.addEventListener("click", () => dlg.showModal());
+    dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
+  } else msg.textContent += " The in-browser check found a mismatch, shown here as it is.";
+}
+
+if (typeof document !== "undefined" && document.querySelector("[data-v2-status]")) mount();

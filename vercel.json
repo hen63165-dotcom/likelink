@@ -32,6 +32,10 @@
       "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/manifest"
     },
     {
+      "source": "/.well-known/likelink-proof.openapi.json",
+      "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/openapi.json"
+    },
+    {
       "source": "/go/:token",
       "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/go/:token"
     },
@@ -346,6 +350,27 @@
         {
           "key": "X-DNS-Prefetch-Control",
           "value": "on"
+        }
+      ]
+    },
+    {
+      "source": "/(v2|en)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=()"
         }
       ]
     }

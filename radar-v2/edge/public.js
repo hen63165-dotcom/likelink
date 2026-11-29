@@ -26,6 +26,7 @@ const ERRORS = Object.freeze({
   billing_not_ready: "The paid plans are not set up yet.",
   already_subscribed: "This account already has an active plan.",
   first_cycle_full: "The first access cycle is full.",
+  business_seats_full: "Every Business seat is taken. Seats open when one is released.",
   paypal_not_connected: "PayPal is not connected.",
   paypal_unavailable: "PayPal did not confirm. Nothing was changed. Please try again later.",
   backup_missing: "This backup is not on the backup release.",

@@ -19,7 +19,7 @@ import { evolveRoute, livePrefs } from "./evolve.js";
 import { creativeRoute } from "./creative.js";
 import { codeFingerprint } from "./fingerprint.js";
 import { watchRoute, wakeWatchers } from "./watch.js";
-import { manifestOf, otsBytes } from "./manifest.js";
+import { manifestOf, openApiOf, otsBytes } from "./manifest.js";
 import { gateOfText } from "../lib/gate.js";
 import { bundleOf } from "../lib/bundle.js";
 import { CHANGELOG, RELEASE, registryText } from "../lib/registry.js";
@@ -148,6 +148,12 @@ async function route(req) {
       const bytes = row ? otsBytes(row, Number(ots[2])) : null;
       if (!bytes) return fail(route, "not_sealed", 404);
       return new Response(bytes, { status: 200, headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="likelink-v2-${ots[1]}-${ots[2]}.ots"`, "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
+    }
+
+    // The public verification API's own description (OpenAPI 3.1), for engineers and AI agents.
+    if ((path === "/api/v2/openapi.json" || path === "/.well-known/likelink-proof.openapi.json") && req.method === "GET") {
+      route = "openapi";
+      return out(openApiOf(), 200, { ...cors(req), "cache-control": "public, max-age=3600" });
     }
 
     // The release the running function was built from: versions, the public changelog and the registry's SHA-256
