@@ -59,6 +59,9 @@ the owner approves it.
   (Chromium's own line boxes: no last line holding one word). Plus `no_lo_word` (the owner, 16.11, "המילה לא כבר מרחיקה":
   never "לא" / "אין" as a word, prefixed forms such as "שלא" included — a trap "נשאר מתחת לקו", the money line "הכסף נשאר
   בכיס", the hook "נועלים מראש ובודקים בפומבי"; 29.11 the first v2 carousel opened with "לא בדיעבד" and the gate now refuses it).
+- **Today's gate on every stored package** (`gateNow` in `radar-v2/edge/creative.js`): approval, the publish step and the
+  room's queue run the current gate again on the stored package and its facts; a package made before a rule joined the
+  gate is held (29.11: the morning's PENDING reel said "13 ספרים"), never approved on its old "ok".
 - **Word is word:** a reel rendered without its voice drops "קריינות: קול ממוחשב" from every text (`withoutVoiceLabel`); the
   gate refuses the label on a silent reel. `#ביטקוין` only with a verified anchor.
 

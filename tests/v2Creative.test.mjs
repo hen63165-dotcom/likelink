@@ -129,6 +129,20 @@ test("helpers: dates, links, slugs, fitting, direction, similarity, wear", () =>
   assert.deepEqual(wornTemplates(posts.slice(0, 15), (p) => p.clicks), [], "too few posts to call it worn");
 });
 
+test("a stored package is approved or published only if today's gate still passes it (29.11: the morning's '13 ספרים' reel)", async () => {
+  const { gateNow } = await import("../radar-v2/edge/creative.js");
+  const f = facts();
+  const pkg = buildPackage(f);
+  assert.equal(gateNow({ pkg, facts: f, qa: { ok: true } }).ok, true);
+  const old = structuredClone(pkg);
+  old.reel.scenes[0].caption = "13 ספרים\nננעלו לפני שהשוק זז";
+  assert.equal(gateNow({ pkg: old, facts: f, qa: { ok: true, checks: [] } }).ok, false, "its old 'ok' is never enough");
+  assert.equal(gateNow({ pkg, facts: null, qa: { ok: true } }).ok, false, "no stored facts: held");
+  assert.equal(gateNow({ pkg, facts: f, qa: { ok: false } }).ok, false);
+  const src = readFileSync("radar-v2/edge/creative.js", "utf8");
+  assert.equal((src.match(/if \(!gateNow\(row\)\.ok\)/g) || []).length, 2, "both the approval and the publish run it");
+});
+
 test("the function's side: files on its own release, quiet hours equal to the feed's, no link in a post's body", async () => {
   const { filesOk, QUEUE } = await import("../radar-v2/edge/creative.js");
   const { quietNow, telegramBody } = await import("../radar-v2/edge/feed.js");
