@@ -15,7 +15,7 @@
 //   that post and channel, the first-party cookie names them for the funnel, and the visitor lands on the home.
 import { SITE, cron, db, env, fail, out, patch, post, sha256hex } from "./io.js";
 import { channelDetails, postThenLink } from "./channels.js";
-import { CHANNEL_CODES, KINDS, TEMPLATES, creativeQa, parseCleanSlug, postId, quietIsrael, wornTemplates } from "../lib/creative.js";
+import { CHANNEL_CODES, KINDS, TEMPLATES, activeIndices, creativeQa, parseCleanSlug, postId, quietIsrael, wornTemplates } from "../lib/creative.js";
 
 export const QUEUE = Object.freeze({ keep: 14, expireDays: 3, maxAttempts: 3, release: "https://github.com/hen63165-dotcom/likelink/releases/download/v2-creative/" });
 const AUTO = Object.freeze(["telegram", "bluesky", "mastodon", "threads"]);
@@ -130,7 +130,13 @@ export async function creativeRoute(req, path, ctx) {
     const made = (await db(`v2_growth_posts?angle=in.(${Object.values(KINDS).join(",")})&select=angle,variant,clicks,signups,revenue,created_at&order=created_at.asc&limit=2000`)) || [];
     let prefs = {};
     try { prefs = await ctx.livePrefs(); } catch { prefs = {}; }
-    const variants = Object.fromEntries(Object.entries(KINDS).map(([kind, angle]) => [kind, ctx.chooseVariant(made.filter((p) => p.angle === angle), TEMPLATES[kind].length, Math.random, prefs[angle] ?? null)]));
+    // The bandit chooses among the active versions only (a retired version keeps its index and its record).
+    const variants = Object.fromEntries(Object.entries(KINDS).map(([kind, angle]) => {
+      const act = activeIndices(kind);
+      const pref = act.indexOf(prefs[angle] ?? -1);
+      const k = ctx.chooseVariant(made.filter((p) => p.angle === angle && act.includes(p.variant)).map((p) => ({ ...p, variant: act.indexOf(p.variant) })), act.length, Math.random, pref >= 0 ? pref : null);
+      return [kind, act[k] ?? act[0]];
+    }));
     // The adapter: the built-in ₪0 renderer, always; an outside provider's sealed key stays locked (see channels.js).
     const external = (await channelDetails().catch(() => ({}))).ugc ? "saved_locked" : "none";
     return out({ variants, worn: wornTemplates(made, ctx.postValue), adapter: { active: "builtin", external } });
