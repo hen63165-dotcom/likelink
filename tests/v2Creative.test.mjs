@@ -213,3 +213,24 @@ test("Telegram: the function's environment first, else the owner's bot from the 
   assert.match(sql, /n in \('v2_tg_bot', 'v2_tg_chat'\)/, "two names only");
   for (const f of ["radar-v2/edge/creative.js", "radar-v2/edge/feed.js"]) assert.doesNotMatch(readFileSync(f, "utf8"), /console\.\w+\([^)]*bot/, `${f}: the bot is never logged`);
 });
+
+test("Telegram gets the reel's bytes (GitHub serves release assets as octet-stream, which Telegram refuses by URL); text only if the upload fails", async () => {
+  const { telegram, reelUpload, QUEUE } = await import("../radar-v2/edge/creative.js");
+  const pkg = { links: { reel: { telegram: "https://likelink2.vercel.app/l/cr-20261129-r.tg" } }, posts: { telegram: "שורה\nכתבו \"רדאר\"" } };
+  const files = { reel: `${QUEUE.release}cr-20261129-reel.mp4` };
+  const creds = async () => ({ bot: "123456:" + "a".repeat(30), chat: "@likelink_deals" });
+  const calls = [];
+  const fake = async (url, init = {}) => {
+    calls.push({ url: String(url).replace(/bot[^/]+/, "bot***"), form: init.body instanceof FormData, json: typeof init.body === "string" ? JSON.parse(init.body) : null });
+    if (String(url).startsWith(QUEUE.release)) return new Response(new Uint8Array(4096), { headers: { "content-type": "application/octet-stream" } });
+    return Response.json({ ok: true, result: { message_id: 726 } });
+  };
+  assert.deepEqual(await telegram(pkg, files, { fetchImpl: fake, creds }), { id: 726 });
+  assert.equal(calls[0].url, files.reel, "the file is read from the package's own release");
+  assert.ok(calls[1].form && /sendVideo$/.test(calls[1].url), "then uploaded as a video");
+  assert.equal(await reelUpload("https://evil.example/x.mp4", fake), null, "never a file from anywhere else");
+  // The upload refused: the text post with its button, never nothing.
+  const refuse = async (url, init = {}) => (String(url).startsWith(QUEUE.release) ? new Response(new Uint8Array(4096)) : /sendMessage$/.test(url) ? Response.json({ ok: true, result: { message_id: 9 } }) : Response.json({ ok: false }, { status: 400 }));
+  assert.deepEqual(await telegram(pkg, files, { fetchImpl: refuse, creds }), { id: 9 });
+  assert.deepEqual(await telegram(pkg, files, { fetchImpl: fake, creds: async () => ({ bot: "", chat: "" }) }), { skip: "telegram_not_connected" });
+});
