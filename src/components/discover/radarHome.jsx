@@ -11,6 +11,8 @@ import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib
 import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { shareCard } from "../../lib/v2/proofCard.js";
 import { CLOUD } from "../../constants/cloud.js";
+import { TELEGRAM, goldLine, hypeUrl, inputOf, itemOf, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
+import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import "./radarHome.css";
 
 const nf = new Intl.NumberFormat("he-IL");
@@ -391,6 +393,85 @@ function SignIn({ me }) {
   );
 }
 
+// 🧪 The live trap check: a product name or an AliExpress link → the two measures V2's trap warnings rest on
+// (how many listings already sell its name, whether the world searches it with a buzz word), measured now through
+// the magic button's own rate-limited door. A measurement of this moment; the sealed forecasts are in the proof book.
+async function getJson(url) {
+  const r = await fetch(url, { headers: { accept: "application/json" }, credentials: "same-origin", cache: "no-store" });
+  try { return await r.json(); } catch { return null; }
+}
+function TrapCheck({ pulse }) {
+  const { L } = useL();
+  const [text, setText] = useState("");
+  const [st, setSt] = useState({ phase: "idle" });
+  const gold = goldLine(pulse?.gold, dmy);
+  async function run(e) {
+    e.preventDefault();
+    const input = inputOf(text);
+    if (input.kind !== "link" && input.kind !== "words") { setSt({ phase: "stop", stop: stopOf(null, input) }); return; }
+    setSt({ phase: "busy" });
+    try {
+      const first = await getJson(input.url);
+      const id = itemOf(first);
+      if (!id) { setSt({ phase: "stop", stop: stopOf(first, input) }); return; }
+      const hype = await getJson(hypeUrl(id));
+      setSt({ phase: "done", reading: readingOf(hype), stop: hype?.ok === false ? stopOf(hype, input) : null });
+    } catch { setSt({ phase: "stop", stop: stopOf(null, input) }); }
+  }
+  const r = st.reading;
+  return (
+    <section className="v2h-wrap v2h-check" aria-labelledby="v2h-check">
+      <h2 id="v2h-check" className="v2h-h3">{L("בדיקת מלכודת חיה", "Live trap check")}</h2>
+      <p className="v2h-sub">{L("כתבי שם של מוצר או הדביקי קישור מאליאקספרס, וקבלי תוך שניות כמה השוק כבר רווי סביבו.", "Type a product name or paste an AliExpress link, and see within seconds how saturated its market already is.")}</p>
+      <form className="v2h-check-form" onSubmit={run}>
+        <label className="v2h-sr" htmlFor="v2h-check-in">{L("שם מוצר או קישור", "Product name or link")}</label>
+        <input id="v2h-check-in" className="v2h-check-in" type="text" inputMode="search" autoComplete="off" maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder={L("למשל: מנורת לילה ירח", "e.g. moon night lamp")} />
+        <button className="v2h-btn" type="submit" disabled={st.phase === "busy"}>{st.phase === "busy" ? L("בודקת…", "Checking…") : L("בדיקה", "Check")}</button>
+      </form>
+      <div className="v2h-check-out" aria-live="polite">
+        {st.phase === "stop" && st.stop ? <p className="v2h-sub">{L(st.stop.he, st.stop.en)}</p> : null}
+        {st.phase === "done" && r ? (
+          <div className={`v2h-reading is-${r.tone}`}>
+            <p className="v2h-reading-level">{L(r.he, r.en)}</p>
+            <p className="v2h-sub">{L(r.hintHe, r.hintEn)}</p>
+            <dl className="v2h-reading-facts">
+              {r.phrase ? <><dt>{L("השם שנבדק", "Name checked")}</dt><dd><Ltr>{r.phrase}</Ltr></dd></> : null}
+              {r.listings !== null ? <><dt>{L("מודעות דומות באליאקספרס", "Similar AliExpress listings")}</dt><dd><Ltr>{nf.format(r.listings)}</Ltr></dd></> : null}
+            </dl>
+            <p className="v2h-fine">{L("זו מדידה של הרגע. התחזיות החתומות, גם אזהרות המלכודת, נמצאות בספר ההוכחות ומקבלות ציון בפומבי.", "This is a measurement of this moment. The sealed forecasts, trap warnings included, are in the proof book and graded in public.")}</p>
+          </div>
+        ) : null}
+        {st.phase === "done" || st.phase === "stop" ? (
+          <div className="v2h-check-next">
+            {gold ? <p className="v2h-sub">🥇 {L(gold.he, gold.en)}</p> : null}
+            <div className="v2h-cta">
+              {gold?.state === "open" ? <a className="v2h-btn" href="/v2-account#gold">{L("לפתוח את מעטפת הזהב", "Open the gold envelope")}</a> : null}
+              <a className={`v2h-btn${gold?.state === "open" ? " is-quiet" : ""}`} href={TELEGRAM} rel="noopener">{L("עדכוני הבוקר בטלגרם", "Morning updates on Telegram")}</a>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+// 🥇 The gold envelope of the newest sealed day: its shop area, its window and its seal, never the product.
+function GoldCard({ pulse }) {
+  const { L } = useL();
+  const g = goldLine(pulse?.gold, dmy);
+  if (!g) return null;
+  const area = g.area ? AREA_HE[g.area] || null : null;
+  return (
+    <section className={`v2h-wrap v2h-gold is-${g.state}`} aria-labelledby="v2h-gold">
+      <h2 id="v2h-gold" className="v2h-h3">🥇 {L("מעטפת הזהב", "The gold envelope")}</h2>
+      <p className="v2h-gold-line">{L(g.he, g.en)}</p>
+      {g.area ? <p className="v2h-sub">{L(`תחום: ${area || g.area}`, `Area: ${g.area.replace(/[-_]/g, " ")}`)}</p> : null}
+      <p className="v2h-fine">{L("גלויים רק התחום, החלון והחתימה. המוצר נשאר במעטפה עד יום הפתיחה, ואז מקבל ציון בפומבי כמו כל תחזית.", "Only the area, the window and the seal are public. The product stays in the envelope until its opening day, then it is graded in public like every forecast.")}</p>
+      {g.state === "open" ? <a className="v2h-btn" href="/v2-account#gold">{L("נעילה בלעדית למנוי Business", "Hold it alone (Business)")}</a> : null}
+    </section>
+  );
+}
+
 export function RadarHome() {
   const { L } = useL();
   // The no-fixture guard: a future day, a malformed or placeholder-looking hash is never shown as a seal.
@@ -433,6 +514,8 @@ export function RadarHome() {
         </div>
         {pulse && genesisOf(pulse) === "seal" ? <GenesisCard pulse={pulse} onVerify={openVerify} /> : <SealCard pulse={pulse} verify={verify} onVerify={openVerify} />}
       </section>
+      <TrapCheck pulse={pulse} />
+      <GoldCard pulse={pulse} />
       <div className="v2h-wrap"><Spec pulse={pulse} verify={verify} open={specOpen} onToggle={setSpecOpen} /></div>
       <Metrics board={board} />
       <VerifyPanel dialogRef={verifyRef} />

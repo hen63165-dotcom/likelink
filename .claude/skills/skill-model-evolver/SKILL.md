@@ -24,6 +24,16 @@ description: The rules for changing anything Radar V2 uses to choose its calls (
   trap warnings `t3/t7/t14` (the ranking's fastest that V2 refused; HIT = stayed under its line). The walk-forward backtest
   reports traps held against the ranking's own picks under the line; that is evidence for a reviewed change, never a promotion.
 
+## The calibration loop's evidence (29.11, release 2.3.0)
+
+- Every V2 growth pick keeps its day's signals in V2's encrypted state (`predict.js signalsOf`: top, rankAgrees, clean,
+  worldQuiet, supplyLow, accel, beatsNoise, sellers; an unmeasured signal is false).
+- At every window that closes, `lib/signals.js signalReport` counts per horizon and signal the hits with and without it;
+  a proposal (strengthen / weaken) only at p ≤ 0.05 with ≥ 20 graded on each side. The mirror seals the report in
+  `v2_brain_vault` (kind `signals`, status `shadow`); the room's "זהב וזיכויים" tab reads it.
+- Proposals never change a weight. Weights change only through the walk-forward fit → the sealed canary → its own record.
+- The gold gate (`goldOf`) asks every signal to agree; it adds no guess. Gold keeps a record of its own beside V2's.
+
 ## Never
 
 - Never change V1 (the 86 pinned files) — V1's blind test runs 29.11–28.12.

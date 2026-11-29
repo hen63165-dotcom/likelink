@@ -65,6 +65,18 @@ the owner approves it.
 - **Word is word:** a reel rendered without its voice drops "קריינות: קול ממוחשב" from every text (`withoutVoiceLabel`); the
   gate refuses the label on a silent reel. `#ביטקוין` only with a verified anchor.
 
+## Format D and the order of formats (29.11, release 2.3.0)
+
+- `trapwarn` ("אזהרת מלכודת חתומה"): on Sundays and Wednesdays (Israel), the count of trap warnings V2 sealed on its newest
+  day, the day it sealed them and the first check day (3 days later). Never a product's name before its reveal: the names
+  stay in the envelope. Templates `reel.trapwarn@1`, `carousel.trapwarn@1`, `post.trapwarn@1` (appended; earlier indices kept).
+- `forcedFormat` decides before the bandit: a hit graded in the last 2 days → `receipt` (a gold envelope's hit first,
+  after its 14 days), else a trap that held in the last 2 days → `trap`, else a warning day → `trapwarn`, else the bandit.
+- The workflow also runs right after "Radar V2 (shadow)" succeeds on main, so a receipt reaches the queue the morning its
+  claim is graded; it replaces only a PENDING package of the same day, never an approved one. Never on Saturday.
+- The gate refused two first drafts (a reel of 24.7 s, and "ההייפ" read as reversed Hebrew): keep reels at 4–5 short
+  scenes and prefer plain words.
+
 ## The package
 
 - **Reel (9:16, 9–20 s).** A new picture every 1–2 s: each scene shows its first caption line, then the whole

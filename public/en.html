@@ -35,6 +35,19 @@
   section { margin: 34px 0; }
   h2 { font-size: 22px; margin: 0 0 12px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .trap-form { display: flex; flex-wrap: wrap; gap: 10px; }
+  .trap-form input { flex: 1 1 240px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
+  .trap-form button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); font: inherit; font-weight: 700; cursor: pointer; }
+  .trap-form button:disabled { opacity: .6; cursor: progress; }
+  .trap-reading { margin-top: 16px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--sky); }
+  .trap-reading.is-trap, .trap-reading.is-saturated { border-color: var(--warn); }
+  .trap-reading.is-early, .trap-reading.is-quiet { border-color: var(--ok); }
+  .trap-level { font-weight: 700; font-size: 18px; margin: 0; }
+  .trap-reading dl { display: grid; grid-template-columns: minmax(0, 13em) 1fr; gap: 6px 14px; margin: 10px 0 0; font-size: 15px; }
+  .trap-reading dd { margin: 0; overflow-wrap: anywhere; }
+  .trap-reading .fine, .trap-links { font-size: 15px; color: var(--muted); }
+  @media (max-width: 520px) { .trap-reading dl { grid-template-columns: 1fr; } .trap-form button { width: 100%; } }
   .status { border-color: var(--sky-ink); }
   .status [data-msg] { font-size: 19px; font-weight: 600; margin: 0; }
   .stats { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
@@ -93,6 +106,17 @@
     <h1>Forecasts locked before the market moves</h1>
     <p class="lead">Every forecast is locked in advance, before the market moves, and cannot be edited afterwards. Every one is graded in public, misses included, against a simple ranking and chance on the same days.</p>
   </div>
+
+  <section aria-labelledby="trap" data-trap-check>
+    <h2 id="trap">Live trap check</h2>
+    <p>Type a product name or paste an AliExpress link, and see within seconds how saturated its market already is.</p>
+    <form class="trap-form">
+      <label for="trap-in" class="sr">Product name or link</label>
+      <input id="trap-in" type="text" inputmode="search" autocomplete="off" maxlength="600" placeholder="e.g. moon night lamp">
+      <button type="submit">Check</button>
+    </form>
+    <div data-trap-out aria-live="polite"></div>
+  </section>
 
   <section aria-labelledby="now">
     <h2 id="now">What the ledger holds now</h2>
@@ -178,5 +202,6 @@
   <span>Not investment advice.</span>
 </footer>
 <script type="module" src="/v2-verify.js"></script>
+<script type="module" src="/v2-check.js"></script>
 </body>
 </html>

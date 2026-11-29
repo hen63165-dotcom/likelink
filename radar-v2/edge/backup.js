@@ -40,6 +40,8 @@ export const BACKUP = Object.freeze({
     { key: "keys", t: "v2_passkeys", pk: ["credential_id"], order: "credential_id", group: "subs", filter: "owner=is.false" },
     { key: "subs", t: "v2_subscriptions", pk: ["id"], order: "id", group: "subs" },
     { key: "refunds", t: "v2_refund_requests", pk: ["id"], order: "id", group: "subs" },
+    { key: "gold", t: "v2_gold_claims", pk: ["prediction_id"], order: "prediction_id", group: "subs" },
+    { key: "credit", t: "v2_credit_flags", pk: ["id"], order: "id", group: "subs" },
   ]),
 });
 
@@ -175,7 +177,7 @@ export function restorePlan(tables = {}, current = {}, gone = new Set()) {
     const list = [];
     for (const r of rows) {
       if (!r || typeof r !== "object") { s.skipped++; continue; }
-      const ofGone = (x.key === "accounts" && gone.has(String(r.id))) || (["keys", "subs", "refunds"].includes(x.key) && r.account_id != null && gone.has(String(r.account_id)));
+      const ofGone = (x.key === "accounts" && gone.has(String(r.id))) || (["keys", "subs", "refunds", "gold", "credit"].includes(x.key) && r.account_id != null && gone.has(String(r.account_id)));
       if (ofGone || (x.key === "keys" && r.owner === true)) { s.skipped++; continue; }
       if (have.has(pkOf(r, x.pk))) { s.present++; continue; }
       list.push(r);

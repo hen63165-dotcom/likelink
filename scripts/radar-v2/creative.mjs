@@ -86,7 +86,7 @@ async function v2Checks() {
  * The newest graded V2 claim that hit (growth) and the newest trap that held, each used only when its offline proof
  * bundle verified here with the same zero-dependency checker anyone runs (scripts/radar-v2/verify-bundle.mjs).
  */
-export async function v2GradedFacts(pulse, today, { fetchImpl = fetch, maxDays = 10 } = {}) {
+export async function v2GradedFacts(pulse, today, { fetchImpl = fetch, maxDays = 12 } = {}) {
   const out = {};
   if (!(Number(pulse?.sealedDays) > 0) || !pulse.latest?.d) return out;
   const add = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -95,12 +95,14 @@ export async function v2GradedFacts(pulse, today, { fetchImpl = fetch, maxDays =
     try { const r = await fetchImpl(`${FN}/api/v2/proofs/${d}`, { signal: AbortSignal.timeout(20_000) }); list = r.ok ? ((await r.json())?.claims || []) : []; } catch { list = []; }
     for (const [key, kind] of [["hit", "g"], ["trap", "t"]]) {
       if (out[key]) continue;
-      const c = list.find((x) => x.contender === "v2" && x.kind === kind && x.result === "HIT");
+      // A gold envelope that hit comes first (its receipt after its 14 days), then any V2 hit of the day.
+      const c = (kind === "g" ? list.find((x) => x.contender === "v2" && x.kind === "g" && x.gold === true && x.result === "HIT") : null)
+        || list.find((x) => x.contender === "v2" && x.kind === kind && x.result === "HIT");
       if (!c) continue;
       try {
         const b = await (await fetchImpl(`${FN}/api/v2/proof/${d}/${c.i}`, { signal: AbortSignal.timeout(20_000) })).json();
         const v = verifyBundle(b);
-        if (v.ok && Number.isFinite(Number(b.grade?.pct))) out[key] = { ok: true, d, h: Number(c.h), pct: Number(b.grade.pct), line: V2.growLine[Number(c.h)], graded: b.grade.graded_on };
+        if (v.ok && Number.isFinite(Number(b.grade?.pct))) out[key] = { ok: true, d, h: Number(c.h), pct: Number(b.grade.pct), line: V2.growLine[Number(c.h)], graded: b.grade.graded_on, ...(c.gold === true ? { gold: true } : {}) };
         log(`v2 ${key} ${d} #${c.i}: bundle ${v.ok ? "verified" : `REFUSED (${v.steps.filter((x) => !x.ok).map((x) => x.step).join(",")})`}`);
       } catch (e) { log(`v2 ${key} ${d}: ${String(e.message || e).slice(0, 60)}`); }
     }
@@ -329,7 +331,7 @@ export async function main() {
   const facts = creativeFacts({ pulse: v2.pulse, board, today, verified: { v1Root: rootOk, v1Sig: sigOk, anchor, v2: v2.ok, ...graded } });
   if (!facts) { log("no verified subject today: no package"); process.exitCode = 1; return null; }
   FACTS = facts;
-  log(`formats with facts today: live ${facts.open ? "yes" : "no"} · receipt ${facts.hit ? "yes (bundle verified)" : "no graded hit yet"} · trap ${facts.trap ? "yes (bundle verified)" : "no graded trap yet"}`);
+  log(`formats with facts today: live ${facts.open ? "yes" : "no"} · receipt ${facts.hit ? `yes (bundle verified${facts.hit.gold ? ", a gold envelope" : ""})` : "no graded hit yet"} · trap ${facts.trap ? "yes (bundle verified)" : "no graded trap yet"} · trap warning ${facts.trapsOpen ? `${facts.trapsOpen.n} sealed${[0, 3].includes(facts.weekday) ? " (a warning day)" : ""}` : "none sealed"}`);
 
   let variants = {};
   if (MAIN && process.env.AUTOPILOT_SECRET) {

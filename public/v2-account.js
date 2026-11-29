@@ -2,7 +2,9 @@
 // the plan, pay through PayPal (only while the owner has opened the paid plans), cancel in one click,
 // export or delete the account's data, see the day's sealed forecasts the plan opens. Every number on
 // the page comes from /api/v2/me and /api/v2/me/picks; the dealer's details from /api/v2/business.
-const TERMS = "v2-2026-11-29c";
+import { goldLine } from "/v2-check.js";
+
+const TERMS = "v2-2026-11-30a";
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const msg = (t) => { $("[data-msg]").textContent = t || ""; };
@@ -28,6 +30,7 @@ async function api(path, { method = "GET", body } = {}) {
 }
 const why = (r) => ({ 0: "אין חיבור כרגע. אפשר לנסות שוב.", 429: "יותר מדי ניסיונות. אפשר לנסות שוב בעוד דקה.", 503: "החלק הזה מושהה לבדיקה. אפשר לנסות שוב מאוחר יותר." }[r.status] || {
   challenge_expired: "השלב פג. אפשר להתחיל שוב.", passkey_refused: "המפתח לא התקבל. אפשר לנסות שוב.", terms_required: "יש לאשר את התנאים.",
+  gold_business_only: "את מעטפת הזהב נועלים במסלול Business.", gold_none: "המעטפה הנוכחית כבר נפתחה, והבאה נחתמת כשכל הסימנים מסכימים.", gold_taken: "חשבון אחר כבר נעל את המעטפה הזאת.", gold_one_at_a_time: "לחשבון שלך כבר יש מעטפה נעולה פתוחה.",
   billing_off: "הרכישה עדיין סגורה.", billing_not_ready: "המסלולים ב־PayPal עדיין לא הוכנו.", already_subscribed: "לחשבון כבר יש מסלול פעיל.", first_cycle_full: "מחזור הגישה הראשון מלא.", business_seats_full: "כל מושבי Business תפוסים. מושב נפתח כשמנוי משחרר אותו.", paypal_unavailable: "PayPal לא אישר. שום דבר לא השתנה. אפשר לנסות שוב.",
 }[r.data?.error] || "הפעולה לא הושלמה. אפשר לנסות שוב.");
 
@@ -90,6 +93,7 @@ async function picks() {
       // The crowding guard: held for the subscribers who already hold it; graded in public like every claim.
       row.textContent = "נעולה להגנת מנויים קיימים. הציון שלה מתפרסם בפומבי ביום שנקבע לה.";
     } else if (p.kind === "growth" || p.kind === "trap") {
+      if (p.gold) row.append(p.gold.mine ? `🥇 מעטפת הזהב שלך · בלעדית עד ${day(p.gold.until)} · ` : "🥇 מעטפת זהב · ");
       (p.items || []).slice(0, 10).forEach((it, i) => {
         if (i) row.append(" · ");
         row.append(Object.assign(document.createElement("a"), { href: it.url, target: "_blank", rel: "noopener nofollow", textContent: `פריט ${it.id}` }));
@@ -102,6 +106,25 @@ async function picks() {
   }
   $("[data-picks-file]").hidden = tier !== "business";
 }
+
+// 🥇 The gold envelope: its state from the pulse (area, window and seal only) and, for Business, the one-holder lock.
+const dmy = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}` : "");
+async function goldBox() {
+  const note = $("[data-gold-note]");
+  const btn = $("[data-gold-claim]");
+  btn.hidden = true;
+  const r = await api("/pulse");
+  const g = r.status === 200 ? goldLine(r.data?.gold, dmy) : null;
+  note.textContent = g ? g.he : "מעטפת הזהב הראשונה נחתמת ביום הראשון שכל הסימנים מסכימים.";
+  btn.hidden = !(g?.state === "open" && me?.account?.tier === "business");
+}
+$("[data-gold-claim]").addEventListener("click", async () => {
+  const r = await api("/me/gold", { method: "POST", body: {} });
+  if (r.status !== 200) { msg(why(r)); return; }
+  msg(r.data.already ? `המעטפה כבר נעולה לך עד ${day(r.data.until)}.` : `המעטפה ננעלה לך בלבד עד ${day(r.data.until)}. היא נמצאת ברשימת התחזיות שלך.`);
+  goldBox();
+  picks();
+});
 
 function show(data) {
   me = data;
@@ -116,6 +139,7 @@ function show(data) {
     $("[data-reterms]").hidden = me.account.termsCurrent;
     $("[data-cancel]").hidden = !sub || !["ACTIVE", "PENDING", "PAYMENT_FAILED", "SUSPENDED"].includes(sub.status);
     picks();
+    goldBox();
   }
   paint();
 }

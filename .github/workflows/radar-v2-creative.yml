@@ -11,6 +11,11 @@ name: Radar V2 creative
 on:
   schedule:
     - cron: "43 6,16 * * *"
+  # Right after the morning run seals and grades (the owner, 29.11: a receipt the moment a claim is graded): a package
+  # whose facts now hold a fresh grade replaces the day's pending one; an approved one is never replaced.
+  workflow_run:
+    workflows: ["Radar V2 (shadow)"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       variants:
@@ -40,7 +45,10 @@ jobs:
       - name: Not on Saturday (Israel time)
         id: day
         run: |
-          if [ "$(TZ=Asia/Jerusalem date +%u)" = "6" ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
+          # Nothing is made on Saturday by a schedule or after the morning run; after the run only from main and a run that passed.
+          if [ "$(TZ=Asia/Jerusalem date +%u)" = "6" ] && { [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_run" ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "workflow_run" ] && { [ "${{ github.event.workflow_run.conclusion }}" != "success" ] || [ "${{ github.event.workflow_run.head_branch }}" != "main" ]; }; then echo "skip=1" >> "$GITHUB_OUTPUT"
+          else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.day.outputs.skip == '0'
       - uses: actions/setup-node@v4

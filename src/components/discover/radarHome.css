@@ -190,3 +190,23 @@
 /* A post's actions */
 .lx .v2h-post-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 6px; }
 .lx .v2h-share { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--v2h-rule); border-radius: 999px; background: transparent; color: var(--v2h-ink); font: inherit; font-size: 14px; cursor: pointer; }
+
+/* 🧪 The live trap check and 🥇 the gold envelope (29.11). */
+.lx .v2h-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lx .v2h-check, .lx .v2h-gold { padding-block: 28px; border-top: 1px solid var(--v2h-rule); }
+.lx .v2h-check-form { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; max-width: 720px; }
+.lx .v2h-check-in { flex: 1 1 260px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--v2h-rule); border-radius: 12px; background: var(--v2h-paper); color: var(--v2h-ink); font: inherit; font-size: 16px; }
+.lx .v2h-check-in:focus-visible { outline: 2px solid var(--v2h-seal); outline-offset: 2px; }
+.lx .v2h-check-out { min-height: 1px; }
+.lx .v2h-reading { margin-top: 18px; padding: 16px 18px; border: 1px solid var(--v2h-rule); border-radius: 14px; background: var(--v2h-sky); max-width: 720px; }
+.lx .v2h-reading.is-trap, .lx .v2h-reading.is-saturated { border-color: #c2410c; }
+.lx .v2h-reading.is-early, .lx .v2h-reading.is-quiet { border-color: var(--v2h-ok); }
+.lx .v2h-reading-level { margin: 0; font-size: 18px; font-weight: 700; color: var(--v2h-ink); }
+.lx .v2h-reading-facts { display: grid; grid-template-columns: minmax(0, 12em) 1fr; gap: 6px 14px; margin: 12px 0 0; font-size: 14px; }
+.lx .v2h-reading-facts dt { color: var(--v2h-slate); }
+.lx .v2h-reading-facts dd { margin: 0; overflow-wrap: anywhere; color: var(--v2h-ink); }
+.lx .v2h-check-next { margin-top: 14px; max-width: 720px; }
+.lx .v2h-check-next .v2h-cta { margin-top: 12px; }
+.lx .v2h-gold-line { margin: 4px 0 0; font-size: 16px; line-height: 1.6; color: var(--v2h-ink); text-wrap: pretty; }
+.lx .v2h-gold .v2h-btn { margin-top: 14px; }
+@media (max-width: 520px) { .lx .v2h-reading-facts { grid-template-columns: 1fr; } .lx .v2h-check-form .v2h-btn { width: 100%; } }

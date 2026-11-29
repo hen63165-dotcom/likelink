@@ -10,6 +10,7 @@ const AdminView = lazy(() => import("./AdminView"));
 const ChannelsTab = lazy(() => import("./ChannelsTab"));
 const CreativeTab = lazy(() => import("./CreativeTab"));
 const SeatsTab = lazy(() => import("./SeatsTab"));
+const GoldTab = lazy(() => import("./GoldTab"));
 const IDLE_MS = 15 * 60_000;
 const nf = new Intl.NumberFormat("he-IL");
 const ils = (n) => `₪${nf.format(Math.round(Number(n) || 0))}`;
@@ -25,13 +26,14 @@ const TABS = [
   ["creative", "תור אישור"],
   ["channels", "חיבורי ערוצים"],
   ["seats", "מושבים ודליפות"],
+  ["gold", "זהב וזיכויים"],
   ["alerts", "התראות"],
   ["site", "ניהול האתר"],
 ];
 const FLAG_LABELS = { public: "כל הנתיבים הציבוריים", go: "קישורים חכמים", verify: "אימות יום חתום", pulse: "הדופק הציבורי", ingest: "קליטה מהריצה היומית", accounts: "כניסה והרשמה", billing: "רכישת מסלולים" };
-const CHECK_LABELS = { sentinel_outside: "בדיקת השומר מבחוץ", rls_and_triggers: "הרשאות ונעילות במסד", isolate: "נתיב הושהה", admin_block: "ניסיון כניסה נחסם", owner_flag: "שינוי מתג", owner_key_registered: "מפתח הבעלים נרשם", owner_reset: "מפתח הבעלים אופס", billing_setup: "הכנת PayPal", billing_switch: "מתג התשלומים", business_details: "פרטי העסק", paypal_webhook: "הודעת PayPal שלא אומתה", backup_restore: "שחזור מגיבוי", channel_connected: "ערוץ חובר", channel_removed: "ערוץ הוסר", evolve_promote: "ניסוח קודם אחרי מבחן", evolve_rollback: "גרסה הוחזרה אוטומטית", creative_decision: "החלטה על חבילת תוכן", seats: "מכסת מושבים", leak_block: "חסימת חשבון מדליף" };
+const CHECK_LABELS = { sentinel_outside: "בדיקת השומר מבחוץ", rls_and_triggers: "הרשאות ונעילות במסד", isolate: "נתיב הושהה", admin_block: "ניסיון כניסה נחסם", owner_flag: "שינוי מתג", owner_key_registered: "מפתח הבעלים נרשם", owner_reset: "מפתח הבעלים אופס", billing_setup: "הכנת PayPal", billing_switch: "מתג התשלומים", business_details: "פרטי העסק", paypal_webhook: "הודעת PayPal שלא אומתה", backup_restore: "שחזור מגיבוי", channel_connected: "ערוץ חובר", channel_removed: "ערוץ הוסר", evolve_promote: "ניסוח קודם אחרי מבחן", evolve_rollback: "גרסה הוחזרה אוטומטית", creative_decision: "החלטה על חבילת תוכן", seats: "מכסת מושבים", leak_block: "חסימת חשבון מדליף", credit_line: "קו הזיכוי החודשי" };
 // The parts of an hourly snapshot (the V2 function's backup module, BACKUP.tables), as she reads them.
-const PART_LABELS = { days: "ימים חתומים", reveals: "גיליונות שנחשפו", entities: "מוצרים במעקב", predictions: "תחזיות", outcomes: "ציונים", vault: "גרסאות במוח", config: "הגדרות הכספת", accounts: "חשבונות", keys: "מפתחות גישה", subs: "מנויים", refunds: "בקשות החזר" };
+const PART_LABELS = { days: "ימים חתומים", reveals: "גיליונות שנחשפו", entities: "מוצרים במעקב", predictions: "תחזיות", outcomes: "ציונים", vault: "גרסאות במוח", config: "הגדרות הכספת", accounts: "חשבונות", keys: "מפתחות גישה", subs: "מנויים", refunds: "בקשות החזר", gold: "נעילות זהב", credit: "סימוני זיכוי" };
 const STATE_LABELS = { made: "נוצר", stored: "שמור מחוץ למסד", pruned: "הוסר מההיסטוריה" };
 const BACKUP_ERRORS = { backup_missing: "הקובץ לא נמצא בשמירה החיצונית.", backup_unreadable: "אי אפשר לקרוא את הקובץ.", backup_damaged: "הקובץ לא תואם לרישום שלו.", backup_signature: "החתימה של הקובץ לא תואמת.", backup_other_key: "הקובץ נוצר במפתח אחר." };
 const kb = (n) => (Number(n) >= 1024 * 1024 ? `${nf.format(Math.round(Number(n) / 104857.6) / 10)} MB` : `${nf.format(Math.max(1, Math.round(Number(n) / 1024)))} KB`);
@@ -393,6 +395,9 @@ export default function CommandRoom({ onClosed }) {
 
       {tab === "seats" && (
         <Suspense fallback={<p className="text-sm opacity-70">טוען…</p>}><SeatsTab /></Suspense>
+      )}
+      {tab === "gold" && (
+        <Suspense fallback={<p className="text-sm opacity-70">טוען…</p>}><GoldTab /></Suspense>
       )}
       {tab === "creative" && (
         <Suspense fallback={<p className="text-sm opacity-70">טוען…</p>}><CreativeTab /></Suspense>
