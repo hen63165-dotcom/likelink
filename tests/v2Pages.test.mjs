@@ -41,23 +41,27 @@ test("the sitemap is kept only when it is the function's own, and names each pro
 
 test("the build writes every checked page and the sitemap; any failed read writes nothing", async () => {
   const xml = geo.sitemap([day], [{ id: "grade-20261130-h7", created_at: "2026-12-07T10:00:00Z" }]);
-  const pages = { "seal-20261130": geo.sealPage(day), "grade-20261130-h7": geo.gradePage(day, 7, geo.gradeOf(rows, "2026-11-30", 7)) };
+  const g7 = geo.gradeOf(rows, "2026-11-30", 7);
+  const pages = { "seal-20261130": geo.sealPage(day), "grade-20261130-h7": geo.gradePage(day, 7, g7), "en/seal-20261130": geo.sealPageEn(day), "en/grade-20261130-h7": geo.gradePageEn(day, 7, g7) };
   const asked = [];
   const ok = async (url) => {
     asked.push(url);
     if (url.endsWith("/api/v2/sitemap.xml")) return new Response(xml, { headers: { "content-type": "text/plain" } });
-    const id = /\/proof\/([a-z0-9-]+)$/.exec(url)?.[1];
+    const m = /\/(en\/)?proof\/([a-z0-9-]+)$/.exec(url);
+    const id = m ? `${m[1] ? "en/" : ""}${m[2]}` : null;
     return pages[id] ? new Response(pages[id], { headers: { "content-type": "text/plain" } }) : new Response('{"error":"not_found"}', { status: 404 });
   };
   const out = mkdtempSync(join(tmpdir(), "v2pages-"));
   const s = await P.buildPages(out, ok);
-  assert.equal(s.pages, 2);
+  assert.equal(s.pages, 4, "each proof in Hebrew and in English");
+  assert.equal(readFileSync(join(out, "proof", "en", "seal-20261130.html"), "utf8"), pages["en/seal-20261130"]);
+  assert.equal(P.pageProblem("seal-20261130", pages["en/seal-20261130"], { en: true }), null);
   assert.ok(asked.every((u) => u.startsWith("https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/")));
   assert.equal(readFileSync(join(out, "proof", "seal-20261130.html"), "utf8"), pages["seal-20261130"]);
   assert.equal(readFileSync(join(out, "sitemap-v2.xml"), "utf8"), xml);
   const idx = JSON.parse(readFileSync(join(out, "proof", "index.json"), "utf8"));
-  assert.deepEqual(idx.pages.map((p) => p.id), ["grade-20261130-h7", "seal-20261130"]);
-  assert.equal(idx.pages[1].sha256, sha(pages["seal-20261130"]));
+  assert.deepEqual(idx.pages.map((p) => p.id), ["grade-20261130-h7", "en/grade-20261130-h7", "seal-20261130", "en/seal-20261130"]);
+  assert.equal(idx.pages[2].sha256, sha(pages["seal-20261130"]));
 
   const none = mkdtempSync(join(tmpdir(), "v2pages-"));
   const broken = async (url) => (url.endsWith("sitemap.xml") ? new Response(xml) : new Response('{"error":"unavailable"}', { status: 503 }));
@@ -69,6 +73,7 @@ test("the site serves the pages from its static mirror, and the mirror copies th
   const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
   const rw = (src) => (vercel.rewrites || []).find((r) => r.source === src);
   assert.equal(rw("/proof/:id")?.destination, "https://hen63165-dotcom.github.io/likelink/proof/:id");
+  assert.equal(rw("/en/proof/:id")?.destination, "https://hen63165-dotcom.github.io/likelink/proof/en/:id");
   assert.equal(rw("/sitemap-v2.xml")?.destination, "https://hen63165-dotcom.github.io/likelink/sitemap-v2.xml");
   const deploy = readFileSync(".github/workflows/deploy-frontend.yml", "utf8");
   assert.match(deploy, /ops\/proof/);

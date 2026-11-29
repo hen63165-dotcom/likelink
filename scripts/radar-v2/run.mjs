@@ -20,7 +20,9 @@ import { createHash, createPrivateKey, createPublicKey, randomBytes, sign } from
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { V2, addDays, daysBetween, fnv32, isDay } from "../../radar-v2/lib/config.js";
-import { BOOKS, appendDay, bookText, keyLine, publicLedger, sealDay, signMessage, verifyLedger } from "../../radar-v2/lib/ledger.js";
+import { BOOKS, appendDay, bookText, keyLine, publicLedger, sealDay, signMessage, verifyLedger, withMerkle } from "../../radar-v2/lib/ledger.js";
+import { leavesOf, proofOf, treeOf } from "../../radar-v2/lib/merkle.js";
+import { releaseLine } from "../../radar-v2/lib/registry.js";
 import { entityPhrases, registryStats, resolveEntities, vectorsOf } from "../../radar-v2/lib/entities.js";
 import { PRIOR, marketGap, scoreEntities } from "../../radar-v2/lib/score.js";
 import { gradeAll, pickDay, recordOf, sheetLines, worldQueue } from "../../radar-v2/lib/predict.js";
@@ -197,7 +199,11 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   // On a NO_LOCK morning nothing is graded: the due claims wait for a complete reading (their grace still runs).
   const graded = gate.lock ? gradeAll(preds, { items, world }, today) : { graded: preds.graded || [], open: preds.open || [], totals: preds.totals || {} };
   const newly = graded.graded.filter((p) => !(preds.graded || []).some((q) => q.id === p.id));
-  log.push(`graded today: ${newly.length} (${newly.filter((p) => p.g.r === "HIT").length} hits, ${newly.filter((p) => p.g.r === "UNREAD").length} unread) · open ${graded.open.length} · kept graded ${before}`);
+  // Each newly graded claim gets its inclusion proof (its line, its salt, the path to its day's Merkle root): one
+  // claim provable alone, before its sheet's text is revealed, without opening any other claim of that day.
+  const ledger0 = v2("v2-ledger.json", { days: [], texts: {} });
+  const proved = attachProofs(newly, ledger0, sha256);
+  log.push(`graded today: ${newly.length} (${newly.filter((p) => p.g.r === "HIT").length} hits, ${newly.filter((p) => p.g.r === "UNREAD").length} unread, ${proved} with an inclusion proof) · open ${graded.open.length} · kept graded ${before}`);
 
   // 4. Today's sheets, per horizon with its own weights.
   const picks = [];
@@ -219,11 +225,11 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
       log.push(`scored ${scored.length} entities: ${Object.entries(why).map(([k, v]) => `${k} ${v}`).join(", ")} · windows of the early: ${Object.entries(windows).map(([k, v]) => `${k} ${v}`).join(", ") || "none"} · market gaps measured ${gaps.length}`);
     }
   }
-  log.push(`picks: ${V2.horizons.map((h) => `${h}d pool ${counts[h].pool} early ${counts[h].early} growth ${picks.filter((p) => p.kind === "g" && p.h === h).length} arrival ${picks.filter((p) => p.kind === "a" && p.h === h).length}`).join(" · ")}`);
+  log.push(`picks: ${V2.horizons.map((h) => `${h}d pool ${counts[h].pool} early ${counts[h].early} growth ${picks.filter((p) => p.kind === "g" && p.h === h).length} arrival ${picks.filter((p) => p.kind === "a" && p.h === h).length} traps ${picks.filter((p) => p.kind === "t" && p.h === h).length}`).join(" · ")}`);
 
   lap("picks");
   // 5. The ledger: from startDay, one sealed day (the first seal of a day stands).
-  let ledger = v2("v2-ledger.json", { days: [], texts: {} });
+  let ledger = ledger0;
   let open = graded.open;
   const sealing = today >= V2.startDay;
   const already = (ledger.days || []).some((e) => e.d === today);
@@ -243,15 +249,21 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
       else if (b === "i") texts.i = bookText(today, "i", [gateLine(gate)]);
       else if (gate.lock) texts[b] = bookText(today, b, sheetLines(picks, b));
     }
+    // The day's Merkle book (every claim a salted leaf; the salts stay in V2's encrypted state) and the release book.
+    const salts = leavesOf(texts).map(() => randomBytes(16).toString("hex"));
+    const merkle = withMerkle(today, texts, salts, sha256);
+    Object.assign(texts, merkle.texts);
+    texts.r = bookText(today, "r", [releaseLine(sha256)]);
+    if (gate.lock) markLeaves(picks, merkle.tree);
     const prev = ledger.days?.at(-1)?.chain;
     const sealed = sealDay(today, texts, prev || undefined, sha256);
     if (main && env.V2_OTS !== "0") sealed.entry.ots = await sealOts(sealed.entry.chain, fetchImpl, log);
     if (signer) sealed.entry.sig = { alg: "Ed25519", kid: signer.kid, b64: signer.sign(signMessage(today, sealed.entry.chain)) };
     const app = appendDay(ledger, sealed);
     if (app.appended) {
-      ledger = app.ledger;
+      ledger = { ...app.ledger, salts: { ...(app.ledger.salts || {}), [today]: salts } };
       if (gate.lock) open = [...open, ...picks];
-      log.push(`sealed ${today}${gate.lock ? "" : " as NO_LOCK (no sheet, no new forecast)"}: chain ${sealed.entry.chain.slice(0, 12)} · root ${sealed.entry.root.slice(0, 12)} · ${Object.entries(sealed.entry.books).map(([b, x]) => `${b} ${x.lines}`).join(", ")} · ${sealed.entry.ots.length}/${OTS_CALENDARS.length} proofs · ${sealed.entry.sig ? "signed" : "unsigned (not main)"}`);
+      log.push(`sealed ${today}${gate.lock ? "" : " as NO_LOCK (no sheet, no new forecast)"}: chain ${sealed.entry.chain.slice(0, 12)} · root ${sealed.entry.root.slice(0, 12)} · merkle ${merkle.tree.root.slice(0, 12)} over ${merkle.tree.n} salted leaves · ${Object.entries(sealed.entry.books).map(([b, x]) => `${b} ${x.lines}`).join(", ")} · ${sealed.entry.ots.length}/${OTS_CALENDARS.length} proofs · ${sealed.entry.sig ? "signed" : "unsigned (not main)"}`);
     } else log.push(`not sealed: ${app.why}`);
   } else log.push(sealing ? `${today} already sealed: the first seal of the day stands` : `rehearsal: V2 seals from ${V2.startDay} (${daysBetween(today, V2.startDay)} days)`);
   const check = verifyLedger(publicLedger(ledger, today), sha256);
@@ -289,7 +301,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
       backtest[h] = summary;
       if (!bt.days) { log.push(`backtest ${h}d: ${bt.why || "no tested day"} (history ${bt.historyDays ?? bt.history?.days ?? 0} days)`); continue; }
       const f = (x) => `${x.rate ?? "–"}% (${x.hits}/${x.of})`;
-      log.push(`backtest ${h}d, growth ≥ ${bt.line}% · ${bt.days} days ${bt.from}→${bt.to}: V2 prior ${f(bt.prior)} auc ${r3(bt.prior.auc)} · V2 walk-forward ${f(bt.walk)} auc ${r3(bt.walk.auc)} · simple ranking ${f(bt.rank)} auc ${r3(bt.rank.auc)} · chance ${f(bt.random)} · base rate ${f(bt.base)} · V1's calls under V2's rule ${f(bt.v1)} · days vs the ranking: prior ${bt.prior.duel.wins}-${bt.prior.duel.losses}-${bt.prior.duel.ties} (p ${bt.prior.duel.p}), walk ${bt.walk.duel.wins}-${bt.walk.duel.losses}-${bt.walk.duel.ties} (p ${bt.walk.duel.p})`);
+      log.push(`backtest ${h}d, growth ≥ ${bt.line}% · ${bt.days} days ${bt.from}→${bt.to}: V2 prior ${f(bt.prior)} auc ${r3(bt.prior.auc)} · V2 walk-forward ${f(bt.walk)} auc ${r3(bt.walk.auc)} · simple ranking ${f(bt.rank)} auc ${r3(bt.rank.auc)} · chance ${f(bt.random)} · base rate ${f(bt.base)} · V1's calls under V2's rule ${f(bt.v1)} · days vs the ranking: prior ${bt.prior.duel.wins}-${bt.prior.duel.losses}-${bt.prior.duel.ties} (p ${bt.prior.duel.p}), walk ${bt.walk.duel.wins}-${bt.walk.duel.losses}-${bt.walk.duel.ties} (p ${bt.walk.duel.p})${bt.trap?.of ? ` · traps held ${f(bt.trap)} vs the ranking's own picks under the line ${f(bt.rankMiss)}` : ""}`);
     }
   }
 
@@ -315,15 +327,46 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
     v: V2.version, d: today, startDay: V2.startDay, shadow: true,
     entities: { entities: st.entities, listings: st.listings, multi: st.multi },
     record,
-    backtest: Object.fromEntries(Object.entries(backtest).map(([h, b]) => [h, b.days ? { days: b.days, from: b.from, to: b.to, line: b.line, k: b.k, prior: pick(b.prior), walk: pick(b.walk), rank: pick(b.rank), random: pick(b.random), base: pick(b.base), v1: pick(b.v1) } : { days: 0, why: b.why || null }])),
+    backtest: Object.fromEntries(Object.entries(backtest).map(([h, b]) => [h, b.days ? { days: b.days, from: b.from, to: b.to, line: b.line, k: b.k, prior: pick(b.prior), walk: pick(b.walk), rank: pick(b.rank), random: pick(b.random), base: pick(b.base), v1: pick(b.v1), trap: pick(b.trap), rankMiss: pick(b.rankMiss) } : { days: 0, why: b.why || null }])),
     weights: Object.fromEntries(V2.horizons.map((h) => [h, wFor(h).version])),
     note: "Shadow mode: V2 runs beside Radar V1 and changes nothing in it. The backtest measures the order part of the score only (the world part has no history before V2 reads it every day) on today's pool (survivorship).",
   }));
-  for (const h of V2.horizons) for (const kind of ["g", "a"]) {
-    const row = record.find((r) => r.kind === kind && r.h === h);
-    if (row?.v2?.graded) log.push(`record ${kind === "g" ? "growth" : "arrival"} ${h}d: V2 ${row.v2.hits}/${row.v2.graded}${kind === "g" ? ` · ranking ${row.rank.hits}/${row.rank.graded} · chance ${row.random.hits}/${row.random.graded}` : ` · median lead ${row.v2.lead ?? "–"} days`}`);
+  for (const row of record) {
+    if (!row?.v2?.graded) continue;
+    const name = row.kind === "g" ? "growth" : row.kind === "a" ? "arrival" : "traps held";
+    log.push(`record ${name} ${row.h}d: V2 ${row.v2.hits}/${row.v2.graded}${row.kind === "g" ? ` · ranking ${row.rank.hits}/${row.rank.graded} · chance ${row.random.hits}/${row.random.graded} · spread vs chance ${row.spread?.random ?? "–"} pts` : row.kind === "a" ? ` · median lead ${row.v2.lead ?? "–"} days` : ""}`);
   }
   return { today, log, sealed: (ledger.days || []).some((e) => e.d === today), lock: gate.lock, gate: gate.code, picks: gate.lock ? picks.length : 0, entities: st.entities };
+}
+
+/** Gives every pick its leaf in the day's Merkle tree ({ book, i }), by its sealed line. */
+export function markLeaves(picks = [], tree) {
+  const at = new Map(tree.leaves.map((l, i) => [`${l.book}\n${l.line}`, i]));
+  for (const p of picks) {
+    const book = `${p.kind}${p.h}`;
+    const line = sheetLines([p], book)[0];
+    const i = at.get(`${book}\n${line}`);
+    if (Number.isInteger(i)) p.leaf = { book, i };
+  }
+}
+
+/** Puts each graded claim's inclusion proof on it, from its sealed day's texts and salts (counted). */
+export function attachProofs(graded = [], ledger = {}, sha) {
+  const trees = new Map();
+  let n = 0;
+  for (const p of graded) {
+    if (!p.leaf || !Number.isInteger(p.leaf.i)) continue;
+    if (!trees.has(p.d)) {
+      const t = ledger.texts?.[p.d]; const salts = ledger.salts?.[p.d];
+      let tree = null;
+      try { tree = t && Array.isArray(salts) ? treeOf(p.d, t, salts, sha) : null; } catch { tree = null; }
+      trees.set(p.d, tree);
+    }
+    const tree = trees.get(p.d);
+    const proof = tree ? proofOf(p.d, tree, p.leaf.i) : null;
+    if (proof && proof.book === p.leaf.book) { p.proof = proof; n++; }
+  }
+  return n;
 }
 
 const pick = (x) => (x ? { hits: x.hits, of: x.of, rate: x.rate, ...(x.auc !== undefined ? { auc: r3(x.auc) } : {}), ...(x.duel ? { duel: x.duel } : {}) } : null);

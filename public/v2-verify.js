@@ -1,13 +1,14 @@
 // 🔐 Radar V2's ledger, checked in the visitor's own browser (Web Crypto only; nothing is sent anywhere
 // but V2's own public endpoints). The texts below are the ledger's own formats (radar-v2/lib/ledger.js);
 // tests/v2Page.test.mjs keeps them equal to it byte for byte.
-export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k", "i"]);
+// Format 2 (from the first seal, 30.11.2026): the registry's order (a test keeps this copy equal to it).
+export const BOOKS = Object.freeze(["g3", "g7", "g14", "g30", "a7", "a14", "a30", "t3", "t7", "t14", "w", "v1", "k", "i", "m", "r"]);
 export const GENESIS = "0".repeat(64);
 export const START = "2026-11-30";
 const HEX = /^[0-9a-f]{64}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export const rootText = (d, shas = {}) => [`v2root|${d}|v1`, ...BOOKS.map((b) => `${b}=${HEX.test(String(shas[b] || "")) ? shas[b] : "-"}`)].join("\n");
+export const rootText = (d, shas = {}) => [`v2root|${d}|v2`, ...BOOKS.map((b) => `${b}=${HEX.test(String(shas[b] || "")) ? shas[b] : "-"}`)].join("\n");
 export const chainText = (d, root, prev) => `likelink2-radar-v2|chain|${d}|${root}|${prev}`;
 export const signMessage = (d, chain) => `likelink2-radar-v2|chain|v1|${d}|${chain}`;
 
@@ -71,7 +72,53 @@ export async function loadLedger({ fetchImpl = fetch, base = "" } = {}) {
 export function milestones(start = START, today = new Date().toISOString().slice(0, 10)) {
   const add = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
   const days = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
-  return [7, 14, 30].map((h) => ({ h, due: add(start, h), reveal: add(start, h + 3), inDays: Math.max(0, days(today, add(start, h))) }));
+  return [3, 7, 14, 30].map((h) => ({ h, due: add(start, h), reveal: add(start, h + 3), inDays: Math.max(0, days(today, add(start, h))) }));
+}
+
+// ---- the offline proof bundle, checked here too (the same steps as scripts/radar-v2/verify-bundle.mjs) ----
+export const BUNDLE_SPEC = "likelink-proof-bundle/1";
+const OTS_MAGIC = "004f70656e54696d657374616d7073000050726f6f6600bf89e2e884e89294";
+const leafText = (d, book, salt, line) => `v2leaf|${d}|${book}|${salt}|${line}`;
+const nodeText = (l, r) => `v2node|${l}|${r}`;
+const shasOf = (books = {}) => Object.fromEntries(Object.entries(books || {}).map(([b, x]) => [b, x?.sha]));
+function otsDigest(b64) {
+  try { const h = hex(fromB64(b64)); const at = OTS_MAGIC.length; return h.startsWith(OTS_MAGIC) && h.slice(at, at + 4) === "0108" ? h.slice(at + 4, at + 68) : null; } catch { return null; }
+}
+async function edOk(pubB64, msg, sigB64) {
+  try { const k = await crypto.subtle.importKey("raw", fromB64(pubB64), { name: "Ed25519" }, false, ["verify"]); return (await crypto.subtle.verify({ name: "Ed25519" }, k, fromB64(sigB64), enc.encode(msg))) ? "OK" : "BAD"; } catch { return "UNSUPPORTED"; }
+}
+
+/** One proof bundle, every step recomputed in this browser: { ok, steps: [{ step, ok }] } (sig UNSUPPORTED is named). */
+export async function checkBundle(b = {}) {
+  const steps = [];
+  const step = (name, ok) => { steps.push({ step: name, ok: Boolean(ok) }); return Boolean(ok); };
+  if (!step("spec", b?.spec === BUNDLE_SPEC && DAY.test(String(b?.day || "")) && b.entry && b.entry.d === b.day)) return { ok: false, steps };
+  const e = b.entry; const chain = Array.isArray(b.chain) ? b.chain : []; const k = b.key || {}; const g = chain[0];
+  const kLine = keyFromText(k.k_text);
+  step("key_book", g && k.d === g.d && kLine && kLine.pub === k.pub && (await sha256hex(String(k.k_text))) === k.genesis_books?.k?.sha);
+  step("key_day_root", g && (await sha256hex(rootText(g.d, shasOf(k.genesis_books)))) === g.root);
+  let prev = GENESIS; let links = chain.length > 0;
+  for (const x of chain) { if (x.prev !== prev || (await sha256hex(chainText(x.d, x.root, x.prev))) !== x.chain) { links = false; break; } prev = x.chain; }
+  step("chain", links && chain.at(-1)?.d === b.day);
+  step("day_root", (await sha256hex(rootText(e.d, shasOf(e.books)))) === e.root && chain.at(-1)?.root === e.root);
+  step("day_chain", (await sha256hex(chainText(e.d, e.root, e.prev))) === e.chain && chain.at(-1)?.chain === e.chain);
+  const sig = e.sig?.alg === "Ed25519" && e.sig.kid === k.kid ? await edOk(k.pub, signMessage(e.d, e.chain), e.sig.b64) : "BAD";
+  steps.push({ step: "signature", ok: sig === "OK", ...(sig === "UNSUPPORTED" ? { unsupported: true } : {}) });
+  const mRoot = /(?:^|\n)m\|all\|(\d+)\|([0-9a-f]{64})(?:\n|$)/.exec(String(b.m_text || ""));
+  step("merkle_book", mRoot && (await sha256hex(String(b.m_text))) === e.books?.m?.sha);
+  if (b.kind === "claim") {
+    const c = b.claim || {};
+    const leaf = await sha256hex(leafText(e.d, c.book, c.salt, c.line));
+    let h = leaf; let pathOk = Array.isArray(c.path);
+    for (const s of c.path || []) { const m = /^([LR]):([0-9a-f]{64})$/.exec(String(s)); if (!m) { pathOk = false; break; } h = await sha256hex(m[1] === "L" ? nodeText(m[2], h) : nodeText(h, m[2])); }
+    const range = new RegExp(`(?:^|\\n)m\\|${String(c.book).replace(/[^a-z0-9]/g, "")}\\|(\\d+)\\|(\\d+)(?:\\n|$)`).exec(String(b.m_text || ""));
+    step("claim_leaf", /^[0-9a-f]{32}$/.test(String(c.salt || "")) && leaf === c.leaf);
+    step("claim_in_book", range && Number(c.i) >= Number(range[1]) && Number(c.i) < Number(range[1]) + Number(range[2]) && String(c.line || "").startsWith(`${String(c.book)[0]}|`));
+    step("claim_path", pathOk && mRoot && h === mRoot[2]);
+  }
+  const ots = Array.isArray(e.ots) ? e.ots : [];
+  step("timestamps", ots.length > 0 && ots.every((o) => otsDigest(o.b64) === e.chain));
+  return { ok: steps.every((s) => s.ok), steps };
 }
 
 // ---- the page (only in a browser) ----

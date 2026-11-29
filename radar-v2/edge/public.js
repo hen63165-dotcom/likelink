@@ -3,6 +3,8 @@
 // a stack, a table or column name, a source, a weight, a score or a threshold. Pure.
 import { GENESIS, chainText, lockOf, rootText } from "../lib/ledger.js";
 import { gateOfText } from "../lib/gate.js";
+import { merkleOfText } from "../lib/merkle.js";
+import { RELEASE, SHEET, releaseOfText } from "../lib/registry.js";
 
 const ERRORS = Object.freeze({
   not_found: "Not found.",
@@ -50,21 +52,25 @@ export const leaks = (body) => FORBIDDEN.test(typeof body === "string" ? body : 
  * day locked forecasts (LOCK) or was sealed as NO_LOCK by the input gate. `gates`: day → the input book's
  * revealed text. The browser recomputes the same; nothing about the engine is in it.
  */
-export async function pulseView(days = [], sha256hex, { gates = {} } = {}) {
+export async function pulseView(days = [], sha256hex, { gates = {}, merkles = {}, releases = {} } = {}) {
   let prev = GENESIS;
   let tampered = 0;
   let noLock = 0;
+  let unbroken = 0; // days from the genesis whose root, link and chain all recompute, before the first that does not
   const rows = Array.isArray(days) ? days : [];
   const lockAt = (e) => gateOfText(gates?.[e.d])?.lock || lockOf(e.books);
   for (const e of rows) {
     const root = await sha256hex(rootText(e.d, Object.fromEntries(Object.entries(e.books || {}).map(([b, x]) => [b, x?.sha]))));
     const chain = await sha256hex(chainText(e.d, e.root, e.prev));
     if (e.prev !== prev || root !== e.root || chain !== e.chain) tampered += 1;
+    else if (tampered === 0) unbroken += 1;
     if (lockAt(e) === "NO_LOCK") noLock += 1;
     prev = e.chain;
   }
   const last = rows.at(-1) || null;
   const gate = last ? gateOfText(gates?.[last.d]) : null;
+  const merkle = last ? merkleOfText(merkles?.[last.d]) : null;
+  const sealedRelease = last ? releaseOfText(releases?.[last.d]) : null;
   return {
     sealedDays: rows.length,
     first: rows[0]?.d || null,
@@ -72,7 +78,9 @@ export async function pulseView(days = [], sha256hex, { gates = {} } = {}) {
       d: last.d,
       root: last.root,
       chain: last.chain,
-      claims: Object.entries(last.books || {}).filter(([b]) => /^[ga]\d+$/.test(b)).reduce((s, [, x]) => s + (Number(x?.lines) || 0), 0),
+      claims: Object.entries(last.books || {}).filter(([b]) => SHEET.test(b)).reduce((s, [, x]) => s + (Number(x?.lines) || 0), 0),
+      ...(merkle ? { merkle: { root: merkle.root, leaves: merkle.n } } : {}),
+      ...(sealedRelease ? { release: { engine: sealedRelease.engine, creative: sealedRelease.creative, security: sealedRelease.security, format: sealedRelease.format, registry: sealedRelease.registry } } : {}),
       signed: Boolean(last.sig?.b64),
       bitcoin: Array.isArray(last.ots) ? last.ots.length : 0,
       lock: lockAt(last),
@@ -80,6 +88,9 @@ export async function pulseView(days = [], sha256hex, { gates = {} } = {}) {
     } : null,
     noLockDays: noLock,
     tampered,
+    unbrokenDays: unbroken,
     chainOk: rows.length ? tampered === 0 : null,
+    // The release the running function was built from (the registry's), beside the one the newest day sealed.
+    release: { engine: RELEASE.engine, creative: RELEASE.creative, security: RELEASE.security, format: RELEASE.format, date: RELEASE.date },
   };
 }

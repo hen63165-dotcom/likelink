@@ -21,6 +21,8 @@ import { codeFingerprint } from "./fingerprint.js";
 import { watchRoute, wakeWatchers } from "./watch.js";
 import { manifestOf, otsBytes } from "./manifest.js";
 import { gateOfText } from "../lib/gate.js";
+import { bundleOf } from "../lib/bundle.js";
+import { CHANGELOG, RELEASE, registryText } from "../lib/registry.js";
 
 // The existing radar's public board (its graded record only: the rolling Brier of the manifest), read at most
 // every 10 minutes from the site's GitHub Pages mirror; a failed read is null, never a number.
@@ -34,6 +36,21 @@ async function v1Board() {
   return v;
 }
 const gatesOf = async () => Object.fromEntries(((await db("v2_ledger_reveals?book=eq.i&select=d,text")) || []).map((r) => [r.d, r.text]));
+// The books revealed at once that the pulse reads: the input gate (i), the day's Merkle root (m) and the release (r).
+async function atOnceOf() {
+  const rows = (await db("v2_ledger_reveals?book=in.(i,m,r)&select=d,book,text")) || [];
+  const of = (b) => Object.fromEntries(rows.filter((r) => r.book === b).map((r) => [r.d, r.text]));
+  return { gates: of("i"), merkles: of("m"), releases: of("r") };
+}
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** The rows a bundle is built from: every sealed day up to `d`, the genesis key book and the day's Merkle book. */
+async function bundleRows(d) {
+  const days = ((await db(`v2_ledger?d=lte.${d}&select=d,root,prev,chain,books,ots,sig&order=d.asc`)) || []);
+  const [k] = (await db("v2_ledger_reveals?book=eq.k&select=d,text&order=d.asc&limit=1")) || [];
+  const [m] = (await db(`v2_ledger_reveals?d=eq.${d}&book=eq.m&select=text`)) || [];
+  return { days, reveals: { ...(k ? { [k.d]: { k: k.text } } : {}), [d]: { ...(k?.d === d ? { k: k.text } : {}), ...(m ? { m: m.text } : {}) } } };
+}
+const bundleHeaders = (b, cors) => ({ ...cors, "cache-control": "public, max-age=600", "content-disposition": `attachment; filename="${b.file}"` });
 
 const lim = limiter({ rate: 60, burst: 20 });
 const authLim = limiter({ rate: 12, burst: 8, blockMs: 15 * 60_000 }); // sign-in, sign-up, billing: tighter
@@ -114,10 +131,11 @@ async function route(req) {
       if (!(await enabled("verify"))) return fail(route, "paused", 503);
       const today = israelDay();
       const days = ((await db("v2_ledger?select=d,root,prev,chain,books,ots,sig&order=d.asc")) || []).filter((e) => e.d <= today);
-      const pulse = await pulseView(days, sha256hex, { gates: await gatesOf() });
+      const pulse = await pulseView(days, sha256hex, await atOnceOf());
       const [k] = days.length ? ((await db("v2_ledger_reveals?book=eq.k&select=d,text&order=d.asc&limit=1")) || []) : [];
       const leads = (await db("v2_outcomes?select=lead_days,v2_predictions!inner(contender)&v2_predictions.contender=eq.v2&result=eq.HIT&lead_days=not.is.null&limit=5000")) || [];
-      const body = manifestOf({ pulse, keyText: k?.text || null, keyDay: k?.d || null, leads, board: await v1Board(), latestOts: Array.isArray(days.at(-1)?.ots) ? days.at(-1).ots.length : 0 });
+      const closed = days.length ? ((await db("v2_outcomes?select=result,v2_predictions!inner(kind,h,contender)&result=in.(HIT,MISS)&limit=20000")) || []) : [];
+      const body = manifestOf({ pulse, keyText: k?.text || null, keyDay: k?.d || null, leads, closed, board: await v1Board(), latestOts: Array.isArray(days.at(-1)?.ots) ? days.at(-1).ots.length : 0 });
       return out(body, 200, { ...cors(req), "cache-control": "public, max-age=300" });
     }
 
@@ -130,6 +148,44 @@ async function route(req) {
       const bytes = row ? otsBytes(row, Number(ots[2])) : null;
       if (!bytes) return fail(route, "not_sealed", 404);
       return new Response(bytes, { status: 200, headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="likelink-v2-${ots[1]}-${ots[2]}.ots"`, "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
+    }
+
+    // The release the running function was built from: versions, the public changelog and the registry's SHA-256
+    // (the same SHA-256 the newest day's release book r sealed, when it ran this release).
+    if (path === "/api/v2/release" && req.method === "GET") {
+      route = "release";
+      if (!(await enabled("pulse"))) return fail(route, "paused", 503);
+      return out({ release: RELEASE, registry_sha256: await sha256hex(registryText()), changelog: CHANGELOG.slice(0, 12) }, 200, { ...cors(req), "cache-control": "public, max-age=600" });
+    }
+
+    // The offline proof bundle of a sealed day, or of one graded claim of it (its leaf number): one JSON file that
+    // scripts/radar-v2/verify-bundle.mjs checks on anyone's computer, with no LikeLink server.
+    const bun = /^\/api\/v2\/(?:bundle\/(\d{4}-\d{2}-\d{2})|proof\/(\d{4}-\d{2}-\d{2})\/(\d{1,5}))$/.exec(path);
+    if (bun && req.method === "GET") {
+      route = "bundle";
+      if (!(await enabled("verify"))) return fail(route, "paused", 503);
+      const d = bun[1] || bun[2];
+      if (!DAY_RE.test(d) || d > israelDay()) return fail(route, "not_sealed", 404);
+      const rows = await bundleRows(d);
+      let claim = null; let grade = null;
+      if (bun[3] !== undefined) {
+        const [o] = (await db(`v2_outcomes?proof->>d=eq.${d}&proof->>i=eq.${Number(bun[3])}&select=result,pct,graded_on,proof&limit=1`)) || [];
+        if (!o?.proof) return fail(route, "not_found", 404);
+        claim = o.proof; grade = { result: o.result, pct: o.pct, graded_on: o.graded_on };
+      }
+      const b = bundleOf({ day: d, days: rows.days, reveals: rows.reveals, claim, grade, site: SITE });
+      if (!b) return fail(route, "not_sealed", 404);
+      return out(b, 200, bundleHeaders(b, cors(req)));
+    }
+
+    // The graded claims of one sealed day that can be proven alone (leaf number, kind, horizon, contender, grade).
+    const pl = /^\/api\/v2\/proofs\/(\d{4}-\d{2}-\d{2})$/.exec(path);
+    if (pl && req.method === "GET") {
+      route = "proofs";
+      if (!(await enabled("verify"))) return fail(route, "paused", 503);
+      const rows = (await db(`v2_outcomes?proof->>d=eq.${pl[1]}&select=result,graded_on,proof->i,proof->book,v2_predictions!inner(kind,h,contender)&limit=2000`)) || [];
+      const claims = rows.filter((r) => Number.isInteger(r.i)).map((r) => ({ i: r.i, book: r.book, kind: r.v2_predictions?.kind, h: r.v2_predictions?.h, contender: r.v2_predictions?.contender, result: r.result, graded_on: r.graded_on, bundle: `${SITE}/api/v2/proof/${pl[1]}/${r.i}` })).sort((a, b) => a.i - b.i);
+      return out({ d: pl[1], claims }, 200, { ...cors(req), "cache-control": "public, max-age=600" });
     }
 
     // The smart link.
@@ -163,7 +219,7 @@ async function route(req) {
       e.revealed = Object.fromEntries(rev.map((r) => [r.book, r.text]));
       const book = url.searchParams.get("book");
       const line = url.searchParams.get("line");
-      return out(verifyView(e, { book: /^[gawvki]\d{0,2}$/.test(book || "") ? book : null, line: line ? line.slice(0, 400) : null }), 200, cors(req));
+      return out(verifyView(e, { book: /^(g3|g7|g14|g30|a7|a14|a30|t3|t7|t14|w|v1|k|i|m|r)$/.test(book || "") ? book : null, line: line ? line.slice(0, 400) : null }), 200, cors(req));
     }
 
     // The public pulse: how many days are sealed, the newest, and whether the whole chain recomputes.
@@ -176,7 +232,7 @@ async function route(req) {
       // The hourly sentinel's latest word (its two checks: the database's locks and its outside probes), whether any
       // claim is graded yet, and before the first grade the day it is due: the Genesis Lock card reads these.
       // (Each read is its own: the pulse still answers when one of them cannot be read, with that field empty.)
-      let watch = null; let graded = false; let nextGrade = null; let gates = {};
+      let watch = null; let graded = false; let nextGrade = null;
       try {
         const audits = (await db("v2_security_audits?check_name=in.(rls_and_triggers,sentinel_outside)&select=at,ok,check_name&order=at.desc&limit=6")) || [];
         const lastOf = (n) => audits.find((a) => a.check_name === n);
@@ -188,8 +244,9 @@ async function route(req) {
         const [due] = graded ? [] : ((await db("v2_predictions?select=due&order=due.asc&limit=1")) || []);
         nextGrade = /^\d{4}-\d{2}-\d{2}$/.test(String(due?.due || "")) ? due.due : null;
       } catch { graded = false; nextGrade = null; }
-      try { gates = await gatesOf(); } catch { gates = {}; }
-      return out({ ...(await pulseView(days, sha256hex, { gates })), watch, graded, nextGrade, build: await codeFingerprint(sha256hex) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
+      let atOnce = {};
+      try { atOnce = await atOnceOf(); } catch { atOnce = {}; }
+      return out({ ...(await pulseView(days, sha256hex, atOnce)), watch, graded, nextGrade, build: await codeFingerprint(sha256hex) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
     }
 
     // The machine's own writes: the daily run sends what it sealed (cron auth only).
@@ -210,7 +267,7 @@ async function route(req) {
         reveals: reveals.length,
         entities: await put("v2_entities", pick(body?.entities, ["canonical_id", "category", "founder_id", "first_seen"]), "canonical_id"),
         predictions: await put("v2_predictions", pick(body?.predictions, ["id", "d", "kind", "h", "contender", "canonical_id", "claim", "due", "weights_version"]), "id"),
-        outcomes: await put("v2_outcomes", pick(body?.outcomes, ["prediction_id", "result", "pct", "lead_days", "graded_on"]), "prediction_id"),
+        outcomes: await put("v2_outcomes", pick(body?.outcomes, ["prediction_id", "result", "pct", "lead_days", "graded_on", "proof"]), "prediction_id"),
       };
       // The visitors who asked to be told: once the book has a sealed day, and once a claim is graded (hit or miss).
       const woke = {};

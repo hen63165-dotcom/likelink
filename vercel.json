@@ -44,6 +44,10 @@
       "destination": "https://hen63165-dotcom.github.io/likelink/proof/:id"
     },
     {
+      "source": "/en/proof/:id",
+      "destination": "https://hen63165-dotcom.github.io/likelink/proof/en/:id"
+    },
+    {
       "source": "/sitemap-v2.xml",
       "destination": "https://hen63165-dotcom.github.io/likelink/sitemap-v2.xml"
     },

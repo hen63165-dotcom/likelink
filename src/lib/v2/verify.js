@@ -6,12 +6,13 @@
 //   3. the Bitcoin anchoring: whether each OpenTimestamps proof already holds a Bitcoin block attestation
 //      (upgraded) or still waits at its calendar (pending); opentimestamps.org checks the block itself.
 // The formats below are the V2 ledger library's own, byte for byte (tests/v2Verify.test.mjs keeps them equal).
-export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k", "i"]);
+// Format 2 (from the first seal, 30.11.2026): the registry's order (a test keeps this copy equal to it).
+export const BOOKS = Object.freeze(["g3", "g7", "g14", "g30", "a7", "a14", "a30", "t3", "t7", "t14", "w", "v1", "k", "i", "m", "r"]);
 export const GENESIS = "0".repeat(64);
 const HEX = /^[0-9a-f]{64}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export const rootText = (d, shas = {}) => [`v2root|${d}|v1`, ...BOOKS.map((b) => `${b}=${HEX.test(String(shas[b] || "")) ? shas[b] : "-"}`)].join("\n");
+export const rootText = (d, shas = {}) => [`v2root|${d}|v2`, ...BOOKS.map((b) => `${b}=${HEX.test(String(shas[b] || "")) ? shas[b] : "-"}`)].join("\n");
 export const chainText = (d, root, prev) => `likelink2-radar-v2|chain|${d}|${root}|${prev}`;
 export const signMessage = (d, chain) => `likelink2-radar-v2|chain|v1|${d}|${chain}`;
 
@@ -97,7 +98,7 @@ export function cliCommand(day, origin = "https://likelink2.vercel.app") {
   const d = DAY.test(String(day)) ? day : "YYYY-MM-DD";
   return [
     `D=${d}; curl -s ${origin}/api/v2/verify/$D > v.json`,
-    `{ printf 'v2root|%s|v1' "$D"; for b in ${BOOKS.join(" ")}; do printf '\\n%s=%s' "$b" "$(jq -r --arg b "$b" '.books[$b].sha256 // "-"' v.json)"; done; } | sha256sum | cut -d' ' -f1`,
+    `{ printf 'v2root|%s|v2' "$D"; for b in ${BOOKS.join(" ")}; do printf '\\n%s=%s' "$b" "$(jq -r --arg b "$b" '.books[$b].sha256 // "-"' v.json)"; done; } | sha256sum | cut -d' ' -f1`,
     `jq -r .root v.json`,
     `printf 'likelink2-radar-v2|chain|%s|%s|%s' "$D" "$(jq -r .root v.json)" "$(jq -r .prev v.json)" | sha256sum | cut -d' ' -f1`,
     `jq -r .chain v.json`,

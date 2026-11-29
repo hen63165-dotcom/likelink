@@ -43,10 +43,10 @@ export function sitemapOk(xml) {
 export const visibleText = (html) => String(html || "").replace(/<!doctype[^>]*>/gi, " ").replace(/<style\b[\s\S]*?<\/style[^>]*>/gi, " ").replace(/<script\b[\s\S]*?<\/script[^>]*>/gi, " ").replace(/<[^>]+>/g, " ");
 
 /** Why a page is refused, or null when it is the function's proof page for this id. Pure. */
-export function pageProblem(id, html) {
+export function pageProblem(id, html, { en = false } = {}) {
   const t = String(html || "");
-  if (!/^<!doctype html><html lang="he" dir="rtl">/.test(t) || !t.endsWith("</html>")) return "not_a_page";
-  if (!t.includes(`<link rel="canonical" href="${SITE}/proof/${id}">`)) return "other_canonical";
+  if (!(en ? /^<!doctype html><html lang="en" dir="ltr">/ : /^<!doctype html><html lang="he" dir="rtl">/).test(t) || !t.endsWith("</html>")) return "not_a_page";
+  if (!t.includes(`<link rel="canonical" href="${SITE}/${en ? "en/" : ""}proof/${id}">`)) return "other_canonical";
   const ld = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(t);
   try { if (!ld || !JSON.parse(ld[1])["@graph"]?.some((x) => x["@type"] === "Dataset")) return "no_dataset"; } catch { return "bad_json_ld"; }
   if (/<script(?![^>]*application\/ld\+json)/i.test(t)) return "script";
@@ -72,8 +72,14 @@ export async function buildPages(out, fetchImpl = fetch) {
     const why = pageProblem(id, p.body);
     if (why) throw new Error(`page_${id}_${why}`);
     pages.push({ id, body: p.body, sha256: createHash("sha256").update(p.body).digest("hex") });
+    // The English page of the same proof (/en/proof/<id>, saved as proof/en/<id>.html).
+    const q = await text(`${FN}/en/proof/${id}`, fetchImpl);
+    if (q.status !== 200) throw new Error(`page_en_${id}_${q.status}`);
+    const whyEn = pageProblem(id, q.body, { en: true });
+    if (whyEn) throw new Error(`page_en_${id}_${whyEn}`);
+    pages.push({ id: `en/${id}`, body: q.body, sha256: createHash("sha256").update(q.body).digest("hex") });
   }
-  mkdirSync(join(out, "proof"), { recursive: true });
+  mkdirSync(join(out, "proof", "en"), { recursive: true });
   for (const p of pages) writeFileSync(join(out, "proof", `${p.id}.html`), p.body);
   writeFileSync(join(out, "sitemap-v2.xml"), sm.body);
   writeFileSync(join(out, "proof", "index.json"), `${JSON.stringify({ pages: pages.map(({ id, sha256 }) => ({ id, sha256 })) }, null, 1)}\n`);

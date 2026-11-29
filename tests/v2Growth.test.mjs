@@ -53,7 +53,8 @@ test("proof pages: the answer, the number and the SHA-256 first; Dataset + FAQPa
 
 test("the sitemap lists every proof once, on the site's own host; IndexNow refuses any other host", () => {
   const xml = geo.sitemap([day, { d: "bad", root: "x" }], [{ id: "grade-20261130-h7", created_at: "2026-12-07T10:00:00Z" }, { id: "nope" }]);
-  assert.equal((xml.match(/<loc>/g) || []).length, 4);
+  assert.equal((xml.match(/<loc>/g) || []).length, 7, "/, /v2, /en and each proof in Hebrew and in English");
+  assert.match(xml, /en\/proof\/seal-20261130/);
   assert.match(xml, /proof\/seal-20261130/);
   assert.match(xml, /proof\/grade-20261130-h7<\/loc><lastmod>2026-12-07/);
   const body = geo.indexNowBody(["https://likelink2.vercel.app/proof/seal-20261130", "https://evil.example/x", "https://likelink2.vercel.app/proof/seal-20261130"]);
