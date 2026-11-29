@@ -5,6 +5,7 @@
 // compares it with the repository's, and a function that runs anything else is seen within the hour.
 import * as account from "./account.js";
 import * as core from "./core.js";
+import * as feed from "./feed.js";
 import * as io from "./io.js";
 import * as owner from "./owner.js";
 import * as paypal from "./paypal.js";
@@ -15,7 +16,7 @@ import * as webpush from "./webpush.js";
 import * as ledger from "../lib/ledger.js";
 import * as config from "../lib/config.js";
 
-const MODULES = { account, config, core, io, ledger, owner, paypal, pub, session, webauthn, webpush };
+const MODULES = { account, config, core, feed, io, ledger, owner, paypal, pub, session, webauthn, webpush };
 
 export function serialize(v, depth = 0) {
   if (depth > 6) return "…";

@@ -11,6 +11,7 @@ import { pulseView } from "./public.js";
 import { SITE, cron, db, fail as failWith, hmac, out as outWith, sha256hex, visitorHash } from "./io.js";
 import { alert, ownerRoute } from "./owner.js";
 import { accountRoute } from "./account.js";
+import { feedRoute } from "./feed.js";
 import { codeFingerprint } from "./fingerprint.js";
 
 const lim = limiter({ rate: 60, burst: 20 });
@@ -53,6 +54,9 @@ export async function handle(req) {
     if (own) return own;
     const acc = await accountRoute(req, path, ctx);
     if (acc) return acc;
+    // The feed: the site's live list, the Atom file, each post's counted link and the schedule's beat.
+    const fd = await feedRoute(req, path, ctx);
+    if (fd) return fd;
 
     // The smart link.
     const go = /^\/go\/([a-z2-9]{12})$/.exec(path);

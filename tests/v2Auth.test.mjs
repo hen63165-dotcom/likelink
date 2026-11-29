@@ -313,17 +313,24 @@ test("accounts and billing: terms first, a passkey, PayPal's own word, one-click
   assert.equal(Object.keys(pp.plans).length, 4);
   assert.equal((await call("/api/v2/admin/billing/switch", { method: "POST", cookie: room, body: { on: true } })).status, 200);
 
-  // Sold for business use (B2B): no checkout without the buyer's confirmation, which is kept with the plan.
-  const noBiz = await call("/api/v2/billing/checkout", { method: "POST", cookie: user, body: { plan: "pro_m" } });
-  assert.equal(noBiz.status, 428);
-  assert.equal(noBiz.json.error, "business_required");
-  assert.equal(Object.keys(pp.subs).length, 0, "nothing reaches PayPal without the confirmation");
+  // The machine's door (Actions, on her word): a 404 without the machine secret; with it, the same
+  // setup (nothing made twice) and the same switch as her buttons.
+  const MACHINE = { authorization: `Bearer ${process.env.AUTOPILOT_SECRET}` };
+  assert.equal((await call("/api/v2/admin/billing/open", { method: "POST", body: { on: true } })).status, 404);
+  assert.deepEqual((await call("/api/v2/admin/billing/open", { method: "POST", origin: null, headers: MACHINE, body: { on: false } })).json, { ok: true, on: false, env: "sandbox" });
+  assert.equal((await call("/api/v2/billing/checkout", { method: "POST", cookie: user, body: { plan: "pro_m" } })).status, 403, "closed by the machine's switch");
+  assert.deepEqual((await call("/api/v2/admin/billing/open", { method: "POST", origin: null, headers: MACHINE, body: { on: true } })).json, { ok: true, on: true, env: "sandbox", plans: 4, webhook: true });
+  assert.equal(pp.products, 1, "the machine's setup makes nothing new either");
+
+  // Open to everyone (the owner, 29.11: B2C and B2B); a business purchase, when ticked, is kept with the plan.
   const co = await call("/api/v2/billing/checkout", { method: "POST", cookie: user, body: { plan: "pro_m", business: true } });
   assert.equal(co.status, 200);
   assert.equal(T.v2_subscriptions[0].purpose, "business");
   assert.ok(T.v2_subscriptions[0].purpose_at);
   assert.match(co.json.approve, /^https:\/\/www\.sandbox\.paypal\.com\//);
-  assert.equal((await call("/api/v2/billing/checkout", { method: "POST", cookie: user, body: { plan: "biz_m", business: true } })).status, 409, "one plan at a time");
+  const second = await call("/api/v2/billing/checkout", { method: "POST", cookie: user, body: { plan: "biz_m" } });
+  assert.equal(second.status, 409, "one plan at a time");
+  assert.equal(second.json.error, "already_subscribed", "the business box is optional: only the active plan stops a second one");
   const subId = Object.keys(pp.subs)[0];
   assert.equal(pp.subs[subId].custom_id, acc.id);
 

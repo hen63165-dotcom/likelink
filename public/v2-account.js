@@ -2,7 +2,7 @@
 // the plan, pay through PayPal (only while the owner has opened the paid plans), cancel in one click,
 // export or delete the account's data, see the day's sealed forecasts the plan opens. Every number on
 // the page comes from /api/v2/me and /api/v2/me/picks; the dealer's details from /api/v2/business.
-const TERMS = "v2-2026-11-29b";
+const TERMS = "v2-2026-11-29c";
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const msg = (t) => { $("[data-msg]").textContent = t || ""; };
@@ -28,7 +28,7 @@ async function api(path, { method = "GET", body } = {}) {
 }
 const why = (r) => ({ 0: "אין חיבור כרגע. אפשר לנסות שוב.", 429: "יותר מדי ניסיונות. אפשר לנסות שוב בעוד דקה.", 503: "החלק הזה מושהה לבדיקה. אפשר לנסות שוב מאוחר יותר." }[r.status] || {
   challenge_expired: "השלב פג. אפשר להתחיל שוב.", passkey_refused: "המפתח לא התקבל. אפשר לנסות שוב.", terms_required: "יש לאשר את התנאים.",
-  billing_off: "הרכישה עדיין סגורה.", business_required: "יש לאשר שהרכישה לצורך עסקי או מסחרי.", billing_not_ready: "המסלולים ב־PayPal עדיין לא הוכנו.", already_subscribed: "לחשבון כבר יש מסלול פעיל.", first_cycle_full: "מחזור הגישה הראשון מלא.", paypal_unavailable: "PayPal לא אישר. שום דבר לא השתנה. אפשר לנסות שוב.",
+  billing_off: "הרכישה עדיין סגורה.", billing_not_ready: "המסלולים ב־PayPal עדיין לא הוכנו.", already_subscribed: "לחשבון כבר יש מסלול פעיל.", first_cycle_full: "מחזור הגישה הראשון מלא.", paypal_unavailable: "PayPal לא אישר. שום דבר לא השתנה. אפשר לנסות שוב.",
 }[r.data?.error] || "הפעולה לא הושלמה. אפשר לנסות שוב.");
 
 let period = "m";
@@ -40,10 +40,10 @@ function paint() {
   for (const card of $$("[data-plan]")) {
     const p = PRICES[card.dataset.plan][period];
     card.querySelector("[data-price]").textContent = `₪${nf.format(p)}`;
-    card.querySelector("[data-per]").textContent = period === "m" ? "לחודש" : `לשנה · כ־₪${nf.format(Math.round(p / 12))} לחודש`;
+    const save = Math.round((1 - p / (PRICES[card.dataset.plan].m * 12)) * 100);
+    card.querySelector("[data-per]").textContent = period === "m" ? "לחודש · מתחדש כל חודש עד ביטול" : `לשנה · חיסכון של כ־${save}% · כ־₪${nf.format(Math.round(p / 12))} לחודש · תקופה אחת בלי חידוש אוטומטי`;
     const buy = card.querySelector("[data-buy]");
     buy.hidden = !canBuy();
-    buy.disabled = !$("[data-b2b-ok]").checked;
   }
   $("[data-b2b]").hidden = !canBuy();
   for (const b of $$("[data-period]")) b.setAttribute("aria-pressed", String(b.dataset.period === period));
@@ -168,14 +168,12 @@ $("[data-accept]").addEventListener("click", async () => {
 });
 
 for (const b of $$("[data-period]")) b.addEventListener("click", () => { period = b.dataset.period; paint(); });
-$("[data-b2b-ok]").addEventListener("change", paint);
 $("[data-picks-file]").addEventListener("click", () => { location.href = "/api/v2/me/picks?download=1"; });
 for (const card of $$("[data-plan]")) {
   card.querySelector("[data-buy]").addEventListener("click", async () => {
     const plan = `${card.dataset.plan}_${period}`;
-    if (!$("[data-b2b-ok]").checked) return msg(why({ status: 428, data: { error: "business_required" } }));
     msg("מעביר ל־PayPal…");
-    const r = await api("/billing/checkout", { method: "POST", body: { plan, business: true } });
+    const r = await api("/billing/checkout", { method: "POST", body: { plan, business: $("[data-b2b-ok]").checked } });
     if (r.status === 200 && /^https:\/\/www\.(sandbox\.)?paypal\.com\//.test(r.data?.approve || "")) { location.href = r.data.approve; return; }
     msg(why(r));
   });

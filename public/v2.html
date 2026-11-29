@@ -55,6 +55,9 @@
   .cert-dl dt { color: var(--muted); }
   .cert-dl dd { margin: 0; }
   .note { color: var(--muted); font-size: 15px; }
+  ul.feed { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+  ul.feed li { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; white-space: pre-line; overflow-wrap: anywhere; }
+  ul.feed time { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
   footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
   @media (max-width: 520px) { .cert-dl { grid-template-columns: 1fr; } .cert-dl dd { margin-bottom: 8px; } }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
@@ -87,6 +90,15 @@
     <div class="card">
       <p>כל תחזית נבדקת ביום שנקבע לה מראש, באותו כלל ל־V2, לדירוג פשוט ולבחירה אקראית שננעלים איתה.</p>
       <ul class="ms" data-milestones></ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="feed">
+    <h2 id="feed">עדכונים מהספר</h2>
+    <div class="card">
+      <p class="note" data-feed-note>טוען…</p>
+      <ul class="feed" data-feed></ul>
+      <p class="note">אותם עדכונים כקובץ <a href="/api/v2/feed.xml"><bdi dir="ltr">Atom</bdi></a>, לקוראי חדשות ולמערכות אחרות.</p>
     </div>
   </section>
 

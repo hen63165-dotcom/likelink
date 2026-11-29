@@ -25,7 +25,6 @@ const ERRORS = Object.freeze({
   first_cycle_full: "The first access cycle is full.",
   paypal_not_connected: "PayPal is not connected.",
   paypal_unavailable: "PayPal did not confirm. Nothing was changed. Please try again later.",
-  business_required: "Please confirm the purchase is for business use.",
 });
 
 export function publicError(code) {

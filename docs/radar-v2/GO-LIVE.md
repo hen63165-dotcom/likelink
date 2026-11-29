@@ -45,9 +45,16 @@ The owner approved the tables, the function and the routes, and the V2 terms ("�
 
 ## Stage 6d: sold to businesses, the dealer's details, what a plan opens (29.11, function version 6)
 
-- Checkout asks the buyer to confirm a business or commercial purchase; without it nothing reaches PayPal (428 `business_required`). The confirmation is stored with the subscription (`purpose`, `purpose_at`). Terms `v2-2026-11-29b`.
+- (Superseded the same day, see 6e.) Checkout asked the buyer to confirm a business purchase. Terms `v2-2026-11-29b`.
 - The command room's "תשלומים" tab has "פרטי העסק": saved encrypted, shown on `/v2-account` before payment only when "show" is ticked and name, dealer number and address are filled.
 - `/api/v2/me/picks`: Free sees the count of open sealed picks, Pro V2's own open picks, Business every contender and a daily file. Real content exists from the first sealed sheet (30.11).
 - Live checks after the deploy (pg_net): pulse `build` 0c29f5c496099749 = the repository; `/api/v2/business` 200 `{"set":false}` (also through likelink2.vercel.app); `/api/v2/admin/business` 404 without her session; `/api/v2/me/picks` 401 without a sign-in.
 - Her three steps to open paid plans: `/admin` (signed in to the Studio in the same browser) → register the passkey → "הכנת המסלולים ב־PayPal" → "פתיחת הרכישה". Nothing in PayPal is created before she presses the button.
+
+## Stage 6e: open to everyone, the machine's door to billing, the feed on Supabase Cron (29.11, function version 7)
+
+- Checkout is open to everyone (B2C and B2B, the owner's decision). The business box is optional and stored when ticked. Terms `v2-2026-11-29c`.
+- `POST /api/v2/admin/billing/open` (cron auth only): the same idempotent PayPal setup and switch as the room's buttons. Actions → "Radar V2 sentinel" → `billing=OPEN` (main only).
+- The feed: pg_cron `v2-feed` hourly at :12 → `/api/v2/feed/run` with the Vault token. Posts only from the sealed ledger and the graded claims; the site's list, Atom, the brand Telegram channel and webhook. Quiet on Saturday and Friday from 15:00.
+- Live checks (pg_net): pulse `build` cd0e864f24da3018 = the repository; `/api/v2/feed` 200 `{"posts":[]}`; `/api/v2/feed.xml` 200 through likelink2.vercel.app; `/api/v2/feed/run` and `/api/v2/admin/billing/open` 404 without auth; the scheduled call with the Vault token 200.
 

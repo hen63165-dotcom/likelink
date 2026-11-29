@@ -9,7 +9,7 @@ import { CURRENCY, FIRST_CYCLE_CAP, V2_PLANS, cancelTerms, client as paypal, eve
 import { SITE, bodyJson, bodyText, config, db, env, fail, openText, out, patch, post, sameSite, sessionMac } from "./io.js";
 import { alert, newChallenge, takeChallenge } from "./owner.js";
 
-export const V2_TERMS_VERSION = "v2-2026-11-29b";
+export const V2_TERMS_VERSION = "v2-2026-11-29c";
 const GOALS = ["store", "affiliate", "creator"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -250,7 +250,6 @@ export async function accountRoute(req, path, ctx) {
     const plan = V2_PLANS[b?.plan] ? b.plan : null;
     if (!plan) return fail(route, "bad_request", 400);
     if (a.terms_version !== V2_TERMS_VERSION) return fail(route, "terms_required", 428);
-    if (b.business !== true) return fail(route, "business_required", 428); // a business purchase (B2B), confirmed by the buyer
     const subs = await subsOf();
     if (subs.some((s) => s.env === billing.env && (s.status === "ACTIVE" || (s.status === "PENDING" && Date.now() - Date.parse(s.created_at) < 3_600_000)))) return fail(route, "already_subscribed", 409);
     if ((await seatsLeft(billing)) <= 0) return fail(route, "first_cycle_full", 409);
@@ -258,7 +257,7 @@ export async function accountRoute(req, path, ctx) {
     try { created = await pp().subscribe(billing.plans[plan], a.id, { ok: `${SITE}/v2-account?paypal=ok`, cancel: `${SITE}/v2-account?paypal=cancel` }); } catch { return fail(route, "paypal_unavailable", 502); }
     const approve = (created.links || []).find((l) => l.rel === "approve")?.href || "";
     if (!/^https:\/\/www\.(sandbox\.)?paypal\.com\//.test(approve) || !/^I-[A-Z0-9]{6,40}$/.test(String(created.id || ""))) return fail(route, "paypal_unavailable", 502);
-    await post("v2_subscriptions", { account_id: a.id, tier: V2_PLANS[plan].tier, provider: "paypal", provider_ref: created.id, env: billing.env, status: "PENDING", purpose: "business", purpose_at: new Date().toISOString() });
+    await post("v2_subscriptions", { account_id: a.id, tier: V2_PLANS[plan].tier, provider: "paypal", provider_ref: created.id, env: billing.env, status: "PENDING", ...(b.business === true ? { purpose: "business", purpose_at: new Date().toISOString() } : {}) });
     return out({ ok: true, approve });
   }
   return fail(route, "not_found", 404);

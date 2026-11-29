@@ -119,6 +119,31 @@ async function overview() {
   };
 }
 
+// The product, the four plans and the webhook (made once per environment, idempotent), and the
+// billing switch. Used by the room's buttons and by the machine's door below.
+async function setupBilling(by) {
+  const e = paypalEnv(env("PAYPAL_ENV"));
+  const cur = (await config("billing")) || {};
+  try {
+    const made = await paypal({ env: e, id: env("PAYPAL_CLIENT_ID"), secret: env("PAYPAL_CLIENT_SECRET") }).setup(cur[e] || {}, `${SITE}/api/v2/paypal/webhook`);
+    await setConfig("billing", { ...cur, [e]: { ...made, at: new Date().toISOString() } });
+    await post("v2_security_audits", { check_name: "billing_setup", ok: true, detail: { env: e, plans: Object.keys(made.plans || {}).length, webhook: Boolean(made.webhook), by }, action: "billing_setup" });
+    return { ok: true, env: e, plans: Object.keys(made.plans || {}).length, webhook: Boolean(made.webhook) };
+  } catch (err) {
+    const code = /^paypal_[a-z0-9_]{2,40}$/.test(err?.message || "") ? err.message : "paypal_unavailable";
+    await post("v2_security_audits", { check_name: "billing_setup", ok: false, detail: { env: e, code, by }, action: null }).catch(() => {});
+    return { ok: false, env: e, code };
+  }
+}
+async function switchBilling(on, by) {
+  const cur = (await config("billing")) || {};
+  const e = paypalEnv(env("PAYPAL_ENV"));
+  if (on && !(cur[e]?.webhook && Object.keys(V2_PLANS).every((k) => cur[e]?.plans?.[k]))) return { ok: false, code: "billing_not_ready" };
+  await setConfig("billing", { ...cur, on, switched_at: new Date().toISOString() });
+  await post("v2_security_audits", { check_name: "billing_switch", ok: true, detail: { on, env: e, by }, action: `billing:${on ? "on" : "off"}` });
+  return { ok: true, on, env: e };
+}
+
 export async function ownerRoute(req, path, ctx) {
   if (!path.startsWith("/api/v2/admin/") && path !== "/api/v2/push/latest") return null;
   const route = "admin";
@@ -141,6 +166,21 @@ export async function ownerRoute(req, path, ctx) {
     await setConfig("owner", { epoch: st.epoch + 1, reset_at: new Date().toISOString() });
     await post("v2_security_audits", { check_name: "owner_reset", ok: true, detail: { had_key: Boolean(st.key) }, action: "owner_key_reset" });
     return out({ ok: true, hadKey: Boolean(st.key) });
+  }
+
+  // The machine's door to the paid plans (Actions → "Radar V2 sentinel" with billing=OPEN or CLOSE, on
+  // main only; the owner, 29.11: "השאר את הסליקה דלוקה ופעילה כבר עכשיו לכולם"). The same setup and
+  // switch as the room's buttons; to anyone without the machine secret it is a 404 like every room address.
+  if (path === "/api/v2/admin/billing/open" && req.method === "POST") {
+    if (!cron(req)) return nf(route);
+    const b = await bodyJson(req, 256);
+    if (typeof b?.on !== "boolean") return fail(route, "bad_request", 400);
+    if (!b.on) return out(await switchBilling(false, "machine"));
+    if (!env("PAYPAL_CLIENT_ID") || !env("PAYPAL_CLIENT_SECRET")) return fail(route, "paypal_not_connected", 409);
+    const set = await setupBilling("machine");
+    if (!set.ok) return out({ ok: false, env: set.env, code: set.code }, 502);
+    const sw = await switchBilling(true, "machine");
+    return out({ ...sw, plans: set.plans, webhook: set.webhook });
   }
 
   if (req.method === "POST" && !sameSite(req)) return nf(route);
@@ -245,34 +285,23 @@ export async function ownerRoute(req, path, ctx) {
   }
   if (path === "/api/v2/admin/push/test" && req.method === "POST") { await alert("test"); return ok(); }
 
-  // PayPal: the product, the four plans and the webhook are made only when she presses the button; the
-  // checkout opens only when she switches billing on (the dealer's details of 14ג come first).
+  // PayPal: the product, the four plans and the webhook are made when she presses the button (or by the
+  // machine's door above, on her word); the checkout opens when billing is switched on.
   if (path === "/api/v2/admin/billing/setup" && req.method === "POST") {
     if (!env("PAYPAL_CLIENT_ID") || !env("PAYPAL_CLIENT_SECRET")) return fail(route, "paypal_not_connected", 409, renew);
-    const e = paypalEnv(env("PAYPAL_ENV"));
-    const cur = (await config("billing")) || {};
-    try {
-      const made = await paypal({ env: e, id: env("PAYPAL_CLIENT_ID"), secret: env("PAYPAL_CLIENT_SECRET") }).setup(cur[e] || {}, `${SITE}/api/v2/paypal/webhook`);
-      await setConfig("billing", { ...cur, [e]: { ...made, at: new Date().toISOString() } });
-      await post("v2_security_audits", { check_name: "billing_setup", ok: true, detail: { env: e, plans: Object.keys(made.plans || {}).length, webhook: Boolean(made.webhook) }, action: "billing_setup" });
-      return ok({ ok: true, env: e, plans: Object.keys(made.plans || {}).length, webhook: Boolean(made.webhook) });
-    } catch (err) {
-      const code = /^paypal_[a-z0-9_]{2,40}$/.test(err?.message || "") ? err.message : "paypal_unavailable";
-      await post("v2_security_audits", { check_name: "billing_setup", ok: false, detail: { env: e, code }, action: null }).catch(() => {});
-      return fail(route, "paypal_unavailable", 502, renew);
-    }
+    const set = await setupBilling("owner");
+    if (!set.ok) return fail(route, "paypal_unavailable", 502, renew);
+    return ok({ ok: true, env: set.env, plans: set.plans, webhook: set.webhook });
   }
   if (path === "/api/v2/admin/billing/switch" && req.method === "POST") {
     const b = await bodyJson(req, 512);
     if (typeof b?.on !== "boolean") return fail(route, "bad_request", 400, renew);
-    const cur = (await config("billing")) || {};
-    const e = paypalEnv(env("PAYPAL_ENV"));
-    if (b.on && !(cur[e]?.webhook && Object.keys(V2_PLANS).every((k) => cur[e]?.plans?.[k]))) return fail(route, "billing_not_ready", 409, renew);
-    await setConfig("billing", { ...cur, on: b.on, switched_at: new Date().toISOString() });
-    await post("v2_security_audits", { check_name: "billing_switch", ok: true, detail: { on: b.on, env: e }, action: `billing:${b.on ? "on" : "off"}` });
+    const sw = await switchBilling(b.on, "owner");
+    if (!sw.ok) return fail(route, sw.code, 409, renew);
     return ok();
   }
-  // The dealer's details (14ג), kept encrypted; shown before payment only once she chooses to show them.
+  // The dealer's details (14ג), kept encrypted; shown before payment once she chooses to show them. The
+  // checkout does not wait for them (the owner, 29.11, under her own responsibility).
   if (path === "/api/v2/admin/business" && req.method === "GET") {
     const b = await config("business");
     let d = {};

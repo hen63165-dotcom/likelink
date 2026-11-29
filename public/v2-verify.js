@@ -109,10 +109,27 @@ function renderCert(dlg, r) {
   body.replaceChildren(el("dl", { class: "cert-dl" }, rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", { dir: /^[0-9a-f]{64}$/.test(v) ? "ltr" : null, class: /^[0-9a-f]{64}$/.test(v) ? "mono" : null }, v)])));
 }
 
+/** The feed: the posts V2 published from its own record (newest first), shown as written. */
+export async function renderFeed(root = document, { fetchImpl = fetch } = {}) {
+  const list = root.querySelector("[data-feed]");
+  const note = root.querySelector("[data-feed-note]");
+  if (!list || !note) return;
+  let posts = [];
+  try {
+    const r = await fetchImpl("/api/v2/feed", { headers: { accept: "application/json" } });
+    posts = r.status === 200 && /json/.test(r.headers?.get?.("content-type") || "") ? ((await r.json())?.posts || []) : null;
+  } catch { posts = null; }
+  if (posts === null) { note.textContent = "העדכונים נטענים מהכתובת likelink2.vercel.app/v2. אפשר לרענן בעוד רגע."; return; }
+  if (!posts.length) { note.textContent = `עוד שקט: העדכון הראשון מתפרסם אחרי הנעילה הראשונה, ב־${he(START)}.`; return; }
+  note.textContent = "כל עדכון נכתב מתוך הספר עצמו: יום שננעל, או תחזיות שקיבלו ציון.";
+  list.replaceChildren(...posts.slice(0, 12).map((p) => el("li", {}, el("time", { datetime: String(p.at || "") }, ltr(String(p.at || "").slice(0, 10))), String(p.text || ""))));
+}
+
 export async function mount(root = document) {
   const box = root.querySelector("[data-v2-status]");
   if (!box) return;
   renderMilestones(root);
+  renderFeed(root);
   const r = await loadLedger().catch(() => ({ state: "UNAVAILABLE" }));
   const msg = box.querySelector("[data-msg]");
   const stats = box.querySelector("[data-stats]");

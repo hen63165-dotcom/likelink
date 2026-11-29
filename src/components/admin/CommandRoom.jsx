@@ -267,7 +267,7 @@ export default function CommandRoom({ onClosed }) {
               {ov?.billing?.ready && !ov?.billing?.on ? <Btn disabled={busy} onClick={() => act("/admin/billing/switch", { on: true }, "הרכישה פתוחה.")}>פתיחת הרכישה</Btn> : null}
               {ov?.billing?.on ? <Btn tone="ghost" disabled={busy} onClick={() => act("/admin/billing/switch", { on: false }, "הרכישה נסגרה.")}>סגירת הרכישה</Btn> : null}
             </div>
-            <p className="text-xs opacity-70">המסלולים נמכרים לשימוש עסקי ומסחרי: לפני התשלום הקונה מאשר זאת בתיבה ייעודית, והאישור נשמר עם המנוי. האישור אינו גורע מזכות שהדין מקנה לצרכן.</p>
+            <p className="text-xs opacity-70">המסלולים פתוחים לעסקים ולאנשים פרטיים. קונה לצורך עסקי יכול לסמן זאת לפני התשלום, והסימון נשמר עם המנוי. חוק הגנת הצרכן (סעיף 14ג) מחייב להציג לצרכן בעסקה מרחוק את שם העוסק, מספר העוסק וכתובתו: ממלאים אותם בפרטי העסק למטה.</p>
             <p className="text-xs opacity-70">המחירים: Pro ‏₪149 לחודש או ₪1,390 לשנה · Business ‏₪399 לחודש או ₪3,790 לשנה. המסלול השנתי הוא תקופה אחת של 12 חודשים, בלי חידוש אוטומטי.</p>
           </Section>
           <Section title="פרטי העסק">
