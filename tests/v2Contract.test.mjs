@@ -72,6 +72,10 @@ test("the manifest: a measure from V2's own closed claims is null below the samp
   assert.equal(big.trap_accuracy, 80);
   assert.equal(big.engine_version, R.RELEASE.engine);
   assert.equal(M.manifestOf({}).latest_merkle_root, null, "no sealed day: no Merkle root");
+  // Every field the owner's spec names (29.11), present on the manifest even before the first seal.
+  const spec = ["engine_version", "public_key_ed25519", "latest_chain_root", "latest_merkle_root", "unbroken_chain_days", "ots_proof_url", "verified_alpha_spread", "verified_lead_time_days", "rolling_brier_score", "sample_size_closed", "trap_accuracy", "tampered_records_count"];
+  const empty = M.manifestOf({});
+  assert.deepEqual(spec.filter((k) => !(k in empty)), [], "no field of the spec is missing");
   assert.ok(!FORBIDDEN.test(JSON.stringify(M.openApiOf())), "the API description names no engine word");
 });
 

@@ -99,6 +99,8 @@ export function manifestOf({ pulse = {}, keyText = null, keyDay = null, leads = 
     latest_date: latest ? latest.d : null,
     latest_sha256_root: latest && /^[0-9a-f]{64}$/.test(String(latest.root || "")) ? latest.root : null,
     latest_chain: latest ? latest.chain : null,
+    // The same value under the name the owner's spec gives it (29.11: "latest_chain_root").
+    latest_chain_root: latest ? latest.chain : null,
     latest_lock: latest ? latest.lock || null : null,
     latest_merkle_root: latest?.merkle?.root || null,
     latest_merkle_leaves: latest?.merkle ? latest.merkle.leaves : null,
@@ -160,7 +162,7 @@ export function openApiOf() {
     info: { title: "LikeLink Radar V2 · public verification API", version: RELEASE.engine, description: "Commitments (SHA-256 roots, the hash chain, Merkle roots, Ed25519 signatures, OpenTimestamps proofs) and graded results only. Every answer can be recomputed offline with scripts/radar-v2/verify-bundle.mjs." },
     servers: [{ url: SITE }],
     paths: {
-      "/.well-known/likelink-proof.json": { get: { summary: "The verification manifest", responses: ok("engine_version, public_key_ed25519, latest_sha256_root, latest_chain, latest_merkle_root, unbroken_chain_days, ots_proof_url, verified_alpha_spread, verified_lead_time_days, rolling_brier_score, sample_size_closed, trap_accuracy, tampered_records_count") } },
+      "/.well-known/likelink-proof.json": { get: { summary: "The verification manifest", responses: ok("engine_version, public_key_ed25519, latest_sha256_root, latest_chain_root, latest_merkle_root, unbroken_chain_days, ots_proof_url, verified_alpha_spread, verified_lead_time_days, rolling_brier_score, sample_size_closed, trap_accuracy, tampered_records_count") } },
       "/api/v2/pulse": { get: { summary: "Sealed days, the newest day, the chain recomputed, the running release", responses: ok("pulse") } },
       "/api/v2/release": { get: { summary: "The running release, its changelog and the core registry's SHA-256", responses: ok("release") } },
       "/api/v2/verify/{day}": { get: { summary: "One sealed day: books' SHA-256, root, chain, signature, timestamps; ?book= returns a revealed text", parameters: [day, { name: "book", in: "query", schema: { type: "string" } }], responses: ok("day") } },
