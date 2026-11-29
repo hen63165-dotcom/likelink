@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { CREATIVE, buildPackage, creativeFacts, creativeQa, ocrVerdict } from "../../radar-v2/lib/creative.js";
+import { CREATIVE, buildPackage, creativeFacts, creativeQa, estimateSeconds, ocrVerdict } from "../../radar-v2/lib/creative.js";
 import { loadRows, verifyRows } from "../../src/lib/v2/verify.js";
 
 const FN = "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2";
@@ -175,10 +175,10 @@ async function shoot(browser, html, file, w, h) {
 const probe = (file) => JSON.parse(run("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "json", file]).toString());
 const seconds = (file) => Number(probe(file).format?.duration) || 0;
 
-function speak(text, file) {
+function speak(text, file, rate = "+12%") {
   for (let t = 0; t < 3; t++) {
     try {
-      run("edge-tts", ["--voice", VOICE, "--rate=+6%", "--text", text, "--write-media", file], { timeout: 60_000 });
+      run("edge-tts", ["--voice", VOICE, `--rate=${rate}`, "--text", text, "--write-media", file], { timeout: 60_000 });
       if (existsSync(file) && seconds(file) > 0.3) return true;
     } catch { /* try again */ }
   }
@@ -236,9 +236,13 @@ export async function main() {
 
   // Voice: one line per scene; all or nothing, so the reel never mixes a voiced and a silent scene.
   const scenes = pkg.reel.scenes;
-  const voiced = process.env.NO_TTS ? false : scenes.every((s, i) => speak(s.say, join(OUT, `v${i}.mp3`)));
+  let voiced = process.env.NO_TTS ? false : scenes.every((s, i) => speak(s.say, join(OUT, `v${i}.mp3`)));
+  // Over the length limit: the same lines once more, a little faster (never cut, never a different text).
+  const spoken = () => scenes.reduce((s, _, i) => s + seconds(join(OUT, `v${i}.mp3`)) + 0.3, 0);
+  if (voiced && spoken() > CREATIVE.maxSec - 0.5) { log(`voice: ${spoken().toFixed(1)}s at +12%, again at +28%`); voiced = scenes.every((s, i) => speak(s.say, join(OUT, `v${i}.mp3`), "+28%")); }
+  if (voiced) log(`voice per scene: ${scenes.map((_, i) => seconds(join(OUT, `v${i}.mp3`)).toFixed(1)).join(" ")}`);
   if (!voiced && !process.env.NO_TTS) log("voice: edge-tts did not answer; the reel is rendered silent with its captions");
-  const durs = scenes.map((s, i) => Math.max(1.8, voiced ? seconds(join(OUT, `v${i}.mp3`)) + 0.3 : 0.8 + String(s.say).split(/\s+/).length / 2.8));
+  const durs = scenes.map((s, i) => Math.max(1.8, voiced ? seconds(join(OUT, `v${i}.mp3`)) + 0.3 : estimateSeconds([s])));
 
   const browser = await launch();
   const parts = [];

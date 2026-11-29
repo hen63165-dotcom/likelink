@@ -32,13 +32,13 @@ jobs:
             const j = JSON.parse(fs.readFileSync("/tmp/notes.json", "utf8"));
             const t = String(j.text || "");
             if (!t.startsWith("# Learned by Radar V2") || t.length > 20000 || /[0-9]+(\.[0-9]+)? ?(₪|ILS)/.test(t)) { console.log("notes refused"); process.exit(1); }
-            for (const s of ["growth-distributor", "skill-model-evolver"]) fs.writeFileSync(`.claude/skills/${s}/LEARNED.md`, t);
+            for (const s of ["growth-distributor", "skill-model-evolver", "viral-creative-engine"]) fs.writeFileSync(`.claude/skills/${s}/LEARNED.md`, t);
           '
       - name: Commit when changed
         run: |
           if git diff --quiet -- .claude/skills; then echo "no change"; exit 0; fi
           git config user.name "radar-v2-distill"
           git config user.email "radar-v2-distill@users.noreply.github.com"
-          git add .claude/skills/growth-distributor/LEARNED.md .claude/skills/skill-model-evolver/LEARNED.md
+          git add .claude/skills/growth-distributor/LEARNED.md .claude/skills/skill-model-evolver/LEARNED.md .claude/skills/viral-creative-engine/LEARNED.md
           git commit -m "Radar V2: distilled notes from the governed loop"
           git push origin HEAD:main

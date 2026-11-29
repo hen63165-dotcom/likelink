@@ -115,31 +115,31 @@ function marketLines(f) {
   if (f.graded) {
     return {
       caption: `${f.graded.hits} פגיעות · ${f.graded.misses} החטאות\nמתוך ${f.graded.graded}`,
-      say: `עד היום נבדקו ${f.graded.graded} תחזיות: ${f.graded.hits} פגיעות ו־${f.graded.misses} החטאות. גם ההחטאות נשארות בספר.`,
+      say: `${f.graded.hits} פגיעות, ${f.graded.misses} החטאות, הכל נשאר בספר.`,
       post: `עד היום נבדקו ${f.graded.graded}: ${f.graded.hits} פגיעות, ${f.graded.misses} החטאות. ההחטאות נשארות בספר.`,
     };
   }
   if (f.open) {
     return {
       caption: `${f.open.pending} תחזיות פתוחות\nהציון הראשון ב־${dm(f.open.due)}`,
-      say: `${f.open.pending} תחזיות עדיין פתוחות. הציון הראשון ב־${dm(f.open.due)}, גם אם זו החטאה.`,
+      say: `${f.open.pending} תחזיות פתוחות, הציון הראשון ב־${dm(f.open.due)}.`,
       post: `${f.open.pending} תחזיות עדיין פתוחות. הציון הראשון ב־${dm(f.open.due)}, גם אם זו החטאה.`,
     };
   }
   return { caption: "כל תחזית מקבלת ציון\nגם כשהיא מחטיאה", say: "כל תחזית מקבלת ציון בפומבי, גם כשהיא מחטיאה.", post: "כל תחזית מקבלת ציון בפומבי, גם כשהיא מחטיאה." };
 }
 const anchorScene = (f) => (f.anchor
-  ? { key: "anchor", caption: `עוגן בביטקוין\nבלוק ${num(f.anchor.height)}`, say: `והספר של ${dm(f.anchor.d)} כבר בתוך בלוק של ביטקוין.` }
+  ? { key: "anchor", caption: `עוגן בביטקוין\nבלוק ${num(f.anchor.height)}`, say: f.anchor.d < f.subject.d ? "והספר הקודם כבר עוגן בביטקוין." : "והספר כבר עוגן בביטקוין." }
   : { key: "sign", caption: "חתום במפתח\nשל הרדאר", say: "והיום חתום במפתח של הרדאר." });
-const proofScene = (f) => ({ key: "proof", caption: "טביעת אצבע SHA-256", mono: short(f.subject.root), say: "כל יום מקבל טביעת אצבע. אות אחת משתנה, והכל משתנה." });
-const ctaScene = () => ({ key: "cta", caption: `כתבו "${CREATIVE.trigger}"\nונשלח לכם את דף האימות`, say: "כתבו רדאר, ושלחו למי שבודק הכל לבד." });
+const proofScene = (f) => ({ key: "proof", caption: "טביעת אצבע SHA-256", mono: short(f.subject.root), say: "שינוי של אות אחת משנה הכל." });
+const ctaScene = () => ({ key: "cta", caption: `כתבו "${CREATIVE.trigger}"\nונשלח לכם את דף האימות`, say: "כתבו רדאר, ושלחו למי שבודק לבד." });
 
 /** The reel templates, by version. A new version is appended (never edited in place) so its record stays its own. */
 export const REEL_TEMPLATES = Object.freeze([
   Object.freeze({
     id: "reel.number@1", hook: "number",
     scenes: (f) => [
-      { key: "hook", caption: `${f.subject.n} ${f.subject.unit}\nננעלו לפני שהשוק זז`, say: `ב־${dm(f.subject.d)} הרדאר נעל ${f.subject.n} ${f.subject.unit}, לפני שהשוק זז.` },
+      { key: "hook", caption: `${f.subject.n} ${f.subject.unit}\nננעלו לפני שהשוק זז`, say: `הרדאר נעל ${f.subject.n} ${f.subject.unit}, לפני שהשוק זז.` },
       proofScene(f),
       anchorScene(f),
       { key: "market", ...marketLines(f) },
@@ -149,8 +149,8 @@ export const REEL_TEMPLATES = Object.freeze([
   Object.freeze({
     id: "reel.question@1", hook: "question",
     scenes: (f) => [
-      { key: "hook", caption: "איך יודעים שתחזית\nלא נערכה בדיעבד?", say: "איך יודעים שתחזית לא נערכה אחרי שהשוק כבר זז?" },
-      { key: "lock", caption: `${dm(f.subject.d)}: ${f.subject.n} ${f.subject.unit}\nננעלו מראש`, say: `ב־${dm(f.subject.d)} הרדאר נעל ${f.subject.n} ${f.subject.unit} מראש.` },
+      { key: "hook", caption: "איך יודעים שתחזית\nלא נערכה בדיעבד?", say: "איך יודעים שתחזית לא נערכה בדיעבד?" },
+      { key: "lock", caption: `${dm(f.subject.d)}: ${f.subject.n} ${f.subject.unit}\nננעלו מראש`, say: `הרדאר נעל ${f.subject.n} ${f.subject.unit} מראש.` },
       proofScene(f),
       { key: "market", ...marketLines(f) },
       ctaScene(),
@@ -288,8 +288,12 @@ export function packageTexts(pkg) {
   return t.filter((x) => typeof x.text === "string");
 }
 
-/** Estimated seconds of the reel (Hebrew TTS ~2.8 words a second, a short breath per scene); the renderer measures. */
-export const estimateSeconds = (scenes = []) => scenes.reduce((s, x) => s + String(x.say || "").split(/\s+/).filter(Boolean).length / 2.8 + 0.35, 0);
+/** Estimated seconds of the reel, calibrated on the first real render (29.11, he-IL-HilaNeural at +6%: 2.1 words a
+ *  second, a date or number read as about three words, a short breath per scene); the renderer measures the truth. */
+export const estimateSeconds = (scenes = [], wps = 2.1) => scenes.reduce((s, x) => {
+  const words = String(x.say || "").split(/\s+/).filter(Boolean).reduce((n, w) => n + (/\d/.test(w) ? 3 : 1), 0);
+  return s + words / wps + 0.3;
+}, 0);
 
 /**
  * The gate. Returns { ok, checks: [{ id, ok, detail }] }; ok only when every check passed. Nothing reaches her

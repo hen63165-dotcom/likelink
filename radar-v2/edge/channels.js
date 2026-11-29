@@ -7,7 +7,13 @@
 // A post goes out only from V2's own records (feed.js), with the channel's own counted link (?c=<channel>).
 import { SITE, config, db, openText, sealText, setConfig } from "./io.js";
 
-export const CHANNELS = Object.freeze(["bluesky", "mastodon", "threads", "youtube"]);
+export const CHANNELS = Object.freeze(["bluesky", "mastodon", "threads", "youtube", "ugc"]);
+// The creative factory's adapter slot (the owner, 29.11: "works at ₪0 from the first moment, and an outside UGC
+// provider's key can be connected later without changing the architecture"). The key is kept sealed like every
+// channel's, never checked against the provider (a paid endpoint is never called just to test it) and never used
+// while the paid lock is closed (PAID_GENERATION) and no provider integration has been approved and written; until
+// then every package is made by the built-in ₪0 renderer.
+export const UGC_PROVIDERS = Object.freeze(["heygen", "synthesia", "creatify", "arcads", "other"]);
 const BSKY = "https://bsky.social";
 
 /** The text for a channel with a length limit: the lines that fit, then the counted link (never cut mid-word). */
@@ -47,6 +53,10 @@ export function cleanDetails(ch, b = {}) {
   if (ch === "threads") {
     const d = { userId: s(b.userId, 30), token: s(b.token, 400) };
     return /^[0-9]{5,30}$/.test(d.userId) && /^[A-Za-z0-9._|-]{40,400}$/.test(d.token) ? d : null;
+  }
+  if (ch === "ugc") {
+    const d = { provider: s(b.provider, 30).toLowerCase(), apiKey: s(b.apiKey, 200) };
+    return UGC_PROVIDERS.includes(d.provider) && /^[A-Za-z0-9._:-]{16,200}$/.test(d.apiKey) ? d : null;
   }
   if (ch === "youtube") {
     const d = { clientId: s(b.clientId, 200), clientSecret: s(b.clientSecret, 120), refreshToken: s(b.refreshToken, 600) };
@@ -90,6 +100,7 @@ export async function checkDetails(ch, d, fetchImpl = fetch) {
       return { ok: true, public: { account: `@${String(j.username || "").slice(0, 60)}` } };
     }
     if (ch === "youtube") { await youtubeToken(d, fetchImpl); return { ok: true, public: {} }; }
+    if (ch === "ugc") return { ok: true, public: { provider: d.provider, state: "saved_locked" } };
   } catch (e) { return { ok: false, code: /^[a-z]+_[a-z0-9_]{1,30}$/.test(e?.message || "") ? e.message : `${ch}_unreachable` }; }
   return { ok: false, code: "bad_request" };
 }

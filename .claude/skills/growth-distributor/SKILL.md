@@ -19,8 +19,11 @@ description: Radar V2's ₪0 distribution and its closed-loop measurement — th
 | Telegram | brand bot (`BRAND_TELEGRAM_BOT`, `BRAND_TELEGRAM_CHAT`) | the two secrets |
 | Webhook | `BRAND_WEBHOOK_URL` | the secret |
 | Bluesky / Mastodon / Threads | `radar-v2/edge/channels.js` `sendTo` | her details in /admin → "חיבורי ערוצים" (checked read-only, sealed AES-256-GCM in `v2_config` `channels`) |
+| External UGC provider (slot) | none: the key is kept sealed and locked (`saved_locked`) until her approval of the cost, `PAID_GENERATION=enabled` and a reviewed integration | her key in /admin |
 | YouTube Shorts | `scripts/radar-v2/shorts.mjs` on Actions (render 1080×1920 12 s, `videos.insert`) | OAuth client + refresh token in /admin, in a Google Cloud project separate from V1's `YOUTUBE_API_KEY` (V1's daily quota must stay V1's) |
 
+- **No link in a post's body** (the owner, 29.11: a link or a UTM in the body costs reach and gets posts removed). Bluesky, Mastodon and Threads get the post without it and the counted link as the first reply (`channels.js postThenLink`); Telegram gets a button under the post (`feed.js telegramBody`); the site feed and Atom keep the link (they are the site's own pages). Every cold post ends with a trigger word for the comments, never a limit or a user manual.
+- The daily creative package (reel, carousel, posts) and its approval queue: skill `viral-creative-engine`. Its clean counted links are `https://likelink2.vercel.app/l/<post>.<code>` (no query string), counted like the feed's.
 - Every channel gets its own counted link: `/api/v2/f/<post>?c=<channel>` → a person's click is recorded (`v2_feed_step`), the first-party cookie `ll2_src=<post>.<channel>` (Path=/api/v2, 30 days, no person) is set, and the visitor lands on `/proof/<post>`.
 - A channel without details is recorded as `<channel>_not_connected`, never as sent. PUBLISHED only with the service's own id.
 - YouTube facts: `videos.insert` costs 1,600 of the free 10,000 daily units (about 6 uploads a day, not 100), and a project that has not passed YouTube's API audit uploads as private until the audit is approved.

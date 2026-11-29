@@ -11,6 +11,7 @@ const FIELDS = {
   bluesky: { name: "Bluesky", how: "בהגדרות Bluesky: Privacy and security → App passwords → יצירת סיסמת אפליקציה (לא הסיסמה של החשבון).", fields: [["handle", "שם המשתמש (למשל name.bsky.social)"], ["appPassword", "סיסמת אפליקציה (xxxx-xxxx-xxxx-xxxx)"]] },
   mastodon: { name: "Mastodon", how: "בשרת שלך: Preferences → Development → New application, עם ההרשאה write:statuses, ואז Your access token.", fields: [["instance", "כתובת השרת (https://…)"], ["token", "Access token"]] },
   threads: { name: "Threads", how: "אפליקציית Meta עם Threads API: מזהה המשתמש ו־long-lived access token (בתוקף 60 יום).", fields: [["userId", "Threads user id"], ["token", "Long-lived access token"]] },
+  ugc: { name: "ספק וידאו חיצוני (שמור לעתיד)", how: "מקום מוצפן למפתח של ספק UGC חיצוני. המפתח לא נבדק מול הספק ולא נעשה בו שימוש בלי אישור מפורש שלך ומתג ההוצאות; עד אז כל הסרטונים נוצרים במנוע הפנימי, בחינם.", fields: [["provider", "שם הספק (heygen, synthesia, creatify, arcads, other)"], ["apiKey", "מפתח API"]] },
   youtube: { name: "YouTube Shorts", how: "בפרויקט Google Cloud נפרד מזה של מפתח הרדאר: YouTube Data API v3, OAuth client מסוג Web, ו־refresh token עם ההרשאה youtube.upload.", fields: [["clientId", "OAuth client id"], ["clientSecret", "OAuth client secret"], ["refreshToken", "Refresh token"]] },
 };
 const STAGE = { clicks: "קליקים", signups: "הרשמות", paid: "מנויים בתשלום" };

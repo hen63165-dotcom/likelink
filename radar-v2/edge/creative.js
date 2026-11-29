@@ -131,7 +131,9 @@ export async function creativeRoute(req, path, ctx) {
     let prefs = {};
     try { prefs = await ctx.livePrefs(); } catch { prefs = {}; }
     const variants = Object.fromEntries(Object.entries(KINDS).map(([kind, angle]) => [kind, ctx.chooseVariant(made.filter((p) => p.angle === angle), TEMPLATES[kind].length, Math.random, prefs[angle] ?? null)]));
-    return out({ variants, worn: wornTemplates(made, ctx.postValue) });
+    // The adapter: the built-in ₪0 renderer, always; an outside provider's sealed key stays locked (see channels.js).
+    const external = (await channelDetails().catch(() => ({}))).ugc ? "saved_locked" : "none";
+    return out({ variants, worn: wornTemplates(made, ctx.postValue), adapter: { active: "builtin", external } });
   }
   if (path === "/api/v2/creative/ingest") {
     if (!cron(req)) return fail(route, "not_found", 404);
