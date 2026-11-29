@@ -1,7 +1,39 @@
-# Likelink
+# LikeLink
 
-A mobile-first marketplace where independent creators post affiliate links and
-shoppers browse one clean, algorithm-free feed. Built with React + Vite + Tailwind.
+**LikeLink** — [likelink2.vercel.app](https://likelink2.vercel.app) — is a Hebrew-first trend radar and
+creator studio from Israel.
+
+> LikeLink: רדאר טרנדים שחותם כל תחזית מראש ונותן לה ציון בפומבי, גם לטעויות, וסטודיו חינמי ליוצרות.
+
+## The radar: product forecasts sealed in advance, graded in public
+
+- Every morning the radar marks products whose orders are starting to rise and locks each forecast
+  before the market moves. A locked forecast cannot be edited afterwards.
+- Every forecast is graded in public on the day set for it, misses included, beside a simple ranking
+  and a random pick graded on the same days.
+- Every sealed day publishes its SHA-256 root, its chain link to the day before, an Ed25519 signature
+  and OpenTimestamps proofs anchored in Bitcoin, so anyone can check that a forecast existed before
+  the market moved — without trusting LikeLink.
+- How picks are made is not published; only the commitments and the graded results are.
+
+Check it yourself:
+
+- [The radar](https://likelink2.vercel.app/radar) — today's reading, the sealed ledger and the public record
+- [Radar V2 home](https://likelink2.vercel.app/) · [English](https://likelink2.vercel.app/en) ·
+  [verify in the browser](https://likelink2.vercel.app/v2)
+- [Proof manifest](https://likelink2.vercel.app/.well-known/likelink-proof.json) ·
+  [Atom feed of sealed and graded days](https://likelink2.vercel.app/api/v2/feed.xml) ·
+  [llms.txt](https://likelink2.vercel.app/llms.txt)
+- Offline check with no LikeLink server: [`scripts/radar-v2/verify-bundle.mjs`](scripts/radar-v2/verify-bundle.mjs) (Node only)
+
+## The creator studio
+
+Creators open a free studio, add the products they recommend with their own affiliate links, and get
+product pages, tracking links and content drafts. Every affiliate link is disclosed.
+
+---
+
+The rest of this file is the developer guide.
 
 ## Run it locally
 
