@@ -13,7 +13,7 @@
 //   handed to her ready (file, caption, first comment) because the trending sound is picked in the app.
 // - /api/v2/l/<post>.<code>: the clean counted link (likelink2.vercel.app/l/…): a person's click is counted for
 //   that post and channel, the first-party cookie names them for the funnel, and the visitor lands on the home.
-import { SITE, cron, db, env, fail, out, patch, post, sha256hex } from "./io.js";
+import { SITE, cron, db, env, fail, out, patch, post, sha256hex, telegramCreds } from "./io.js";
 import { channelDetails, postThenLink } from "./channels.js";
 import { CHANNEL_CODES, KINDS, TEMPLATES, activeIndices, creativeQa, parseCleanSlug, postId, quietIsrael, wornTemplates } from "../lib/creative.js";
 
@@ -48,7 +48,7 @@ export function filesOk(files) {
 /* ------------------------------------------------------------------------------ publishing */
 
 async function telegram(pkg, files) {
-  const bot = env("BRAND_TELEGRAM_BOT"); const chat = env("BRAND_TELEGRAM_CHAT");
+  const { bot, chat } = await telegramCreds();
   if (!bot || !chat) return { skip: "telegram_not_connected" };
   const markup = { inline_keyboard: [[{ text: "דף האימות", url: pkg.links.reel.telegram }]] };
   const call = async (method, body) => {

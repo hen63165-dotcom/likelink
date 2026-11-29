@@ -189,3 +189,27 @@ test("word is word: a silent reel's posts never carry the computer-voice label; 
   assert.equal(creativeQa(silent, f, { measured: { ...m, voice: "none" } }).checks.find((c) => c.id === "voice_label").ok, true);
   assert.ok(Object.values(silent.posts).every((t) => !t.includes(CREATIVE.voiceLabel)));
 });
+
+test("Telegram: the function's environment first, else the owner's bot from the vault (one service-role reader); an unreadable vault is 'not connected'", async () => {
+  const { telegramCreds, vaultSecret } = await import("../radar-v2/edge/io.js");
+  const saved = { b: process.env.BRAND_TELEGRAM_BOT, c: process.env.BRAND_TELEGRAM_CHAT };
+  delete process.env.BRAND_TELEGRAM_BOT; delete process.env.BRAND_TELEGRAM_CHAT;
+  try {
+    const asked = [];
+    const fake = async (path, init) => { asked.push([path, JSON.parse(init.body).n]); return { v2_tg_bot: "123456:" + "a".repeat(30), v2_tg_chat: "@likelink_deals" }[JSON.parse(init.body).n]; };
+    const c = await telegramCreds(fake);
+    assert.equal(c.chat, "@likelink_deals");
+    assert.match(c.bot, /^123456:/);
+    assert.deepEqual(asked.map(([p]) => p), ["rpc/v2_channel_secret", "rpc/v2_channel_secret"], "the one reader, nothing else");
+    assert.equal(await vaultSecret("v2_tg_missing", async () => { throw new Error("db"); }), "", "a failed read is empty, never an error text");
+    process.env.BRAND_TELEGRAM_BOT = "999999:" + "b".repeat(30); process.env.BRAND_TELEGRAM_CHAT = "@env_chat";
+    assert.deepEqual(await telegramCreds(async () => { throw new Error("must not be asked"); }), { bot: process.env.BRAND_TELEGRAM_BOT, chat: "@env_chat" });
+  } finally {
+    if (saved.b === undefined) delete process.env.BRAND_TELEGRAM_BOT; else process.env.BRAND_TELEGRAM_BOT = saved.b;
+    if (saved.c === undefined) delete process.env.BRAND_TELEGRAM_CHAT; else process.env.BRAND_TELEGRAM_CHAT = saved.c;
+  }
+  const sql = readFileSync("radar-v2/supabase/v2_telegram.sql", "utf8");
+  assert.match(sql, /revoke all on function public\.v2_channel_secret\(text\) from public, anon, authenticated/);
+  assert.match(sql, /n in \('v2_tg_bot', 'v2_tg_chat'\)/, "two names only");
+  for (const f of ["radar-v2/edge/creative.js", "radar-v2/edge/feed.js"]) assert.doesNotMatch(readFileSync(f, "utf8"), /console\.\w+\([^)]*bot/, `${f}: the bot is never logged`);
+});
