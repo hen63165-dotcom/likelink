@@ -126,7 +126,10 @@ test("only Wix's dashboard may frame /wix/*; every other page keeps X-Frame-Opti
   assert.equal(wix.headers.some((x) => x.key === "X-Frame-Options"), false);
   for (const k of ["Strict-Transport-Security", "X-Content-Type-Options", "Referrer-Policy"]) assert.ok(wix.headers.some((x) => x.key === k), k);
   const rest = v.headers.find((h) => h.source === "/((?!wix/).*)");
-  assert.equal(rest.headers.find((x) => x.key === "X-Frame-Options")?.value, "SAMEORIGIN");
+  // The owner, 29.11: no page of the site may be framed (clickjacking); the site frames none of its own pages.
+  assert.equal(rest.headers.find((x) => x.key === "X-Frame-Options")?.value, "DENY");
+  const restCsp = rest.headers.find((x) => x.key === "Content-Security-Policy")?.value || "";
+  for (const d of ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'"]) assert.ok(restCsp.includes(d), d);
   assert.equal(v.headers.some((h) => h.source === "/(.*)"), false, "no catch-all rule adds X-Frame-Options back to /wix/*");
   const re = new RegExp(`^${rest.source}$`);
   assert.ok(re.test("/radar") && re.test("/") && re.test("/p/x") && !re.test("/wix/radar"));

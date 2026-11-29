@@ -17,6 +17,8 @@ export default defineConfig({
   base: resolveBase(),
   plugins: [react()],
   build: {
+    // No source maps in the production build: the shipped code is minified only (the owner, 29.11).
+    sourcemap: false,
     rollupOptions: {
       // The site, and the radar's Wix dashboard page (wix/radar.html → /wix/radar, src/wix/):
       // its own small entry, so a Wix store's dashboard never loads the whole site.

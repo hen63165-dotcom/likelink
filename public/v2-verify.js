@@ -75,7 +75,9 @@ export function milestones(start = START, today = new Date().toISOString().slice
 }
 
 // ---- the page (only in a browser) ----
-const he = (d) => (DAY.test(String(d)) ? `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}` : "");
+// Dates and numbers inside Hebrew text are isolated left to right (U+2066…U+2069), so a phone never flips them.
+const ltr = (x) => `\u2066${x}\u2069`;
+const he = (d) => (DAY.test(String(d)) ? ltr(`${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}`) : "");
 const short = (h) => (HEX.test(String(h)) ? `${h.slice(0, 12)}…${h.slice(-6)}` : "");
 const SIG_HE = { OK: "החתימה הדיגיטלית תקינה", BAD: "החתימה הדיגיטלית שונה מהמפתח שנחתם ביום הראשון", OTHER_KEY: "חתום במפתח אחר מזה שנחתם ביום הראשון", NO_SIG: "היום הזה נחתם בלי חתימה דיגיטלית", NO_KEY: "מפתח החתימה עוד בטעינה", UNSUPPORTED: "את החתימה (Ed25519) בודקים בכרום, ספארי או פיירפוקס עדכניים" };
 
@@ -89,7 +91,7 @@ function el(tag, attrs = {}, ...kids) {
 function renderMilestones(box) {
   const list = box.querySelector("[data-milestones]");
   if (!list) return;
-  list.replaceChildren(...milestones().map((m) => el("li", {}, el("strong", {}, `${m.h} ימים`), ` · הציון הראשון ב־${he(m.due)}${m.inDays ? ` (בעוד ${m.inDays} ימים)` : ""} · הטקסט המלא נחשף ב־${he(m.reveal)}`)));
+  list.replaceChildren(...milestones().map((m) => el("li", {}, el("strong", {}, `תחזיות ל־${ltr(m.h)} ימים`), ` · הציון הראשון ב־${he(m.due)}${m.inDays ? ` (בעוד ${ltr(m.inDays)} ימים)` : ""}`)));
 }
 
 function renderCert(dlg, r) {
@@ -117,17 +119,17 @@ export async function mount(root = document) {
   const badge = box.querySelector("[data-badge]");
   box.dataset.state = r.state;
   if (r.state === "BEFORE_START") {
-    msg.textContent = `הספר נפתח בבוקר ${he(START)}, אחרי הקריאה היומית של הרדאר. מאז נחתם כאן יום חדש בכל בוקר.`;
+    msg.textContent = `הנעילה הראשונה: בוקר ${he(START)}, אחרי הקריאה היומית של הרדאר. מאז כל בוקר ננעל כאן יום חדש של תחזיות.`;
     return;
   }
   if (r.state === "PAUSED") { msg.textContent = "ספר החתימות בבדיקה שגרתית של מערכת האבטחה. אפשר לרענן בעוד כמה דקות."; return; }
   if (r.state !== "SEALED") { msg.textContent = "ספר החתימות נטען מהכתובת likelink2.vercel.app/v2. אפשר לרענן בעוד רגע."; return; }
   const p = r.pulse;
-  msg.textContent = `נחתמו ${p.sealedDays === 1 ? "יום אחד" : `${p.sealedDays} ימים`}, מ־${he(p.first)} עד ${he(p.latest.d)}.`;
+  msg.textContent = `ננעלו ${p.sealedDays === 1 ? "יום אחד" : `${ltr(p.sealedDays)} ימים`} של תחזיות, מ־${he(p.first)} עד ${he(p.latest.d)}.`;
   stats.replaceChildren(
-    el("li", {}, el("strong", {}, String(p.latest.claims)), " קביעות נחתמו ביום האחרון, לצד דירוג פשוט ובחירה אקראית"),
-    el("li", {}, el("strong", {}, p.chainOk ? "שלמה" : "נשברה"), " השרשרת מהיום הראשון ועד היום"),
-    el("li", {}, el("strong", {}, String(p.latest.bitcoin)), " חותמות זמן בביטקוין ליום האחרון"),
+    el("li", {}, el("strong", {}, ltr(p.latest.claims)), " תחזיות ננעלו ביום האחרון, לצד דירוג פשוט ובחירה אקראית"),
+    el("li", {}, el("strong", {}, p.chainOk ? "שלם" : "נשבר"), " הספר, מהיום הראשון ועד היום"),
+    el("li", {}, el("strong", {}, ltr(p.latest.bitcoin)), " חותמות זמן בביטקוין ליום האחרון"),
   );
   if (r.check.ok && p.chainOk) {
     badge.hidden = false;
