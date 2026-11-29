@@ -79,6 +79,27 @@
 .lx .v2h-seal-link { display: inline-block; margin-top: 16px; color: var(--v2h-slab-link); text-decoration: underline; text-underline-offset: 3px; }
 .lx .v2h-seal .v2h-seal-link { color: var(--v2h-slab-link); }
 
+/* The Genesis Lock (before the first sealed day): the same slab, a live line, a countdown in the hash's type */
+.lx .v2h-live { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 15px; font-weight: 600; color: var(--v2h-on-slab); }
+.lx .v2h-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #93a4b8; }
+.lx .v2h-live.is-ok .v2h-dot { background: #4ade80; box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55); animation: v2h-pulse 2.4s ease-out infinite; }
+@keyframes v2h-pulse { 0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55); } 70% { box-shadow: 0 0 0 9px rgba(74, 222, 128, 0); } 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); } }
+.lx .v2h-count { margin: 0; font-family: var(--v2h-mono); font-size: clamp(34px, 5.2vw, 46px); font-weight: 600; letter-spacing: 0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; text-align: right; color: var(--v2h-on-slab); }
+.lx .v2h-count span { display: inline-block; padding-bottom: 6px; border-bottom: 1px solid rgba(238, 243, 248, 0.18); }
+.lx .v2h-count.is-due { font-family: var(--v2h-ui); font-size: 26px; }
+.lx .v2h-when { margin: 8px 0 0; font-size: 14px; line-height: 1.55; opacity: 0.85; }
+.lx .v2h-watch { margin-top: 18px; }
+.lx .v2h-watch .v2h-btn { gap: 8px; width: 100%; }
+@media (min-width: 560px) { .lx .v2h-watch .v2h-btn { width: auto; } }
+.lx .v2h-seal .v2h-fine, .lx .v2h-seal .v2h-msg { margin: 10px 0 0; font-size: 13px; line-height: 1.55; color: var(--v2h-on-slab); opacity: 0.8; }
+.lx .v2h-seal .v2h-msg a { color: var(--v2h-slab-link); }
+.lx .v2h-first { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(238, 243, 248, 0.18); font-size: 15px; line-height: 1.55; }
+.lx .v2h-first p { margin: 0; }
+/* On the slab the action is the seal's blue with white text in both themes (white on #1d64b8 ≈ 5.6:1), never the slab's own ink. */
+.lx .v2h .v2h-seal button.v2h-btn:not(.is-quiet) { border-color: #1d64b8 !important; background: #1d64b8 !important; color: #ffffff !important; }
+.lx .v2h .v2h-seal button.v2h-btn:not(.is-quiet):hover { background: #2a74cc !important; }
+@media (prefers-reduced-motion: reduce) { .lx .v2h-live.is-ok .v2h-dot { animation: none; } }
+
 /* The technical spec */
 .lx .v2h-spec { margin-block: 8px 40px; border: 1px solid var(--v2h-rule); border-radius: 14px; scroll-margin-top: 88px; }
 .lx .v2h-spec summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; font-weight: 700; list-style: none; cursor: pointer; }

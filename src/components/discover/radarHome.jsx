@@ -4,9 +4,9 @@
 // function's pulse, verify, feed and plans; the existing radar's public board); before the first sealed
 // day the page says when the book opens, never a badge it has not earned. Voice: skill-zero-hype-authority.
 import React, { useEffect, useRef, useState } from "react";
-import { KeyRound, Lock, Share2 } from "lucide-react";
+import { Bell, KeyRound, Lock, Share2 } from "lucide-react";
 import { Go, useL } from "./kit";
-import { HOME, dmy, envelopeLines, hashGroups, plansFrom, priceNote, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
+import { GENESIS, HOME, countdown, dmy, envelopeLines, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
 import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
 import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { shareCard } from "../../lib/v2/proofCard.js";
@@ -31,11 +31,95 @@ function useJson(url) {
   return data;
 }
 
+/** The clock, ticking once a second (paused while the tab is hidden). */
+function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 1000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
+const b64uBytes = (s) => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), (c) => c.charCodeAt(0));
+
+/** "Tell me when…": one browser alert, through the site's own worker (public/v2-watch-sw.js), used once. */
+function WatchButton({ topic }) {
+  const { L } = useL();
+  const [state, setState] = useState("idle");
+  // Already asked on this browser: its own push registration says so (nothing is kept on the page itself).
+  useEffect(() => {
+    let alive = true;
+    navigator.serviceWorker?.getRegistration?.("/v2-watch/").then((reg) => reg?.pushManager?.getSubscription()).then((sub) => { if (alive && sub) setState("on"); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const supported = typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const go = async () => {
+    if (!supported) { setState("unsupported"); return; }
+    setState("busy");
+    try {
+      if ((await Notification.requestPermission()) !== "granted") { setState("denied"); return; }
+      const reg = await navigator.serviceWorker.register("/v2-watch-sw.js", { scope: "/v2-watch/" });
+      const w = reg.installing || reg.waiting;
+      if (w && !reg.active) await new Promise((res) => { w.addEventListener("statechange", () => { if (w.state === "activated") res(); }); setTimeout(res, 8000); });
+      const k = await fetch("/api/v2/watch/key", { headers: { accept: "application/json" } }).then((r) => (r.ok ? r.json() : null));
+      if (!k?.key) throw new Error("key");
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(k.key) }));
+      const r = await fetch("/api/v2/watch", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ endpoint: sub.endpoint, topic }) });
+      if (!r.ok) throw new Error("watch");
+      setState("on");
+    } catch { setState("failed"); }
+  };
+  const msg = {
+    on: L("ההתראה שמורה. הדפדפן יקבל אותה פעם אחת.", "Saved. This browser gets it once."),
+    denied: L("הדפדפן לא אישר התראות. אפשר לאשר בהגדרות האתר ולנסות שוב.", "The browser did not allow alerts. Allow them in the site settings and try again."),
+    unsupported: L("הדפדפן הזה לא תומך בהתראות. העדכונים מתפרסמים גם בפיד: ", "This browser has no web alerts. Updates are also in the feed: "),
+    failed: L("ההתראה לא נשמרה. אפשר לנסות שוב.", "The alert was not saved. Please try again."),
+  }[state];
+  return (
+    <div className="v2h-watch">
+      <button type="button" className="v2h-btn" onClick={go} disabled={state === "busy" || state === "on"} aria-pressed={state === "on"}>
+        <Bell size={16} aria-hidden="true" /> {state === "on" ? L("ההתראה פעילה", "Alert on") : state === "busy" ? L("שומר…", "Saving…") : topic === "grade" ? L(GENESIS.notifyGrade, "Alert me when the first envelope opens") : L(GENESIS.notifySeal, "Alert me the moment the proof book locks")}
+      </button>
+      {msg ? <p className="v2h-msg" role="status">{msg}{state === "unsupported" ? <a href="/api/v2/feed.xml">Atom</a> : null}</p> : <p className="v2h-fine">{L(GENESIS.notifyNote, "Only the browser's alert address is kept, with no name, e-mail or number. It is used once and deleted.")}</p>}
+    </div>
+  );
+}
+
+/** The Genesis Lock: before the first sealed day the seal card shows what is already live and when the first seal is written. */
+function GenesisCard({ pulse, onVerify }) {
+  const { L } = useL();
+  const now = useNow();
+  const live = liveLine(pulse, now);
+  const next = nextLock(now, null);
+  const left = next.state === "countdown" ? countdown(next.at, now) : null;
+  return (
+    <aside className="v2h-seal v2h-genesis" aria-labelledby="v2h-seal-title">
+      <div className="v2h-seal-head">
+        <h2 id="v2h-seal-title">{L(GENESIS.title, "Genesis Lock")}</h2>
+        <span className="v2h-seal-day" dir="ltr">{GENESIS.tag}</span>
+      </div>
+      <p className={`v2h-live${live.ok ? " is-ok" : ""}`} role="status"><span className="v2h-dot" aria-hidden="true" /> {L(live.he, live.en)}</p>
+      <p className="v2h-seal-label">{L(GENESIS.next, "The next cryptographic seal")}</p>
+      {left ? (
+        <p className="v2h-count" dir="ltr" aria-label={L(`בעוד ${left}`, `In ${left}`)}><span>{left}</span></p>
+      ) : <p className="v2h-count is-due" dir="rtl">{L("בריצה", "Running")}</p>}
+      <p className="v2h-when">{L(`${dmy(next.d)} · ${ilTime(next.at)} שעון ישראל`, `${next.d} · ${ilTime(next.at)} Israel time`)}{next.state === "due" ? ` · ${L(GENESIS.due, "The morning run is scheduled for 07:37 and has not finished yet. The seal is written when it does.")}` : ""}</p>
+      <ul className="v2h-seal-facts">
+        {GENESIS.facts.map((f, i) => <li key={i}>{L(f, i === 0 ? "Every day links to the day before; a later change breaks the chain" : "The root, the signature and the Bitcoin anchoring appear here the moment the seal is written")}</li>)}
+      </ul>
+      <WatchButton topic="seal" />
+      <button type="button" className="v2h-seal-link" onClick={onVerify} aria-haspopup="dialog">{L("לבדוק את הספר בדפדפן שלך", "Check the book in your own browser")}</button>
+    </aside>
+  );
+}
+
 /** The seal: the newest sealed day's root in eight groups, and what the server recomputed about it. */
 function SealCard({ pulse, verify, onVerify }) {
   const { L } = useL();
   const sealed = Number(pulse?.sealedDays) > 0 ? pulse.latest : null;
   const groups = hashGroups(verify?.root);
+  const noLock = sealed?.lock === "NO_LOCK";
   return (
     <aside className="v2h-seal" aria-labelledby="v2h-seal-title" aria-live="polite">
       <div className="v2h-seal-head">
@@ -52,13 +136,21 @@ function SealCard({ pulse, verify, onVerify }) {
             <li>{pulse.chainOk === true
               ? L(`השרשרת מחושבת מחדש בשרת: תקינה לכל ${nf.format(pulse.sealedDays)} הימים`, `The chain recomputes on the server: intact for all ${pulse.sealedDays} days`)
               : L("בחישוב האחרון השרשרת יצאה שונה מהרשום. הפרטים בדף האימות.", "In the latest recomputation the chain differs from its record. The details are on the verification page.")}</li>
-            <li>{L(`${nf.format(sealed.claims || 0)} תחזיות ננעלו ביום הזה`, `${sealed.claims || 0} forecasts sealed that day`)}</li>
+            <li>{noLock
+              ? L(`${noLockText(sealed.lockCode)}: היום נחתם בשרשרת בלי תחזיות ובלי ציונים`, `${sealed.lockCode === "stale_input" ? "NO-LOCK (stale input)" : "NO-LOCK (partial input)"}: the day is in the chain with no forecast and no grade`)
+              : L(`${nf.format(sealed.claims || 0)} תחזיות ננעלו ביום הזה`, `${sealed.claims || 0} forecasts sealed that day`)}</li>
             <li>{sealed.signed ? L("נחתם בחתימה דיגיטלית", "Signed with a digital signature") : L("החתימה הדיגיטלית בדרך", "The digital signature is on its way")}{sealed.bitcoin ? L(` · נשלח לעיגון בביטקוין (${nf.format(sealed.bitcoin)})`, ` · sent to Bitcoin anchoring (${sealed.bitcoin})`) : ""}</li>
           </>
         ) : (
           <li>{L(`${waitingLine(pulse).he}. ${HOME.runNote} מאותו בוקר כל יום נקשר לקודם לו, וכל שינוי בדיעבד שובר את השרשרת.`, `${waitingLine(pulse).en}. It runs right after the existing radar's morning run (scheduled for 07:37 Israel time; GitHub sometimes starts it late). From then on every day links to the one before, and any later change breaks the chain.`)}</li>
         )}
       </ul>
+      {sealed && genesisOf(pulse) === "grade" ? (
+        <div className="v2h-first">
+          <p>{pulse.nextGrade ? L(`המעטפה הראשונה נפתחת ב־${dmy(pulse.nextGrade)}: הציון בפומבי, גם אם היא מחטיאה.`, `The first envelope opens on ${pulse.nextGrade}: graded in public, misses included.`) : L("המעטפה הראשונה נפתחת ביום הציון שלה, בפומבי.", "The first envelope opens on its grading day, in public.")}</p>
+          <WatchButton topic="grade" />
+        </div>
+      ) : null}
       <button type="button" className="v2h-seal-link" onClick={onVerify} aria-haspopup="dialog">{L("לבדוק את הספר בדפדפן שלך", "Check the book in your own browser")}</button>
     </aside>
   );
@@ -338,7 +430,7 @@ export function RadarHome() {
             <a className="v2h-btn is-quiet" href="#plans">{L("המסלולים", "Plans")}</a>
           </div>
         </div>
-        <SealCard pulse={pulse} verify={verify} onVerify={openVerify} />
+        {pulse && genesisOf(pulse) === "seal" ? <GenesisCard pulse={pulse} onVerify={openVerify} /> : <SealCard pulse={pulse} verify={verify} onVerify={openVerify} />}
       </section>
       <div className="v2h-wrap"><Spec pulse={pulse} verify={verify} open={specOpen} onToggle={setSpecOpen} /></div>
       <Metrics board={board} />

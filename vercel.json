@@ -28,16 +28,20 @@
       "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/:path*"
     },
     {
+      "source": "/.well-known/likelink-proof.json",
+      "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/manifest"
+    },
+    {
       "source": "/go/:token",
       "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/go/:token"
     },
     {
       "source": "/proof/:id",
-      "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/proof/:id"
+      "destination": "https://hen63165-dotcom.github.io/likelink/proof/:id"
     },
     {
       "source": "/sitemap-v2.xml",
-      "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/sitemap.xml"
+      "destination": "https://hen63165-dotcom.github.io/likelink/sitemap-v2.xml"
     },
     {
       "source": "/sitemap.xml",

@@ -10,7 +10,8 @@
 # Radar V2's public proof (the home page, /v2, /proof/<id>, the Atom feed and
 # the per-day verification records) is open to every search and answer engine
 # (the owner, 29.11.2026), the longest rule winning (RFC 9309): /api/v2/verify/
-# and /api/v2/feed.xml stay readable while the rest of /api/ stays closed.
+# and /api/v2/feed.xml stay readable while the rest of /api/ stays closed; the verification manifest
+# (/.well-known/likelink-proof.json) and the OpenTimestamps proof files (/api/v2/ots/) are open too.
 # Automated collection beyond these rules is not permitted — see
 # https://likelink2.vercel.app/legal/acceptable-use
 # ============================================================
@@ -26,6 +27,9 @@ Allow: /api/v2/feed.xml
 Allow: /api/v2/verify/
 Allow: /api/v2/pulse
 Allow: /api/v2/plans
+Allow: /api/v2/manifest
+Allow: /api/v2/ots/
+Allow: /.well-known/likelink-proof.json
 Allow: /proof/
 Allow: /v2
 Allow: /
@@ -55,6 +59,9 @@ Allow: /api/v2/feed.xml
 Allow: /api/v2/verify/
 Allow: /api/v2/pulse
 Allow: /api/v2/plans
+Allow: /api/v2/manifest
+Allow: /api/v2/ots/
+Allow: /.well-known/likelink-proof.json
 Allow: /proof/
 Allow: /v2
 Allow: /
@@ -88,6 +95,9 @@ Allow: /api/v2/feed.xml
 Allow: /api/v2/verify/
 Allow: /api/v2/pulse
 Allow: /api/v2/plans
+Allow: /api/v2/manifest
+Allow: /api/v2/ots/
+Allow: /.well-known/likelink-proof.json
 Allow: /proof/
 Allow: /v2
 Allow: /

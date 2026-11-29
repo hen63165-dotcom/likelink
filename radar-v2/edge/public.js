@@ -1,7 +1,8 @@
 // 🛡️ What radar-v2 may say to the world (zero leakage). Every public answer is built here, from an
 // allow-list of fields; an error is a fixed code with a plain sentence — never an exception's message,
 // a stack, a table or column name, a source, a weight, a score or a threshold. Pure.
-import { GENESIS, chainText, rootText } from "../lib/ledger.js";
+import { GENESIS, chainText, lockOf, rootText } from "../lib/ledger.js";
+import { gateOfText } from "../lib/gate.js";
 
 const ERRORS = Object.freeze({
   not_found: "Not found.",
@@ -43,31 +44,42 @@ export const FORBIDDEN = /\b(weight|weights|score|scores|threshold|bias|feature|
 export const leaks = (body) => FORBIDDEN.test(typeof body === "string" ? body : JSON.stringify(body));
 
 /**
- * The public pulse: the sealed days, the newest one's books (their line counts only), and whether the
- * whole chain recomputes from its own hashes (every root from its books, every link from the one
- * before). The browser recomputes the same; nothing about the engine is in it.
+ * The public pulse: the sealed days, the newest one's books (their line counts only), whether the whole chain
+ * recomputes from its own hashes (every root from its books, every link from the one before) and how many records
+ * do not (tampered: a day whose root, link or chain differs from what its own hashes give), and whether the newest
+ * day locked forecasts (LOCK) or was sealed as NO_LOCK by the input gate. `gates`: day → the input book's
+ * revealed text. The browser recomputes the same; nothing about the engine is in it.
  */
-export async function pulseView(days = [], sha256hex) {
+export async function pulseView(days = [], sha256hex, { gates = {} } = {}) {
   let prev = GENESIS;
-  let chainOk = true;
+  let tampered = 0;
+  let noLock = 0;
   const rows = Array.isArray(days) ? days : [];
+  const lockAt = (e) => gateOfText(gates?.[e.d])?.lock || lockOf(e.books);
   for (const e of rows) {
     const root = await sha256hex(rootText(e.d, Object.fromEntries(Object.entries(e.books || {}).map(([b, x]) => [b, x?.sha]))));
     const chain = await sha256hex(chainText(e.d, e.root, e.prev));
-    if (e.prev !== prev || root !== e.root || chain !== e.chain) { chainOk = false; break; }
+    if (e.prev !== prev || root !== e.root || chain !== e.chain) tampered += 1;
+    if (lockAt(e) === "NO_LOCK") noLock += 1;
     prev = e.chain;
   }
   const last = rows.at(-1) || null;
+  const gate = last ? gateOfText(gates?.[last.d]) : null;
   return {
     sealedDays: rows.length,
     first: rows[0]?.d || null,
     latest: last ? {
       d: last.d,
+      root: last.root,
       chain: last.chain,
       claims: Object.entries(last.books || {}).filter(([b]) => /^[ga]\d+$/.test(b)).reduce((s, [, x]) => s + (Number(x?.lines) || 0), 0),
       signed: Boolean(last.sig?.b64),
       bitcoin: Array.isArray(last.ots) ? last.ots.length : 0,
+      lock: lockAt(last),
+      ...(gate?.code ? { lockCode: gate.code } : {}),
     } : null,
-    chainOk: rows.length ? chainOk : null,
+    noLockDays: noLock,
+    tampered,
+    chainOk: rows.length ? tampered === 0 : null,
   };
 }

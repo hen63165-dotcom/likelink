@@ -92,6 +92,64 @@ export function waitingLine(p, now = Date.now()) {
   return { he: "ממתין לנעילה היומית הראשונה", en: "Waiting for the first daily seal" };
 }
 
+// ── The Genesis Lock (the owner, 29.11): before the first sealed day the seal card is the genesis card — the hourly
+// sentinel's live word, how many records failed the server's recomputation (0 on an empty book, and a NO_LOCK day
+// counts as sealed, never as edited), the countdown to the morning run that writes the next seal, and a one-shot
+// browser alert. After the first seal and until the first grade, the card says when the first envelope opens.
+export const GENESIS = Object.freeze({
+  title: "נעילת בראשית",
+  tag: "Genesis Lock",
+  next: "הנעילה הקריפטוגרפית הקרובה",
+  due: "ריצת הבוקר מתוזמנת ל־07:37 ועדיין לא הסתיימה. הנעילה נכתבת כשהיא מסתיימת.",
+  facts: ["כל יום נקשר ליום שלפניו; שינוי בדיעבד שובר את השרשרת", "השורש, החתימה והעיגון בביטקוין מופיעים כאן ברגע שהנעילה נכתבת"],
+  notifySeal: "התראה ברגע שספר ההוכחות ננעל",
+  notifyGrade: "התראה ברגע שהמעטפה הראשונה נפתחת",
+  notifyNote: "נשמרת רק כתובת ההתראה של הדפדפן, בלי שם, מייל או מספר. היא משמשת פעם אחת ונמחקת.",
+});
+// The existing radar's morning run is scheduled at 05:37 UTC (.github/workflows/trend-radar.yml) and V2 seals right after it.
+export const RUN_UTC = "05:37";
+const nextDay = (d) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+const runAt = (d) => Date.parse(`${d}T${RUN_UTC}:00Z`);
+/** When the next seal is written: { state: "countdown", at, d } before the scheduled run, or { state: "due", at, d }
+ *  once today's run time passed with no seal for today yet. Never before V2's first day. */
+export function nextLock(now = Date.now(), latestDay = null) {
+  const today = israelDay(now);
+  let d = today < V2_START_DAY ? V2_START_DAY : today;
+  if (latestDay && latestDay >= d) d = nextDay(latestDay);
+  if (d === today && now >= runAt(d)) return { state: "due", at: runAt(d), d };
+  while (now >= runAt(d)) d = nextDay(d);
+  return { state: "countdown", at: runAt(d), d };
+}
+/** h:mm:ss until `at` (null once it passed). */
+export function countdown(at, now = Date.now()) {
+  const s = Math.floor((at - now) / 1000);
+  if (!(s >= 0)) return null;
+  const pad = (n) => String(n).padStart(2, "0");
+  const days = Math.floor(s / 86_400);
+  const hms = `${pad(Math.floor((s % 86_400) / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+  return days ? `${days}d ${hms}` : hms;
+}
+/** The time of an instant in Israel (HH:MM). */
+export const ilTime = (at) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(at));
+/** The card's live line from the pulse: the sentinel's last word (fresh within 2 hours) and the tampered count. */
+export function liveLine(p, now = Date.now()) {
+  const w = p?.watch;
+  const at = Date.parse(String(w?.at || ""));
+  const fresh = Number.isFinite(at) && now - at <= 2 * 3_600_000;
+  const tampered = Number.isFinite(Number(p?.tampered)) ? Number(p.tampered) : null;
+  if (fresh && w.ok === true && tampered === 0) return { ok: true, he: "מערכת חיה · 0 רשומות ערוכות בדיעבד", en: "System live · 0 records edited after the fact", at };
+  if (Number.isFinite(at)) return { ok: false, he: `השומר השעתי: הבדיקה האחרונה ב־${ilTime(at)}${w.ok === true ? "" : ", עם ממצא שנבדק"}`, en: `Hourly sentinel: last check at ${ilTime(at)}`, at };
+  return { ok: false, he: "השומר השעתי עוד לא דיווח", en: "The hourly sentinel has not reported yet", at: null };
+}
+/** Which genesis card to show: "seal" before the first sealed day, "grade" after it and before the first grade. */
+export function genesisOf(p) {
+  if (!p || typeof p !== "object") return null;
+  if (!(Number(p.sealedDays) > 0)) return "seal";
+  return p.graded === true ? null : "grade";
+}
+/** A NO_LOCK day said plainly. */
+export const noLockText = (code) => (code === "stale_input" ? "NO-LOCK (קלט לא עדכני)" : "NO-LOCK (קלט חלקי)");
+
 /** A 64-character hash in eight groups of eight (left to right); placeholders before the first seal. */
 export function hashGroups(h) {
   return /^[0-9a-f]{64}$/.test(String(h || "")) ? h.match(/.{8}/g) : Array.from({ length: 8 }, () => null);

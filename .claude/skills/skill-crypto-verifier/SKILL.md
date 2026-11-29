@@ -18,14 +18,16 @@ Nothing here is trusted because it is written; each step recomputes.
   - A revealed book: SHA-256 of its text = `books[book].sha256` (`?book=g7` returns the text after its reveal day).
   - `verifyLedger(publicLedger, sha256)` does all of it for a whole ledger file.
 - Signature: Ed25519 over `signMessage(d, chain)` = `likelink2-radar-v2|chain|v1|<d>|<chain>`, with the key in the genesis day's `k` book (`keyOfLedger`). The browser does the same in `public/v2-verify.js`.
-- Timestamps: each `ots_b64` is a detached OpenTimestamps proof of the chain digest; check it at opentimestamps.org. A pending proof proves nothing yet; say so.
+- Timestamps: each `ots_b64` is a detached OpenTimestamps proof of the chain digest; check it at opentimestamps.org (`/api/v2/ots/<day>/<n>.ots` downloads it as a file). A pending proof proves nothing yet; say so.
+- The input book `i` (10th, after `k`, revealed at once): `i|LOCK`, or `i|NO_LOCK|partial_input|stale_input` for a day sealed with no sheet (lib/gate.js). A NO_LOCK day is a sealed day, never an edited one: it holds no forecast and no grade.
+- The manifest `/.well-known/likelink-proof.json` (= `/api/v2/manifest`): key, newest root/chain/lock, `chain_ok`, `tampered_records_count`, the newest `.ots`, and the two graded measures (null until a record carries them). Recompute it from the rows; never quote it alone.
 
 ## 2. The running code = the repository
 
 - `node -e 'import("./radar-v2/edge/fingerprint.js").then(async m=>{const c=await import("node:crypto");console.log(await m.codeFingerprint(async t=>c.createHash("sha256").update(t).digest("hex")))})'`
   must equal `build` on the live pulse and `build` in `radar-v2/edge/deployed.json`.
 - `node --test tests/v2Edge.test.mjs` checks the pinned file hashes, that every imported file is deployed, and the fingerprint.
-- After any change under `radar-v2/edge/` or `radar-v2/lib/{ledger,config}.js`: deploy every file (Supabase MCP `deploy_edge_function`, entry `edge/index.js`, `verify_jwt: false`), then compare the live `build` with the local one **before** re-pinning. A difference means a file was deployed wrong: deploy again, never pin a mismatch.
+- After any change under `radar-v2/edge/` or `radar-v2/lib/{ledger,config,gate}.js`: push the commit, then deploy (Supabase MCP `deploy_edge_function`, `verify_jwt: false`) either every file (entry `edge/index.js`) or, from version 11, the one-line loader `import "https://raw.githubusercontent.com/hen63165-dotcom/likelink/<commit>/radar-v2/edge/index.js";` (entry `loader.js`; the commit goes in `deployed.json` `source`). Then compare the live `build` with the local one **before** re-pinning. A difference means the wrong code runs: deploy again, never pin a mismatch.
 
 ## 3. What may be said
 

@@ -42,7 +42,7 @@ test("commit, then reveal: an open sheet's text stays private until its due day 
   let ledger = {};
   ({ ledger } = appendDay(ledger, sealDay("2026-11-30", texts("2026-11-30"), GENESIS, sha)));
   const pub = publicLedger(ledger, "2026-12-01");
-  assert.deepEqual(Object.keys(pub.days[0].revealed).sort(), ["k", "v1", "w"], "the key, V1's root and the weights commitment at once");
+  assert.deepEqual(Object.keys(pub.days[0].revealed).sort(), ["i", "k", "v1", "w"], "the input gate's decision, the key, V1's root and the weights commitment at once");
   assert.ok(!JSON.stringify(pub).includes("g7|line|0"), "no open sheet's line in the public file");
 });
 

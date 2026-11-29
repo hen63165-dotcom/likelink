@@ -1,7 +1,7 @@
 // 🔐 Radar V2's ledger, checked in the visitor's own browser (Web Crypto only; nothing is sent anywhere
 // but V2's own public endpoints). The texts below are the ledger's own formats (radar-v2/lib/ledger.js);
 // tests/v2Page.test.mjs keeps them equal to it byte for byte.
-export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k"]);
+export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k", "i"]);
 export const GENESIS = "0".repeat(64);
 export const START = "2026-11-30";
 const HEX = /^[0-9a-f]{64}$/;

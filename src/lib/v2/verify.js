@@ -6,7 +6,7 @@
 //   3. the Bitcoin anchoring: whether each OpenTimestamps proof already holds a Bitcoin block attestation
 //      (upgraded) or still waits at its calendar (pending); opentimestamps.org checks the block itself.
 // The formats below are the V2 ledger library's own, byte for byte (tests/v2Verify.test.mjs keeps them equal).
-export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k"]);
+export const BOOKS = Object.freeze(["g7", "g14", "g30", "a7", "a14", "a30", "w", "v1", "k", "i"]);
 export const GENESIS = "0".repeat(64);
 const HEX = /^[0-9a-f]{64}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

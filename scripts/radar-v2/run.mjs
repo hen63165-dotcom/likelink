@@ -6,7 +6,9 @@
 //   2. scores every entity early and across markets (score.js) per horizon, with the weights in use;
 //   3. reads Google's public suggestions for its own open arrival claims and its best candidates whose
 //      world is unread (robots.txt first; the only network V2 asks, never AliExpress, never YouTube);
-//   4. grades every pick that is due (predict.js) and, from V2.startDay, seals the day's sheets —
+//   4. checks its input first (gate.js: V1's reading of the day, complete and sealed; else the day is sealed
+//      as NO_LOCK, with no sheet, no new forecast and no grade that morning), then grades every pick that is
+//      due (predict.js) and, from V2.startDay, seals the day's sheets —
 //      V2, the simple ranking and chance side by side — in its own hash chain (ledger.js), sent to the
 //      OpenTimestamps calendars and signed with V2's own key (main only);
 //   5. on Mondays (or with no weights yet) runs the walk-forward calibration (calibrate.js) and adopts
@@ -30,6 +32,7 @@ import { GAP_COUNTRIES, suggestFacts, worldGapOf } from "../../src/lib/growth/wo
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
 import { OTS_CALENDARS, hexBytes, otsProof, toBase64 } from "../../src/lib/growth/radarSeal.js";
 import { signTest } from "../../src/lib/growth/radarBacktest.js";
+import { gateLine, inputGate } from "../../radar-v2/lib/gate.js";
 
 const UA = "LikeLink2-radar-v2/1.0 (+https://likelink2.vercel.app/radar)";
 const sha256 = (t) => createHash("sha256").update(t).digest("hex");
@@ -119,7 +122,7 @@ async function sealOts(chain, fetchImpl, log) {
   return ots;
 }
 
-export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globalThis.fetch, today: forced = null, main = false } = {}) {
+export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globalThis.fetch, today: forced = null, main = false, now = null } = {}) {
   mkdirSync(v2Dir, { recursive: true });
   const log = [];
   const t0 = Date.now();
@@ -137,6 +140,9 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   const v1FreshCalls = v1("fresh-calls.json", []);
   const prices = v1("prices.json", {}); // V1's daily store prices (the audit's promo check)
   log.push(`v1 (read only): board ${today} · ${Object.keys(items).length} measured items · ${Object.keys(pool).length} new listings · v1 root ${board.ledger?.sha256 ? board.ledger.sha256.slice(0, 12) : "none"}`);
+  // 0. The input gate: a partial or stale morning reading never locks a forecast and never moves a grade.
+  const gate = inputGate({ board, items, pool, today, now: Number.isFinite(now) ? now : null });
+  log.push(`input gate: ${gate.lock ? "LOCK" : `NO_LOCK (${gate.code}: ${gate.why.join(", ")})`} · readings today ${gate.counts.today}${gate.counts.usual !== null ? `, usual ${gate.counts.usual} over ${gate.counts.days} days` : ""}`);
 
   // 1. Entities.
   const resolved = resolveEntities(v2("v2-entities.json", {}), pool, { titleVecs: vectorsOf(v1("embeds.json", {})), photoVecs: vectorsOf(v1("look-embeds.json", {})), today });
@@ -188,7 +194,8 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
 
   // 3. Grade what is due.
   const before = (preds.graded || []).length;
-  const graded = gradeAll(preds, { items, world }, today);
+  // On a NO_LOCK morning nothing is graded: the due claims wait for a complete reading (their grace still runs).
+  const graded = gate.lock ? gradeAll(preds, { items, world }, today) : { graded: preds.graded || [], open: preds.open || [], totals: preds.totals || {} };
   const newly = graded.graded.filter((p) => !(preds.graded || []).some((q) => q.id === p.id));
   log.push(`graded today: ${newly.length} (${newly.filter((p) => p.g.r === "HIT").length} hits, ${newly.filter((p) => p.g.r === "UNREAD").length} unread) · open ${graded.open.length} · kept graded ${before}`);
 
@@ -233,7 +240,8 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
         if (signer && !sealedKey) texts.k = bookText(today, "k", [keyLine({ alg: "Ed25519", kid: signer.kid, pub: signer.pub, since: signer.doc.since })]);
       }
       else if (b === "v1") texts.v1 = bookText(today, "v1", [`v1|${board.ledger?.d || today}|${board.ledger?.sha256 || "none"}`]);
-      else texts[b] = bookText(today, b, sheetLines(picks, b));
+      else if (b === "i") texts.i = bookText(today, "i", [gateLine(gate)]);
+      else if (gate.lock) texts[b] = bookText(today, b, sheetLines(picks, b));
     }
     const prev = ledger.days?.at(-1)?.chain;
     const sealed = sealDay(today, texts, prev || undefined, sha256);
@@ -242,8 +250,8 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
     const app = appendDay(ledger, sealed);
     if (app.appended) {
       ledger = app.ledger;
-      open = [...open, ...picks];
-      log.push(`sealed ${today}: chain ${sealed.entry.chain.slice(0, 12)} · root ${sealed.entry.root.slice(0, 12)} · ${Object.entries(sealed.entry.books).map(([b, x]) => `${b} ${x.lines}`).join(", ")} · ${sealed.entry.ots.length}/${OTS_CALENDARS.length} proofs · ${sealed.entry.sig ? "signed" : "unsigned (not main)"}`);
+      if (gate.lock) open = [...open, ...picks];
+      log.push(`sealed ${today}${gate.lock ? "" : " as NO_LOCK (no sheet, no new forecast)"}: chain ${sealed.entry.chain.slice(0, 12)} · root ${sealed.entry.root.slice(0, 12)} · ${Object.entries(sealed.entry.books).map(([b, x]) => `${b} ${x.lines}`).join(", ")} · ${sealed.entry.ots.length}/${OTS_CALENDARS.length} proofs · ${sealed.entry.sig ? "signed" : "unsigned (not main)"}`);
     } else log.push(`not sealed: ${app.why}`);
   } else log.push(sealing ? `${today} already sealed: the first seal of the day stands` : `rehearsal: V2 seals from ${V2.startDay} (${daysBetween(today, V2.startDay)} days)`);
   const check = verifyLedger(publicLedger(ledger, today), sha256);
@@ -315,7 +323,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
     const row = record.find((r) => r.kind === kind && r.h === h);
     if (row?.v2?.graded) log.push(`record ${kind === "g" ? "growth" : "arrival"} ${h}d: V2 ${row.v2.hits}/${row.v2.graded}${kind === "g" ? ` · ranking ${row.rank.hits}/${row.rank.graded} · chance ${row.random.hits}/${row.random.graded}` : ` · median lead ${row.v2.lead ?? "–"} days`}`);
   }
-  return { today, log, sealed: (ledger.days || []).some((e) => e.d === today), picks: picks.length, entities: st.entities };
+  return { today, log, sealed: (ledger.days || []).some((e) => e.d === today), lock: gate.lock, gate: gate.code, picks: gate.lock ? picks.length : 0, entities: st.entities };
 }
 
 const pick = (x) => (x ? { hits: x.hits, of: x.of, rate: x.rate, ...(x.auc !== undefined ? { auc: r3(x.auc) } : {}), ...(x.duel ? { duel: x.duel } : {}) } : null);
@@ -324,7 +332,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const [v1Dir = "v1-state", v2Dir = "v2-state"] = process.argv.slice(2);
   const t0 = Date.now();
   process.on("exit", () => console.log(`radar v2: exited after ${Math.round((Date.now() - t0) / 1000)} s`));
-  const out = await runV2(v1Dir, v2Dir, { main: process.env.V2_MAIN === "1", today: process.env.V2_TODAY || null });
+  // The clock check of the input gate applies to the real morning run only (never to a replay of a set day).
+  const out = await runV2(v1Dir, v2Dir, { main: process.env.V2_MAIN === "1", today: process.env.V2_TODAY || null, now: process.env.V2_TODAY ? null : Date.now() });
   for (const line of out.log) console.log(`radar v2: ${line}`);
   console.log(`radar v2: done in ${Math.round((Date.now() - t0) / 1000)} s`);
 }

@@ -1,0 +1,67 @@
+# 📄 Radar V2's proof pages as the site's own static files. Supabase answers a function's HTML as text/plain, so the
+# pages the radar-v2 function renders (commitments and results only) are saved here and served by the site from its
+# GitHub Pages mirror as text/html: /proof/<id> and /sitemap-v2.xml (vercel.json). After every V2 run and every six
+# hours: read and check every page (scripts/radar-v2/pages.mjs), keep them on the branch ops/proof only when
+# something changed (a normal commit, never a force push), then ask the Pages deploy to copy them into the mirror.
+# A failed read changes nothing: the branch keeps the last good copy.
+name: Radar V2 pages
+
+on:
+  workflow_run:
+    workflows: ["Radar V2 (shadow)"]
+    types: [completed]
+  schedule:
+    - cron: "47 */6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: radar-v2-pages
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read and check every proof page and the sitemap
+        run: node scripts/radar-v2/pages.mjs "$RUNNER_TEMP/proof-out"
+      - name: Keep them on ops/proof when something changed
+        id: save
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/proof-out"
+          W="$RUNNER_TEMP/ops-proof"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin "+refs/heads/ops/proof:refs/remotes/origin/ops/proof" 2>/dev/null; then
+            git worktree add -q -B ops/proof "$W" refs/remotes/origin/ops/proof
+          else
+            git worktree add -q --detach "$W"
+            (cd "$W" && git checkout -q --orphan ops/proof && git rm -rqf .)
+          fi
+          rm -rf "$W/proof" "$W/sitemap-v2.xml"
+          cp -r "$OUT/proof" "$OUT/sitemap-v2.xml" "$W/"
+          cd "$W"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no change"
+            echo "changed=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -q -m "Proof pages $(date -u '+%F %H:%M') UTC"
+          git push -q origin ops/proof
+          echo "changed=1" >> "$GITHUB_OUTPUT"
+      - name: Ask the Pages deploy to copy them into the mirror
+        if: steps.save.outputs.changed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-frontend.yml --ref main

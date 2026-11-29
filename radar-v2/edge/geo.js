@@ -10,6 +10,7 @@
 //                      index ChatGPT search draws on), Yandex, Seznam, Naver and feed readers hear at once.
 // Pure where it can be: the page and the sitemap are strings from rows; the I/O is at the bottom.
 import { SITE, db } from "./io.js";
+import { lockOf } from "../lib/ledger.js";
 
 export const GEO = Object.freeze({
   indexNowKey: "1caa053a0d899c42b9c92e13e7a7cc2c", // public/1caa053a0d899c42b9c92e13e7a7cc2c.txt (live on the site)
@@ -101,6 +102,7 @@ const publisher = { "@type": "Organization", name: "LikeLink", url: `${SITE}/` }
 
 /** The proof page of one sealed day. `e`: the ledger row. */
 export function sealPage(e) {
+  if (lockOf(e.books) === "NO_LOCK") return noLockPage(e);
   const d = e.d;
   const n = claimsOf(e.books);
   const id = sealId(d);
@@ -115,6 +117,22 @@ export function sealPage(e) {
     faqLd(faq),
   ] };
   return page({ title: `רדאר V2 · ${n} תחזיות ננעלו ב־${heDay(d)} · LikeLink`, description: `ב־${heDay(d)} נעל רדאר V2 ${n} תחזיות מוצר לפני שהשוק זז. SHA-256 ${e.root.slice(0, 16)}… · שרשרת חתומה ועיגון בביטקוין · ציון בפומבי.`, canonical: url, h1: `רדאר V2 נעל ${n} תחזיות ב־${ltr(heDay(d))}, לפני שהשוק זז`, answer, slab, body, ld });
+}
+
+/** A day the input gate sealed as NO_LOCK: the day is in the chain, with no forecast in it (lib/gate.js). */
+function noLockPage(e) {
+  const d = e.d;
+  const id = sealId(d);
+  const url = `${SITE}/proof/${id}`;
+  const faq = FAQ(d);
+  const answer = `ב־${ltr(heDay(d))} רדאר V2 לא נעל תחזיות: הקלט של ריצת הבוקר לא היה שלם, ולכן היום נחתם כ־NO-LOCK. היום עצמו נכנס לשרשרת החתומה (SHA-256 ${ltr(e.root.slice(0, 16))}…), כך שאי אפשר להוסיף לו תחזית בדיעבד, ואין לו ציון.`;
+  const slab = `<dl dir="ltr"><dt>sealed day</dt><dd>${esc(d)}</dd><dt>status</dt><dd>NO_LOCK (input gate)</dd><dt>forecasts</dt><dd>0</dd><dt>root (SHA-256)</dt><dd class="mono">${esc(e.root)}</dd><dt>chain</dt><dd class="mono">${esc(e.chain)}</dd><dt>previous</dt><dd class="mono">${esc(e.prev)}</dd><dt>signature</dt><dd>${e.sig?.b64 ? `Ed25519 · kid ${esc(e.sig.kid || "")}` : "—"}</dd><dt>Bitcoin timestamps</dt><dd>${Array.isArray(e.ots) ? e.ots.length : 0} OpenTimestamps proof(s)</dd></dl>`;
+  const body = `<h2>למה אין תחזיות ביום הזה</h2><p>לפני כל נעילה הרדאר בודק שהקריאה של הבוקר שלמה ועדכנית. כשהיא לא, הוא לא נועל תחזיות על קלט חלקי ולא נותן ציונים באותו בוקר; הוא רושם את היום בספר כ־NO-LOCK, חותם ומעגן אותו כמו כל יום.</p><p><a href="${SITE}/api/v2/verify/${esc(d)}?book=i" class="mono">/api/v2/verify/${esc(d)}?book=i</a> · <a href="${SITE}/v2">לבדיקה המלאה בדפדפן</a> · <a href="${SITE}/">לדף הבית</a></p>${faqHtml(faq)}`;
+  const ld = { "@context": "https://schema.org", "@graph": [
+    { "@type": "Dataset", "@id": `${url}#dataset`, name: `רדאר V2 · ${heDay(d)} · NO-LOCK`, description: `ב־${d} רדאר V2 לא נעל תחזיות (NO-LOCK: קלט חלקי). היום נחתם בשרשרת: SHA-256 ${e.root}, חתימה ועיגון בביטקוין.`, url, identifier: e.root, datePublished: d, creator: publisher, publisher, isAccessibleForFree: true, inLanguage: "he", distribution: [{ "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${SITE}/api/v2/verify/${d}` }] },
+    faqLd(faq),
+  ] };
+  return page({ title: `רדאר V2 · ${heDay(d)} · NO-LOCK · LikeLink`, description: `ב־${heDay(d)} רדאר V2 לא נעל תחזיות: הקלט של ריצת הבוקר לא היה שלם. היום נחתם בשרשרת כ־NO-LOCK.`, canonical: url, h1: `${ltr(heDay(d))} · NO-LOCK: היום נחתם בלי תחזיות`, answer, slab, body, ld });
 }
 
 /** The proof page of one graded horizon. `e`: the ledger row of the sealed day; `g`: gradeOf(...). */

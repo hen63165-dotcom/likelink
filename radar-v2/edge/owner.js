@@ -19,7 +19,7 @@ const strikes = new Map();
 let lastBlockAlert = 0;
 
 // ── alerts to her device ───────────────────────────────────────────────────────────────────────
-const PUSH_HOSTS = /^(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
+export const PUSH_HOSTS = /^(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
 export async function vapidKeys(create = false) {
   const v = await config("vapid");
   if (v?.pub && v?.sealed) return { pub: v.pub, jwk: JSON.parse(await openText(v.sealed)) };

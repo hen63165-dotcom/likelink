@@ -148,6 +148,7 @@ test("wiring: the funnel's RPC, the cookie read on sign-up, the paid step in she
   assert.match(sql, /v2_growth_events_no_change before update or delete/);
   const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
   const rw = (src) => (vercel.rewrites || []).find((r) => r.source === src);
-  assert.match(rw("/proof/:id")?.destination || "", /functions\/v1\/radar-v2\/proof\/:id$/);
-  assert.match(rw("/sitemap-v2.xml")?.destination || "", /functions\/v1\/radar-v2\/api\/v2\/sitemap\.xml$/);
+  // The pages are the site's own static files (a function's HTML reaches the browser as text/plain): tests/v2Pages.test.mjs.
+  assert.equal(rw("/proof/:id")?.destination, "https://hen63165-dotcom.github.io/likelink/proof/:id");
+  assert.equal(rw("/sitemap-v2.xml")?.destination, "https://hen63165-dotcom.github.io/likelink/sitemap-v2.xml");
 });

@@ -17,6 +17,22 @@ import { geoRoute, gradeOf, heDay, parseProofId } from "./geo.js";
 import { shortsRoute } from "./channels.js";
 import { evolveRoute } from "./evolve.js";
 import { codeFingerprint } from "./fingerprint.js";
+import { watchRoute, wakeWatchers } from "./watch.js";
+import { manifestOf, otsBytes } from "./manifest.js";
+import { gateOfText } from "../lib/gate.js";
+
+// The existing radar's public board (its graded record only: the rolling Brier of the manifest), read at most
+// every 10 minutes from the site's GitHub Pages mirror; a failed read is null, never a number.
+const BOARD_URL = "https://hen63165-dotcom.github.io/likelink/radar/board.json";
+let boardCache = { at: 0, v: null };
+async function v1Board() {
+  if (Date.now() - boardCache.at < 600_000) return boardCache.v;
+  let v = null;
+  try { const r = await fetch(BOARD_URL, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) }); v = r.ok ? await r.json() : null; } catch { v = null; }
+  boardCache = { at: Date.now(), v };
+  return v;
+}
+const gatesOf = async () => Object.fromEntries(((await db("v2_ledger_reveals?book=eq.i&select=d,text")) || []).map((r) => [r.d, r.text]));
 
 const lim = limiter({ rate: 60, burst: 20 });
 const authLim = limiter({ rate: 12, burst: 8, blockMs: 15 * 60_000 }); // sign-in, sign-up, billing: tighter
@@ -84,6 +100,33 @@ async function route(req) {
     if (sh) return sh;
     const ev = await evolveRoute(req, path, { cron, feedAuth: feedCron, fail, value: postValue });
     if (ev) return ev;
+    // "Tell me when the book locks": a browser's one-shot push address (public/v2-watch-sw.js).
+    const wt = await watchRoute(req, path, ctx);
+    if (wt) return wt;
+
+    // The verification manifest (/.well-known/likelink-proof.json on the site): commitments and graded measures only.
+    if ((path === "/api/v2/manifest" || path === "/.well-known/likelink-proof.json") && req.method === "GET") {
+      route = "manifest";
+      if (!(await enabled("verify"))) return fail(route, "paused", 503);
+      const today = israelDay();
+      const days = ((await db("v2_ledger?select=d,root,prev,chain,books,ots,sig&order=d.asc")) || []).filter((e) => e.d <= today);
+      const pulse = await pulseView(days, sha256hex, { gates: await gatesOf() });
+      const [k] = days.length ? ((await db("v2_ledger_reveals?book=eq.k&select=d,text&order=d.asc&limit=1")) || []) : [];
+      const leads = (await db("v2_outcomes?select=lead_days,v2_predictions!inner(contender)&v2_predictions.contender=eq.v2&result=eq.HIT&lead_days=not.is.null&limit=5000")) || [];
+      const body = manifestOf({ pulse, keyText: k?.text || null, keyDay: k?.d || null, leads, board: await v1Board(), latestOts: Array.isArray(days.at(-1)?.ots) ? days.at(-1).ots.length : 0 });
+      return out(body, 200, { ...cors(req), "cache-control": "public, max-age=300" });
+    }
+
+    // One OpenTimestamps proof of a sealed day, as the .ots file opentimestamps.org and the ots client read.
+    const ots = /^\/api\/v2\/ots\/(\d{4}-\d{2}-\d{2})\/([0-4])\.ots$/.exec(path);
+    if (ots && req.method === "GET") {
+      route = "ots";
+      if (!(await enabled("verify"))) return fail(route, "paused", 503);
+      const [row] = (await db(`v2_ledger?d=eq.${ots[1]}&select=d,ots`)) || [];
+      const bytes = row ? otsBytes(row, Number(ots[2])) : null;
+      if (!bytes) return fail(route, "not_sealed", 404);
+      return new Response(bytes, { status: 200, headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="likelink-v2-${ots[1]}-${ots[2]}.ots"`, "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
+    }
 
     // The smart link.
     const go = /^\/go\/([a-z2-9]{12})$/.exec(path);
@@ -116,7 +159,7 @@ async function route(req) {
       e.revealed = Object.fromEntries(rev.map((r) => [r.book, r.text]));
       const book = url.searchParams.get("book");
       const line = url.searchParams.get("line");
-      return out(verifyView(e, { book: /^[gawvk]\d{0,2}$/.test(book || "") ? book : null, line: line ? line.slice(0, 400) : null }), 200, cors(req));
+      return out(verifyView(e, { book: /^[gawvki]\d{0,2}$/.test(book || "") ? book : null, line: line ? line.slice(0, 400) : null }), 200, cors(req));
     }
 
     // The public pulse: how many days are sealed, the newest, and whether the whole chain recomputes.
@@ -126,7 +169,23 @@ async function route(req) {
       // The runtime guard: a day after today (Israel) is never shown as sealed (the tables refuse it too).
       const today = israelDay();
       const days = ((await db("v2_ledger?select=d,root,prev,chain,books,ots,sig&order=d.asc")) || []).filter((e) => e.d <= today);
-      return out({ ...(await pulseView(days, sha256hex)), build: await codeFingerprint(sha256hex) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
+      // The hourly sentinel's latest word (its two checks: the database's locks and its outside probes), whether any
+      // claim is graded yet, and before the first grade the day it is due: the Genesis Lock card reads these.
+      // (Each read is its own: the pulse still answers when one of them cannot be read, with that field empty.)
+      let watch = null; let graded = false; let nextGrade = null; let gates = {};
+      try {
+        const audits = (await db("v2_security_audits?check_name=in.(rls_and_triggers,sentinel_outside)&select=at,ok,check_name&order=at.desc&limit=6")) || [];
+        const lastOf = (n) => audits.find((a) => a.check_name === n);
+        const seen = [lastOf("rls_and_triggers"), lastOf("sentinel_outside")].filter(Boolean);
+        watch = seen.length ? { at: seen.map((a) => a.at).sort().at(-1), ok: seen.every((a) => a.ok === true) } : null;
+      } catch { watch = null; }
+      try {
+        graded = ((await db("v2_outcomes?result=in.(HIT,MISS)&select=prediction_id&limit=1")) || []).length > 0;
+        const [due] = graded ? [] : ((await db("v2_predictions?select=due&order=due.asc&limit=1")) || []);
+        nextGrade = /^\d{4}-\d{2}-\d{2}$/.test(String(due?.due || "")) ? due.due : null;
+      } catch { graded = false; nextGrade = null; }
+      try { gates = await gatesOf(); } catch { gates = {}; }
+      return out({ ...(await pulseView(days, sha256hex, { gates })), watch, graded, nextGrade, build: await codeFingerprint(sha256hex) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
     }
 
     // The machine's own writes: the daily run sends what it sealed (cron auth only).
@@ -137,14 +196,23 @@ async function route(req) {
       const body = await req.json();
       const pick = (rows, keys) => (Array.isArray(rows) ? rows : []).slice(0, 5000).map((r) => Object.fromEntries(keys.filter((k) => r?.[k] !== undefined).map((k) => [k, r[k]])));
       const put = async (table, rows, conflict) => { if (rows.length) await db(`${table}?on_conflict=${conflict}`, { method: "POST", body: JSON.stringify(rows), headers: { prefer: "resolution=ignore-duplicates,return=minimal" } }); return rows.length; };
+      const ledgerN = await put("v2_ledger", pick(body?.ledger, ["d", "root", "prev", "chain", "books", "ots", "sig"]), "d");
+      const reveals = pick(body?.reveals, ["d", "book", "text"]);
+      // The input books newly stored (insert or ignore returns only the rows it inserted): a NO_LOCK morning wakes her device once.
+      const fresh = reveals.length ? ((await db("v2_ledger_reveals?on_conflict=d,book", { method: "POST", body: JSON.stringify(reveals), headers: { prefer: "resolution=ignore-duplicates,return=representation" } })) || []) : [];
+      for (const r of fresh) { const g = r.book === "i" ? gateOfText(r.text) : null; if (g?.lock === "NO_LOCK") await alert("nolock", r.d, g.code); }
       const n = {
-        ledger: await put("v2_ledger", pick(body?.ledger, ["d", "root", "prev", "chain", "books", "ots", "sig"]), "d"),
-        reveals: await put("v2_ledger_reveals", pick(body?.reveals, ["d", "book", "text"]), "d,book"),
+        ledger: ledgerN,
+        reveals: reveals.length,
         entities: await put("v2_entities", pick(body?.entities, ["canonical_id", "category", "founder_id", "first_seen"]), "canonical_id"),
         predictions: await put("v2_predictions", pick(body?.predictions, ["id", "d", "kind", "h", "contender", "canonical_id", "claim", "due", "weights_version"]), "id"),
         outcomes: await put("v2_outcomes", pick(body?.outcomes, ["prediction_id", "result", "pct", "lead_days", "graded_on"]), "prediction_id"),
       };
-      return out({ ok: true, ...n });
+      // The visitors who asked to be told: once the book has a sealed day, and once a claim is graded (hit or miss).
+      const woke = {};
+      if (n.ledger > 0) woke.seal = (await wakeWatchers("seal")).woken;
+      if ((Array.isArray(body?.outcomes) ? body.outcomes : []).some((o) => o?.result === "HIT" || o?.result === "MISS")) woke.grade = (await wakeWatchers("grade")).woken;
+      return out({ ok: true, ...n, woke });
     }
 
     // The sentinel's own probe (cron auth only): RLS and triggers, recorded in v2_security_audits; the
