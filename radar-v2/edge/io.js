@@ -49,6 +49,25 @@ export async function db(path, init = {}) {
 export const post = (table, row, prefer = "return=minimal") => db(table, { method: "POST", body: JSON.stringify(row), headers: { prefer } });
 export const patch = (path, row, prefer = "return=minimal") => db(path, { method: "PATCH", body: JSON.stringify(row), headers: { prefer } });
 
+// Channel secrets kept in Supabase Vault (radar-v2/supabase/v2_telegram.sql): read through one service-role-only
+// function, cached per instance for 10 minutes. A failed read is "" (the channel then reads as not connected).
+const VAULT_CACHE = new Map();
+export async function vaultSecret(name, fetchDb = db) {
+  const hit = VAULT_CACHE.get(name);
+  if (hit && Date.now() - hit.at < 600_000) return hit.v;
+  let v = "";
+  try { const r = await fetchDb("rpc/v2_channel_secret", { method: "POST", body: JSON.stringify({ n: name }) }); v = typeof r === "string" ? r : ""; } catch { v = ""; }
+  VAULT_CACHE.set(name, { v, at: Date.now() });
+  return v;
+}
+/** The Telegram bot and chat V2 posts with: the function's environment first, else the owner's own bot copied into
+ *  the vault (29.11, @likelink_deals). Never logged, never in an answer. */
+export async function telegramCreds(fetchDb = db) {
+  const bot = env("BRAND_TELEGRAM_BOT") || (await vaultSecret("v2_tg_bot", fetchDb));
+  const chat = env("BRAND_TELEGRAM_CHAT") || (await vaultSecret("v2_tg_chat", fetchDb));
+  return { bot, chat };
+}
+
 export async function config(name) {
   const [r] = (await db(`v2_config?name=eq.${name}&select=value`)) || [];
   return r?.value ?? null;

@@ -10,7 +10,7 @@
 // skipped and named). Nothing is sent on Saturday or on Friday from 15:00 (Israel time). The wording
 // learns from real clicks on each post's own link: two variants per kind, chosen by Thompson sampling
 // on clicks per post (Gamma-Poisson), never from a view count nobody measured.
-import { SITE, config, cron, db, env, fail, out, post, setConfig, sha256hex } from "./io.js";
+import { SITE, config, cron, db, env, fail, out, post, setConfig, sha256hex, telegramCreds } from "./io.js";
 import { rng } from "./core.js";
 import { alert } from "./owner.js";
 import { announce } from "./geo.js";
@@ -146,7 +146,7 @@ export const forChannel = (text, link, ch) => (link ? String(text).split(link).j
  *  link rides on a button under the post instead. */
 export const telegramBody = (text) => String(text || "").split("\n").filter((l) => l && !/https?:\/\//.test(l)).join("\n");
 async function sendTelegram(text, link) {
-  const bot = env("BRAND_TELEGRAM_BOT"); const chat = env("BRAND_TELEGRAM_CHAT");
+  const { bot, chat } = await telegramCreds();
   if (!bot || !chat) return { skip: "telegram_not_connected" };
   const markup = link ? { reply_markup: { inline_keyboard: [[{ text: "אימות", url: link }]] } } : {};
   const r = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: telegramBody(text), disable_web_page_preview: true, ...markup }) });

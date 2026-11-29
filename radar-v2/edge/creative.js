@@ -13,7 +13,7 @@
 //   handed to her ready (file, caption, first comment) because the trending sound is picked in the app.
 // - /api/v2/l/<post>.<code>: the clean counted link (likelink2.vercel.app/l/…): a person's click is counted for
 //   that post and channel, the first-party cookie names them for the funnel, and the visitor lands on the home.
-import { SITE, cron, db, env, fail, out, patch, post, sha256hex } from "./io.js";
+import { SITE, cron, db, env, fail, out, patch, post, sha256hex, telegramCreds } from "./io.js";
 import { channelDetails, postThenLink } from "./channels.js";
 import { CHANNEL_CODES, KINDS, TEMPLATES, activeIndices, creativeQa, parseCleanSlug, postId, quietIsrael, wornTemplates } from "../lib/creative.js";
 
@@ -47,15 +47,31 @@ export function filesOk(files) {
 
 /* ------------------------------------------------------------------------------ publishing */
 
-async function telegram(pkg, files) {
-  const bot = env("BRAND_TELEGRAM_BOT"); const chat = env("BRAND_TELEGRAM_CHAT");
+/** The reel as an upload: GitHub serves a release asset as application/octet-stream, which Telegram refuses to
+ *  fetch as a video by URL (29.11: the first V2 post went out as text only), so the function reads the file from
+ *  the package's own release (filesOk) and sends the bytes. At most 20 MB (Telegram's bot upload limit). */
+export async function reelUpload(url, fetchImpl = fetch) {
+  if (!String(url || "").startsWith(QUEUE.release)) return null;
+  const r = await fetchImpl(url, { redirect: "follow" });
+  if (!r.ok) return null;
+  const buf = await r.arrayBuffer();
+  return buf.byteLength > 1000 && buf.byteLength <= 20 * 1024 * 1024 ? new Blob([buf], { type: "video/mp4" }) : null;
+}
+
+export async function telegram(pkg, files, { fetchImpl = fetch, creds = telegramCreds } = {}) {
+  const { bot, chat } = await creds();
   if (!bot || !chat) return { skip: "telegram_not_connected" };
   const markup = { inline_keyboard: [[{ text: "דף האימות", url: pkg.links.reel.telegram }]] };
-  const call = async (method, body) => {
-    const r = await fetch(`https://api.telegram.org/bot${bot}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, reply_markup: markup, ...body }) });
-    const j = await r.json().catch(() => null);
-    return j?.ok && Number.isInteger(j.result?.message_id) ? { id: j.result.message_id } : { error: `telegram_${r.status}` };
-  };
+  const done = async (r) => { const j = await r.json().catch(() => null); return j?.ok && Number.isInteger(j.result?.message_id) ? { id: j.result.message_id } : { error: `telegram_${r.status}` }; };
+  const call = async (method, body) => done(await fetchImpl(`https://api.telegram.org/bot${bot}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, reply_markup: markup, ...body }) }));
+  const video = await reelUpload(files?.reel, fetchImpl).catch(() => null);
+  if (video) {
+    const form = new FormData();
+    form.set("chat_id", chat); form.set("caption", pkg.posts.telegram); form.set("supports_streaming", "true");
+    form.set("reply_markup", JSON.stringify(markup)); form.set("video", video, "reel.mp4");
+    const v = await done(await fetchImpl(`https://api.telegram.org/bot${bot}/sendVideo`, { method: "POST", body: form }));
+    if (v.id) return v;
+  }
   const v = await call("sendVideo", { video: files.reel, caption: pkg.posts.telegram, supports_streaming: true });
   return v.id ? v : call("sendMessage", { text: pkg.posts.telegram, disable_web_page_preview: true });
 }

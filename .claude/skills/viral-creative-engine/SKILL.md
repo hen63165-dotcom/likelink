@@ -95,8 +95,9 @@ and slide; it must read the meant letters forward, never closer to them reversed
 - In the room: "אישור ופרסום" or "דחייה". In chat, when she writes "מאשרת": approve through the machine door
   with the feed's Vault token (SQL via MCP):
   `select net.http_post(url := 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/creative/approve', headers := jsonb_build_object('content-type','application/json','x-v2-cron',(select decrypted_secret from vault.decrypted_secrets where name='v2_feed_cron')), body := '{"id":"cr-YYYYMMDD"}'::jsonb);`
-- Published by itself: Telegram (the reel with a "דף האימות" button), Bluesky, Mastodon, Threads (the post, then
-  the clean link as the first reply) — each only when connected in /admin; otherwise `<channel>_not_connected`.
+- Published by itself: Telegram (the reel with a "דף האימות" button, to @likelink_deals with the owner's own bot,
+  read from Supabase Vault since 29.11 — `v2_telegram.sql`, `io.js telegramCreds`), Bluesky, Mastodon, Threads (the
+  post, then the clean link as the first reply) — each only when connected; otherwise `<channel>_not_connected`.
 - Ready by hand (her two taps, with a trending sound): Instagram, TikTok, Facebook groups, WhatsApp; YouTube is
   queued for the Shorts workflow once connected. In a session: Instagram through Windsor `create_video_post`
   with the reel's release URL and the caption, then the first comment, then the Upload-Post AutoDM on "רדאר".
