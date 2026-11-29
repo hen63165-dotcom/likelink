@@ -11,11 +11,12 @@ import { pulseView } from "./public.js";
 import { SITE, cron, db, fail as failWith, hmac, out as outWith, sha256hex, visitorHash } from "./io.js";
 import { alert, ownerRoute } from "./owner.js";
 import { accountRoute } from "./account.js";
-import { feedCron, feedRoute, israelDay, postValue, quietNow } from "./feed.js";
+import { chooseVariant, feedCron, feedRoute, israelDay, postValue, quietNow } from "./feed.js";
 import { backupRoute } from "./backup.js";
 import { geoRoute, gradeOf, heDay, parseProofId } from "./geo.js";
 import { shortsRoute } from "./channels.js";
-import { evolveRoute } from "./evolve.js";
+import { evolveRoute, livePrefs } from "./evolve.js";
+import { creativeRoute } from "./creative.js";
 import { codeFingerprint } from "./fingerprint.js";
 import { watchRoute, wakeWatchers } from "./watch.js";
 import { manifestOf, otsBytes } from "./manifest.js";
@@ -79,7 +80,7 @@ async function route(req) {
     }
     const gate = lim.take(who);
     if (!gate.ok) return fail("limit", gate.why === "blocked" ? "blocked" : "slow_down", 429);
-    const ctx = { who, lim, authLim, enabled, resetFlags };
+    const ctx = { who, lim, authLim, enabled, resetFlags, postValue };
 
     // The command room (owner only; 404 to everyone else) and the accounts, sign-in and billing.
     const own = await ownerRoute(req, path, ctx);
@@ -103,6 +104,9 @@ async function route(req) {
     // "Tell me when the book locks": a browser's one-shot push address (public/v2-watch-sw.js).
     const wt = await watchRoute(req, path, ctx);
     if (wt) return wt;
+    // The creative approval queue's machine doors and the clean counted link (/l/<post>.<code> on the site).
+    const cr = await creativeRoute(req, path, { ...ctx, feedCron, chooseVariant, livePrefs, alert, v1Board, israelDay });
+    if (cr) return cr;
 
     // The verification manifest (/.well-known/likelink-proof.json on the site): commitments and graded measures only.
     if ((path === "/api/v2/manifest" || path === "/.well-known/likelink-proof.json") && req.method === "GET") {

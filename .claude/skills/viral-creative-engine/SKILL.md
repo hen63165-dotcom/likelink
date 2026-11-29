@@ -1,0 +1,128 @@
+---
+name: viral-creative-engine
+description: Radar V2's creative factory — the daily package (a 9:16 reel with a natural Hebrew voice and big RTL captions, a six-slide carousel, short posts per channel) made only from verified public records, its quality gate, the approval queue in /admin, approval-gated auto-publish, clean counted links, versioned templates that the bandit and the governed loop promote or roll back on the real funnel, and the audit of every older content path. Use before making or changing any reel, carousel, post, caption, hook, template, trigger word or link for LikeLink / Radar V2, when the owner asks for "תוכן", "ריל", "קרוסלה", "פוסט", "ויראלי", "UGC", "משפיענים", "תור אישור", or when a package fails its gate.
+---
+
+# Viral creative engine (Radar V2)
+
+The factory never depends on a conversation, an old design or a seller's video: every day it can make a
+package from the radar's own sealed records, which exist every day. Nothing it makes is published before
+the owner approves it.
+
+## The laws (binding, from CLAUDE.md)
+
+- **Zero leakage.** A package says only commitments and graded results: the day's SHA-256 root (as
+  `xxxxxxxx…xxxx`), the signature, the Bitcoin block, how many forecasts are open and when the first is graded,
+  hits and misses. Never how a forecast is made, an open call's name, a weight, a threshold, a source, a key.
+  The gate's `LEAK` words are the function's own `FORBIDDEN` (a test keeps them equal).
+- **True only.** Every number and date in every text is traced to the facts (`factWhitelist`); a future date
+  only when it is a scheduled grading day; the hash shown must be the root the renderer recomputed and the
+  function re-reads on ingest (`subjectHolds`).
+- **₪0.** Voice: edge-tts `he-IL-HilaNeural` (free). Frames: Chromium (Playwright) in RTL with the site's Heebo.
+  Video: FFmpeg on a GitHub runner. A paid provider is never called (the `ugc` slot in /admin stays locked:
+  `saved_locked`, see below).
+- **No music made or added** (the owner, 27.11). The reel carries the voice only. Shorts: voice only. Reels and
+  TikTok: the trending sound is picked in the app at posting time (the package's `sound` line says how).
+- **Shabbat.** Nothing is rendered on a scheduled Saturday run and nothing is published on Saturday or on Friday
+  from 15:00, Israel time (`quietIsrael`, equal to `feed.js quietNow`).
+- **Her approval first.** Every package waits in /admin → "תור אישור". Approve publishes; reject ends it; a
+  package nobody decided on expires after 3 days.
+
+## The pieces
+
+| Piece | File |
+| --- | --- |
+| Facts, templates, package, gate (pure) | `radar-v2/lib/creative.js` |
+| Renderer (voice, frames, reel, slides, OCR, spelling, upload, ingest) | `scripts/radar-v2/creative.mjs` |
+| Schedule | `.github/workflows/radar-v2-creative.yml` — 06:43 and 16:43 UTC on main (the second run refreshes a still-pending package when the day's seal lands later); a push to any other branch renders a preview to the `v2-creative-preview` release only |
+| Queue, publish, clean links | `radar-v2/edge/creative.js`; table `v2_creative_queue` (`radar-v2/supabase/v2_creative.sql`, applied via MCP); pg_cron `v2-creative` at :27 |
+| The room | `src/components/admin/CreativeTab.jsx` ("תור אישור") |
+| Spelling allowlist | `words.txt` beside this file (a word is added only after a person checked it) |
+| Tests | `tests/v2Creative.test.mjs` |
+
+## The package
+
+- **Reel (9:16, 9–20 s).** A new picture every 1–2 s: each scene shows its first caption line, then the whole
+  caption (and the hash) with the voice. Opens on a verified number shown huge (or a question), then the proof
+  (SHA-256 prefix, the Bitcoin block), the market line (open forecasts and the first grading day, or hits and
+  misses), and ends with the trigger word and a share ask. "קריינות: קול ממוחשב" on every frame.
+- **Carousel (6 slides, 1080×1350 PNG).** 1 a hook that stops the scroll (contrast or a costly mistake),
+  2–5 the story with the sealed data (misses included), 6 the trigger word and a share ask.
+- **Posts.** Telegram, Bluesky, Threads, Mastodon, Facebook groups, WhatsApp, Instagram, TikTok, YouTube.
+  No link and no UTM in any body; each ends with `כתבו "רדאר" …`. The link lives only in a DM, a bio, a first
+  comment (the reply on Bluesky, Mastodon and Threads) or Telegram's button.
+- **Clean counted links.** `https://likelink2.vercel.app/l/cr-YYYYMMDD-{r|c|p}.{ig|tt|yt|tg|bs|ma|th|fb|wa}` —
+  no query string. A person's click is counted for that post and channel (`v2_feed_step`), the first-party
+  cookie carries the funnel to a passkey sign-up and a paid plan, and the visitor lands on the home page.
+
+## The gate (nothing reaches the queue without it)
+
+Text: `hash_verified`, `hash_matches`, `hebrew_direction` (a word that opens with a final letter or closes with a
+non-final form is typed backwards), `hebrew_present`, `no_exclamation`, `no_hype`, `no_leak`, `no_link_in_body`,
+`no_limit_line`, `dates_traceable`, `numbers_traceable`, `trigger_last`, `lengths` (Bluesky 300, Threads and
+Mastodon 500, Telegram 1024, …), `captions_short`, `slides_count`, `voice_label`, `duration`.
+Measured on the runner: `render_format` (1080×1920 H.264 + AAC), `ocr_hebrew` (tesseract heb reads every frame
+and slide; it must read the meant letters forward, never closer to them reversed), `spelling` (hunspell he_IL),
+`slides_rendered`. The function runs the gate again on ingest and refuses a package whose subject it cannot read.
+
+## Approval → publish
+
+- In the room: "אישור ופרסום" or "דחייה". In chat, when she writes "מאשרת": approve through the machine door
+  with the feed's Vault token (SQL via MCP):
+  `select net.http_post(url := 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/creative/approve', headers := jsonb_build_object('content-type','application/json','x-v2-cron',(select decrypted_secret from vault.decrypted_secrets where name='v2_feed_cron')), body := '{"id":"cr-YYYYMMDD"}'::jsonb);`
+- Published by itself: Telegram (the reel with a "דף האימות" button), Bluesky, Mastodon, Threads (the post, then
+  the clean link as the first reply) — each only when connected in /admin; otherwise `<channel>_not_connected`.
+- Ready by hand (her two taps, with a trending sound): Instagram, TikTok, Facebook groups, WhatsApp; YouTube is
+  queued for the Shorts workflow once connected. In a session: Instagram through Windsor `create_video_post`
+  with the reel's release URL and the caption, then the first comment, then the Upload-Post AutoDM on "רדאר".
+- PUBLISHED only with each service's own id; the hourly beat retries what failed, at most 3 times.
+
+## Versions and evolution
+
+- Templates live in `REEL_TEMPLATES`, `CAROUSEL_TEMPLATES`, `POST_TEMPLATES`. A new version is **appended**
+  (`reel.question@2`), never edited in place, so each keeps its own record.
+- Each published package writes one `v2_growth_posts` row per kind (`cr_reel`, `cr_carousel`, `cr_post`, with
+  its variant). The plan door chooses tomorrow's version by Thompson sampling on value per post (click 1,
+  sign-up 25, each shekel 0.2); the governed loop (`evolve.js`, skill `skill-model-evolver`) promotes a version
+  only at p ≤ 0.05 out of sample with the security checks green, and rolls it back on a clear fall.
+- `wornTemplates`: a version whose last 10 posts bring under half of its earlier value per post is worn. The
+  daily run writes the next version from that week's research (below) and the bandit tests it against the old.
+- The market research is the daily run's job (WebSearch with sources), written into this file's "Formats"
+  section; a format is never copied from another creator's footage, music, words or likeness.
+
+## The external provider slot
+
+/admin → "חיבורי ערוצים" → "ספק וידאו חיצוני (שמור לעתיד)": a provider name and an API key, sealed (AES-256-GCM)
+like every channel. It is never checked against the provider (no paid call to test), and the plan door reports
+`adapter: { active: "builtin", external: "saved_locked" }` until three things exist: her explicit approval of the
+cost, `PAID_GENERATION=enabled`, and a reviewed integration for that provider.
+
+## Formats (research 29.11)
+
+- The first 1–3 seconds decide whether most viewers stay; full-screen 9:16; many watch muted, so captions
+  carry the message; demo and problem→proof structures sell best; 8–30 s
+  ([TikTok creative best practice](https://ads.tiktok.com/business/en-US/blog/tiktok-short-video-best-practice)).
+- Instagram ranks Reels by watch time, likes per reach and sends per reach; sends weigh most for reaching
+  non-followers, so every ending asks to send it to someone ([Buffer](https://buffer.com/resources//instagram-algorithms/),
+  [Later](https://later.com/blog/instagram-reels-algorithm/)).
+
+## The audit of 29.11 (what was weak, and the fix)
+
+1. **Links and UTM in post bodies** — the V2 feed's posts to Bluesky, Mastodon and Threads ended with the link;
+   Telegram's carried an "אימות: <link>" line; the daily Facebook-group texts carried a UTM link. Fixed: the
+   counted link is the first reply (`channels.js postThenLink`), Telegram gets a button (`feed.js telegramBody`),
+   the gate refuses a link in any body, and the daily routine's group posts end with the trigger word.
+2. **Cold posts that read like a user manual** ("במסלול החינמי עד 5 מוצרים") — the gate refuses limit lines;
+   cold posts say what is proven, then the trigger word.
+3. **Dead days from missing seller videos** — 29.11's two HOT+OPEN products had no store video. The factory
+   makes a package every day from the radar's own records, so a day is never empty.
+4. **Made-up music** — the hands-reel template still mixed a generated bed; removed (`HandsReel.tsx`). No music is
+   made or added anywhere.
+5. **Reversed Hebrew risk** — text drawn by FFmpeg can come out reversed; frames are drawn by Chromium and every
+   frame is read back by OCR.
+6. **Untraceable numbers** — every number and date in a package is traced to a verified record or the package
+   does not leave the runner.
+
+## Learned
+
+The weekly distillation writes what the governed loop decided into `LEARNED.md` beside this file.

@@ -1,0 +1,12 @@
+# Words hunspell's he_IL dictionary (Hspell) does not know, checked by a person before they were added.
+# One per line. A word here is allowed in a creative package; everything else must pass the dictionary.
+ביטקוין
+בביטקוין
+הבלוקצ
+בלוקצ
+יין
+רדאר
+הרדאר
+לרדאר
+לייקלינק
+אליאקספרס

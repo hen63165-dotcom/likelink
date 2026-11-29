@@ -7,7 +7,13 @@
 // A post goes out only from V2's own records (feed.js), with the channel's own counted link (?c=<channel>).
 import { SITE, config, db, openText, sealText, setConfig } from "./io.js";
 
-export const CHANNELS = Object.freeze(["bluesky", "mastodon", "threads", "youtube"]);
+export const CHANNELS = Object.freeze(["bluesky", "mastodon", "threads", "youtube", "ugc"]);
+// The creative factory's adapter slot (the owner, 29.11: "works at ₪0 from the first moment, and an outside UGC
+// provider's key can be connected later without changing the architecture"). The key is kept sealed like every
+// channel's, never checked against the provider (a paid endpoint is never called just to test it) and never used
+// while the paid lock is closed (PAID_GENERATION) and no provider integration has been approved and written; until
+// then every package is made by the built-in ₪0 renderer.
+export const UGC_PROVIDERS = Object.freeze(["heygen", "synthesia", "creatify", "arcads", "other"]);
 const BSKY = "https://bsky.social";
 
 /** The text for a channel with a length limit: the lines that fit, then the counted link (never cut mid-word). */
@@ -47,6 +53,10 @@ export function cleanDetails(ch, b = {}) {
   if (ch === "threads") {
     const d = { userId: s(b.userId, 30), token: s(b.token, 400) };
     return /^[0-9]{5,30}$/.test(d.userId) && /^[A-Za-z0-9._|-]{40,400}$/.test(d.token) ? d : null;
+  }
+  if (ch === "ugc") {
+    const d = { provider: s(b.provider, 30).toLowerCase(), apiKey: s(b.apiKey, 200) };
+    return UGC_PROVIDERS.includes(d.provider) && /^[A-Za-z0-9._:-]{16,200}$/.test(d.apiKey) ? d : null;
   }
   if (ch === "youtube") {
     const d = { clientId: s(b.clientId, 200), clientSecret: s(b.clientSecret, 120), refreshToken: s(b.refreshToken, 600) };
@@ -90,38 +100,70 @@ export async function checkDetails(ch, d, fetchImpl = fetch) {
       return { ok: true, public: { account: `@${String(j.username || "").slice(0, 60)}` } };
     }
     if (ch === "youtube") { await youtubeToken(d, fetchImpl); return { ok: true, public: {} }; }
+    if (ch === "ugc") return { ok: true, public: { provider: d.provider, state: "saved_locked" } };
   } catch (e) { return { ok: false, code: /^[a-z]+_[a-z0-9_]{1,30}$/.test(e?.message || "") ? e.message : `${ch}_unreachable` }; }
   return { ok: false, code: "bad_request" };
 }
 
-/** Sends one post to one channel. Returns { id } (the service's own id), { skip } or { error }. Never throws. */
-export async function sendTo(ch, d, { id, text_he }, fetchImpl = fetch) {
-  const link = channelLink(id, ch);
-  const lines = linesOf(text_he);
+/** A post with no link, then the clean link as its first reply (the pinned-comment pattern). */
+export async function postThenLink(ch, d, text, link, fetchImpl = fetch) {
+  const reply = `דף האימות 👈 ${link}`;
   try {
     if (ch === "bluesky") {
-      const s = await bskySession(d, fetchImpl);
-      const text = fitText(lines, link, 290);
-      const r = await fetchImpl(`${BSKY}/xrpc/com.atproto.repo.createRecord`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${s.accessJwt}` }, body: JSON.stringify({ repo: s.did, collection: "app.bsky.feed.post", record: bskyRecord(text, link) }) });
-      const j = await r.json().catch(() => null);
-      return r.ok && j?.uri ? { id: j.uri } : { error: `bluesky_${r.status}` };
+      const s = await fetchImpl("https://bsky.social/xrpc/com.atproto.server.createSession", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identifier: d.handle, password: d.appPassword }) }).then((r) => (r.ok ? r.json() : null));
+      if (!s?.accessJwt) return { error: "bluesky_session" };
+      const h = { "content-type": "application/json", authorization: `Bearer ${s.accessJwt}` };
+      const rec = (t, extra = {}) => ({ $type: "app.bsky.feed.post", text: t, createdAt: new Date().toISOString(), langs: ["he"], ...extra });
+      const a = await fetchImpl("https://bsky.social/xrpc/com.atproto.repo.createRecord", { method: "POST", headers: h, body: JSON.stringify({ repo: s.did, collection: "app.bsky.feed.post", record: rec(text) }) }).then((r) => r.json().catch(() => null));
+      if (!a?.uri) return { error: "bluesky_post" };
+      const enc = new TextEncoder();
+      const start = enc.encode(reply.slice(0, reply.indexOf(link))).length;
+      const ref = { uri: a.uri, cid: a.cid };
+      await fetchImpl("https://bsky.social/xrpc/com.atproto.repo.createRecord", { method: "POST", headers: h, body: JSON.stringify({ repo: s.did, collection: "app.bsky.feed.post", record: rec(reply, { reply: { root: ref, parent: ref }, facets: [{ index: { byteStart: start, byteEnd: start + enc.encode(link).length }, features: [{ $type: "app.bsky.richtext.facet#link", uri: link }] }] }) }) });
+      return { id: a.uri };
     }
     if (ch === "mastodon") {
-      const r = await fetchImpl(`${d.instance}/api/v1/statuses`, { method: "POST", headers: { authorization: `Bearer ${d.token}`, "content-type": "application/json", "idempotency-key": `ll2v2-${id}` }, body: JSON.stringify({ status: fitText(lines, link, 480), visibility: "public", language: "he" }) });
-      const j = await r.json().catch(() => null);
-      return r.ok && j?.id ? { id: String(j.id) } : { error: `mastodon_${r.status}` };
+      const h = { authorization: `Bearer ${d.token}`, "content-type": "application/json" };
+      const a = await fetchImpl(`${d.instance}/api/v1/statuses`, { method: "POST", headers: h, body: JSON.stringify({ status: text, visibility: "public", language: "he" }) }).then((r) => r.json().catch(() => null));
+      if (!a?.id) return { error: "mastodon_post" };
+      await fetchImpl(`${d.instance}/api/v1/statuses`, { method: "POST", headers: h, body: JSON.stringify({ status: reply, in_reply_to_id: a.id, visibility: "public", language: "he" }) });
+      return { id: String(a.id) };
     }
     if (ch === "threads") {
       const base = `https://graph.threads.net/v1.0/${d.userId}`;
-      const c = await fetchImpl(`${base}/threads?media_type=TEXT&text=${encodeURIComponent(fitText(lines, link, 480))}&access_token=${encodeURIComponent(d.token)}`, { method: "POST" });
-      const cj = await c.json().catch(() => null);
-      if (!c.ok || !cj?.id) return { error: `threads_${c.status}` };
-      const p = await fetchImpl(`${base}/threads_publish?creation_id=${encodeURIComponent(cj.id)}&access_token=${encodeURIComponent(d.token)}`, { method: "POST" });
-      const pj = await p.json().catch(() => null);
-      return p.ok && pj?.id ? { id: String(pj.id) } : { error: `threads_${p.status}` };
+      const t = encodeURIComponent(d.token);
+      const make = async (txt, replyTo) => {
+        const c = await fetchImpl(`${base}/threads?media_type=TEXT&text=${encodeURIComponent(txt)}${replyTo ? `&reply_to_id=${encodeURIComponent(replyTo)}` : ""}&access_token=${t}`, { method: "POST" }).then((r) => r.json().catch(() => null));
+        if (!c?.id) return null;
+        const p = await fetchImpl(`${base}/threads_publish?creation_id=${encodeURIComponent(c.id)}&access_token=${t}`, { method: "POST" }).then((r) => r.json().catch(() => null));
+        return p?.id ? String(p.id) : null;
+      };
+      const id = await make(text);
+      if (!id) return { error: "threads_post" };
+      await make(reply, id);
+      return { id };
     }
   } catch { return { error: `${ch}_unreachable` }; }
   return { skip: `${ch}_not_connected` };
+}
+
+/** Sends one post to one channel. Returns { id } (the service's own id), { skip } or { error }. Never throws. */
+export async function sendTo(ch, d, { id, text_he }, fetchImpl = fetch) {
+  // The 29.11 audit: a link in a post's body costs reach, so the post goes out without it and the counted link
+  // is its first reply (the pinned-comment pattern), on every channel that has replies.
+  const link = channelLink(id, ch);
+  const lines = linesOf(text_he);
+  const max = ch === "bluesky" ? 290 : 480;
+  if (!["bluesky", "mastodon", "threads"].includes(ch)) return { skip: `${ch}_not_connected` };
+  return postThenLink(ch, d, fitLines(lines, max), link, fetchImpl);
+}
+
+/** The lines that fit a limit, in order (a line that does not fit is left out whole, never cut). */
+export function fitLines(lines, max) {
+  const keep = [];
+  let used = 0;
+  for (const l of lines.filter(Boolean)) { if (used + l.length + 1 > max) continue; keep.push(l); used += l.length + 1; }
+  return keep.join("\n");
 }
 
 /* ------------------------------------------------------------- the sealed store */

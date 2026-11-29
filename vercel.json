@@ -36,6 +36,10 @@
       "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/go/:token"
     },
     {
+      "source": "/l/:slug",
+      "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/l/:slug"
+    },
+    {
       "source": "/proof/:id",
       "destination": "https://hen63165-dotcom.github.io/likelink/proof/:id"
     },

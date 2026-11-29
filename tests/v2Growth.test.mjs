@@ -86,7 +86,14 @@ test("channels: details are checked before they are kept, each post carries its 
   const fake = async (url, init) => {
     sent.push(url);
     if (url.endsWith("createSession")) return Response.json({ accessJwt: "jwt", did: "did:plc:x", handle: "likelink.bsky.social" });
-    if (url.endsWith("createRecord")) { assert.match(JSON.parse(init.body).record.text, /\?c=bluesky$/); return Response.json({ uri: "at://did:plc:x/app.bsky.feed.post/1" }); }
+    if (url.endsWith("createRecord")) {
+      // The owner, 29.11: no link in a post's body. The post goes out without it; the counted link is its first reply.
+      const rec = JSON.parse(init.body).record;
+      if (!rec.reply) { assert.doesNotMatch(rec.text, /https?:/); return Response.json({ uri: "at://did:plc:x/app.bsky.feed.post/1", cid: "c1" }); }
+      assert.match(rec.text, /\?c=bluesky$/);
+      assert.equal(rec.reply.root.uri, "at://did:plc:x/app.bsky.feed.post/1");
+      return Response.json({ uri: "at://did:plc:x/app.bsky.feed.post/2", cid: "c2" });
+    }
     return new Response(null, { status: 500 });
   };
   const r = await ch.sendTo("bluesky", { handle: "likelink.bsky.social", appPassword: "abcd-efgh-ijkl-mnop" }, { id: "seal-20261130", text_he: "רדאר V2 · 30.11.2026\nננעלו 46 תחזיות.\nאימות: https://likelink2.vercel.app/api/v2/f/seal-20261130" }, fake);
