@@ -37,10 +37,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Chromium and the fonts
+      - name: Playwright (the runner's Chrome) and the fonts
         run: |
           npm install --prefix /tmp/pw --no-audit --no-fund playwright@1.56.1 @fontsource/frank-ruhl-libre@5.3.0 @fontsource/heebo@5.3.0 >/dev/null
-          npx --prefix /tmp/pw playwright install --with-deps chromium >/dev/null
       - name: Today's public board
         env:
           GH_TOKEN: ${{ github.token }}

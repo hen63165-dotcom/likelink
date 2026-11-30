@@ -60,7 +60,8 @@ export async function renderPost(post, { out, fonts = process.env.FONTS || "", c
   if (!/^image\/(jpeg|png|webp)$/.test(type) || bytes.length < 8_000) return { ok: false, fails: ["photo_not_an_image"] };
   const dataUrl = `data:${type};base64,${bytes.toString("base64")}`;
   const css = fontCss(fonts);
-  const browser = await chromium.launch();
+  // The runner's own Chrome (as every renderer here), else Playwright's Chromium.
+  const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
   const result = { ok: true, frames: {} };
   try {
     for (const size of ["reel", "feed"]) {
