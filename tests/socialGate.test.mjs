@@ -134,25 +134,28 @@ test("every hook fits the frame: ≤12 words with its chip and call to action, t
   for (const s of ["נחתם 20.11 · בלוק ביטקוין 976,711", "נחתם היום בביטקוין · הציון בפומבי ב־15.12", "המחיר נרשם כל בוקר מ־16.11 · חתום בביטקוין"]) assert.ok(words(s).length <= SOCIAL.stampWords, s);
 });
 
-test("the photo covers at least 70% of every frame, and the Reels words sit inside the safe area", () => {
+test("the owner's editorial frames: the framed photo is the largest thing on every frame, the words in the safe area", () => {
   assert.equal(TEMPLATES.length, 6);
-  for (const size of ["reel", "feed"]) for (const layout of ["frame", "overlay"]) {
+  assert.deepEqual(TEMPLATES.filter((t) => t.startsWith("deal.")), ["deal.editorial", "deal.gallery"]);
+  for (const size of ["reel", "feed"]) for (const layout of ["editorial", "gallery"]) {
     const g = geometry(size, layout);
     const S = SIZES[size];
-    const card = g.card ? g.card[2] * g.card[3] : 0;
-    assert.ok((g.photo[2] * g.photo[3] - card) / (S.w * S.h) >= 0.7, `${size}.${layout}`);
-    if (size === "reel") { const w = g.card || g.band; assert.ok(w[1] + w[3] <= S.safeBottom, `${size}.${layout} words above the caption zone`); }
+    assert.ok((g.photo[2] * g.photo[3]) / (S.w * S.h) >= SOCIAL.heroShare, `${size}.${layout}`);
+    assert.ok(g.head[1] + g.head[3] <= g.photo[1], `${size}.${layout}: the headline ends above the photo`);
+    assert.ok(g.photo[1] + g.photo[3] < g.rule && g.rule < g.foot, `${size}.${layout}: photo, rule, foot in order`);
+    if (size === "reel") assert.ok(g.head[1] >= S.safeTop, `${size}.${layout}: under Instagram's top bar`);
   }
-  const html = frameHtml({ head: "המציאה האמיתית של היום", sub: "x", stamp: "y", disclosure: DISCLOSURE, image: PHOTO, layout: "frame" }, { size: "feed" });
+  const html = frameHtml({ kind: "deal", head: "המציאה האמיתית של היום", sub: "x", stamp: "y", disclosure: DISCLOSURE, image: PHOTO, layout: "editorial" }, { size: "feed" });
   assert.match(html, /#FAF9F7/);
+  assert.match(html, /בדיקת הראדאר היומית/);
   assert.ok(!/#0b0b0b|#1f2937|עוד שקט/.test(html), "the dark quiet slide is gone");
   // The renderer's checks fail a frame that breaks a rule.
-  const good = { natural: { w: 1000, h: 1000 }, loaded: true, heroVisible: 0.72 * 1080 * 1350, stampLines: 1, headLines: 2, wordsTop: 1000, wordsBottom: 1300, stampBottom: 0 };
+  const good = { natural: { w: 1000, h: 1000 }, loaded: true, heroVisible: 0.46 * 1080 * 1350, stampLines: 1, headLines: 2, wordsTop: 60, wordsBottom: 250, stampBottom: 1150 };
   const post = { head: "המציאה האמיתית של היום", sub: "301 „הנחות” היום אחרי העלאה", chip: "₪33.77 במקום ₪37.78", stamp: "המחיר נרשם כל בוקר מ־16.11 · חתום בביטקוין", caption: "" };
   assert.equal(frameQa(good, post, "feed").ok, true);
-  assert.deepEqual(frameQa({ ...good, heroVisible: 0.5 * 1080 * 1350 }, post, "feed").fails, ["hero_under_70"]);
+  assert.deepEqual(frameQa({ ...good, heroVisible: 0.3 * 1080 * 1350 }, post, "feed").fails, ["hero_under_share"]);
   assert.deepEqual(frameQa({ ...good, natural: { w: 300, h: 300 } }, post, "feed").fails, ["hero_small"]);
-  assert.deepEqual(frameQa({ ...good, heroVisible: 0.8 * 1080 * 1920, wordsTop: 100 }, post, "reel").fails, ["outside_safe_area"]);
+  assert.deepEqual(frameQa({ ...good, heroVisible: 0.5 * 1080 * 1920, wordsTop: 100, wordsBottom: 500, stampBottom: 1800 }, post, "reel").fails, ["outside_safe_area"]);
   assert.ok(frameQa(good, { ...post, head: "זה לא מבצע" }, "feed").fails.includes("negation_word"));
 });
 

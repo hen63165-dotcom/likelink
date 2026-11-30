@@ -77,8 +77,8 @@ const photoOf = (p) => imageCandidates(p).find((u) => /^https:/.test(u)) || p.im
 const sample = (kind, layout, head, sub, stamp, p) => ({ kind, layout, template: `${kind}.${layout}`, id: p.id, title: p.title, image: photoOf(p), head, sub, cta: "הקישור בביו", chip: null, stamp, disclosure: "#פרסומת · קישור שותפים", preview: "sample", name: `${kind}-${layout}`, facts: {} });
 const spare = products.filter((p) => !posts.some((x) => x.id === p.id)).reverse();
 for (const [kind, layout, head, sub, stamp] of [
-  ["reveal", "frame", "ננעל 7 ימים לפני הזינוק", "\u2066+117%\u2069 בהזמנות", "נחתם 20.11 · בלוק ביטקוין 976,711"],
-  ["find", "overlay", "תפסנו אותו לפני כולם", "\u2066+64%\u2069 הזמנות בשבוע", "נחתם היום בביטקוין · הציון בפומבי ב־14.12"],
+  ["reveal", "editorial", "ננעל 7 ימים לפני הזינוק", "\u2066+117%\u2069 בהזמנות", "נחתם 20.11 · בלוק ביטקוין 976,711"],
+  ["find", "gallery", "תפסנו אותו לפני כולם", "\u2066+64%\u2069 הזמנות בשבוע", "נחתם היום בביטקוין · הציון בפומבי ב־14.12"],
 ]) {
   for (let i = 0; i < 6 && spare.length; i++) if (await rendered(sample(kind, layout, head, sub, stamp, spare.shift()))) break;
 }

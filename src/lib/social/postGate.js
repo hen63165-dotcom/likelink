@@ -25,13 +25,14 @@ const pctLtr = (n) => `⁦${n > 0 ? "+" : ""}${Math.round(n)}%⁩`;
 export const SOCIAL = Object.freeze({
   maxWords: 12, // headline + sub line + chip + call to action, on the frame
   stampWords: 12, // the proof stamp, one quiet line
-  heroShare: 0.7, // the product photo covers at least 70% of every frame
+  heroShare: 0.42, // the framed product photo is the largest thing on every frame (the owner's designs, 30.11)
   revealWithinDays: 2, // a graded hit is revealed on its grading day or the next
   sameProductDays: 14,
   minDealPct: 5, // a real deal is at least 5% under the usual price the radar recorded
 });
 
-export const LAYOUTS = Object.freeze(["frame", "overlay"]);
+// The owner's designs (30.11): the photo framed on ivory, 4:5 (`editorial`) or square (`gallery`).
+export const LAYOUTS = Object.freeze(["editorial", "gallery"]);
 export const KINDS = Object.freeze(["reveal", "find", "deal"]);
 export const TEMPLATES = Object.freeze(KINDS.flatMap((k) => LAYOUTS.map((l) => `${k}.${l}`)));
 

@@ -80,12 +80,12 @@ export function frameQa(m, post, size) {
   const fails = [];
   if (!(m.natural.w >= 600 && m.natural.h >= 600)) fails.push("hero_small");
   if (!m.loaded) fails.push("hero_unloaded");
-  if (m.heroVisible / (S.w * S.h) < SOCIAL.heroShare) fails.push("hero_under_70");
+  if (m.heroVisible / (S.w * S.h) < SOCIAL.heroShare) fails.push("hero_under_share");
   const frameWords = words(post.head).length + words(post.sub).length + words(post.chip).length + words(post.cta).length;
   if (frameWords > SOCIAL.maxWords) fails.push("too_many_words");
   if (words(post.stamp).length > SOCIAL.stampWords) fails.push("stamp_long");
   if (m.stampLines > 1) fails.push("stamp_wraps");
-  if (m.headLines > 2) fails.push("head_three_lines");
+  if (m.headLines > (size === "reel" ? 3 : 2)) fails.push("head_too_many_lines");
   if (size === "reel" && (m.wordsTop < S.safeTop || m.wordsBottom > S.safeBottom || m.stampBottom > S.safeBottom)) fails.push("outside_safe_area");
   const text = [post.head, post.sub, post.chip, post.cta, post.stamp, post.caption].join("\n");
   if (NEGATION.test(text)) fails.push("negation_word");
@@ -151,7 +151,7 @@ export async function renderPost(post, { out, fonts = process.env.FONTS || "", c
         const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
         const covered = ["[data-role=words]", "[data-role=disclosure]", "[data-role=stamp]"].map(r).filter(Boolean).reduce((s, b) => s + overlap(hero, b), 0);
         const lines = (el) => { if (!el) return 0; const lh = parseFloat(getComputedStyle(el).lineHeight); return Math.round(el.getBoundingClientRect().height / lh); };
-        const stampEl = document.querySelector(".stamp span");
+        const stampEl = document.querySelector("[data-role=stamp]");
         const text = [...document.querySelectorAll("[data-role=words] *")].filter((e) => e.children.length === 0 && e.textContent.trim()).map((e) => e.getBoundingClientRect());
         return {
           loaded: img.complete && img.naturalWidth > 0, natural: { w: img.naturalWidth, h: img.naturalHeight },

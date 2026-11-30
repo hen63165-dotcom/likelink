@@ -1,13 +1,12 @@
 // 🖼️ LikeLink's social frames (the owner, 30.11: "bright warm ivory, a full-bleed studio product photo as the
 // hero, minimal bold scannable type, the proof as one quiet luxury stamp"). Pure: an HTML page per frame for
 // Chromium to render (scripts/social/render-post.mjs). Two sizes — the Reels cover (1080×1920) and the feed
-// post (1080×1350) — and two layouts per kind:
-//   frame   — the photo full-bleed over ≥70% of the frame, the words on an ivory band;
-//   overlay — the photo over the whole frame, the words on an ivory card laid over it.
-// Reels keep their words inside Instagram's safe area (under the top bar, above the caption and buttons).
-// Every string printed comes from the post (postGate.js); nothing is added here but the brand mark.
+// post (1080×1350) — and two layouts per kind (`geometry`): `editorial` (the photo 4:5) and `gallery` (square),
+// both after the owner's three designs of 30.11: a centred kicker and bold headline, the photo framed on ivory,
+// a thin warm rule, one quiet line at the foot. The Reels headline sits under Instagram's top bar.
+// Every string printed comes from the post (postGate.js); nothing is added here but the kicker.
 export const SIZES = Object.freeze({
-  reel: { w: 1080, h: 1920, safeTop: 250, safeBottom: 1500 },
+  reel: { w: 1080, h: 1920, safeTop: 250, safeBottom: 1860 },
   feed: { w: 1080, h: 1350, safeTop: 0, safeBottom: 1350 },
 });
 
@@ -15,59 +14,60 @@ export const PALETTE = Object.freeze({ ivory: "#FAF9F7", ink: "#151311", taupe: 
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-/** Where the photo and the words sit (px: left, top, width, height); the renderer's QA reads them back. */
-export function geometry(size = "feed", layout = "frame") {
+/**
+ * Where the photo and the words sit (px: left, top, width, height); the renderer's QA reads them back.
+ * The owner's three designs (30.11): a centred kicker and a bold centred headline at the top, the product
+ * photo framed with wide ivory margins, a thin warm rule under it and one quiet line at the foot.
+ *   editorial — the photo 4:5, as tall as the frame allows;
+ *   gallery   — the photo square, the headline a step larger.
+ */
+export function geometry(size = "feed", layout = "editorial") {
   const S = SIZES[size] || SIZES.feed;
-  if (size === "reel") return layout === "overlay" ? { photo: [0, 0, S.w, S.h], card: [40, 270, S.w - 80, 400] } : { photo: [0, 560, S.w, S.h - 560], band: [0, 0, S.w, 560] };
-  return layout === "overlay" ? { photo: [0, 0, S.w, S.h], card: [40, S.h - 40 - 330, S.w - 80, 330] } : { photo: [0, 0, S.w, 960], band: [0, 960, S.w, S.h - 960] };
+  if (size === "reel") return layout === "gallery"
+    ? { head: [80, 270, S.w - 160, 330], photo: [70, 640, S.w - 140, S.w - 140], rule: 1600, foot: 1640 }
+    : { head: [80, 260, S.w - 160, 300], photo: [100, 590, S.w - 200, Math.round((S.w - 200) * 1.25)], rule: 1730, foot: 1762 };
+  return layout === "gallery"
+    ? { head: [70, 56, S.w - 140, 196], photo: [140, 262, S.w - 280, S.w - 280], rule: 1086, foot: 1112 }
+    : { head: [70, 56, S.w - 140, 190], photo: [130, 262, S.w - 260, Math.round((S.w - 260) * 0.98)], rule: 1086, foot: 1112 };
 }
+
+/** The kicker over the headline, per kind (the owner's designs: "LIKELINK RADAR", "בדיקת הראדאר היומית"). */
+export const KICKER = Object.freeze({ reveal: "LIKELINK RADAR", find: "נעילת היום · LIKELINK", deal: "בדיקת הראדאר היומית" });
 
 /** The page for one frame. `image` is a data URL (or https URL) of the verified store photo. */
 export function frameHtml(post, { size = "feed", fontCss = "", image = post?.image } = {}) {
   const S = SIZES[size] || SIZES.feed;
   const P = PALETTE;
-  const overlay = post.layout === "overlay";
   const reel = size === "reel";
-  const g = geometry(size, overlay ? "overlay" : "frame");
+  const g = geometry(size, post.layout === "gallery" ? "gallery" : "editorial");
   const box = (r) => `left:${r[0]}px;top:${r[1]}px;width:${r[2]}px;height:${r[3]}px;`;
-  const words = g.card || g.band;
-  const stampTop = reel ? 1430 : null;
-  // The overlay card is as tall as its words: anchored under the Reels top bar, or above the feed's bottom edge.
-  const wordsBox = !g.card ? box(words) : reel ? `left:${g.card[0]}px;top:${g.card[1]}px;width:${g.card[2]}px;max-height:${g.card[3]}px;` : `left:${g.card[0]}px;bottom:40px;width:${g.card[2]}px;max-height:${g.card[3]}px;`;
+  const big = post.layout === "gallery";
   const css = `${fontCss}
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:${S.w}px;height:${S.h}px;overflow:hidden;background:${P.ivory};color:${P.ink};font-family:Heebo,"Noto Sans Hebrew",sans-serif;-webkit-font-smoothing:antialiased}
+.top{position:absolute;${box(g.head)}display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center}
+.kicker{font-weight:500;font-size:${reel ? 30 : 22}px;letter-spacing:.22em;color:${P.espresso};margin-bottom:${reel ? 30 : 14}px;unicode-bidi:isolate}
+.head{font-weight:800;font-size:${reel ? (big ? 88 : 80) : big ? 62 : 56}px;line-height:1.16;letter-spacing:-.01em;color:#2a2622;text-wrap:balance}
+.sub{margin-top:${reel ? 18 : 10}px;font-weight:500;font-size:${reel ? 36 : 26}px;color:${P.taupe}}
+.sub b{font-weight:700;color:${P.ink};padding:0 6px}
 .photo{position:absolute;${box(g.photo)}overflow:hidden;background:#efece7}
 .photo img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
-.words{position:absolute;${wordsBox}display:flex;flex-direction:column;justify-content:${reel && !overlay ? "flex-start" : "center"};padding:${reel && !overlay ? "262px 72px 26px" : overlay ? "40px 56px" : "40px 64px 34px"};${g.card ? `background:rgba(250,249,247,.94);border-radius:28px;box-shadow:0 18px 50px rgba(21,19,17,.18);` : `background:${P.ivory};`}}
-.brand{font-weight:700;font-size:${reel ? 26 : 24}px;letter-spacing:.32em;color:${P.taupe};direction:ltr;text-align:right;margin-bottom:${reel ? 12 : 16}px}
-.head{font-family:Frank,"Frank Ruhl Libre",Georgia,serif;font-weight:700;font-size:${reel ? 76 : 62}px;line-height:1.08;letter-spacing:-.005em;text-wrap:balance}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;margin-top:${reel ? 16 : 18}px}
-.sub{font-weight:500;font-size:${reel ? 34 : 30}px;color:${P.espresso}}
-.chip{font-weight:700;font-size:${reel ? 32 : 28}px;padding:8px 20px;border:1.5px solid ${P.ink};border-radius:999px;direction:rtl;unicode-bidi:isolate}
-.cta{font-weight:700;font-size:${reel ? 30 : 26}px;color:${P.ink};border-bottom:2px solid ${P.ink};padding-bottom:2px}
-.stamp{font-weight:400;font-size:${reel ? 24 : 21}px;color:${P.stamp};letter-spacing:.01em;display:flex;align-items:center;gap:10px}
-.stamp i{display:inline-block;width:9px;height:9px;border-radius:50%;background:${P.stamp}}
-.inband .stamp{margin-top:auto;padding-top:18px;border-top:1px solid ${P.hair}}
-.foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;border-top:1px solid ${P.hair}}
-.foot .stamp{margin:0;padding:0;border:0}
-.pill{position:absolute;background:rgba(250,249,247,.9);border-radius:999px;padding:9px 18px}
-.disc{font-weight:500;font-size:${reel ? 22 : 20}px;color:${P.espresso}}`;
-  const stampHtml = `<div class="stamp"><i></i><span>${esc(post.stamp)}</span></div>`;
-  // The feed and the Reels "frame" keep the stamp under their words; the Reels "overlay" lays it on the photo, above the caption zone.
-  const inBandStamp = !reel || !overlay;
-  const bandDisclosure = reel && !overlay; // the Reels band carries the disclosure too, so the photo stays whole
-  const discTop = reel ? 700 : 28;
+.rule{position:absolute;left:${g.photo[0]}px;width:${g.photo[2]}px;top:${g.rule}px;height:2px;background:linear-gradient(90deg,rgba(201,184,163,0),#C9B8A3 18%,#C9B8A3 82%,rgba(201,184,163,0))}
+.foot{position:absolute;left:60px;right:60px;top:${g.foot}px;display:flex;flex-direction:column;align-items:center;gap:${reel ? 12 : 8}px;text-align:center}
+.stamp{font-weight:500;font-size:${reel ? 30 : 22}px;color:${P.espresso};letter-spacing:.01em}
+.disc{font-weight:400;font-size:${reel ? 22 : 17}px;color:${P.stamp}}`;
+  const kicker = KICKER[post.kind] || "LIKELINK RADAR";
+  const subLine = [post.sub ? esc(post.sub) : "", post.chip ? `<b data-role="chip">${esc(post.chip)}</b>` : ""].filter(Boolean).join(" · ");
+  const foot = [post.stamp, post.cta].filter(Boolean).map(esc).join(" · ");
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>${css}</style></head><body>
-<div class="photo" data-role="hero"><img src="${esc(image)}" alt=""></div>
-<div class="words ${inBandStamp ? "inband" : ""}" data-role="words">
-  <div class="brand">LIKELINK</div>
-  <div class="head" data-role="head" data-fit="${reel && !overlay ? 1 : 2}">${esc(post.head)}</div>
-  <div class="row">${post.sub ? `<span class="sub" data-role="sub">${esc(post.sub)}</span>` : ""}${post.chip ? `<span class="chip" data-role="chip">${esc(post.chip)}</span>` : ""}${post.cta ? `<span class="cta" data-role="cta">${esc(post.cta)}</span>` : ""}</div>
-  ${inBandStamp ? (bandDisclosure ? `<div class="foot">${stampHtml}<span class="disc" data-role="disclosure">${esc(post.disclosure)}</span></div>` : stampHtml) : ""}
+<div class="top" data-role="words">
+  <div class="kicker">${esc(kicker)}</div>
+  <div class="head" data-role="head" data-fit="${reel ? 3 : 2}">${esc(post.head)}</div>
+  ${subLine ? `<div class="sub" data-role="sub">${subLine}</div>` : ""}
 </div>
-${reel && overlay ? `<div class="pill" data-role="stamp" style="right:50%;transform:translateX(50%);top:${stampTop}px">${stampHtml}</div>` : ""}
-${post.preview ? `<div class="pill" style="left:28px;top:${bandDisclosure ? 590 : discTop}px;background:#b42318;color:#fff;font-weight:700;font-size:22px">${post.preview === "real" ? "תצוגה מקדימה" : "דוגמה לתבנית · נתוני דוגמה"}</div>` : ""}
-${bandDisclosure ? "" : `<div class="pill disc" data-role="disclosure" style="right:28px;top:${discTop}px">${esc(post.disclosure)}</div>`}
+<div class="photo" data-role="hero"><img src="${esc(image)}" alt=""></div>
+<div class="rule"></div>
+<div class="foot"><div class="stamp" data-role="stamp">${foot}</div><div class="disc" data-role="disclosure">${esc(post.disclosure)}</div></div>
+${post.preview ? `<div style="position:absolute;left:24px;top:${reel ? 200 : 14}px;background:#b42318;color:#fff;border-radius:999px;padding:6px 14px;font-weight:700;font-size:${reel ? 22 : 16}px">${post.preview === "real" ? "תצוגה מקדימה" : "דוגמה לתבנית · נתוני דוגמה"}</div>` : ""}
 </body></html>`;
 }
