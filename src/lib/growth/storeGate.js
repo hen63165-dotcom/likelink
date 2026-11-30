@@ -136,10 +136,25 @@ export function beforeMarket({ title = "", orders = null, series = [] } = {}, { 
   return r.ok ? { ok: true, reason: null, momentum: r.momentum, p: r.p } : { ok: false, reason: r.reason, momentum: r.momentum };
 }
 
-/** The whole gate: `beforeMarket`, then the market verdict. `ok` only for a hot, open, nameless item. */
+/**
+ * The kind's own market, by the call gate's rule (callGate.js: a kind is saturated when its matching listings counted
+ * today are over SATURATION.maxSimilar; unread is never open). On the shelf the kind is the look, read by its own
+ * search words. The audit of 1.12 showed why both are needed: the item's most specific phrase can be an incidental
+ * pair ("cold snowy" for a faux-fur bucket hat, 340 listings) while the look itself counts 2,313.
+ */
+export function kindVerdict(kindListings, { rules = STORE_GATE } = {}) {
+  if (kindListings === undefined) return null; // no kind given: the item's own read decides
+  if (!Number.isFinite(kindListings)) return { state: "UNMEASURED", reason: "kind_unread" };
+  if (kindListings > rules.maxSimilar) return { state: "SATURATED", reason: "kind_saturated", similar: kindListings };
+  return null;
+}
+
+/** The whole gate: `beforeMarket`, the kind's market, then the item's market. `ok` only for a hot, open, nameless item. */
 export function storeVerdict(item = {}, market = {}, { rules = STORE_GATE } = {}) {
   const pre = beforeMarket(item, { rules });
   if (!pre.ok) return pre;
+  const kind = kindVerdict(item.kindListings, { rules });
+  if (kind) return { ok: false, reason: kind.reason, momentum: pre.momentum, market: kind };
   const mv = marketVerdict({ orders: item.orders, ...market });
   return mv.state === "OPEN" ? { ok: true, reason: null, momentum: pre.momentum, p: pre.p, market: mv } : { ok: false, reason: mv.reason, momentum: pre.momentum, market: mv };
 }

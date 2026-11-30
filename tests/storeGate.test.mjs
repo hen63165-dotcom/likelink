@@ -158,3 +158,13 @@ test("a seller's label is never the name the market is read by (EILIECK, IYEAL, 
   assert.equal(marketPhrase(titles[2], pool), "moissanite necklace");
   assert.equal(withoutSellerLabel("LED USB Desk Lamp", pool.words), "LED USB Desk Lamp", "three-letter capitals are product words");
 });
+
+test("the kind's own market decides too (the call gate's rule): a saturated look adds nothing, however rare the item's phrase", () => {
+  const item = { title: "Winter fluffy faux fur bucket hat cold snowy", orders: 1300, series: rising };
+  const open = { phrase: "cold snowy", similar: 340, suggestions: [] };
+  assert.equal(storeVerdict({ ...item, kindListings: 2313 }, open).reason, "kind_saturated");
+  assert.equal(storeVerdict({ ...item, kindListings: null }, open).reason, "kind_unread");
+  assert.equal(storeVerdict({ ...item, kindListings: 1995 }, open).ok, true);
+  const src = readFileSync("scripts/catalog/shelf-pick.mjs", "utf8");
+  assert.match(src, /kindListings: Number\.isFinite\(c\.listings\)/);
+});

@@ -11,8 +11,9 @@
 //   3. hot now: its own 30-day orders ≥ +10% a week against a reading 3–14 days older (≥ 300 orders) — read here every
 //      morning into the shelf's history, so one reading is never hot;
 //   4. a rise beyond counting noise (p ≤ 0.05 against a flat week);
-//   5. the market read today: ≤ 2,000 store listings for its own most specific name and no tiktok / viral / trending /
-//      amazon in Google's US suggestions; unread is never open.
+//   5. the market read today: the look itself ≤ 2,000 store listings for its own search words (the call gate's rule for
+//      a kind), and ≤ 2,000 listings for the item's own most specific name with no tiktok / viral / trending / amazon in
+//      Google's US suggestions; unread is never open.
 // Then, as before: new to the shop, no words laid over the main photo (OCR), one per look, at most 8, shoes and bags
 // left for her eye. The fastest rise goes first, never the biggest seller. A morning where nothing passes adds nothing
 // ("עוד שקט"). The report counts every refusal by its reason; nothing is invented to fill a day.
@@ -142,11 +143,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const canSuggest = await suggestionsAllowed();
   const passed = [];
   for (const c of readOrder(ok)) {
+    if (!(Number.isFinite(c.listings) && c.listings <= 2000)) { verdicts.set(String(c.id), { ok: false, reason: Number.isFinite(c.listings) ? "kind_saturated" : "kind_unread" }); continue; }
     const phrase = marketPhrase(c.title, pool);
     const similar = phrase ? await listingsFor(phrase, env) : null;
     const suggestions = phrase && canSuggest ? await suggestionsFor(phrase) : null;
     await pause(300);
-    const v = storeVerdict({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [] }, { phrase, similar, suggestions });
+    const v = storeVerdict({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [], kindListings: Number.isFinite(c.listings) ? c.listings : null }, { phrase, similar, suggestions });
     verdicts.set(String(c.id), v);
     if (v.ok) passed.push({ ...c, market: v.market });
   }
