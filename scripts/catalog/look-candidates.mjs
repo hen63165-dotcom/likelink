@@ -59,6 +59,16 @@ export const LOOKS = Object.freeze([
   { id: "track-jacket", q: "women retro track jacket zip", he: "ז׳קט טרנינג רטרו", look: "Adidas Firebird" },
   { id: "barrel-jeans", q: "barrel leg jeans women", he: "ג׳ינס חבית", look: "Agolde" },
   { id: "mary-janes", q: "mary jane shoes women buckle", he: "נעלי מרי ג׳יין", look: "Miu Miu" },
+  // Sneakers in plainer words (30.11: the first words returned nothing without a logo and enough orders).
+  { id: "retro-sneakers", q: "women retro sneakers", he: "סניקרס רטרו", look: "New Balance 530 / 327" },
+  { id: "chunky-sneakers", q: "women chunky sneakers", he: "סניקרס עבות", look: "New Balance 9060" },
+  { id: "suede-sneakers", q: "women suede sneakers low top", he: "סניקרס זמש נמוכות", look: "Adidas Samba / Gazelle" },
+  { id: "platform-sneakers", q: "women platform sneakers white", he: "סניקרס פלטפורמה", look: "Veja / Alexander McQueen" },
+  { id: "kids-sneakers", q: "kids sneakers light up", he: "סניקרס לילדים", look: "kids trend" },
+  { id: "kids-set", q: "kids tracksuit set", he: "חליפת טרנינג לילדים", look: "kids athleisure" },
+  { id: "home-throw", q: "boucle throw pillow cover", he: "כרית בוקלה", look: "home trend" },
+  { id: "home-lamp", q: "mushroom table lamp", he: "מנורת פטרייה", look: "home trend" },
+  { id: "home-vase", q: "bubble candle aesthetic", he: "נר בועות", look: "home trend" },
 ]);
 
 const env = process.env;
