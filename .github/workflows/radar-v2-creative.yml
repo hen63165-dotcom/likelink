@@ -74,9 +74,10 @@ jobs:
         id: own
         env:
           GH_TOKEN: ${{ github.token }}
+          VOICE_MACHINE_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
         run: |
           style=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("scripts/radar-v2/voice.json","utf8")).style||"edge")')
-          sample=0; gh release view v2-voice --json assets -q '.assets[].name' 2>/dev/null | grep -qx owner-voice.enc && sample=1
+          sample=0; [ "$style" = "disguised" ] && [ "$(node scripts/radar-v2/voice.mjs has 2>/dev/null)" = "yes" ] && sample=1
           if [ "$style" = "model" ] || { [ "$style" = "disguised" ] && [ "$sample" = "1" ]; }; then echo "ready=1" >> "$GITHUB_OUTPUT"; else echo "ready=0" >> "$GITHUB_OUTPUT"; fi
           echo "voice chosen: $style; her sealed sample: $([ "$sample" = 1 ] && echo yes || echo no)"
       - uses: actions/setup-python@v5

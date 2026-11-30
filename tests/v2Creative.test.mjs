@@ -320,3 +320,30 @@ test("a voice line enters the reel only when speech recognition hears it almost 
   const py = readFileSync(new URL("../scripts/media/voice/speak.py", import.meta.url), "utf8");
   assert.match(py, /MAX_CER = float\(os\.environ\.get\("LIKELINK_MAX_CER", "0\.25"\)\)/);
 });
+
+// 🎙️ Her sealed sample lives in her private database (the owner, 30.11: "if it is encrypted and protected, I approve").
+test("the voice door: the machine's secret only, else the same 404 as an unknown address; the answer is still sealed", async () => {
+  const { creativeRoute } = await import("../radar-v2/edge/creative.js");
+  const req = (auth) => new Request("https://x/api/v2/creative/voice", { method: "POST", headers: auth ? { authorization: auth } : {} });
+  for (const auth of [null, "Bearer wrong-secret", "Bearer "]) {
+    const r = await creativeRoute(req(auth), "/api/v2/creative/voice", {});
+    assert.equal(r.status, 404, `refused like an unknown address (${auth})`);
+  }
+  const sql = readFileSync(new URL("../radar-v2/supabase/v2_voice.sql", import.meta.url), "utf8");
+  assert.match(sql, /revoke all on function public\.v2_owner_voice\(\) from public, anon, authenticated;/);
+  assert.match(sql, /grant execute on function public\.v2_owner_voice\(\) to service_role;/);
+  assert.doesNotMatch(sql, /create_secret\(/, "the sealed sample itself is never in the repository");
+});
+
+test("the runner fetches the sealed sample with the machine's secret, and keeps only bytes that are a sealed sample", async () => {
+  const { fetchSealed, VOICE_DOOR } = await import("../scripts/radar-v2/voice.mjs");
+  const sealed = Buffer.concat([Buffer.from("LLVC1"), Buffer.alloc(120, 7)]);
+  const seen = [];
+  const ok = async (url, init) => { seen.push({ url, auth: init.headers.authorization }); return Response.json({ sealed: sealed.toString("hex") }); };
+  assert.deepEqual(await fetchSealed({ VOICE_MACHINE_SECRET: "machine-secret-1" }, ok), sealed);
+  assert.equal(seen[0].url, VOICE_DOOR);
+  assert.equal(seen[0].auth, "Bearer machine-secret-1");
+  assert.equal(await fetchSealed({}, ok), null, "no secret: nothing is asked");
+  assert.equal(await fetchSealed({ VOICE_MACHINE_SECRET: "machine-secret-1" }, async () => Response.json({ sealed: "00ff" })), null, "anything but a sealed sample is refused");
+  assert.equal(await fetchSealed({ VOICE_MACHINE_SECRET: "machine-secret-1" }, async () => new Response("", { status: 404 })), null);
+});

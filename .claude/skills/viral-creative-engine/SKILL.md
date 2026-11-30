@@ -22,10 +22,16 @@ the owner approves it.
   clone my voice"): Chatterbox Multilingual (MIT, open weights, its own inaudible watermark) on the runner with her
   sample as `--ref` (`scripts/media/voice/speak.py`: Dicta's Hebrew vowels, three takes a line, kept only when
   ivrit.ai's Hebrew speech recognition hears exactly the line). Her sample is never in the repository or public in
-  the clear: `scripts/radar-v2/voice.mjs` encrypts it to an X25519 key (ECIES → `owner-voice.enc` on the `v2-voice`
-  pre-release); the private half is sealed with V2's machine key (`voice-key.enc`, made once by Actions → "Radar V2
-  voice key", never replaced); only the creative runner opens it, into its temp folder, deleted after the voice step,
-  and her cloned lines never reach a release except inside the reel. "קריינות: קול ממוחשב" stays on a cloned voice.
+  the clear: `scripts/radar-v2/voice.mjs` encrypts it to an X25519 key (ECIES), and the sealed bytes live in Supabase
+  Vault as `v2_owner_voice` (her private database; the owner, 30.11: "if it is encrypted and protected, I approve"),
+  read only by the service role through `v2_owner_voice()` (`radar-v2/supabase/v2_voice.sql`) and the function's
+  machine door `/api/v2/creative/voice` (cron auth, 404 otherwise); never in the repository or a public file, even
+  sealed (a push of the sealed file was refused as a privacy leak, rightly). The private half is sealed with V2's
+  machine key (`voice-key.enc` on the `v2-voice` pre-release, made once by Actions → "Radar V2 voice key", never
+  replaced); only the creative runner opens the sample, into its temp folder, deleted after the voice step, and her
+  voice is never cloned unchanged: `voice.json` style `disguised` moves pitch and formants together (`DISGUISE`,
+  4–15%) before the model hears it; `model` is the open model's own voice. Her cloned lines never reach a release
+  except inside the reel. "קריינות: קול ממוחשב" stays on a cloned voice.
   Without her sample, or when a line fails the read-back: edge-tts `he-IL-HilaNeural` at its natural pace (+0%, faster
   only to fit 20 s). Every voice reads `sayAs` of the line (dates as words, 2–10 in the noun's gender, "ביטקוין" with
   its vowels); the captions and posts never change. Frames: Chromium (Playwright) in RTL with the site's Heebo; the

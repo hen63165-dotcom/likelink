@@ -8,8 +8,9 @@
 // 2. The owner's own voice, cloned by an open model (Chatterbox Multilingual, MIT; scripts/media/voice/speak.py with
 //    --ref: Hebrew vowels from Dicta, every line read back by Hebrew speech recognition and kept only when it matches,
 //    three takes a line). Her sample is never in the repository or in a public file in the clear: it is encrypted to an
-//    X25519 public key (ECIES: X25519 → HKDF-SHA256 → AES-256-GCM) and kept as `owner-voice.enc` on the `v2-voice`
-//    pre-release. The private half is sealed with V2's machine key (HKDF over the workflows' secret, then scrypt and
+//    X25519 public key (ECIES: X25519 → HKDF-SHA256 → AES-256-GCM) and kept, still sealed, in Supabase Vault (her
+//    private database, radar-v2/supabase/v2_voice.sql; the owner, 30.11: "if it is encrypted and protected, I approve"),
+//    read only through the function's machine door. The private half is sealed with V2's machine key (HKDF over the workflows' secret, then scrypt and
 //    AES-256-GCM, radar-state.mjs sealStrong) as `voice-key.enc`, made once on a runner (`keygen`) and never replaced,
 //    so only a workflow run can open the sample, into the runner's temporary folder, and it is deleted after the run.
 //    The reel keeps "קריינות: קול ממוחשב": a cloned voice is still made by a computer (and Chatterbox marks its audio
@@ -18,7 +19,8 @@
 // Usage:
 //   node scripts/radar-v2/voice.mjs keygen                      (runner: make the key once, else print the public key)
 //   node scripts/radar-v2/voice.mjs seal <sample.wav> <pub.txt> <owner-voice.enc>   (anywhere: encrypt her sample)
-//   node scripts/radar-v2/voice.mjs open <out.wav>              (runner: download both files and decrypt the sample)
+//   node scripts/radar-v2/voice.mjs open <out.wav>              (runner: fetch the sealed sample and decrypt it)
+//   node scripts/radar-v2/voice.mjs has                         (runner: "yes" when her sealed sample can be fetched)
 import { createCipheriv, createDecipheriv, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -155,25 +157,44 @@ const gh = (args, opts = {}) => execFileSync("gh", args, { stdio: ["ignore", "pi
 function releaseAssets() {
   try { return JSON.parse(gh(["release", "view", VOICE_RELEASE, "--json", "assets"]).toString()).assets.map((a) => a.name); } catch { return null; }
 }
-function download(dir) {
-  mkdirSync(dir, { recursive: true });
-  gh(["release", "download", VOICE_RELEASE, "-D", dir, "--clobber", "-p", VOICE_FILES.key, "-p", VOICE_FILES.pub, "-p", VOICE_FILES.sample]);
+
+export const VOICE_DOOR = "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2/api/v2/creative/voice";
+
+/** Her sealed sample from the private database (the function's machine door), or null. Still sealed. */
+export async function fetchSealed(env = process.env, fetchImpl = globalThis.fetch) {
+  const secret = String(env.VOICE_MACHINE_SECRET || env.AUTOPILOT_SECRET || "");
+  if (secret.length < 8) return null;
+  try {
+    const r = await fetchImpl(VOICE_DOOR, { method: "POST", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" }, body: "{}", signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) return null;
+    const hex = String((await r.json())?.sealed || "");
+    const buf = /^[0-9a-f]+$/.test(hex) ? Buffer.from(hex, "hex") : null;
+    return buf && buf.subarray(0, 5).equals(MAGIC) ? buf : null;
+  } catch { return null; }
 }
 
-/** True when her sample and the key are on the release (no secret needed to ask). */
-export function sampleReady() {
+/** True when the key is on the release and her sealed sample is on it or in the private database. */
+export async function sampleReady(env = process.env) {
   const a = releaseAssets();
-  return Boolean(a && a.includes(VOICE_FILES.key) && a.includes(VOICE_FILES.sample));
+  if (!a || !a.includes(VOICE_FILES.key)) return false;
+  return a.includes(VOICE_FILES.sample) || Boolean(await fetchSealed(env));
 }
 
 /** Decrypt her sample into `out` (a runner's temporary folder). Returns true, or false when it is absent or closed. */
-export function openToFile(out, env = process.env) {
-  if (!voiceWrapKeys(env).length || !sampleReady()) return false;
+export async function openToFile(out, env = process.env) {
+  if (!voiceWrapKeys(env).length) return false;
+  const a = releaseAssets();
+  if (!a || !a.includes(VOICE_FILES.key)) return false;
   const dir = join(process.env.RUNNER_TEMP || "/tmp", `voice-${process.pid}`);
   try {
-    download(dir);
+    mkdirSync(dir, { recursive: true });
+    gh(["release", "download", VOICE_RELEASE, "-D", dir, "--clobber", "-p", VOICE_FILES.key, "-p", VOICE_FILES.pub]);
+    let sealed = null;
+    if (a.includes(VOICE_FILES.sample)) { gh(["release", "download", VOICE_RELEASE, "-D", dir, "--clobber", "-p", VOICE_FILES.sample]); sealed = readFileSync(join(dir, VOICE_FILES.sample)); }
+    else sealed = await fetchSealed(env);
+    if (!sealed) return false;
     const { privateKey, pub } = openVoiceKey(readFileSync(join(dir, VOICE_FILES.key)), env);
-    writeFileSync(out, openSample(readFileSync(join(dir, VOICE_FILES.sample)), privateKey, pub));
+    writeFileSync(out, openSample(sealed, privateKey, pub));
     return true;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
@@ -214,8 +235,12 @@ async function cli() {
     console.log(`sealed ${inFile} → ${outFile}`);
     return;
   }
+  if (cmd === "has") {
+    console.log((await sampleReady()) ? "yes" : "no");
+    return;
+  }
   if (cmd === "open") {
-    const ok = openToFile(args[0]);
+    const ok = await openToFile(args[0]);
     console.log(ok ? "voice sample: opened for this run" : "voice sample: absent or closed (the computer voice is used)");
     return;
   }

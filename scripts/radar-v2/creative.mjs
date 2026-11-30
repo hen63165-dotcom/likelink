@@ -303,7 +303,7 @@ function speak(text, file, rate = "+0%") {
 // never cloned unchanged. Every line is read three times and kept only when Hebrew speech recognition hears exactly
 // the line (scripts/media/voice/speak.py). Anything short of that: the computer voice.
 const voiceChoice = () => { try { return voiceConfig(JSON.parse(readFileSync("scripts/radar-v2/voice.json", "utf8"))); } catch { return voiceConfig({}); } };
-function ownVoice(scenes) {
+async function ownVoice(scenes) {
   const choice = voiceChoice();
   if (process.env.NO_TTS || process.env.CREATIVE_VOICE === "edge" || choice.style === "edge") return null;
   const ref = join(process.env.RUNNER_TEMP || OUT, `owner-voice-${process.pid}.wav`);
@@ -311,7 +311,7 @@ function ownVoice(scenes) {
   try {
     const args = [];
     if (choice.style === "disguised") {
-      if (!openToFile(ref)) { log("voice: no sealed sample on this runner; the computer voice is used"); return null; }
+      if (!(await openToFile(ref))) { log("voice: no sealed sample on this runner; the computer voice is used"); return null; }
       run("ffmpeg", ["-y", "-v", "error", "-i", ref, "-af", disguiseFilter(choice.pitch), "-ar", "24000", "-ac", "1", moved]);
       rmSync(ref, { force: true });
       args.push("--ref", moved);
@@ -399,7 +399,7 @@ export async function main() {
   const vfiles = scenes.map((_, i) => join(OUT, `v${i}.mp3`));
   const limit = CREATIVE.maxSec - 0.5;
   // The voice she chose first; the computer voice at its natural pace otherwise (a little faster only when too long).
-  const chosen = ownVoice(scenes);
+  const chosen = await ownVoice(scenes);
   let voice = chosen && fitVoice(vfiles, limit) ? chosen : null;
   if (!voice && !process.env.NO_TTS) {
     for (const rate of ["+0%", "+10%", "+20%"]) {
