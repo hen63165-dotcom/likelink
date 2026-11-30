@@ -20,8 +20,11 @@ let list = graph.products.map((g) => ({ ...(raw.get(g.id) || {}), ...g })).map((
   photos: [...new Set([...(Array.isArray(p.images) ? p.images : []), p.image].filter(https))].slice(0, 6),
   shown: imageCandidates(p).filter(https)[0] || null,
 })).filter((p) => p.photos.length);
+// ONLY=id,id: exactly these products, first (the owner, 30.11: "the bracelet is not clear in the pictures").
+const only = String(process.env.ONLY || "").split(",").map((x) => x.trim()).filter(Boolean);
 const pilot = Number(process.env.PILOT || 0);
-if (pilot) {
+if (only.length) list = only.map((id) => list.find((p) => p.id === id)).filter(Boolean);
+else if (pilot) {
   const byKind = new Map();
   for (const p of list) byKind.set(p.kind, [...(byKind.get(p.kind) || []), p]);
   const out = [];

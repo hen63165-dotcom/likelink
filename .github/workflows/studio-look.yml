@@ -10,6 +10,9 @@ on:
       pilot:
         description: "How many products, across the shop's kinds (0 = all)"
         default: "24"
+      only:
+        description: "Exactly these product ids, comma separated (empty = the pilot)"
+        default: ""
   push:
     branches-ignore: [main]
     paths: ["scripts/media/studio-look/**", ".github/workflows/studio-look.yml"]
@@ -17,7 +20,7 @@ permissions:
   contents: write
 concurrency:
   group: studio-look-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   look:
     runs-on: ubuntu-latest
@@ -43,6 +46,7 @@ jobs:
       - name: The products and their store photos
         env:
           PILOT: ${{ github.event.inputs.pilot || '24' }}
+          ONLY: ${{ github.event.inputs.only || 'p-live-02,p-live-03,ae-1005010706991166' }}
         run: node scripts/media/studio-look/products.mjs "$RUNNER_TEMP/products.json"
       - name: The studio look
         run: python scripts/media/studio-look/studio.py "$RUNNER_TEMP/products.json" "$RUNNER_TEMP/look" 2>&1 | grep -vE "Downloading|%\|" | tee "$RUNNER_TEMP/look-log.txt"
