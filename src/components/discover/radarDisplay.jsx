@@ -14,6 +14,8 @@ import {
   Ship, Shirt, Smartphone, Sparkles, Sprout, Store, Swords, Target, TrendingUp, Trophy, Type, Users, VolumeX, Waves, Zap,
 } from "lucide-react";
 import { useL } from "./kit";
+import { SmartTip } from "./SmartTip.jsx";
+import { statusTip } from "../../lib/v2/tips.js";
 
 // Pictographs, flags and their joiners/variation selectors, with the space after them.
 const EMOJI = /(?:[\u{1F1E6}-\u{1F1FF}]{2}|(?:\p{Extended_Pictographic}|[\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\u{2700}-\u{27BF}\u{2600}-\u{26FF}\u{2300}-\u{23FF}])(?:\u{FE0F}|\u{20E3}|\u{200D}(?:\p{Extended_Pictographic}))*)(?:\u{FE0F})?\s*/gu;
@@ -75,8 +77,12 @@ export function EditorialCard({ media = null, status = null, pct = null, pctNote
         {media}
         {status ? (
           <span className={`lx-ed-pill is-${status.tone}`}>
-            {L(status.he, status.en)}
-            {pct !== null && pct !== undefined ? <span className="lx-ed-pct"><span dir="ltr">{pct > 0 ? "+" : ""}{pct}%</span>{pctNote ? ` ${pctNote}` : ""}</span> : null}
+            <SmartTip text={statusTip(status) ? L(statusTip(status).he, statusTip(status).en) : null} label={L("מה זה אומר?", "What does it mean?")}>
+              <span className="lx-ed-pill-text">
+                {L(status.he, status.en)}
+                {pct !== null && pct !== undefined ? <span className="lx-ed-pct"><span dir="ltr">{pct > 0 ? "+" : ""}{pct}%</span>{pctNote ? ` ${pctNote}` : ""}</span> : null}
+              </span>
+            </SmartTip>
           </span>
         ) : null}
       </div>

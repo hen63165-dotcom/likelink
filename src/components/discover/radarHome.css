@@ -429,3 +429,34 @@ html body .lx .v2h-sample img { width: 64px !important; height: 64px !important;
 .lx .v2h-stories { padding-top: 14px; }
 html body .lx .v2h-sample img { border-radius: 50% !important; }
 .lx .v2h-hero { padding-top: 18px; }
+
+/* ── Quiet luxury (30.11, evening): a calm canvas, hairlines, a 24/34 px headline, 18 px section titles, studio
+   tiles for the quick-tap products. ── */
+.lx .v2h { --v2h-page: #FAFAFB; --v2h-rule: rgba(15, 23, 42, 0.06); }
+.lx[data-theme="dark"] .v2h { --v2h-page: #0B1220; --v2h-rule: rgba(226, 232, 240, 0.08); }
+.lx .v2h h1 { max-width: 20ch; font-size: 24px; font-weight: 700; line-height: 1.24; letter-spacing: -0.025em; }
+@media (min-width: 1024px) { .lx .v2h h1 { font-size: 34px; } }
+.lx .v2h h2, .lx .v2h .v2h-h2 { font-size: 18px; font-weight: 600; line-height: 1.35; letter-spacing: -0.02em; }
+.lx .v2h-badge-tip { display: flex; width: fit-content; max-width: 100%; margin: 0 auto 16px; }
+.lx .v2h .v2h-badge-tip .v2h-badge { margin: 0; }
+.lx .v2h-badge-tip > .ll-tip-i { color: #065F46; }
+.lx .v2h-env-tip > .ll-tip-i { color: #FDE68A; }
+.lx .v2h-env-tip .v2h-env-kicker { margin: 0; }
+.lx .v2h-samples-row { gap: 10px; }
+.lx .v2h-sample-tip { display: block; }
+.lx .v2h .v2h-sample { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 98px; padding: 8px 8px 10px; border: 1px solid rgba(15, 23, 42, 0.06); border-radius: 14px; background: #F5F5F7; color: #0F172A; cursor: pointer; transition: transform 0.2s ease-out, box-shadow 0.2s ease-out, border-color 0.2s ease-out; }
+@media (hover: hover) { .lx .v2h .v2h-sample:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -14px rgba(15, 23, 42, 0.4); } }
+.lx .v2h .v2h-sample.is-picked { border-color: #0F172A; }
+.lx .v2h-sample-pic { display: block; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: #FFFFFF; }
+html body .lx .v2h-sample .v2h-sample-pic img { width: 100% !important; height: 100% !important; aspect-ratio: 1 !important; border: 0; border-radius: 10px !important; box-shadow: none; outline: none; object-fit: cover !important; transform: none; }
+.lx .v2h-sample-name { font-size: 12.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.lx[data-theme="dark"] .v2h .v2h-sample { background: #111A2B; color: #E2E8F0; border-color: rgba(226, 232, 240, 0.08); }
+/* The verification pill holds its ⓘ inside, on one line on a phone (30.11). */
+.lx .v2h-badge-tip { align-items: center; gap: 0; padding-inline-end: 4px; border: 1px solid #A7F3D0; border-radius: 999px; background: #ECFDF5; }
+.lx .v2h .v2h-badge-tip .v2h-badge { border: 0; background: transparent; padding-inline-end: 4px; white-space: nowrap; }
+@media (max-width: 480px) { .lx .v2h .v2h-badge-tip .v2h-badge { font-size: 12px; padding-inline-start: 12px; gap: 5px; } }
+.lx[data-theme="dark"] .v2h-badge-tip { border-color: rgba(167, 243, 208, 0.3); background: rgba(6, 95, 70, 0.25); }
+/* The envelope's one button is a real link now (its ⓘ is a real button beside it): white on the dark glass. */
+.lx .v2h .v2h-env a.v2h-env-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: #FFFFFF; color: #0F172A; font-weight: 700; text-decoration: none; box-shadow: none; }
+@media (hover: hover) { .lx .v2h .v2h-env a.v2h-env-cta:hover { background: #F1F5F9; transform: translateY(-1px); } }
+.lx .v2h .v2h-env a.v2h-env-cta:focus-visible { outline: 2px solid #FDE68A; outline-offset: 2px; }

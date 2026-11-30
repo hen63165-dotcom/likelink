@@ -1460,7 +1460,6 @@ html body .lx img {
 /* The header and the dock never cover content (the owner, 30.11: the plan cards were cut under the bars). The page
    ends above the dock plus the phone's own safe area; a jump to any section (#plans, #spec…) stops below the sticky
    header; anything scrolled into view (focus, a result card) stays clear of both bars. */
-.lx-main { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
 .lx [id] { scroll-margin-top: 92px; scroll-margin-bottom: calc(110px + env(safe-area-inset-bottom)); }
 html:has(.lx-main) { scroll-padding-top: 92px; scroll-padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 .lx-top { padding-top: env(safe-area-inset-top); }
@@ -1539,3 +1538,30 @@ html body .lx .lx-ed-media img { width: 100% !important; height: 100% !important
 .lx-ed-seller span { display: block; margin-top: 2px; font-weight: 600; color: var(--lx-ink, #0F172A); text-align: start; overflow-wrap: anywhere; }
 .lx-rdr-footnote { margin: 22px 0 0; padding: 14px 16px; border-top: 1px solid rgba(15, 23, 42, 0.08); font-size: 12.5px; line-height: 1.5; color: var(--lx-mute, #64748B); text-align: center; }
 html body .lx .lx-ed-media img { position: absolute; inset: 0; }
+
+/* Quiet luxury on the radar (30.11, evening): a calm canvas, a 24/34 px headline, 18 px section titles, a 1,120 px
+   column, editorial cards at 4:3 with a frosted status, three across on a computer, a soft zoom on hover. */
+.lx-main { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) { .lx-main { padding-bottom: 0; } }
+body:has(#rdr-tabs) .lx { background: #FAFAFB; }
+body:has(#rdr-tabs) .lx .lx-wrap { max-width: 1120px; }
+body:has(#rdr-tabs) .lx main h2 { font-size: 18px; font-weight: 600; line-height: 1.35; letter-spacing: -0.02em; }
+body:has(#rdr-tabs) .lx .lx-rdr-hero h1 { font-family: var(--lx-ui); font-size: 24px; font-weight: 700; line-height: 1.24; letter-spacing: -0.025em; }
+@media (min-width: 1024px) { body:has(#rdr-tabs) .lx .lx-rdr-hero h1 { font-size: 34px; } }
+.lx-ed { border: 1px solid rgba(15, 23, 42, 0.06); transition: transform 0.3s ease-out, box-shadow 0.3s ease-out; }
+@media (hover: hover) { .lx-ed:hover { transform: translateY(-2px); box-shadow: 0 16px 32px -20px rgba(15, 23, 42, 0.38), 0 2px 6px rgba(15, 23, 42, 0.04); } }
+.lx-ed-media { height: auto; aspect-ratio: 4 / 3; min-height: 190px; background: #F5F5F7; }
+@media (min-width: 700px) { .lx-ed-media { height: auto; } }
+html body .lx .lx-ed-media img { filter: contrast(1.03) saturate(1.04); transition: transform 0.3s ease-out; }
+@media (hover: hover) { .lx-ed:hover .lx-ed-media img { transform: scale(1.03); } }
+.lx-ed-pill { padding: 5px 10px; font-size: 12px; font-weight: 700; -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4); }
+.lx-ed-pill.is-green { background: rgba(236, 253, 245, 0.86); }
+.lx-ed-pill.is-amber { background: rgba(255, 251, 235, 0.86); }
+.lx-ed-pill.is-red { background: rgba(254, 242, 242, 0.86); }
+.lx-ed-pill.is-grey { background: rgba(241, 245, 249, 0.86); }
+.lx-ed-pill .ll-tip { gap: 2px; }
+.lx-ed-pill .ll-tip-i { width: 18px; height: 18px; margin: -3px 0; }
+.lx-ed-pill-text { display: inline-flex; align-items: center; gap: 6px; }
+.lx-ed-title { font-size: 17px; font-weight: 700; }
+@media (min-width: 1024px) { .lx-ed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1120px; margin-inline: auto; } }
+@media (prefers-reduced-motion: reduce) { .lx-ed, html body .lx .lx-ed-media img { transition: none; } }

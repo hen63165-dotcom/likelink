@@ -171,7 +171,7 @@ test("one typeface system: Heebo and Inter served by the site itself, on the app
 
 test("the header and the dock never cover a card: room for both bars and the phone's safe areas", () => {
   const css = read("src/public.css");
-  assert.match(css, /\.lx-main \{ padding-bottom: calc\(124px \+ env\(safe-area-inset-bottom\)\); \}/);
+  assert.match(css, /\.lx-main \{ padding-bottom: calc\(112px \+ env\(safe-area-inset-bottom\)\); \}/);
   assert.match(css, /\.lx \[id\] \{ scroll-margin-top: 92px;/);
   assert.match(read("src/components/discover/PublicShell.jsx"), /<main id="lx-main" className=\{immersive \? "" : "lx-main"\}>/);
 });
@@ -264,7 +264,7 @@ test("the stories: the radar's own story first (a number, never the sealed produ
   for (const t of [...strip.matchAll(/L\("((?:\\.|[^"\\])*)"/g)].map((m) => m[1])) assert.ok(!NO_WORD.test(t) && !EMOJI.test(t), t);
   assert.match(strip, /aria-modal="true"/);
   assert.match(strip, /aria-label=\{L\("סגירה", "Close"\)\}/);
-  assert.match(strip, /REEL_STYLE_LABELS\[s\.style\]/, "every video story shows its truth label");
+  assert.match(strip, /const truth = storyLabel\(s\);/, "every video story shows its truth label");
   assert.match(read("src/components/discover/radarHome.jsx"), /<StoryStrip board=\{board\}/);
   assert.match(read("src/components/discover/radar.jsx"), /<StoryStrip board=\{board\}/);
 });
@@ -291,7 +291,8 @@ test("a Hebrew name from a fixed list of what things are, skipping what an acces
   const disp = read("src/components/discover/radarDisplay.jsx");
   assert.match(disp, /export function CoverFallback\(\)[\s\S]*strokeWidth="1\.5"/);
   const css = read("src/public.css");
-  assert.match(css, /\.lx-ed-media \{ position: relative; height: 200px;[^}]*border-radius: 16px 16px 0 0;/, "the picture is at least 180 px tall on a phone, rounded on top");
+  assert.match(css, /\.lx-ed-media \{ position: relative;[^}]*border-radius: 16px 16px 0 0;/, "the picture is rounded on top");
+  assert.match(css, /\.lx-ed-media \{ height: auto; aspect-ratio: 4 \/ 3; min-height: 190px; background: #F5F5F7; \}/, "a 4:3 studio frame, at least 190 px tall");
   assert.match(css, /\.lx-ed-fallback \{[^}]*linear-gradient\(135deg, #E9D8B4/);
 });
 
@@ -303,4 +304,100 @@ test("a calm header and radar tabs that fit a phone", () => {
   const radar = read("src/components/discover/radar.jsx");
   assert.match(radar, /\{ id: "plans", he: "מסלולים ומחיר", en: "Plans & pricing", short: "מחירים", shortEn: "Pricing" \}/);
   assert.match(read("src/public.css"), /\.lx \.lx-rdr-tablist \{ display: grid; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
+});
+
+// The quiet-luxury pass (the owner, 30.11 evening): stories bound to one product each, a clean player with a tiny
+// truth pill, SmartTip on the key labels, calm type, studio tiles, editorial 4:3 cards. No network in any of these.
+test("every story is bound to one product: its own picture, its own video, its own name; a picture is never shown twice", async () => {
+  const { storiesOf, storyName } = await import("../src/lib/v2/stories.js");
+  const shelf = JSON.parse(read("public/snapshot/kv.json")).keys["marketplace:products"].filter((p) => p.status === "approved").slice(0, 60);
+  // Every shelf product gets a reel with its own cover; a few share one cover and one reel names two products.
+  const reels = shelf.map((p, k) => ({ id: `v-${p.id}`, url: `/media/reels/${k}.mp4`, poster: k % 7 === 3 ? "/media/reels/shared-cover.jpg" : `/media/reels/${k}-cover.jpg`, style: "seller_video", state: "REAL_VIDEO", productIds: [p.id], createdAt: k }));
+  reels.push({ id: "v-two", url: "/media/reels/two.mp4", poster: "/media/reels/two-cover.jpg", style: "seller_video", productIds: [shelf[0].id, shelf[1].id] });
+  const stories = storiesOf({ reels, products: shelf, max: 40 }).filter((x) => x.kind === "reel");
+  assert.ok(stories.length >= 3);
+  const covers = stories.map((x) => x.cover);
+  assert.equal(new Set(covers).size, covers.length, "no two circles show the same picture");
+  assert.equal(new Set(stories.map((x) => x.productId)).size, stories.length, "one story per product");
+  for (const x of stories) {
+    const reel = reels.find((r) => r.id === x.id);
+    const product = shelf.find((p) => p.id === x.productId);
+    assert.deepEqual(reel.productIds, [x.productId], "the video is the reel tagged with exactly this product");
+    assert.equal(x.url, reel.url);
+    assert.ok(x.cover === reel.poster || x.cover === product.image, "the picture is this reel's cover or this product's own photo");
+    assert.equal(x.he, storyName(product), "the name is this product's");
+    assert.ok(x.he.split(/\s+/).length <= 4, x.he);
+    assert.ok(!NO_WORD.test(x.he) && !EMOJI.test(x.he), x.he);
+    if (x.status) assert.ok(!NO_WORD.test(x.status.he), x.status.he);
+  }
+  assert.ok(!stories.some((x) => x.id === "v-two"), "a reel that names two products is never a story");
+  assert.equal(storyName({ title: "מתקן סבון קצף עם חיישן ללא מגע HTMCK" }), "מתקן סבון", "the seller's long title never reaches the story");
+  assert.ok(!NO_WORD.test(` ${storyName({ title: "ללא חוטים אוזניות" })} `));
+});
+
+test("the story player: a tiny frosted truth pill in the corner, a short name, one status line, one button", async () => {
+  const { storyLabel, storyStatus } = await import("../src/lib/v2/stories.js");
+  const { REEL_STYLE_LABELS } = await import("../src/lib/publicDiscovery.js");
+  for (const style of [...Object.keys(REEL_STYLE_LABELS), "", "unknown"]) {
+    for (const synthetic of [true, false]) {
+      const label = storyLabel({ kind: "reel", style, synthetic });
+      assert.ok(label?.he && label?.en, `a truth label for ${style || "(none)"}`);
+      assert.ok(!NO_WORD.test(label.he), label.he);
+    }
+  }
+  assert.equal(storyLabel({ kind: "reel", style: "seller_video" }).he, REEL_STYLE_LABELS.seller_video.he, "the seller's video keeps the site's own words");
+  assert.equal(storyLabel({ kind: "radar" }), null);
+  assert.match(storyStatus({ price: 55.74, priceSource: "aliexpress_api", priceCheckedAt: "2026-11-29T14:10:33Z" }).he, /^מ־₪55\.74 בחנות · נבדק ב־29\.11$/);
+  assert.equal(storyStatus({ price: 9, priceSource: "hand" }), null, "a price is shown only from the store, with its day");
+  const strip = read("src/components/discover/StoryStrip.jsx");
+  assert.doesNotMatch(strip, /s\.title|lx-st-title/, "the seller's raw title never reaches the player");
+  assert.match(strip, /className="lx-st-truth"/);
+  assert.match(strip, /className="lx-st-name"/);
+  assert.match(strip, /className="lx-st-status"/);
+  const css = read("src/components/discover/storyStrip.css");
+  assert.match(css, /\.lx-st-truth \{[^}]*background: rgba\(15, 23, 42, 0\.55\);[^}]*backdrop-filter: blur\(8px\);[^}]*font-size: 11px;/);
+  assert.match(css, /html body \.lx \.lx-st-face img \{ width: 64px !important; height: 64px !important;/);
+  assert.match(css, /\.lx \.lx-st-label \{[^}]*white-space: nowrap; font-size: 11px; font-weight: 500;/);
+  assert.match(css, /\.lx \.lx-st-ring \{[^}]*padding: 1\.5px;/);
+});
+
+test("SmartTip: hover or focus on a computer, a tap on the ⓘ on a phone, Escape or an outside tap closes it; every sentence positive", async () => {
+  const { TIPS } = await import("../src/lib/v2/tips.js");
+  const all = [TIPS.verified, TIPS.envelope, TIPS.sample, ...Object.values(TIPS.status), ...Object.values(TIPS.light)];
+  for (const t of all) {
+    assert.ok(t.he && t.en, JSON.stringify(t));
+    assert.ok(!NO_WORD.test(t.he) && !EMOJI.test(t.he), t.he);
+    assert.doesNotMatch(t.en, /\b(?:not|no|never|cannot|can't|don't|doesn't)\b/i, t.en);
+    assert.ok((t.he.match(/[.:]/g) || []).length <= 2, `one sentence: ${t.he}`);
+  }
+  const tip = read("src/components/discover/SmartTip.jsx");
+  assert.match(tip, /role="tooltip"/);
+  assert.match(tip, /e\.key === "Escape"/);
+  assert.match(tip, /"pointerdown"/);
+  assert.match(tip, /\(hover: hover\) and \(pointer: fine\)/);
+  assert.match(tip, /createPortal\(/);
+  const css = read("src/components/discover/smartTip.css");
+  assert.match(css, /background: #0F172A; color: #FFFFFF;/);
+  assert.match(css, /max-width: 240px;/);
+  assert.match(css, /border-radius: 10px;/);
+  assert.match(css, /12\.5px/);
+  assert.match(css, /animation: ll-tip-in 0\.15s/);
+  const home = read("src/components/discover/radarHome.jsx");
+  for (const k of ["TIPS.verified", "TIPS.envelope", "TIPS.sample", "TIPS.light["]) assert.ok(home.includes(k), k);
+  assert.match(read("src/components/discover/radarDisplay.jsx"), /statusTip\(status\)/, "every radar card's status explains itself");
+  const env = home.slice(home.indexOf("function EnvelopeCard("), home.indexOf("\nfunction ", home.indexOf("function EnvelopeCard(") + 10));
+  assert.doesNotMatch(env, /<a className="v2h-env"/, "the card is a box with one link inside, so its ⓘ is a real button");
+});
+
+test("quiet type and studio surfaces: a 24/34 px headline, 18 px sections, studio tiles, three editorial columns on a computer", () => {
+  const home = read("src/components/discover/radarHome.css");
+  assert.match(home, /\.lx \.v2h h1 \{ max-width: 20ch; font-size: 24px; font-weight: 700; line-height: 1\.24; letter-spacing: -0\.025em; \}/);
+  assert.match(home, /@media \(min-width: 1024px\) \{ \.lx \.v2h h1 \{ font-size: 34px; \} \}/);
+  assert.match(home, /\.lx \.v2h h2, \.lx \.v2h \.v2h-h2 \{ font-size: 18px; font-weight: 600;/);
+  assert.match(home, /--v2h-page: #FAFAFB; --v2h-rule: rgba\(15, 23, 42, 0\.06\);/);
+  assert.match(home, /\.lx \.v2h \.v2h-sample \{[^}]*border-radius: 14px; background: #F5F5F7;/);
+  const css = read("src/public.css");
+  assert.match(css, /@media \(min-width: 1024px\) \{ \.lx-ed-grid \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); max-width: 1120px; margin-inline: auto; \} \}/);
+  assert.match(css, /html body \.lx \.lx-ed-media img \{ filter: contrast\(1\.03\) saturate\(1\.04\); transition: transform 0\.3s ease-out; \}/);
+  assert.match(css, /\.lx-ed:hover \.lx-ed-media img \{ transform: scale\(1\.03\); \}/);
 });

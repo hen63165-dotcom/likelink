@@ -1,0 +1,18 @@
+/* SmartTip (SmartTip.jsx, 30.11): a dark bubble, white 12.5 px text, 240 px at most, a small arrow, a soft lift. */
+.ll-tip { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.ll-tip-i { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; margin: -4px 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: currentColor; opacity: 0.62; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity 0.15s ease, background-color 0.15s ease; }
+.ll-tip-i:hover, .ll-tip-i[aria-expanded="true"] { opacity: 1; background: rgba(15, 23, 42, 0.06); }
+.ll-tip-i:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; opacity: 1; }
+.ll-tip-pop {
+  position: fixed; z-index: 120; display: block; width: max-content; max-width: 240px; padding: 9px 12px;
+  border-radius: 10px; background: #0F172A; color: #FFFFFF;
+  font: 500 12.5px/1.5 "Inter", "Heebo", system-ui, -apple-system, sans-serif; letter-spacing: 0; text-align: start; white-space: normal;
+  box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.45), 0 2px 6px rgba(15, 23, 42, 0.18);
+  pointer-events: auto; animation: ll-tip-in 0.15s ease-out both;
+}
+.ll-tip-pop.is-above { transform: translateY(-100%); }
+.ll-tip-pop::after { content: ""; position: absolute; left: var(--arrow, 50%); width: 10px; height: 10px; margin-left: -5px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+.ll-tip-pop.is-above::after { bottom: -4px; }
+.ll-tip-pop.is-below::after { top: -4px; }
+@keyframes ll-tip-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ll-tip-pop { animation: none; } }

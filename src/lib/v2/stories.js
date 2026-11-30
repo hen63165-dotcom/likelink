@@ -4,22 +4,57 @@
 // - The first story is the radar's own: the biggest measured change in orders since a seal among its open
 //   envelopes (v2Home.js hottestEnvelope). It shows that number and the day; never what is inside, never a picture
 //   of the sealed product (the page draws an abstract cover).
-// - Then one story per product that has a playable video on the site (the public graph's reels, which already
-//   carry their truth label: the seller's video, LikeLink2's edit, or an AI character), the strongest kind first
-//   (own footage, the seller's edited media, the seller's video, then Luna). A product appears once.
+// - Then one story per kind of product that has a playable video on the site (the public graph's reels, which
+//   already carry their truth label: the seller's video, LikeLink2's edit, or an AI character), the strongest kind of
+//   video first (own footage, the seller's edited media, the seller's video, then Luna).
+// - Every story is bound to ONE product by its id: the circle's picture is that reel's own cover or that product's
+//   own photo, the name is that product's, the video is the reel tagged with that product. A picture is never
+//   shown in two circles.
 // The button opens the product's own page, never an affiliate link straight from the story.
 import { hottestEnvelope } from "../v2Home.js";
+import { circleOf } from "../homeShowcase.js";
+import { REEL_STYLE_LABELS } from "../publicDiscovery.js";
 
 const RANK = Object.freeze({ real_ugc: 5, seller_lookbook: 4, seller_photo_reel: 3.5, seller_video: 3, luna_talking: 2, luna_story: 2, luna_tip: 1 });
 const SAFE_URL = /^(?:https:\/\/|\/)[^\s"'<>]+$/;
+const NEGATIVE = /(?:^|[^א-ת])[ושכלבמה]{0,2}(?:לא|אין)(?=[^א-ת]|$)/;
 
-/** A short Hebrew name for a product's story: its first Hebrew words (never a brand or a number), else null. */
-export function storyName(product, count = 2) {
-  const words = String(product?.displayTitle || product?.title || "")
-    .split(/[\s,/·|()\-–—]+/)
-    .filter((w) => /^[א-ת][א-ת"״׳']+$/.test(w));
-  const name = words.slice(0, count).join(" ");
-  return name.length >= 2 ? name.slice(0, 24) : null;
+// What a product is, as people say it: found in the product's own Hebrew title, the longest phrase first.
+const PHRASES = Object.freeze([
+  ["צמיד טניס", "צמיד טניס"], ["שרשרת יד", "שרשרת יד"], ["מרסס שמן", "מרסס שמן"], ["מתקן סבון", "מתקן סבון"], ["עגילי חישוק", "עגילי חישוק"],
+  ["עגילים", "עגילים"], ["עגילי", "עגילים"], ["עגיל", "עגילים"], ["צמיד", "צמיד"], ["שרשרת", "שרשרת"], ["טבעת", "טבעת"], ["תליון", "תליון"],
+  ["שעון", "שעון"], ["תיק", "תיק"], ["ארנק", "ארנק"], ["נעליים", "נעליים"], ["כובע", "כובע"], ["צעיף", "צעיף"], ["משקפי שמש", "משקפי שמש"],
+  ["מרסס", "מרסס שמן"], ["מנורה", "מנורה"], ["בקבוק", "בקבוק"], ["ספל", "ספל"], ["כרית", "כרית"], ["צעצועי", "צעצועים"], ["צעצוע", "צעצוע"],
+  ["אוזניות", "אוזניות"], ["מטען", "מטען"], ["כיסוי", "כיסוי"], ["קרם", "קרם"], ["סרום", "סרום"], ["שפתון", "שפתון"],
+]);
+
+/** A short Hebrew name (2–4 words at most) for a product's story, from its own title; never a brand, a number or a negative word. */
+export function storyName(product) {
+  const title = ` ${String(product?.displayTitle || product?.title || "")} `;
+  let best = null;
+  for (const [find, say] of PHRASES) {
+    const at = title.search(new RegExp(`(?:^|[\\s·,(])${find}(?=[\\s·,)]|$)`));
+    if (at >= 0 && (!best || at < best.at || (at === best.at && find.length > best.len))) best = { at, len: find.length, say };
+  }
+  if (best) return best.say;
+  const kind = circleOf(product);
+  if (kind) return kind.he;
+  const words = title.split(/[\s,/·|()\-–—]+/).filter((w) => /^[א-ת][א-ת"״׳']+$/.test(w) && !NEGATIVE.test(` ${w} `));
+  const name = words.slice(0, 2).join(" ");
+  return name.length >= 2 ? name : null;
+}
+
+const dm = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(String(iso || "")) ? `${Number(iso.slice(8, 10))}.${Number(iso.slice(5, 7))}` : "");
+
+/** The one-line status under a product's story: the store's own "from" price with the day it was read, else its kind. */
+export function storyStatus(product) {
+  const price = Number(product?.price);
+  if (product?.priceSource === "aliexpress_api" && Number.isFinite(price) && price > 0 && dm(product.priceCheckedAt)) {
+    const p = price >= 100 ? Math.round(price).toString() : price.toFixed(2).replace(/\.00$/, "");
+    return { he: `מ־₪${p} בחנות · נבדק ב־${dm(product.priceCheckedAt)}`, en: `From ₪${p} at the store · read ${dm(product.priceCheckedAt)}` };
+  }
+  const kind = circleOf(product);
+  return kind ? { he: kind.he, en: kind.en } : null;
 }
 
 /** The stories, in order: the radar's own first (when it has an open envelope), then the products' videos. */
@@ -41,32 +76,38 @@ export function storiesOf({ reels = [], products = [], board = null, max = 8 } =
     });
   }
   const byId = new Map((Array.isArray(products) ? products : []).map((p) => [String(p?.id), p]));
-  const seen = new Set();
+  const shown = new Set();
+  const kinds = new Set();
+  const covers = new Set();
   const playable = (Array.isArray(reels) ? reels : [])
-    .filter((r) => r && SAFE_URL.test(String(r.url || "")) && Array.isArray(r.productIds) && r.productIds.length)
+    .filter((r) => r && SAFE_URL.test(String(r.url || "")) && Array.isArray(r.productIds) && r.productIds.length === 1)
     .slice()
     .sort((a, b) => (RANK[b.style] || 0) - (RANK[a.style] || 0) || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
   for (const r of playable) {
     if (out.length >= max) break;
     const pid = String(r.productIds[0]);
     const p = byId.get(pid);
-    if (!p || seen.has(pid)) continue;
-    const cover = [r.poster, p.image].find((u) => SAFE_URL.test(String(u || ""))) || null;
+    if (!p || shown.has(pid)) continue;
+    // The circle's picture is this reel's own cover, else this product's own photo; never one already shown.
+    const cover = [r.poster, p.image].find((u) => SAFE_URL.test(String(u || "")) && !covers.has(String(u))) || null;
     if (!cover) continue;
-    seen.add(pid);
-    // Two products with the same short name get one more word each, so no two circles read the same.
-    let name = storyName(p);
-    if (name && out.some((x) => x.he === name)) name = storyName(p, 3) || name;
+    const kind = circleOf(p)?.en || `id:${pid}`;
+    if (kinds.has(kind)) continue; // one story per kind of product: a ring, a bracelet, earrings, the kitchen…
+    const name = storyName(p);
+    if (!name) continue;
+    shown.add(pid);
+    kinds.add(kind);
+    covers.add(String(cover));
     out.push({
       id: String(r.id),
       kind: "reel",
-      he: name || "מוצר מהמדף",
+      he: name,
       en: "Product",
       cover,
       url: String(r.url),
       style: String(r.style || ""),
       synthetic: r.state === "SYNTHETIC_ANIMATION",
-      title: String(r.title || "").slice(0, 90),
+      status: storyStatus(p),
       productId: pid,
       to: `/p/${encodeURIComponent(pid)}`,
       ctaHe: "לפרטים",
@@ -74,4 +115,16 @@ export function storiesOf({ reels = [], products = [], board = null, max = 8 } =
     });
   }
   return out;
+}
+
+// Every video story says what made it (the media-truth rule), in one small pill in the top corner. Two of the site's
+// labels say it with a negative word; the story says the same fact positively. A style with no label of its own
+// falls back to what the media itself is.
+const LABEL_SAID_POSITIVELY = Object.freeze({
+  ugc_style: { he: "UGC סינתטי · ממוחשב כולו", en: "UGC-style · fully computer-made" },
+  ai_ugc: { he: "יוצרת וירטואלית (AI) · דמות ממוחשבת · המוצר בתמונה אמיתית", en: "Virtual AI creator · a computer-made character · real product photo" },
+});
+export function storyLabel(s) {
+  if (!s || s.kind !== "reel") return null;
+  return LABEL_SAID_POSITIVELY[s.style] || REEL_STYLE_LABELS[s.style] || (s.synthetic ? { he: "אנימציה ממוחשבת", en: "Computer animation" } : { he: "סרטון המוצר", en: "The product's video" });
 }

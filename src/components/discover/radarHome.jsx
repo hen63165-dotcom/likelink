@@ -7,6 +7,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, KeyRound, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useL } from "./kit";
 import { StoryStrip } from "./StoryStrip.jsx";
+import { SmartTip } from "./SmartTip.jsx";
+import { TIPS, statusTip } from "../../lib/v2/tips.js";
 import { GENESIS, HOME, ROUTES, countdown, hottestEnvelope, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
 import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
 import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
@@ -398,10 +400,12 @@ function HeroCheck() {
         <p id="v2h-samples-label" className="v2h-samples-label">{L("לחצו לבדיקה מהירה", "Tap for a quick check")}</p>
         <div className="v2h-samples-row">
           {SAMPLES.map((s) => (
-            <button key={s.item} type="button" className={`v2h-sample${picked === s.item ? " is-picked" : ""}`} onClick={() => tap(s)} disabled={st.phase === "busy"} aria-pressed={picked === s.item}>
-              <img src={s.img} alt="" width="64" height="64" loading="eager" decoding="async" />
-              <span>{L(s.he, s.en)}</span>
-            </button>
+            <SmartTip key={s.item} text={L(TIPS.sample.he, TIPS.sample.en)} hoverOnly className="v2h-sample-tip">
+              <button type="button" className={`v2h-sample${picked === s.item ? " is-picked" : ""}`} onClick={() => tap(s)} disabled={st.phase === "busy"} aria-pressed={picked === s.item}>
+                <span className="v2h-sample-pic"><img src={s.img} alt="" width="72" height="72" loading="eager" decoding="async" /></span>
+                <span className="v2h-sample-name">{L(s.he, s.en)}</span>
+              </button>
+            </SmartTip>
           ))}
         </div>
       </div>
@@ -411,7 +415,9 @@ function HeroCheck() {
         {st.phase === "stop" && st.stop ? <p className="v2h-sub">{L(st.stop.he, st.stop.en)}</p> : null}
         {st.phase === "done" && light ? (
           <div className={`v2h-light is-${light.light}`}>
-            <span className="v2h-verdict"><span className="v2h-lamp" aria-hidden="true" />{L(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])}</span>
+            <SmartTip text={L(TIPS.light[light.light].he, TIPS.light[light.light].en)} label={L("מה זה אומר?", "What does it mean?")}>
+              <span className="v2h-verdict"><span className="v2h-lamp" aria-hidden="true" />{L(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])}</span>
+            </SmartTip>
             <p className="v2h-light-line">{L(light.he, light.en)}</p>
             <p className="v2h-light-meta">{r.phrase ? <><Ltr>{r.phrase}</Ltr> · </> : null}{r.listings !== null ? L(`${nf.format(r.listings)} מודעות דומות באליאקספרס · נבדק עכשיו`, `${r.listings} similar AliExpress listings · checked now`) : L("נבדק עכשיו", "Checked now")}</p>
             <a className="v2h-btn v2h-light-next" href={nextStepUrl(st.id)}>{L("לבדיקה המלאה", "See the full check")}</a>
@@ -487,20 +493,22 @@ function EnvelopeCard({ board, pulse }) {
   const sign = hot && hot.change > 0 ? "+" : "";
   return (
     <section className="v2h-wrap" aria-labelledby="v2h-env-title">
-      <a className="v2h-env" href="/radar#envelopes">
+      <div className="v2h-env">
         <span className="v2h-env-art" aria-hidden="true"><i /><i /><i /></span>
-        <span className="v2h-env-glass">
-          <span id="v2h-env-title" className="v2h-env-kicker"><Award size={16} strokeWidth={1.5} aria-hidden="true" />{goldOpen ? L("מעטפת הזהב", "The gold envelope") : L("המעטפה החמה של הרדאר", "The radar's hottest envelope")}</span>
+        <div className="v2h-env-glass">
+          <SmartTip text={L(TIPS.envelope.he, TIPS.envelope.en)} className="v2h-env-tip">
+            <span id="v2h-env-title" className="v2h-env-kicker"><Award size={16} strokeWidth={1.5} aria-hidden="true" />{goldOpen ? L("מעטפת הזהב", "The gold envelope") : L("המעטפה החמה של הרדאר", "The radar's hottest envelope")}</span>
+          </SmartTip>
           {hot ? (
             <>
               <span className="v2h-env-surge"><TrendingUp size={26} strokeWidth={1.5} aria-hidden="true" /><Ltr>{sign}{hot.change}%</Ltr></span>
               <span className="v2h-env-line">{L(`בהזמנות מאז הנעילה · יום ${hot.dayN} מתוך 14`, `in orders since the seal · day ${hot.dayN} of 14`)}</span>
             </>
           ) : <span className="v2h-env-line">{L(g.he, g.en)}</span>}
-          <span className="v2h-btn v2h-env-cta">{L("גלו מה ננעל היום", "See what was sealed today")}</span>
+          <a className="v2h-btn is-quiet v2h-env-cta" href="/radar#envelopes">{L("גלו מה ננעל היום", "See what was sealed today")}</a>
           {hot?.due ? <span className="v2h-env-fine">{L(`התוכן נפתח לכולם ב־${dmy(hot.due).replace(/\.\d{4}$/, "")}, פגיעה או החטאה`, `It opens to everyone on ${hot.due}, hit or miss`)}</span> : null}
-        </span>
-      </a>
+        </div>
+      </div>
     </section>
   );
 }
@@ -523,7 +531,7 @@ function Running({ board }) {
                     <span className="v2h-run-thumb" aria-hidden="true">{x.image ? <img src={x.image} alt="" width="48" height="48" loading="lazy" decoding="async" /> : null}</span>
                     <span className="v2h-run-main">
                       <span className="v2h-run-name" dir="ltr">{x.title}</span>
-                      <span className={`v2h-badge-status is-${x.badge.tone}`}>{L(x.badge.he, x.badge.en)}</span>
+                      <SmartTip text={statusTip(x.badge) ? L(statusTip(x.badge).he, statusTip(x.badge).en) : null}><span className={`v2h-badge-status is-${x.badge.tone}`}>{L(x.badge.he, x.badge.en)}</span></SmartTip>
                     </span>
                     {x.id ? <a className="v2h-run-go" href={nextStepUrl(x.id)}>{L("לבדיקה", "Check")}</a> : null}
                   </>
@@ -589,7 +597,9 @@ export function RadarHome() {
       <StoryStrip board={board} className="v2h-stories" />
       <section className="v2h-wrap v2h-hero" aria-labelledby="v2h-title">
         {/* The badge opens "how it works" once the server itself recomputed V2's chain; before that it is a plain pill. */}
-        {verified ? <button type="button" className="v2h-badge" onClick={openHow} aria-controls="spec"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</button> : <p className="v2h-badge is-static"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</p>}
+        <SmartTip text={L(TIPS.verified.he, TIPS.verified.en)} className="v2h-badge-tip" label={L("מה זה אומר?", "What does it mean?")}>
+          {verified ? <button type="button" className="v2h-badge" onClick={openHow} aria-controls="spec"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</button> : <span className="v2h-badge is-static"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</span>}
+        </SmartTip>
         <h1 id="v2h-title">{L(HOME.title, HOME.titleEn)}</h1>
         <HeroCheck />
       </section>

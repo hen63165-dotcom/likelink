@@ -1,13 +1,12 @@
 // The stories strip and its full-screen preview (the owner, 30.11: "a row of round stories with a gradient ring;
 // a tap opens a clean full-screen story with one button and a clear close"). Shown at the top of the home and the
-// radar. Every story is something the site already has (src/lib/v2/stories.js): the radar's own sealed envelope,
-// drawn abstract, and the products' videos with their truth label on screen.
+// radar. Every story is something the site already has (src/lib/v2/stories.js), bound to one product by its id:
+// the radar's own sealed envelope, drawn abstract, and the products' videos with a small truth pill on screen.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Go, useGraph, useL } from "./kit";
-import { REEL_STYLE_LABELS } from "../../lib/publicDiscovery.js";
-import { storiesOf } from "../../lib/v2/stories.js";
+import { storiesOf, storyLabel } from "../../lib/v2/stories.js";
 import { dmy } from "../../lib/v2Home.js";
 import "./storyStrip.css";
 
@@ -15,24 +14,14 @@ function RadarCover({ big = false }) {
   return (
     <span className={`lx-st-radar${big ? " is-big" : ""}`} aria-hidden="true">
       <i /><i /><i />
-      <svg viewBox="0 0 48 48" width={big ? 120 : 30} height={big ? 120 : 30} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <svg viewBox="0 0 48 48" width={big ? 112 : 28} height={big ? 112 : 28} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
         <circle cx="24" cy="24" r="20" /><circle cx="24" cy="24" r="13" /><circle cx="24" cy="24" r="6" /><path d="M24 24 38 10" />
       </svg>
     </span>
   );
 }
 
-// Every video story says what it is. Two of the site's labels say it with a negative word; the story says the same
-// fact positively. A style with no label of its own falls back to what the media itself is.
-const LABEL_SAID_POSITIVELY = Object.freeze({
-  ugc_style: { he: "UGC סינתטי · ממוחשב כולו", en: "UGC-style · fully computer-made" },
-  ai_ugc: { he: "יוצרת וירטואלית (AI) · דמות ממוחשבת · המוצר בתמונה אמיתית", en: "Virtual AI creator · a computer-made character · real product photo" },
-});
-export function storyLabel(s) {
-  return LABEL_SAID_POSITIVELY[s.style] || REEL_STYLE_LABELS[s.style] || (s.synthetic ? { he: "אנימציה ממוחשבת", en: "Computer animation" } : { he: "סרטון המוצר", en: "The product's video" });
-}
-
-/** The full-screen story: the media, the truth label, one button, a clear close. Tap a side or use the arrows. */
+/** The full-screen story: the media, a small truth pill, a short name, one status line, one button, a clear close. */
 function StoryViewer({ stories, start, onClose }) {
   const { L, he } = useL();
   const [i, setI] = useState(start);
@@ -67,7 +56,10 @@ function StoryViewer({ stories, start, onClose }) {
     return () => clearInterval(id);
   }, [s, next]);
   if (!s) return null;
-  const label = s.kind === "reel" ? storyLabel(s) : null;
+  const truth = storyLabel(s);
+  const status = s.kind === "radar"
+    ? { he: `יום ${s.dayN} מתוך 14${s.due ? ` · נפתח ב־${dmy(s.due).replace(/\.\d{4}$/, "")}` : ""}`, en: `Day ${s.dayN} of 14${s.due ? ` · opens ${s.due}` : ""}` }
+    : s.status;
   return (
     <div className="lx-st-view" role="dialog" aria-modal="true" aria-label={L(`סטורי: ${s.he}`, `Story: ${s.en}`)}>
       <div className="lx-st-media">
@@ -76,10 +68,8 @@ function StoryViewer({ stories, start, onClose }) {
         ) : (
           <div className="lx-st-radar-full">
             <RadarCover big />
-            <p className="lx-st-kicker">{L("המעטפה החמה של הרדאר", "The radar's hottest envelope")}</p>
             <p className="lx-st-surge"><span dir="ltr">{s.change > 0 ? "+" : ""}{s.change}%</span></p>
-            <p className="lx-st-line">{L(`בהזמנות מאז הנעילה · יום ${s.dayN} מתוך 14`, `in orders since the seal · day ${s.dayN} of 14`)}</p>
-            {s.due ? <p className="lx-st-fine">{L(`התוכן נפתח לכולם ב־${dmy(s.due).replace(/\.\d{4}$/, "")}, פגיעה או החטאה`, `It opens to everyone on ${s.due}, hit or miss`)}</p> : null}
+            <p className="lx-st-line">{L("בהזמנות מאז הנעילה", "in orders since the seal")}</p>
           </div>
         )}
       </div>
@@ -88,21 +78,22 @@ function StoryViewer({ stories, start, onClose }) {
           {stories.map((x, k) => <span key={x.id}><i style={{ transform: `scaleX(${k < i ? 1 : k === i ? progress : 0})` }} /></span>)}
         </div>
         <div className="lx-st-head">
-          <span className="lx-st-who">{s.kind === "radar" ? L("מהרדאר", "From the radar") : L(s.he, s.en)}</span>
-          <button ref={closeRef} type="button" className="lx-st-close" onClick={onClose} aria-label={L("סגירה", "Close")}><X size={24} strokeWidth={1.75} /></button>
+          {truth ? <span className="lx-st-truth">{L(truth.he, truth.en)}</span> : <span className="lx-st-truth">{L("נחתם בביטקוין", "Sealed in Bitcoin")}</span>}
+          <button ref={closeRef} type="button" className="lx-st-close" onClick={onClose} aria-label={L("סגירה", "Close")}><X size={20} strokeWidth={1.75} /></button>
         </div>
-        {label ? <span className="lx-st-label">{L(label.he, label.en)}</span> : null}
       </div>
       <button type="button" className="lx-st-tap is-prev" onClick={prev} aria-label={L("הקודם", "Previous")}>{he ? <ChevronRight size={22} strokeWidth={1.5} aria-hidden="true" /> : <ChevronLeft size={22} strokeWidth={1.5} aria-hidden="true" />}</button>
       <button type="button" className="lx-st-tap is-next" onClick={next} aria-label={L("הבא", "Next")}>{he ? <ChevronLeft size={22} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={22} strokeWidth={1.5} aria-hidden="true" />}</button>
       <div className="lx-st-foot">
+        <p className="lx-st-name">{s.kind === "radar" ? L("המעטפה החמה של הרדאר", "The radar's hottest envelope") : L(s.he, s.en)}</p>
+        {status ? <p className="lx-st-status">{L(status.he, status.en)}</p> : null}
         <Go to={s.to} className="lx-st-cta" onClick={onClose}>{L(s.ctaHe, s.ctaEn)}</Go>
       </div>
     </div>
   );
 }
 
-/** The strip: round stories with a gradient ring; nothing is shown until there is a story to show. */
+/** The strip: round stories with a hairline gradient ring; nothing is shown until there is a story to show. */
 export function StoryStrip({ board, className = "" }) {
   const { L } = useL();
   const graph = useGraph();
@@ -117,9 +108,9 @@ export function StoryStrip({ board, className = "" }) {
       <ul className="lx-st-row">
         {stories.map((s, k) => (
           <li key={s.id}>
-            <button type="button" className={`lx-st-item${s.kind === "radar" ? " is-radar" : ""}`} onClick={(e) => { last.current = e.currentTarget; setOpen(k); }}>
-              <span className="lx-st-ring"><span className="lx-st-face">{s.kind === "radar" ? <RadarCover /> : <img src={s.cover} alt="" width="60" height="60" loading="lazy" decoding="async" />}</span></span>
-              <span className="lx-st-name">{s.kind === "radar" ? L("מהרדאר", "Radar") : L(s.he, s.en)}</span>
+            <button type="button" className={`lx-st-item${s.kind === "radar" ? " is-radar" : ""}`} data-product={s.productId || "radar"} onClick={(e) => { last.current = e.currentTarget; setOpen(k); }}>
+              <span className="lx-st-ring"><span className="lx-st-face">{s.kind === "radar" ? <RadarCover /> : <img src={s.cover} alt="" width="64" height="64" loading="lazy" decoding="async" />}</span></span>
+              <span className="lx-st-label">{s.kind === "radar" ? L("מהרדאר", "Radar") : L(s.he, s.en)}</span>
             </button>
           </li>
         ))}
