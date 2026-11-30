@@ -35,6 +35,7 @@ import { keptOut } from "../../lib/growth/callGate.js";
 import { EXPORT, exportable, wixCsv } from "../../lib/growth/radarExport.js";
 import { WIX_PRODUCTS_URL } from "../../lib/growth/wixRadar.js";
 import { COUNTRY_NAMES, MEASURES, israelDay, israelTime, receiptTotals, searchCountries } from "../../lib/growth/runReceipt.js";
+import { RADAR_LINE, worldReading } from "../../lib/growth/radarWorld.js";
 import { GAP_STATES } from "../../lib/growth/israelGap.js";
 import { REGIONS, worldGapLine } from "../../lib/growth/worldGap.js";
 import { supplyLine } from "../../lib/growth/supplyGap.js";
@@ -2859,6 +2860,8 @@ export function RadarPage() {
   // 🧾 What the latest run really asked and got back (runReceipt.js), for the hero and "how it works".
   const howCountries = searchCountries(board?.receipt);
   const receiptSum = board?.receipt ? receiptTotals(board.receipt) : null;
+  // 🌍 What the morning's run really read in the world (the receipt's own answers, radarWorld.js).
+  const worldRead = board?.receipt ? worldReading(board.receipt) : null;
   const boardIsToday = board?.at ? israelDay(board.at) === israelDay(Date.now()) : false;
   // 📐 The strongest record already graded in public (radarCore.js provenRecord), on the first screen.
   const proven = board ? provenRecord(board) : null;
@@ -2877,10 +2880,11 @@ export function RadarPage() {
           <div>
             <p className="lx-kicker mb-3"><Radar size={14} aria-hidden="true" /> {L("חינם בתקופת הניסיון", "Free during the trial")}</p>
             <h1 className="lx-profile-name">{L("רדאר הטרנדים", "The trend radar")}</h1>
-            <p className="mt-3 max-w-2xl text-[17px] leading-7">{L("מה מתחיל לרוץ באליאקספרס, לפני שכולם מכירים. נמדד כל בוקר, נחתם מראש בביטקוין ומקבל ציון בפומבי.", "What starts to run on AliExpress, before everyone knows it. Measured every morning, sealed in advance in Bitcoin and graded in public.")}</p>
+            <p className="mt-3 max-w-2xl text-[17px] leading-7">{L(RADAR_LINE.he, RADAR_LINE.en)}</p>
             {board ? (
               <dl className="lx-rdr-facts" aria-label={L("הרדאר עכשיו", "The radar now")}>
                 <div><dt>{L(`הקריאה של ${dm(String(board.at).slice(0, 10))}`, `The reading of ${dm(String(board.at).slice(0, 10))}`)}</dt><dd>{callsToday ? L(`${callsToday} קביעות חדשות, חתומות`, `${callsToday} new calls, sealed`) : boardIsToday ? L("עוד שקט היום", "All quiet today") : L("עוד שקט", "All quiet")}</dd></div>
+                {worldRead?.countries ? <div><dt>{L(boardIsToday ? "נקרא הבוקר בעולם" : "נקרא בעולם", boardIsToday ? "Read worldwide this morning" : "Read worldwide")}</dt><dd><a className="underline" href="#sources" onClick={(e) => { e.preventDefault(); pick("proof", { scroll: false }); setTimeout(() => document.getElementById("sources")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}>{L(`${worldRead.countries} מדינות · ${worldRead.searches.toLocaleString("he-IL")} חיפושים${worldRead.shops ? ` · ${worldRead.shops.toLocaleString("he-IL")} דומיינים חדשים` : ""}${worldRead.customs ? ` · מכס ב־${worldRead.customs} שווקים` : ""}`, `${worldRead.countries} countries · ${worldRead.searches.toLocaleString("en-US")} searches${worldRead.shops ? ` · ${worldRead.shops.toLocaleString("en-US")} new domains` : ""}${worldRead.customs ? ` · customs in ${worldRead.customs} markets` : ""}`)}</a></dd></div> : null}
                 {receiptSum?.asked ? <div><dt>{L("קבלת הריצה", "The run receipt")}</dt><dd><a className="underline" href="#sources" onClick={(e) => { e.preventDefault(); pick("proof", { scroll: false }); setTimeout(() => document.getElementById("sources")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}>{L(`${receiptSum.answered.toLocaleString("he-IL")} מתוך ${receiptSum.asked.toLocaleString("he-IL")} ענו`, `${receiptSum.answered.toLocaleString("en-US")} of ${receiptSum.asked.toLocaleString("en-US")} answered`)}</a></dd></div> : null}
                 {proven ? <div><dt>{L("נחתם מראש, נבדק בפומבי", "Sealed in advance, graded in public")}</dt><dd><a className="underline" href="#promise" onClick={(e) => { e.preventDefault(); pick("proof", { scroll: false }); setTimeout(() => document.getElementById("promise")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}>{L(`טווחי ${proven.h} ימים: ${proven.held.toLocaleString("he-IL")} מתוך ${proven.n.toLocaleString("he-IL")} התקיימו (נאמר ${proven.level}%)`, `${proven.h}-day ranges: ${proven.held.toLocaleString("en-US")} of ${proven.n.toLocaleString("en-US")} held (stated ${proven.level}%)`)}</a></dd></div> : null}
                 {board.fresh?.tracking ? <div><dt>{L("מוצרים חדשים במעקב יומי", "New products tracked daily")}</dt><dd>{board.fresh.tracking.toLocaleString("en-US")}</dd></div> : null}
