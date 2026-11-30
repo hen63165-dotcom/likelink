@@ -34,6 +34,9 @@ from PIL import Image, ImageFilter, ImageOps
 from scipy import ndimage
 
 LABEL = "תמונת המוכר · רקע: LikeLink2"
+# Thin, long or worn things whose cut-out came out broken in the pilot (30.11: tennis bracelets with gaps and skin,
+# folded tops, torsos cut at the neck): only the re-tone path, never a cut-out.
+NO_CUTOUT = {"Bracelets", "Necklaces", "Clothing", "Men", "Fitness", "Hair"}
 # The owner's example (30.11): a warm stone sweep, lighter towards the top, a soft window light from the upper left.
 TOP, FLOOR, LIGHT = (236, 231, 224), (226, 219, 209), (255, 252, 247)
 UA = {"User-Agent": "LikeLink2-studio-look/1 (+https://likelink2.vercel.app)"}
@@ -161,7 +164,7 @@ def measure(img: Image.Image) -> dict:
     tiles = collage_tiles(a, rgb)
     if tiles:
         reasons.append(f"collage_or_badge_{tiles}")
-    if cover < 0.05:
+    if cover < 0.03:
         reasons.append("product_too_small")
     if cover < 0.02:
         reasons.append("product_not_found")
@@ -180,7 +183,22 @@ def measure(img: Image.Image) -> dict:
         reasons.append(f"small_{min(img.size)}px")
     score = (len(words) * 0.6 + len(on_product) * 2.0 + (0 if 0.08 <= cover <= 0.65 else 1.5) + max(0, n - 2) * 0.8
              + (1.5 if bg_lum < 70 else 0) - min(img.size) / 2000)
-    return {"cut": cut, "box": box, "cover": round(cover, 3), "pieces": n, "words": words[:8], "onProduct": on_product[:8], "bgLum": round(bg_lum), "reasons": reasons, "score": round(score, 3)}
+    # The re-tone path: a photo shot on a plain light background keeps every pixel of its own, its real shadow and
+    # reflections; only the background's colour turns to the warm stone. Asked: a light, even background over a good
+    # part of the frame, no text anywhere, no collage, the photo large enough.
+    bg_px = rgb[bgmask] @ np.array([0.299, 0.587, 0.114]) if bgmask.any() else np.array([0.0])
+    bg_share = float(bgmask.mean())
+    tone_why = []
+    if not (bg_share >= 0.3 and float(np.median(bg_px)) >= 200 and float(np.std(bg_px)) <= 22):
+        tone_why.append("background_not_plain_light")
+    if len(words) >= 1:
+        tone_why.append("text_in_photo")
+    if tiles or n > 4:
+        tone_why.append("collage")
+    if min(img.size) < 380:
+        tone_why.append("small")
+    return {"cut": cut, "box": box, "img": img, "alpha": a, "cover": round(cover, 3), "pieces": n, "words": words[:8], "onProduct": on_product[:8],
+            "bgLum": round(bg_lum), "bgRef": float(np.median(bg_px)), "edges": edges, "reasons": reasons, "toneWhy": tone_why, "score": round(score, 3)}
 
 
 def backdrop(size: int) -> Image.Image:
@@ -237,6 +255,40 @@ def compose(cut: Image.Image, box, size: int = 1200, fill: float = 0.66) -> Imag
     return bg.convert("RGB")
 
 
+def retone(img: Image.Image, alpha: np.ndarray, bg_ref: float, edges: list[str], size: int = 1200) -> Image.Image:
+    """The seller's own photo, its plain light background turned to the warm stone. Every background pixel keeps its
+    own light (the real shadow under the product stays, scaled from the background's median), the product's pixels
+    are kept as they are, and the edge between them is a soft blend of the two."""
+    w, h = img.size
+    if edges:  # the product runs off the photo: the photo fills the square (a crop), never a frame inside it
+        s = size / min(w, h)
+    else:
+        s = min(size * 0.92 / w, size * 0.92 / h)
+    nw, nh = max(1, round(w * s)), max(1, round(h * s))
+    photo = np.array(img.resize((nw, nh), Image.LANCZOS)).astype(np.float32)
+    a = np.array(Image.fromarray(alpha).resize((nw, nh), Image.LANCZOS)).astype(np.float32) / 255.0
+    a = np.clip(ndimage.gaussian_filter(a, 1.2) * 1.15, 0, 1)[..., None]
+    canvas = np.array(backdrop(size).convert("RGB")).astype(np.float32)
+    x0, y0 = (size - nw) // 2, (size - nh) // 2
+    # The square's window onto the photo (a crop when the photo is larger than the square).
+    sx, sy = max(0, -x0), max(0, -y0)
+    cx, cy = max(0, x0), max(0, y0)
+    cw, ch = min(nw - sx, size - cx), min(nh - sy, size - cy)
+    ph = photo[sy:sy + ch, sx:sx + cw]
+    al = a[sy:sy + ch, sx:sx + cw]
+    tone = canvas[cy:cy + ch, cx:cx + cw]
+    lum = ph @ np.array([0.299, 0.587, 0.114], np.float32)
+    ratio = np.clip(lum / max(bg_ref, 1.0), 0.35, 1.06)[..., None]
+    out = ph * al + tone * ratio * (1 - al)
+    if not edges:  # feather the photo's own border into the canvas where it is background
+        fy = np.minimum(np.arange(ch), np.arange(ch)[::-1])[:, None]
+        fx = np.minimum(np.arange(cw), np.arange(cw)[::-1])[None, :]
+        f = np.clip(np.minimum(fy, fx) / (size * 0.04), 0, 1)[..., None]
+        out = out * np.maximum(f, al) + tone * (1 - np.maximum(f, al))
+    canvas[cy:cy + ch, cx:cx + cw] = out
+    return Image.fromarray(np.clip(canvas, 0, 255).astype(np.uint8), "RGB")
+
+
 def pair(before: Image.Image | None, after: Image.Image, size: int = 560) -> Image.Image:
     out = Image.new("RGB", (size * 2 + 12, size), (250, 249, 247))
     if before is not None:
@@ -263,29 +315,32 @@ def main() -> int:
         t0 = time.time()
         tried = []
         best = None
-        for url in p["photos"][:5]:
+        tone = None
+        cutting = p.get("kind") not in NO_CUTOUT
+        for url in p["photos"][:6]:
             img = fetch(url)
             if img is None:
                 tried.append({"url": url, "reasons": ["unreadable"]})
                 continue
             m = measure(img)
-            tried.append({"url": url, "reasons": m["reasons"], "score": m["score"], "cover": m["cover"], "pieces": m["pieces"], "words": m["words"]})
-            if not m["reasons"] and (best is None or m["score"] < best[1]["score"]):
+            tried.append({"url": url, "reasons": m["reasons"], "tone": m["toneWhy"], "score": m["score"], "cover": m["cover"], "pieces": m["pieces"], "words": m["words"]})
+            if not m["toneWhy"] and m["cover"] >= 0.03 and (tone is None or m["score"] < tone[1]["score"]):
+                tone = (url, m)
+            if cutting and not m["reasons"] and (best is None or m["score"] < best[1]["score"]):
                 best = (url, m)
-            if best and not best[1]["words"] and 0.08 <= best[1]["cover"] <= 0.65 and best[1]["pieces"] <= 2 and best[1]["bgLum"] >= 70:
-                break  # clean enough: no text, one or two pieces, a good fill
-        if best is None:
-            index["kept"][p["id"]] = {"why": [t["reasons"] for t in tried]}
-            print(f"{i + 1}/{len(products)} {p['id']} kept: {[t['reasons'] for t in tried]}", flush=True)
+        if tone is None and best is None:
+            index["kept"][p["id"]] = {"why": [t["reasons"] + [f"tone:{x}" for x in t.get("tone", [])] for t in tried]}
+            print(f"{i + 1}/{len(products)} {p['id']} kept: {[t['reasons'] + t.get('tone', []) for t in tried]}", flush=True)
             continue
-        url, m = best
-        img = compose(m["cut"], m["box"], a.size)
+        url, m = tone or best
+        path = "retone" if tone else "cutout"
+        img = retone(m["img"], m["alpha"], m["bgRef"], m["edges"], a.size) if tone else compose(m["cut"], m["box"], a.size)
         name = f"{p['id']}.webp"
         img.save(out / name, "WEBP", quality=86, method=6)
         shown = fetch(p["shown"]) if p.get("shown") else None
         pair(shown, img).save(out / "pairs" / f"{p['id']}.jpg", quality=84)
-        index["looks"][p["id"]] = {"file": name, "from": url, "cover": m["cover"], "pieces": m["pieces"], "textInPhoto": m["words"][:5], "kind": p.get("kind")}
-        print(f"{i + 1}/{len(products)} {p['id']} ← {url.rsplit('/', 1)[-1]} cover {m['cover']} pieces {m['pieces']} text {m['words'][:3]} ({time.time() - t0:.0f}s)", flush=True)
+        index["looks"][p["id"]] = {"file": name, "from": url, "path": path, "cover": m["cover"], "pieces": m["pieces"], "textInPhoto": m["words"][:5], "kind": p.get("kind")}
+        print(f"{i + 1}/{len(products)} {p['id']} {path} ← {url.rsplit('/', 1)[-1]} cover {m['cover']} pieces {m['pieces']} text {m['words'][:3]} ({time.time() - t0:.0f}s)", flush=True)
     (out / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
     # One sheet for review: every pair (new on the left, today on the right), two pairs a row.
     files = sorted((out / "pairs").glob("*.jpg"))
