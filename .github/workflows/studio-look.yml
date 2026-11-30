@@ -46,7 +46,9 @@ jobs:
       - name: The products and their store photos
         env:
           PILOT: ${{ github.event.inputs.pilot || '24' }}
-          ONLY: ${{ github.event.inputs.only || 'p-live-02,p-live-03,ae-1005010706991166' }}
+          ONLY: ${{ github.event.inputs.only }}
+          # The tennis bracelets every run (the owner, 30.11: "the bracelet is really unclear in the pictures").
+          ALSO: p-live-02,p-live-03,ae-1005010706991166
         run: node scripts/media/studio-look/products.mjs "$RUNNER_TEMP/products.json"
       - name: The studio look
         run: python scripts/media/studio-look/studio.py "$RUNNER_TEMP/products.json" "$RUNNER_TEMP/look" 2>&1 | grep -vE "Downloading|%\|" | tee "$RUNNER_TEMP/look-log.txt"

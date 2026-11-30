@@ -108,6 +108,37 @@ def pieces(alpha: np.ndarray) -> tuple[int, float]:
     return int(len(big)), float(sizes.max() / total)
 
 
+def touches_frame(alpha: np.ndarray) -> list[str]:
+    """The sides where the product runs off the photo's edge (a torso cut at the neck, an arm from outside the frame):
+    cut out, it would float with a straight edge, so such a photo is never used."""
+    m = alpha > 128
+    sides = {"top": m[:3].any(0), "bottom": m[-3:].any(0), "left": m[:, :3].any(1), "right": m[:, -3:].any(1)}
+    return [k for k, v in sides.items() if v.mean() > 0.02]
+
+
+def collage_tiles(alpha: np.ndarray, rgb: np.ndarray) -> int:
+    """Pieces that are rectangles filling their own box (photos pasted into a collage), and small separate pieces
+    that carry text (a "18K" badge, a label tag)."""
+    mask = alpha > 128
+    lab, n = ndimage.label(mask)
+    total = mask.sum() or 1
+    tiles = 0
+    for k, sl in enumerate(ndimage.find_objects(lab), start=1):
+        if sl is None:
+            continue
+        area = (lab[sl] == k).sum()
+        if area < 0.02 * total:
+            continue
+        box = (sl[0].stop - sl[0].start) * (sl[1].stop - sl[1].start)
+        if area / max(box, 1) > 0.9 and area < 0.8 * total:
+            tiles += 1
+        elif area < 0.12 * total:
+            crop = Image.fromarray(rgb[sl].astype(np.uint8))
+            if crop.width >= 24 and crop.height >= 24 and len(ocr_words(crop.resize((crop.width * 2, crop.height * 2)))) >= 1:
+                tiles += 1
+    return tiles
+
+
 def measure(img: Image.Image) -> dict:
     words = ocr_words(img)
     cut = cutout(img)
@@ -124,6 +155,14 @@ def measure(img: Image.Image) -> dict:
     bgmask = a < 20
     bg_lum = float((rgb[bgmask] @ np.array([0.299, 0.587, 0.114])).mean()) if bgmask.any() else 255.0
     reasons = []
+    edges = touches_frame(a)
+    if edges:
+        reasons.append("cut_by_frame_" + "_".join(edges))
+    tiles = collage_tiles(a, rgb)
+    if tiles:
+        reasons.append(f"collage_or_badge_{tiles}")
+    if cover < 0.05:
+        reasons.append("product_too_small")
     if cover < 0.02:
         reasons.append("product_not_found")
     if cover > 0.82:
