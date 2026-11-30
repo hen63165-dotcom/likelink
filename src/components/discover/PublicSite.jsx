@@ -1,13 +1,15 @@
 // LikeLink2 public site — one lazy chunk for every public discovery surface.
 // App.jsx mounts this for the public route types; the Studio and Admin keep
 // their own shells.
-import React, { useEffect } from "react";
+import React, { Suspense, lazy, useEffect } from "react";
 import { NavCtx, useGraph, useL } from "./kit";
 import { PublicShell } from "./PublicShell";
 import { StatusPage } from "./status";
 import { JoinPage } from "./join";
 import { MagicPage } from "./magic";
 import { RadarPage } from "./radar";
+// 📖 The open proof ledger (/ledger): its own chunk, loaded only on that page.
+const LedgerPage = lazy(() => import("./openLedger.jsx"));
 import { RadarProPage } from "./radarPro";
 import {
   CollectionsPage,
@@ -127,6 +129,8 @@ function pageSEO(route, graph, lang) {
       return section("radar");
     case "radarPro":
       return section("radarPro");
+    case "ledger":
+      return section("ledger");
     case "search":
       return { ...page("/search", he ? "חיפוש" : "Search", "חיפוש מוצרים, יוצרים, אוספים וקטגוריות."), robots: "noindex,follow" };
     case "saved":
@@ -228,6 +232,9 @@ export default function PublicSite({ route, navigate }) {
       break;
     case "radarPro":
       page = <RadarProPage />;
+      break;
+    case "ledger":
+      page = <Suspense fallback={null}><LedgerPage /></Suspense>;
       break;
     default:
       page = <NotFound />;

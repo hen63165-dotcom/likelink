@@ -1,0 +1,1 @@
+{"v": 1, "at": "2026-11-30", "rule": {"book": "fresh", "hitPct": 50, "gradeDays": 14, "newBase": 100, "unit": "the store's own count of orders in the last 30 days, read once a day"}, "record": {"calls": 0, "graded": 0, "hits": 0, "open": 0}, "calls": [], "baseline": {"naive": [], "random": []}}

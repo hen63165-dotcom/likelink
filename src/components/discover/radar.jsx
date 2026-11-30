@@ -3010,6 +3010,7 @@ export function RadarPage() {
 
       <div role="tabpanel" id="rdr-panel-proof" aria-labelledby="rdr-tab-proof" hidden={tab !== "proof"}>
         {board?.callGate ? <GateLine g={board.callGate} /> : null}
+        <div className="lx-wrap mt-4"><Go to="/ledger" className="lx-rdr-ledger-link">{L("ספר ההוכחות הפתוח: אחוז הפגיעה, זמן ההקדמה ותעודה לכל קביעה", "The open proof ledger: the hit rate, the lead time and a certificate for every call")}</Go></div>
         {board ? <ThirtyDays board={board} /> : null}
         {board ? <RecordTable board={board} /> : null}
         {board?.news?.all?.calls ? <NewsRace news={board.news} /> : null}
