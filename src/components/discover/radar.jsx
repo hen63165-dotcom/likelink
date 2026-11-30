@@ -1090,7 +1090,10 @@ function BeforeNoise({ noise, gated }) {
     <section className="lx-wrap mt-8" id="noise">
       <div className="lx-card lx-rdr-panel p-5">
         <h2 className="text-[22px] font-black">{L("🔇 לפני הרעש", "🔇 Before the noise")}</h2>
-        <p className="mt-1 text-[14px] leading-6">{L("הרעש הוא מה שכולם רואים: טיקטוק ואמזון בהשלמות של גוגל, הצפה של מוכרים, גל סרטונים ביוטיוב. לפניו יש שלוש דלתות, כל אחת קוראת את השוק ממקום אחר: מפעלים שמעלים מוצר לחנות לפני שמישהו קנה, חנויות חדשות בעולם שנרשמות בשם שלו, ומודעות חדשות שההזמנות שלהן מתחילות לרוץ. כששתי דלתות שונות קוראות לאותו מוצר באותו שבוע, ובגוגל, אצל המוכרים וביוטיוב עוד שקט, הרדאר חותם קביעה מראש בביטקוין. לידה נחתמת ביקורת: מוצר שרק דלת אחת קראה לו, בסדר קבוע מראש. כל בוקר הרדאר בודק אם הרעש הגיע, ואחרי 30 יום כל קביעה מקבלת ציון בפומבי, עם מספר הימים שהרדאר הקדים.", "Noise is what everyone sees: TikTok and Amazon in Google's suggestions, a flood of sellers, a wave of YouTube videos. Before it there are three doors, each reading the market from another place: factories listing a product before anyone bought it, new shops in the world registering its name, and new listings whose orders start to run. When two different doors name the same product in the same week, while Google, the sellers and YouTube are still quiet, the radar seals a call in advance in Bitcoin. Beside it a control is sealed: a product only one door named, in a fixed order. Every morning the radar checks whether the noise arrived, and after 30 days each call is graded in public, with the days the radar was ahead.")}</p>
+        <details className="lx-rdr-how mt-1">
+          <summary>{L("איך זה עובד?", "How does it work?")}</summary>
+          <p className="mt-1 text-[14px] leading-6">{L("הרעש הוא מה שכולם רואים: טיקטוק ואמזון בהשלמות של גוגל, הצפה של מוכרים, גל סרטונים ביוטיוב. לפניו יש שלוש דלתות, כל אחת קוראת את השוק ממקום אחר: מפעלים שמעלים מוצר לחנות לפני שמישהו קנה, חנויות חדשות בעולם שנרשמות בשם שלו, ומודעות חדשות שההזמנות שלהן מתחילות לרוץ. כששתי דלתות שונות קוראות לאותו מוצר באותו שבוע, ובגוגל, אצל המוכרים וביוטיוב עוד שקט, הרדאר חותם קביעה מראש בביטקוין. לידה נחתמת ביקורת: מוצר שרק דלת אחת קראה לו, בסדר קבוע מראש. כל בוקר הרדאר בודק אם הרעש הגיע, ואחרי 30 יום כל קביעה מקבלת ציון בפומבי, עם מספר הימים שהרדאר הקדים.", "Noise is what everyone sees: TikTok and Amazon in Google's suggestions, a flood of sellers, a wave of YouTube videos. Before it there are three doors, each reading the market from another place: factories listing a product before anyone bought it, new shops in the world registering its name, and new listings whose orders start to run. When two different doors name the same product in the same week, while Google, the sellers and YouTube are still quiet, the radar seals a call in advance in Bitcoin. Beside it a control is sealed: a product only one door named, in a fixed order. Every morning the radar checks whether the noise arrived, and after 30 days each call is graded in public, with the days the radar was ahead.")}</p>
+        </details>
         <ul className="mt-3 grid gap-2 md:grid-cols-3">
           {Object.keys(NOISE_DOORS).map((d) => (
             <li key={d} className="lx-card lx-rdr-item p-3">
@@ -1134,7 +1137,10 @@ function Prelaunch({ p, gated }) {
     <section className="lx-wrap mt-8" id="prelaunch">
       <div className="lx-card lx-rdr-panel p-5">
         <h2 className="text-[22px] font-black">{L("🏭 לפני המכירה הראשונה", "🏭 Before the first sale")}</h2>
-        <p className="mt-1 text-[14px] leading-6">{L(`הסקווישי התחיל במפעלים שהעלו אותו לחנות לפני שמישהו קנה. כל בוקר הרדאר קורא את המודעות החדשות ביותר של אליאקספרס, אלה עם פחות מ־10 הזמנות, ב־${p.areas} תחומים וקטגוריות, ומחפש מוצר שהרבה חנויות שונות מתחילות להעלות השבוע, הרבה מעל הקצב שלהן קודם (חנות שמעלה אותו עשר פעמים נספרת פעם אחת). מוצר כזה שעוד נמכר מעט נחתם מראש בביטקוין, ואחרי 21 יום בודקים בפומבי אם המכירות הגיעו: 300 הזמנות לפחות, ופי 3 מהבסיס.`, `The squishy started at factories that listed it before anyone bought it. Every morning the radar reads AliExpress's newest listings, those with under 10 orders, in ${p.areas} areas and categories, and looks for a product many different stores start listing this week, far above their pace before (a store listing it ten times counts once). One that still sells little is sealed in Bitcoin in advance, and after 21 days we check in public whether the sales came: at least 300 orders, and 3 times the base.`)}</p>
+        <details className="lx-rdr-how mt-1">
+          <summary>{L("איך זה עובד?", "How does it work?")}</summary>
+          <p className="mt-1 text-[14px] leading-6">{L(`הסקווישי התחיל במפעלים שהעלו אותו לחנות לפני שמישהו קנה. כל בוקר הרדאר קורא את המודעות החדשות ביותר של אליאקספרס, אלה עם פחות מ־10 הזמנות, ב־${p.areas} תחומים וקטגוריות, ומחפש מוצר שהרבה חנויות שונות מתחילות להעלות השבוע, הרבה מעל הקצב שלהן קודם (חנות שמעלה אותו עשר פעמים נספרת פעם אחת). מוצר כזה שעוד נמכר מעט נחתם מראש בביטקוין, ואחרי 21 יום בודקים בפומבי אם המכירות הגיעו: 300 הזמנות לפחות, ופי 3 מהבסיס.`, `The squishy started at factories that listed it before anyone bought it. Every morning the radar reads AliExpress's newest listings, those with under 10 orders, in ${p.areas} areas and categories, and looks for a product many different stores start listing this week, far above their pace before (a store listing it ten times counts once). One that still sells little is sealed in Bitcoin in advance, and after 21 days we check in public whether the sales came: at least 300 orders, and 3 times the base.`)}</p>
+        </details>
         <p className="mt-2 text-[14px] font-bold">{L(`הבוקר: ${nf(p.listings)} מודעות לפני המכירות, ${nf(p.fresh)} מהן נראו היום לראשונה, מ־${nf(p.stores)} חנויות שונות.`, `This morning: ${nf(p.listings)} listings before their sales, ${nf(p.fresh)} of them seen for the first time today, from ${nf(p.stores)} different stores.`)}</p>
         {p.measuring ? (
           <p className="mt-2 text-[14px]">{L(`נמדד: ${p.days} ימים. ההשוואה של שבוע מול השבועות שלפניו מתחילה מ־10 ימים.`, `Measured: ${p.days} days. The week-against-the-weeks-before comparison starts at 10 days.`)}</p>
@@ -2727,14 +2733,18 @@ const RADAR_TABS = [
   { id: "today", he: "היום", en: "Today" },
   { id: "proof", he: "ההוכחה", en: "The proof" },
   { id: "tools", he: "כלי הרדאר", en: "Radar tools" },
+  { id: "research", he: "מחקר עומק", en: "Deep research" },
   { id: "plans", he: "מסלולים ומחיר", en: "Plans & pricing" },
 ];
 const TAB_OF = SECTION_TABS;
+// The raw customs and factory numbers (CN codes, NESOI lines, store ids) live in their own tab (the owner, 30.11:
+// "a dedicated deep-research screen"); the display layer only — the sections and their data are unchanged.
+const RESEARCH = new Set(["research", "factories", "trade", "trade-uk", "trade-us", "shopwords"]);
 function tabFromHash() {
   if (typeof location === "undefined") return "today";
   let id = "";
   try { id = decodeURIComponent(location.hash.slice(1)); } catch { id = ""; }
-  return TAB_OF[id] || "today";
+  return RESEARCH.has(id) ? "research" : TAB_OF[id] || "today";
 }
 const RadarTiers = lazy(() => import("./radarPro").then((m) => ({ default: m.RadarTiers })));
 
@@ -2884,12 +2894,7 @@ export function RadarPage() {
         {board?.noise ? <BeforeNoise noise={board.noise} gated={gated} /> : null}
         {board?.prelaunch ? <Prelaunch p={board.prelaunch} gated={gated} /> : null}
         {!gated && board?.fresh ? <FreshRisers fresh={board.fresh} world={board.world} gap={board.worldGap} day={String(board.at || "").slice(0, 10)} /> : null}
-        {!gated && board?.factories?.top?.length ? <Factories f={board.factories} /> : null}
-        {board?.trade?.partners?.length ? <Trade t={board.trade} /> : null}
-        {board?.tradeUs?.partners?.length ? <Trade t={board.tradeUs} /> : null}
-        {board?.tradeUk?.partners?.length ? <Trade t={board.tradeUk} eu={board.trade} /> : null}
         {board?.path ? <TrendPath path={board.path} /> : null}
-        {!gated && board?.shopWords ? <ShopWords s={board.shopWords} /> : null}
         {!gated && board?.supply ? <SupplyList board={board} /> : null}
         {!gated && board?.kinds ? <NewKinds kinds={board.kinds} day={String(board.at || "").slice(0, 10)} /> : null}
         <section ref={results} className="lx-wrap mt-8 md:mt-12" style={{ scrollMarginTop: 80 }} aria-labelledby="radar-results">
@@ -2970,6 +2975,18 @@ export function RadarPage() {
             </>
           ) : null}
         </section>
+      </div>
+
+      <div role="tabpanel" id="rdr-panel-research" aria-labelledby="rdr-tab-research" hidden={tab !== "research"}>
+        <div className="lx-wrap mt-6">
+          <p className="text-[15px] leading-7" style={{ color: "var(--lx-muted)" }}>{L("המספרים הגולמיים שהרדאר קורא בדרך: מה המפעלים שולחים למכס באירופה, בבריטניה ובארה״ב, אילו חנויות קופצות, ועל מה נפתחות חנויות חדשות בעולם. הם עדות לצד ההזמנות, וההחלטות של הרדאר נמצאות בלשונית ״היום״.", "The raw numbers the radar reads along the way: what factories ship through customs in Europe, the UK and the US, which stores jump, and what new shops open for. They are evidence beside the orders; the radar's decisions are in the Today tab.")}</p>
+        </div>
+        {!gated && board?.factories?.top?.length ? <Factories f={board.factories} /> : null}
+        {board?.trade?.partners?.length ? <Trade t={board.trade} /> : null}
+        {board?.tradeUs?.partners?.length ? <Trade t={board.tradeUs} /> : null}
+        {board?.tradeUk?.partners?.length ? <Trade t={board.tradeUk} eu={board.trade} /> : null}
+        {!gated && board?.shopWords ? <ShopWords s={board.shopWords} /> : null}
+        {!(board?.factories?.top?.length || board?.trade?.partners?.length || board?.tradeUs?.partners?.length || board?.tradeUk?.partners?.length || board?.shopWords) ? <div className="lx-wrap mt-4"><p className="text-[14px]">{board === undefined ? L("טוען…", "Loading…") : L("המחקר המלא פתוח למנויים ובניסיון החינמי.", "The full research is open to members and during the free trial.")}</p></div> : null}
       </div>
 
       <div role="tabpanel" id="rdr-panel-proof" aria-labelledby="rdr-tab-proof" hidden={tab !== "proof"}>

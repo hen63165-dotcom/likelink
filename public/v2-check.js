@@ -93,6 +93,27 @@ export function stopOf(answer, input) {
   return { he: "החנות עוד מחזירה תשובה. אפשר לנסות שוב בעוד רגע.", en: "The store is still answering. Try again in a moment." };
 }
 
+// 🚦 The traffic light (the owner, 30.11: "a clear coloured mark, one everyday sentence, one next step"): each measured
+// level → green / yellow / red (grey while measuring) and the bottom line in plain words. Measured now, never a forecast.
+export const LIGHTS = Object.freeze({
+  EARLY: Object.freeze({ light: "green", he: "השוק עוד פתוח: יש קונים, מעט מוכרים, והרשתות שקטות.", en: "The market is still open: buyers, few sellers, quiet networks." }),
+  QUIET: Object.freeze({ light: "yellow", he: "עוד שקט: מעט מוכרים, ומעט קונים בינתיים.", en: "Still quiet: few sellers, and few buyers so far." }),
+  BUZZING: Object.freeze({ light: "yellow", he: "הבאז מתחיל: כדאי לראות שהביקוש מחזיק לפני מלאי.", en: "The buzz is starting: see that demand holds before stocking up." }),
+  KNOWN: Object.freeze({ light: "red", he: "שוק רווי: הרבה מוכרים כבר מוכרים אותו.", en: "A saturated market: many sellers already sell it." }),
+  EVERYWHERE: Object.freeze({ light: "red", he: "כבר בכל מקום: הכניסה כאן מאוחרת.", en: "Everywhere already: entering here is late." }),
+  MEASURING: Object.freeze({ light: "grey", he: "המדידה עוד בדרך. בדיקה נוספת בעוד דקה תשלים אותה.", en: "The measurement is on its way. Another check in a minute completes it." }),
+});
+export const LIGHT_NAMES = Object.freeze({ green: ["ירוק", "Green"], yellow: ["צהוב", "Yellow"], red: ["אדום", "Red"], grey: ["נמדד", "Measuring"] });
+
+/** The light for a reading (a level the table lacks reads as measuring). */
+export const lightOf = (level) => LIGHTS[Object.prototype.hasOwnProperty.call(LIGHTS, level) ? level : "MEASURING"];
+
+/** "Try a live example": a real listing on the site's own shelf, checked live like any other link. */
+export const EXAMPLE_LINK = "https://www.aliexpress.com/item/1005007382224504.html";
+
+/** The one next step after a reading: the full check of the same item on the magic button. */
+export const nextStepUrl = (id) => (/^\d{6,20}$/.test(String(id || "")) ? `/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${id}.html`)}` : "/magic");
+
 /** The gold envelope's line for the home page, from the pulse's `gold` field (never a product, never a signal). */
 export function goldLine(g, dmy = (d) => d) {
   if (!g || typeof g !== "object") return null;
@@ -116,50 +137,76 @@ const getJson = async (url) => {
   try { return await r.json(); } catch { return null; }
 };
 
+/** The trust line from the public board (the same rule as src/lib/v2Home.js trustLine; a test keeps them equal). */
+export function trustItems(board, now = Date.now()) {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now));
+  const ago = (d) => Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86_400_000);
+  const items = [];
+  const kept = Number(board?.receipt?.sources?.aliexpress?.kept);
+  const d = String(board?.receipt?.finished || board?.at || "").slice(0, 10);
+  if (Number.isFinite(kept) && kept >= 1000 && iso.test(d) && ago(d) <= 3) {
+    const n = new Intl.NumberFormat("en-US").format(Math.floor(kept / 1000) * 1000);
+    items.push({ id: "measured", he: `\u2066${n}+\u2069 מוצרים נמדדו ב־${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}`, en: `${n}+ products measured on ${d}` });
+  }
+  const a = Array.isArray(board?.anchors?.list) ? board.anchors.list.find((x) => iso.test(String(x?.d)) && Number(x?.height) > 0) : null;
+  if (a && ago(a.d) <= 4) items.push({ id: "bitcoin", he: "חתום יומית בביטקוין", en: "Sealed daily in Bitcoin" });
+  items.push({ id: "live", he: "בדיקה חיה", en: "A live check" });
+  return items;
+}
+
 /** Mounts the check on every [data-trap-check] box of the page (English on an lang="en" page, else Hebrew). */
 export function mountTrapCheck(doc = document) {
   const en = doc.documentElement.lang === "en";
   const T = (he, eng) => (en ? eng : he);
+  // A page that imports only the helpers (the account page) asks nothing.
+  if (!doc.querySelector("[data-trap-check], [data-trust]")) return;
   let gold = null;
   getJson("/api/v2/pulse").then((p) => { gold = goldLine(p?.gold); }).catch(() => {});
+  getJson("/radar/board.json").then((b) => {
+    for (const t of doc.querySelectorAll("[data-trust]")) t.replaceChildren(...trustItems(b).map((x) => el("span", {}, T(x.he, x.en))));
+  }).catch(() => {});
   for (const box of doc.querySelectorAll("[data-trap-check]")) {
     const form = box.querySelector("form");
     const input = box.querySelector("input");
     const out = box.querySelector("[data-trap-out]");
-    const btn = box.querySelector("button");
-    form?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const ask = inputOf(input.value);
-      const show = (...kids) => out.replaceChildren(...kids);
-      const next = () => {
-        const kids = [];
-        if (gold) kids.push(el("p", {}, `🥇 ${T(gold.he, gold.en)}`));
-        const links = el("p", { class: "trap-links" });
-        if (gold?.state === "open") links.append(el("a", { href: "/v2-account#gold" }, T("לפתוח את מעטפת הזהב", "Open the gold envelope")), " · ");
-        links.append(el("a", { href: TELEGRAM, rel: "noopener" }, T("עדכוני הבוקר בטלגרם", "Morning updates on Telegram")));
-        kids.push(links);
-        return kids;
-      };
+    const btn = box.querySelector("button[type=submit]");
+    const show = (...kids) => out.replaceChildren(...kids);
+    const next = () => {
+      const links = el("p", { class: "trap-links" });
+      if (gold) links.append(`🥇 ${T(gold.he, gold.en)} · `);
+      if (gold?.state === "open") links.append(el("a", { href: "/v2-account#gold" }, T("לפתוח את מעטפת הזהב", "Open the gold envelope")), " · ");
+      links.append(el("a", { href: TELEGRAM, rel: "noopener" }, T("עדכוני הבוקר בטלגרם", "Morning updates on Telegram")));
+      return links;
+    };
+    const run = async (value) => {
+      const ask = inputOf(value);
       if (ask.kind !== "link" && ask.kind !== "words") { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); return; }
       btn.disabled = true;
       btn.textContent = T("בודקת…", "Checking…");
       try {
         const first = await getJson(ask.url);
         const id = itemOf(first);
-        if (!id) { const s = stopOf(first, ask); show(el("p", {}, T(s.he, s.en)), ...next()); return; }
+        if (!id) { const s = stopOf(first, ask); show(el("p", {}, T(s.he, s.en)), next()); return; }
         const r = readingOf(await getJson(hypeUrl(id)));
-        const facts = el("dl", {});
-        if (r.phrase) facts.append(el("dt", {}, T("השם שנבדק", "Name checked")), el("dd", {}, el("bdi", { dir: "ltr" }, r.phrase)));
-        if (r.listings !== null) facts.append(el("dt", {}, T("מודעות דומות באליאקספרס", "Similar AliExpress listings")), el("dd", {}, el("bdi", { dir: "ltr" }, new Intl.NumberFormat(en ? "en-US" : "he-IL").format(r.listings))));
-        show(el("div", { class: `trap-reading is-${r.tone}` },
-          el("p", { class: "trap-level" }, T(r.he, r.en)),
-          el("p", {}, T(r.hintHe, r.hintEn)),
-          facts,
-          el("p", { class: "fine" }, T("זו מדידה של הרגע. התחזיות החתומות, גם אזהרות המלכודת, נמצאות בספר ההוכחות ומקבלות ציון בפומבי.", "This is a measurement of this moment. The sealed forecasts, trap warnings included, are in the proof book and graded in public."))),
-        ...next());
+        const light = lightOf(r.level);
+        const head = el("div", { class: "light-head" }, el("span", { class: "lamp", "aria-hidden": "true" }), T(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1]));
+        if (r.phrase) head.append(" · ", el("bdi", { dir: "ltr" }, r.phrase));
+        show(el("div", { class: `light is-${light.light}` },
+          head,
+          el("p", { class: "light-line" }, T(light.he, light.en)),
+          el("p", { class: "fine" }, r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות דומות באליאקספרס · נמדד עכשיו`, `${new Intl.NumberFormat("en-US").format(r.listings)} similar AliExpress listings · measured now`) : T("נמדד עכשיו", "Measured now")),
+          el("a", { class: "next", href: nextStepUrl(id) }, T("לבדיקה המלאה", "The full check"))),
+        next());
       } catch { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); }
       finally { btn.disabled = false; btn.textContent = T("בדיקה", "Check"); }
+    };
+    form?.addEventListener("submit", (e) => { e.preventDefault(); run(input.value); });
+    box.querySelector("[data-paste]")?.addEventListener("click", async () => {
+      try { const t = await navigator.clipboard.readText(); if (t) { input.value = t.slice(0, 600); run(t); return; } } catch { /* the visitor pastes herself */ }
+      input.focus();
     });
+    box.querySelector("[data-example]")?.addEventListener("click", () => { input.value = EXAMPLE_LINK; run(EXAMPLE_LINK); });
   }
 }
 
