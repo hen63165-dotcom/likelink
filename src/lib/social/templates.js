@@ -27,8 +27,8 @@ export function geometry(size = "feed", layout = "editorial") {
     ? { head: [80, 270, S.w - 160, 330], photo: [70, 640, S.w - 140, S.w - 140], rule: 1600, foot: 1640 }
     : { head: [80, 260, S.w - 160, 300], photo: [100, 590, S.w - 200, Math.round((S.w - 200) * 1.25)], rule: 1730, foot: 1762 };
   return layout === "gallery"
-    ? { head: [70, 56, S.w - 140, 196], photo: [140, 262, S.w - 280, S.w - 280], rule: 1086, foot: 1112 }
-    : { head: [70, 56, S.w - 140, 190], photo: [130, 262, S.w - 260, Math.round((S.w - 260) * 0.98)], rule: 1086, foot: 1112 };
+    ? { head: [70, 64, S.w - 140, 196], photo: [130, 284, S.w - 260, S.w - 260], rule: 1134, foot: 1162 }
+    : { head: [70, 60, S.w - 140, 196], photo: [120, 280, S.w - 240, 860], rule: 1168, foot: 1194 };
 }
 
 /** The kicker over the headline, per kind (the owner's designs: "LIKELINK RADAR", "בדיקת הראדאר היומית"). */
