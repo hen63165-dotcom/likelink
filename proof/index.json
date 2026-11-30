@@ -1,3 +1,12 @@
 {
- "pages": []
+ "pages": [
+  {
+   "id": "seal-20261130",
+   "sha256": "62a363f18cdfcd6e6ebb79a3baf6a7c9cf6ba285c636a8ae245d1f6c66c501be"
+  },
+  {
+   "id": "en/seal-20261130",
+   "sha256": "bbcb866eebecbf74886a282a9455d05efc86ae2da2fb0564990306adc5475bfe"
+  }
+ ]
 }
