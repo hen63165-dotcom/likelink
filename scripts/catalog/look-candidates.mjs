@@ -14,9 +14,13 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { aeCall } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { hasBrandName, isNotListedKind, orderCount, positivePct } from "../../src/lib/growth/deals.js";
-import { productsOf } from "../../src/lib/growth/trendBoard.js";
 
 const SEARCH = "aliexpress.affiliate.product.query";
+const productsOf = (res) => {
+  const r = res?.aliexpress_affiliate_product_query_response?.resp_result;
+  if (!r || Number(r.resp_code) !== 200) throw new Error(`aliexpress_resp_${r?.resp_code ?? "none"}`);
+  return r.result?.products?.product || [];
+};
 const OUT = process.env.LOOK_OUT || join(process.env.RUNNER_TEMP || ".", "look-candidates");
 mkdirSync(OUT, { recursive: true });
 const COPY_CLAIM = /\b(1\s*:\s*1|replica|copy|dupe|original|authentic|designer|luxury brand|top quality brand|aaa)\b/i;
@@ -42,6 +46,19 @@ export const LOOKS = Object.freeze([
   { id: "pearl-studs", q: "pearl stud earrings set women", he: "עגילי פנינה", look: "Mikimoto" },
   { id: "heart-necklace", q: "gold heart pendant necklace women", he: "שרשרת לב זהב", look: "Tiffany Return to" },
   { id: "knit-set", q: "women knit two piece lounge set", he: "סט סריג", look: "Skims / Alo" },
+  // The owner, 30.11 evening: "Alo Yoga, Lululemon, Adidas, New Balance, the newest models of every trend".
+  { id: "seamless-set", q: "seamless yoga set women leggings bra", he: "סט יוגה חלק", look: "Alo Yoga" },
+  { id: "flare-leggings", q: "flare leggings women high waist", he: "טייץ מתרחב", look: "Alo / Lululemon" },
+  { id: "buttery-leggings", q: "buttery soft leggings women high waist no front seam", he: "טייץ רך במיוחד", look: "Lululemon Align" },
+  { id: "zip-jacket", q: "women fitted zip up yoga jacket thumb holes", he: "ז׳קט ספורט צמוד", look: "Lululemon Define" },
+  { id: "wide-sweatpants", q: "wide leg sweatpants women high waist", he: "מכנסי טרנינג רחבים", look: "Alo" },
+  { id: "dad-sneakers", q: "retro chunky running sneakers women mesh silver grey", he: "סניקרס ריצה רטרו", look: "New Balance 530 / 9060" },
+  { id: "slim-sneakers", q: "low profile slim sneakers women suede", he: "סניקרס דקות נמוכות", look: "Puma Speedcat / Adidas Taekwondo" },
+  { id: "sneakerina", q: "ballet sneakers women mesh", he: "סניקרינה", look: "sneakerina trend" },
+  { id: "trail-sneakers", q: "trail running shoes women gorpcore", he: "נעלי שטח אופנתיות", look: "Salomon XT-6" },
+  { id: "track-jacket", q: "women retro track jacket zip", he: "ז׳קט טרנינג רטרו", look: "Adidas Firebird" },
+  { id: "barrel-jeans", q: "barrel leg jeans women", he: "ג׳ינס חבית", look: "Agolde" },
+  { id: "mary-janes", q: "mary jane shoes women buckle", he: "נעלי מרי ג׳יין", look: "Miu Miu" },
 ]);
 
 const env = process.env;
@@ -54,7 +71,7 @@ for (const L of LOOKS) {
     const res = await aeCall(SEARCH, { keywords: L.q, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "HE", ship_to_country: "IL", page_size: "50", sort: "LAST_VOLUME_DESC" }, { env, now });
     const r = res?.aliexpress_affiliate_product_query_response?.resp_result?.result;
     total = Number(r?.total_record_count) || null;
-    list = productsOf(res, SEARCH);
+    list = productsOf(res);
   } catch (e) {
     console.log(`${L.id}: ${String(e.message || e).slice(0, 80)}`);
     continue;
@@ -65,6 +82,7 @@ for (const L of LOOKS) {
     .filter((x) => (positivePct(x) ?? 0) >= 95 && (orderCount(x) ?? 0) >= 300)
     .slice(0, 4);
   console.log(`${L.id}: ${list.length} read, ${kept.length} kept · ${total ?? "?"} listings for the words`);
+  if (!kept.length) continue;
   for (const x of kept) picks.push({ look: L.id, he: L.he, id: String(x.product_id), title: String(x.product_title).slice(0, 120), price: Number(x.target_sale_price || x.sale_price), orders: orderCount(x), positive: positivePct(x), listings: total, image: x.product_main_image_url, images: (x.product_small_image_urls?.string || []).slice(0, 5), page: `https://www.aliexpress.com/item/${x.product_id}.html` });
 }
 writeFileSync(join(OUT, "candidates.json"), JSON.stringify({ at: new Date(now).toISOString(), picks }, null, 1));
