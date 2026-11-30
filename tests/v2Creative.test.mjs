@@ -244,3 +244,106 @@ test("every package's DM carries the verification page and then the owner's Tele
   assert.ok(creativeQa(pkg, facts()).ok);
   assert.doesNotMatch(pkg.dm, /(^|[^א-ת])[ושכלבמה]{0,2}(לא|אין)([^א-ת]|$)/);
 });
+
+// 🎙️ The natural voice (the owner, 30.11: "she says Bitcoin wrong, everything sounds unnatural; clone my voice").
+test("the voice reads what a person says: dates as words, 2–10 in the noun's gender, ביטקוין with its vowels; captions untouched", async () => {
+  const { sayAs, SAY_AS } = await import("../scripts/radar-v2/voice.mjs");
+  assert.equal(sayAs("ב־5.12 פותחים, גם את הטעויות."), "בחמישה בדצמבר פותחים, גם את הטעויות.");
+  assert.equal(sayAs("נפתחת ב-21.1"), "נפתחת בעשרים ואחד בינואר");
+  assert.equal(sayAs("ב־31.12"), "בשלושים ואחד בדצמבר");
+  assert.equal(sayAs("הרדאר נעל 3 תחזיות"), "הרדאר נעל שלוש תחזיות");
+  assert.equal(sayAs("4 מוצרים"), "ארבעה מוצרים");
+  assert.equal(sayAs("1 תחזיות"), "1 תחזיות", "one stays a digit: its noun would have to turn singular");
+  assert.equal(sayAs("בלוק 977,917"), "בלוק 977,917", "a big number is never rewritten");
+  assert.equal(sayAs("כתבו \"רדאר\""), "כתבו רדאר");
+  assert.equal(sayAs("חתום בביטקוין"), `חתום ${SAY_AS["בביטקוין"]}`);
+  assert.equal(sayAs("חתום בביטקוין", { vowels: false }), "חתום בביטקוין", "the cloned voice gets the plain word (Dicta adds its vowels)");
+  const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
+  assert.match(src, /"--text", sayAs\(text\)/, "the computer voice reads the spoken form");
+  assert.doesNotMatch(src, /rate = "\+12%"/, "never sped up by default");
+  assert.match(src, /for \(const rate of \["\+0%", "\+10%", "\+20%"\]\)/, "its natural pace first, faster only to fit");
+});
+
+test("her voice sample is sealed: ECIES to a key whose private half opens only with the workflows' secret; altered bytes refused", async () => {
+  const { makeVoiceKey, openVoiceKey, sealSample, openSample, voiceWrapKeys } = await import("../scripts/radar-v2/voice.mjs");
+  const env = { VOICE_MACHINE_SECRET: "machine-secret-for-tests" };
+  const { pub, enc } = makeVoiceKey(env);
+  const sample = Buffer.from("RIFF....WAVEfmt her voice");
+  const sealed = sealSample(sample, pub);
+  assert.ok(!sealed.includes(sample), "the sample never appears in the sealed file");
+  const { privateKey, pub: pub2 } = openVoiceKey(enc, env);
+  assert.equal(pub2, pub);
+  assert.deepEqual(openSample(sealed, privateKey, pub), sample);
+  assert.throws(() => openVoiceKey(enc, { VOICE_MACHINE_SECRET: "another-secret-entirely" }), /did not open/);
+  const bad = Buffer.from(sealed); bad[bad.length - 1] ^= 1;
+  assert.throws(() => openSample(bad, privateKey, pub));
+  assert.equal(voiceWrapKeys({}).length, 0, "no secret: nothing can open it");
+  const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
+  assert.match(src, /finally \{ rmSync\(ref, \{ force: true \}\); rmSync\(moved, \{ force: true \}\); \}/, "the opened sample is deleted when the voice step ends");
+  assert.match(src, /rmSync\(join\(OUT, "own"\), \{ recursive: true, force: true \}\)/, "her cloned lines never reach the release");
+  assert.match(src, /if \(!v\.pass\) \{ log\("voice: a line did not read back exactly/, "a line speech recognition did not hear exactly: the computer voice");
+  const wf = readFileSync(new URL("../.github/workflows/radar-v2-creative.yml", import.meta.url), "utf8");
+  assert.match(wf, /VOICE_MACHINE_SECRET: \$\{\{ secrets\.AUTOPILOT_SECRET \}\}/);
+  assert.match(wf, /AUTOPILOT_SECRET: \$\{\{ github\.ref == 'refs\/heads\/main' && secrets\.AUTOPILOT_SECRET \|\| '' \}\}/, "queueing stays main-only");
+});
+
+test("the reel's frames keep text out of the edges a story covers (top 250 px, bottom 340 px of 1920)", () => {
+  const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
+  const px = (re) => Number((re.exec(src) || [])[1]);
+  assert.ok(px(/\.brand\{position:absolute;top:(\d+)px/) >= 250);
+  assert.ok(px(/\.count\{position:absolute;top:(\d+)px/) >= 250);
+  assert.ok(px(/\.label\{position:absolute;bottom:(\d+)px/) >= 340);
+  assert.ok(px(/\.bar\{position:absolute;bottom:(\d+)px/) >= 340);
+});
+
+test("her voice is never cloned unchanged: 'disguised' always moves pitch and formants; until she chooses, the computer voice", async () => {
+  const { voiceConfig, disguiseFilter, DISGUISE } = await import("../scripts/radar-v2/voice.mjs");
+  const chosen = JSON.parse(readFileSync(new URL("../scripts/radar-v2/voice.json", import.meta.url), "utf8"));
+  assert.ok(["edge", "model", "disguised"].includes(chosen.style));
+  for (const p of [1, 1.0, 0.99, 1.01, 2, 0.5, "x"]) {
+    const { pitch } = voiceConfig({ style: "disguised", pitch: p });
+    const up = pitch >= 1 ? pitch : 1 / pitch;
+    assert.ok(up >= DISGUISE.min && up <= DISGUISE.max, `pitch ${p} → ${pitch}`);
+  }
+  assert.match(disguiseFilter(1), /rubberband=pitch=1\.07:formant=shifted/, "an unchanged ratio becomes the default disguise");
+  assert.equal(voiceConfig({}).style, "edge");
+  const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
+  assert.match(src, /"-af", disguiseFilter\(choice\.pitch\)/, "the sample is disguised before the model hears it");
+  assert.match(src, /args\.push\("--ref", moved\)/, "only the disguised sample is the reference");
+  const wf = readFileSync(new URL("../.github/workflows/radar-v2-voice.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(wf, /--ref \$RUNNER_TEMP\/ref\.wav/, "the options never clone her unchanged sample");
+});
+
+test("a voice line enters the reel only when speech recognition hears it almost exactly (8% of letters at most)", () => {
+  const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
+  assert.match(src, /LIKELINK_MAX_CER: "0\.08"/);
+  const py = readFileSync(new URL("../scripts/media/voice/speak.py", import.meta.url), "utf8");
+  assert.match(py, /MAX_CER = float\(os\.environ\.get\("LIKELINK_MAX_CER", "0\.25"\)\)/);
+});
+
+// 🎙️ Her sealed sample lives in her private database (the owner, 30.11: "if it is encrypted and protected, I approve").
+test("the voice door: the machine's secret only, else the same 404 as an unknown address; the answer is still sealed", async () => {
+  const { creativeRoute } = await import("../radar-v2/edge/creative.js");
+  const req = (auth) => new Request("https://x/api/v2/creative/voice", { method: "POST", headers: auth ? { authorization: auth } : {} });
+  for (const auth of [null, "Bearer wrong-secret", "Bearer "]) {
+    const r = await creativeRoute(req(auth), "/api/v2/creative/voice", {});
+    assert.equal(r.status, 404, `refused like an unknown address (${auth})`);
+  }
+  const sql = readFileSync(new URL("../radar-v2/supabase/v2_voice.sql", import.meta.url), "utf8");
+  assert.match(sql, /revoke all on function public\.v2_owner_voice\(\) from public, anon, authenticated;/);
+  assert.match(sql, /grant execute on function public\.v2_owner_voice\(\) to service_role;/);
+  assert.doesNotMatch(sql, /create_secret\(/, "the sealed sample itself is never in the repository");
+});
+
+test("the runner fetches the sealed sample with the machine's secret, and keeps only bytes that are a sealed sample", async () => {
+  const { fetchSealed, VOICE_DOOR } = await import("../scripts/radar-v2/voice.mjs");
+  const sealed = Buffer.concat([Buffer.from("LLVC1"), Buffer.alloc(120, 7)]);
+  const seen = [];
+  const ok = async (url, init) => { seen.push({ url, auth: init.headers.authorization }); return Response.json({ sealed: sealed.toString("hex") }); };
+  assert.deepEqual(await fetchSealed({ VOICE_MACHINE_SECRET: "machine-secret-1" }, ok), sealed);
+  assert.equal(seen[0].url, VOICE_DOOR);
+  assert.equal(seen[0].auth, "Bearer machine-secret-1");
+  assert.equal(await fetchSealed({}, ok), null, "no secret: nothing is asked");
+  assert.equal(await fetchSealed({ VOICE_MACHINE_SECRET: "machine-secret-1" }, async () => Response.json({ sealed: "00ff" })), null, "anything but a sealed sample is refused");
+  assert.equal(await fetchSealed({ VOICE_MACHINE_SECRET: "machine-secret-1" }, async () => new Response("", { status: 404 })), null);
+});

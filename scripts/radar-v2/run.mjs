@@ -27,6 +27,7 @@ import { entityPhrases, registryStats, resolveEntities, vectorsOf } from "../../
 import { PRIOR, marketGap, scoreEntities } from "../../radar-v2/lib/score.js";
 import { gradeAll, pickDay, recordOf, sheetLines, worldQueue } from "../../radar-v2/lib/predict.js";
 import { canaryDecision, weightsCommitLines } from "../../radar-v2/lib/calibrate.js";
+import { signalReport } from "../../radar-v2/lib/signals.js";
 import { addLags, lagMatrix } from "../../radar-v2/lib/leadlag.js";
 import { liveCalibration, walkForward } from "../../radar-v2/lib/backtest.js";
 import { phraseCounts } from "../../src/lib/growth/freshRisers.js";
@@ -208,12 +209,14 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   // 4. Today's sheets, per horizon with its own weights.
   const picks = [];
   const counts = {};
+  let gold = null;
   for (const h of V2.horizons) {
     const scored = h === V2.horizons[0] && !Object.keys(worldRun.out || {}).length ? firstScore : scoreEntities(registry, today, ctxOf(h));
     const cw = canaryFor(h);
     const canaryScored = cw ? scoreEntities(registry, today, { ...ctxOf(h), weights: cw }) : null;
     const day = pickDay(scored, today, { rules: { ...V2, horizons: [h] }, weights: wFor(h).version, items, ctx: { pool, prices }, canaryScored });
     picks.push(...day.picks);
+    if ((V2.gold?.horizons || []).includes(h)) gold = day.gold;
     if (h === V2.horizons[0]) log.push(`audit (the case against): ${day.passed} of ${day.early} early passed · ${["regulated", "spike", "promo", "one_listing", "one_seller"].map((k) => `${k} ${day.audit[k] || 0}`).join(", ")}${cw ? " · a canary is tested beside V2" : ""}`);
     counts[h] = { pool: day.pool, early: day.early, arrivable: day.arrivable };
     if (h === V2.horizons[0]) {
@@ -226,6 +229,10 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
     }
   }
   log.push(`picks: ${V2.horizons.map((h) => `${h}d pool ${counts[h].pool} early ${counts[h].early} growth ${picks.filter((p) => p.kind === "g" && p.h === h).length} arrival ${picks.filter((p) => p.kind === "a" && p.h === h).length} traps ${picks.filter((p) => p.kind === "t" && p.h === h).length}`).join(" · ")}`);
+
+  // The gold envelope: one of V2's picks, sealed on its line in advance, only when every signal agrees (the names of
+  // the signals stay in the state and the command room; the log says only whether there is one and its shop area).
+  log.push(gold ? `gold envelope: sealed on the ${V2.gold.horizons.join("/")}-day sheet · area ${gold.area || "unknown"}` : "gold envelope: a quiet day (no pick passed every signal)");
 
   lap("picks");
   // 5. The ledger: from startDay, one sealed day (the first seal of a day stands).
@@ -321,6 +328,11 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   writeFileSync(join(v2Dir, "v2-ledger.json"), JSON.stringify(ledger));
   writeFileSync(join(v2Dir, "v2-weights.json"), JSON.stringify(weightsDoc));
   writeFileSync(join(v2Dir, "v2-backtest.json"), JSON.stringify({ d: today, backtest }));
+  // The calibration loop's evidence: per horizon and signal, the graded picks' hits with and without it (private; sealed
+  // in the vault by the mirror, read only in the command room). Proposals only; the weights follow the governed path.
+  const signals = signalReport(nextPreds.graded, today);
+  writeFileSync(join(v2Dir, "v2-signals.json"), JSON.stringify(signals));
+  log.push(`calibration loop: ${Object.values(signals.ledger).reduce((s, x) => s + x.graded, 0)} graded V2 picks with their signals · ${signals.proposals.length} significant proposal${signals.proposals.length === 1 ? "" : "s"} (they feed the fit; nothing changes a weight here)`);
   const record = recordOf(nextPreds, { signTest });
   writeFileSync(join(v2Dir, "v2-ledger-public.json"), JSON.stringify(publicLedger(ledger, today, { key: signer ? { alg: "Ed25519", kid: signer.kid, pub: signer.pub, since: signer.doc.since } : null })));
   writeFileSync(join(v2Dir, "v2-record-public.json"), JSON.stringify({

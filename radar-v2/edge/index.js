@@ -8,7 +8,8 @@
 // the route and the code only.
 import { GO, chooseArm, isHoneypot, limiter, pickDestination, rng, tokenOk, verifyView, withTracking } from "./core.js";
 import { pulseView } from "./public.js";
-import { SITE, cron, db, fail as failWith, hmac, out as outWith, sha256hex, visitorHash } from "./io.js";
+import { SITE, cron, db, fail as failWith, hmac, out as outWith, sealText, sha256hex, visitorHash } from "./io.js";
+import { creditSweep, goldPulse, sealSignals } from "./gold.js";
 import { alert, ownerRoute } from "./owner.js";
 import { accountRoute } from "./account.js";
 import { chooseVariant, feedCron, feedRoute, israelDay, postValue, quietNow } from "./feed.js";
@@ -189,8 +190,9 @@ async function route(req) {
     if (pl && req.method === "GET") {
       route = "proofs";
       if (!(await enabled("verify"))) return fail(route, "paused", 503);
-      const rows = (await db(`v2_outcomes?proof->>d=eq.${pl[1]}&select=result,graded_on,proof->i,proof->book,v2_predictions!inner(kind,h,contender)&limit=2000`)) || [];
-      const claims = rows.filter((r) => Number.isInteger(r.i)).map((r) => ({ i: r.i, book: r.book, kind: r.v2_predictions?.kind, h: r.v2_predictions?.h, contender: r.v2_predictions?.contender, result: r.result, graded_on: r.graded_on, bundle: `${SITE}/api/v2/proof/${pl[1]}/${r.i}` })).sort((a, b) => a.i - b.i);
+      const rows = (await db(`v2_outcomes?proof->>d=eq.${pl[1]}&select=result,graded_on,proof->i,proof->book,line:proof->>line,v2_predictions!inner(kind,h,contender)&limit=2000`)) || [];
+      // A graded gold envelope is named as such (its sealed line carries the mark; the line itself stays in its bundle).
+      const claims = rows.filter((r) => Number.isInteger(r.i)).map((r) => ({ i: r.i, book: r.book, kind: r.v2_predictions?.kind, h: r.v2_predictions?.h, contender: r.v2_predictions?.contender, result: r.result, graded_on: r.graded_on, ...(/\|gold=1$/.test(String(r.line || "")) ? { gold: true } : {}), bundle: `${SITE}/api/v2/proof/${pl[1]}/${r.i}` })).sort((a, b) => a.i - b.i);
       return out({ d: pl[1], claims }, 200, { ...cors(req), "cache-control": "public, max-age=600" });
     }
 
@@ -252,7 +254,10 @@ async function route(req) {
       } catch { graded = false; nextGrade = null; }
       let atOnce = {};
       try { atOnce = await atOnceOf(); } catch { atOnce = {}; }
-      return out({ ...(await pulseView(days, sha256hex, atOnce)), watch, graded, nextGrade, build: await codeFingerprint(sha256hex) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
+      // The gold envelope of the newest sealed day: its shop area, window, seal day and whether it is open or held.
+      let gold = null;
+      try { gold = await goldPulse(days, today); } catch { gold = null; }
+      return out({ ...(await pulseView(days, sha256hex, atOnce)), watch, graded, nextGrade, gold, build: await codeFingerprint(sha256hex) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
     }
 
     // The machine's own writes: the daily run sends what it sealed (cron auth only).
@@ -274,7 +279,11 @@ async function route(req) {
         entities: await put("v2_entities", pick(body?.entities, ["canonical_id", "category", "founder_id", "first_seen"]), "canonical_id"),
         predictions: await put("v2_predictions", pick(body?.predictions, ["id", "d", "kind", "h", "contender", "canonical_id", "claim", "due", "weights_version"]), "id"),
         outcomes: await put("v2_outcomes", pick(body?.outcomes, ["prediction_id", "result", "pct", "lead_days", "graded_on", "proof"]), "prediction_id"),
+        // The calibration loop's report, sealed in the vault (read only in the command room).
+        signals: Array.isArray(body?.signals) && body.signals[0] ? await sealSignals(body.signals[0], { sealText, sha256hex }) : 0,
       };
+      // Once a day with the grades: the monthly credit's flags for her decision (nothing is paid by the code).
+      if (Array.isArray(body?.outcomes) && body.outcomes.length) { try { n.credit = (await creditSweep(israelDay())).flagged; } catch { n.credit = null; } }
       // The visitors who asked to be told: once the book has a sealed day, and once a claim is graded (hit or miss).
       const woke = {};
       if (n.ledger > 0) woke.seal = (await wakeWatchers("seal")).woken;

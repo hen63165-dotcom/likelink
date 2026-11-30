@@ -41,6 +41,7 @@ export const dm = (d) => (DAY.test(String(d || "")) ? `${Number(d.slice(8, 10))}
 /** 977779 → "977,779" (the comma groups are stripped again by the numbers check). */
 export const num = (n) => Number(n).toLocaleString("en-US");
 const dayNum = (d) => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
+const plusDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const packageId = (d) => `cr-${String(d).replace(/-/g, "")}`;
 export const postId = (id, kind) => `${id}-${SUFFIX[kind]}`;
 /** The clean link a person sees only in a DM, a bio or a pinned comment: no query string, no UTM. */
@@ -102,8 +103,12 @@ export function creativeFacts({ pulse = null, board = null, today, verified = {}
   // A graded V2 claim, used only when its offline proof bundle verified on the runner (verified.hit / verified.trap).
   for (const k of ["hit", "trap"]) {
     const x = verified[k];
-    if (x && x.ok === true && DAY.test(String(x.d)) && x.d < today && Number.isFinite(Number(x.pct)) && Number.isInteger(Number(x.h))) facts[k] = { d: x.d, h: Number(x.h), pct: Math.round(Number(x.pct)), line: Number(x.line) || null, graded: x.graded };
+    if (x && x.ok === true && DAY.test(String(x.d)) && x.d < today && Number.isFinite(Number(x.pct)) && Number.isInteger(Number(x.h))) facts[k] = { d: x.d, h: Number(x.h), pct: Math.round(Number(x.pct)), line: Number(x.line) || null, graded: x.graded, ...(x.gold === true ? { gold: true } : {}) };
   }
+  // V2's trap warnings sealed on its newest day (a count, the seal day and the first check day: never a product
+  // before its reveal) and the day of the week in Israel (the warning package runs on Sundays and Wednesdays).
+  if (facts.subject.system === "V2" && Number(l2?.traps) > 0) facts.trapsOpen = { n: Number(l2.traps), d: l2.d, due: plusDays(l2.d, 3) };
+  facts.weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
   const graded = books.reduce((s, r) => s + (Number(r.graded) || 0), 0);
   const hits = books.reduce((s, r) => s + (Number(r.hits) || 0), 0);
   if (graded > 0) facts.graded = { graded, hits, misses: Math.max(0, graded - hits) };
@@ -126,6 +131,7 @@ export function factWhitelist(f) {
   if (f?.open) { addN(f.open.inDays); addN(f.open.products); addN(f.open.trends); }
   if (f?.lockedDays) addN(f.lockedDays);
   for (const k of ["hit", "trap"]) if (f?.[k]) { addN(Math.abs(f[k].pct)); addN(f[k].h); addN(f[k].line); past.add(dm(f[k].d)); if (DAY.test(String(f[k].graded || ""))) past.add(dm(f[k].graded)); }
+  if (f?.trapsOpen) { addN(f.trapsOpen.n); past.add(dm(f.trapsOpen.d)); due.add(dm(f.trapsOpen.due)); }
   if (f?.today) past.add(dm(f.today));
   return { numbers, past, due };
 }
@@ -170,7 +176,24 @@ export const FORMATS = Object.freeze({
   live: (f) => Boolean(f?.open?.pending && f.open.due),
   receipt: (f) => Boolean(f?.hit && f.hit.pct > 0),
   trap: (f) => Boolean(f?.trap),
+  // format D, "אזהרת מלכודת חתומה" (29.11): twice a week (Sunday and Wednesday, Israel), the count of trap warnings V2
+  // sealed on its newest day, the day it sealed them and the first day they are checked; never which products.
+  trapwarn: (f) => Boolean(f?.subject?.system === "V2" && f?.trapsOpen?.n > 0 && TRAPWARN_DAYS.includes(f.weekday)),
 });
+export const TRAPWARN_DAYS = Object.freeze([0, 3]);
+
+/**
+ * The format the day's facts call for before the bandit chooses (the owner, 29.11: a receipt the moment a forecast or a
+ * trap warning is graded, a sealed trap warning twice a week): a hit graded in the last two days, then a trap that held
+ * in the last two days, then the warning day, else null (the bandit's choice among what is eligible).
+ */
+export function forcedFormat(f) {
+  const fresh = (x) => x && DAY.test(String(x.graded || "")) && dayNum(f.today) - dayNum(x.graded) <= 2;
+  if (FORMATS.receipt(f) && fresh(f.hit)) return "receipt";
+  if (FORMATS.trap(f) && fresh(f.trap)) return "trap";
+  if (FORMATS.trapwarn(f)) return "trapwarn";
+  return null;
+}
 const whatLocked = (f) => (f.open?.products && f.open?.trends ? `${f.open.products} מוצרים חדשים ו־${f.open.trends} טרנדים` : `${f.open.pending} תחזיות`);
 const sealScene = (f) => ({
   key: "seal",
@@ -211,6 +234,16 @@ const REEL_V2 = [
       ctaV2(),
     ],
   }),
+  Object.freeze({
+    id: "reel.trapwarn@1", hook: "warning", format: "trapwarn",
+    scenes: (f) => [
+      { key: "hook", caption: `${f.trapsOpen.n} מוצרים נראים חמים\nוהרדאר סימן אותם כמלכודת`, say: `${f.trapsOpen.n} מוצרים חמים, מסומנים כמלכודת.`, visual: "trap" },
+      { key: "money", caption: "מלאי שמוזמן עכשיו\nעלול להישאר על המדף", say: "מלאי כזה עלול להישאר על המדף.", visual: "trap" },
+      { key: "when", caption: `האזהרה ננעלה ב־${dm(f.trapsOpen.d)}\nהבדיקה הראשונה ב־${dm(f.trapsOpen.due)}`, say: `הבדיקה הראשונה ב־${dm(f.trapsOpen.due)}, גם אם הרדאר טועה.`, visual: "envelope" },
+      sealScene(f),
+      ctaV2(),
+    ],
+  }),
 ];
 const CAROUSEL_V2 = [
   Object.freeze({
@@ -246,6 +279,17 @@ const CAROUSEL_V2 = [
       { key: "cta", title: `כתבו "${CREATIVE.trigger}" בתגובות`, body: "ונשלח לכם את דף האימות. שתפו עם מי שמזמין מלאי.", visual: "cta" },
     ],
   }),
+  Object.freeze({
+    id: "carousel.trapwarn@1", hook: "warning", format: "trapwarn",
+    slides: (f) => [
+      { key: "hook", title: `${f.trapsOpen.n} מוצרים נראים חמים\nוהרדאר סימן אותם כמלכודת`, body: "האזהרה ננעלה מראש, כמו כל תחזית.", visual: "trap" },
+      { key: "money", title: "למה זה חשוב למי שמוכר", body: "מלאי שמוזמן כשכולם כבר מדברים על מוצר עלול להישאר על המדף.", visual: "question" },
+      { key: "when", title: `ננעלה ב־${dm(f.trapsOpen.d)}`, body: "שמות המוצרים במעטפה, עד יום הבדיקה.", visual: "envelope" },
+      { key: "check", title: `הבדיקה הראשונה ב־${dm(f.trapsOpen.due)}`, body: "באותו כלל לכולם. גם אם הרדאר טועה, הציון יתפרסם באותו מקום.", visual: "blur" },
+      { key: "seal", title: f.anchor ? "חתום ומעוגן בביטקוין" : "חתום במפתח של הרדאר", mono: short(f.subject.root), body: "שינוי של אות אחת משנה את כל החתימה.", visual: "stamp" },
+      { key: "cta", title: `כתבו "${CREATIVE.trigger}" בתגובות`, body: "ונשלח לכם את דף האימות. שתפו עם מי שמזמין מלאי.", visual: "cta" },
+    ],
+  }),
 ];
 const POST_V2 = [
   Object.freeze({
@@ -259,6 +303,10 @@ const POST_V2 = [
   Object.freeze({
     id: "post.trap@1", hook: "warning", format: "trap",
     lines: (f) => ["מוצר שנראה חם, והרדאר סימן אותו מראש כמלכודת.", `הוא נשאר מתחת לקו של ${f.trap.line}% עלייה.`, `האזהרה ננעלה ב־${dm(f.trap.d)}, לפני שמישהו הזמין מלאי.`, f.anchor ? "האזהרה חתומה ומעוגנת בביטקוין." : "האזהרה חתומה במפתח של הרדאר.", triggerLine()],
+  }),
+  Object.freeze({
+    id: "post.trapwarn@1", hook: "warning", format: "trapwarn",
+    lines: (f) => [`${f.trapsOpen.n} מוצרים נראים חמים עכשיו, והרדאר סימן אותם מראש כמלכודת.`, "מלאי שמוזמן כשכולם כבר מדברים על מוצר עלול להישאר על המדף.", `האזהרה ננעלה ב־${dm(f.trapsOpen.d)}, והבדיקה הראשונה ב־${dm(f.trapsOpen.due)}, גם אם הרדאר טועה.`, f.anchor ? "האזהרה חתומה ומעוגנת בביטקוין." : "האזהרה חתומה במפתח של הרדאר.", triggerLine()],
   }),
 ];
 const triggerLine = () => `כתבו "${CREATIVE.trigger}" ונשלח לכם את דף האימות.`;
@@ -361,7 +409,7 @@ function choose(kind, facts, i, format = null) {
 export function buildPackage(facts, { variants = {} } = {}) {
   if (!facts?.subject) return null;
   const id = packageId(facts.today);
-  const reelT = choose("reel", facts, variants.reel);
+  const reelT = choose("reel", facts, variants.reel, forcedFormat(facts));
   if (!reelT) return null;
   const carT = choose("carousel", facts, variants.carousel, reelT.format);
   const postT = choose("post", facts, variants.post, reelT.format);

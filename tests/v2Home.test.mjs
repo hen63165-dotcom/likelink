@@ -31,7 +31,7 @@ test("home: the plans in shekels are exactly the ones PayPal charges", () => {
 
 test("home: the exact proof sentence and badge, the spec left to right, no hype", () => {
   assert.equal(HOME.sentence, "כל תחזית ננעלת מראש לפני שהשוק זז — ללא אפשרות עריכה או שינוי בדיעבד.");
-  assert.equal(HOME.badge, "מאומת קריפטוגרפית מראש ✓");
+  assert.equal(HOME.badge, "מאומת קריפטוגרפית מראש");
   assert.equal(HOME.spec, "מפרט אימות טכני");
   const page = read("src/components/discover/radarHome.jsx");
   const lib = read("src/lib/v2Home.js");

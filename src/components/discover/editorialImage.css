@@ -1,0 +1,47 @@
+/* The one product-picture stage for the whole site (EditorialImage.jsx, 30.11): warm stone behind every photo, a
+   gentle tonal polish so photos from different sellers sit together, an inset hairline, a slow zoom on hover. */
+.ll-ed-stage { position: relative; display: block; width: 100%; overflow: hidden; background: #F4F2EE; isolation: isolate; }
+.ll-ed-stage::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04); border-radius: inherit; }
+html body .ll-ed-stage > img { position: absolute !important; inset: 0; z-index: 1; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; object-fit: cover !important; object-position: center !important; border-radius: inherit !important; background: transparent !important; filter: brightness(1.02) contrast(1.03) saturate(0.98); opacity: 0; transition: opacity 0.25s ease, transform 0.3s ease-out; }
+.ll-ed-stage.is-ready > img { opacity: 1; }
+.ll-ed-stage.is-round { border-radius: 50%; }
+@media (hover: hover) { :is(a, button, article, .ll-ed-hover):hover > .ll-ed-stage > img, :is(a, button, article, .ll-ed-hover):hover .ll-ed-stage:not(.is-round) > img { transform: scale(1.03); } }
+.ll-ed-cover { position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; color: rgba(255, 255, 255, 0.86); background: radial-gradient(120% 90% at 85% 10%, #F6E9D2 0%, rgba(246, 233, 210, 0) 55%), linear-gradient(135deg, #EFE3CC 0%, #D8CFC2 45%, #A8A29E 100%); }
+.ll-ed-cover.is-compact { background: radial-gradient(120% 90% at 80% 15%, #F6E9D2 0%, rgba(246, 233, 210, 0) 60%), linear-gradient(135deg, #EFE3CC, #CFC6B8); }
+@media (prefers-reduced-motion: reduce) { html body .ll-ed-stage > img { transition: none; } }
+/* The shared product card (kit.jsx ProductCard, 30.11): the stone stage on top, a clean name, one button. */
+.lx .ll-ed-card { overflow: hidden; border: 1px solid rgba(15, 23, 42, 0.05); background: #FFFFFF; transition: transform 0.3s ease-out, box-shadow 0.3s ease-out; }
+@media (hover: hover) { .lx .ll-ed-card:hover { transform: translateY(-2px); box-shadow: 0 16px 32px -20px rgba(15, 23, 42, 0.32), 0 2px 6px rgba(15, 23, 42, 0.04); } }
+.lx .ll-ed-card-title { font-size: 15px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; color: #0F172A; }
+.lx .ll-ed-card-cta { display: flex; align-items: center; justify-content: center; min-height: 42px; margin-top: 6px; border-radius: 12px; background: #0F172A; color: #FFFFFF; font-size: 13.5px; font-weight: 700; text-decoration: none; }
+@media (hover: hover) { .lx .ll-ed-card-cta:hover { background: #1E293B; } }
+.lx[data-theme="dark"] .ll-ed-card { background: #111A2B; border-color: rgba(226, 232, 240, 0.08); }
+.lx[data-theme="dark"] .ll-ed-card-title { color: #E2E8F0; }
+.ll-glass-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #0F172A; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ll-glass-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #B45309; }
+/* The store's five places (pages.jsx ProductsPage, 30.11): one quiet row of pills that scrolls on a phone. */
+.lx .ll-groups { display: flex; gap: 8px; margin: 14px -16px 0; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
+.lx .ll-groups::-webkit-scrollbar { display: none; }
+.lx .ll-group { flex: none; min-height: 38px; padding: 0 16px; border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 999px; background: #FFFFFF; color: #334155; font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+.lx .ll-group[aria-pressed="true"] { border-color: #0F172A; background: #0F172A; color: #FFFFFF; }
+@media (hover: hover) { .lx .ll-group:not([aria-pressed="true"]):hover { border-color: rgba(15, 23, 42, 0.2); } }
+@media (min-width: 768px) { .lx .ll-groups { margin-inline: 0; padding-inline: 0; } }
+.lx[data-theme="dark"] .ll-group { background: #111A2B; color: #CBD5E1; border-color: rgba(226, 232, 240, 0.1); }
+/* The truth badge on a product picture: tiny, frosted, in the corner (30.11). */
+.lx .ll-ed-card .lx-badge-glass { padding: 3px 8px; border: 0; background: rgba(15, 23, 42, 0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #FFFFFF; font-size: 11px; font-weight: 500; }
+/* The store's feed: a calm magazine column, three across on a computer (30.11). */
+.lx .ll-store-wrap { max-width: 1120px; }
+@media (min-width: 1024px) { .lx .ll-store-wrap .grid { gap: 24px; } }
+
+/* While a picture loads (30.11): a quiet stone shimmer, never a placeholder card; a picture that fails takes its card away. */
+.ll-ed-loading { position: absolute; inset: 0; z-index: 0; background: linear-gradient(100deg, #F4F2EE 30%, #FAF8F4 50%, #F4F2EE 70%); background-size: 220% 100%; animation: ll-ed-shimmer 1.3s linear infinite; }
+@keyframes ll-ed-shimmer { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .ll-ed-loading { animation: none; } }
+/* The card's two corners (30.11): the heart top-left, the sale top-right, never touching, on a 170 px phone card. */
+.lx .ll-ed-card { position: relative; }
+.lx .ll-ed-card .ll-card-heart { position: absolute; top: 8px; left: 8px; right: auto; z-index: 4; }
+.lx .ll-card-sale { position: absolute; top: 8px; right: 8px; z-index: 3; display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 64px); padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #9A3412; font-size: 11.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
+/* The price: one line, the current price bold, the store's earlier price muted and struck through. */
+.lx .ll-card-price { white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+.lx .ll-card-price > span { flex-wrap: nowrap; }
+.lx .ll-store-note { margin-top: 28px; padding-block: 14px; border-top: 1px solid rgba(15, 23, 42, 0.06); font-size: 12px; line-height: 1.6; color: #64748B; text-align: center; }

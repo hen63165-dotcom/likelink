@@ -68,5 +68,7 @@ test("the shell and the shop use it: menu, footer and dock; kind chips; no zero 
   assert.match(pages, /useQueryParam\("kind"\)/);
   assert.match(pages, /kinds\.length >= 2 \?/);
   assert.match(pages, /videoCount > 0 \|\| videoOnly \?/, "a 'with video' chip never says 0");
-  assert.match(pages, /graph\.categories\.length > 1 \? <CategoryChips/, "one category is not a chip row");
+  // 30.11 (the owner): the store's five places (הכל · אופנה ונעליים · תיקים ואקססוריז · ביוטי וטיפוח · בית וגאדג'טים) replace
+  // the per-category chip row on /products; the kinds row stays the second step.
+  assert.match(pages, /className="ll-groups"/, "the store opens with its five places");
 });

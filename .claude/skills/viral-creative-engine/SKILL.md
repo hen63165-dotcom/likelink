@@ -18,7 +18,24 @@ the owner approves it.
 - **True only.** Every number and date in every text is traced to the facts (`factWhitelist`); a future date
   only when it is a scheduled grading day; the hash shown must be the root the renderer recomputed and the
   function re-reads on ingest (`subjectHolds`).
-- **₪0.** Voice: edge-tts `he-IL-HilaNeural` (free). Frames: Chromium (Playwright) in RTL with the site's Heebo.
+- **₪0.** Voice: the owner's own voice, cloned (the owner, 30.11: "she says Bitcoin wrong, it sounds unnatural;
+  clone my voice"): Chatterbox Multilingual (MIT, open weights, its own inaudible watermark) on the runner with her
+  sample as `--ref` (`scripts/media/voice/speak.py`: Dicta's Hebrew vowels, three takes a line, kept only when
+  ivrit.ai's Hebrew speech recognition hears exactly the line). Her sample is never in the repository or public in
+  the clear: `scripts/radar-v2/voice.mjs` encrypts it to an X25519 key (ECIES), and the sealed bytes live in Supabase
+  Vault as `v2_owner_voice` (her private database; the owner, 30.11: "if it is encrypted and protected, I approve"),
+  read only by the service role through `v2_owner_voice()` (`radar-v2/supabase/v2_voice.sql`) and the function's
+  machine door `/api/v2/creative/voice` (cron auth, 404 otherwise); never in the repository or a public file, even
+  sealed (a push of the sealed file was refused as a privacy leak, rightly). The private half is sealed with V2's
+  machine key (`voice-key.enc` on the `v2-voice` pre-release, made once by Actions → "Radar V2 voice key", never
+  replaced); only the creative runner opens the sample, into its temp folder, deleted after the voice step, and her
+  voice is never cloned unchanged: `voice.json` style `disguised` moves pitch and formants together (`DISGUISE`,
+  4–15%) before the model hears it; `model` is the open model's own voice. Her cloned lines never reach a release
+  except inside the reel. "קריינות: קול ממוחשב" stays on a cloned voice.
+  Without her sample, or when a line fails the read-back: edge-tts `he-IL-HilaNeural` at its natural pace (+0%, faster
+  only to fit 20 s). Every voice reads `sayAs` of the line (dates as words, 2–10 in the noun's gender, "ביטקוין" with
+  its vowels); the captions and posts never change. Frames: Chromium (Playwright) in RTL with the site's Heebo; the
+  reel's text keeps out of a story's covered edges (top 250 px, bottom 340 px).
   Video: FFmpeg on a GitHub runner. A paid provider is never called (the `ugc` slot in /admin stays locked:
   `saved_locked`, see below).
 - **No music made or added** (the owner, 27.11). The reel carries the voice only. Shorts: voice only. Reels and
@@ -64,6 +81,18 @@ the owner approves it.
   gate is held (29.11: the morning's PENDING reel said "13 ספרים"), never approved on its old "ok".
 - **Word is word:** a reel rendered without its voice drops "קריינות: קול ממוחשב" from every text (`withoutVoiceLabel`); the
   gate refuses the label on a silent reel. `#ביטקוין` only with a verified anchor.
+
+## Format D and the order of formats (29.11, release 2.3.0)
+
+- `trapwarn` ("אזהרת מלכודת חתומה"): on Sundays and Wednesdays (Israel), the count of trap warnings V2 sealed on its newest
+  day, the day it sealed them and the first check day (3 days later). Never a product's name before its reveal: the names
+  stay in the envelope. Templates `reel.trapwarn@1`, `carousel.trapwarn@1`, `post.trapwarn@1` (appended; earlier indices kept).
+- `forcedFormat` decides before the bandit: a hit graded in the last 2 days → `receipt` (a gold envelope's hit first,
+  after its 14 days), else a trap that held in the last 2 days → `trap`, else a warning day → `trapwarn`, else the bandit.
+- The workflow also runs right after "Radar V2 (shadow)" succeeds on main, so a receipt reaches the queue the morning its
+  claim is graded; it replaces only a PENDING package of the same day, never an approved one. Never on Saturday.
+- The gate refused two first drafts (a reel of 24.7 s, and "ההייפ" read as reversed Hebrew): keep reels at 4–5 short
+  scenes and prefer plain words.
 
 ## The package
 

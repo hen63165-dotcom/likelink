@@ -1,0 +1,36 @@
+# Candidates for the shop's new shelf (the owner, 30.11: "replace the old products with the dupes of what is most
+# trendy now"): the look people want from the big brands, never a brand's name, logo or a "1:1" claim (her rule of
+# 27.11). Read only, through her affiliate account; the candidates and a numbered contact sheet go to the
+# `look-candidates` pre-release for her to choose. Nothing reaches the site from here.
+name: Look candidates
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ["scripts/catalog/look-candidates.mjs", "scripts/catalog/look-sheet.py", ".github/workflows/look-candidates.yml"]
+permissions:
+  contents: write
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Search the looks
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+        run: node scripts/catalog/look-candidates.mjs | tee "$RUNNER_TEMP/look-log.txt"
+      - name: Contact sheet and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q pillow
+          python3 scripts/catalog/look-sheet.py "$RUNNER_TEMP/look-candidates/candidates.json" "$RUNNER_TEMP/look-candidates/sheet.jpg"
+          cp "$RUNNER_TEMP/look-log.txt" "$RUNNER_TEMP/look-candidates/log.txt"
+          gh release view look-candidates >/dev/null 2>&1 || gh release create look-candidates --prerelease --title "Look candidates (for the owner to choose)" --notes "Store items with the look people want, read through the owner's affiliate account; no brand names, no copy claims. For her review only; the site never reads this release."
+          cd "$RUNNER_TEMP/look-candidates" && gh release upload look-candidates -R "$GITHUB_REPOSITORY" --clobber candidates.json sheet.jpg log.txt

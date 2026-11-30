@@ -10,7 +10,7 @@
 // or how a pick is made (the changelog says what can be checked, never how a forecast is chosen). Pure.
 
 // The release. A new version is a new entry at the top of CHANGELOG and the numbers here; an entry is never edited.
-export const RELEASE = Object.freeze({ engine: "2.2.0", creative: "1.1.0", security: "1.1.0", format: 2, date: "2026-11-29" });
+export const RELEASE = Object.freeze({ engine: "2.3.0", creative: "1.3.0", security: "1.1.0", format: 2, date: "2026-11-30" });
 
 // The sealed book, format 2 (sealed from the first day, 30.11.2026), in the root's fixed order:
 //   g3 g7 g14 g30  growth claims per horizon (V2, the simple ranking, chance, the twin, the canary, side by side)
@@ -38,29 +38,48 @@ export const MODULES = Object.freeze({
   engine: Object.freeze([
     "radar-v2/lib/registry.js", "radar-v2/lib/config.js", "radar-v2/lib/entities.js", "radar-v2/lib/score.js", "radar-v2/lib/audit.js",
     "radar-v2/lib/predict.js", "radar-v2/lib/calibrate.js", "radar-v2/lib/backtest.js", "radar-v2/lib/leadlag.js", "radar-v2/lib/context.js",
-    "radar-v2/lib/gate.js", "radar-v2/lib/ledger.js", "radar-v2/lib/merkle.js", "radar-v2/lib/bundle.js",
+    "radar-v2/lib/gate.js", "radar-v2/lib/ledger.js", "radar-v2/lib/merkle.js", "radar-v2/lib/bundle.js", "radar-v2/lib/signals.js",
     "scripts/radar-v2/run.mjs", "scripts/radar-v2/state.mjs", "scripts/radar-v2/context.mjs", "scripts/radar-v2/ingest.mjs", "scripts/radar-v2/v1-closure.mjs",
     "scripts/radar-v2/verify-bundle.mjs",
   ]),
-  creative: Object.freeze(["radar-v2/lib/creative.js", "radar-v2/edge/creative.js", "scripts/radar-v2/creative.mjs", "scripts/radar-v2/shorts.mjs"]),
+  creative: Object.freeze(["radar-v2/lib/creative.js", "radar-v2/edge/creative.js", "scripts/radar-v2/creative.mjs", "scripts/radar-v2/shorts.mjs", "scripts/radar-v2/voice.mjs", "scripts/radar-v2/voice.json", "scripts/radar-v2/voice-listen.json"]),
   security: Object.freeze(["radar-v2/edge/public.js", "radar-v2/edge/session.js", "radar-v2/edge/webauthn.js", "radar-v2/edge/owner.js", "radar-v2/edge/fingerprint.js", "scripts/radar-v2/sentinel.mjs", "scripts/radar-v2/backup.mjs", "radar-v2/edge/backup.js"]),
   edge: Object.freeze([
     "radar-v2/edge/index.js", "radar-v2/edge/io.js", "radar-v2/edge/core.js", "radar-v2/edge/account.js", "radar-v2/edge/paypal.js", "radar-v2/edge/feed.js",
     "radar-v2/edge/geo.js", "radar-v2/edge/channels.js", "radar-v2/edge/evolve.js", "radar-v2/edge/watch.js", "radar-v2/edge/webpush.js", "radar-v2/edge/manifest.js",
-    "radar-v2/edge/seats.js",
+    "radar-v2/edge/seats.js", "radar-v2/edge/gold.js",
   ]),
-  pages: Object.freeze(["public/v2.html", "public/v2-verify.js", "public/en.html", "public/v2-account.html", "public/v2-account.js", "public/v1-benchmark.html", "scripts/radar-v2/pages.mjs"]),
+  pages: Object.freeze(["public/v2.html", "public/v2-verify.js", "public/v2-check.js", "src/lib/v2/trapCheck.js", "public/en.html", "public/v2-account.html", "public/v2-account.js", "public/v1-benchmark.html", "scripts/radar-v2/pages.mjs"]),
   sql: Object.freeze([
     "radar-v2/supabase/v2_tables.sql", "radar-v2/supabase/v2_accounts.sql", "radar-v2/supabase/v2_billing.sql", "radar-v2/supabase/v2_backups.sql", "radar-v2/supabase/v2_creative.sql",
     "radar-v2/supabase/v2_cron.sql", "radar-v2/supabase/v2_feed.sql", "radar-v2/supabase/v2_growth.sql", "radar-v2/supabase/v2_ledger_guard.sql", "radar-v2/supabase/v2_selfcheck_cron.sql",
-    "radar-v2/supabase/v2_watchers.sql", "radar-v2/supabase/v2_books.sql", "radar-v2/supabase/v2_seats.sql", "radar-v2/supabase/v2_telegram.sql",
+    "radar-v2/supabase/v2_watchers.sql", "radar-v2/supabase/v2_books.sql", "radar-v2/supabase/v2_seats.sql", "radar-v2/supabase/v2_telegram.sql", "radar-v2/supabase/v2_gold.sql", "radar-v2/supabase/v2_voice.sql",
   ]),
-  workflows: Object.freeze([".github/workflows/radar-v2.yml", ".github/workflows/radar-v2-sentinel.yml", ".github/workflows/radar-v2-creative.yml", ".github/workflows/radar-v2-pages.yml", ".github/workflows/radar-v2-shorts.yml", ".github/workflows/radar-v2-distill.yml"]),
+  workflows: Object.freeze([".github/workflows/radar-v2.yml", ".github/workflows/radar-v2-sentinel.yml", ".github/workflows/radar-v2-creative.yml", ".github/workflows/radar-v2-pages.yml", ".github/workflows/radar-v2-shorts.yml", ".github/workflows/radar-v2-distill.yml", ".github/workflows/radar-v2-voice.yml"]),
   skills: Object.freeze([".claude/skills/skill-crypto-verifier/SKILL.md", ".claude/skills/skill-fortress-guard/SKILL.md", ".claude/skills/skill-model-evolver/SKILL.md", ".claude/skills/skill-zero-hype-authority/SKILL.md", ".claude/skills/viral-creative-engine/SKILL.md", ".claude/skills/growth-distributor/SKILL.md"]),
 });
 
 // The public changelog (Hebrew for the site, English for /en). What a reader can check, never how a pick is made.
 export const CHANGELOG = Object.freeze([
+  Object.freeze({
+    version: "2.3.0", date: "2026-11-30",
+    he: Object.freeze([
+      "מעטפת זהב: לכל היותר תחזית אחת ביום, נחתמת מראש על השורה שלה. ביום שקט כל השורות נחתמות כרגיל, והיום נשאר בספר כיום שקט.",
+      "לכל מעטפת זהב מחזיק אחד בלבד, ומרגע הנעילה המוצר מוסתר מכל שאר החשבונות עד יום הפתיחה.",
+      "מעטפת הזהב מקבלת ציון בפומבי ביום הפתיחה, ולזהב רקורד משלו ליד הרקורד של רדאר V2.",
+      "בדיקת מלכודת חיה בדף הבית ובדף האנגלי: מדידה של הרגע, כמה השוק כבר רווי סביב מוצר.",
+      "אזהרת מלכודת חתומה פעמיים בשבוע, וכרטיס קבלה מוכן לאישור ברגע שתחזית מקבלת ציון.",
+      "קריינות בקול משובט נכנסת לריל רק כשזיהוי דיבור עברי שומע בה בדיוק את הטקסט, ותאריכים ומספרים נקראים כמילים.",
+    ]),
+    en: Object.freeze([
+      "The gold envelope: at most one forecast a day, sealed in advance on its own line. On a quiet day every line is sealed as usual and the day stays in the book as a quiet day.",
+      "Every gold envelope has one holder only; from the moment it is held, the product is hidden from every other account until its opening day.",
+      "The gold envelope is graded in public on its opening day, and gold keeps a record of its own beside Radar V2's.",
+      "A live trap check on the home page and on /en: a measurement of this moment, how saturated a product's market already is.",
+      "A sealed trap warning twice a week, and a receipt card ready for approval the moment a forecast is graded.",
+      "A cloned narration enters a reel only when Hebrew speech recognition hears exactly its text, and dates and numbers are read as words.",
+    ]),
+  }),
   Object.freeze({
     version: "2.2.0", date: "2026-11-29",
     he: Object.freeze([

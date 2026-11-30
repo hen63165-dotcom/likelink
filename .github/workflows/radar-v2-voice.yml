@@ -1,0 +1,106 @@
+# 🎙️ Radar V2's voice key (the owner, 30.11: "clone my own voice"). Makes, once, the X25519 key her voice sample is
+# encrypted to: the public half is published on the `v2-voice` pre-release, the private half is sealed there with V2's
+# machine key (scripts/radar-v2/voice.mjs), and a key that exists is never replaced (her sealed sample would no longer
+# open). Her sample itself is encrypted to the public half and uploaded as owner-voice.enc; only the creative workflow's
+# runner opens it, into its temporary folder. Nothing here is posted or published on the site.
+name: Radar V2 voice key
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - scripts/radar-v2/voice.mjs
+      - scripts/radar-v2/voice-listen.json
+      - .github/workflows/radar-v2-voice.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: radar-v2-voice
+  cancel-in-progress: false
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Make the key once, or show the one that exists
+        env:
+          VOICE_MACHINE_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_V2_STATE_KEY: ${{ secrets.RADAR_V2_STATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/radar-v2/voice.mjs keygen | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Voice options for her ear (the owner, 30.11: "a beautiful voice, cloned so nobody knows it's me"): the five lines
+  # of the reel in the open model's own voice, and — once her sealed sample exists — in her voice with its pitch and
+  # formants moved up or down. Uploaded to the `v2-voice-preview` pre-release; an unchanged clone is never made.
+  listen:
+    needs: key
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        option: ["model", "up", "down"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Her sample (only for the disguised options)
+        id: ref
+        env:
+          VOICE_MACHINE_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_V2_STATE_KEY: ${{ secrets.RADAR_V2_STATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          if [ "${{ matrix.option }}" = "model" ]; then echo "args=" >> "$GITHUB_OUTPUT"; echo "go=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          ref="$RUNNER_TEMP/ref.wav"
+          if node scripts/radar-v2/voice.mjs open "$ref" | grep -q "opened"; then
+            pitch=$([ "${{ matrix.option }}" = "up" ] && echo 1.07 || echo 0.93)
+            f=$(node -e "import('./scripts/radar-v2/voice.mjs').then(m=>console.log(m.disguiseFilter($pitch)))")
+            ffmpeg -y -v error -i "$ref" -af "$f" -ar 24000 -ac 1 "$RUNNER_TEMP/moved.wav" && rm -f "$ref"
+            echo "args=--ref $RUNNER_TEMP/moved.wav" >> "$GITHUB_OUTPUT"; echo "go=1" >> "$GITHUB_OUTPUT"
+          else echo "go=0" >> "$GITHUB_OUTPUT"; echo "no sealed sample yet: the ${{ matrix.option }} option waits for her recording"; fi
+      - uses: actions/setup-python@v5
+        if: steps.ref.outputs.go == '1'
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        if: steps.ref.outputs.go == '1'
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/huggingface
+            ~/.cache/dicta
+          key: own-voice-v2
+      - name: Speak the five lines
+        if: steps.ref.outputs.go == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts dicta-onnx faster-whisper
+          mkdir -p ~/.cache/dicta
+          gh release download model-files-v1.0 -R thewh1teagle/dicta-onnx -p '*.onnx' -D ~/.cache/dicta --skip-existing
+          f=$(ls ~/.cache/dicta/*int8*.onnx 2>/dev/null | head -1); [ -n "$f" ] || f=$(ls ~/.cache/dicta/*.onnx | head -1)
+          export DICTA_MODEL="$f"
+          export LIKELINK_MAX_CER=0.08
+          node -e 'const s=JSON.parse(require("fs").readFileSync("scripts/radar-v2/voice-listen.json","utf8"));s.id="listen-${{ matrix.option }}";s.variants=[{id:"v",exaggeration:0.45,cfg:0.5,temperature:0.7,seed:7}];require("fs").writeFileSync(process.env.RUNNER_TEMP+"/spec.json",JSON.stringify(s))'
+          mkdir -p "$RUNNER_TEMP/out"
+          python scripts/media/voice/speak.py --script "$RUNNER_TEMP/spec.json" --out "$RUNNER_TEMP/out" --takes 2 ${{ steps.ref.outputs.args }} 2>/dev/null | grep -E "^(line|variant|tts loaded|niqqud)" | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/moved.wav"
+      - name: Upload the option to listen to
+        if: steps.ref.outputs.go == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v2-voice-preview >/dev/null 2>&1 || gh release create v2-voice-preview --prerelease --title "Radar V2 voice options (for the owner's ear)" --notes "The reel's five lines in the open model's own voice and in disguised voices, for the owner to choose. Never an unchanged clone of anyone's voice."
+          cd "$RUNNER_TEMP/out" && gh release upload v2-voice-preview -R "$GITHUB_REPOSITORY" --clobber listen-${{ matrix.option }}-v-full.m4a listen-${{ matrix.option }}-lines.json

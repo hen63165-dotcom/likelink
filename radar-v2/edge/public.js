@@ -35,6 +35,10 @@ const ERRORS = Object.freeze({
   backup_signature: "This backup's signature does not match.",
   backup_other_key: "This backup was made under another key.",
   channel_refused: "The service did not accept these details. Nothing was saved.",
+  gold_business_only: "The gold envelope can be held by a Business account.",
+  gold_none: "The current gold envelope is closed or already opened.",
+  gold_taken: "Another account already holds this envelope.",
+  gold_one_at_a_time: "This account already holds an open envelope.",
 });
 
 export function publicError(code) {
@@ -80,6 +84,8 @@ export async function pulseView(days = [], sha256hex, { gates = {}, merkles = {}
       root: last.root,
       chain: last.chain,
       claims: Object.entries(last.books || {}).filter(([b]) => SHEET.test(b)).reduce((s, [, x]) => s + (Number(x?.lines) || 0), 0),
+      // The trap warnings sealed that day (one book's line count: the same products are sealed per horizon).
+      traps: Number(last.books?.t3?.lines) || 0,
       ...(merkle ? { merkle: { root: merkle.root, leaves: merkle.n } } : {}),
       ...(sealedRelease ? { release: { engine: sealedRelease.engine, creative: sealedRelease.creative, security: sealedRelease.security, format: sealedRelease.format, registry: sealedRelease.registry } } : {}),
       signed: Boolean(last.sig?.b64),

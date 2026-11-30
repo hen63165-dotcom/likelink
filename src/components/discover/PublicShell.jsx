@@ -4,7 +4,7 @@
 // and carbon-dark themes follow the device until the visitor picks one. The
 // Studio is a separate, dark surface — the header only links to it.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { CirclePlus, CircleUserRound, Heart, Home, Menu, Moon, Play, Search, ShoppingBag, Sun, X, Languages } from "lucide-react";
+import { CirclePlus, CircleUserRound, Home, Menu, Moon, Radar, ScanSearch, Search, ShoppingBag, Sun, X, Languages } from "lucide-react";
 import { Go, HoverTips, useL } from "./kit";
 import { withBase } from "../../lib/basePath.js";
 import { PREFERRED_SOURCE, preferredSourceLive } from "../../lib/growth/preferredSource.js";
@@ -82,12 +82,16 @@ export const PUBLIC_NAV = [
   { to: "/deals", type: "deals", he: "דילים", en: "Deals" },
 ];
 
+// One primary navigation (the owner, 30.11: "the bottom bar and the top menu speak the same language, no confusing
+// duplicates"): the same five places, in the same words and order, in the dock and at the top of the menu. Search
+// stays in the header; videos, creators, deals and the tools stay in the menu under them. A static page (the account)
+// is a full page load (`page`), never an in-app route.
 const TABS = [
   { to: "/", type: "landing", icon: Home, he: "בית", en: "Home" },
   { to: "/products", type: "products", icon: ShoppingBag, he: "חנות", en: "Shop" },
-  { to: "/search", type: "search", icon: Search, he: "חיפוש", en: "Search" },
-  { to: "/reels", type: "reels", icon: Play, he: "סרטונים", en: "Reels" },
-  { to: "/saved", type: "saved", icon: Heart, he: "שמורים", en: "Saved" },
+  { to: "/magic", type: "magic", icon: ScanSearch, he: "בדיקה", en: "Check" },
+  { to: "/radar", type: "radar", icon: Radar, he: "רדאר", en: "Radar" },
+  { to: "/v2-account", type: "account", icon: CircleUserRound, he: "חשבון", en: "Account", page: true },
 ];
 
 export function Logo() {
@@ -153,8 +157,6 @@ const MENU = [
   { to: "/collections", type: "collections", he: "אוספים", en: "Collections" },
   { to: "/trends", type: "trends", he: "טרנדים", en: "Trends" },
   { to: "/deals", type: "deals", he: "דילים", en: "Deals", sale: true },
-  { to: "/magic", type: "magic", he: "✨ כפתור הקסם: בדיקה וחיפוש באלי", en: "✨ Magic button: check or search AliExpress" },
-  { to: "/radar", type: "radar", he: "📡 רדאר הטרנדים: מה מתחיל לעלות", en: "📡 Trend radar: what is starting to rise" },
   { to: "/size", type: "size", he: "מודד מידת טבעת וצמיד", en: "Ring & bracelet size meter" },
   { to: "/guide", type: "guide", he: "המדריך: 8 בדיקות לפני שקונים", en: "Guide: 8 checks before you buy" },
   { to: "/saved", type: "saved", he: "שמורים", en: "Saved" },
@@ -182,6 +184,7 @@ function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) 
   }, [open, onClose, opener]);
   if (!open) return null;
   const label = (n) => (he ? n.he : n.en);
+  const shopSubs = visibleMenu(MENU, graph).find((n) => n.type === "products")?.subs || [];
   const row = (n, cls = "") => (
     <Go to={n.to} onClick={onClose} aria-current={routeType === n.type ? "page" : undefined} className={`lx-dd-link${cls}${n.sale ? " is-sale" : ""}`}>{label(n)}</Go>
   );
@@ -191,8 +194,23 @@ function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) 
       <div className="lx-dd-scrim" onClick={onClose} aria-hidden="true" />
       <div ref={panel} id="lx-menu" className="lx-dd" role="dialog" aria-label={L("תפריט", "Menu")}>
         <nav aria-label={L("ניווט ראשי", "Main navigation")}>
+          {/* The same five places as the dock, then the rest of the site under "עוד באתר". */}
+          <ul className="lx-dd-list lx-dd-primary">
+            {TABS.map((n) => {
+              const Icon = n.icon;
+              const inner = <><Icon size={22} strokeWidth={1.5} aria-hidden="true" /> {label(n)}</>;
+              return (
+                <li key={n.to}>
+                  {n.page
+                    ? <a href={withBase(n.to)} onClick={onClose} className="lx-dd-link">{inner}</a>
+                    : <Go to={n.to} onClick={onClose} aria-current={routeType === n.type ? "page" : undefined} className="lx-dd-link">{inner}</Go>}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="lx-dd-group">{L("עוד באתר", "More on the site")}</p>
           <ul className="lx-dd-list">
-            {visibleMenu(MENU, graph).map((n) => (
+            {visibleMenu(MENU, graph).map((n) => (n.type === "products" ? null : (
               <li key={n.to}>
                 {row(n)}
                 {n.subs?.length ? (
@@ -201,8 +219,16 @@ function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) 
                   </ul>
                 ) : null}
               </li>
-            ))}
+            )))}
           </ul>
+          {shopSubs.length ? (
+            <>
+              <p className="lx-dd-group">{L("החנות לפי סוג", "The shop by kind")}</p>
+              <ul className="lx-dd-list">
+                {shopSubs.map((c) => <li key={c.to}>{row(c, " lx-dd-child")}</li>)}
+              </ul>
+            </>
+          ) : null}
           <ul className="lx-dd-list lx-dd-account">
             <li><Go to={STUDIO_LOGIN} onClick={onClose} className="lx-dd-link"><CircleUserRound size={26} strokeWidth={1.5} aria-hidden="true" /> {L("כניסה לסטודיו", "Log in")}</Go></li>
             <li><Go to={STUDIO_SIGNUP} onClick={onClose} className="lx-dd-link"><CirclePlus size={26} strokeWidth={1.5} aria-hidden="true" /> {L("פתיחת סטודיו בחינם", "Open a free Studio")}</Go></li>
@@ -230,7 +256,7 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
   const opener = useRef(null);
   const closeMenu = useCallback(() => setMenu(false), []);
   useEffect(() => setMenu(false), [routeType]);
-  const authTip = L("הסטודיו של מי שממליץ על מוצרים, בחינם. כדי לקנות לא צריך להירשם.", "The Studio for people who recommend products, free. You can shop without an account.");
+  const authTip = L("הסטודיו של מי שממליץ על מוצרים, בחינם. הקנייה פתוחה לכולם, גם בלי חשבון.", "The Studio for people who recommend products, free. Shopping is open to everyone, account or none.");
 
   return (
     <div className="lx" dir={he ? "rtl" : "ltr"} data-theme={theme}>
@@ -242,7 +268,6 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
           <div className="lx-top-actions">
             <Go to="/search" className="lx-top-round" aria-label={L("חיפוש", "Search")}><Search size={21} strokeWidth={1.75} /></Go>
             <Go to={STUDIO_LOGIN} className="lx-top-btn lx-top-btn-line lx-top-wide" data-tip={authTip}>{L("כניסה", "Log in")}</Go>
-            <Go to={STUDIO_SIGNUP} className="lx-top-btn lx-top-btn-dark" data-tip={authTip}>{L("פתיחת סטודיו", "Open a Studio")}</Go>
             <button ref={opener} type="button" className="lx-top-icon" data-notip onClick={() => setMenu((m) => !m)} aria-label={menu ? L("סגירת התפריט", "Close menu") : L("תפריט", "Menu")} aria-expanded={menu} aria-controls="lx-menu">
               {menu ? <X size={26} strokeWidth={1.5} /> : <Menu size={26} strokeWidth={1.5} />}
             </button>
@@ -251,7 +276,7 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
         <MenuPanel open={menu} onClose={closeMenu} routeType={routeType} theme={theme} onTheme={toggle} opener={opener} graph={graph} />
       </header>
 
-      <main id="lx-main" className={immersive ? "" : "pb-28 lg:pb-0"}>{children}</main>
+      <main id="lx-main" className={immersive ? "" : "lx-main"}>{children}</main>
 
       {!immersive ? <Footer graph={graph} /> : null}
       <HoverTips />
@@ -262,12 +287,17 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
       {routeType === "product" ? null : <div className="lg:hidden">
         <nav className="lx-dock" aria-label={L("ניווט מהיר", "Quick navigation")}>
           <div className="lx-dock-bar lx-glass-strong">
-            {TABS.map(({ to, type, icon: Icon, he: h, en }) => (
+            {TABS.map(({ to, type, icon: Icon, he: h, en, page }) => (page ? (
+              <a key={to} href={withBase(to)} className="lx-dock-tab">
+                <Icon size={21} strokeWidth={1.8} aria-hidden="true" />
+                {he ? h : en}
+              </a>
+            ) : (
               <Go key={to} to={to} className="lx-dock-tab" aria-current={routeType === type ? "page" : undefined}>
                 <Icon size={21} strokeWidth={routeType === type ? 2.2 : 1.8} aria-hidden="true" />
                 {he ? h : en}
               </Go>
-            ))}
+            )))}
           </div>
         </nav>
       </div>}

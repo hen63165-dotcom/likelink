@@ -34,7 +34,7 @@ test("backup: the file opens only with its own key, and a changed byte is refuse
   const at = "2026-11-29T09:17:00.000Z";
   const made = await B.encodeBackup(sample(), { id, at, box, sign });
   assert.equal(made.sha256, createHash("sha256").update(made.file).digest("hex"));
-  assert.deepEqual(made.counts, { days: 1, reveals: 0, entities: 0, predictions: 0, outcomes: 0, vault: 0, config: 1, accounts: 2, keys: 3, subs: 1, refunds: 0 });
+  assert.deepEqual(made.counts, { days: 1, reveals: 0, entities: 0, predictions: 0, outcomes: 0, vault: 0, config: 1, accounts: 2, keys: 3, subs: 1, refunds: 0, gold: 0, credit: 0 });
   // Nothing of a row is readable in the file; the head carries counts only.
   assert.doesNotMatch(made.file, /billing|store|creator|cred-a|I-ABCDEF12|11111111/);
   assert.equal(leaks(JSON.parse(made.file)), false);
@@ -86,7 +86,7 @@ test("backup: a restore adds back only what is missing, never a deleted account 
 });
 
 // ── the doors, through the deployed handler, against a stand-in database and release ───────────────
-const T = { v2_flags: [], v2_config: [], v2_backups: [], v2_deleted_accounts: [], v2_security_audits: [], v2_ledger: [], v2_ledger_reveals: [], v2_entities: [], v2_predictions: [], v2_outcomes: [], v2_brain_vault: [], v2_accounts: [], v2_passkeys: [], v2_subscriptions: [], v2_refund_requests: [] };
+const T = { v2_flags: [], v2_config: [], v2_backups: [], v2_deleted_accounts: [], v2_security_audits: [], v2_ledger: [], v2_ledger_reveals: [], v2_entities: [], v2_predictions: [], v2_outcomes: [], v2_brain_vault: [], v2_accounts: [], v2_passkeys: [], v2_subscriptions: [], v2_refund_requests: [], v2_gold_claims: [], v2_credit_flags: [] };
 const release = new Map();
 const KEYS = Object.fromEntries(B.BACKUP.tables.map((x) => [x.t, x.pk]));
 function cond(row, col, expr) {

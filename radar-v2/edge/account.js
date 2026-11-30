@@ -6,11 +6,12 @@
 import { loginOptions, registrationOptions, verifyAssertion, verifyRegistration } from "./webauthn.js";
 import { cookieOf, makeSession, readSession, setCookie } from "./session.js";
 import { businessSeats, crowdingFor, permute, refOf } from "./seats.js";
+import { CREDIT, claimGold, goldHolds, holdFor } from "./gold.js";
 import { CURRENCY, FIRST_CYCLE_CAP, V2_PLANS, cancelTerms, client as paypal, eventEffect, paypalEnv, readSubscription, tierOf } from "./paypal.js";
 import { SITE, bodyJson, bodyText, config, db, env, fail, openText, out, patch, post, sameSite, sessionMac, sha256hex, watermarkMac } from "./io.js";
 import { alert, newChallenge, takeChallenge } from "./owner.js";
 
-export const V2_TERMS_VERSION = "v2-2026-11-29c";
+export const V2_TERMS_VERSION = "v2-2026-11-30a";
 const GOALS = ["store", "affiliate", "creator"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -159,7 +160,10 @@ export async function accountRoute(req, path, ctx) {
     const billing = await billingNow();
     let seats = null;
     try { const v = await businessSeats(billing); seats = { cap: v.cap, left: v.left }; } catch { seats = null; }
-    return out({ on: Boolean(billing.on), currency: CURRENCY, plans: Object.fromEntries(Object.entries(V2_PLANS).map(([k, p]) => [k, { tier: p.tier, months: p.months, price: p.price }])), firstCycleCap: FIRST_CYCLE_CAP, businessSeats: seats });
+    // The monthly credit's line, once the owner set it in the command room (a commercial term she chose, never a model's).
+    let credit = null;
+    try { const c = (await config("credit")) || {}; credit = Number.isInteger(c.line) ? { line: c.line, minClosed: CREDIT.minClosed } : null; } catch { credit = null; }
+    return out({ on: Boolean(billing.on), currency: CURRENCY, plans: Object.fromEntries(Object.entries(V2_PLANS).map(([k, p]) => [k, { tier: p.tier, months: p.months, price: p.price }])), firstCycleCap: FIRST_CYCLE_CAP, businessSeats: seats, credit });
   }
 
   if (!/^\/api\/v2\/(auth|me|billing)(\/|$)/.test(path)) return null;
@@ -233,10 +237,15 @@ export async function accountRoute(req, path, ctx) {
   // picks; Business: every contender of the sheet, also as a file). Free sees how many are sealed.
   if (path === "/api/v2/me/picks" && req.method === "GET") {
     const today = new Date().toISOString().slice(0, 10);
-    const rows = (await db(`v2_predictions?due=gte.${today}&select=id,d,kind,h,contender,claim,due&order=d.desc,kind.asc,h.asc&limit=2000`)) || [];
+    const rows = (await db(`v2_predictions?due=gte.${today}&select=id,d,kind,h,contender,canonical_id,claim,due&order=d.desc,kind.asc,h.asc&limit=2000`)) || [];
     const own = rows.filter((r) => r.contender === "v2");
     if (a.tier === "free") return out({ tier: "free", open: own.length, picks: [] });
-    const show = a.tier === "business" ? rows : own;
+    // The gold envelope's one holder: a product another account holds is hidden from this list and its file, in
+    // every row that names it (V2's own, the ranking, chance, the twin), until the hold ends.
+    let holds = [];
+    try { holds = await goldHolds(today); } catch { holds = []; }
+    const hiddenByHold = rows.filter((r) => holdFor(r, a.id, holds)?.hidden).length;
+    const show = (a.tier === "business" ? rows : own).filter((r) => !holdFor(r, a.id, holds)?.hidden);
     // Crowding guard: a pick opened by the cap's number of accounts is held for those who have it.
     let held = new Set();
     try { held = await crowdingFor(a.id, show.map((r) => r.id)); } catch { held = new Set(); }
@@ -247,13 +256,21 @@ export async function accountRoute(req, path, ctx) {
       ? { d: r.d, kind: KIND[r.kind] || "growth", h: r.h, contender: r.contender, due: r.due, capped: true }
       : {
         d: r.d, kind: KIND[r.kind] || "growth", h: r.h, contender: r.contender, due: r.due, rank: r.claim?.rank ?? null, ref: await refOf(watermarkMac, a.id, r.id),
+        ...(r.claim?.gold === true ? { gold: holdFor(r, a.id, holds)?.mine ? { mine: true, until: holdFor(r, a.id, holds).until } : { mine: false } } : {}),
         ...(r.kind === "a" ? { phrase: r.claim?.phrase || "", base: r.claim?.base || null } : { items: (await permute((r.claim?.basket || []).slice(0, 50), (id) => id, watermarkMac, a.id, `${today}|${r.id}`)).map((id) => ({ id, url: `https://www.aliexpress.com/item/${encodeURIComponent(id)}.html` })), base: r.claim?.base ?? null }),
       })));
     const q = new URL(req.url).searchParams;
     if (a.tier === "business" && q.get("download") === "1" && q.get("format") === "csv") {
       return new Response(picksCsv(picks), { status: 200, headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="likelink-radar-v2-sealed-${today}.csv"`, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex", "referrer-policy": "no-referrer" } });
     }
-    return out({ tier: a.tier, open: own.length, capped: held.size, picks }, 200, a.tier === "business" && q.get("download") === "1" ? { "content-disposition": `attachment; filename="likelink-radar-v2-sealed-${today}.json"` } : {});
+    return out({ tier: a.tier, open: own.length, capped: held.size, held: hiddenByHold, picks }, 200, a.tier === "business" && q.get("download") === "1" ? { "content-disposition": `attachment; filename="likelink-radar-v2-sealed-${today}.json"` } : {});
+  }
+  // The gold envelope, held alone by one Business account (same-site only, as every POST here; one holder ever).
+  if (path === "/api/v2/me/gold" && req.method === "POST") {
+    if (a.terms_version !== V2_TERMS_VERSION) return fail("gold", "terms_required", 428);
+    const r = await claimGold(a, new Date().toISOString().slice(0, 10));
+    if (r.code) return fail("gold", r.code, r.status);
+    return withSession(a, { ok: true, d: r.d, until: r.until, opens: r.opens, already: r.already === true });
   }
   if (path === "/api/v2/me/goal" && req.method === "POST") {
     const b = await bodyJson(req, 512);

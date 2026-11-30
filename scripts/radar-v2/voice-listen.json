@@ -1,0 +1,21 @@
+{
+ "id": "listen",
+ "about": "Voice options for the owner to hear (30.11): the model's own voice, and her sample with its timbre changed so nobody recognises her. Never an unchanged clone of her voice in a public file.",
+ "lines": [
+  {
+   "say": "לפני שמזמינים מלאי, בודקים מראש."
+  },
+  {
+   "say": "הרדאר נעל שלוש תחזיות, לפני שהשוק זז."
+  },
+  {
+   "say": "בחמישה בדצמבר פותחים, גם את הטעויות."
+  },
+  {
+   "say": "הכל חתום בביטקוין, ואי אפשר לשנות בדיעבד."
+  },
+  {
+   "say": "כתבו רדאר, ושלחו למי שמזמין מלאי."
+  }
+ ]
+}

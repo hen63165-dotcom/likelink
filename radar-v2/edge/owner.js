@@ -14,6 +14,7 @@ import { backupRoom } from "./backup.js";
 import { channelsRoom } from "./channels.js";
 import { creativeRoom } from "./creative.js";
 import { seatsRoom } from "./seats.js";
+import { goldRoom } from "./gold.js";
 import { billingNow } from "./account.js";
 
 const nf = (route) => fail(route, "not_found", 404);
@@ -344,6 +345,8 @@ export async function ownerRoute(req, path, ctx) {
   // The Business seats and the crowding cap, the leak finder and the block.
   const st = await seatsRoom(req, path, { ok, renew, fail, bodyJson, billingNow });
   if (st) return st;
+  const gd = await goldRoom(req, path, { ok, renew, fail, bodyJson, billingNow });
+  if (gd) return gd;
   if (path === "/api/v2/admin/evolve" && req.method === "GET") {
     const e = (await config("evolve")) || {};
     return ok({ at: e.at || null, secure: e.secure ?? null, replay: e.replay || {}, actions: e.actions || [], canary: e.canary || null, versions: e.versions || [] });

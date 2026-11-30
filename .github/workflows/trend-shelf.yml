@@ -1,0 +1,79 @@
+# 🛍️ The trend shelf, every morning (the owner, 30.11: "only the hottest dupes of every category, always upgrading
+# itself, automatically, like the biggest influencers"). The look candidates (the look of what is trendy now, never a
+# brand name, logo or copy claim; ≥ 95% satisfaction, ≥ 300 orders), then the day's choice (shelf-pick.mjs: new to
+# the shop, no words laid over the photo, the best seller of each look, at most 8; shoes and bags wait for her eye),
+# then the same path as Actions → "Add trend products": re-read at the store, the site's tests, the catalog copy on
+# main and the cloud catalog. Products that cool off leave through the radar's own daily archive (KEEP / ARCHIVE).
+# Scheduled runs start only from main; nothing on Saturday.
+name: Trend shelf
+on:
+  schedule:
+    - cron: "13 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: catalog-sync
+  cancel-in-progress: false
+jobs:
+  shelf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+      ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+      ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+    steps:
+      - name: Not on Saturday (Israel time)
+        id: day
+        run: if [ "$(TZ=Asia/Jerusalem date +%u)" = "6" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.day.outputs.skip == '0'
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        if: steps.day.outputs.skip == '0'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.day.outputs.skip == '0'
+        run: |
+          npm ci
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr ffmpeg >/dev/null
+      - name: Today's look candidates and the shelf's choice
+        if: steps.day.outputs.skip == '0'
+        id: pick
+        run: |
+          LOOK_OUT="$RUNNER_TEMP/looks" node scripts/catalog/look-candidates.mjs
+          ids=$(node scripts/catalog/shelf-pick.mjs "$RUNNER_TEMP/looks/candidates.json")
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          echo "chosen: ${ids:-none}"
+      - name: Add them (the same checks as "Add trend products")
+        if: steps.day.outputs.skip == '0' && steps.pick.outputs.ids != ''
+        env:
+          TREND_IDS: ${{ steps.pick.outputs.ids }}
+        run: |
+          set -o pipefail
+          node scripts/catalog/trend-finder.mjs --add | tee /tmp/add.json
+          { echo "### Trend shelf"; echo '```json'; cat /tmp/add.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the copy (the site's own rules)
+        if: steps.day.outputs.skip == '0' && steps.pick.outputs.ids != ''
+        run: npm test
+      - name: Commit the updated catalog copy
+        if: steps.day.outputs.skip == '0' && steps.pick.outputs.ids != ''
+        run: |
+          git diff --quiet -- public/snapshot/kv.json && { echo "nothing added"; exit 0; }
+          git config user.name "likelink-bot"; git config user.email "likelink-bot@users.noreply.github.com"
+          git add public/snapshot/kv.json
+          git commit -m "catalog: the trend shelf's picks $(date -u +%F)"
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            sleep $((i * 5)); git pull --rebase origin main
+          done
+          exit 1
+      - name: Add the same picks to the cloud catalog
+        if: steps.day.outputs.skip == '0' && steps.pick.outputs.ids != ''
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          TREND_IDS: ${{ steps.pick.outputs.ids }}
+        run: node scripts/catalog/push-picks.mjs
