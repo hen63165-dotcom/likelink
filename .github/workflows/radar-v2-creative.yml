@@ -31,6 +31,7 @@ on:
       - .github/workflows/radar-v2-creative.yml
       - .claude/skills/viral-creative-engine/words.txt
       - scripts/radar-v2/voice.mjs
+      - scripts/radar-v2/voice.json
       - scripts/media/voice/speak.py
 
 permissions:
@@ -65,16 +66,19 @@ jobs:
           sudo apt-get install -y -qq ffmpeg tesseract-ocr tesseract-ocr-heb hunspell hunspell-he fonts-dejavu-core > /dev/null
           pip install --quiet edge-tts==7.3.1
           npm i --no-save --silent playwright-core@1.49.1
-      # Her own voice (the owner, 30.11: "clone my voice"): only when her sealed sample is on the v2-voice pre-release.
-      # The open model (Chatterbox Multilingual, MIT), Dicta's Hebrew vowels and ivrit.ai's Hebrew speech recognition;
-      # nothing paid, no account. Without the sample, nothing here is installed and the computer voice is used.
-      - name: Her sealed voice sample?
+      # The voice she chose by ear (the owner, 30.11: "clone it so nobody knows it's me"): the open model's own voice, or
+      # her sealed sample disguised before cloning. The open model (Chatterbox Multilingual, MIT), Dicta's Hebrew vowels
+      # and ivrit.ai's Hebrew speech recognition; nothing paid, no account. With "edge", nothing here is installed.
+      - name: Which voice she chose (scripts/radar-v2/voice.json)
         if: steps.day.outputs.skip == '0'
         id: own
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v2-voice --json assets -q '.assets[].name' 2>/dev/null | grep -qx owner-voice.enc; then echo "ready=1" >> "$GITHUB_OUTPUT"; echo "her sample: sealed on v2-voice"; else echo "ready=0" >> "$GITHUB_OUTPUT"; echo "her sample: none yet"; fi
+          style=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("scripts/radar-v2/voice.json","utf8")).style||"edge")')
+          sample=0; gh release view v2-voice --json assets -q '.assets[].name' 2>/dev/null | grep -qx owner-voice.enc && sample=1
+          if [ "$style" = "model" ] || { [ "$style" = "disguised" ] && [ "$sample" = "1" ]; }; then echo "ready=1" >> "$GITHUB_OUTPUT"; else echo "ready=0" >> "$GITHUB_OUTPUT"; fi
+          echo "voice chosen: $style; her sealed sample: $([ "$sample" = 1 ] && echo yes || echo no)"
       - uses: actions/setup-python@v5
         if: steps.day.outputs.skip == '0' && steps.own.outputs.ready == '1'
         with:

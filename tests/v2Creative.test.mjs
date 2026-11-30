@@ -279,9 +279,9 @@ test("her voice sample is sealed: ECIES to a key whose private half opens only w
   assert.throws(() => openSample(bad, privateKey, pub));
   assert.equal(voiceWrapKeys({}).length, 0, "no secret: nothing can open it");
   const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
-  assert.match(src, /finally \{ rmSync\(ref, \{ force: true \}\); \}/, "the opened sample is deleted when the voice step ends");
+  assert.match(src, /finally \{ rmSync\(ref, \{ force: true \}\); rmSync\(moved, \{ force: true \}\); \}/, "the opened sample is deleted when the voice step ends");
   assert.match(src, /rmSync\(join\(OUT, "own"\), \{ recursive: true, force: true \}\)/, "her cloned lines never reach the release");
-  assert.match(src, /if \(!v\.pass\) \{ log\("own voice: a line did not read back exactly/, "a line speech recognition did not hear exactly: the computer voice");
+  assert.match(src, /if \(!v\.pass\) \{ log\("voice: a line did not read back exactly/, "a line speech recognition did not hear exactly: the computer voice");
   const wf = readFileSync(new URL("../.github/workflows/radar-v2-creative.yml", import.meta.url), "utf8");
   assert.match(wf, /VOICE_MACHINE_SECRET: \$\{\{ secrets\.AUTOPILOT_SECRET \}\}/);
   assert.match(wf, /AUTOPILOT_SECRET: \$\{\{ github\.ref == 'refs\/heads\/main' && secrets\.AUTOPILOT_SECRET \|\| '' \}\}/, "queueing stays main-only");
@@ -294,4 +294,22 @@ test("the reel's frames keep text out of the edges a story covers (top 250 px, b
   assert.ok(px(/\.count\{position:absolute;top:(\d+)px/) >= 250);
   assert.ok(px(/\.label\{position:absolute;bottom:(\d+)px/) >= 340);
   assert.ok(px(/\.bar\{position:absolute;bottom:(\d+)px/) >= 340);
+});
+
+test("her voice is never cloned unchanged: 'disguised' always moves pitch and formants; until she chooses, the computer voice", async () => {
+  const { voiceConfig, disguiseFilter, DISGUISE } = await import("../scripts/radar-v2/voice.mjs");
+  const chosen = JSON.parse(readFileSync(new URL("../scripts/radar-v2/voice.json", import.meta.url), "utf8"));
+  assert.ok(["edge", "model", "disguised"].includes(chosen.style));
+  for (const p of [1, 1.0, 0.99, 1.01, 2, 0.5, "x"]) {
+    const { pitch } = voiceConfig({ style: "disguised", pitch: p });
+    const up = pitch >= 1 ? pitch : 1 / pitch;
+    assert.ok(up >= DISGUISE.min && up <= DISGUISE.max, `pitch ${p} → ${pitch}`);
+  }
+  assert.match(disguiseFilter(1), /rubberband=pitch=1\.07:formant=shifted/, "an unchanged ratio becomes the default disguise");
+  assert.equal(voiceConfig({}).style, "edge");
+  const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
+  assert.match(src, /"-af", disguiseFilter\(choice\.pitch\)/, "the sample is disguised before the model hears it");
+  assert.match(src, /args\.push\("--ref", moved\)/, "only the disguised sample is the reference");
+  const wf = readFileSync(new URL("../.github/workflows/radar-v2-voice.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(wf, /--ref \$RUNNER_TEMP\/ref\.wav/, "the options never clone her unchanged sample");
 });

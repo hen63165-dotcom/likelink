@@ -42,7 +42,7 @@ export const MODULES = Object.freeze({
     "scripts/radar-v2/run.mjs", "scripts/radar-v2/state.mjs", "scripts/radar-v2/context.mjs", "scripts/radar-v2/ingest.mjs", "scripts/radar-v2/v1-closure.mjs",
     "scripts/radar-v2/verify-bundle.mjs",
   ]),
-  creative: Object.freeze(["radar-v2/lib/creative.js", "radar-v2/edge/creative.js", "scripts/radar-v2/creative.mjs", "scripts/radar-v2/shorts.mjs", "scripts/radar-v2/voice.mjs"]),
+  creative: Object.freeze(["radar-v2/lib/creative.js", "radar-v2/edge/creative.js", "scripts/radar-v2/creative.mjs", "scripts/radar-v2/shorts.mjs", "scripts/radar-v2/voice.mjs", "scripts/radar-v2/voice.json", "scripts/radar-v2/voice-listen.json"]),
   security: Object.freeze(["radar-v2/edge/public.js", "radar-v2/edge/session.js", "radar-v2/edge/webauthn.js", "radar-v2/edge/owner.js", "radar-v2/edge/fingerprint.js", "scripts/radar-v2/sentinel.mjs", "scripts/radar-v2/backup.mjs", "radar-v2/edge/backup.js"]),
   edge: Object.freeze([
     "radar-v2/edge/index.js", "radar-v2/edge/io.js", "radar-v2/edge/core.js", "radar-v2/edge/account.js", "radar-v2/edge/paypal.js", "radar-v2/edge/feed.js",

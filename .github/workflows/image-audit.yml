@@ -7,7 +7,7 @@ name: Image audit
 on:
   workflow_dispatch:
   push:
-    branches: ["claude/radar-v2-core-unification-rghyzr"]
+    branches-ignore: [main]
     paths: ["scripts/audit/image-audit.mjs", ".github/workflows/image-audit.yml", "src/components/discover/**", "src/lib/v2/**"]
 permissions:
   contents: write

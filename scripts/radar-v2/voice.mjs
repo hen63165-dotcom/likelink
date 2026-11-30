@@ -66,6 +66,25 @@ export function sayAs(text, { vowels = true } = {}) {
   return s.replace(/\s{2,}/g, " ").trim();
 }
 
+/* ------------------------------------------------------------------------------ the voice she chose */
+
+// The owner, 30.11: "clone it so nobody knows it's me". Her sample's pitch and formants move together (ffmpeg's
+// rubberband, formants shifted), so the voice the model learns is a different woman's, with her natural phrasing.
+// A ratio within 4%–15% either way; an unchanged clone of her voice is never made.
+export const DISGUISE = Object.freeze({ min: 1.04, max: 1.15, default: 1.07 });
+export function voiceConfig(cfg = {}) {
+  const style = ["model", "disguised", "edge"].includes(cfg.style) ? cfg.style : "edge";
+  let pitch = Number(cfg.pitch) || DISGUISE.default;
+  const up = pitch >= 1 ? pitch : 1 / pitch;
+  if (!(up >= DISGUISE.min && up <= DISGUISE.max)) pitch = DISGUISE.default;
+  return { style, pitch: Math.round(pitch * 1000) / 1000 };
+}
+/** The ffmpeg filter that moves a voice's pitch and formants by `pitch` (never 1: an unchanged voice is refused). */
+export function disguiseFilter(pitch) {
+  const { pitch: p } = voiceConfig({ style: "disguised", pitch });
+  return `rubberband=pitch=${p}:formant=shifted:pitchq=quality,loudnorm=I=-18:TP=-2`;
+}
+
 /* ------------------------------------------------------------------------------ the sealed sample */
 
 /** The keys that wrap the private half: the owner's own state key first when set, then the machine secret (HKDF). */

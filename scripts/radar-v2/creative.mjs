@@ -22,7 +22,7 @@ import { CREATIVE, buildPackage, creativeFacts, creativeQa, estimateSeconds, ocr
 import { V2 } from "../../radar-v2/lib/config.js";
 import { loadRows, verifyRows } from "../../src/lib/v2/verify.js";
 import { verifyBundle } from "./verify-bundle.mjs";
-import { openToFile, sayAs } from "./voice.mjs";
+import { disguiseFilter, openToFile, sayAs, voiceConfig } from "./voice.mjs";
 
 const FN = "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2";
 const CLOUD = { url: "https://vjitiuirqfysexsxdxqx.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqaXRpdWlycWZ5c2V4c3hkeHF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxODA4NDgsImV4cCI6MjEwNzc1Njg0OH0.zjxyDbAQggiFAUwlldvcDFoL8Sae5hyhqXITZLclD4Y" };
@@ -296,30 +296,41 @@ function speak(text, file, rate = "+0%") {
   return false;
 }
 
-// Her own voice (the owner, 30.11: "clone my voice"), cloned by the open model from her sealed sample, which opens only
-// on a workflow runner and is deleted at the end of this step. Every line is read three times and kept only when Hebrew
-// speech recognition hears exactly the line (scripts/media/voice/speak.py). Anything short of that: the computer voice.
-const OWN_VOICE = "owner-clone:chatterbox-multilingual";
+// The reel's voice (the owner, 30.11: "clone it so nobody knows it's me; a beautiful voice"), chosen by her ear in
+// scripts/radar-v2/voice.json: "model" — the open model's own voice, nobody's; "disguised" — her sealed sample with its
+// timbre moved (pitch and formants together, so nobody recognises her) before the model clones it; "edge" — the
+// computer voice. The sample opens only on a workflow runner and is deleted at the end of this step; her voice is
+// never cloned unchanged. Every line is read three times and kept only when Hebrew speech recognition hears exactly
+// the line (scripts/media/voice/speak.py). Anything short of that: the computer voice.
+const voiceChoice = () => { try { return voiceConfig(JSON.parse(readFileSync("scripts/radar-v2/voice.json", "utf8"))); } catch { return voiceConfig({}); } };
 function ownVoice(scenes) {
-  if (process.env.NO_TTS || process.env.CREATIVE_VOICE === "edge") return false;
+  const choice = voiceChoice();
+  if (process.env.NO_TTS || process.env.CREATIVE_VOICE === "edge" || choice.style === "edge") return null;
   const ref = join(process.env.RUNNER_TEMP || OUT, `owner-voice-${process.pid}.wav`);
+  const moved = `${ref}.moved.wav`;
   try {
-    if (!openToFile(ref)) { log("own voice: no sealed sample on this runner; the computer voice is used"); return false; }
+    const args = [];
+    if (choice.style === "disguised") {
+      if (!openToFile(ref)) { log("voice: no sealed sample on this runner; the computer voice is used"); return null; }
+      run("ffmpeg", ["-y", "-v", "error", "-i", ref, "-af", disguiseFilter(choice.pitch), "-ar", "24000", "-ac", "1", moved]);
+      rmSync(ref, { force: true });
+      args.push("--ref", moved);
+    }
     const dir = join(OUT, "own");
     mkdirSync(dir, { recursive: true });
     const spec = { id: "own", variants: [{ id: "own", exaggeration: 0.45, cfg: 0.5, temperature: 0.7, seed: 7 }], lines: scenes.map((sc) => ({ say: sayAs(sc.say, { vowels: false }) })) };
     writeFileSync(join(dir, "spec.json"), JSON.stringify(spec));
-    const out = run(process.env.PYTHON || "python3", ["scripts/media/voice/speak.py", "--script", join(dir, "spec.json"), "--out", dir, "--takes", "3", "--ref", ref],
+    const out = run(process.env.PYTHON || "python3", ["scripts/media/voice/speak.py", "--script", join(dir, "spec.json"), "--out", dir, "--takes", "3", ...args],
       { timeout: 45 * 60_000, stdio: ["ignore", "pipe", "ignore"] }).toString();
     for (const l of out.split("\n").filter((x) => /^(line \d+ take|variant |tts loaded|asr loaded|niqqud:)/.test(x))) log(`  ${l}`);
     const v = JSON.parse(readFileSync(join(dir, "own-lines.json"), "utf8")).variants[0];
-    if (!v.pass) { log("own voice: a line did not read back exactly; the computer voice is used"); return false; }
+    if (!v.pass) { log("voice: a line did not read back exactly; the computer voice is used"); return null; }
     v.clips.forEach((c, i) => run("ffmpeg", ["-y", "-v", "error", "-i", join(dir, c.file), "-ar", "48000", "-ac", "1", "-b:a", "160k", join(OUT, `v${i}.mp3`)]));
-    return true;
+    return choice.style === "model" ? "chatterbox-multilingual:own-voice" : `chatterbox-multilingual:disguised×${choice.pitch}`;
   } catch (e) {
-    log(`own voice: ${String(e.message || e).split("\n")[0].slice(0, 120)}; the computer voice is used`);
-    return false;
-  } finally { rmSync(ref, { force: true }); }
+    log(`voice: ${String(e.message || e).split("\n")[0].slice(0, 120)}; the computer voice is used`);
+    return null;
+  } finally { rmSync(ref, { force: true }); rmSync(moved, { force: true }); }
 }
 // A voice a little longer than the reel allows is played up to 12% faster (pitch kept), never cut.
 function fitVoice(files, limit) {
@@ -387,8 +398,9 @@ export async function main() {
   const scenes = pkg.reel.scenes;
   const vfiles = scenes.map((_, i) => join(OUT, `v${i}.mp3`));
   const limit = CREATIVE.maxSec - 0.5;
-  // Her own cloned voice first; the computer voice at its natural pace otherwise (a little faster only when too long).
-  let voice = ownVoice(scenes) && fitVoice(vfiles, limit) ? OWN_VOICE : null;
+  // The voice she chose first; the computer voice at its natural pace otherwise (a little faster only when too long).
+  const chosen = ownVoice(scenes);
+  let voice = chosen && fitVoice(vfiles, limit) ? chosen : null;
   if (!voice && !process.env.NO_TTS) {
     for (const rate of ["+0%", "+10%", "+20%"]) {
       if (!scenes.every((s, i) => speak(s.say, vfiles[i], rate))) break;
