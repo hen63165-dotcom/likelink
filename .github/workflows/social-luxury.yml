@@ -1,0 +1,64 @@
+# 📣 LikeLink's luxury social frames (the owner, 30.11: "stop the dark 'עוד שקט' slides; only visual-first
+# luxury editorial posts; let me inspect previews before anything goes live"). Renders on a runner, where the
+# store's photo hosts answer; posts nothing. A branch push (or a dispatch) renders the previews
+# (scripts/social/preview.mjs) to the `social-preview` pre-release; a dispatch with mode=today runs the real
+# gate (scripts/social/luxury-post.mjs) on today's public board: a quiet day writes nothing at all.
+name: Social luxury frames
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview (sample frames for the owner's eye) or today (the real gate on today's board)"
+        default: preview
+  push:
+    branches-ignore: [main]
+    paths:
+      - scripts/social/**
+      - src/lib/social/**
+      - .github/workflows/social-luxury.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: social-luxury
+  cancel-in-progress: false
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FONTS: /tmp/pw/node_modules/@fontsource
+      PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Chromium and the fonts
+        run: |
+          npm install --prefix /tmp/pw --no-audit --no-fund playwright@1.56.1 @fontsource/frank-ruhl-libre@5.3.0 @fontsource/heebo@5.3.0 >/dev/null
+          npx --prefix /tmp/pw playwright install --with-deps chromium >/dev/null
+      - name: Today's public board
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download radar --pattern board-public.json --dir /tmp/radar --clobber
+      - name: The real gate on today's board (a quiet day writes nothing)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'today'
+        run: |
+          node scripts/social/luxury-post.mjs --board /tmp/radar/board-public.json --locked true --out /tmp/social-today | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -la /tmp/social-today 2>/dev/null || echo "no files: nothing to publish today" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Previews for the owner's eye
+        if: github.event_name == 'push' || inputs.mode != 'today'
+        run: |
+          node scripts/social/preview.mjs /tmp/radar/board-public.json /tmp/social-preview | tee -a "$GITHUB_STEP_SUMMARY"
+          cd /tmp/social-preview && for d in */; do for f in "$d"*.jpg "$d"caption.txt; do [ -f "$f" ] && cp "$f" "/tmp/social-preview/$(basename "$d")-$(basename "$f")"; done; done; ls -la /tmp/social-preview
+      - name: Upload the previews (a pre-release, never posted)
+        if: github.event_name == 'push' || inputs.mode != 'today'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view social-preview >/dev/null 2>&1 || gh release create social-preview --prerelease --title "Social previews (never posted)" --notes "Luxury frames rendered for the owner's eye. Nothing here is published."
+          gh release upload social-preview /tmp/social-preview/*-cover-9x16.jpg /tmp/social-preview/*-feed-4x5.jpg /tmp/social-preview/*-caption.txt /tmp/social-preview/report.json --clobber

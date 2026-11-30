@@ -1,0 +1,5 @@
+{
+ "v": 1,
+ "note": "Every post the luxury pipeline published, read back, newest last (scripts/social/luxury-post.mjs, postGate.js historyLine). The next post never repeats the last template, headline or a product of the last 14 days.",
+ "posts": []
+}
