@@ -1,0 +1,51 @@
+// The radar page's display layer (the owner, 30.11: "zero emojis, thin monochrome line icons, universal words a
+// first-time shopper understands in half a second"). Nothing here touches what the radar measures, seals or grades:
+// the frozen modules keep their text as it is, and this file only changes how that text is drawn on the page.
+//
+// - usePlainL(): the site's language helper, with every emoji taken out of the words it returns (headings, lines,
+//   buttons). A non-string passes through unchanged.
+// - plain(): the same for a string that reaches the page from a frozen module ({x.he}).
+// - RIcon: the line icon that stands where a heading's emoji stood (1.5 px stroke, current colour, aria-hidden).
+import React, { useMemo } from "react";
+import {
+  Award, Bell, BookOpen, Bot, Brain, Camera, CircleAlert, CircleCheck, ClipboardList, Clock, Compass, Dices, DoorOpen, Download, Dna, Eye,
+  Factory, Flag, Flame, FolderOpen, Gift, Globe, Handshake, Hourglass, Languages, Library, Link2, Lock, Mail, Map, MapPin, Megaphone,
+  MessageCircle, Mountain, Newspaper, Package, PenLine, Radar, Receipt, RefreshCw, Rocket, Ruler, Scale, ScrollText, Search, ShieldCheck,
+  Ship, Shirt, Smartphone, Sparkles, Sprout, Store, Swords, Target, TrendingUp, Trophy, Type, Users, VolumeX, Waves, Zap,
+} from "lucide-react";
+import { useL } from "./kit";
+
+// Pictographs, flags and their joiners/variation selectors, with the space after them.
+const EMOJI = /(?:[\u{1F1E6}-\u{1F1FF}]{2}|(?:\p{Extended_Pictographic}|[\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\u{2700}-\u{27BF}\u{2600}-\u{26FF}\u{2300}-\u{23FF}])(?:\u{FE0F}|\u{20E3}|\u{200D}(?:\p{Extended_Pictographic}))*)(?:\u{FE0F})?\s*/gu;
+const KEEP = new Set(["←", "→", "↑", "↓", "↔", "©", "®", "™"]);
+
+/** The text without emojis (arrows and legal marks stay); anything that is not a string passes through. */
+export function plain(t) {
+  if (typeof t !== "string") return t;
+  const out = t.replace(EMOJI, (m) => (KEEP.has(m.trim()) ? m : "")).replace(/\s{2,}/g, " ");
+  return out === t ? t : out.replace(/^\s+/, "");
+}
+
+/** The site's language helper for the radar page: the same words, drawn without emojis. */
+export function usePlainL() {
+  const x = useL();
+  return useMemo(() => ({ ...x, L: (a, b) => plain(x.L(a, b)) }), [x.lang]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** The line icon for a heading's emoji (the emoji itself is never drawn). */
+export const ICON_OF = Object.freeze({
+  "🏭": Factory, "🚪": DoorOpen, "🔥": Flame, "✉️": Mail, "🧭": Compass, "🇬🇧": Globe, "🇺🇸": Globe, "🚢": Ship, "🔇": VolumeX,
+  "🔤": Type, "🚀": Rocket, "🆕": Sparkles, "🧬": Dna, "⬇️": Download, "🗺️": Map, "📰": Newspaper, "🏁": Flag, "📋": ClipboardList,
+  "🏔️": Mountain, "🔎": Search, "📡": Radar, "⏳": Hourglass, "📐": Ruler, "🧠": Brain, "👗": Shirt, "🔁": RefreshCw, "📦": Package,
+  "🔍": Search, "🎲": Dices, "📜": ScrollText, "🥊": Swords, "📏": Ruler, "🧾": Receipt, "🌊": Waves, "🌍": Globe, "🔮": Sparkles,
+  "👥": Users, "✨": Sparkles, "🎯": Target, "📚": Library, "🗣️": MessageCircle, "📢": Megaphone, "📣": Megaphone, "⛓️": Link2,
+  "✍️": PenLine, "🏪": Store, "📸": Camera, "🔒": Lock, "🔏": Lock, "🎁": Gift, "📖": BookOpen, "📈": TrendingUp, "✅": CircleCheck,
+  "⚠️": CircleAlert, "🇮🇱": MapPin, "⚖️": Scale, "📂": FolderOpen, "🤖": Bot, "🐣": Sprout, "🏆": Trophy, "⚡": Zap, "📍": MapPin,
+  "⏰": Clock, "🤝": Handshake, "📲": Smartphone, "🔔": Bell, "⚔️": Swords, "🥇": Award, "👁️": Eye, "🛡️": ShieldCheck, "🇰🇷": Languages,
+});
+
+/** A heading's icon: thin, monochrome, decorative. */
+export function RIcon({ e, size = 20 }) {
+  const I = ICON_OF[e] || ICON_OF[String(e).replace(/️/g, "")] || Sparkles;
+  return <I className="lx-rdr-hicon" size={size} strokeWidth={1.5} aria-hidden="true" focusable="false" />;
+}

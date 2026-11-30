@@ -14,7 +14,7 @@
   --v2h-on-slab: #eef3f8;
   --v2h-slab-link: #a8d4ff;
   --v2h-serif: "Frank Ruhl Libre", Georgia, "Times New Roman", serif;
-  --v2h-ui: "Heebo", "Inter", system-ui, -apple-system, sans-serif;
+  --v2h-ui: "Inter", "Heebo", system-ui, -apple-system, sans-serif;
   --v2h-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
   background: var(--v2h-paper);
   color: var(--v2h-ink);
@@ -373,4 +373,55 @@
 .lx .v2h-period { background: var(--v2h-paper); border-color: var(--v2h-rule); }
 @media (prefers-reduced-motion: reduce) { .lx .v2h .v2h-btn, .lx .v2h .v2h-btn:hover { transition: none; transform: none; } .lx .v2h-plan.is-mid { transform: none; } }
 /* Prices in the same sans as the headings, tabular figures (bank-grade pass, 30.11). */
-.lx .v2h-price { font-family: system-ui, -apple-system, "Segoe UI", "Heebo", Arial, sans-serif; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--v2h-ink); }
+.lx .v2h-price { font-family: var(--v2h-ui); font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--v2h-ink); }
+/* One typeface family on the home (30.11): the headings, the seal and the prices in Inter + Heebo, no serif. */
+.lx .v2h { --v2h-serif: var(--v2h-ui); line-height: 1.5; font-variant-numeric: tabular-nums; }
+.lx .v2h h1, .lx .v2h h2, .lx .v2h h3, .lx .v2h .v2h-h2, .lx .v2h .v2h-h3 { letter-spacing: -0.02em; }
+
+/* ── Quick-tap samples (30.11): three real products, a tap runs the live check. ── */
+.lx .v2h-samples { margin-top: 18px; }
+.lx .v2h-samples-label { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--v2h-slate); }
+.lx .v2h-samples-row { display: flex; justify-content: center; gap: 14px; }
+.lx .v2h .v2h-sample { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 0; padding: 0; border: 0; background: none; color: var(--v2h-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lx .v2h-sample img { display: block !important; width: 64px !important; height: 64px !important; aspect-ratio: 1 !important; object-fit: cover; border-radius: 18px; border: 1px solid var(--v2h-rule); box-shadow: var(--v2h-shadow); background: var(--v2h-paper); transition: transform 0.18s ease, box-shadow 0.18s ease, outline-color 0.18s ease; outline: 2px solid transparent; outline-offset: 2px; }
+@media (hover: hover) { .lx .v2h-sample:hover img { transform: translateY(-2px); box-shadow: var(--v2h-shadow-up); } }
+.lx .v2h-sample:active img { transform: scale(0.96); }
+.lx .v2h-sample.is-picked img { outline-color: var(--v2h-ink); }
+.lx .v2h-sample:focus-visible { outline: none; }
+.lx .v2h-sample:focus-visible img { outline-color: var(--v2h-ink); }
+.lx .v2h-sample[disabled] { cursor: progress; opacity: 0.7; }
+
+/* ── The frosted envelope (30.11): an abstract glow behind frosted glass, one crisp number, one button. ── */
+.lx .v2h-env { position: relative; display: block; overflow: hidden; max-width: 640px; margin: 8px auto 0; border: 1px solid var(--v2h-rule); border-radius: 20px; background: #0F172A; color: #fff; text-decoration: none; box-shadow: 0 18px 40px -20px rgba(15, 23, 42, 0.45), 0 2px 6px rgba(15, 23, 42, 0.06); isolation: isolate; transition: transform 0.18s ease, box-shadow 0.18s ease; }
+@media (hover: hover) { .lx .v2h-env:hover { transform: translateY(-2px); box-shadow: 0 24px 48px -20px rgba(15, 23, 42, 0.5), 0 2px 6px rgba(15, 23, 42, 0.06); } }
+.lx .v2h-env.is-loading { height: 210px; background: linear-gradient(90deg, #e2e8f0, #f1f5f9, #e2e8f0); background-size: 200% 100%; animation: v2h-shimmer 1.2s linear infinite; }
+.lx .v2h-env-art { position: absolute; inset: 0; z-index: -1; }
+.lx .v2h-env-art i { position: absolute; border-radius: 50%; filter: blur(2px); }
+.lx .v2h-env-art i:nth-child(1) { width: 62%; height: 120%; top: -30%; inset-inline-end: -12%; background: radial-gradient(circle at 40% 40%, #F5C451, rgba(245, 196, 81, 0) 70%); }
+.lx .v2h-env-art i:nth-child(2) { width: 50%; height: 100%; bottom: -40%; inset-inline-start: -10%; background: radial-gradient(circle at 50% 50%, #E0A82E, rgba(224, 168, 46, 0) 70%); opacity: 0.8; }
+.lx .v2h-env-art i:nth-child(3) { width: 34%; height: 60%; top: 20%; inset-inline-start: 30%; background: radial-gradient(circle, #FDE68A, rgba(253, 230, 138, 0) 70%); opacity: 0.55; }
+.lx .v2h-env-glass { display: grid; justify-items: start; gap: 6px; padding: 22px 22px 20px; background: rgba(15, 23, 42, 0.42); -webkit-backdrop-filter: blur(8px) saturate(140%); backdrop-filter: blur(8px) saturate(140%); }
+.lx .v2h-env-kicker { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; background: rgba(255, 255, 255, 0.10); font-size: 12.5px; font-weight: 700; letter-spacing: 0; color: #FDE68A; }
+.lx .v2h-env-surge { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: clamp(44px, 12vw, 60px); font-weight: 800; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: #fff; }
+.lx .v2h-env-surge svg { color: #FDE68A; }
+.lx .v2h-env-line { font-size: 14.5px; font-weight: 500; line-height: 1.5; color: rgba(255, 255, 255, 0.86); }
+.lx .v2h .v2h-env-cta { margin-top: 10px; min-height: 48px; padding: 0 20px; border-radius: 12px; background: #fff; color: #0F172A; font-weight: 800; box-shadow: none; }
+.lx .v2h-env-fine { font-size: 12px; color: rgba(255, 255, 255, 0.66); }
+.lx[data-theme="dark"] .v2h-env { border-color: rgba(255, 255, 255, 0.10); }
+
+/* ── Product rows (30.11): picture, one badge, one button. ── */
+.lx .v2h-run { display: flex; align-items: center; gap: 12px; }
+.lx .v2h-run-thumb { flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: 12px; border: 1px solid var(--v2h-rule); background: var(--v2h-tile, #F1F5F9); }
+.lx .v2h-run-thumb img { display: block !important; width: 48px !important; height: 48px !important; aspect-ratio: 1 !important; object-fit: cover; }
+.lx .v2h-run-main { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.lx .v2h-run-main .v2h-run-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: start; }
+.lx .v2h-run-go { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 10px; background: #0F172A; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; }
+.lx .v2h-badge-status { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.lx .v2h-badge-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.lx .v2h-badge-status.is-green { background: #ECFDF5; color: #065F46; }
+.lx .v2h-badge-status.is-amber { background: #FFFBEB; color: #92400E; }
+.lx .v2h-badge-status.is-red { background: #FEF2F2; color: #991B1B; }
+.lx .v2h-badge-status.is-grey { background: #F1F5F9; color: #475569; }
+@media (prefers-reduced-motion: reduce) { .lx .v2h-sample img, .lx .v2h-env { transition: none; } .lx .v2h-env.is-loading { animation: none; } }
+/* The site's legacy image rule squares every picture (luxury.css, !important): the samples keep their round corners. */
+html body .lx .v2h-sample img { width: 64px !important; height: 64px !important; border-radius: 18px !important; background: var(--v2h-paper) !important; }

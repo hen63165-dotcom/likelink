@@ -66,7 +66,8 @@ test("the three paths and what is running now", () => {
   assert.ok(!JSON.stringify(env).includes("title"), "an envelope never says what is inside");
   const watch = runningList({ fresh: { watch: [{ id: "1", title: "Moon lamp", exit: "RUNNING", progress: 34, dayN: 5 }, { id: "2", title: "X", exit: "EXIT", progress: -4 }] } });
   assert.equal(watch.mode, "watch");
-  assert.deepEqual(watch.items.map((x) => x.tag[0]), ["עדיין רץ", "זמן לצאת"]);
+  assert.deepEqual(watch.items.map((x) => x.tag[0]), ["מזנק עכשיו", "יורד בביקוש"]);
+  assert.deepEqual(watch.items.map((x) => x.badge.tone), ["green", "red"]);
 });
 
 test("one primary navigation: the dock and the top of the menu, the same five places in the same words", () => {
@@ -149,4 +150,90 @@ test("display only: nothing of the radar's logic or a frozen file changed", () =
   const frozen = JSON.parse(read("tests/fixtures/v1-freeze.json"));
   const files = Object.keys(frozen.files || frozen);
   for (const f of ["src/components/discover/radarHome.jsx", "src/components/discover/radar.jsx", "src/components/discover/PublicShell.jsx", "src/lib/v2Home.js", "src/lib/v2/trapCheck.js", "public/v2-check.js", "public/en.html"]) assert.ok(!files.includes(f), `${f} is outside V1's frozen 86`);
+});
+
+// The 0.5-second pass (the owner, 30.11: Heebo + Inter, bars that never cover a card, plain status words, quick-tap
+// samples, the frosted envelope, an emoji-free radar page drawn from the same frozen data).
+test("one typeface system: Heebo and Inter served by the site itself, on the app and the static pages", () => {
+  const css = read("public/fonts/fonts.css");
+  for (const f of ["inter-latin.woff2", "heebo-hebrew.woff2", "heebo-latin.woff2"]) {
+    assert.ok(css.includes(`./${f}`), f);
+    assert.ok(readFileSync(`public/fonts/${f}`).length > 5000, `${f} ships with the site`);
+  }
+  assert.match(css, /font-family: "Inter";[^}]*unicode-range: U\+0000-00FF/, "Inter carries Latin and the digits");
+  assert.match(css, /font-family: "Heebo";[^}]*unicode-range: U\+0307-0308,U\+0590-05FF/, "Heebo carries Hebrew");
+  assert.match(read("public/fonts/OFL.txt"), /SIL OPEN FONT LICENSE/i);
+  assert.match(read("index.html"), /<link rel="stylesheet" href="\/fonts\/fonts\.css">/);
+  for (const f of ["public/en.html", "public/v2.html", "public/v2-account.html", "public/v2-terms.html", "public/v2-privacy.html"]) assert.match(read(f), /href="\/fonts\/fonts\.css"/, f);
+  assert.match(read("src/public.css"), /--lx-ui: "Inter", "Heebo"/);
+  assert.match(read("src/public.css"), /\.lx \{ line-height: 1\.5; font-variant-numeric: tabular-nums;/);
+});
+
+test("the header and the dock never cover a card: room for both bars and the phone's safe areas", () => {
+  const css = read("src/public.css");
+  assert.match(css, /\.lx-main \{ padding-bottom: calc\(124px \+ env\(safe-area-inset-bottom\)\); \}/);
+  assert.match(css, /\.lx \[id\] \{ scroll-margin-top: 92px;/);
+  assert.match(read("src/components/discover/PublicShell.jsx"), /<main id="lx-main" className=\{immersive \? "" : "lx-main"\}>/);
+});
+
+test("the quick-tap samples: real listings on the site's own shelf, pictures the site ships, the same on / and /en", () => {
+  assert.deepEqual(S.SAMPLES, T.SAMPLES);
+  assert.equal(T.SAMPLES.length, 3);
+  const shelf = JSON.parse(read("public/snapshot/kv.json")).keys["marketplace:products"];
+  for (const s of T.SAMPLES) {
+    const p = shelf.find((x) => x.id === s.from);
+    assert.equal(p?.status, "approved", s.from);
+    const ids = [...JSON.stringify(p).matchAll(/item\/(\d{13,16})/g)].map((m) => m[1]);
+    assert.ok(ids.some((id) => id === s.item || (BigInt(id) - 2n ** 51n).toString() === s.item), `${s.from} is item ${s.item}`);
+    assert.ok(readFileSync(`public${s.img}`).length > 2000, s.img);
+    assert.equal(T.sampleLink(s.item), `https://www.aliexpress.com/item/${s.item}.html`);
+  }
+  const en = read("public/en.html");
+  for (const s of T.SAMPLES) assert.ok(en.includes(`data-sample="${s.item}"`) && en.includes(`src="${s.img}"`), s.item);
+  assert.match(read("src/components/discover/radarHome.jsx"), /L\("לחצו לבדיקה מהירה", "Tap for a quick check"\)/);
+});
+
+test("plain status words: one badge per product, and an exit for crowding never says demand fell", async () => {
+  const { STATUS_BADGES, statusBadge } = await import("../src/lib/v2Home.js");
+  assert.equal(statusBadge("RUNNING").he, "מזנק עכשיו");
+  assert.equal(statusBadge("SLOWING").he, "בשיא שלו");
+  assert.equal(statusBadge("EXIT", "cooling").he, "יורד בביקוש");
+  assert.equal(statusBadge("EXIT", "window").he, "השוק צפוף");
+  assert.equal(statusBadge("EXIT", "closing").he, "השוק מתמלא");
+  assert.equal(statusBadge("nonsense").he, "בבדיקה");
+  for (const b of Object.values(STATUS_BADGES)) assert.ok(!NO_WORD.test(b.he) && !EMOJI.test(b.he), b.he);
+  const radar = read("src/components/discover/radar.jsx");
+  assert.match(radar, /statusBadge\(w\.exit, w\.why\)/, "the radar page's list uses the same words");
+  assert.doesNotMatch(radar, /EXIT_LABELS\[w\.exit\]/);
+});
+
+test("the frosted envelope: the biggest measured change since a seal, never what is inside, never a product picture", async () => {
+  const { hottestEnvelope } = await import("../src/lib/v2Home.js");
+  const two = { envelopes: [{ book: "fresh", sealed: "2026-11-26", due: "2026-12-10", dayN: 3, change: 21.6 }, { book: "fresh", sealed: "2026-11-25", due: "2026-12-09", dayN: 4, change: 49.4 }] };
+  assert.equal(hottestEnvelope(two).change, 49.4);
+  assert.equal(hottestEnvelope({}), null);
+  const home = read("src/components/discover/radarHome.jsx");
+  const card = home.slice(home.indexOf("function EnvelopeCard("), home.indexOf("\nfunction ", home.indexOf("function EnvelopeCard(") + 10));
+  assert.match(card, /backdrop|v2h-env-glass/);
+  assert.doesNotMatch(card, /<img|\.image\b|\.title\b|<Img/, "the card draws an abstract glow, never the sealed product");
+  assert.match(card, /L\("גלו מה ננעל היום"/);
+  assert.match(read("src/components/discover/radarHome.css"), /backdrop-filter: blur\(8px\)/);
+});
+
+test("the radar page draws its frozen words without emojis, with thin line icons in the headings", async () => {
+  const { plain, ICON_OF } = await import("../src/components/discover/radarDisplay.jsx").catch(() => ({}));
+  const radar = read("src/components/discover/radar.jsx");
+  assert.doesNotMatch(radar, /[^.]useL\(\)/, "every component on the radar page uses the emoji-free helper");
+  const heads = [...radar.matchAll(/<h[23][^>]*>\{(?:[^{}<>]*?\? )?L\([`"]([^\sא-תA-Za-z0-9`"]+)/g)];
+  assert.equal(heads.length, 0, "every heading that opened with an emoji now opens with a line icon");
+  assert.ok((radar.match(/<RIcon e="/g) || []).length >= 40);
+  const disp = read("src/components/discover/radarDisplay.jsx");
+  assert.match(disp, /strokeWidth=\{1\.5\}/);
+  if (plain) {
+    assert.equal(plain("🆕 מוצרים חדשים"), "מוצרים חדשים");
+    assert.equal(plain("🇬🇧 בריטניה"), "בריטניה");
+    assert.equal(plain("A → B"), "A → B");
+    assert.equal(plain(7), 7);
+    assert.ok(ICON_OF["🏭"]);
+  }
 });

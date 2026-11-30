@@ -277,7 +277,7 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
         <MenuPanel open={menu} onClose={closeMenu} routeType={routeType} theme={theme} onTheme={toggle} opener={opener} graph={graph} />
       </header>
 
-      <main id="lx-main" className={immersive ? "" : "pb-28 lg:pb-0"}>{children}</main>
+      <main id="lx-main" className={immersive ? "" : "lx-main"}>{children}</main>
 
       {!immersive ? <Footer graph={graph} /> : null}
       <HoverTips />

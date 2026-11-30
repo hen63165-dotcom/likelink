@@ -6,6 +6,7 @@
 <title>LikeLink Radar V2 · Forecasts locked before the market moves</title>
 <meta name="description" content="LikeLink Radar V2 locks every product forecast in advance: a salted leaf in a daily Merkle tree, a SHA-256 chain, an Ed25519 signature and a Bitcoin timestamp. Every forecast is graded in public after 3, 7, 14 and 30 days, misses included.">
 <meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="canonical" href="https://likelink2.vercel.app/en">
 <link rel="alternate" hreflang="he" href="https://likelink2.vercel.app/v2">
 <link rel="alternate" hreflang="en" href="https://likelink2.vercel.app/en">
@@ -17,7 +18,7 @@
     :root:not([data-theme="light"]) { --bg: #0d1117; --ink: #f2f4f7; --muted: #b3bac4; --line: #2a313b; --sky: #10233a; --sky-ink: #bfe0fb; --ok: #7ddfa8; --ok-bg: #0f2a1c; --warn: #ffc27a; --card: #121820; --focus: #7cc1ff; color-scheme: dark; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 var(--ll-font, system-ui, -apple-system, "Segoe UI", Arial, sans-serif); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
   a { color: var(--sky-ink); text-underline-offset: 3px; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
   .skip { position: absolute; inset-inline-start: 12px; top: -60px; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; }
@@ -26,11 +27,11 @@
   header { display: flex; justify-content: space-between; align-items: center; padding-block: 18px; border-bottom: 1px solid var(--line); }
   header { gap: 6px 16px; flex-wrap: wrap; }
   header a { color: var(--ink); text-decoration: none; font-weight: 700; white-space: nowrap; }
-  h1, h2 { text-wrap: balance; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
   p, li, dd { text-wrap: pretty; }
   .hero { padding: 40px 0 8px; }
   .eyebrow { display: inline-block; background: var(--sky); color: var(--sky-ink); font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 999px; }
-  h1 { font-family: "Frank Ruhl Libre", Georgia, "Times New Roman", serif; font-size: clamp(32px, 6vw, 46px); line-height: 1.15; margin: 14px 0 12px; letter-spacing: -0.01em; }
+  h1 { font-family: inherit; font-weight: 800; font-size: clamp(32px, 6vw, 46px); line-height: 1.15; margin: 14px 0 12px; letter-spacing: -0.02em; }
   .lead { font-size: 19px; color: var(--muted); margin: 0 0 8px; max-width: 62ch; }
   section { margin: 34px 0; }
   h2 { font-size: 22px; margin: 0 0 12px; }
@@ -47,7 +48,7 @@
   .light-meta { margin: 6px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   .route .rt { flex: 1; min-width: 0; } .route .rc { flex: none; color: var(--muted); display: inline-flex; }
   .hero { text-align: center; }
-  .hero h1 { max-width: 18ch; margin-inline: auto; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; font-weight: 800; letter-spacing: -0.025em; }
+  .hero h1 { max-width: 18ch; margin-inline: auto; font-family: inherit; font-weight: 800; letter-spacing: -0.02em; }
   .trust { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--muted); }
   .trust span + span::before { content: "·"; margin-inline-end: 10px; opacity: .5; }
   .trap-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; text-align: start; }
@@ -56,7 +57,15 @@
   .trap-field input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 18%, transparent); }
   .paste { position: absolute; top: 8px; bottom: 8px; right: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #F1F5F9; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
   .go { width: 100%; min-height: 52px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
-  .go:disabled, .example:disabled { opacity: .6; cursor: progress; }
+  .go:disabled, .sample:disabled { opacity: .6; cursor: progress; }
+  .samples { margin-top: 18px; }
+  .samples-label { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .samples-row { display: flex; justify-content: center; gap: 14px; }
+  .sample { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .sample img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); outline: 2px solid transparent; outline-offset: 2px; transition: transform .18s ease, box-shadow .18s ease; }
+  .sample:hover img { transform: translateY(-2px); box-shadow: var(--shadow-up); }
+  .sample[aria-pressed="true"] img, .sample:focus-visible img { outline-color: var(--ink); }
+  .sample:focus-visible { outline: none; }
   .example { margin-top: 12px; padding: 6px 4px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
   .light { margin-top: 18px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); text-align: start; box-shadow: var(--shadow-up); }
   .light-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; font-weight: 800; color: var(--lamp); }
@@ -147,7 +156,14 @@
       </div>
       <button type="submit" class="go">Check</button>
     </form>
-    <button type="button" class="example" data-example>Try a live example</button>
+    <div class="samples" role="group" aria-labelledby="samples-label">
+      <p id="samples-label" class="samples-label">Tap for a quick check</p>
+      <div class="samples-row">
+        <button type="button" class="sample" data-sample="1005004921269497"><img src="/samples/p-live-03.jpg" alt="" width="64" height="64" decoding="async"><span>Tennis bracelet</span></button>
+        <button type="button" class="sample" data-sample="1005009615326128"><img src="/samples/p-live-04.jpg" alt="" width="64" height="64" decoding="async"><span>Hand chain</span></button>
+        <button type="button" class="sample" data-sample="1005007011405828"><img src="/samples/ae-1005007011405828.jpg" alt="" width="64" height="64" decoding="async"><span>Oil sprayer</span></button>
+      </div>
+    </div>
     <div data-trap-out aria-live="polite"></div>
   </section>
 

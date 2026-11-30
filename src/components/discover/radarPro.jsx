@@ -14,11 +14,12 @@ import { RADAR_FEATURES, RADAR_GUARANTEE, RADAR_PLANS, RADAR_PRICES, accessOf, b
 import { ConceptCard, TrialBanner, loadBoard } from "./radar";
 import { STUDIO_SIGNUP } from "./PublicShell";
 import { Go, Spinner, useL } from "./kit";
+import { usePlainL } from "./radarDisplay.jsx";
 
 const dm = (iso) => (typeof iso === "string" && iso.length >= 10 ? `${Number(iso.slice(8, 10))}.${Number(iso.slice(5, 7))}` : "");
 
 function Waitlist({ planId }) {
-  const { L } = useL();
+  const { L } = usePlainL();
   const [state, setState] = useState("idle");
   async function join() {
     setState("busy");
@@ -41,7 +42,7 @@ function Waitlist({ planId }) {
 
 /** Upgrade (only while the owner's billing switch is on): consent, then PayPal's own approval page. */
 function Upgrade({ planId, period }) {
-  const { L } = useL();
+  const { L } = usePlainL();
   const [consent, setConsent] = useState(false);
   const [state, setState] = useState("idle");
   async function go() {
@@ -77,7 +78,7 @@ function Upgrade({ planId, period }) {
  * the waitlist. Used on /radar-pro and in the "מסלולים ומחיר" tab of /radar.
  */
 export function RadarTiers({ withAccount = false }) {
-  const { L, lang } = useL();
+  const { L, lang } = usePlainL();
   const { settings } = useMarketplace();
   const billing = billingOf(settings);
   const access = accessOf(settings);
@@ -131,8 +132,8 @@ export function RadarTiers({ withAccount = false }) {
         </div>
         {billing.enabled && RADAR_GUARANTEE.live ? (
           <div className="lx-card mt-4 p-5" style={{ boxShadow: "none", border: "2px solid #0b0b0b", background: "#fffbeb" }}>
-            <p className="text-[18px] font-extrabold">🛡️ {L(RADAR_GUARANTEE.he, RADAR_GUARANTEE.en)}</p>
-            <p className="mt-1 text-[14px] leading-6">{L(RADAR_GUARANTEE.termsHe, "If a radar sniper call sealed in a month you paid for is graded ❌ after 14 days, one month's price comes back to you. At most one month per paid month. The refund is sent in PayPal within 14 days of the grade.")}</p>
+            <p className="text-[18px] font-extrabold"><ShieldCheck size={20} strokeWidth={1.5} aria-hidden="true" style={{ display: "inline", verticalAlign: "-4px", marginInlineEnd: 6 }} />{L("קביעת צלף שהחטיאה? החודש הבא עלינו.", "A sniper call that missed? Next month is on us.")}</p>
+            <p className="mt-1 text-[14px] leading-6">{L(RADAR_GUARANTEE.termsHe.replace(/\s*❌\s*/g, " החטאה "), "If a radar sniper call sealed in a month you paid for is graded a miss after 14 days, one month's price comes back to you. At most one month per paid month. The refund is sent in PayPal within 14 days of the grade.")}</p>
           </div>
         ) : null}
         {withAccount ? <><ReturnStatus /><MySubscription /></> : null}
@@ -142,7 +143,7 @@ export function RadarTiers({ withAccount = false }) {
 
 /** After PayPal's return: the server asks PayPal for the real status (never the redirect alone). */
 function ReturnStatus() {
-  const { L } = useL();
+  const { L } = usePlainL();
   const [msg, setMsg] = useState("");
   useEffect(() => {
     if (typeof location === "undefined") return;
@@ -164,7 +165,7 @@ function ReturnStatus() {
  * cancellation terms; nothing here decides a date or an amount.
  */
 function MySubscription() {
-  const { L } = useL();
+  const { L } = usePlainL();
   const [sub, setSub] = useState(null);
   const [state, setState] = useState("idle");
   const [result, setResult] = useState(null);
@@ -214,7 +215,7 @@ function MySubscription() {
 }
 
 export function RadarProPage() {
-  const { L, lang } = useL();
+  const { L, lang } = usePlainL();
   const [board, setBoard] = useState(undefined);
   useEffect(() => {
     let live = true;

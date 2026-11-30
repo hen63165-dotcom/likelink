@@ -102,10 +102,10 @@ export function stopOf(answer, input) {
 // The traffic light (the owner, 30.11: "a clear coloured mark, one everyday sentence, one next step"): each measured
 // level → green / yellow / red (grey while measuring) and the bottom line in plain words. Measured now, never a forecast.
 export const LIGHTS = Object.freeze({
-  EARLY: Object.freeze({ light: "green", he: "יש קונים ומעט מוכרים: עדיין יש מקום להיכנס.", en: "There are buyers and few sellers: there is still room to enter." }),
+  EARLY: Object.freeze({ light: "green", he: "יש קונים ומעט מוכרים, והרשתות עוד שקטות.", en: "There are buyers, few sellers, and the networks are still quiet." }),
   QUIET: Object.freeze({ light: "yellow", he: "עוד מוקדם: מעט קונים ומעט מוכרים, כדאי לעקוב לפני שמזמינים מלאי.", en: "Still early: few buyers and few sellers, worth watching before you order stock." }),
   BUZZING: Object.freeze({ light: "yellow", he: "מוצר בעלייה: יש עניין ראשוני, מומלץ לעקוב לפני הזמנת מלאי.", en: "A product on the rise: early interest, worth watching before you order stock." }),
-  KNOWN: Object.freeze({ light: "red", he: "השוק כבר צפוף: הרבה מוכרים מוכרים אותו, וקשה לבלוט.", en: "The market is already crowded: many sellers sell it, and standing out is hard." }),
+  KNOWN: Object.freeze({ light: "red", he: "הרבה מוכרים כבר מוכרים אותו, וקשה לבלוט.", en: "Many sellers already sell it, and standing out is hard." }),
   EVERYWHERE: Object.freeze({ light: "red", he: "כולם כבר מוכרים ומדברים עליו: הכניסה כאן מאוחרת.", en: "Everyone already sells it and talks about it: entering here is late." }),
   MEASURING: Object.freeze({ light: "grey", he: "הבדיקה עוד נמשכת. נסו שוב בעוד דקה.", en: "The check is still running. Try again in a minute." }),
 });
@@ -116,6 +116,18 @@ export const lightOf = (level) => LIGHTS[Object.prototype.hasOwnProperty.call(LI
 
 /** "Try a live example": a real listing on the site's own shelf, checked live like any other link. */
 export const EXAMPLE_LINK = "https://www.aliexpress.com/item/1005007382224504.html";
+
+/**
+ * The quick-tap samples under the check (the owner, 30.11: "three small real product pictures; a tap runs the
+ * live check"): real listings on the site's own shelf, each with a picture the site ships itself (the seller's
+ * own photo or video frame; never a picture made by us), checked live like any pasted link.
+ */
+export const SAMPLES = Object.freeze([
+  Object.freeze({ item: "1005004921269497", from: "p-live-03", img: "/samples/p-live-03.jpg", he: "צמיד טניס", en: "Tennis bracelet" }),
+  Object.freeze({ item: "1005009615326128", from: "p-live-04", img: "/samples/p-live-04.jpg", he: "שרשרת יד", en: "Hand chain" }),
+  Object.freeze({ item: "1005007011405828", from: "ae-1005007011405828", img: "/samples/ae-1005007011405828.jpg", he: "מרסס שמן", en: "Oil sprayer" }),
+]);
+export const sampleLink = (item) => `https://www.aliexpress.com/item/${item}.html`;
 
 /** The one next step after a reading: the full check of the same item on the magic button. */
 export const nextStepUrl = (id) => (/^\d{6,20}$/.test(String(id || "")) ? `/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${id}.html`)}` : "/magic");

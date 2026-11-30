@@ -61,13 +61,28 @@ export function trustLine(board, now = Date.now()) {
  * public board: the sealed envelopes only — the kind of call, day N of 14, the change since the seal and the day it
  * opens, never what is inside.
  */
-const WATCH_TAGS = { RUNNING: ["עדיין רץ", "Still running"], SLOWING: ["מאט", "Slowing"], EXIT: ["זמן לצאת", "Time to exit"], MEASURING: ["נמדד", "Measuring"] };
+// The words a first-time shopper reads in half a second (the owner, 30.11): one badge per product, one colour.
+// An exit because the listings crossed the line (or soon will) says that, never "demand is falling".
+export const STATUS_BADGES = Object.freeze({
+  RUNNING: Object.freeze({ tone: "green", he: "מזנק עכשיו", en: "Surging now" }),
+  SLOWING: Object.freeze({ tone: "amber", he: "בשיא שלו", en: "At its peak" }),
+  COOLING: Object.freeze({ tone: "red", he: "יורד בביקוש", en: "Demand falling" }),
+  CROWDED: Object.freeze({ tone: "red", he: "השוק צפוף", en: "The market is crowded" }),
+  FILLING: Object.freeze({ tone: "red", he: "השוק מתמלא", en: "The market is filling up" }),
+  MEASURING: Object.freeze({ tone: "grey", he: "בבדיקה", en: "Checking" }),
+});
+/** The badge for the radar's exit signal (radarCore.js exitSignal: state + why). */
+export function statusBadge(state, why = null) {
+  if (state === "EXIT") return STATUS_BADGES[why === "window" ? "CROWDED" : why === "closing" ? "FILLING" : "COOLING"];
+  return STATUS_BADGES[state] || STATUS_BADGES.MEASURING;
+}
+const WATCH_TAGS = { RUNNING: 1, SLOWING: 1, EXIT: 1, MEASURING: 1 };
 export function runningList(board, max = 4) {
   const watch = Array.isArray(board?.fresh?.watch) ? board.fresh.watch : [];
   if (watch.length) {
     return {
       mode: "watch",
-      items: watch.filter((w) => w && WATCH_TAGS[w.exit] && w.title).slice(0, max).map((w) => ({ key: String(w.id || w.title), title: String(w.title).slice(0, 70), tag: WATCH_TAGS[w.exit], state: w.exit, change: Number.isFinite(Number(w.progress)) && w.progress !== null ? Number(w.progress) : null, dayN: Number.isFinite(Number(w.dayN)) ? Number(w.dayN) : null })),
+      items: watch.filter((w) => w && WATCH_TAGS[w.exit] && w.title).slice(0, max).map((w) => ({ key: String(w.id || w.title), id: /^\d{6,20}$/.test(String(w.id || "")) ? String(w.id) : null, title: String(w.title).slice(0, 70), image: /^https:\/\/[a-z0-9.-]*(?:alicdn\.com|aliexpress-media\.com)\//.test(String(w.image || "")) ? String(w.image) : null, badge: statusBadge(w.exit, w.why), tag: [statusBadge(w.exit, w.why).he, statusBadge(w.exit, w.why).en], state: w.exit, change: Number.isFinite(Number(w.progress)) && w.progress !== null ? Number(w.progress) : null, dayN: Number.isFinite(Number(w.dayN)) ? Number(w.dayN) : null })),
     };
   }
   return { mode: "envelopes", items: envelopeLines(board, max).map((e, i) => ({ key: `${e.sealed}-${i}`, kind: e.kind, sealed: e.sealed, due: e.due, dayN: e.dayN, change: e.change })) };
@@ -221,6 +236,12 @@ export function envelopeLines(board, max = 4) {
     .filter((e) => e && BOOK[e.book] && day(e.sealed))
     .slice(0, max)
     .map((e) => ({ kind: BOOK[e.book], sealed: e.sealed, due: day(e.due), dayN: num(e.dayN), change: num(e.change), similar: num(e.similar), countries: num(e.countries), measured: num(e.measured) }));
+}
+
+/** The envelope with the biggest measured change since its seal (the home's frosted card), or null. */
+export function hottestEnvelope(board) {
+  const all = envelopeLines(board, 60).filter((e) => e.change !== null && e.dayN !== null);
+  return all.length ? all.reduce((a, b) => (b.change > a.change ? b : a)) : null;
 }
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

@@ -92,7 +92,7 @@ test("the waves section on the page carries no promise or forecast wording", () 
   const part = src.slice(src.indexOf("function Waves("), src.indexOf("export function RadarPage"));
   assert.ok(part.length > 100);
   assert.doesNotMatch(part, /בטוח|תחזית|יהיה להיט|מבטיח|היחיד/);
-  assert.match(part, /const \{ L \} = useL\(\)/);
+  assert.match(part, /const \{ L \} = use(?:Plain)?L\(\)/, "the waves speak through the site's language helper (the radar page draws it without emojis)");
   assert.equal(WAVES.show <= 8, true);
 });
 

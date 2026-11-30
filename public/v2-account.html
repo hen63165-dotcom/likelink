@@ -6,6 +6,7 @@
 <title>החשבון שלי · רדאר V2 · LikeLink</title>
 <meta name="description" content="חשבון ברדאר V2: כניסה במפתח גישה של המכשיר, בלי סיסמה ובלי מייל. המסלולים, המנוי והנתונים שלך במקום אחד.">
 <meta name="robots" content="noindex, follow">
+<link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="canonical" href="https://likelink2.vercel.app/v2-account">
 <style>
   :root { --bg: #ffffff; --ink: #0b0b0c; --muted: #4a4f57; --line: #e3e7ec; --sky: #e8f4fd; --sky-ink: #0b4a75; --ok: #0f6b3f; --ok-bg: #e7f6ee; --bad: #9b1c1c; --card: #ffffff; --focus: #1167b1; color-scheme: light; }
@@ -13,7 +14,7 @@
     :root:not([data-theme="light"]) { --bg: #0d1117; --ink: #f2f4f7; --muted: #b3bac4; --line: #2a313b; --sky: #10233a; --sky-ink: #bfe0fb; --ok: #7ddfa8; --ok-bg: #0f2a1c; --bad: #ff9b9b; --card: #121820; --focus: #7cc1ff; color-scheme: dark; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 var(--ll-font, system-ui, -apple-system, "Segoe UI", Arial, sans-serif); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
   a { color: var(--sky-ink); text-underline-offset: 3px; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
   .skip { position: absolute; inset-inline-start: 12px; top: -60px; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; }
@@ -23,7 +24,7 @@
   header a { color: var(--ink); text-decoration: none; font-weight: 700; }
   .hero { padding: 36px 0 4px; }
   .eyebrow { display: inline-block; background: var(--sky); color: var(--sky-ink); font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 999px; }
-  h1 { font-family: "Frank Ruhl Libre", Georgia, "Times New Roman", serif; font-size: clamp(30px, 6vw, 42px); line-height: 1.15; margin: 14px 0 10px; }
+  h1 { font-family: inherit; font-weight: 800; font-size: clamp(30px, 6vw, 42px); line-height: 1.15; margin: 14px 0 10px; }
   .lead { font-size: 18px; color: var(--muted); margin: 0; max-width: 62ch; }
   section { margin: 30px 0; }
   h2 { font-size: 21px; margin: 0 0 12px; }
