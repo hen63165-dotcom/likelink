@@ -1,19 +1,26 @@
 #!/usr/bin/env node
-// Candidates for the shop's new shelf (the owner, 30.11: "the products are old, socks from the past; replace them with
+// Candidates for the shop's trend shelf (the owner, 30.11: "the products are old, socks from the past; replace them with
 // the dupes of what is the most trendy now — UGG, Adidas, Miu Miu, Gucci — like the pictures I sent"). Her own rule
 // from 27.11 stands: the LOOK people want from the big brands, never the brand's name, logo, "1:1", "replica" or
 // "original" (that is a counterfeit: illegal in Israel, against AliExpress's affiliate terms and Instagram's and
 // Telegram's rules). So every search below names the look in plain words, and every result with a brand word or a
-// counterfeit claim in its title is dropped (deals.js hasBrandName, isNotListedKind, COPY_CLAIM).
+// counterfeit claim in its title is dropped (deals.js hasBrandName, isNotListedKind, storeGate.js COPY_CLAIM).
+//
+// 1.12 (the owner: "only hot trends, never a product the market is saturated with, in any form"): this file only
+// reads. It keeps every listing of a look that passes the quality floor (≥ 95% satisfaction, ≥ 300 orders), not the
+// best sellers alone; the best seller of a look is the saturated one. Which of them reaches the shelf is decided
+// by shelf-pick.mjs through the store's gate (storeGate.js: hot now, a rise beyond the noise, under 5,000 orders,
+// ≤ 2,000 listings for its own name, no buzz, no brand or model).
 //
 // Read only, on a runner, through the owner's affiliate account (product.query sorted by recent orders, ship to
-// Israel, shekels). Nothing is added to the site from here: the candidates, their store numbers and a contact sheet
-// go to the `look-candidates` pre-release for her to choose; her chosen ids then go through Actions → "Add trend
-// products" (its own checks again).
+// Israel, shekels). The candidates, their store numbers and a contact sheet go to the `look-candidates` pre-release
+// for her eye (Actions → "Look candidates"); the daily shelf reads them in its own run.
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { aeCall } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { hasBrandName, isNotListedKind, orderCount, positivePct } from "../../src/lib/growth/deals.js";
+import { COPY_CLAIM } from "../../src/lib/growth/storeGate.js";
+import { isMass } from "../../src/lib/growth/saturation.js";
 
 const SEARCH = "aliexpress.affiliate.product.query";
 const productsOf = (res) => {
@@ -23,7 +30,6 @@ const productsOf = (res) => {
 };
 const OUT = process.env.LOOK_OUT || join(process.env.RUNNER_TEMP || ".", "look-candidates");
 mkdirSync(OUT, { recursive: true });
-const COPY_CLAIM = /\b(1\s*:\s*1|replica|copy|dupe|original|authentic|designer|luxury brand|top quality brand|aaa)\b/i;
 
 // The looks, in plain words (never a brand). `he` is how the shelf names the look; `look` says whose look it is,
 // for her eyes only: it stays in this script and is never written to any output, the site or a post.
@@ -78,7 +84,7 @@ for (const L of LOOKS) {
   let list = [];
   let total = null;
   try {
-    const res = await aeCall(SEARCH, { keywords: L.q, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "HE", ship_to_country: "IL", page_size: "50", sort: "LAST_VOLUME_DESC" }, { env, now });
+    const res = await aeCall(SEARCH, { keywords: L.q, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "50", sort: "LAST_VOLUME_DESC" }, { env, now });
     const r = res?.aliexpress_affiliate_product_query_response?.resp_result?.result;
     total = Number(r?.total_record_count) || null;
     list = productsOf(res);
@@ -89,11 +95,10 @@ for (const L of LOOKS) {
   const kept = list
     .filter((x) => x?.product_id && x.product_main_image_url && Number(x.target_sale_price || x.sale_price) > 0)
     .filter((x) => !hasBrandName(x.product_title) && !isNotListedKind(x.product_title) && !COPY_CLAIM.test(String(x.product_title || "")))
-    .filter((x) => (positivePct(x) ?? 0) >= 95 && (orderCount(x) ?? 0) >= 300)
-    .slice(0, 4);
-  console.log(`${L.id}: ${list.length} read, ${kept.length} kept · ${total ?? "?"} listings for the words`);
+    .filter((x) => (positivePct(x) ?? 0) >= 95 && (orderCount(x) ?? 0) >= 300);
+  console.log(`${L.id}: ${list.length} read, ${kept.length} kept (${kept.filter((x) => isMass(orderCount(x))).length} sell 5,000+ a month) · ${total ?? "?"} listings for the words`);
   if (!kept.length) continue;
-  for (const x of kept) picks.push({ look: L.id, he: L.he, id: String(x.product_id), title: String(x.product_title).slice(0, 120), price: Number(x.target_sale_price || x.sale_price), orders: orderCount(x), positive: positivePct(x), listings: total, image: x.product_main_image_url, images: (x.product_small_image_urls?.string || []).slice(0, 5), page: `https://www.aliexpress.com/item/${x.product_id}.html` });
+  for (const x of kept) picks.push({ look: L.id, he: L.he, id: String(x.product_id), mass: isMass(orderCount(x)), title: String(x.product_title).slice(0, 120), price: Number(x.target_sale_price || x.sale_price), orders: orderCount(x), positive: positivePct(x), listings: total, image: x.product_main_image_url, images: (x.product_small_image_urls?.string || []).slice(0, 5), page: `https://www.aliexpress.com/item/${x.product_id}.html` });
 }
 writeFileSync(join(OUT, "candidates.json"), JSON.stringify({ at: new Date(now).toISOString(), picks }, null, 1));
 console.log(`candidates: ${picks.length} from ${new Set(picks.map((p) => p.look)).size} looks`);

@@ -1,22 +1,60 @@
 #!/usr/bin/env node
-// The trend shelf's daily choice (the owner, 30.11: "only the hottest dupes of every category, always upgrading itself,
-// automatically, like the biggest influencers"). From today's look candidates (look-candidates.mjs: the look of what
-// is trendy, never a brand word or a copy claim, ≥ 95% satisfaction, ≥ 300 orders), it keeps the items the shop does
-// not have yet, drops any whose main photo carries words laid over it (a logo, a slogan, a size chart: OCR), takes the
-// best-selling one of each look, and leaves shoes and bags out of the automatic add (a logo is likelier there; they
-// stay on the candidates sheet for her eye). Prints the chosen item numbers, comma separated, for trend-finder --add.
+// The trend shelf's daily choice (the owner, 30.11: "only the hottest dupes of every category, always upgrading
+// itself"; 1.12: "check again and again, 100% — only hot trends, never a product the market is saturated with, in any
+// form, renewed every time so it is never boring").
+//
+// Until 1.12 this took the best seller of each look, with no market check: the best seller of a look is exactly the
+// saturated one. Now every candidate goes through the store's gate (src/lib/growth/storeGate.js), the radar's own
+// rules and nothing looser:
+//   1. never a brand, a maker's brand or model code, an unlisted kind or a copy claim;
+//   2. under 5,000 orders in 30 days;
+//   3. hot now: its own 30-day orders ≥ +10% a week against a reading 3–14 days older (≥ 300 orders) — read here every
+//      morning into the shelf's history, so one reading is never hot;
+//   4. a rise beyond counting noise (p ≤ 0.05 against a flat week);
+//   5. the market read today: ≤ 2,000 store listings for its own most specific name and no tiktok / viral / trending /
+//      amazon in Google's US suggestions; unread is never open.
+// Then, as before: new to the shop, no words laid over the main photo (OCR), one per look, at most 8, shoes and bags
+// left for her eye. The fastest rise goes first, never the biggest seller. A morning where nothing passes adds nothing
+// ("עוד שקט"). The report counts every refusal by its reason; nothing is invented to fill a day.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
+import { distinctPhrase, phraseCounts } from "../../src/lib/growth/freshRisers.js";
+import { addItemReading } from "../../src/lib/growth/radarOpportunity.js";
+import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
+import { beforeMarket, storeVerdict, tally } from "../../src/lib/growth/storeGate.js";
 
-export const SHELF = Object.freeze({ perDay: 8, perLook: 1, needsHerEye: /boots|slippers|sneaker|flats|loafers|mary-janes|bag|sneakerina/ });
+export const SHELF = Object.freeze({
+  perDay: 8,
+  perLook: 1,
+  marketReads: 24, // the radar's own daily limit for this check (FRESH.checkUpTo)
+  keepDays: 21, // an item no look returned for three weeks leaves the history
+  needsHerEye: /boots|slippers|sneaker|flats|loafers|mary-janes|bag|sneakerina/,
+});
 
-/** Pure: the day's picks from the candidates, the ids already on the site and the ids whose photo carries text. */
-export function choose(candidates = [], { onSite = new Set(), withText = new Set(), rules = SHELF } = {}) {
+const DAY = 86_400_000;
+const israelDay = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now));
+
+/** Pure: today's readings added to the shelf's history; items unseen for `keepDays` dropped. */
+export function withReadings(history = {}, candidates = [], today, { rules = SHELF } = {}) {
+  const items = { ...(history?.items || {}) };
+  for (const c of candidates) {
+    const n = Number(c?.orders);
+    if (!c?.id || !Number.isFinite(n)) continue;
+    items[String(c.id)] = addItemReading(items[String(c.id)] || [], [today, n]);
+  }
+  const cut = new Date(Date.parse(`${today}T00:00:00Z`) - rules.keepDays * DAY).toISOString().slice(0, 10);
+  for (const [id, s] of Object.entries(items)) if (!Array.isArray(s) || !s.length || s.at(-1)[0] < cut) delete items[id];
+  return { at: today, items };
+}
+
+/** Pure: the day's picks from the gated candidates (each with `rise`), the ids on the site and those with photo text. */
+export function choose(passed = [], { onSite = new Set(), withText = new Set(), rules = SHELF } = {}) {
   const out = [];
   const perLook = new Map();
-  for (const c of [...candidates].sort((a, b) => (b.orders || 0) - (a.orders || 0))) {
+  for (const c of [...passed].sort((a, b) => (b.rise || 0) - (a.rise || 0) || (a.orders || 0) - (b.orders || 0))) {
     if (out.length >= rules.perDay) break;
     if (onSite.has(String(c.id)) || withText.has(String(c.id)) || rules.needsHerEye.test(String(c.look || ""))) continue;
     if ((perLook.get(c.look) || 0) >= rules.perLook) continue;
@@ -24,6 +62,16 @@ export function choose(candidates = [], { onSite = new Set(), withText = new Set
     out.push(c);
   }
   return out;
+}
+
+/** Pure: the order the market is read in — the fastest rise first, one look at a time before a second of the same look. */
+export function readOrder(ok = [], { rules = SHELF } = {}) {
+  const byRise = [...ok].sort((a, b) => (b.rise || 0) - (a.rise || 0));
+  const seen = new Map();
+  const first = [];
+  const rest = [];
+  for (const c of byRise) { const n = seen.get(c.look) || 0; seen.set(c.look, n + 1); (n === 0 ? first : rest).push(c); }
+  return [...first, ...rest].slice(0, rules.marketReads);
 }
 
 function overlayWords(url, dir) {
@@ -36,20 +84,94 @@ function overlayWords(url, dir) {
   } catch { return null; }
 }
 
+const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function suggestionsAllowed() {
+  try {
+    const res = await fetch(`${SUGGEST_HOST}/robots.txt`, { headers: { "user-agent": UA }, redirect: "manual", signal: AbortSignal.timeout(12_000) });
+    const text = await res.text();
+    if (res.status === 200 && /^\s*<(?:!doctype\s+html|html)[\s>]/i.test(text)) return false;
+    return robotsAllows(res.status, text, SUGGEST_PATH);
+  } catch { return false; }
+}
+
+async function listingsFor(phrase, env) {
+  try {
+    const res = await aeCall("aliexpress.affiliate.product.query", { keywords: phrase, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "1" }, { env });
+    const rr = res?.aliexpress_affiliate_product_query_response?.resp_result;
+    return Number(rr?.resp_code) === 200 && Number.isFinite(Number(rr.result?.total_record_count)) ? Number(rr.result.total_record_count) : null;
+  } catch { return null; }
+}
+
+async function suggestionsFor(phrase) {
+  try {
+    const res = await fetch(suggestUrl(phrase, { hl: "en", gl: "us" }), { headers: { "user-agent": UA }, signal: AbortSignal.timeout(12_000) });
+    return res.status === 200 ? parseSuggest(await res.text()) : null;
+  } catch { return null; }
+}
+
+const readJson = (p, fallback) => { try { return p && existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : fallback; } catch { return fallback; } };
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const cands = JSON.parse(readFileSync(process.argv[2], "utf8")).picks || [];
-  const kv = JSON.parse(readFileSync("public/snapshot/kv.json", "utf8"));
+  const now = Date.now();
+  const today = israelDay(now);
+  const env = aeEnv(process.env);
+  const cands = (readJson(process.argv[2], {}).picks || []).filter((c) => c && c.id);
+  // The shelf's own history (the `trend-shelf` pre-release); on its first morning, the look candidates read on 30.11.
+  let history = readJson(process.env.SHELF_HISTORY, null);
+  if (!history?.items) {
+    const seed = readJson(process.env.SHELF_SEED, null);
+    const seedDay = /^\d{4}-\d{2}-\d{2}/.test(String(seed?.at || "")) ? israelDay(Date.parse(seed.at)) : null;
+    history = seedDay && seedDay < today ? withReadings({}, seed.picks || [], seedDay) : { items: {} };
+  }
+  history = withReadings(history, cands, today);
+  writeFileSync(process.env.SHELF_HISTORY_OUT || "shelf-history.json", JSON.stringify(history));
+
+  const kv = readJson("public/snapshot/kv.json", {});
   const onSite = new Set((kv.keys?.["marketplace:products"] || []).map((p) => String(p.id || "").replace(/^ae-/, "")));
+  const fresh = cands.filter((c) => !onSite.has(String(c.id)));
+  const verdicts = new Map();
+  const ok = [];
+  for (const c of fresh) {
+    const v = beforeMarket({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [] });
+    verdicts.set(String(c.id), v);
+    if (v.ok) ok.push({ ...c, rise: v.momentum.weekPct, momentum: v.momentum });
+  }
+  const df = phraseCounts(cands.map((c) => c.title));
+  const canSuggest = await suggestionsAllowed();
+  const passed = [];
+  for (const c of readOrder(ok)) {
+    const phrase = distinctPhrase(c.title, df);
+    const similar = phrase ? await listingsFor(phrase, env) : null;
+    const suggestions = phrase && canSuggest ? await suggestionsFor(phrase) : null;
+    await pause(300);
+    const v = storeVerdict({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [] }, { phrase, similar, suggestions });
+    verdicts.set(String(c.id), v);
+    if (v.ok) passed.push({ ...c, market: v.market });
+  }
+  // Read but beyond today's market reads: they wait for tomorrow, never assumed open.
+  for (const c of ok) if (verdicts.get(String(c.id))?.ok && !passed.some((p) => p.id === c.id)) verdicts.set(String(c.id), { ok: false, reason: "market_read_tomorrow" });
+
   const dir = mkdtempSync(join(tmpdir(), "shelf-"));
   const withText = new Set();
-  for (const c of cands) {
-    if (onSite.has(String(c.id))) continue;
+  for (const c of passed) {
     const words = overlayWords(c.image, dir);
     if (words === null || words.length) withText.add(String(c.id));
   }
   rmSync(dir, { recursive: true, force: true });
-  const picks = choose(cands, { onSite, withText });
+  const picks = choose(passed, { onSite, withText });
+  const report = {
+    day: today,
+    candidates: cands.length,
+    onSite: cands.length - fresh.length,
+    suggestions: canSuggest ? "read" : "closed_or_unread",
+    verdicts: tally([...verdicts.values()]),
+    photoText: withText.size,
+    chosen: picks.map((p) => ({ id: p.id, look: p.look, orders: p.orders, weekPct: p.rise, from: p.momentum?.from, ordersBefore: p.momentum?.ordersBefore, similar: p.market?.similar, phrase: p.market?.phrase })),
+  };
   writeFileSync(process.env.SHELF_OUT || "shelf-picks.json", JSON.stringify(picks, null, 1));
-  console.error(`shelf: ${cands.length} candidates, ${withText.size} with words on the photo, ${picks.length} chosen: ${picks.map((p) => p.look).join(", ")}`);
+  writeFileSync(process.env.SHELF_REPORT || "shelf-report.json", JSON.stringify(report, null, 1));
+  console.error(`shelf ${today}: ${cands.length} candidates, ${fresh.length} new to the shop · ${JSON.stringify(report.verdicts)} · ${picks.length} chosen${picks.length ? `: ${picks.map((p) => `${p.look} +${p.rise}%/wk`).join(", ")}` : " (עוד שקט)"}`);
   console.log(picks.map((p) => p.id).join(","));
 }

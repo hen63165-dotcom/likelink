@@ -1,15 +1,25 @@
 # 🛍️ The trend shelf, every morning (the owner, 30.11: "only the hottest dupes of every category, always upgrading
-# itself, automatically, like the biggest influencers"). The look candidates (the look of what is trendy now, never a
-# brand name, logo or copy claim; ≥ 95% satisfaction, ≥ 300 orders), then the day's choice (shelf-pick.mjs: new to
-# the shop, no words laid over the photo, the best seller of each look, at most 8; shoes and bags wait for her eye),
-# then the same path as Actions → "Add trend products": re-read at the store, the site's tests, the catalog copy on
-# main and the cloud catalog. Products that cool off leave through the radar's own daily archive (KEEP / ARCHIVE).
-# Scheduled runs start only from main; nothing on Saturday.
+# itself"; 1.12: "check again and again, 100% — only hot trends, never a product the market is saturated with, in any
+# form"). The look candidates (the look of what is trendy, never a brand name, logo or copy claim; ≥ 95% satisfaction,
+# ≥ 300 orders; every listing, never only the best sellers), then the store's gate (shelf-pick.mjs + storeGate.js: no
+# brand or model, under 5,000 orders a month, hot now by two readings at least 3 days apart, a rise beyond the noise,
+# ≤ 2,000 listings for its own name and no buzz in Google's US suggestions; unread is never open), then the same path
+# as Actions → "Add trend products". A morning where nothing passes adds nothing. Products that cool off leave through
+# the radar's own daily archive. Only a run from main adds, commits and keeps the shelf's history; a branch run (push
+# or dispatch) measures and prints, and also audits every product the site lists (store-audit.mjs). Nothing on
+# Saturday.
 name: Trend shelf
 on:
   schedule:
     - cron: "13 6 * * *"
   workflow_dispatch:
+    inputs:
+      audit:
+        description: "Also audit every listed product against the market check (read only)"
+        default: "no"
+  push:
+    branches-ignore: [main]
+    paths: ["scripts/catalog/shelf-pick.mjs", "scripts/catalog/look-candidates.mjs", "scripts/catalog/store-audit.mjs", "src/lib/growth/storeGate.js", ".github/workflows/trend-shelf.yml"]
 permissions:
   contents: write
 concurrency:
@@ -18,19 +28,19 @@ concurrency:
 jobs:
   shelf:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
       ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
       ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+      GH_TOKEN: ${{ github.token }}
+      MAIN: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' }}
     steps:
       - name: Not on Saturday (Israel time)
         id: day
         run: if [ "$(TZ=Asia/Jerusalem date +%u)" = "6" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.day.outputs.skip == '0'
-        with:
-          ref: main
       - uses: actions/setup-node@v4
         if: steps.day.outputs.skip == '0'
         with:
@@ -40,27 +50,48 @@ jobs:
         run: |
           npm ci
           sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr ffmpeg >/dev/null
-      - name: Today's look candidates and the shelf's choice
+      - name: The shelf's history (and the first morning's seed)
+        if: steps.day.outputs.skip == '0'
+        run: |
+          mkdir -p "$RUNNER_TEMP/shelf"
+          gh release download trend-shelf -R "$GITHUB_REPOSITORY" -p history.json -D "$RUNNER_TEMP/shelf" 2>/dev/null || echo "no shelf history yet"
+          gh release download look-candidates -R "$GITHUB_REPOSITORY" -p candidates.json -O "$RUNNER_TEMP/shelf/seed.json" 2>/dev/null || echo "no seed"
+      - name: Today's look candidates and the gate's choice
         if: steps.day.outputs.skip == '0'
         id: pick
         run: |
           LOOK_OUT="$RUNNER_TEMP/looks" node scripts/catalog/look-candidates.mjs
-          ids=$(node scripts/catalog/shelf-pick.mjs "$RUNNER_TEMP/looks/candidates.json")
+          ids=$(SHELF_HISTORY="$RUNNER_TEMP/shelf/history.json" SHELF_SEED="$RUNNER_TEMP/shelf/seed.json" \
+            SHELF_HISTORY_OUT="$RUNNER_TEMP/shelf/history.next.json" SHELF_REPORT="$RUNNER_TEMP/shelf/report.json" \
+            node scripts/catalog/shelf-pick.mjs "$RUNNER_TEMP/looks/candidates.json")
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
-          echo "chosen: ${ids:-none}"
+          echo "chosen: ${ids:-none (עוד שקט)}"
+          echo "SHELF_REPORT $(cat "$RUNNER_TEMP/shelf/report.json" | tr -d '\n')"
+          { echo "### Trend shelf (the store's gate)"; echo '```json'; cat "$RUNNER_TEMP/shelf/report.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Audit every listed product (read only)
+        if: steps.day.outputs.skip == '0' && (env.MAIN != 'true' || github.event.inputs.audit == 'yes')
+        run: |
+          AUDIT_OUT="$RUNNER_TEMP/shelf/store-audit.json" node scripts/catalog/store-audit.mjs
+          node -e 'const a=require(process.argv[1]); for (const r of a.rows) console.log("AUDIT_ROW " + JSON.stringify(r))' "$RUNNER_TEMP/shelf/store-audit.json"
+      - name: Keep the shelf's history (main only)
+        if: steps.day.outputs.skip == '0' && env.MAIN == 'true'
+        run: |
+          cp "$RUNNER_TEMP/shelf/history.next.json" "$RUNNER_TEMP/shelf/history.json"
+          gh release view trend-shelf -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create trend-shelf -R "$GITHUB_REPOSITORY" --prerelease --title "Trend shelf history" --notes "The shelf's daily readings of the look candidates (item number, day, the store's 30-day orders), for its momentum check. The site never reads this release."
+          gh release upload trend-shelf -R "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP/shelf/history.json" "$RUNNER_TEMP/shelf/report.json"
       - name: Add them (the same checks as "Add trend products")
-        if: steps.day.outputs.skip == '0' && steps.pick.outputs.ids != ''
+        if: steps.day.outputs.skip == '0' && env.MAIN == 'true' && steps.pick.outputs.ids != ''
         env:
           TREND_IDS: ${{ steps.pick.outputs.ids }}
         run: |
           set -o pipefail
           node scripts/catalog/trend-finder.mjs --add | tee /tmp/add.json
-          { echo "### Trend shelf"; echo '```json'; cat /tmp/add.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Added"; echo '```json'; cat /tmp/add.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Check the copy (the site's own rules)
-        if: steps.day.outputs.skip == '0' && steps.pick.outputs.ids != ''
+        if: steps.day.outputs.skip == '0' && env.MAIN == 'true' && steps.pick.outputs.ids != ''
         run: npm test
       - name: Commit the updated catalog copy
-        if: steps.day.outputs.skip == '0' && steps.pick.outputs.ids != ''
+        if: steps.day.outputs.skip == '0' && env.MAIN == 'true' && steps.pick.outputs.ids != ''
         run: |
           git diff --quiet -- public/snapshot/kv.json && { echo "nothing added"; exit 0; }
           git config user.name "likelink-bot"; git config user.email "likelink-bot@users.noreply.github.com"
@@ -72,7 +103,7 @@ jobs:
           done
           exit 1
       - name: Add the same picks to the cloud catalog
-        if: steps.day.outputs.skip == '0' && steps.pick.outputs.ids != ''
+        if: steps.day.outputs.skip == '0' && env.MAIN == 'true' && steps.pick.outputs.ids != ''
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           TREND_IDS: ${{ steps.pick.outputs.ids }}
