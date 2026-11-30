@@ -54,25 +54,32 @@ const dealList = candidates({ deals, hot: deals.map((d) => d.product.id), tally:
 console.log(`real deals on the shop's products (${dealDay}): ${dealList.length}`);
 const history = [];
 const posts = [];
-for (let i = 0; i < 2 && dealList.length; i++) {
-  const p = pickPost(dealList, history, dealDay);
-  if (!p) break;
-  posts.push({ ...p, caption: captionOf(p), preview: "real", name: `deal-${p.layout}` });
-  history.push({ at: dealDay, template: p.template, head: p.head, id: p.id });
-}
-
-// 3. Sample frames for the kinds with no public record yet, on real product photos.
-const sampleProducts = products.filter((p) => !posts.some((x) => x.id === p.id)).slice(-12);
-const photoOf = (p) => imageCandidates(p).find((u) => /^https:/.test(u)) || p.image;
-const sample = (kind, layout, head, sub, stamp, p) => ({ kind, layout, template: `${kind}.${layout}`, id: p.id, title: p.title, image: photoOf(p), head, sub, cta: "הקישור בביו", chip: null, stamp, disclosure: "#פרסומת · קישור שותפים", preview: "sample", name: `${kind}-${layout}`, facts: {} });
-if (sampleProducts[0]) posts.push(sample("reveal", "frame", "ננעל 7 ימים לפני הזינוק", "⁦+117%⁩ בהזמנות", "נחתם 20.11 · בלוק ביטקוין 976,711", sampleProducts[0]));
-if (sampleProducts[1]) posts.push(sample("find", "overlay", "תפסנו אותו לפני כולם", "⁦+64%⁩ הזמנות בשבוע", "נחתם היום בביטקוין · הציון בפומבי ב־14.12", sampleProducts[1]));
-
-for (const post of posts) {
+const rendered = async (post) => {
   const dir = join(out, post.name);
   const r = await renderPost(post, { out: dir, chromium });
-  report.previews.push({ name: post.name, template: post.template, preview: post.preview, head: post.head, sub: post.sub, chip: post.chip, stamp: post.stamp, title: post.title, ok: r.ok, frames: r.frames || r.fails });
-  if (post.caption) writeFileSync(join(dir, "caption.txt"), `${post.caption}\n`);
-  console.log(`${post.name}: ${post.template} · ${r.ok ? "passed" : `failed ${JSON.stringify(r.frames || r.fails)}`}`);
+  report.previews.push({ name: post.name, template: post.template, preview: post.preview, head: post.head, sub: post.sub, chip: post.chip, stamp: post.stamp, title: post.title, ok: r.ok, frames: r.frames || r.fails, printed: r.printed });
+  if (r.ok && post.caption) writeFileSync(join(dir, "caption.txt"), `${post.caption}\n`);
+  console.log(`${post.name}: ${post.template} · ${post.title} · ${r.ok ? "passed" : `failed ${JSON.stringify(r.frames || r.fails)}`}`);
+  return r.ok;
+};
+// Two real deals, each in its own template and headline; a product whose photo carries printed words is skipped.
+let pool = dealList;
+while (posts.length < 2 && pool.length) {
+  const p = pickPost(pool, history, dealDay);
+  if (!p) break;
+  pool = pool.filter((c) => c.id !== p.id);
+  const post = { ...p, caption: captionOf(p), preview: "real", name: `deal-${p.layout}` };
+  if (await rendered(post)) { posts.push(post); history.push({ at: dealDay, template: p.template, head: p.head, id: p.id }); }
+}
+
+// 3. Sample frames for the kinds with no public record yet, on real product photos (the first that passes).
+const photoOf = (p) => imageCandidates(p).find((u) => /^https:/.test(u)) || p.image;
+const sample = (kind, layout, head, sub, stamp, p) => ({ kind, layout, template: `${kind}.${layout}`, id: p.id, title: p.title, image: photoOf(p), head, sub, cta: "הקישור בביו", chip: null, stamp, disclosure: "#פרסומת · קישור שותפים", preview: "sample", name: `${kind}-${layout}`, facts: {} });
+const spare = products.filter((p) => !posts.some((x) => x.id === p.id)).reverse();
+for (const [kind, layout, head, sub, stamp] of [
+  ["reveal", "frame", "ננעל 7 ימים לפני הזינוק", "\u2066+117%\u2069 בהזמנות", "נחתם 20.11 · בלוק ביטקוין 976,711"],
+  ["find", "overlay", "תפסנו אותו לפני כולם", "\u2066+64%\u2069 הזמנות בשבוע", "נחתם היום בביטקוין · הציון בפומבי ב־14.12"],
+]) {
+  for (let i = 0; i < 6 && spare.length; i++) if (await rendered(sample(kind, layout, head, sub, stamp, spare.shift()))) break;
 }
 writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 1));

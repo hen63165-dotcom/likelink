@@ -40,6 +40,8 @@ jobs:
       - name: Playwright (the runner's Chrome) and the fonts
         run: |
           npm install --prefix /tmp/pw --no-audit --no-fund playwright@1.56.1 @fontsource/frank-ruhl-libre@5.3.0 @fontsource/heebo@5.3.0 >/dev/null
+          # tesseract reads any words printed on a store photo: such a photo is never a hero.
+          sudo apt-get -qq update && sudo apt-get -qq install -y tesseract-ocr tesseract-ocr-heb >/dev/null
       - name: Today's public board
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,4 +62,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view social-preview >/dev/null 2>&1 || gh release create social-preview --prerelease --title "Social previews (never posted)" --notes "Luxury frames rendered for the owner's eye. Nothing here is published."
+          # Each run replaces the previous previews.
+          for a in $(gh release view social-preview --json assets -q '.assets[].name'); do gh release delete-asset social-preview "$a" -y; done
           gh release upload social-preview /tmp/social-preview/*-cover-9x16.jpg /tmp/social-preview/*-feed-4x5.jpg /tmp/social-preview/*-caption.txt /tmp/social-preview/report.json --clobber

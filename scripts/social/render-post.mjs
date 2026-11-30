@@ -7,7 +7,9 @@
 //
 //   FONTS=<@fontsource dir> node scripts/social/render-post.mjs <post.json> <outdir>
 import { createRequire } from "node:module";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SIZES, frameHtml } from "../../src/lib/social/templates.js";
 import { SOCIAL, words } from "../../src/lib/social/postGate.js";
@@ -23,6 +25,22 @@ function fontCss(dir) {
     face("Frank", "frank-ruhl-libre/files/frank-ruhl-libre-hebrew-700-normal.woff2", 700), face("Frank", "frank-ruhl-libre/files/frank-ruhl-libre-latin-700-normal.woff2", 700),
     ...[400, 500, 700].flatMap((w) => [face("Heebo", `heebo/files/heebo-hebrew-${w}-normal.woff2`, w), face("Heebo", `heebo/files/heebo-latin-${w}-normal.woff2`, w)]),
   ].join("");
+}
+
+/**
+ * Words printed on the store photo itself (a seller's banner, a size chart, a logo): read with tesseract when
+ * the runner has it. Returns the words read with confidence ≥ 75, or null when no OCR is installed.
+ */
+export function photoWords(bytes) {
+  const dir = mkdtempSync(join(tmpdir(), "social-ocr-"));
+  try {
+    const f = join(dir, "hero");
+    writeFileSync(f, bytes);
+    let langs = "eng";
+    try { if (/\bheb\b/.test(execFileSync("tesseract", ["--list-langs"], { stdio: ["ignore", "pipe", "ignore"] }).toString())) langs = "eng+heb"; } catch { return null; }
+    const tsv = execFileSync("tesseract", [f, "-", "-l", langs, "--psm", "11", "tsv"], { stdio: ["ignore", "pipe", "ignore"], timeout: 30_000 }).toString();
+    return tsv.split("\n").slice(1).map((l) => l.split("\t")).filter((c) => c.length >= 12 && Number(c[10]) >= 75 && /[A-Za-z\u0590-\u05FF]{3,}/.test(c[11] || "")).map((c) => c[11]);
+  } catch { return null; } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 /** The checks on one rendered frame (measured in the page). */
@@ -59,6 +77,9 @@ export async function renderPost(post, { out, fonts = process.env.FONTS || "", c
   }
   if (!/^image\/(jpeg|png|webp)$/.test(type) || bytes.length < 8_000) return { ok: false, fails: ["photo_not_an_image"] };
   const dataUrl = `data:${type};base64,${bytes.toString("base64")}`;
+  // A hero photo with words printed on it is never used (the owner, 30.11: clean studio photos only).
+  const printed = photoWords(bytes);
+  if (printed && printed.length >= 2) return { ok: false, fails: ["photo_has_text"], printed: printed.slice(0, 6) };
   const css = fontCss(fonts);
   // The runner's own Chrome (as every renderer here), else Playwright's Chromium.
   const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
@@ -69,6 +90,14 @@ export async function renderPost(post, { out, fonts = process.env.FONTS || "", c
       const page = await browser.newPage({ viewport: { width: S.w, height: S.h }, deviceScaleFactor: 1 });
       await page.setContent(frameHtml(post, { size, fontCss: css, image: dataUrl }), { waitUntil: "load" });
       await page.evaluate(() => document.fonts.ready);
+      // The headline keeps its size until it would take more lines than its layout allows, then steps down.
+      await page.evaluate(() => {
+        const el = document.querySelector("[data-role=head]");
+        const max = Number(el.dataset.fit || 2);
+        const lines = () => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+        let size = parseFloat(getComputedStyle(el).fontSize);
+        while (lines() > max && size > 52) { size -= 2; el.style.fontSize = `${size}px`; }
+      });
       const m = await page.evaluate(() => {
         const r = (sel) => document.querySelector(sel)?.getBoundingClientRect();
         const img = document.querySelector("[data-role=hero] img");
@@ -79,13 +108,13 @@ export async function renderPost(post, { out, fonts = process.env.FONTS || "", c
         const covered = ["[data-role=words]", "[data-role=disclosure]", "[data-role=stamp]"].map(r).filter(Boolean).reduce((s, b) => s + overlap(hero, b), 0);
         const lines = (el) => { if (!el) return 0; const lh = parseFloat(getComputedStyle(el).lineHeight); return Math.round(el.getBoundingClientRect().height / lh); };
         const stampEl = document.querySelector(".stamp span");
-        const text = [...document.querySelectorAll("[data-role=words] *")].filter((e) => e.children.length === 0).map((e) => e.getBoundingClientRect());
+        const text = [...document.querySelectorAll("[data-role=words] *")].filter((e) => e.children.length === 0 && e.textContent.trim()).map((e) => e.getBoundingClientRect());
         return {
           loaded: img.complete && img.naturalWidth > 0, natural: { w: img.naturalWidth, h: img.naturalHeight },
           heroVisible: hero.width * hero.height - covered,
           headLines: lines(document.querySelector("[data-role=head]")),
           stampLines: stampEl ? Math.round(stampEl.getBoundingClientRect().height / parseFloat(getComputedStyle(stampEl).lineHeight)) : 0,
-          wordsTop: Math.min(...text.map((b) => b.top), cardBox.top + 1), wordsBottom: Math.max(...text.map((b) => b.bottom)),
+          wordsTop: Math.min(...text.map((b) => b.top)), wordsBottom: Math.max(...text.map((b) => b.bottom)),
           stampBottom: (r("[data-role=stamp]") || { bottom: 0 }).bottom,
         };
       });
