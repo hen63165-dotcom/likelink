@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useL } from "./kit";
 import { SmartTip } from "./SmartTip.jsx";
+import { EditorialProductImage } from "./EditorialImage.jsx";
 import { statusTip } from "../../lib/v2/tips.js";
 
 // Pictographs, flags and their joiners/variation selectors, with the space after them.
@@ -68,13 +69,12 @@ export function CoverFallback() {
  * button; the seller's raw words and the numbers in the details"). `media` is the picture (or null for the
  * branded cover), `status` the plain badge ({ tone, he, en }) and `pct` its measured number, `cta` the one button.
  */
-export function EditorialCard({ media = null, status = null, pct = null, pctNote = null, title, kicker = null, cta = null, drawerLabel, children }) {
+export function EditorialCard({ images = null, media = null, status = null, pct = null, pctNote = null, title, kicker = null, cta = null, drawerLabel, children }) {
   const { L } = usePlainL();
   return (
     <article className="lx-ed">
       <div className="lx-ed-media">
-        <CoverFallback />
-        {media}
+        {images ? <EditorialProductImage candidates={images} className="lx-ed-fill" /> : <><CoverFallback />{media}</>}
         {status ? (
           <span className={`lx-ed-pill is-${status.tone}`}>
             <SmartTip text={statusTip(status) ? L(statusTip(status).he, statusTip(status).en) : null} label={L("מה זה אומר?", "What does it mean?")}>

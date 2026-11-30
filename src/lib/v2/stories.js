@@ -14,6 +14,7 @@
 import { hottestEnvelope } from "../v2Home.js";
 import { circleOf } from "../homeShowcase.js";
 import { REEL_STYLE_LABELS } from "../publicDiscovery.js";
+import { EDITORIAL_STYLES } from "./editorial.js";
 
 const RANK = Object.freeze({ real_ugc: 5, seller_lookbook: 4, seller_photo_reel: 3.5, seller_video: 3, luna_talking: 2, luna_story: 2, luna_tip: 1 });
 const SAFE_URL = /^(?:https:\/\/|\/)[^\s"'<>]+$/;
@@ -80,7 +81,9 @@ export function storiesOf({ reels = [], products = [], board = null, max = 8 } =
   const kinds = new Set();
   const covers = new Set();
   const playable = (Array.isArray(reels) ? reels : [])
-    .filter((r) => r && SAFE_URL.test(String(r.url || "")) && Array.isArray(r.productIds) && r.productIds.length === 1)
+    // Showcase standard (30.11): only covers a person checked as editorial (the sellers' photos as LikeLink2 edited
+    // them, or real footage); a raw seller-video frame or an unchecked store photo never leads a story.
+    .filter((r) => r && EDITORIAL_STYLES.includes(r.style) && SAFE_URL.test(String(r.url || "")) && Array.isArray(r.productIds) && r.productIds.length === 1)
     .slice()
     .sort((a, b) => (RANK[b.style] || 0) - (RANK[a.style] || 0) || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
   for (const r of playable) {

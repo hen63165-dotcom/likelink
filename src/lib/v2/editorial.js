@@ -1,0 +1,140 @@
+// The site-wide editorial layer (the owner, 30.11: "every image on the site cohesive and magazine-grade; clean,
+// trademark-safe Hebrew titles; five clear categories"). Pure and display-only: it chooses how a product that is
+// already on the shelf is named, grouped and pictured. It never changes what is stored, sealed, imported or graded.
+import { circleOf } from "../homeShowcase.js";
+import { cleanImage, STORE_GALLERY_PICKS } from "../looks.js";
+
+const NEGATIVE = /^[ושכלבמה]{0,2}(?:לא|אין)$/;
+// Registered luxury and sportswear houses, as Israelis write them in Hebrew. A Latin word never reaches a title.
+const BRANDS_HE = ["נייקי", "נייק", "אדידס", "גוצ'י", "גוצי", "שאנל", "זארה", "פולו", "דיור", "פראדה", "ורסאצ'ה", "בלנסיאגה", "קרוקס", "פנדי", "ולנטינו", "בורברי", "הרמס", "קרטייה", "רולקס", "פנדורה", "סברובסקי", "לוי'ס", "פומה", "ריבוק", "אסיקס", "וואנס", "קונברס", "סמסונג", "אפל"];
+const BRAND_PAIRS = ["ראלף לורן", "ניו באלאנס", "ניו בלאנס", "איב סן לורן", "לואי ויטון", "דוקטור מרטינס", "מייקל קורס", "קלווין קליין", "טומי הילפיגר", "מיו מיו"];
+const UNITS = new Set(["קראט", "ס\"מ", "מ\"מ", "מ\"ל", "גרם", "ליטר", "יחידות", "יח'"]);
+const BEFORE_NUMBER = new Set(["לשנת", "שנת", "דגם", "מידה", "גודל", "גרסה", "מודל", "בתקן"]);
+const CONNECTORS = new Set(["עם", "של", "את", "על", "או", "גם", "עבור", "בשביל", "ו", "ב", "ל", "מ", "ה"]);
+
+// What a product is, as people say it (the start of a clean title, or the whole name when the seller's words wander).
+export const PHRASES = Object.freeze([
+  ["צמיד טניס", "צמיד טניס"], ["שרשרת יד", "שרשרת יד"], ["מרסס שמן", "מרסס שמן"], ["מתקן סבון", "מתקן סבון"], ["עגילי חישוק", "עגילי חישוק"],
+  ["עגילים", "עגילים"], ["עגילי", "עגילים"], ["עגיל", "עגילים"], ["צמיד", "צמיד"], ["שרשרת", "שרשרת"], ["טבעת", "טבעת"], ["תליון", "תליון"],
+  ["שעון", "שעון"], ["תיק", "תיק"], ["ארנק", "ארנק"], ["נעליים", "נעליים"], ["נעלי", "נעליים"], ["סניקרס", "סניקרס"], ["מגפיים", "מגפיים"], ["מגפוני", "מגפונים"],
+  ["כובע", "כובע"], ["צעיף", "צעיף"], ["קרדיגן", "קרדיגן"], ["סוודר", "סוודר"], ["חגורה", "חגורה"], ["חגורת", "חגורה"], ["משקפי שמש", "משקפי שמש"],
+  ["מרסס", "מרסס שמן"], ["מנורה", "מנורה"], ["בקבוק", "בקבוק"], ["ספל", "ספל"], ["כרית", "כרית"], ["צעצועי", "צעצועים"], ["צעצוע", "צעצוע"],
+  ["אוזניות", "אוזניות"], ["מטען", "מטען"], ["כיסוי", "כיסוי"], ["קרם", "קרם"], ["סרום", "סרום"], ["שפתון", "שפתון"], ["מברשת", "מברשת"], ["מסרק", "מסרק"],
+]);
+
+const hebrewWord = (w) => /^[א-ת][א-ת"״׳'־]*$/.test(w) && w.length >= 2;
+
+/** The product's own Hebrew words, cleaned: no Latin word, no number, no unit, no brand, cut before a negative word. */
+export function titleWords(raw) {
+  let text = ` ${String(raw || "")} `;
+  for (const pair of BRAND_PAIRS) text = text.split(` ${pair} `).join(" ");
+  const out = [];
+  let prevNumber = false;
+  const toks = text.split(/[\s,/|()·:;]+/).filter(Boolean);
+  for (let i = 0; i < toks.length; i++) {
+    const tok = toks[i];
+    if (BEFORE_NUMBER.has(tok) && /\d/.test(toks[i + 1] || "")) continue; // "לשנת 2026", "דגם X7": the label of a number
+    if (NEGATIVE.test(tok)) break; // "ללא מגע" would change the meaning if only the word were dropped
+    const isNumber = /\d/.test(tok);
+    if (isNumber) { prevNumber = true; continue; }
+    if (!hebrewWord(tok)) { prevNumber = false; continue; }
+    if (BRANDS_HE.includes(tok) || UNITS.has(tok) || (prevNumber && /^(?:חלקים|זוגות|יחידות)$/.test(tok))) { prevNumber = false; continue; }
+    prevNumber = false;
+    out.push(tok);
+  }
+  return out;
+}
+
+function phraseAt(words) {
+  const text = ` ${words.join(" ")} `;
+  let best = null;
+  for (const [find, say] of PHRASES) {
+    const at = text.indexOf(` ${find} `);
+    if (at >= 0 && (!best || at < best.at || (at === best.at && find.length > best.len))) best = { at, len: find.length, say, first: at === 0 };
+  }
+  return best;
+}
+
+/**
+ * A clean, trademark-safe Hebrew title of 2–5 words for a product card. A title the importer already built as
+ * "kind · look" stays as it is; a title that opens with what the thing is keeps its first words; otherwise the
+ * thing's name alone. Never a brand, a Latin word, a number, a unit or a negative word.
+ */
+export function editorialTitle(product) {
+  const raw = String(product?.displayTitle || product?.title || "");
+  if (raw.includes("·")) {
+    const parts = [];
+    let count = 0;
+    for (const part of raw.split("·")) {
+      const words = titleWords(part).slice(0, 3);
+      if (!words.length) continue;
+      if (count + words.length > 5) break;
+      parts.push(words.join(" "));
+      count += words.length;
+    }
+    if (parts.length) return parts.join(" · ");
+  }
+  const words = titleWords(raw);
+  const found = phraseAt(words);
+  if (found?.first || (words.length && !found)) {
+    let pick = words.slice(0, 5);
+    while (pick.length > 2 && (CONNECTORS.has(pick[pick.length - 1]) || /י$/.test(pick[pick.length - 1]) && pick.length > 3)) pick = pick.slice(0, -1);
+    if (pick.length >= 2) return pick.join(" ");
+    if (pick.length === 1 && !found) return pick[0];
+  }
+  if (found) return found.say;
+  return circleOf(product)?.he || "מוצר מהמדף";
+}
+
+// The five places to browse (the owner, 30.11). A product sits where its own kind says; everything sits in "הכל".
+export const CATEGORY_GROUPS = Object.freeze([
+  { id: "all", he: "הכל", en: "All" },
+  { id: "fashion", he: "אופנה ונעליים", en: "Fashion & shoes", kinds: ["Shoes", "Dresses", "Clothing", "Men", "Fitness"], words: ["אופנה", "בגד", "חולצ", "שמל", "סוודר", "קרדיגן", "נעל", "סניקרס", "מגפ", "fashion", "clothing", "shoes", "apparel"] },
+  { id: "accessories", he: "תיקים ואקססוריז", en: "Bags & accessories", kinds: ["Bags", "Rings", "Bracelets", "Earrings", "Necklaces", "Watches"], words: ["תיק", "חגור", "משקפ", "תכשיט", "accessor", "jewel", "bag", "watch"] },
+  { id: "beauty", he: "ביוטי וטיפוח", en: "Beauty & care", kinds: ["Makeup", "Skincare", "Hair"], words: ["איפור", "טיפוח", "שיער", "beauty", "makeup", "skincare", "hair"] },
+  { id: "home", he: "בית וגאדג'טים", en: "Home & gadgets", kinds: ["Kitchen", "Home", "Gadgets", "Headphones", "Car", "Pets", "Kids", "Gaming"], words: ["מטבח", "בית", "גאדג", "kitchen", "home", "gadget", "electronic"] },
+]);
+
+/** The group a product belongs to (by its own kind, else its category's words), or null (then only "הכל"). */
+export function groupOf(product) {
+  const kind = circleOf(product)?.en;
+  if (kind) {
+    const g = CATEGORY_GROUPS.find((x) => x.kinds?.includes(kind));
+    if (g) return g.id;
+  }
+  const cat = ` ${String(product?.category || "")} ${String(product?.kind || "")} `.toLowerCase();
+  const g = CATEGORY_GROUPS.find((x) => x.words?.some((w) => cat.includes(w.toLowerCase())));
+  return g ? g.id : null;
+}
+
+/**
+ * The pictures to try for a product, cleanest first: a frame or photo a person checked by eye (looks.js), then the
+ * store gallery picks checked by eye (worn, then flat, then held), then the product's own photo, then its gallery.
+ * The page keeps the first one that loads at a real size and shape (EditorialProductImage); none is ever a stand-in.
+ */
+const PICK_ORDER = { worn: 0, flat: 1, held: 2 };
+export function imageCandidates(product) {
+  const out = [];
+  const add = (u) => { const s = String(u || ""); if (/^(?:https:\/\/|\/)[^\s"'<>]+$/.test(s) && !out.includes(s)) out.push(s); };
+  const look = cleanImage(product);
+  add(look?.src);
+  const picks = (STORE_GALLERY_PICKS[product?.id] || []).slice().sort((a, b) => (PICK_ORDER[a.kind] ?? 3) - (PICK_ORDER[b.kind] ?? 3));
+  for (const p of picks) add(p.url);
+  add(product?.media?.image);
+  add(product?.image);
+  for (const u of Array.isArray(product?.images) ? product.images : []) add(u);
+  return out;
+}
+
+/** "מבצע פעיל" only from the store's own previous price, checked by the store sync; never a guessed discount. */
+export function dealBadge(product) {
+  const now = Number(product?.price);
+  const before = Number(product?.originalPrice);
+  if (product?.priceSource !== "aliexpress_api" || !(now > 0) || !(before > now)) return null;
+  const pct = Math.round((1 - now / before) * 100);
+  return pct >= 5 ? { he: "מבצע פעיל", en: "On sale", pct } : null;
+}
+
+// Story covers a person checked by eye (30.11): the seller's photos as LikeLink2 edited them, on a person, in light.
+// A raw seller-video frame (a dim hand shot, a glove on green cloth, burned-in text) is never a showcase picture.
+export const EDITORIAL_STYLES = Object.freeze(["seller_lookbook", "seller_photo_reel", "real_ugc"]);

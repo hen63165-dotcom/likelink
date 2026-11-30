@@ -37,6 +37,8 @@ import { buildPublicGraph, categoryName, enCount, formatPrice, heCount, REEL_STY
 import { MEDIA_TRUTH, MEDIA_TRUTH_LABEL } from "../../lib/discovery/mediaTruth.js";
 import { AFFILIATE_DISCLOSURE_HE, saleModelOf } from "../../lib/discovery/surfaces.js";
 import { cleanImage, lookLabel, lookOf } from "../../lib/looks.js";
+import { EditorialProductImage } from "./EditorialImage.jsx";
+import { dealBadge, editorialTitle, imageCandidates } from "../../lib/v2/editorial.js";
 import { resolveDestinationUrl, buildAffiliateUrl } from "../../utils/helpers.js";
 import { SHARE_SHEET_ORDER, buildShareLink, creatorPath, productPath, publicUrl, utmFor, withAttribution } from "../../lib/acquisition.js";
 import { stripBase, withBase } from "../../lib/basePath.js";
@@ -273,13 +275,14 @@ export function MediaBadge({ state, showImage = false, style = "" }) {
   if (state === MEDIA_TRUTH.REAL_VIDEO && style === "seller_video") return null;
   // The same for the seller's photos and clip in LikeLink2's edit (the Creative Engine's lookbook).
   if (state === MEDIA_TRUTH.REAL_VIDEO && (style === "seller_lookbook" || style === "seller_photo_reel")) return null;
-  const label = MEDIA_TRUTH_LABEL[state]?.[lang] || "";
+  // The truth label said positively on the site (30.11): an animation is named as one, without a negative word.
+  const label = state === MEDIA_TRUTH.SYNTHETIC_ANIMATION ? L("אנימציה ממוחשבת", "Computer animation") : MEDIA_TRUTH_LABEL[state]?.[lang] || "";
   const Icon = state === MEDIA_TRUTH.REAL_VIDEO ? Play : state === MEDIA_TRUTH.STATIC_IMAGE ? null : Clapperboard;
   const tip = state === MEDIA_TRUTH.REAL_VIDEO
     ? L("סרטון אמיתי של המוצר", "A real video of the product")
     : state === MEDIA_TRUTH.STATIC_IMAGE
       ? L("תמונה מעמוד המוצר בחנות", "A photo from the store's product page")
-      : L("אנימציה ממוחשבת, לא צילום של המוצר", "A computer animation, not footage of the product");
+      : L("אנימציה ממוחשבת שנוצרה מתמונות המוצר", "A computer animation made from the product's photos");
   return (
     <span className="lx-badge lx-badge-glass" data-tip={tip}>
       {Icon ? <Icon size={11} fill={state === MEDIA_TRUTH.REAL_VIDEO ? "currentColor" : "none"} /> : null}
@@ -866,16 +869,25 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
   // The item worn by the seller's model, or a clean frame from the seller's own
   // video, replaces a store photo with banners or text (src/lib/looks.js).
   const look = cleanImage(product);
+  // The site-wide editorial standard (30.11): a clean trademark-safe Hebrew name, the picture on the shared stage
+  // (cleanest picture first, never a broken one), the store's own sale only, one button.
+  const title = editorialTitle(product);
+  const sale = dealBadge(product);
+  const badges = (
+    <>
+      <div className="absolute start-2.5 top-2.5 z-[3] flex max-w-[70%] flex-wrap gap-1.5"><MediaBadge state={product.media.state} /></div>
+      {sale ? <span className="ll-glass-pill is-sale absolute bottom-2.5 start-2.5 z-[3]">{L(sale.he, sale.en)} · <span dir="ltr">−{sale.pct}%</span></span> : product.deal ? <span className="lx-badge lx-badge-rose absolute bottom-2.5 start-2.5 z-[3]">−{product.deal.discountPct}%</span> : null}
+    </>
+  );
   return (
-    <article className="lx-card flex h-full flex-col">
-      <Go to={to} aria-label={product.displayTitle} className="block">
+    <article className="lx-card ll-ed-card flex h-full flex-col">
+      <Go to={to} aria-label={title} className="block">
         {/* Cards stay photo-first; a reel exists → truth badge, playback in /reels and on the product page. */}
-        <Media src={look?.src || product.media.image} video={ratio === "9 / 16" ? product.media.video : ""} poster={product.media.poster} alt={product.displayTitle} ratio={ratio} eager={eager} label={product.displayTitle}>
-          <div className="absolute start-2.5 top-2.5 flex flex-wrap gap-1.5">
-            <MediaBadge state={product.media.state} />
-            {product.deal ? <span className="lx-badge lx-badge-rose">−{product.deal.discountPct}%</span> : null}
-          </div>
-        </Media>
+        {ratio === "9 / 16" ? (
+          <Media src={look?.src || product.media.image} video={product.media.video} poster={product.media.poster} alt={title} ratio={ratio} eager={eager} label={title}>{badges}</Media>
+        ) : (
+          <EditorialProductImage candidates={imageCandidates(product)} alt={title} ratio="4 / 3" minHeight={190} eager={eager}>{badges}</EditorialProductImage>
+        )}
       </Go>
       <SaveButton productId={product.id} className="absolute end-2.5 top-2.5" />
       <div className="flex flex-1 flex-col gap-1.5 p-3 md:p-3.5">
@@ -886,10 +898,10 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
             {creator.verified ? <BadgeCheck size={13} style={{ color: "var(--lx-mint)" }} aria-label={L("מאומת/ת", "Verified")} /> : null}
           </Go>
         ) : null}
-        <Go to={to} className="lx-clamp-2 text-[14px] font-semibold leading-snug">{product.displayTitle}</Go>
-        <div className="mt-auto flex items-end justify-between gap-2 pt-1">
+        <Go to={to} className="lx-clamp-2 ll-ed-card-title">{title}</Go>
+        <div className="mt-auto pt-1">
           <PriceLine product={product} />
-          {product.merchant || look ? <span className="lx-mute truncate text-[11.5px]">{[product.merchant, look ? lookLabel(look.source, lang) : ""].filter(Boolean).join(" · ")}</span> : null}
+          {product.merchant || look ? <p className="lx-mute mt-0.5 text-[11px] leading-4">{[product.merchant, look ? lookLabel(look.source, lang) : ""].filter(Boolean).join(" · ")}</p> : null}
         </div>
         {why && why.signals.length ? (
           <div className="flex flex-wrap gap-1 pt-0.5" aria-label={L("למה המוצר כאן", "Why this product is here")} data-tip={L("רק סימנים שקיימים בנתונים. בלי כוכבים או ביקורות מומצאים.", "Only signals that exist in the data. No invented stars or reviews.")}>
@@ -903,6 +915,7 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
             {L("קישור שותפים · עמלה ליוצר/ת", "Affiliate link · creator may earn")}
           </p>
         ) : null}
+        <Go to={to} className="ll-ed-card-cta">{L("לפרטים ולרכישה", "Details & buy")}</Go>
       </div>
     </article>
   );

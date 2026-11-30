@@ -1565,3 +1565,18 @@ html body .lx .lx-ed-media img { filter: contrast(1.03) saturate(1.04); transiti
 .lx-ed-title { font-size: 17px; font-weight: 700; }
 @media (min-width: 1024px) { .lx-ed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1120px; margin-inline: auto; } }
 @media (prefers-reduced-motion: reduce) { .lx-ed, html body .lx .lx-ed-media img { transition: none; } }
+
+/* Site-wide editorial pass (30.11, evening): a warm ivory canvas, white cards with a hairline, every product picture
+   on the same stone stage (EditorialImage.jsx), frosted white status pills with a coloured dot. */
+.lx:not([data-theme="dark"]) { background: #FAF9F7; }
+body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: #FAF9F7; }
+.lx:not([data-theme="dark"]) .lx-card { border-color: rgba(15, 23, 42, 0.05); }
+.lx-ed { border-color: rgba(15, 23, 42, 0.05); }
+.lx-ed-media .ll-ed-stage.lx-ed-fill { position: absolute; inset: 0; aspect-ratio: auto !important; border-radius: 16px 16px 0 0; }
+.lx-ed-media { background: #F4F2EE; }
+.lx-ed-pill.is-green, .lx-ed-pill.is-amber, .lx-ed-pill.is-red, .lx-ed-pill.is-grey { background: rgba(255, 255, 255, 0.88); color: #0F172A; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); z-index: 3; }
+.lx-ed-pill.is-green::before { background: #059669; }
+.lx-ed-pill.is-amber::before { background: #D97706; }
+.lx-ed-pill.is-red::before { background: #DC2626; }
+.lx-ed-pill.is-grey::before { background: #94A3B8; }
+.lx-ed-pill .lx-ed-pct { color: #334155; }

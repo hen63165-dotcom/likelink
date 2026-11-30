@@ -1,6 +1,7 @@
 // LikeLink2 public pages. All data comes from the public graph
 // (src/lib/publicDiscovery.js); every section that lacks real evidence shows
 // an honest state instead of a filler.
+import { CATEGORY_GROUPS, groupOf } from "../../lib/v2/editorial.js";
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpLeft,
@@ -366,9 +367,11 @@ export function ProductsPage({ graph, category }) {
   const [sort, setSort] = useQueryParam("sort");
   const [only, setOnly] = useQueryParam("only");
   const [kind, setKind] = useQueryParam("kind");
+  const [group, setGroup] = useQueryParam("group");
+  const groupNow = CATEGORY_GROUPS.find((g) => g.id === group && g.id !== "all") || null;
   const priced = hasStorePrices(graph.products);
   // The kinds of item this view really has (rings, bracelets…); a chip row only when there are two or more.
-  const inCategory = graph.products.filter((p) => !category || p.category === category);
+  const inCategory = graph.products.filter((p) => (!category || p.category === category) && (!groupNow || groupOf(p) === groupNow.id));
   const kinds = shopKinds(inCategory);
   const kindNow = kinds.find((k) => k.id === kind) || null;
   const band = priced ? PRICE_BANDS.find((b) => b.id === price) : null;
@@ -389,8 +392,15 @@ export function ProductsPage({ graph, category }) {
 
   return (
     <>
-      <PageHero kicker={<><Package size={14} /> {L("חנות", "Shop")}</>} title={kindNow ? (lang === "he" ? kindNow.he : kindNow.en) : category ? categoryName(category, lang) : L("כל המוצרים", "All products")} sub={L(heCount(list.length, "products"), enCount(list.length, "products"))}>
-        {graph.categories.length > 1 ? <CategoryChips graph={graph} active={category} base="/products" /> : null}
+      <PageHero kicker={<><Package size={14} /> {L("חנות", "Shop")}</>} title={kindNow ? (lang === "he" ? kindNow.he : kindNow.en) : groupNow ? (lang === "he" ? groupNow.he : groupNow.en) : category ? categoryName(category, lang) : L("כל המוצרים", "All products")} sub={L(heCount(list.length, "products"), enCount(list.length, "products"))}>
+        {/* The five places to browse (30.11): one tap, one row, the same words on every visit. */}
+        <div className="ll-groups" role="group" aria-label={L("קטגוריות", "Categories")}>
+          {CATEGORY_GROUPS.map((g) => {
+            const on = g.id === "all" ? !groupNow : groupNow?.id === g.id;
+            return <button key={g.id} type="button" className="ll-group" aria-pressed={on} onClick={() => { setGroup(g.id === "all" ? "" : g.id); setKind(""); }}>{lang === "he" ? g.he : g.en}</button>;
+          })}
+        </div>
+        {/* The five places replace the older category row here; /products/<category> addresses still work. */}
         {kinds.length >= 2 ? (
           <div className="-mx-4 mt-6 overflow-x-auto px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: "none" }}>
             <div className="flex w-max gap-2" role="group" aria-label={L("סוג מוצר", "Kind of item")}>
@@ -410,7 +420,7 @@ export function ProductsPage({ graph, category }) {
             </button>
           ) : null}
           <span className="lx-mute text-[12.5px]">
-            {L("הסדר: קודם מוצרים עם קישור משלהם לחנות, סרטון שנבדק ותמונה נקייה. לא לפי פופולריות.", "Order: products with their own store link, a checked video and a clean image first. Never by popularity.")}{" "}
+            {L("הסדר: קודם מוצרים עם קישור משלהם לחנות, סרטון שנבדק ותמונה נקייה.", "Order: products with their own store link, a checked video and a clean image come first.")}{" "}
             <Go to="/status" className="underline underline-offset-2">{L("מה נבדק", "What was checked")}</Go>
           </span>
         </div>
@@ -433,13 +443,13 @@ export function ProductsPage({ graph, category }) {
           <p className="mt-3 text-[13px] opacity-70">{L("המחירים מתעדכנים מהחנות: המחיר העדכני מופיע בעמוד המוצר בחנות.", "Prices come from the store: the current price is on the store's product page.")}</p>
         )}
       </PageHero>
-      <section className="lx-wrap mt-8">
+      <section className="lx-wrap ll-store-wrap mt-8">
         {list.length ? (
-          <Grid products={list} graph={graph} />
-        ) : band || videoOnly || kindNow ? (
-          <EmptyState icon={Search} title={L("אין מוצרים שמתאימים לסינון", "No products match these filters")}><button type="button" className="lx-btn lx-btn-primary lx-btn-sm" onClick={() => { setPrice(""); setOnly(""); setKind(""); }}>{L("ניקוי סינון", "Clear filters")}</button></EmptyState>
+          <Grid products={list} graph={graph} cols="grid-cols-2 lg:grid-cols-3" />
+        ) : band || videoOnly || kindNow || groupNow ? (
+          <EmptyState icon={Search} title={L("עוד שקט בסינון הזה: כל המוצרים מחכים בקטגוריה הכללית", "This filter is quiet for now: every product waits under All")}><button type="button" className="lx-btn lx-btn-primary lx-btn-sm" onClick={() => { setPrice(""); setOnly(""); setKind(""); setGroup(""); }}>{L("לכל המוצרים", "See all products")}</button></EmptyState>
         ) : (
-          <EmptyState icon={Package} title={loading ? L("המוצרים נטענים…", "Loading the products…") : category ? L("אין עדיין מוצרים בקטגוריה הזאת", "No products in this category yet") : L("אין עדיין מוצרים באתר", "No products on the site yet")}>
+          <EmptyState icon={Package} title={loading ? L("המוצרים נטענים…", "Loading the products…") : category ? L("עוד שקט בקטגוריה הזאת: המוצרים הבאים בדרך", "This category is quiet for now: the next products are on their way") : L("המדף מתמלא: המוצרים הראשונים בדרך", "The shelf is filling: the first products are on their way")}>
             {category && !loading ? <Go to="/products" className="lx-btn lx-btn-primary lx-btn-sm">{L("לכל המוצרים", "All products")}</Go> : null}
           </EmptyState>
         )}

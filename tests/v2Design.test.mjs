@@ -246,12 +246,13 @@ test("the stories: the radar's own story first (a number, never the sealed produ
   const products = [{ id: "p1", title: "צמיד טניס מואסניט ATTAGEMS", image: "https://ae-pic-a1.aliexpress-media.com/kf/a.jpg" }, { id: "p2", title: "טבעת כסף 925 קלאסית", image: "https://ae-pic-a1.aliexpress-media.com/kf/b.jpg" }];
   const reels = [
     { id: "v-a", url: "/media/reels/a.mp4", poster: "/media/reels/a-cover.jpg", style: "luna_talking", productIds: ["p1"], createdAt: 2 },
-    { id: "v-b", url: "/media/reels/b.mp4", poster: "/media/reels/b-cover.jpg", style: "seller_video", productIds: ["p1"], createdAt: 1 },
-    { id: "v-c", url: "/media/reels/c.mp4", poster: "", style: "seller_video", productIds: ["p2"], createdAt: 1 },
-    { id: "v-x", url: "javascript:alert(1)", poster: "/x.jpg", style: "seller_video", productIds: ["p2"] },
+    { id: "v-b", url: "/media/reels/b.mp4", poster: "/media/reels/b-cover.jpg", style: "seller_lookbook", productIds: ["p1"], createdAt: 1 },
+    { id: "v-c", url: "/media/reels/c.mp4", poster: "", style: "seller_photo_reel", productIds: ["p2"], createdAt: 1 },
+    { id: "v-r", url: "/media/reels/r.mp4", poster: "/media/reels/r-cover.jpg", style: "seller_video", productIds: ["p2"], createdAt: 9 },
+    { id: "v-x", url: "javascript:alert(1)", poster: "/x.jpg", style: "seller_lookbook", productIds: ["p2"] },
   ];
   const s = storiesOf({ reels, products, board });
-  assert.deepEqual(s.map((x) => x.id), ["radar", "v-b", "v-c"], "the radar first; one story per product, the seller's video before Luna; an unsafe address never");
+  assert.deepEqual(s.map((x) => x.id), ["radar", "v-b", "v-c"], "the radar first; one story per product; only edited covers (a raw seller frame or Luna never leads); an unsafe address never");
   assert.equal(s[0].change, 49.4);
   assert.equal(s[0].to, "/radar#envelopes");
   assert.ok(!("cover" in s[0]) && !("url" in s[0]) && !("title" in s[0]), "the radar's story carries no picture, video or name");
@@ -312,8 +313,8 @@ test("every story is bound to one product: its own picture, its own video, its o
   const { storiesOf, storyName } = await import("../src/lib/v2/stories.js");
   const shelf = JSON.parse(read("public/snapshot/kv.json")).keys["marketplace:products"].filter((p) => p.status === "approved").slice(0, 60);
   // Every shelf product gets a reel with its own cover; a few share one cover and one reel names two products.
-  const reels = shelf.map((p, k) => ({ id: `v-${p.id}`, url: `/media/reels/${k}.mp4`, poster: k % 7 === 3 ? "/media/reels/shared-cover.jpg" : `/media/reels/${k}-cover.jpg`, style: "seller_video", state: "REAL_VIDEO", productIds: [p.id], createdAt: k }));
-  reels.push({ id: "v-two", url: "/media/reels/two.mp4", poster: "/media/reels/two-cover.jpg", style: "seller_video", productIds: [shelf[0].id, shelf[1].id] });
+  const reels = shelf.map((p, k) => ({ id: `v-${p.id}`, url: `/media/reels/${k}.mp4`, poster: k % 7 === 3 ? "/media/reels/shared-cover.jpg" : `/media/reels/${k}-cover.jpg`, style: "seller_lookbook", state: "REAL_VIDEO", productIds: [p.id], createdAt: k }));
+  reels.push({ id: "v-two", url: "/media/reels/two.mp4", poster: "/media/reels/two-cover.jpg", style: "seller_lookbook", productIds: [shelf[0].id, shelf[1].id] });
   const stories = storiesOf({ reels, products: shelf, max: 40 }).filter((x) => x.kind === "reel");
   assert.ok(stories.length >= 3);
   const covers = stories.map((x) => x.cover);
@@ -400,4 +401,77 @@ test("quiet type and studio surfaces: a 24/34 px headline, 18 px sections, studi
   assert.match(css, /@media \(min-width: 1024px\) \{ \.lx-ed-grid \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); max-width: 1120px; margin-inline: auto; \} \}/);
   assert.match(css, /html body \.lx \.lx-ed-media img \{ filter: contrast\(1\.03\) saturate\(1\.04\); transition: transform 0\.3s ease-out; \}/);
   assert.match(css, /\.lx-ed:hover \.lx-ed-media img \{ transform: scale\(1\.03\); \}/);
+});
+
+// The site-wide editorial pass (the owner, 30.11 evening). Display only; no network.
+test("one picture stage for the whole site: cleanest picture first, a broken or tiny one is skipped, never a grey box", async () => {
+  const comp = read("src/components/discover/EditorialImage.jsx");
+  assert.match(comp, /onError=\{next\}/);
+  assert.match(comp, /usable\(e\.currentTarget, minWidth\) \? setReady\(true\) : next\(\)/, "a picture that decodes tiny or misshapen is skipped too");
+  assert.match(comp, /naturalWidth/);
+  assert.match(comp, /!ready \? <BrandCover/, "until a picture is ready the warm cover shows, never grey");
+  const css = read("src/components/discover/editorialImage.css");
+  assert.match(css, /\.ll-ed-stage \{[^}]*background: #F4F2EE;/);
+  assert.match(css, /filter: brightness\(1\.02\) contrast\(1\.03\) saturate\(0\.98\);/);
+  assert.match(css, /box-shadow: inset 0 0 0 1px rgba\(15, 23, 42, 0\.04\);/);
+  assert.match(css, /transform: scale\(1\.03\);/);
+  const stageRules = (css.match(/\.ll-ed-(?:stage|cover)[^{]*\{[^}]*\}/g) || []).join("\n");
+  assert.doesNotMatch(stageRules, /#[cC][bB][dD]5[eE]1|#94A3B8|#E2E8F0|#F1F5F9/, "no grey placeholder colour on the stage or its cover");
+  for (const f of ["src/components/discover/kit.jsx", "src/components/discover/radarDisplay.jsx", "src/components/discover/StoryStrip.jsx", "src/components/discover/radarHome.jsx"]) assert.match(read(f), /<EditorialProductImage /, `${f} uses the shared stage`);
+  const strip = read("src/components/discover/StoryStrip.jsx");
+  assert.match(strip, /onGiveUp=\{\(\) => drop\(s\.id\)\}/, "a story whose picture fails leaves the strip");
+  const { imageCandidates } = await import("../src/lib/v2/editorial.js");
+  const c = imageCandidates({ id: "p-live-02", image: "https://ae-pic-a1.aliexpress-media.com/kf/x.jpg", media: { image: "https://ae-pic-a1.aliexpress-media.com/kf/x.jpg" }, images: ["https://ae-pic-a1.aliexpress-media.com/kf/y.jpg", "javascript:alert(1)"] });
+  assert.equal(new Set(c).size, c.length, "each candidate once");
+  assert.ok(c.indexOf("https://ae-pic-a1.aliexpress-media.com/kf/x.jpg") > 0, "a picture checked by eye comes before the store's first photo");
+  assert.ok(!c.some((u) => u.startsWith("javascript")));
+});
+
+test("clean trademark-safe Hebrew titles: no brand, no Latin word, no number, no negative word, 2–5 words", async () => {
+  const { editorialTitle } = await import("../src/lib/v2/editorial.js");
+  const cases = {
+    "צמיד טניס מואסניט ATTAGEMS מצופה זהב לבן": "צמיד טניס מואסניט מצופה זהב",
+    "2 ב 1 לשפוך תרסיס מרסס מטגן אוויר שמן מנפק בקבוק זית": "מרסס שמן",
+    "HTMCK מתקן סבון קצף עם חיישן ללא מגע, מתקן קיר": "מתקן סבון קצף עם חיישן",
+    "סניקרס נייקי רטרו עבות": "סניקרס רטרו עבות",
+    "סט טרנינג טרנדי לשנת 2026": "סט טרנינג טרנדי",
+  };
+  for (const [raw, want] of Object.entries(cases)) assert.equal(editorialTitle({ title: raw }), want, raw);
+  const shelf = JSON.parse(read("public/snapshot/kv.json")).keys["marketplace:products"];
+  const BRANDS = /nike|adidas|alo|ugg|ysl|new balance|polo|dr\.? ?martens|gucci|chanel|zara|נייקי|אדידס|גוצ'י|שאנל|זארה|ראלף לורן|ניו באלאנס/i;
+  for (const p of shelf) {
+    const t = editorialTitle(p);
+    assert.ok(t && !/[A-Za-z0-9]/.test(t), `${p.id}: ${t}`);
+    assert.ok(!BRANDS.test(t), `${p.id}: ${t}`);
+    assert.ok(!NO_WORD.test(` ${t} `), `${p.id}: ${t}`);
+    assert.ok(t.replace(/·/g, " ").split(/\s+/).filter(Boolean).length <= 6, `${p.id}: ${t}`);
+  }
+  assert.match(read("src/components/discover/kit.jsx"), /const title = editorialTitle\(product\);/, "every product card uses the clean title");
+});
+
+test("the store's five places and its words: one row of pills, the store's own sale only, ratings never shown", async () => {
+  const { CATEGORY_GROUPS, groupOf, dealBadge } = await import("../src/lib/v2/editorial.js");
+  assert.deepEqual(CATEGORY_GROUPS.map((g) => g.he), ["הכל", "אופנה ונעליים", "תיקים ואקססוריז", "ביוטי וטיפוח", "בית וגאדג'טים"]);
+  assert.equal(groupOf({ title: "צמיד טניס מואסניט" }), "accessories");
+  assert.equal(groupOf({ title: "סוודר נשים סרוג" }), "fashion");
+  assert.equal(groupOf({ title: "x", category: "Kitchen" }), "home");
+  assert.deepEqual(dealBadge({ price: 80, originalPrice: 100, priceSource: "aliexpress_api" }), { he: "מבצע פעיל", en: "On sale", pct: 20 });
+  assert.equal(dealBadge({ price: 80, originalPrice: 100, priceSource: "hand" }), null, "a sale only from the store's own previous price");
+  const pages = read("src/components/discover/pages.jsx");
+  const store = pages.slice(pages.indexOf("export function ProductsPage("), pages.indexOf("\nexport function ", pages.indexOf("export function ProductsPage(") + 20));
+  assert.match(store, /className="ll-groups"/);
+  for (const t of [...store.matchAll(/L\("((?:\\.|[^"\\])*)"/g)].map((m) => m[1])) assert.ok(!NO_WORD.test(` ${t} `), t);
+  const kit = read("src/components/discover/kit.jsx");
+  const card = kit.slice(kit.indexOf("export function ProductCard("), kit.indexOf("\nexport function ", kit.indexOf("export function ProductCard(") + 20));
+  assert.match(card, /L\("לפרטים ולרכישה", "Details & buy"\)/);
+  assert.doesNotMatch(card, /rating|evaluate|★/i, "the store's rating chooses products on the server and is never shown (the owner's rule, 26.10)");
+});
+
+test("the quick-tap products are the sellers' own photos as LikeLink2 edited them, checked by eye", () => {
+  const T = read("src/lib/v2/trapCheck.js");
+  for (const f of ["look-p-live-01.jpg", "look-p-live-04.jpg", "look-p-live-02.jpg"]) {
+    assert.ok(T.includes(`/samples/${f}`), f);
+    assert.ok(readFileSync(`public/samples/${f}`).length > 8000, `${f} ships with the site`);
+  }
+  assert.doesNotMatch(T, /ae-1005007011405828\.jpg|samples\/p-live-03\.jpg/, "the dim hand shot and the glove on green cloth are out");
 });

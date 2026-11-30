@@ -1,0 +1,34 @@
+/* The one product-picture stage for the whole site (EditorialImage.jsx, 30.11): warm stone behind every photo, a
+   gentle tonal polish so photos from different sellers sit together, an inset hairline, a slow zoom on hover. */
+.ll-ed-stage { position: relative; display: block; width: 100%; overflow: hidden; background: #F4F2EE; isolation: isolate; }
+.ll-ed-stage::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04); border-radius: inherit; }
+html body .ll-ed-stage > img { position: absolute !important; inset: 0; z-index: 1; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; object-fit: cover !important; object-position: center !important; border-radius: inherit !important; background: transparent !important; filter: brightness(1.02) contrast(1.03) saturate(0.98); opacity: 0; transition: opacity 0.25s ease, transform 0.3s ease-out; }
+.ll-ed-stage.is-ready > img { opacity: 1; }
+.ll-ed-stage.is-round { border-radius: 50%; }
+@media (hover: hover) { :is(a, button, article, .ll-ed-hover):hover > .ll-ed-stage > img, :is(a, button, article, .ll-ed-hover):hover .ll-ed-stage:not(.is-round) > img { transform: scale(1.03); } }
+.ll-ed-cover { position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; color: rgba(255, 255, 255, 0.86); background: radial-gradient(120% 90% at 85% 10%, #F6E9D2 0%, rgba(246, 233, 210, 0) 55%), linear-gradient(135deg, #EFE3CC 0%, #D8CFC2 45%, #A8A29E 100%); }
+.ll-ed-cover.is-compact { background: radial-gradient(120% 90% at 80% 15%, #F6E9D2 0%, rgba(246, 233, 210, 0) 60%), linear-gradient(135deg, #EFE3CC, #CFC6B8); }
+@media (prefers-reduced-motion: reduce) { html body .ll-ed-stage > img { transition: none; } }
+/* The shared product card (kit.jsx ProductCard, 30.11): the stone stage on top, a clean name, one button. */
+.lx .ll-ed-card { overflow: hidden; border: 1px solid rgba(15, 23, 42, 0.05); background: #FFFFFF; transition: transform 0.3s ease-out, box-shadow 0.3s ease-out; }
+@media (hover: hover) { .lx .ll-ed-card:hover { transform: translateY(-2px); box-shadow: 0 16px 32px -20px rgba(15, 23, 42, 0.32), 0 2px 6px rgba(15, 23, 42, 0.04); } }
+.lx .ll-ed-card-title { font-size: 15px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; color: #0F172A; }
+.lx .ll-ed-card-cta { display: flex; align-items: center; justify-content: center; min-height: 42px; margin-top: 6px; border-radius: 12px; background: #0F172A; color: #FFFFFF; font-size: 13.5px; font-weight: 700; text-decoration: none; }
+@media (hover: hover) { .lx .ll-ed-card-cta:hover { background: #1E293B; } }
+.lx[data-theme="dark"] .ll-ed-card { background: #111A2B; border-color: rgba(226, 232, 240, 0.08); }
+.lx[data-theme="dark"] .ll-ed-card-title { color: #E2E8F0; }
+.ll-glass-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #0F172A; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ll-glass-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #B45309; }
+/* The store's five places (pages.jsx ProductsPage, 30.11): one quiet row of pills that scrolls on a phone. */
+.lx .ll-groups { display: flex; gap: 8px; margin: 14px -16px 0; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
+.lx .ll-groups::-webkit-scrollbar { display: none; }
+.lx .ll-group { flex: none; min-height: 38px; padding: 0 16px; border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 999px; background: #FFFFFF; color: #334155; font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+.lx .ll-group[aria-pressed="true"] { border-color: #0F172A; background: #0F172A; color: #FFFFFF; }
+@media (hover: hover) { .lx .ll-group:not([aria-pressed="true"]):hover { border-color: rgba(15, 23, 42, 0.2); } }
+@media (min-width: 768px) { .lx .ll-groups { margin-inline: 0; padding-inline: 0; } }
+.lx[data-theme="dark"] .ll-group { background: #111A2B; color: #CBD5E1; border-color: rgba(226, 232, 240, 0.1); }
+/* The truth badge on a product picture: tiny, frosted, in the corner (30.11). */
+.lx .ll-ed-card .lx-badge-glass { padding: 3px 8px; border: 0; background: rgba(15, 23, 42, 0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #FFFFFF; font-size: 11px; font-weight: 500; }
+/* The store's feed: a calm magazine column, three across on a computer (30.11). */
+.lx .ll-store-wrap { max-width: 1120px; }
+@media (min-width: 1024px) { .lx .ll-store-wrap .grid { gap: 24px; } }

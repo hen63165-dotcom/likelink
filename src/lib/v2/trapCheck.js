@@ -123,9 +123,9 @@ export const EXAMPLE_LINK = "https://www.aliexpress.com/item/1005007382224504.ht
  * own photo or video frame; never a picture made by us), checked live like any pasted link.
  */
 export const SAMPLES = Object.freeze([
-  Object.freeze({ item: "1005004921269497", from: "p-live-03", img: "/samples/p-live-03.jpg", he: "צמיד טניס", en: "Tennis bracelet" }),
-  Object.freeze({ item: "1005009615326128", from: "p-live-04", img: "/samples/p-live-04.jpg", he: "שרשרת יד", en: "Hand chain" }),
-  Object.freeze({ item: "1005007011405828", from: "ae-1005007011405828", img: "/samples/ae-1005007011405828.jpg", he: "מרסס שמן", en: "Oil sprayer" }),
+  Object.freeze({ item: "1005012172715734", from: "p-live-01", img: "/samples/look-p-live-01.jpg", he: "טבעת", en: "Ring" }),
+  Object.freeze({ item: "1005009615326128", from: "p-live-04", img: "/samples/look-p-live-04.jpg", he: "שרשרת יד", en: "Hand chain" }),
+  Object.freeze({ item: "1005003988491408", from: "p-live-02", img: "/samples/look-p-live-02.jpg", he: "צמיד טניס", en: "Tennis bracelet" }),
 ]);
 export const sampleLink = (item) => `https://www.aliexpress.com/item/${item}.html`;
 

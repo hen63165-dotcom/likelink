@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Go, useGraph, useL } from "./kit";
 import { storiesOf, storyLabel } from "../../lib/v2/stories.js";
+import { EditorialProductImage } from "./EditorialImage.jsx";
 import { dmy } from "../../lib/v2Home.js";
 import "./storyStrip.css";
 
@@ -97,7 +98,10 @@ function StoryViewer({ stories, start, onClose }) {
 export function StoryStrip({ board, className = "" }) {
   const { L } = useL();
   const graph = useGraph();
-  const stories = storiesOf({ reels: graph?.reels, products: graph?.products, board });
+  const [gone, setGone] = useState(() => new Set());
+  // A story whose picture fails to load (or loads too small or misshapen) leaves the strip: never a grey circle.
+  const drop = useCallback((id) => setGone((g) => (g.has(id) ? g : new Set([...g, id]))), []);
+  const stories = storiesOf({ reels: graph?.reels, products: graph?.products, board }).filter((s) => !gone.has(s.id));
   const [open, setOpen] = useState(null);
   const last = useRef(null);
   const close = useCallback(() => { setOpen(null); setTimeout(() => last.current?.focus(), 0); }, []);
@@ -109,7 +113,7 @@ export function StoryStrip({ board, className = "" }) {
         {stories.map((s, k) => (
           <li key={s.id}>
             <button type="button" className={`lx-st-item${s.kind === "radar" ? " is-radar" : ""}`} data-product={s.productId || "radar"} onClick={(e) => { last.current = e.currentTarget; setOpen(k); }}>
-              <span className="lx-st-ring"><span className="lx-st-face">{s.kind === "radar" ? <RadarCover /> : <img src={s.cover} alt="" width="64" height="64" loading="lazy" decoding="async" />}</span></span>
+              <span className="lx-st-ring"><span className="lx-st-face">{s.kind === "radar" ? <RadarCover /> : <EditorialProductImage candidates={[s.cover]} round minWidth={120} eager onGiveUp={() => drop(s.id)} />}</span></span>
               <span className="lx-st-label">{s.kind === "radar" ? L("מהרדאר", "Radar") : L(s.he, s.en)}</span>
             </button>
           </li>

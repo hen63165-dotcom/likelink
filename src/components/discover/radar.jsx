@@ -1314,7 +1314,7 @@ function FreshRisers({ fresh, world = null, gap = null, day = null }) {
               {fresh.risers.map((r) => (
                 <li key={r.id}>
                   <EditorialCard
-                    media={<Img src={r.image} alt="" loading="lazy" />}
+                    images={[r.image]}
                     status={STATUS_BADGES.RUNNING}
                     pct={r.weekPct}
                     pctNote={L("בשבוע", "a week")}
@@ -1416,7 +1416,7 @@ function FindsWatch({ watch = [] }) {
           return (
             <li key={w.id}>
               <EditorialCard
-                media={w.image ? <Img src={w.image} alt="" loading="lazy" /> : null}
+                images={w.image ? [w.image] : []}
                 status={b}
                 pct={w.progress}
                 pctNote={L("מאז שנמצא", "since found")}

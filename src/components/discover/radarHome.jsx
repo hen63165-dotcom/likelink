@@ -8,6 +8,7 @@ import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, KeyRound,
 import { Go, useL } from "./kit";
 import { StoryStrip } from "./StoryStrip.jsx";
 import { SmartTip } from "./SmartTip.jsx";
+import { EditorialProductImage } from "./EditorialImage.jsx";
 import { TIPS, statusTip } from "../../lib/v2/tips.js";
 import { GENESIS, HOME, ROUTES, countdown, hottestEnvelope, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
 import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
@@ -402,7 +403,7 @@ function HeroCheck() {
           {SAMPLES.map((s) => (
             <SmartTip key={s.item} text={L(TIPS.sample.he, TIPS.sample.en)} hoverOnly className="v2h-sample-tip">
               <button type="button" className={`v2h-sample${picked === s.item ? " is-picked" : ""}`} onClick={() => tap(s)} disabled={st.phase === "busy"} aria-pressed={picked === s.item}>
-                <span className="v2h-sample-pic"><img src={s.img} alt="" width="72" height="72" loading="eager" decoding="async" /></span>
+                <EditorialProductImage candidates={[s.img]} ratio="1 / 1" minWidth={200} eager className="v2h-sample-pic" />
                 <span className="v2h-sample-name">{L(s.he, s.en)}</span>
               </button>
             </SmartTip>
