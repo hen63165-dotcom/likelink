@@ -1,5 +1,6 @@
 # 🎬 Radar V2's daily creative package (the owner, 29.11: "a creative factory, zero dead days, approval-gated"):
-# a 9:16 reel with a natural Hebrew voice (edge-tts he-IL-HilaNeural) and big RTL captions drawn by Chromium, a
+# a 9:16 reel with the owner's own cloned voice once her sealed sample exists (else edge-tts he-IL-HilaNeural at its
+# natural pace) and big RTL captions drawn by Chromium, a
 # six-slide 1080×1350 carousel and short posts per channel, built only from verified public records
 # (scripts/radar-v2/creative.mjs, radar-v2/lib/creative.js). Every package passes the quality gate (OCR of each
 # frame, hunspell he_IL spelling, format, length, every number, date and hash traced to the record) before it is
@@ -29,6 +30,8 @@ on:
       - radar-v2/lib/creative.js
       - .github/workflows/radar-v2-creative.yml
       - .claude/skills/viral-creative-engine/words.txt
+      - scripts/radar-v2/voice.mjs
+      - scripts/media/voice/speak.py
 
 permissions:
   contents: write
@@ -40,7 +43,7 @@ concurrency:
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - name: Not on Saturday (Israel time)
         id: day
@@ -62,6 +65,41 @@ jobs:
           sudo apt-get install -y -qq ffmpeg tesseract-ocr tesseract-ocr-heb hunspell hunspell-he fonts-dejavu-core > /dev/null
           pip install --quiet edge-tts==7.3.1
           npm i --no-save --silent playwright-core@1.49.1
+      # Her own voice (the owner, 30.11: "clone my voice"): only when her sealed sample is on the v2-voice pre-release.
+      # The open model (Chatterbox Multilingual, MIT), Dicta's Hebrew vowels and ivrit.ai's Hebrew speech recognition;
+      # nothing paid, no account. Without the sample, nothing here is installed and the computer voice is used.
+      - name: Her sealed voice sample?
+        if: steps.day.outputs.skip == '0'
+        id: own
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v2-voice --json assets -q '.assets[].name' 2>/dev/null | grep -qx owner-voice.enc; then echo "ready=1" >> "$GITHUB_OUTPUT"; echo "her sample: sealed on v2-voice"; else echo "ready=0" >> "$GITHUB_OUTPUT"; echo "her sample: none yet"; fi
+      - uses: actions/setup-python@v5
+        if: steps.day.outputs.skip == '0' && steps.own.outputs.ready == '1'
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        if: steps.day.outputs.skip == '0' && steps.own.outputs.ready == '1'
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/huggingface
+            ~/.cache/dicta
+          key: own-voice-v2
+      - name: The open voice model (only with her sample)
+        if: steps.day.outputs.skip == '0' && steps.own.outputs.ready == '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts dicta-onnx faster-whisper
+          mkdir -p ~/.cache/dicta
+          gh release download model-files-v1.0 -R thewh1teagle/dicta-onnx -p '*.onnx' -D ~/.cache/dicta --skip-existing
+          f=$(ls ~/.cache/dicta/*int8*.onnx 2>/dev/null | head -1); [ -n "$f" ] || f=$(ls ~/.cache/dicta/*.onnx | head -1)
+          echo "DICTA_MODEL=$f" >> "$GITHUB_ENV"
+          echo "PYTHON=$(command -v python)" >> "$GITHUB_ENV"
       - name: Render, check and queue the package
         if: steps.day.outputs.skip == '0'
         env:
@@ -69,6 +107,9 @@ jobs:
           CREATIVE_UPLOAD: "1"
           CREATIVE_VARIANTS: ${{ github.event.inputs.variants }}
           AUTOPILOT_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.AUTOPILOT_SECRET || '' }}
+          # Opens her sealed voice sample only (scripts/radar-v2/voice.mjs); never used to queue or publish.
+          VOICE_MACHINE_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_V2_STATE_KEY: ${{ secrets.RADAR_V2_STATE_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
           node scripts/radar-v2/creative.mjs | tee /tmp/creative.txt

@@ -18,7 +18,18 @@ the owner approves it.
 - **True only.** Every number and date in every text is traced to the facts (`factWhitelist`); a future date
   only when it is a scheduled grading day; the hash shown must be the root the renderer recomputed and the
   function re-reads on ingest (`subjectHolds`).
-- **₪0.** Voice: edge-tts `he-IL-HilaNeural` (free). Frames: Chromium (Playwright) in RTL with the site's Heebo.
+- **₪0.** Voice: the owner's own voice, cloned (the owner, 30.11: "she says Bitcoin wrong, it sounds unnatural;
+  clone my voice"): Chatterbox Multilingual (MIT, open weights, its own inaudible watermark) on the runner with her
+  sample as `--ref` (`scripts/media/voice/speak.py`: Dicta's Hebrew vowels, three takes a line, kept only when
+  ivrit.ai's Hebrew speech recognition hears exactly the line). Her sample is never in the repository or public in
+  the clear: `scripts/radar-v2/voice.mjs` encrypts it to an X25519 key (ECIES → `owner-voice.enc` on the `v2-voice`
+  pre-release); the private half is sealed with V2's machine key (`voice-key.enc`, made once by Actions → "Radar V2
+  voice key", never replaced); only the creative runner opens it, into its temp folder, deleted after the voice step,
+  and her cloned lines never reach a release except inside the reel. "קריינות: קול ממוחשב" stays on a cloned voice.
+  Without her sample, or when a line fails the read-back: edge-tts `he-IL-HilaNeural` at its natural pace (+0%, faster
+  only to fit 20 s). Every voice reads `sayAs` of the line (dates as words, 2–10 in the noun's gender, "ביטקוין" with
+  its vowels); the captions and posts never change. Frames: Chromium (Playwright) in RTL with the site's Heebo; the
+  reel's text keeps out of a story's covered edges (top 250 px, bottom 340 px).
   Video: FFmpeg on a GitHub runner. A paid provider is never called (the `ugc` slot in /admin stays locked:
   `saved_locked`, see below).
 - **No music made or added** (the owner, 27.11). The reel carries the voice only. Shorts: voice only. Reels and

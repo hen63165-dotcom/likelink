@@ -1,0 +1,37 @@
+# 🎙️ Radar V2's voice key (the owner, 30.11: "clone my own voice"). Makes, once, the X25519 key her voice sample is
+# encrypted to: the public half is published on the `v2-voice` pre-release, the private half is sealed there with V2's
+# machine key (scripts/radar-v2/voice.mjs), and a key that exists is never replaced (her sealed sample would no longer
+# open). Her sample itself is encrypted to the public half and uploaded as owner-voice.enc; only the creative workflow's
+# runner opens it, into its temporary folder. Nothing here is posted or published on the site.
+name: Radar V2 voice key
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - scripts/radar-v2/voice.mjs
+      - .github/workflows/radar-v2-voice.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: radar-v2-voice
+  cancel-in-progress: false
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Make the key once, or show the one that exists
+        env:
+          VOICE_MACHINE_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_V2_STATE_KEY: ${{ secrets.RADAR_V2_STATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/radar-v2/voice.mjs keygen | tee -a "$GITHUB_STEP_SUMMARY"

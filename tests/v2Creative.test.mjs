@@ -244,3 +244,54 @@ test("every package's DM carries the verification page and then the owner's Tele
   assert.ok(creativeQa(pkg, facts()).ok);
   assert.doesNotMatch(pkg.dm, /(^|[^א-ת])[ושכלבמה]{0,2}(לא|אין)([^א-ת]|$)/);
 });
+
+// 🎙️ The natural voice (the owner, 30.11: "she says Bitcoin wrong, everything sounds unnatural; clone my voice").
+test("the voice reads what a person says: dates as words, 2–10 in the noun's gender, ביטקוין with its vowels; captions untouched", async () => {
+  const { sayAs, SAY_AS } = await import("../scripts/radar-v2/voice.mjs");
+  assert.equal(sayAs("ב־5.12 פותחים, גם את הטעויות."), "בחמישה בדצמבר פותחים, גם את הטעויות.");
+  assert.equal(sayAs("נפתחת ב-21.1"), "נפתחת בעשרים ואחד בינואר");
+  assert.equal(sayAs("ב־31.12"), "בשלושים ואחד בדצמבר");
+  assert.equal(sayAs("הרדאר נעל 3 תחזיות"), "הרדאר נעל שלוש תחזיות");
+  assert.equal(sayAs("4 מוצרים"), "ארבעה מוצרים");
+  assert.equal(sayAs("1 תחזיות"), "1 תחזיות", "one stays a digit: its noun would have to turn singular");
+  assert.equal(sayAs("בלוק 977,917"), "בלוק 977,917", "a big number is never rewritten");
+  assert.equal(sayAs("כתבו \"רדאר\""), "כתבו רדאר");
+  assert.equal(sayAs("חתום בביטקוין"), `חתום ${SAY_AS["בביטקוין"]}`);
+  assert.equal(sayAs("חתום בביטקוין", { vowels: false }), "חתום בביטקוין", "the cloned voice gets the plain word (Dicta adds its vowels)");
+  const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
+  assert.match(src, /"--text", sayAs\(text\)/, "the computer voice reads the spoken form");
+  assert.doesNotMatch(src, /rate = "\+12%"/, "never sped up by default");
+  assert.match(src, /for \(const rate of \["\+0%", "\+10%", "\+20%"\]\)/, "its natural pace first, faster only to fit");
+});
+
+test("her voice sample is sealed: ECIES to a key whose private half opens only with the workflows' secret; altered bytes refused", async () => {
+  const { makeVoiceKey, openVoiceKey, sealSample, openSample, voiceWrapKeys } = await import("../scripts/radar-v2/voice.mjs");
+  const env = { VOICE_MACHINE_SECRET: "machine-secret-for-tests" };
+  const { pub, enc } = makeVoiceKey(env);
+  const sample = Buffer.from("RIFF....WAVEfmt her voice");
+  const sealed = sealSample(sample, pub);
+  assert.ok(!sealed.includes(sample), "the sample never appears in the sealed file");
+  const { privateKey, pub: pub2 } = openVoiceKey(enc, env);
+  assert.equal(pub2, pub);
+  assert.deepEqual(openSample(sealed, privateKey, pub), sample);
+  assert.throws(() => openVoiceKey(enc, { VOICE_MACHINE_SECRET: "another-secret-entirely" }), /did not open/);
+  const bad = Buffer.from(sealed); bad[bad.length - 1] ^= 1;
+  assert.throws(() => openSample(bad, privateKey, pub));
+  assert.equal(voiceWrapKeys({}).length, 0, "no secret: nothing can open it");
+  const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
+  assert.match(src, /finally \{ rmSync\(ref, \{ force: true \}\); \}/, "the opened sample is deleted when the voice step ends");
+  assert.match(src, /rmSync\(join\(OUT, "own"\), \{ recursive: true, force: true \}\)/, "her cloned lines never reach the release");
+  assert.match(src, /if \(!v\.pass\) \{ log\("own voice: a line did not read back exactly/, "a line speech recognition did not hear exactly: the computer voice");
+  const wf = readFileSync(new URL("../.github/workflows/radar-v2-creative.yml", import.meta.url), "utf8");
+  assert.match(wf, /VOICE_MACHINE_SECRET: \$\{\{ secrets\.AUTOPILOT_SECRET \}\}/);
+  assert.match(wf, /AUTOPILOT_SECRET: \$\{\{ github\.ref == 'refs\/heads\/main' && secrets\.AUTOPILOT_SECRET \|\| '' \}\}/, "queueing stays main-only");
+});
+
+test("the reel's frames keep text out of the edges a story covers (top 250 px, bottom 340 px of 1920)", () => {
+  const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
+  const px = (re) => Number((re.exec(src) || [])[1]);
+  assert.ok(px(/\.brand\{position:absolute;top:(\d+)px/) >= 250);
+  assert.ok(px(/\.count\{position:absolute;top:(\d+)px/) >= 250);
+  assert.ok(px(/\.label\{position:absolute;bottom:(\d+)px/) >= 340);
+  assert.ok(px(/\.bar\{position:absolute;bottom:(\d+)px/) >= 340);
+});
