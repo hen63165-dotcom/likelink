@@ -876,10 +876,11 @@ registerJob("marketing-engine", {
       import("./marketingEngineRunner.js"), import("./reelPublisher.js"), import("../discovery/publishers/index.js"),
     ]);
     const env = typeof process !== "undefined" ? process.env : {};
-    // The owner's AliExpress affiliate account first (at most once a day, only
-    // with its keys): new promotable products with the owner's own links.
-    const { dailyAffiliateImport } = await import("../../../api/_utils/aliexpressAffiliate.mjs");
-    const affiliate = await dailyAffiliateImport({ kvGet, kvSet, env, now: Number(now) || Date.now() });
+    // 1.12 (the owner: "only hot trends on the site, never a product the market is saturated with"): the daily
+    // import (dailyAffiliateImport) added six category items by rotation with no market check — on 30.11 none of
+    // them was rising. Products now join the shop only through the trend shelf's gate (storeGate.js, Actions →
+    // "Trend shelf") or her own picks ("Add trend products"); this job no longer imports.
+    const affiliate = { ok: true, outcome: "SHELF_GATE_ONLY" };
     const r = await engineSweep({
       kvGet, kvSet, env, now: Number(now) || Date.now(), trigger: "scheduler",
       requestVideo: (productId, ownerId) => requestRender({ productId, ownerIds: [ownerId], requestedBy: "marketing_engine" }, {}),

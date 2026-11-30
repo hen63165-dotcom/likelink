@@ -82,10 +82,14 @@ test("shared-link repair: only products with a known store page, previous link k
   assert.equal(a.affiliateUrl, "https://s.click.aliexpress.com/e/_new11"); assert.equal(a.affiliateSource.previous, shared);
 });
 
-test("the scheduled marketing-engine job runs the daily affiliate import (keys alone must be enough)", async () => {
+// 1.12 (the owner: "only hot trends on the site, never a saturated product"): the daily rotation import added items
+// with no market check (on 30.11 none was rising). The job no longer imports; products join only through the trend
+// shelf's gate (storeGate.js) or her own picks. The import function stays for her own button (op=affiliate-import).
+test("the scheduled marketing-engine job no longer runs the blind daily import (the store's gate is the only way in)", async () => {
   const src = (await import("node:fs")).readFileSync(new URL("../src/lib/cloud/autonomousJobs.js", import.meta.url), "utf8");
   const job = src.slice(src.indexOf('registerJob("marketing-engine"'));
-  assert.match(job.slice(0, 1500), /dailyAffiliateImport\(/);
+  assert.doesNotMatch(job.slice(0, 1500), /await dailyAffiliateImport\(/);
+  assert.match(job.slice(0, 1500), /SHELF_GATE_ONLY/);
 });
 
 // The Studio's "בדיקת הקישור" (/api/fetch-product-info): the store's page answers

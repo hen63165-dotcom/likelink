@@ -3,6 +3,7 @@ import { createPrivateKv } from "../src/lib/cloud/marketerPrivacy.js";
 import { isPromotable, sharedAffiliateLinks, isRealProductPhoto } from "../src/lib/discovery/catalogIntegrity.js";
 import { freshForChannel, hotOnlyPool, lookPool } from "../src/lib/growth/hotGate.js";
 import { ENGINE, claimOf, hebrewName, planChannels, selectNext, settleClaim, telegramPost, withClaim } from "../src/lib/growth/channelEngine.js";
+import { identityRefusal } from "../src/lib/growth/storeGate.js";
 import { aliexpressItemFacts, aliexpressShortLink } from "./_utils/aliexpressAffiliate.mjs";
 import { pitchFor } from "../src/lib/growth/postPitches.js";
 import { publicationGate } from "../src/lib/publishing/adapters.js";
@@ -1145,10 +1146,17 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   if (!hist.ok) { note(false, "history_unreadable: nothing sent (never a repeat by accident)"); return { ok: false, error: "history_unreadable" }; }
   const products = (store.__products || []).filter((p) => p.marketerId === marketerId);
   const plan = planChannels(board, products, { telegram: Array.isArray(hist.value) ? hist.value : [] }, { now, siteOrigin: origin });
+  // 🚪 The store's gate (storeGate.js, 1.12): a title with a maker's brand or a model code ("Magcubic HY300 Pro",
+  // "QCY Crossky C50i") is never posted — its most specific name is the model, so the market check read a projector
+  // sold by thousands as 17 similar listings (posted 26.11). Famous brands, unlisted kinds and copy claims too.
   const tried = [];
-  let ranked = plan.ranked;
+  for (const c of plan.ranked) {
+    const why = identityRefusal(c.storeTitle || c.title) || identityRefusal(c.title);
+    if (why) tried.push({ itemId: c.itemId, reason: why });
+  }
+  let ranked = plan.ranked.filter((c) => !identityRefusal(c.storeTitle || c.title) && !identityRefusal(c.title));
   for (let attempt = 0; attempt < 3; attempt++) {
-    const sel = attempt === 0 ? plan.telegram : selectNext(ranked, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
+    const sel = selectNext(ranked, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
     if (!sel.pick) {
       await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(plan, { tried, sent: null })).catch(() => {});
       note(false, `${sel.reason}${sel.lastAt ? ` (last ${sel.lastAt})` : ""} · ${plan.counts.ranked} strong of ${plan.counts.candidates} from the board of ${String(board.at || "").slice(0, 16)}`);

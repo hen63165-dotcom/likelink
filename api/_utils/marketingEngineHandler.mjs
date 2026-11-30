@@ -21,7 +21,7 @@ import { resolveEntitlement, pickSubscription } from "../../src/lib/discovery/en
 import { PLATFORM_SCOPE, studioScope, parseScope, sanitizeSettings, ENGINE_QUOTA_KEY, KEYS } from "../../src/lib/growth/marketingEngine.js";
 import { runCycle, setControl, engineView, engineSweep } from "../../src/lib/cloud/marketingEngineRunner.js";
 import { planIncluding } from "../../src/lib/discovery/quotas.js";
-import { aeStatus, importHotProducts, importChosenItems, repairSharedLinks, dailyAffiliateImport } from "./aliexpressAffiliate.mjs";
+import { aeStatus, importHotProducts, importChosenItems, repairSharedLinks } from "./aliexpressAffiliate.mjs";
 import { sharedAffiliateLinks } from "../../src/lib/discovery/catalogIntegrity.js";
 import { growthMetrics } from "../../src/lib/growth/metrics.js";
 import { productTelemetry } from "../../src/lib/growth/productTelemetry.js";
@@ -97,8 +97,9 @@ export function createMarketingEngineHandler({
     try {
       // ── cron: platform + every enabled studio (each with its own verified plan) ──
       if (req.method === "POST" && op === "run" && cronAuthorized(req)) {
-        // The owner's affiliate account first (new promotable products), then the engine.
-        const affiliate = await dailyAffiliateImport({ kvGet, kvSet, env, fetchImpl, now: now() });
+        // 1.12: no blind daily import — products join only through the trend shelf's gate (storeGate.js) or the
+        // owner's own picks; the engine runs on the shop as it is.
+        const affiliate = { ok: true, outcome: "SHELF_GATE_ONLY" };
         const out = { ...(await engineSweep({ kvGet, kvSet, env, now: now(), requestVideo, channelCredentials, publishPost })), affiliate };
         json(res, out, 200, req);
         return;

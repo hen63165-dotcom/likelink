@@ -19,7 +19,7 @@
 // before the market is read (`brand_or_model`), the same way a famous brand is.
 import { hasBrandName, isNotListedKind } from "./deals.js";
 import { isMass, SATURATION } from "./saturation.js";
-import { growthEvidence, unknownCheck } from "./freshRisers.js";
+import { distinctPhrase, growthEvidence, phraseCounts, unknownCheck } from "./freshRisers.js";
 import { HOT, itemMomentum } from "./radarOpportunity.js";
 
 export const STORE_GATE = Object.freeze({
@@ -57,6 +57,40 @@ export function modelCode(title = "") {
     if ((letters.length >= 2 && digits.length >= 2) || digits.length >= 3) return whole;
   }
   return null;
+}
+
+// A seller's own label is no name for a kind of product (the audit of 1.12: "EILIECK 316L … heart pendant" read as
+// "eilieck thin", 5 listings; "IYEAL Children's …" as "iyeal children's", 225; "Lnngy Certified …" as "lnngy
+// certified", 315 — each a saturated kind measured by its seller's label). Before the market read, a word written in
+// capitals (four letters or more) and a title's first word that no other title in the pool uses are taken out.
+const LEAD = /^\s*(?:\d+\s*(?:pcs|pc|pieces|piece|set|sets|pairs?)?\s*[,:-]?\s*)?([A-Za-z][A-Za-z'’]+)/i;
+const latinWords = (t) => String(t || "").toLowerCase().match(/[a-z][a-z'’]+/g) || [];
+
+/** Pure: how many pool titles use each Latin word (each title counted once). */
+export function wordCounts(titles = []) {
+  const df = new Map();
+  for (const t of Array.isArray(titles) ? titles : []) for (const w of new Set(latinWords(t))) df.set(w, (df.get(w) || 0) + 1);
+  return df;
+}
+
+/** A store title without its seller's label (capitals, or a first word no other title uses). */
+export function withoutSellerLabel(title = "", words = new Map()) {
+  let t = String(title || "").replace(/(?<![\p{L}\d])[A-Z]{4,}(?![\p{L}\d])/gu, " ");
+  const lead = LEAD.exec(t)?.[1];
+  if (lead && lead.length >= 4 && /^[A-Z]/.test(lead) && (words.get(lead.toLowerCase()) || 0) < 2) t = t.replace(lead, " ");
+  return t.replace(/\s+/g, " ").trim();
+}
+
+/** Pure: the pool's word and phrase counts, seller labels taken out first (for `marketPhrase`). */
+export function marketPool(titles = []) {
+  const words = wordCounts(titles);
+  return { words, df: phraseCounts((Array.isArray(titles) ? titles : []).map((t) => withoutSellerLabel(t, words))) };
+}
+
+/** The name the market is read by: the radar's most specific phrase (freshRisers.js distinctPhrase) of the title
+ * without its seller's label, against a pool of titles. Null when no product phrase is left (then unread, never open). */
+export function marketPhrase(title = "", pool = marketPool([])) {
+  return distinctPhrase(withoutSellerLabel(title, pool.words), pool.df);
 }
 
 /** Why a title can never be listed or posted, or null: brand, maker's brand or model, unlisted kind, copy claim. */

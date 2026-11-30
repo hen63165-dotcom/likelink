@@ -21,10 +21,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
-import { distinctPhrase, phraseCounts } from "../../src/lib/growth/freshRisers.js";
 import { addItemReading } from "../../src/lib/growth/radarOpportunity.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
-import { beforeMarket, storeVerdict, tally } from "../../src/lib/growth/storeGate.js";
+import { beforeMarket, marketPhrase, marketPool, storeVerdict, tally } from "../../src/lib/growth/storeGate.js";
 
 export const SHELF = Object.freeze({
   perDay: 8,
@@ -117,7 +116,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const now = Date.now();
   const today = israelDay(now);
   const env = aeEnv(process.env);
-  const cands = (readJson(process.argv[2], {}).picks || []).filter((c) => c && c.id);
+  const doc = readJson(process.argv[2], {});
+  const cands = (doc.picks || []).filter((c) => c && c.id);
   // The shelf's own history (the `trend-shelf` pre-release); on its first morning, the look candidates read on 30.11.
   let history = readJson(process.env.SHELF_HISTORY, null);
   if (!history?.items) {
@@ -138,11 +138,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     verdicts.set(String(c.id), v);
     if (v.ok) ok.push({ ...c, rise: v.momentum.weekPct, momentum: v.momentum });
   }
-  const df = phraseCounts(cands.map((c) => c.title));
+  const pool = marketPool([...(Array.isArray(doc.pool) ? doc.pool : []), ...cands.map((c) => c.title)]);
   const canSuggest = await suggestionsAllowed();
   const passed = [];
   for (const c of readOrder(ok)) {
-    const phrase = distinctPhrase(c.title, df);
+    const phrase = marketPhrase(c.title, pool);
     const similar = phrase ? await listingsFor(phrase, env) : null;
     const suggestions = phrase && canSuggest ? await suggestionsFor(phrase) : null;
     await pause(300);

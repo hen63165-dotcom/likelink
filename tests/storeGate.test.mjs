@@ -5,7 +5,7 @@
 // as 17 similar listings. These tests pin the gate to the radar's own numbers; no network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COPY_CLAIM, STORE_GATE, beforeMarket, identityRefusal, makerBrand, marketVerdict, modelCode, riseOf, storeVerdict, tally } from "../src/lib/growth/storeGate.js";
+import { COPY_CLAIM, STORE_GATE, beforeMarket, identityRefusal, makerBrand, marketPhrase, marketPool, marketVerdict, modelCode, riseOf, storeVerdict, tally, withoutSellerLabel } from "../src/lib/growth/storeGate.js";
 import { SATURATION } from "../src/lib/growth/saturation.js";
 import { HOT } from "../src/lib/growth/radarOpportunity.js";
 import { SHELF, choose, readOrder, withReadings } from "../scripts/catalog/shelf-pick.mjs";
@@ -125,4 +125,36 @@ test("the shelf no longer picks by orders, and its workflow adds only from main"
     assert.ok(i > 0, step);
     assert.ok(/env\.MAIN == 'true'/.test(wf.slice(i, i + 400)), `${step} runs from main only`);
   }
+});
+
+test("no blind daily import, and the owner's channel passes the identity gate before every post", () => {
+  const job = readFileSync("src/lib/cloud/autonomousJobs.js", "utf8");
+  const door = readFileSync("api/_utils/marketingEngineHandler.mjs", "utf8");
+  for (const src of [job, door]) {
+    assert.ok(!/await dailyAffiliateImport\(/.test(src), "the daily rotation import is not called");
+    assert.ok(/SHELF_GATE_ONLY/.test(src));
+  }
+  const auto = readFileSync("api/autopilot.mjs", "utf8");
+  const run = auto.slice(auto.indexOf("export async function runChannelEngine"), auto.indexOf("export async function runChannelEngine") + 3000);
+  assert.ok(/identityRefusal\(c\.storeTitle \|\| c\.title\)/.test(run), "every ranked candidate is checked for a brand or model");
+  assert.ok(!/attempt === 0 \? plan\.telegram/.test(run), "the first pick comes from the gated list, never the ungated plan");
+});
+
+test("a seller's label is never the name the market is read by (EILIECK, IYEAL, Lnngy, HISTELLO read as open on 1.12)", () => {
+  const titles = [
+    "EILIECK 316L Stainless Steel Gold Color Thin Chain Mini Heart Pendant Necklace",
+    "Gold Heart Pendant Necklace Women Thin Chain",
+    "Lnngy Certified 0.5ct Moissanite Necklace Sparkling Solitaire",
+    "Moissanite Necklace Solitaire Pendant Women",
+    "2 Pcs HISTELLO Halter Top Strappy Bra Shorts Set Women Yoga",
+    "Sports Halter Top Strappy Bra Shorts Set Women Seamless Yoga",
+  ];
+  const pool = marketPool(titles);
+  for (const t of titles) {
+    const p = marketPhrase(t, pool);
+    assert.ok(p, t);
+    assert.doesNotMatch(p, /eilieck|lnngy|histello|certified/i, t);
+  }
+  assert.equal(marketPhrase(titles[2], pool), "moissanite necklace");
+  assert.equal(withoutSellerLabel("LED USB Desk Lamp", pool.words), "LED USB Desk Lamp", "three-letter capitals are product words");
 });

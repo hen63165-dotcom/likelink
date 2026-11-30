@@ -71,8 +71,8 @@ jobs:
       - name: Audit every listed product (read only)
         if: steps.day.outputs.skip == '0' && (env.MAIN != 'true' || github.event.inputs.audit == 'yes')
         run: |
-          AUDIT_OUT="$RUNNER_TEMP/shelf/store-audit.json" node scripts/catalog/store-audit.mjs
-          node -e 'const a=require(process.argv[1]); for (const r of a.rows) console.log("AUDIT_ROW " + JSON.stringify(r))' "$RUNNER_TEMP/shelf/store-audit.json"
+          AUDIT_OUT="$RUNNER_TEMP/shelf/store-audit.json" AUDIT_POOL="$RUNNER_TEMP/looks/candidates.json" node scripts/catalog/store-audit.mjs
+          node -e 'const a=require(process.argv[1]); for (const r of a.rows) console.log("AUDIT" + "_ROW " + JSON.stringify(r))' "$RUNNER_TEMP/shelf/store-audit.json"
       - name: Keep the shelf's history (main only)
         if: steps.day.outputs.skip == '0' && env.MAIN == 'true'
         run: |

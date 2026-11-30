@@ -80,6 +80,8 @@ export const LOOKS = Object.freeze([
 const env = process.env;
 const now = Date.now();
 const picks = [];
+// Every title read (kept or not): the pool the market check names a product against (storeGate.js marketPhrase).
+const poolTitles = [];
 for (const L of LOOKS) {
   let list = [];
   let total = null;
@@ -92,6 +94,7 @@ for (const L of LOOKS) {
     console.log(`${L.id}: ${String(e.message || e).slice(0, 80)}`);
     continue;
   }
+  for (const x of list) if (x?.product_title) poolTitles.push(String(x.product_title).slice(0, 200));
   const kept = list
     .filter((x) => x?.product_id && x.product_main_image_url && Number(x.target_sale_price || x.sale_price) > 0)
     .filter((x) => !hasBrandName(x.product_title) && !isNotListedKind(x.product_title) && !COPY_CLAIM.test(String(x.product_title || "")))
@@ -100,5 +103,5 @@ for (const L of LOOKS) {
   if (!kept.length) continue;
   for (const x of kept) picks.push({ look: L.id, he: L.he, id: String(x.product_id), mass: isMass(orderCount(x)), title: String(x.product_title).slice(0, 120), price: Number(x.target_sale_price || x.sale_price), orders: orderCount(x), positive: positivePct(x), listings: total, image: x.product_main_image_url, images: (x.product_small_image_urls?.string || []).slice(0, 5), page: `https://www.aliexpress.com/item/${x.product_id}.html` });
 }
-writeFileSync(join(OUT, "candidates.json"), JSON.stringify({ at: new Date(now).toISOString(), picks }, null, 1));
+writeFileSync(join(OUT, "candidates.json"), JSON.stringify({ at: new Date(now).toISOString(), picks, pool: poolTitles }, null, 1));
 console.log(`candidates: ${picks.length} from ${new Set(picks.map((p) => p.look)).size} looks`);

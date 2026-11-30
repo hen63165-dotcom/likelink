@@ -9,10 +9,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { loadLiveKeys, mergeCatalog } from "./live-catalog.mjs";
-import { distinctPhrase, phraseCounts } from "../../src/lib/growth/freshRisers.js";
 import { orderCount } from "../../src/lib/growth/deals.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
-import { identityRefusal, marketVerdict, tally } from "../../src/lib/growth/storeGate.js";
+import { identityRefusal, marketPhrase, marketPool, marketVerdict, tally } from "../../src/lib/growth/storeGate.js";
 
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -42,7 +41,11 @@ try {
   canSuggest = !(res.status === 200 && /^\s*<(?:!doctype\s+html|html)[\s>]/i.test(text)) && robotsAllows(res.status, text, SUGGEST_PATH);
 } catch { canSuggest = false; }
 
-const df = phraseCounts([...facts.values()].map((f) => f.title));
+// The pool the market check names a product against: the listed titles and, when the shelf ran first, every title
+// its look searches read (AUDIT_POOL).
+let extra = [];
+try { extra = JSON.parse(readFileSync(process.env.AUDIT_POOL || "", "utf8")).pool || []; } catch { extra = []; }
+const pool = marketPool([...extra, ...[...facts.values()].map((f) => f.title)]);
 const rows = [];
 for (const p of products) {
   const id = p.id.slice(3);
@@ -50,7 +53,7 @@ for (const p of products) {
   if (!f) { rows.push({ id: p.id, he: String(p.title || "").slice(0, 60), state: "UNREAD", reason: "store_not_returned" }); continue; }
   const who = identityRefusal(f.title);
   if (who) { rows.push({ id: p.id, he: String(p.title || "").slice(0, 60), en: f.title.slice(0, 80), orders: f.orders, state: "REFUSED", reason: who }); continue; }
-  const phrase = distinctPhrase(f.title, df);
+  const phrase = marketPhrase(f.title, pool);
   let similar = null;
   let suggestions = null;
   if (phrase && !(Number(f.orders) >= 5000)) {
