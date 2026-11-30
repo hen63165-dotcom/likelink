@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+// Candidates for the shop's new shelf (the owner, 30.11: "the products are old, socks from the past; replace them with
+// the dupes of what is the most trendy now — UGG, Adidas, Miu Miu, Gucci — like the pictures I sent"). Her own rule
+// from 27.11 stands: the LOOK people want from the big brands, never the brand's name, logo, "1:1", "replica" or
+// "original" (that is a counterfeit: illegal in Israel, against AliExpress's affiliate terms and Instagram's and
+// Telegram's rules). So every search below names the look in plain words, and every result with a brand word or a
+// counterfeit claim in its title is dropped (deals.js hasBrandName, isNotListedKind, COPY_CLAIM).
+//
+// Read only, on a runner, through the owner's affiliate account (product.query sorted by recent orders, ship to
+// Israel, shekels). Nothing is added to the site from here: the candidates, their store numbers and a contact sheet
+// go to the `look-candidates` pre-release for her to choose; her chosen ids then go through Actions → "Add trend
+// products" (its own checks again).
+import { writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { aeCall } from "../../api/_utils/aliexpressAffiliate.mjs";
+import { hasBrandName, isNotListedKind, orderCount, positivePct } from "../../src/lib/growth/deals.js";
+import { productsOf } from "../../src/lib/growth/trendBoard.js";
+
+const SEARCH = "aliexpress.affiliate.product.query";
+const OUT = process.env.LOOK_OUT || join(process.env.RUNNER_TEMP || ".", "look-candidates");
+mkdirSync(OUT, { recursive: true });
+const COPY_CLAIM = /\b(1\s*:\s*1|replica|copy|dupe|original|authentic|designer|luxury brand|top quality brand|aaa)\b/i;
+
+// The looks, in plain words (never a brand). `he` is how the shelf names the look; `look` says whose look it is,
+// for her eyes only: it stays in this script and is never written to any output, the site or a post.
+export const LOOKS = Object.freeze([
+  { id: "mini-boots", q: "suede platform mini boots women", he: "מגפוני זמש פלטפורמה", look: "UGG Ultra Mini" },
+  { id: "platform-slippers", q: "platform suede slippers women fur", he: "כפכפי זמש פלטפורמה", look: "UGG Tasman" },
+  { id: "gum-sneakers", q: "retro low top sneakers women gum sole suede", he: "סניקרס רטרו סוליית גומי", look: "Adidas Samba / Gazelle" },
+  { id: "ballet-flats", q: "mesh ballet flats women", he: "בלרינות רשת", look: "Miu Miu / Alaïa" },
+  { id: "bow-flats", q: "satin ballet flats women bow", he: "בלרינות סאטן עם פפיון", look: "Miu Miu" },
+  { id: "chain-loafers", q: "women chunky loafers metal chain", he: "מוקסינים עם שרשרת", look: "Gucci horsebit" },
+  { id: "half-moon-bag", q: "half moon shoulder bag women", he: "תיק חצי ירח", look: "Gucci Jackie" },
+  { id: "woven-bag", q: "woven leather tote bag women", he: "תיק קלוע", look: "Bottega Veneta" },
+  { id: "quilted-bag", q: "quilted chain shoulder bag women", he: "תיק מרופד עם שרשרת", look: "Chanel" },
+  { id: "oval-sunglasses", q: "oval sunglasses women retro", he: "משקפי שמש אובאליים", look: "Miu Miu / Bottega" },
+  { id: "cat-eye", q: "cat eye sunglasses women", he: "משקפי חתול", look: "Celine" },
+  { id: "fur-bucket-hat", q: "faux fur bucket hat women", he: "כובע באקט פרווה", look: "Prada" },
+  { id: "hair-claw", q: "large hair claw clip women", he: "קליפס שיער גדול", look: "Jennifer Behr" },
+  { id: "tennis-bracelet", q: "moissanite tennis bracelet", he: "צמיד טניס מואסנייט", look: "Tiffany" },
+  { id: "gold-hoops", q: "chunky gold hoop earrings", he: "חישוקי זהב עבים", look: "Bottega drop" },
+  { id: "pearl-studs", q: "pearl stud earrings set women", he: "עגילי פנינה", look: "Mikimoto" },
+  { id: "heart-necklace", q: "gold heart pendant necklace women", he: "שרשרת לב זהב", look: "Tiffany Return to" },
+  { id: "knit-set", q: "women knit two piece lounge set", he: "סט סריג", look: "Skims / Alo" },
+]);
+
+const env = process.env;
+const now = Date.now();
+const picks = [];
+for (const L of LOOKS) {
+  let list = [];
+  let total = null;
+  try {
+    const res = await aeCall(SEARCH, { keywords: L.q, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "HE", ship_to_country: "IL", page_size: "50", sort: "LAST_VOLUME_DESC" }, { env, now });
+    const r = res?.aliexpress_affiliate_product_query_response?.resp_result?.result;
+    total = Number(r?.total_record_count) || null;
+    list = productsOf(res, SEARCH);
+  } catch (e) {
+    console.log(`${L.id}: ${String(e.message || e).slice(0, 80)}`);
+    continue;
+  }
+  const kept = list
+    .filter((x) => x?.product_id && x.product_main_image_url && Number(x.target_sale_price || x.sale_price) > 0)
+    .filter((x) => !hasBrandName(x.product_title) && !isNotListedKind(x.product_title) && !COPY_CLAIM.test(String(x.product_title || "")))
+    .filter((x) => (positivePct(x) ?? 0) >= 95 && (orderCount(x) ?? 0) >= 300)
+    .slice(0, 4);
+  console.log(`${L.id}: ${list.length} read, ${kept.length} kept · ${total ?? "?"} listings for the words`);
+  for (const x of kept) picks.push({ look: L.id, he: L.he, id: String(x.product_id), title: String(x.product_title).slice(0, 120), price: Number(x.target_sale_price || x.sale_price), orders: orderCount(x), positive: positivePct(x), listings: total, image: x.product_main_image_url, images: (x.product_small_image_urls?.string || []).slice(0, 5), page: `https://www.aliexpress.com/item/${x.product_id}.html` });
+}
+writeFileSync(join(OUT, "candidates.json"), JSON.stringify({ at: new Date(now).toISOString(), picks }, null, 1));
+console.log(`candidates: ${picks.length} from ${new Set(picks.map((p) => p.look)).size} looks`);
