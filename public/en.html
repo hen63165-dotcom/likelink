@@ -36,31 +36,41 @@
   h2 { font-size: 22px; margin: 0 0 12px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body { background: #F8F9FB; }
+  :root { --card: #FFFFFF; --ink: #0F172A; --muted: #475569; --line: rgba(15, 23, 42, 0.08); --shadow: 0 2px 8px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03); --shadow-up: 0 10px 24px -10px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.05); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --card: #111A2B; --ink: #E2E8F0; --muted: #94A3B8; --line: rgba(226, 232, 240, 0.10); } :root:not([data-theme="light"]) body { background: #0B1220; } }
+  .card { box-shadow: var(--shadow); border-radius: 16px; }
+  .vbadge { display: inline-flex; align-items: center; gap: 6px; margin: 0 auto 16px; padding: 6px 14px; border: 1px solid #A7F3D0; border-radius: 999px; background: #ECFDF5; color: #065F46; font-size: 13px; font-weight: 600; }
+  .verdict { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; }
+  .verdict .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .light.is-green .verdict { background: #ECFDF5; color: #065F46; } .light.is-yellow .verdict { background: #FFFBEB; color: #92400E; } .light.is-red .verdict { background: #FEF2F2; color: #991B1B; } .light.is-grey .verdict { background: #F1F5F9; color: #475569; }
+  .light-meta { margin: 6px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .route .rt { flex: 1; min-width: 0; } .route .rc { flex: none; color: var(--muted); display: inline-flex; }
   .hero { text-align: center; }
-  .hero h1 { max-width: 18ch; margin-inline: auto; }
+  .hero h1 { max-width: 18ch; margin-inline: auto; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; font-weight: 800; letter-spacing: -0.025em; }
   .trust { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--muted); }
   .trust span + span::before { content: "·"; margin-inline-end: 10px; opacity: .5; }
-  .trap-form { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; text-align: start; }
-  .trap-field { position: relative; flex: 1 1 280px; min-width: 0; }
-  .trap-field input { width: 100%; box-sizing: border-box; min-height: 56px; padding: 0 96px 0 16px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); font: inherit; font-size: 17px; box-shadow: 0 8px 24px -14px rgba(11, 11, 12, .25); }
+  .trap-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; text-align: start; }
+  .trap-field { position: relative; min-width: 0; }
+  .trap-field input { width: 100%; box-sizing: border-box; min-height: 56px; padding: 0 96px 0 16px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); font: inherit; font-size: 17px; box-shadow: var(--shadow); }
   .trap-field input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 18%, transparent); }
-  .paste { position: absolute; top: 8px; bottom: 8px; right: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--sky); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-  .go { min-height: 56px; min-width: 120px; padding: 0 22px; border: 0; border-radius: 16px; background: var(--ink); color: var(--bg); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+  .paste { position: absolute; top: 8px; bottom: 8px; right: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #F1F5F9; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .go { width: 100%; min-height: 52px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
   .go:disabled, .example:disabled { opacity: .6; cursor: progress; }
-  .example { margin-top: 12px; padding: 6px 4px; border: 0; background: none; color: var(--sky-ink); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-  .light { margin-top: 18px; padding: 18px 20px; border: 1px solid var(--line); border-left-width: 6px; border-radius: 16px; background: var(--card); text-align: start; }
-  .light.is-green { --lamp: #16a34a; border-left-color: #16a34a; } .light.is-yellow { --lamp: #d97706; border-left-color: #d97706; } .light.is-red { --lamp: #dc2626; border-left-color: #dc2626; } .light.is-grey { --lamp: #94a3b8; border-left-color: #94a3b8; }
+  .example { margin-top: 12px; padding: 6px 4px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  .light { margin-top: 18px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); text-align: start; box-shadow: var(--shadow-up); }
   .light-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; font-weight: 800; color: var(--lamp); }
   .lamp { width: 16px; height: 16px; border-radius: 50%; background: var(--lamp); }
   .light-line { margin: 10px 0 0; font-size: 19px; font-weight: 700; line-height: 1.45; }
   .light .next { display: inline-block; margin-top: 14px; padding: 12px 20px; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none; }
   .routes { display: grid; gap: 12px; margin: 30px 0 0; }
   @media (min-width: 720px) { .routes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  .route { display: flex; gap: 12px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); text-decoration: none; background: var(--card); }
+  .route { display: flex; gap: 12px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); text-decoration: none; background: var(--card); box-shadow: var(--shadow); transition: box-shadow .15s, transform .15s; }
+  .route:hover { box-shadow: var(--shadow-up); transform: translateY(-1px); }
   .route:hover { border-color: var(--focus); }
-  .route .ri { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: var(--sky); font-size: 21px; }
+  .route .ri { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: #F1F5F9; color: var(--ink); }
   .route strong { display: block; font-size: 16px; } .route small { display: block; color: var(--muted); font-size: 14px; line-height: 1.45; }
-  .how { margin-top: 24px; border: 1px solid var(--line); border-radius: 18px; padding: 4px 18px; }
+  .how { margin-top: 24px; border: 1px solid var(--line); border-radius: 16px; padding: 4px 18px; background: var(--card); box-shadow: var(--shadow); }
   .how summary { padding: 12px 0; font-weight: 800; font-size: 17px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
   .how summary::-webkit-details-marker { display: none; }
   .how[open] summary span { transform: rotate(180deg); }
@@ -127,9 +137,8 @@
 </header>
 <main id="main">
   <section class="hero" aria-labelledby="title" data-trap-check>
-    <span class="eyebrow">LikeLink · Radar</span>
+    <p class="vbadge" data-trust><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> <span data-trust-text>A live check, in seconds</span></p>
     <h1 id="title">Check a product before you buy or sell</h1>
-    <p class="trust" data-trust><span>A live check</span></p>
     <form class="trap-form">
       <label for="trap-in" class="sr">A product name or an AliExpress link</label>
       <div class="trap-field">
@@ -138,14 +147,14 @@
       </div>
       <button type="submit" class="go">Check</button>
     </form>
-    <button type="button" class="example" data-example>✨ Try a live example</button>
+    <button type="button" class="example" data-example>Try a live example</button>
     <div data-trap-out aria-live="polite"></div>
   </section>
 
   <nav class="routes" aria-label="Where to next">
-    <a class="route" href="/magic"><span class="ri" aria-hidden="true">🛍️</span><span><strong>Smart buyers</strong><small>Check a real deal and saturation before you buy</small></span></a>
-    <a class="route" href="/radar"><span class="ri" aria-hidden="true">🏪</span><span><strong>Sellers and shops</strong><small>The daily gold envelope, products starting to run, and a Wix export</small></span></a>
-    <a class="route" href="#now"><span class="ri" aria-hidden="true">🔏</span><span><strong>The proof book</strong><small>Every forecast sealed in Bitcoin, and its results</small></span></a>
+    <a class="route" href="/magic"><span class="ri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span><span class="rt"><strong>Buy smart</strong><small>Check in seconds whether the price is real and the product is worth buying</small></span><span class="rc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></a>
+    <a class="route" href="/radar"><span class="ri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg></span><span class="rt"><strong>Sellers and shops</strong><small>Products starting to run, the gold envelope and a one-click export to your shop</small></span><span class="rc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></a>
+    <a class="route" href="#now"><span class="ri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="rt"><strong>The proof book</strong><small>Every forecast sealed in Bitcoin and its results, updated every morning</small></span><span class="rc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></a>
   </nav>
 
   <details class="how" id="how">
@@ -158,7 +167,7 @@
     <div class="card status" data-v2-status aria-live="polite" aria-busy="false">
       <p data-msg>Checking the sealed ledger…</p>
       <ul class="stats" data-stats></ul>
-      <button type="button" class="badge" data-badge hidden aria-haspopup="dialog">Cryptographically verified in advance ✓</button>
+      <button type="button" class="badge" data-badge hidden aria-haspopup="dialog">Cryptographically verified in advance</button>
     </div>
   </section>
 

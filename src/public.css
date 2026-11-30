@@ -1084,7 +1084,8 @@ html body .lx img {
 .lx-dd-note { margin: 14px 30px 0; font-size: 13px; line-height: 1.55; color: var(--lx-mute); }
 /* The menu's two groups (30.11): the dock's five places first, then "עוד באתר" in a quiet label. */
 .lx-dd-group { margin: 14px 30px 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; color: var(--lx-mute); }
-.lx-dd-primary .lx-dd-link { font-weight: 800; }
+.lx-dd-primary .lx-dd-link { display: flex; align-items: center; gap: 14px; font-weight: 800; }
+.lx-dd-primary .lx-dd-link svg { flex: none; color: var(--lx-mute); }
 .lx-dd-foot { display: flex; flex-wrap: wrap; gap: 18px; margin: 12px 30px 0; }
 .lx-dd-text { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-size: 14px; font-weight: 500; color: var(--lx-mute); }
 @media (hover: hover) { .lx-dd-text:hover { color: var(--lx-ink); } }

@@ -30,13 +30,15 @@ test("the headline: plain words, at most 7, with the English beside it", () => {
 
 test("the trust line: only what a fresh record backs, rounded down, the same rule on / and /en", () => {
   const items = trustLine(board, NOW);
-  assert.deepEqual(items.map((x) => x.id), ["measured", "bitcoin", "live"]);
-  assert.match(items[0].he, /8,000\+/);
+  assert.deepEqual(items.map((x) => x.id), ["bitcoin", "tracked"]);
+  assert.equal(items[0].he, "מאומת יומית בביטקוין");
+  assert.match(items[1].he, /8,000\+/);
+  assert.match(items[1].he, /במעקב יומי/, "said as what it is: read once a day");
   assert.deepEqual(S.trustItems(board, NOW), items, "the static page's copy is the same rule");
   const stale = trustLine(board, Date.parse("2026-12-10T10:00:00Z"));
   assert.deepEqual(stale.map((x) => x.id), ["live"], "a stale count or block is left out, never shown as today's");
   assert.deepEqual(trustLine({}, NOW).map((x) => x.id), ["live"]);
-  assert.deepEqual(trustLine({ ...board, receipt: { finished: board.receipt.finished, sources: { aliexpress: { kept: 400 } } } }, NOW).map((x) => x.id), ["bitcoin", "live"], "a small count is never rounded up");
+  assert.deepEqual(trustLine({ ...board, receipt: { finished: board.receipt.finished, sources: { aliexpress: { kept: 400 } } } }, NOW).map((x) => x.id), ["bitcoin"], "a small count is never rounded up");
 });
 
 test("the traffic light: every measured level has a colour and a plain sentence; anything else reads as measuring", () => {
@@ -72,7 +74,7 @@ test("one primary navigation: the dock and the top of the menu, the same five pl
   const tabs = shell.match(/const TABS = \[([\s\S]*?)\];/)[1];
   const labels = [...tabs.matchAll(/he: "([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(labels, ["בית", "חנות", "בדיקה", "רדאר", "חשבון"]);
-  assert.match(shell, /\{TABS\.map\(\(n\) => \(/, "the menu's first group is the dock's own list");
+  assert.match(shell, /\{TABS\.map\(\(n\) => [({]/, "the menu's first group is the dock's own list");
   assert.doesNotMatch(read("src/components/discover/radarHome.css"), /\.lx-dock \{ display: none/, "the dock shows on the home too");
   const menu = shell.match(/const MENU = \[([\s\S]*?)\];/)[1];
   assert.doesNotMatch(menu, /"\/magic"|"\/radar"/, "no second, longer label for a place the dock already names");
@@ -105,6 +107,42 @@ test("every new public sentence says what IS", () => {
   const en = read("public/en.html");
   const top = en.slice(en.indexOf('<section class="hero"'), en.indexOf('<section aria-labelledby="now">'));
   assert.doesNotMatch(top, /\b(?:not|cannot|can't|doesn't|don't|never|no)\b/i, "the English opening says what IS too");
+});
+
+// The bank-grade pass (the owner, 30.11: "zero emojis anywhere in the UI", "zero jargon", plain everyday words).
+const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2705}\u{274C}\u{23F3}\u{231B}]/u;
+const JARGON = /(?:^|[^א-ת])[והבשל]{0,2}(?:רוויה|רווי|באז|מדד|מדדים)(?=[^א-ת]|$)/;
+const visible = (src) => [...src.matchAll(/L\("((?:\\.|[^"\\])*)",\s*"((?:\\.|[^"\\])*)"\)/g)].flatMap((m) => [m[1], m[2]]);
+
+test("zero emojis and zero jargon on the home, the check, the paths, the plans and the menu", () => {
+  const home = read("src/components/discover/radarHome.jsx");
+  for (const t of visible(home)) {
+    assert.ok(!EMOJI.test(t), `an emoji on the home: ${t}`);
+    assert.ok(!JARGON.test(t), `a word of jargon on the home: ${t}`);
+  }
+  const words = [HOME.title, HOME.titleEn, HOME.badge, ...ROUTES.flatMap((r) => [r.he, r.en, r.lineHe, r.lineEn]), ...Object.values(T.LIGHTS).flatMap((l) => [l.he, l.en]), ...Object.values(T.LIGHT_NAMES).flat(), ...Object.values(T.TRAP_READINGS).flatMap((r) => [r.he, r.en, r.hintHe, r.hintEn]), ...trustLine(board, NOW).flatMap((x) => [x.he, x.en])];
+  for (const t of words) {
+    assert.ok(!EMOJI.test(t), t);
+    assert.ok(!JARGON.test(t), t);
+  }
+  const first = homeStaticMain().replace(/<[^>]+>/g, " ");
+  assert.ok(!EMOJI.test(first) && !JARGON.test(first), "the first paint too");
+  const en = read("public/en.html");
+  const top = en.slice(en.indexOf("<body"), en.indexOf("</nav>", en.indexOf('<nav class="routes"')));
+  assert.ok(!EMOJI.test(top), "the English opening and its paths");
+  assert.match(top, /<svg [^>]*stroke-width="1\.5"/, "the paths carry thin line icons");
+  const shell = read("src/components/discover/PublicShell.jsx");
+  for (const m of shell.matchAll(/he: "([^"]+)"/g)) assert.ok(!EMOJI.test(m[1]), m[1]);
+  assert.ok(!EMOJI.test(read("public/v2-account.html").replace(/<!--[\s\S]*?-->/g, "")), "the account page");
+});
+
+test("the plans: the middle plan stands out with its own mark; the check marks are drawn, never typed", () => {
+  const home = read("src/components/discover/radarHome.jsx");
+  assert.match(home, /className="v2h-plan-tag"/);
+  assert.match(home, /<Check size=\{\d+\} strokeWidth=\{1\.5\}/);
+  const css = read("src/components/discover/radarHome.css");
+  assert.match(css, /\.v2h-plan\.is-mid \{[^}]*border: 2px solid/);
+  assert.match(css, /--v2h-page: #F8F9FB/);
 });
 
 test("display only: nothing of the radar's logic or a frozen file changed", () => {

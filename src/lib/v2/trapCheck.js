@@ -1,4 +1,4 @@
-// 🧪 The live trap check on the home page and /en (the owner, 29.11: "a visitor types a product name or pastes a
+// The live trap check on the home page and /en (the owner, 29.11: "a visitor types a product name or pastes a
 // link and gets, within seconds, a saturation / trap reading from the radar's trap engine"). It asks the magic
 // button's existing, rate-limited door (/api/store?mode=magic: `u=` a link, `q=` words, then `hype=` the item) and
 // turns its measured level into a reading. The same two measures V2's trap warnings rest on — how many listings
@@ -12,45 +12,45 @@ export const TELEGRAM = "https://t.me/likelink_deals";
 export const TRAP_READINGS = Object.freeze({
   EVERYWHERE: Object.freeze({
     tone: "trap",
-    he: "⚠️ סימני מלכודת: כבר בכל מקום",
-    en: "⚠️ Trap signs: already everywhere",
+    he: "כולם כבר מוכרים אותו",
+    en: "Everyone sells it already",
     hintHe: "הרבה מוכרים כבר מוכרים אותו והרשתות מדברות עליו. כאן הכניסה מאוחרת.",
     hintEn: "Many sellers already sell it and the networks talk about it. Entering here is late.",
   }),
   BUZZING: Object.freeze({
     tone: "hype",
-    he: "🚀 באז שמתחיל",
-    en: "🚀 The buzz is starting",
-    hintHe: "הרשתות מדברות עליו ועוד יחסית מעט מוכרים. כדאי לראות שהביקוש מחזיק לפני מלאי גדול.",
-    hintEn: "The networks talk about it and relatively few sellers have it. Worth seeing demand hold before a big stock.",
+    he: "מוצר בעלייה",
+    en: "A product on the rise",
+    hintHe: "יש עניין ראשוני ועוד יחסית מעט מוכרים. מומלץ לעקוב לפני הזמנת מלאי.",
+    hintEn: "Early interest and relatively few sellers. Worth watching before you order stock.",
   }),
   KNOWN: Object.freeze({
     tone: "saturated",
-    he: "🏪 שוק רווי",
-    en: "🏪 A saturated market",
-    hintHe: "הרבה מוכרים כבר מוכרים אותו, והרשתות שקטות סביבו כרגע.",
-    hintEn: "Many sellers already sell it, and the networks are quiet around it right now.",
+    he: "השוק כבר צפוף",
+    en: "The market is already crowded",
+    hintHe: "הרבה מוכרים כבר מוכרים אותו, וקשה לבלוט.",
+    hintEn: "Many sellers already sell it, and standing out is hard.",
   }),
   EARLY: Object.freeze({
     tone: "early",
-    he: "🌱 מוקדם",
-    en: "🌱 Early",
-    hintHe: "יש לו קונים, מעט מוכרים, והרשתות עוד שקטות.",
-    hintEn: "It has buyers, few sellers, and the networks are still quiet.",
+    he: "יש מקום להיכנס",
+    en: "Room to enter",
+    hintHe: "יש קונים ומעט מוכרים, והרשתות עוד שקטות.",
+    hintEn: "There are buyers, few sellers, and the networks are still quiet.",
   }),
   QUIET: Object.freeze({
     tone: "quiet",
-    he: "🤫 עוד שקט",
-    en: "🤫 Still quiet",
-    hintHe: "מעט מוכרים, והרשתות שקטות סביבו.",
-    hintEn: "Few sellers, and the networks are quiet around it.",
+    he: "עוד מוקדם",
+    en: "Still early",
+    hintHe: "מעט קונים ומעט מוכרים בינתיים.",
+    hintEn: "Few buyers and few sellers so far.",
   }),
   MEASURING: Object.freeze({
     tone: "measuring",
-    he: "⏳ נמדד עכשיו",
-    en: "⏳ Being measured",
-    hintHe: "חלק מהמדידה עוד בדרך. בדיקה נוספת בעוד דקה תשלים אותה.",
-    hintEn: "Part of the measurement is on its way. Another check in a minute completes it.",
+    he: "הבדיקה נמשכת",
+    en: "Still checking",
+    hintHe: "חלק מהבדיקה עוד בדרך. נסו שוב בעוד דקה.",
+    hintEn: "Part of the check is on its way. Try again in a minute.",
   }),
 });
 
@@ -99,17 +99,17 @@ export function stopOf(answer, input) {
   return { he: "החנות עוד מחזירה תשובה. אפשר לנסות שוב בעוד רגע.", en: "The store is still answering. Try again in a moment." };
 }
 
-// 🚦 The traffic light (the owner, 30.11: "a clear coloured mark, one everyday sentence, one next step"): each measured
+// The traffic light (the owner, 30.11: "a clear coloured mark, one everyday sentence, one next step"): each measured
 // level → green / yellow / red (grey while measuring) and the bottom line in plain words. Measured now, never a forecast.
 export const LIGHTS = Object.freeze({
-  EARLY: Object.freeze({ light: "green", he: "השוק עוד פתוח: יש קונים, מעט מוכרים, והרשתות שקטות.", en: "The market is still open: buyers, few sellers, quiet networks." }),
-  QUIET: Object.freeze({ light: "yellow", he: "עוד שקט: מעט מוכרים, ומעט קונים בינתיים.", en: "Still quiet: few sellers, and few buyers so far." }),
-  BUZZING: Object.freeze({ light: "yellow", he: "הבאז מתחיל: כדאי לראות שהביקוש מחזיק לפני מלאי.", en: "The buzz is starting: see that demand holds before stocking up." }),
-  KNOWN: Object.freeze({ light: "red", he: "שוק רווי: הרבה מוכרים כבר מוכרים אותו.", en: "A saturated market: many sellers already sell it." }),
-  EVERYWHERE: Object.freeze({ light: "red", he: "כבר בכל מקום: הכניסה כאן מאוחרת.", en: "Everywhere already: entering here is late." }),
-  MEASURING: Object.freeze({ light: "grey", he: "המדידה עוד בדרך. בדיקה נוספת בעוד דקה תשלים אותה.", en: "The measurement is on its way. Another check in a minute completes it." }),
+  EARLY: Object.freeze({ light: "green", he: "יש קונים ומעט מוכרים: עדיין יש מקום להיכנס.", en: "There are buyers and few sellers: there is still room to enter." }),
+  QUIET: Object.freeze({ light: "yellow", he: "עוד מוקדם: מעט קונים ומעט מוכרים, כדאי לעקוב לפני שמזמינים מלאי.", en: "Still early: few buyers and few sellers, worth watching before you order stock." }),
+  BUZZING: Object.freeze({ light: "yellow", he: "מוצר בעלייה: יש עניין ראשוני, מומלץ לעקוב לפני הזמנת מלאי.", en: "A product on the rise: early interest, worth watching before you order stock." }),
+  KNOWN: Object.freeze({ light: "red", he: "השוק כבר צפוף: הרבה מוכרים מוכרים אותו, וקשה לבלוט.", en: "The market is already crowded: many sellers sell it, and standing out is hard." }),
+  EVERYWHERE: Object.freeze({ light: "red", he: "כולם כבר מוכרים ומדברים עליו: הכניסה כאן מאוחרת.", en: "Everyone already sells it and talks about it: entering here is late." }),
+  MEASURING: Object.freeze({ light: "grey", he: "הבדיקה עוד נמשכת. נסו שוב בעוד דקה.", en: "The check is still running. Try again in a minute." }),
 });
-export const LIGHT_NAMES = Object.freeze({ green: ["ירוק", "Green"], yellow: ["צהוב", "Yellow"], red: ["אדום", "Red"], grey: ["נמדד", "Measuring"] });
+export const LIGHT_NAMES = Object.freeze({ green: ["יש מקום להיכנס", "Room to enter"], yellow: ["כדאי לעקוב", "Worth watching"], red: ["השוק כבר צפוף", "The market is crowded"], grey: ["בבדיקה", "Checking"] });
 
 /** The light for a reading (a level the table lacks reads as measuring). */
 export const lightOf = (level) => LIGHTS[Object.prototype.hasOwnProperty.call(LIGHTS, level) ? level : "MEASURING"];

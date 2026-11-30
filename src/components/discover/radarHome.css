@@ -207,10 +207,10 @@
 .lx .v2h-check-out { min-height: 1px; }
 
 .lx .v2h-light { margin-top: 18px; padding: 18px 20px; border: 1px solid var(--v2h-rule); border-inline-start-width: 6px; border-radius: 16px; background: var(--v2h-paper); box-shadow: 0 12px 30px -18px rgba(14, 26, 43, 0.35); animation: v2h-rise 0.35s ease both; }
-.lx .v2h-light.is-green { --lamp: #16a34a; border-inline-start-color: #16a34a; }
-.lx .v2h-light.is-yellow { --lamp: #d97706; border-inline-start-color: #d97706; }
-.lx .v2h-light.is-red { --lamp: #dc2626; border-inline-start-color: #dc2626; }
-.lx .v2h-light.is-grey { --lamp: #94a3b8; border-inline-start-color: #94a3b8; }
+.lx .v2h-light.is-green { --lamp: #16a34a; }
+.lx .v2h-light.is-yellow { --lamp: #d97706; }
+.lx .v2h-light.is-red { --lamp: #dc2626; }
+.lx .v2h-light.is-grey { --lamp: #94a3b8; }
 .lx .v2h-light-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .lx .v2h-lamp { width: 16px; height: 16px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 0 5px color-mix(in srgb, var(--lamp) 18%, transparent); }
 .lx .v2h-light-name { font-size: 14px; font-weight: 800; color: var(--lamp); }
@@ -280,3 +280,97 @@
   .lx .v2h .v2h-route, .lx .v2h .v2h-route:hover { transition: none; transform: none; }
 }
 @media (max-width: 520px) { .lx .v2h-check-go { width: 100%; } .lx .v2h-trust { font-size: 13px; } }
+
+/* ── 30.11 (evening): the bank-grade system. An off-white page so white cards stand on their own; one soft elevation;
+   deep slate text; 48px actions with a small lift; thin monochrome SVG icons; tinted pills for the badge and the light. ── */
+.lx .v2h {
+  --v2h-page: #F8F9FB;
+  --v2h-paper: #FFFFFF;
+  --v2h-ink: #0F172A;
+  --v2h-slate: #475569;
+  --v2h-rule: rgba(15, 23, 42, 0.08);
+  --v2h-tile: #F1F5F9;
+  --v2h-shadow: 0 2px 8px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --v2h-shadow-up: 0 10px 24px -10px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --v2h-cta: #0F172A;
+  --v2h-cta-hover: #1E293B;
+  background: var(--v2h-page);
+}
+.lx[data-theme="dark"] .v2h {
+  --v2h-page: #0B1220;
+  --v2h-paper: #111A2B;
+  --v2h-ink: #E2E8F0;
+  --v2h-slate: #94A3B8;
+  --v2h-rule: rgba(226, 232, 240, 0.10);
+  --v2h-tile: #1A2638;
+  --v2h-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --v2h-shadow-up: 0 12px 28px -12px rgba(0, 0, 0, 0.55);
+  --v2h-cta: #1D64B8;
+  --v2h-cta-hover: #2A74CC;
+}
+.lx .v2h h1 { font-family: var(--v2h-ui); font-weight: 800; letter-spacing: -0.025em; line-height: 1.08; font-size: clamp(34px, 6vw, 60px); }
+.lx .v2h-h2 { font-family: var(--v2h-ui); font-weight: 800; letter-spacing: -0.02em; font-size: clamp(24px, 3vw, 30px); }
+
+/* Actions: 48px, 12px corners, a small lift on hover. */
+.lx .v2h .v2h-btn { min-height: 48px; border-radius: 12px; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease; }
+.lx .v2h a.v2h-btn:not(.is-quiet):hover, .lx .v2h button.v2h-btn:not(.is-quiet):hover { transform: translateY(-1px); box-shadow: 0 8px 18px -8px rgba(15, 23, 42, 0.45); }
+.lx .v2h .v2h-btn.is-quiet { background: var(--v2h-paper); border-color: var(--v2h-rule); box-shadow: var(--v2h-shadow); }
+
+/* The verification badge. */
+.lx .v2h .v2h-badge { display: inline-flex; align-items: center; gap: 6px; min-height: 0; margin: 0 auto 18px; padding: 6px 14px; border: 1px solid #A7F3D0; border-radius: 999px; background: #ECFDF5; color: #065F46; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.lx .v2h .v2h-badge.is-static { cursor: default; }
+.lx .v2h .v2h-badge svg { flex: none; }
+.lx[data-theme="dark"] .v2h .v2h-badge { border-color: rgba(167, 243, 208, 0.35); background: rgba(16, 185, 129, 0.12); color: #A7F3D0; }
+
+/* The check: one large field with the paste button inside it, a full-width action under it, a quiet link. */
+.lx .v2h-check-form { flex-direction: column; gap: 10px; }
+.lx .v2h-check-field { flex: none; }
+.lx .v2h-check-in { min-height: 58px; border: 1px solid var(--v2h-rule); border-radius: 16px; background: var(--v2h-paper); box-shadow: var(--v2h-shadow); }
+.lx .v2h-check-in:focus { border-color: #94A3B8; box-shadow: 0 0 0 4px rgba(15, 23, 42, 0.08); }
+.lx .v2h-paste { border: 1px solid var(--v2h-rule); border-radius: 10px; background: var(--v2h-tile); color: var(--v2h-ink); }
+.lx .v2h .v2h-check-go { width: 100%; min-height: 52px; border-radius: 12px; }
+.lx .v2h-example { color: var(--v2h-slate); text-decoration-color: rgba(71, 85, 105, 0.4); font-weight: 600; }
+.lx .v2h-example:hover { color: var(--v2h-ink); }
+
+/* The traffic light: a white card, a tinted verdict pill with its dot, one bold sentence, one action. */
+.lx .v2h-light { border: 1px solid var(--v2h-rule); border-inline-start-width: 1px; border-radius: 16px; background: var(--v2h-paper); box-shadow: var(--v2h-shadow-up); }
+.lx .v2h-verdict { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; }
+.lx .v2h-light.is-green .v2h-verdict { background: #ECFDF5; color: #065F46; }
+.lx .v2h-light.is-yellow .v2h-verdict { background: #FFFBEB; color: #92400E; }
+.lx .v2h-light.is-red .v2h-verdict { background: #FEF2F2; color: #991B1B; }
+.lx .v2h-light.is-grey .v2h-verdict { background: #F1F5F9; color: #475569; }
+.lx .v2h-light .v2h-lamp { width: 8px; height: 8px; background: currentColor; box-shadow: none; }
+.lx .v2h-light-line { margin: 12px 0 0; font-size: 18px; font-weight: 700; line-height: 1.5; }
+.lx .v2h-light-meta { margin: 6px 0 0; font-size: 13px; color: var(--v2h-slate); overflow-wrap: anywhere; }
+.lx .v2h .v2h-light-next { margin-top: 16px; }
+
+/* The three paths. */
+.lx .v2h .v2h-route { border: 1px solid var(--v2h-rule); border-radius: 16px; background: var(--v2h-paper); box-shadow: var(--v2h-shadow); }
+.lx .v2h .v2h-route:hover { border-color: rgba(15, 23, 42, 0.16); box-shadow: var(--v2h-shadow-up); }
+.lx .v2h-route-icon { background: var(--v2h-tile); color: var(--v2h-ink); }
+.lx .v2h-route-title { font-weight: 700; }
+
+/* Live today. */
+.lx .v2h-today-card { border: 1px solid var(--v2h-rule); border-radius: 16px; background: var(--v2h-paper); box-shadow: var(--v2h-shadow); }
+.lx .v2h-today-title { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.lx .v2h-run-name { display: inline-flex; align-items: center; gap: 6px; }
+.lx .v2h-run-icon { flex: none; color: var(--v2h-slate); }
+.lx .v2h-today .v2h-seal { border-radius: 16px; box-shadow: var(--v2h-shadow-up); }
+
+/* How it works. */
+.lx .v2h-how { border: 1px solid var(--v2h-rule); border-radius: 16px; background: var(--v2h-paper); box-shadow: var(--v2h-shadow); }
+.lx .v2h-how .v2h-spec { background: var(--v2h-page); }
+
+/* Plans: white cards; the recommended plan with a dark 2px edge, a lift and its pill. */
+.lx .v2h-plan { position: relative; border: 1px solid var(--v2h-rule); border-radius: 16px; background: var(--v2h-paper); box-shadow: var(--v2h-shadow); }
+.lx .v2h-plan.is-mid { border: 2px solid var(--v2h-ink); box-shadow: var(--v2h-shadow-up); }
+@media (min-width: 860px) { .lx .v2h-plan.is-mid { transform: translateY(-6px); } }
+.lx .v2h-plan-tag { position: absolute; top: -13px; inset-inline-start: 50%; transform: translateX(50%); padding: 4px 12px; border-radius: 999px; background: var(--v2h-ink); color: var(--v2h-paper); font-size: 12px; font-weight: 700; white-space: nowrap; }
+[dir="ltr"] .lx .v2h-plan-tag, .lx[dir="ltr"] .v2h-plan-tag { transform: translateX(-50%); }
+.lx .v2h .v2h-plan-list { display: grid; gap: 10px; padding: 0; list-style: none; }
+.lx .v2h-plan-list li { display: flex; align-items: flex-start; gap: 10px; line-height: 1.55; }
+.lx .v2h-plan-list svg { flex: none; margin-top: 4px; color: var(--v2h-ink); }
+.lx .v2h-period { background: var(--v2h-paper); border-color: var(--v2h-rule); }
+@media (prefers-reduced-motion: reduce) { .lx .v2h .v2h-btn, .lx .v2h .v2h-btn:hover { transition: none; transform: none; } .lx .v2h-plan.is-mid { transform: none; } }
+/* Prices in the same sans as the headings, tabular figures (bank-grade pass, 30.11). */
+.lx .v2h-price { font-family: system-ui, -apple-system, "Segoe UI", "Heebo", Arial, sans-serif; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--v2h-ink); }

@@ -196,9 +196,17 @@ function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) 
         <nav aria-label={L("ניווט ראשי", "Main navigation")}>
           {/* The same five places as the dock, then the rest of the site under "עוד באתר". */}
           <ul className="lx-dd-list lx-dd-primary">
-            {TABS.map((n) => (
-              <li key={n.to}>{n.page ? <a href={withBase(n.to)} onClick={onClose} className="lx-dd-link">{label(n)}</a> : row(n)}</li>
-            ))}
+            {TABS.map((n) => {
+              const Icon = n.icon;
+              const inner = <><Icon size={22} strokeWidth={1.5} aria-hidden="true" /> {label(n)}</>;
+              return (
+                <li key={n.to}>
+                  {n.page
+                    ? <a href={withBase(n.to)} onClick={onClose} className="lx-dd-link">{inner}</a>
+                    : <Go to={n.to} onClick={onClose} aria-current={routeType === n.type ? "page" : undefined} className="lx-dd-link">{inner}</Go>}
+                </li>
+              );
+            })}
           </ul>
           <p className="lx-dd-group">{L("עוד באתר", "More on the site")}</p>
           <ul className="lx-dd-list">

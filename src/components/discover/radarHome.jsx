@@ -1,10 +1,10 @@
-// 🏠 The home page of LikeLink / Radar V2 (the owner, 29.11). One promise, readable in three seconds: product
+// The home page of LikeLink / Radar V2 (the owner, 29.11). One promise, readable in three seconds: product
 // forecasts locked before the market moves. The memorable thing is the seal: the newest sealed day's root,
 // as the server recomputed it. Everything else is quiet. Every number is read from a record (the V2
 // function's pulse, verify, feed and plans; the existing radar's public board); before the first sealed
 // day the page says when the book opens, never a badge it has not earned. Voice: skill-zero-hype-authority.
 import React, { useEffect, useRef, useState } from "react";
-import { Bell, ChevronDown, ChevronLeft, ClipboardPaste, KeyRound, Lock, Sparkles } from "lucide-react";
+import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, KeyRound, Lock, Mail, ShieldCheck, ShoppingBag, Sparkles, Store } from "lucide-react";
 import { Go, useL } from "./kit";
 import { GENESIS, HOME, ROUTES, countdown, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
 import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
@@ -219,7 +219,7 @@ function Metrics({ board }) {
   const brierOk = ch && Number(ch.n) >= 100 && Number.isFinite(Number(ch.brier)) && days >= 10;
   return (
     <section className="v2h-metrics" aria-labelledby="v2h-metrics">
-      <h2 id="v2h-metrics" className="v2h-h3">{L("המדדים המאומתים", "The verified measures")}</h2>
+      <h2 id="v2h-metrics" className="v2h-h3">{L("המספרים המאומתים", "The verified numbers")}</h2>
       <div className="v2h-metric-grid">
         <div className="v2h-metric">
           <p className="v2h-metric-label">{L("ימי הקדמה לפני השוק · רדאר V2", "Lead time before the market · Radar V2")}</p>
@@ -288,10 +288,11 @@ function Plans({ plans, open }) {
       <div className="v2h-plan-grid">
         {list.map(([key, plan]) => (
           <article key={key} className={`v2h-plan${key === "pro" ? " is-mid" : ""}`} aria-labelledby={`v2h-plan-${key}`}>
+            {plan.tag ? <span className="v2h-plan-tag">{L(plan.tag, plan.tagEn)}</span> : null}
             <h3 id={`v2h-plan-${key}`}>{plan.name}</h3>
             <p className="v2h-price"><Ltr>{ils(period === "m" ? plan.m : plan.y)}</Ltr></p>
             <p className="v2h-per">{L(priceNote(plan, period), plan.m > 0 ? (period === "m" ? "a month · renews monthly until cancelled" : "a year · one 12-month term, no automatic renewal") : "No payment, no card")}</p>
-            <ul>{plan.gets.map((g) => <li key={g}>{g}</li>)}</ul>
+            <ul className="v2h-plan-list">{plan.gets.map((g) => <li key={g}><Check size={16} strokeWidth={1.5} aria-hidden="true" /><span>{g}</span></li>)}</ul>
             <a className={`v2h-btn${key === "free" ? " is-quiet" : ""}`} href={key === "free" ? "/v2-account" : `/v2-account?plan=${key}_${period}#plans`}>
               {key === "free" ? L("פתיחת חשבון חינם", "Open a free account") : L(`בחירת ${plan.name}`, `Choose ${plan.name}`)}
             </a>
@@ -343,7 +344,7 @@ function SignIn({ me }) {
   );
 }
 
-// 🧪 The live check at the top of the page (the owner, 30.11: "the check box right under the headline, a paste button
+// The live check at the top of the page (the owner, 30.11: "the check box right under the headline, a paste button
 // inside it, a live example, a traffic light in one second"). A name or an AliExpress link → the magic button's own
 // rate-limited door → the two measures V2's trap warnings rest on (how many listings already sell its name, whether the
 // world searches it with a buzz word), measured now. A measurement of this moment; the sealed forecasts are in the book.
@@ -398,14 +399,10 @@ function HeroCheck() {
         {st.phase === "stop" && st.stop ? <p className="v2h-sub">{L(st.stop.he, st.stop.en)}</p> : null}
         {st.phase === "done" && light ? (
           <div className={`v2h-light is-${light.light}`}>
-            <div className="v2h-light-head">
-              <span className="v2h-lamp" aria-hidden="true" />
-              <span className="v2h-light-name">{L(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])}</span>
-              {r.phrase ? <span className="v2h-light-phrase"><Ltr>{r.phrase}</Ltr></span> : null}
-            </div>
+            <span className="v2h-verdict"><span className="v2h-lamp" aria-hidden="true" />{L(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])}</span>
             <p className="v2h-light-line">{L(light.he, light.en)}</p>
-            {r.listings !== null ? <p className="v2h-fine">{L(`${nf.format(r.listings)} מודעות דומות באליאקספרס · נמדד עכשיו`, `${r.listings} similar AliExpress listings · measured now`)}</p> : <p className="v2h-fine">{L("נמדד עכשיו", "Measured now")}</p>}
-            <a className="v2h-btn" href={nextStepUrl(st.id)}>{L("לבדיקה המלאה", "The full check")}</a>
+            <p className="v2h-light-meta">{r.phrase ? <><Ltr>{r.phrase}</Ltr> · </> : null}{r.listings !== null ? L(`${nf.format(r.listings)} מודעות דומות באליאקספרס · נבדק עכשיו`, `${r.listings} similar AliExpress listings · checked now`) : L("נבדק עכשיו", "Checked now")}</p>
+            <a className="v2h-btn v2h-light-next" href={nextStepUrl(st.id)}>{L("לבדיקה המלאה", "See the full check")}</a>
           </div>
         ) : null}
       </div>
@@ -413,22 +410,12 @@ function HeroCheck() {
   );
 }
 
-/** The trust line: each item backed by a record and fresh; the badge only after the server recomputed the chain. */
-function TrustLine({ board, badge }) {
-  const { L } = useL();
-  const items = trustLine(board);
-  return (
-    <p className="v2h-trust">
-      {items.map((t, i) => (
-        <React.Fragment key={t.id}>
-          {i ? <span className="v2h-trust-dot" aria-hidden="true">·</span> : null}
-          <span>{L(t.he, t.en)}</span>
-        </React.Fragment>
-      ))}
-      {badge}
-    </p>
-  );
+/** The verification badge's words: every part backed by a fresh record (src/lib/v2Home.js trustLine). */
+function badgeText(board, L) {
+  return trustLine(board).map((t) => L(t.he, t.en)).join(" · ");
 }
+
+const ROUTE_ICONS = { bag: ShoppingBag, store: Store, shield: ShieldCheck };
 
 /** The three paths, one click each. */
 function Router() {
@@ -438,7 +425,7 @@ function Router() {
       {ROUTES.map((r) => {
         const inner = (
           <>
-            <span className="v2h-route-icon" aria-hidden="true">{r.icon}</span>
+            <span className="v2h-route-icon" aria-hidden="true">{(() => { const I = ROUTE_ICONS[r.icon] || ShieldCheck; return <I size={22} strokeWidth={1.5} />; })()}</span>
             <span className="v2h-route-text">
               <span className="v2h-route-title">{L(r.he, r.en)}</span>
               <span className="v2h-route-line">{L(r.lineHe, r.lineEn)}</span>
@@ -453,14 +440,14 @@ function Router() {
   );
 }
 
-// 🥇 The gold envelope of the newest sealed day: its shop area, its window and its seal, never the product.
+// The gold envelope of the newest sealed day: its shop area, its window and its seal, never the product.
 function GoldCard({ pulse }) {
   const { L } = useL();
   const g = goldLine(pulse?.gold, dmy);
   const area = g?.area ? AREA_HE[g.area] || null : null;
   return (
     <article className={`v2h-today-card v2h-gold is-${g?.state || "waiting"}`} aria-labelledby="v2h-gold">
-      <h3 id="v2h-gold" className="v2h-today-title">🥇 {L("מעטפת הזהב", "The gold envelope")}</h3>
+      <h3 id="v2h-gold" className="v2h-today-title"><Award size={18} strokeWidth={1.5} aria-hidden="true" /> {L("מעטפת הזהב", "The gold envelope")}</h3>
       {g ? (
         <>
           <p className="v2h-gold-line">{L(g.he, g.en)}</p>
@@ -492,7 +479,7 @@ function Running({ board }) {
                   </>
                 ) : (
                   <>
-                    <span className="v2h-run-name">✉️ {L(`${x.kind} · נחתם ${dmy(x.sealed).replace(/\.\d{4}$/, "")}`, `${x.kind === "מוצר חדש" ? "New product" : "Sealed call"} · sealed ${x.sealed}`)}{x.change !== null ? <> · <Ltr>{x.change > 0 ? "+" : ""}{x.change}%</Ltr></> : null}</span>
+                    <span className="v2h-run-name"><Mail size={14} strokeWidth={1.5} aria-hidden="true" className="v2h-run-icon" />{L(`${x.kind} · נחתם ${dmy(x.sealed).replace(/\.\d{4}$/, "")}`, `${x.kind === "מוצר חדש" ? "New product" : "Sealed call"} · sealed ${x.sealed}`)}{x.change !== null ? <> · <Ltr>{x.change > 0 ? "+" : ""}{x.change}%</Ltr></> : null}</span>
                     <span className="v2h-pill is-sealed">{x.due ? L(`נפתח ${dmy(x.due).replace(/\.\d{4}$/, "")}`, `opens ${x.due}`) : L("חתום", "Sealed")}</span>
                   </>
                 )}
@@ -550,9 +537,9 @@ export function RadarHome() {
     <div className="v2h">
       {/* 1. Above the fold: the headline, one trust line, the live check and its traffic light. */}
       <section className="v2h-wrap v2h-hero" aria-labelledby="v2h-title">
-        <p className="v2h-brand">LikeLink · {L("רדאר", "Radar")}</p>
+        {/* The badge opens "how it works" once the server itself recomputed V2's chain; before that it is a plain pill. */}
+        {verified ? <button type="button" className="v2h-badge" onClick={openHow} aria-controls="spec"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</button> : <p className="v2h-badge is-static"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</p>}
         <h1 id="v2h-title">{L(HOME.title, HOME.titleEn)}</h1>
-        <TrustLine board={board} badge={verified ? <button type="button" className="v2h-badge" onClick={openHow} aria-controls="spec">{L(HOME.badge, "Cryptographically verified in advance ✓")}</button> : null} />
         <HeroCheck />
       </section>
       {/* 2. The three paths. */}

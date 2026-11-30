@@ -1,4 +1,4 @@
-// 🧪 The live trap check for the static pages (/en): the same pure core as src/lib/v2/trapCheck.js (a test keeps
+// The live trap check for the static pages (/en): the same pure core as src/lib/v2/trapCheck.js (a test keeps
 // them equal), plus a small mount that asks the magic button's existing door and prints the reading. CSP-safe: a
 // same-origin module, no inline script, no third party. A measurement of this moment, never a sealed forecast.
 export const TELEGRAM = "https://t.me/likelink_deals";
@@ -6,45 +6,45 @@ export const TELEGRAM = "https://t.me/likelink_deals";
 export const TRAP_READINGS = Object.freeze({
   EVERYWHERE: Object.freeze({
     tone: "trap",
-    he: "⚠️ סימני מלכודת: כבר בכל מקום",
-    en: "⚠️ Trap signs: already everywhere",
+    he: "כולם כבר מוכרים אותו",
+    en: "Everyone sells it already",
     hintHe: "הרבה מוכרים כבר מוכרים אותו והרשתות מדברות עליו. כאן הכניסה מאוחרת.",
     hintEn: "Many sellers already sell it and the networks talk about it. Entering here is late.",
   }),
   BUZZING: Object.freeze({
     tone: "hype",
-    he: "🚀 באז שמתחיל",
-    en: "🚀 The buzz is starting",
-    hintHe: "הרשתות מדברות עליו ועוד יחסית מעט מוכרים. כדאי לראות שהביקוש מחזיק לפני מלאי גדול.",
-    hintEn: "The networks talk about it and relatively few sellers have it. Worth seeing demand hold before a big stock.",
+    he: "מוצר בעלייה",
+    en: "A product on the rise",
+    hintHe: "יש עניין ראשוני ועוד יחסית מעט מוכרים. מומלץ לעקוב לפני הזמנת מלאי.",
+    hintEn: "Early interest and relatively few sellers. Worth watching before you order stock.",
   }),
   KNOWN: Object.freeze({
     tone: "saturated",
-    he: "🏪 שוק רווי",
-    en: "🏪 A saturated market",
-    hintHe: "הרבה מוכרים כבר מוכרים אותו, והרשתות שקטות סביבו כרגע.",
-    hintEn: "Many sellers already sell it, and the networks are quiet around it right now.",
+    he: "השוק כבר צפוף",
+    en: "The market is already crowded",
+    hintHe: "הרבה מוכרים כבר מוכרים אותו, וקשה לבלוט.",
+    hintEn: "Many sellers already sell it, and standing out is hard.",
   }),
   EARLY: Object.freeze({
     tone: "early",
-    he: "🌱 מוקדם",
-    en: "🌱 Early",
-    hintHe: "יש לו קונים, מעט מוכרים, והרשתות עוד שקטות.",
-    hintEn: "It has buyers, few sellers, and the networks are still quiet.",
+    he: "יש מקום להיכנס",
+    en: "Room to enter",
+    hintHe: "יש קונים ומעט מוכרים, והרשתות עוד שקטות.",
+    hintEn: "There are buyers, few sellers, and the networks are still quiet.",
   }),
   QUIET: Object.freeze({
     tone: "quiet",
-    he: "🤫 עוד שקט",
-    en: "🤫 Still quiet",
-    hintHe: "מעט מוכרים, והרשתות שקטות סביבו.",
-    hintEn: "Few sellers, and the networks are quiet around it.",
+    he: "עוד מוקדם",
+    en: "Still early",
+    hintHe: "מעט קונים ומעט מוכרים בינתיים.",
+    hintEn: "Few buyers and few sellers so far.",
   }),
   MEASURING: Object.freeze({
     tone: "measuring",
-    he: "⏳ נמדד עכשיו",
-    en: "⏳ Being measured",
-    hintHe: "חלק מהמדידה עוד בדרך. בדיקה נוספת בעוד דקה תשלים אותה.",
-    hintEn: "Part of the measurement is on its way. Another check in a minute completes it.",
+    he: "הבדיקה נמשכת",
+    en: "Still checking",
+    hintHe: "חלק מהבדיקה עוד בדרך. נסו שוב בעוד דקה.",
+    hintEn: "Part of the check is on its way. Try again in a minute.",
   }),
 });
 
@@ -93,17 +93,17 @@ export function stopOf(answer, input) {
   return { he: "החנות עוד מחזירה תשובה. אפשר לנסות שוב בעוד רגע.", en: "The store is still answering. Try again in a moment." };
 }
 
-// 🚦 The traffic light (the owner, 30.11: "a clear coloured mark, one everyday sentence, one next step"): each measured
+// The traffic light (the owner, 30.11: "a clear coloured mark, one everyday sentence, one next step"): each measured
 // level → green / yellow / red (grey while measuring) and the bottom line in plain words. Measured now, never a forecast.
 export const LIGHTS = Object.freeze({
-  EARLY: Object.freeze({ light: "green", he: "השוק עוד פתוח: יש קונים, מעט מוכרים, והרשתות שקטות.", en: "The market is still open: buyers, few sellers, quiet networks." }),
-  QUIET: Object.freeze({ light: "yellow", he: "עוד שקט: מעט מוכרים, ומעט קונים בינתיים.", en: "Still quiet: few sellers, and few buyers so far." }),
-  BUZZING: Object.freeze({ light: "yellow", he: "הבאז מתחיל: כדאי לראות שהביקוש מחזיק לפני מלאי.", en: "The buzz is starting: see that demand holds before stocking up." }),
-  KNOWN: Object.freeze({ light: "red", he: "שוק רווי: הרבה מוכרים כבר מוכרים אותו.", en: "A saturated market: many sellers already sell it." }),
-  EVERYWHERE: Object.freeze({ light: "red", he: "כבר בכל מקום: הכניסה כאן מאוחרת.", en: "Everywhere already: entering here is late." }),
-  MEASURING: Object.freeze({ light: "grey", he: "המדידה עוד בדרך. בדיקה נוספת בעוד דקה תשלים אותה.", en: "The measurement is on its way. Another check in a minute completes it." }),
+  EARLY: Object.freeze({ light: "green", he: "יש קונים ומעט מוכרים: עדיין יש מקום להיכנס.", en: "There are buyers and few sellers: there is still room to enter." }),
+  QUIET: Object.freeze({ light: "yellow", he: "עוד מוקדם: מעט קונים ומעט מוכרים, כדאי לעקוב לפני שמזמינים מלאי.", en: "Still early: few buyers and few sellers, worth watching before you order stock." }),
+  BUZZING: Object.freeze({ light: "yellow", he: "מוצר בעלייה: יש עניין ראשוני, מומלץ לעקוב לפני הזמנת מלאי.", en: "A product on the rise: early interest, worth watching before you order stock." }),
+  KNOWN: Object.freeze({ light: "red", he: "השוק כבר צפוף: הרבה מוכרים מוכרים אותו, וקשה לבלוט.", en: "The market is already crowded: many sellers sell it, and standing out is hard." }),
+  EVERYWHERE: Object.freeze({ light: "red", he: "כולם כבר מוכרים ומדברים עליו: הכניסה כאן מאוחרת.", en: "Everyone already sells it and talks about it: entering here is late." }),
+  MEASURING: Object.freeze({ light: "grey", he: "הבדיקה עוד נמשכת. נסו שוב בעוד דקה.", en: "The check is still running. Try again in a minute." }),
 });
-export const LIGHT_NAMES = Object.freeze({ green: ["ירוק", "Green"], yellow: ["צהוב", "Yellow"], red: ["אדום", "Red"], grey: ["נמדד", "Measuring"] });
+export const LIGHT_NAMES = Object.freeze({ green: ["יש מקום להיכנס", "Room to enter"], yellow: ["כדאי לעקוב", "Worth watching"], red: ["השוק כבר צפוף", "The market is crowded"], grey: ["בבדיקה", "Checking"] });
 
 /** The light for a reading (a level the table lacks reads as measuring). */
 export const lightOf = (level) => LIGHTS[Object.prototype.hasOwnProperty.call(LIGHTS, level) ? level : "MEASURING"];
@@ -143,15 +143,15 @@ export function trustItems(board, now = Date.now()) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now));
   const ago = (d) => Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86_400_000);
   const items = [];
+  const a = Array.isArray(board?.anchors?.list) ? board.anchors.list.find((x) => iso.test(String(x?.d)) && Number(x?.height) > 0) : null;
+  if (a && ago(a.d) <= 4) items.push({ id: "bitcoin", he: "מאומת יומית בביטקוין", en: "Verified daily in Bitcoin" });
   const kept = Number(board?.receipt?.sources?.aliexpress?.kept);
   const d = String(board?.receipt?.finished || board?.at || "").slice(0, 10);
   if (Number.isFinite(kept) && kept >= 1000 && iso.test(d) && ago(d) <= 3) {
     const n = new Intl.NumberFormat("en-US").format(Math.floor(kept / 1000) * 1000);
-    items.push({ id: "measured", he: `\u2066${n}+\u2069 מוצרים נמדדו ב־${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}`, en: `${n}+ products measured on ${d}` });
+    items.push({ id: "tracked", he: `\u2066${n}+\u2069 מוצרים במעקב יומי`, en: `${n}+ products tracked daily` });
   }
-  const a = Array.isArray(board?.anchors?.list) ? board.anchors.list.find((x) => iso.test(String(x?.d)) && Number(x?.height) > 0) : null;
-  if (a && ago(a.d) <= 4) items.push({ id: "bitcoin", he: "חתום יומית בביטקוין", en: "Sealed daily in Bitcoin" });
-  items.push({ id: "live", he: "בדיקה חיה", en: "A live check" });
+  if (!items.length) items.push({ id: "live", he: "בדיקה חיה, תוך שניות", en: "A live check, in seconds" });
   return items;
 }
 
@@ -164,7 +164,7 @@ export function mountTrapCheck(doc = document) {
   let gold = null;
   getJson("/api/v2/pulse").then((p) => { gold = goldLine(p?.gold); }).catch(() => {});
   getJson("/radar/board.json").then((b) => {
-    for (const t of doc.querySelectorAll("[data-trust]")) t.replaceChildren(...trustItems(b).map((x) => el("span", {}, T(x.he, x.en))));
+    for (const t of doc.querySelectorAll("[data-trust-text]")) t.textContent = trustItems(b).map((x) => T(x.he, x.en)).join(" · ");
   }).catch(() => {});
   for (const box of doc.querySelectorAll("[data-trap-check]")) {
     const form = box.querySelector("form");
@@ -174,7 +174,7 @@ export function mountTrapCheck(doc = document) {
     const show = (...kids) => out.replaceChildren(...kids);
     const next = () => {
       const links = el("p", { class: "trap-links" });
-      if (gold) links.append(`🥇 ${T(gold.he, gold.en)} · `);
+      if (gold) links.append(`${T(gold.he, gold.en)} · `);
       if (gold?.state === "open") links.append(el("a", { href: "/v2-account#gold" }, T("לפתוח את מעטפת הזהב", "Open the gold envelope")), " · ");
       links.append(el("a", { href: TELEGRAM, rel: "noopener" }, T("עדכוני הבוקר בטלגרם", "Morning updates on Telegram")));
       return links;
@@ -190,13 +190,12 @@ export function mountTrapCheck(doc = document) {
         if (!id) { const s = stopOf(first, ask); show(el("p", {}, T(s.he, s.en)), next()); return; }
         const r = readingOf(await getJson(hypeUrl(id)));
         const light = lightOf(r.level);
-        const head = el("div", { class: "light-head" }, el("span", { class: "lamp", "aria-hidden": "true" }), T(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1]));
-        if (r.phrase) head.append(" · ", el("bdi", { dir: "ltr" }, r.phrase));
+        const meta = `${r.phrase ? `${r.phrase} · ` : ""}${r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות דומות באליאקספרס · נבדק עכשיו`, `${new Intl.NumberFormat("en-US").format(r.listings)} similar AliExpress listings · checked now`) : T("נבדק עכשיו", "Checked now")}`;
         show(el("div", { class: `light is-${light.light}` },
-          head,
+          el("span", { class: "verdict" }, el("span", { class: "dot", "aria-hidden": "true" }), T(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])),
           el("p", { class: "light-line" }, T(light.he, light.en)),
-          el("p", { class: "fine" }, r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות דומות באליאקספרס · נמדד עכשיו`, `${new Intl.NumberFormat("en-US").format(r.listings)} similar AliExpress listings · measured now`) : T("נמדד עכשיו", "Measured now")),
-          el("a", { class: "next", href: nextStepUrl(id) }, T("לבדיקה המלאה", "The full check"))),
+          el("p", { class: "light-meta" }, meta),
+          el("a", { class: "next", href: nextStepUrl(id) }, T("לבדיקה המלאה", "See the full check"))),
         next());
       } catch { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); }
       finally { btn.disabled = false; btn.textContent = T("בדיקה", "Check"); }

@@ -93,7 +93,7 @@ async function picks() {
       // The crowding guard: held for the subscribers who already hold it; graded in public like every claim.
       row.textContent = "נעולה להגנת מנויים קיימים. הציון שלה מתפרסם בפומבי ביום שנקבע לה.";
     } else if (p.kind === "growth" || p.kind === "trap") {
-      if (p.gold) row.append(p.gold.mine ? `🥇 מעטפת הזהב שלך · בלעדית עד ${day(p.gold.until)} · ` : "🥇 מעטפת זהב · ");
+      if (p.gold) row.append(p.gold.mine ? `מעטפת הזהב שלך · בלעדית עד ${day(p.gold.until)} · ` : "מעטפת זהב · ");
       (p.items || []).slice(0, 10).forEach((it, i) => {
         if (i) row.append(" · ");
         row.append(Object.assign(document.createElement("a"), { href: it.url, target: "_blank", rel: "noopener nofollow", textContent: `פריט ${it.id}` }));

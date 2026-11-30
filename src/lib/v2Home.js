@@ -13,7 +13,7 @@ export const HOME = Object.freeze({
   lead: "כל בוקר רדאר V2 מסמן מוצרים שההזמנות שלהם מתחילות לעלות, לפני שהם הופכים לטרנד.",
   sentence: "כל תחזית ננעלת מראש לפני שהשוק זז — ללא אפשרות עריכה או שינוי בדיעבד.",
   graded: "הציון של כל תחזית מתפרסם ביום שנקבע לה, גם כשהיא מחטיאה.",
-  badge: "מאומת קריפטוגרפית מראש ✓",
+  badge: "מאומת קריפטוגרפית מראש",
   firstSeal: "הנעילה הראשונה נכתבת בריצת הבוקר הקרובה",
   runNote: "היא רצה מיד אחרי ריצת הבוקר של הרדאר הקיים (מתוזמנת ל־07:37 שעון ישראל; GitHub מתחיל אותה לפעמים באיחור).",
   spec: "מפרט אימות טכני",
@@ -26,9 +26,9 @@ const SITE = "https://likelink2.vercel.app"; // src/constants/domain.js PRODUCTI
 
 // 🧭 The three paths (the owner, 30.11: "a smart path router, three clean cards, one click").
 export const ROUTES = Object.freeze([
-  Object.freeze({ id: "buyers", to: "/magic", icon: "🛍️", he: "קונים חכמים", en: "Smart buyers", lineHe: "בדיקת מבצע אמיתי ורוויה לפני שקונים", lineEn: "Check a real deal and saturation before you buy" }),
-  Object.freeze({ id: "sellers", to: "/radar", icon: "🏪", he: "סוחרים וחנויות", en: "Sellers and shops", lineHe: "מעטפת הזהב היומית, מוצרים שמתחילים לרוץ וייצוא ל־Wix", lineEn: "The daily gold envelope, products starting to run, and a Wix export" }),
-  Object.freeze({ id: "proof", to: "/v2", page: true, icon: "🔏", he: "ספר ההוכחות", en: "The proof book", lineHe: "כל התחזיות החתומות בביטקוין, והתוצאות שלהן", lineEn: "Every forecast sealed in Bitcoin, and its results" }),
+  Object.freeze({ id: "buyers", to: "/magic", icon: "bag", he: "קונים חכם", en: "Buy smart", lineHe: "בודקים תוך שניות אם המחיר אמיתי ואם המוצר שווה קנייה", lineEn: "Check in seconds whether the price is real and the product is worth buying" }),
+  Object.freeze({ id: "sellers", to: "/radar", icon: "store", he: "סוחרים וחנויות", en: "Sellers and shops", lineHe: "מוצרים שמתחילים לרוץ, מעטפת הזהב וייצוא בקליק לחנות", lineEn: "Products starting to run, the gold envelope and a one-click export to your shop" }),
+  Object.freeze({ id: "proof", to: "/v2", page: true, icon: "shield", he: "ספר ההוכחות", en: "The proof book", lineHe: "כל התחזיות החתומות בביטקוין והתוצאות שלהן, מתעדכן כל בוקר", lineEn: "Every forecast sealed in Bitcoin and its results, updated every morning" }),
 ]);
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,21 +36,22 @@ const daysAgo = (d, now) => Math.floor((Date.parse(`${israelDayOf(now)}T00:00:00
 const israelDayOf = (now) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now));
 
 /**
- * The trust line under the headline, every item backed by a record and said only while it is fresh (≤ 3 days): how
- * many products the existing radar's last run measured (its run receipt's kept count, rounded down: "8,000+"), the
- * Bitcoin anchoring of its daily root (a block verified within 4 days), and the live check itself. Null items drop.
+ * The verification badge at the top (the owner, 30.11: "a bank-grade pill: verified daily in Bitcoin · 8,000+ products
+ * tracked"), every part backed by a record and said only while it is fresh: the Bitcoin anchoring of the existing
+ * radar's daily root (a block verified within 4 days) and how many products its last run measured (the run receipt's
+ * kept count, rounded down to the thousand, within 3 days). Without either, the badge names the live check only.
  */
 export function trustLine(board, now = Date.now()) {
   const items = [];
+  const a = Array.isArray(board?.anchors?.list) ? board.anchors.list.find((x) => ISO.test(String(x?.d)) && Number(x?.height) > 0) : null;
+  if (a && daysAgo(a.d, now) <= 4) items.push({ id: "bitcoin", he: "מאומת יומית בביטקוין", en: "Verified daily in Bitcoin" });
   const kept = Number(board?.receipt?.sources?.aliexpress?.kept);
   const d = String(board?.receipt?.finished || board?.at || "").slice(0, 10);
   if (Number.isFinite(kept) && kept >= 1000 && ISO.test(d) && daysAgo(d, now) <= 3) {
     const n = new Intl.NumberFormat("en-US").format(Math.floor(kept / 1000) * 1000);
-    items.push({ id: "measured", he: `\u2066${n}+\u2069 מוצרים נמדדו ב־${dmy(d).replace(/\.\d{4}$/, "")}`, en: `${n}+ products measured on ${d}` });
+    items.push({ id: "tracked", he: `\u2066${n}+\u2069 מוצרים במעקב יומי`, en: `${n}+ products tracked daily` });
   }
-  const a = Array.isArray(board?.anchors?.list) ? board.anchors.list.find((x) => ISO.test(String(x?.d)) && Number(x?.height) > 0) : null;
-  if (a && daysAgo(a.d, now) <= 4) items.push({ id: "bitcoin", he: "חתום יומית בביטקוין", en: "Sealed daily in Bitcoin" });
-  items.push({ id: "live", he: "בדיקה חיה", en: "A live check" });
+  if (!items.length) items.push({ id: "live", he: "בדיקה חיה, תוך שניות", en: "A live check, in seconds" });
   return items;
 }
 
@@ -75,7 +76,7 @@ export function runningList(board, max = 4) {
 /** The plans (₪, VAT included). The live answer of /api/v2/plans wins; these are its fallback only. */
 export const HOME_PLANS = Object.freeze({
   free: { name: "Free", m: 0, y: 0, gets: ["התראות נבחרות", "ספר ההוכחות הפתוח: כל תחזית נעולה ואימות שלה בדפדפן"] },
-  pro: { name: "Pro", m: 149, y: 1390, gets: ["כל מה שב־Free", "התחזיות הנעולות של היום, לפני שהן נחשפות לציבור ביום הציון שלהן"] },
+  pro: { name: "Pro", m: 149, y: 1390, tag: "מומלץ", tagEn: "Recommended", gets: ["כל מה שב־Free", "התחזיות הנעולות של היום, לפני שהן נחשפות לציבור ביום הציון שלהן"] },
   biz: { name: "Business", m: 399, y: 3790, gets: ["כל מה שב־Pro", "כל המוצרים והמועמדים הנעולים של היום, כולל הדירוג המלא וייצוא קובץ CSV יומי"] },
 });
 
@@ -230,7 +231,7 @@ export function homeStaticMain() {
   const plan = (p) => `<li><strong>${esc(p.name)}</strong> · ${p.m > 0 ? `${esc(ils(p.m))} לחודש או ${esc(ils(p.y))} לשנה` : esc(ils(0))} · ${esc(p.gets.join(" · "))}</li>`;
   return `<main>
           <h1>${esc(HOME.title)}</h1>
-          <p>כתבו שם של מוצר או הדביקו קישור מאליאקספרס, וקבלו תוך שניות סימון ירוק, צהוב או אדום: כמה השוק כבר רווי סביבו.</p>
+          <p>כתבו שם של מוצר או הדביקו קישור מאליאקספרס, וקבלו תוך שניות סימון ירוק, צהוב או אדום: כמה מוכרים כבר מוכרים אותו.</p>
           <ul>${ROUTES.map((r) => `<li><a href="${esc(r.to)}">${esc(r.he)}</a> · ${esc(r.lineHe)}</li>`).join("")}</ul>
           <h2>${esc(HOME.how)}</h2>
           <p>${esc(HOME.lead)} ${esc(HOME.sentence)} ${esc(HOME.graded)}</p>
