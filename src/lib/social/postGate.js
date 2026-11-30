@@ -118,7 +118,8 @@ export function candidates({ board = null, locked = true, evidence = null, tally
     const off = Math.round((1 - v.now / v.usual) * 100);
     const image = (p.images || []).concat(p.image || []).find(heroOk) || null;
     if (off < SOCIAL.minDealPct || !image || hasBrandName(p.title)) continue;
-    out.push({ kind: "deal", id, title: String(p.title || "").slice(0, 80), image: p.heroImage && heroOk(p.heroImage) ? p.heroImage : image, score: 1000 + off,
+    // A photo a person or the studio-look runner already checked (no words on it, no collage) comes first.
+    out.push({ kind: "deal", id, title: String(p.title || "").slice(0, 80), image: p.heroImage && heroOk(p.heroImage) ? p.heroImage : image, score: 1000 + off + (p.photoPicked ? 500 : 0),
       fields: { raised: num(tally?.raised) > 0 && tally?.d === today ? nf.format(tally.raised) : null, since: dm(v.since), low: v.state === "REAL_LOW" ? 1 : null, off: `${off}%` },
       chip: `${ils(v.now)} במקום ${ils(v.usual)}`,
       stamp: `המחיר נרשם כל בוקר מ־${dm(v.since)} · חתום בביטקוין`,

@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { planPost } from "../../src/lib/social/postGate.js";
 import { dealVerdict, honestTally } from "../../src/lib/growth/realDeal.js";
 import { imageCandidates } from "../../src/lib/v2/editorial.js";
+import { PHOTO_PICKS } from "../../src/lib/v2/photoPicks.js";
 
 const PRICES = "https://hen63165-dotcom.github.io/likelink/radar/prices";
 const israelDay = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now));
@@ -33,7 +34,8 @@ export async function dealsFor(products = [], hotIds = [], today, { fetchJson })
     const series = shards.get(k)?.[id];
     if (!series) continue;
     // The clearest store photo first (the photo picks of scripts/media/studio-look, then the store's own).
-    out.push({ product: { ...p, heroImage: imageCandidates(p).find((u) => /^https:/.test(u)) || p.image }, verdict: dealVerdict(series, { today }) });
+    const hero = imageCandidates(p).find((u) => /^https:/.test(u)) || p.image;
+    out.push({ product: { ...p, heroImage: hero, photoPicked: Boolean(PHOTO_PICKS[p.id]) && hero === PHOTO_PICKS[p.id] }, verdict: dealVerdict(series, { today }) });
   }
   return out;
 }
