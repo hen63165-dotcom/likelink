@@ -256,7 +256,7 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
   const opener = useRef(null);
   const closeMenu = useCallback(() => setMenu(false), []);
   useEffect(() => setMenu(false), [routeType]);
-  const authTip = L("הסטודיו של מי שממליץ על מוצרים, בחינם. כדי לקנות לא צריך להירשם.", "The Studio for people who recommend products, free. You can shop without an account.");
+  const authTip = L("הסטודיו של מי שממליץ על מוצרים, בחינם. הקנייה פתוחה לכולם, גם בלי חשבון.", "The Studio for people who recommend products, free. Shopping is open to everyone, account or none.");
 
   return (
     <div className="lx" dir={he ? "rtl" : "ltr"} data-theme={theme}>
@@ -268,7 +268,6 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
           <div className="lx-top-actions">
             <Go to="/search" className="lx-top-round" aria-label={L("חיפוש", "Search")}><Search size={21} strokeWidth={1.75} /></Go>
             <Go to={STUDIO_LOGIN} className="lx-top-btn lx-top-btn-line lx-top-wide" data-tip={authTip}>{L("כניסה", "Log in")}</Go>
-            <Go to={STUDIO_SIGNUP} className="lx-top-btn lx-top-btn-dark" data-tip={authTip}>{L("פתיחת סטודיו", "Open a Studio")}</Go>
             <button ref={opener} type="button" className="lx-top-icon" data-notip onClick={() => setMenu((m) => !m)} aria-label={menu ? L("סגירת התפריט", "Close menu") : L("תפריט", "Menu")} aria-expanded={menu} aria-controls="lx-menu">
               {menu ? <X size={26} strokeWidth={1.5} /> : <Menu size={26} strokeWidth={1.5} />}
             </button>

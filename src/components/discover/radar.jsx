@@ -17,8 +17,10 @@ import { landingAttribution } from "../../lib/attribution.js";
 import { storage } from "../../lib/storage.js";
 import { sanitizeBoard } from "../../lib/growth/radarBoard.js";
 import { RADAR_CLAIM } from "../../lib/growth/radarStatic.js";
-import { RIcon, plain, usePlainL } from "./radarDisplay.jsx";
-import { statusBadge } from "../../lib/v2Home.js";
+import { CoverFallback, EditorialCard, RIcon, plain, usePlainL } from "./radarDisplay.jsx";
+import { StoryStrip } from "./StoryStrip.jsx";
+import { cardTitle } from "../../lib/heName.js";
+import { STATUS_BADGES, statusBadge } from "../../lib/v2Home.js";
 import { CAPABILITY_CLASSES, EXIT_LABELS, EXIT_WHY, INSTRUMENTS, NEXT_DOORS, SECTION_TABS, SOURCE_STATES, capabilityMap, findFacts, provenRecord, recordView, resultText, sourcesView } from "../../lib/growth/radarCore.js";
 import { PATH_STEPS } from "../../lib/growth/trendPath.js";
 import { regradeEvidence, verifyBooks } from "../../lib/growth/radarVerify.js";
@@ -1308,30 +1310,29 @@ function FreshRisers({ fresh, world = null, gap = null, day = null }) {
         {fresh.recent?.length ? <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>{fresh.recent.map((c) => `${c.result === "HIT" ? L("פגע", "Hit") : L("החטיא", "Miss")}: ${c.title.slice(0, 40)} (${dm(c.at)}, ${c.growth > 0 ? "+" : ""}${c.growth}%)`).join(" · ")}</p> : null}
         {fresh.risers.length ? (
           <>
-            <p className="mt-2 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("#פרסומת · כפתור החנות הוא קישור שותפים", "#ad · the store button is an affiliate link")}</p>
-            <ul className="mt-3 grid gap-3 md:grid-cols-2">
+            <ul className="lx-ed-grid">
               {fresh.risers.map((r) => (
-                <li key={r.id} className="lx-card lx-rdr-item p-3">
-                  <div className="lx-rdr-prod">
-                    <div className="lx-rdr-prod-pic"><Img src={r.image} alt={r.title} loading="lazy" style={{ width: 72, height: 72, objectFit: "cover" }} /></div>
-                    <div className="lx-rdr-prod-main">
-                      <p className="lx-rdr-prod-title" dir="ltr">{r.title}</p>
-                      <span className="lx-rdr-status is-green">{L("מזנק עכשיו", "Surging now")}</span>
-                    </div>
-                    <a href={r.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit(`fresh-${r.category || "new"}`, r.buy)} className="lx-btn lx-btn-ink lx-rdr-prod-go">{L("לחנות", "Store")} <ExternalLink size={12} aria-hidden="true" /></a>
-                  </div>
-                  <details className="lx-rdr-more">
-                    <summary>{L("המספרים והחתימה", "The numbers and the seal")}</summary>
+                <li key={r.id}>
+                  <EditorialCard
+                    media={<Img src={r.image} alt="" loading="lazy" />}
+                    status={STATUS_BADGES.RUNNING}
+                    pct={r.weekPct}
+                    pctNote={L("בשבוע", "a week")}
+                    kicker={AREA_HE[r.category] || L("מוצר חדש של השנה", "A new listing this year")}
+                    title={cardTitle(r.title, AREA_HE[r.category])}
+                    cta={<a href={r.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit(`fresh-${r.category || "new"}`, r.buy)} className="lx-ed-cta">{L("לחנות", "Store")}<span className="lx-ed-ad">{L("פרסומת", "Ad")}</span></a>}
+                    drawerLabel={L("המספרים, החתימה ושם המוכר", "The numbers, the seal and the seller's name")}
+                  >
+                    <p className="lx-ed-seller">{L("השם של המוכר באליאקספרס:", "The seller's name on AliExpress:")}<span dir="ltr">{r.title}</span></p>
                     <FindFacts f={r} kind="fresh" day={day} />
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {r.check ? <Go to={r.check} className="lx-btn lx-btn-ghost" style={{ minHeight: 34, padding: "4px 12px", fontSize: 12 }}>{L("מה לבדוק", "What to check")}</Go> : null}
                       <Go to={`/studio/add-product?from=radar&u=${encodeURIComponent(`https://www.aliexpress.com/item/${r.id}.html`)}`} className="lx-btn lx-btn-ghost" style={{ minHeight: 34, padding: "4px 12px", fontSize: 12 }} data-tip={L("פותח את הסטודיו עם המוצר, ואת מדביקה את קישור השותפים שלך", "Opens your studio with the item; you paste your own affiliate link")}>{L("📲 לחנות שלי", "📲 To my store")}</Go>
                     </div>
-                  </details>
+                  </EditorialCard>
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[11px]" style={{ color: "var(--lx-muted)" }}>{L("קצב של שבוע הוא הסימן המוקדם, והציון אחרי 14 יום מראה אם פגע. השם הוא המילים של המוכר באליאקספרס.", "A week's pace is the early sign; the grade after 14 days shows whether it hit. The name is the seller's own words on AliExpress.")}</p>
           </>
         ) : (
           <p className="mt-3 text-[14px] font-bold">{fresh.tracking ? L(`הרדאר עוקב מ־${dm(fresh.since)} אחרי ${fresh.tracking} מודעות חדשות של השנה. מוצר יופיע כאן רק כשההאצה שלו תחזיק שתי מדידות ברצף, אז הראשונים יופיעו בעוד כמה ימים. עד אז הרדאר מודד.`, `Tracking ${fresh.tracking} new listings since ${dm(fresh.since)}. Fast risers show here once two readings are at least 3 days apart.`) : L("הרדאר מתחיל לעקוב אחרי מודעות חדשות של השנה מהבדיקה הבאה.", "The radar starts tracking this year's new listings from the next reading.")}</p>
@@ -1409,25 +1410,27 @@ function FindsWatch({ watch = [] }) {
     <div className="mt-6" id="watch">
       <h3 className="text-[18px] font-black"><RIcon e="🚪" />{L("🚪 אחרי שהרדאר מצא: מתי לעצור", "🚪 After the radar found it: when to stop")}</h3>
       <p className="mt-1 text-[13px] leading-6" style={{ color: "var(--lx-muted)" }}>{L("כל מוצר שהרדאר מצא נבדק מחדש כל בוקר, 14 יום, לפי ההזמנות בחנות.", "Every product the radar found is checked again every morning for 14 days, from the store's orders.")}</p>
-      <ul className="mt-3 grid gap-2">
-        {watch.map((w) => (
-          <li key={w.id} className="lx-card lx-rdr-item p-3">
-            {(() => {
-              const b = statusBadge(w.exit, w.why);
-              return (
-                <div className="lx-rdr-prod">
-                  <div className="lx-rdr-prod-pic">{w.image ? <Img src={w.image} alt={w.title} loading="lazy" style={{ width: 72, height: 72, objectFit: "cover" }} /> : <RIcon e="📦" size={26} />}</div>
-                  <div className="lx-rdr-prod-main">
-                    <p className="lx-rdr-prod-title" dir="ltr">{w.title}</p>
-                    <span className={`lx-rdr-status is-${b.tone}`} data-tip={w.why ? L(EXIT_WHY[w.why].he, EXIT_WHY[w.why].en) : undefined}>{L(b.he, b.en)}</span>
-                    <p className="lx-rdr-prod-meta" title={L("השינוי בהזמנות מאז שנמצא · היום מתוך 14", "Change in orders since found · day of 14")}>{w.progress !== null ? `\u2066${w.progress > 0 ? "+" : ""}${w.progress}%\u2069 · ` : ""}{L(`יום ${w.dayN}/14`, `day ${w.dayN}/14`)}</p>
-                  </div>
-                  {/^\d{6,20}$/.test(String(w.id || "")) ? <Go to={`/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${w.id}.html`)}`} className="lx-btn lx-btn-ink lx-rdr-prod-go">{L("לבדיקה", "Check")}</Go> : null}
-                </div>
-              );
-            })()}
-          </li>
-        ))}
+      <ul className="lx-ed-grid">
+        {watch.map((w) => {
+          const b = statusBadge(w.exit, w.why);
+          return (
+            <li key={w.id}>
+              <EditorialCard
+                media={w.image ? <Img src={w.image} alt="" loading="lazy" /> : null}
+                status={b}
+                pct={w.progress}
+                pctNote={L("מאז שנמצא", "since found")}
+                kicker={L(`יום ${w.dayN} מתוך 14`, `Day ${w.dayN} of 14`)}
+                title={cardTitle(w.title)}
+                cta={/^\d{6,20}$/.test(String(w.id || "")) ? <Go to={`/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${w.id}.html`)}`} className="lx-ed-cta">{L("לבדיקה", "Check")}</Go> : null}
+                drawerLabel={L("המספרים ושם המוכר", "The numbers and the seller's name")}
+              >
+                <p className="lx-ed-seller">{L("השם של המוכר באליאקספרס:", "The seller's name on AliExpress:")}<span dir="ltr">{w.title}</span></p>
+                <p className="lx-ed-seller">{L(`נמצא ב־${dm(w.called)}`, `Found ${dm(w.called)}`)}{w.weekPct !== null ? L(` · קצב \u2066${w.weekPct > 0 ? "+" : ""}${w.weekPct}%\u2069 בשבוע`, ` · pace ${w.weekPct > 0 ? "+" : ""}${w.weekPct}% a week`) : ""}{w.why ? ` · ${L(EXIT_WHY[w.why].he, EXIT_WHY[w.why].en)}` : ""}</p>
+              </EditorialCard>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -2749,7 +2752,7 @@ const RADAR_TABS = [
   { id: "proof", he: "ההוכחה", en: "The proof" },
   { id: "tools", he: "כלי הרדאר", en: "Radar tools" },
   { id: "research", he: "מחקר עומק", en: "Deep research" },
-  { id: "plans", he: "מסלולים ומחיר", en: "Plans & pricing" },
+  { id: "plans", he: "מסלולים ומחיר", en: "Plans & pricing", short: "מחירים", shortEn: "Pricing" },
 ];
 const TAB_OF = SECTION_TABS;
 // The raw customs and factory numbers (CN codes, NESOI lines, store ids) live in their own tab (the owner, 30.11:
@@ -2781,7 +2784,7 @@ function RadarTabs({ tab, onPick }) {
       <div className="lx-wrap">
         <div role="tablist" className="lx-rdr-tablist" onKeyDown={keys}>
           {RADAR_TABS.map((t) => (
-            <button key={t.id} type="button" role="tab" id={`rdr-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`rdr-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1} className="lx-rdr-tab" onClick={() => onPick(t.id)}>{L(t.he, t.en)}</button>
+            <button key={t.id} type="button" role="tab" id={`rdr-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`rdr-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1} className="lx-rdr-tab" onClick={() => onPick(t.id)}>{t.short ? <><span className="lx-rdr-tab-long">{L(t.he, t.en)}</span><span className="lx-rdr-tab-short">{L(t.short, t.shortEn)}</span></> : L(t.he, t.en)}</button>
           ))}
         </div>
       </div>
@@ -2867,6 +2870,7 @@ export function RadarPage() {
 
   return (
     <>
+      <StoryStrip board={board} className="lx-st-radar-page" />
       <section className="lx-profile lx-rdr-hero">
         <div className="lx-wrap lx-rdr-grid py-10 md:py-14">
           <RadarScope />
@@ -3096,6 +3100,7 @@ export function RadarPage() {
           </div>
         </div>
       </section>
+      <p className="lx-wrap lx-rdr-footnote">{L("#פרסומת · כפתורי ״לחנות״ ברדאר הם קישורי שותפים של LikeLink. ההסברים על כל מספר נמצאים ב״איך הרדאר בוחר״ שבכל חלק.", "#ad · the radar's Store buttons are LikeLink affiliate links. Every number is explained under \"How the radar picks\" in each part.")}</p>
     </>
   );
 }

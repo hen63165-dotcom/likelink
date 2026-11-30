@@ -425,3 +425,7 @@
 @media (prefers-reduced-motion: reduce) { .lx .v2h-sample img, .lx .v2h-env { transition: none; } .lx .v2h-env.is-loading { animation: none; } }
 /* The site's legacy image rule squares every picture (luxury.css, !important): the samples keep their round corners. */
 html body .lx .v2h-sample img { width: 64px !important; height: 64px !important; border-radius: 18px !important; background: var(--v2h-paper) !important; }
+/* The stories sit at the very top of the home; the samples are round, like the stories (30.11). */
+.lx .v2h-stories { padding-top: 14px; }
+html body .lx .v2h-sample img { border-radius: 50% !important; }
+.lx .v2h-hero { padding-top: 18px; }

@@ -237,3 +237,70 @@ test("the radar page draws its frozen words without emojis, with thin line icons
     assert.ok(ICON_OF["🏭"]);
   }
 });
+
+// The feed pass (the owner, 30.11: stories like LTK and Terminal X, large editorial cards, calm between cards, a
+// minimal header, tabs that fit a phone). Display only; no network in these tests.
+test("the stories: the radar's own story first (a number, never the sealed product), then one video per product", async () => {
+  const { storiesOf, storyName } = await import("../src/lib/v2/stories.js");
+  const board = { envelopes: [{ book: "fresh", sealed: "2026-11-25", due: "2026-12-09", dayN: 4, change: 49.4 }] };
+  const products = [{ id: "p1", title: "צמיד טניס מואסניט ATTAGEMS", image: "https://ae-pic-a1.aliexpress-media.com/kf/a.jpg" }, { id: "p2", title: "טבעת כסף 925 קלאסית", image: "https://ae-pic-a1.aliexpress-media.com/kf/b.jpg" }];
+  const reels = [
+    { id: "v-a", url: "/media/reels/a.mp4", poster: "/media/reels/a-cover.jpg", style: "luna_talking", productIds: ["p1"], createdAt: 2 },
+    { id: "v-b", url: "/media/reels/b.mp4", poster: "/media/reels/b-cover.jpg", style: "seller_video", productIds: ["p1"], createdAt: 1 },
+    { id: "v-c", url: "/media/reels/c.mp4", poster: "", style: "seller_video", productIds: ["p2"], createdAt: 1 },
+    { id: "v-x", url: "javascript:alert(1)", poster: "/x.jpg", style: "seller_video", productIds: ["p2"] },
+  ];
+  const s = storiesOf({ reels, products, board });
+  assert.deepEqual(s.map((x) => x.id), ["radar", "v-b", "v-c"], "the radar first; one story per product, the seller's video before Luna; an unsafe address never");
+  assert.equal(s[0].change, 49.4);
+  assert.equal(s[0].to, "/radar#envelopes");
+  assert.ok(!("cover" in s[0]) && !("url" in s[0]) && !("title" in s[0]), "the radar's story carries no picture, video or name");
+  assert.equal(s[1].to, "/p/p1");
+  assert.equal(s[1].ctaHe, "לפרטים");
+  assert.equal(s[2].cover, products[1].image, "a video without a cover shows the product's own picture");
+  assert.equal(storyName(products[0]), "צמיד טניס");
+  assert.deepEqual(storiesOf({}), []);
+  const strip = read("src/components/discover/StoryStrip.jsx");
+  for (const t of [...strip.matchAll(/L\("((?:\\.|[^"\\])*)"/g)].map((m) => m[1])) assert.ok(!NO_WORD.test(t) && !EMOJI.test(t), t);
+  assert.match(strip, /aria-modal="true"/);
+  assert.match(strip, /aria-label=\{L\("סגירה", "Close"\)\}/);
+  assert.match(strip, /REEL_STYLE_LABELS\[s\.style\]/, "every video story shows its truth label");
+  assert.match(read("src/components/discover/radarHome.jsx"), /<StoryStrip board=\{board\}/);
+  assert.match(read("src/components/discover/radar.jsx"), /<StoryStrip board=\{board\}/);
+});
+
+test("a Hebrew name from a fixed list of what things are, skipping what an accessory fits; the seller's words in the drawer", async () => {
+  const { heName, cardTitle } = await import("../src/lib/heName.js");
+  assert.equal(heName("2 in 1 Oil Sprayer Bottle for Air Fryer, Kitchen Glass Oil Dispenser"), "מרסס שמן");
+  assert.equal(heName("Moissanite Tennis Bracelet, Platinum Plated"), "צמיד טניס");
+  assert.equal(heName("Women Hoop Earrings"), "עגילים", "an earring is never a ring");
+  assert.equal(heName("Silicone Case for Phone 15"), null, "unknown stays unknown, never a guess");
+  assert.equal(cardTitle("Silicone Case for Phone 15", "מטבח"), "מטבח");
+  assert.equal(cardTitle("zzz"), "מוצר חדש");
+  const radar = read("src/components/discover/radar.jsx");
+  const fresh = radar.slice(radar.indexOf("function FreshRisers("), radar.indexOf("\nfunction ", radar.indexOf("function FreshRisers(") + 10));
+  assert.match(fresh, /<EditorialCard/);
+  assert.match(fresh, /title=\{cardTitle\(r\.title, AREA_HE\[r\.category\]\)\}/);
+  assert.match(fresh, /<p className="lx-ed-seller">[^\n]*<span dir="ltr">\{r\.title\}<\/span>/, "the seller's English words live inside the drawer");
+  assert.doesNotMatch(fresh, /כפתור החנות הוא קישור שותפים|השם הוא המילים של המוכר|קצב של שבוע הוא הסימן המוקדם/, "no repeated lines between the cards");
+  assert.match(fresh, /className="lx-ed-cta">\{L\("לחנות", "Store"\)\}<span className="lx-ed-ad">\{L\("פרסומת", "Ad"\)\}<\/span>/, "the store button still says it is an ad, next to the link");
+  assert.equal((radar.match(/lx-rdr-footnote/g) || []).length, 1, "one affiliate note for the whole page");
+  const watch = radar.slice(radar.indexOf("function FindsWatch("), radar.indexOf("\nfunction ", radar.indexOf("function FindsWatch(") + 10));
+  assert.match(watch, /<EditorialCard/);
+  assert.doesNotMatch(watch, /RIcon e="📦"/, "a product without a picture gets the branded cover, never a box icon");
+  const disp = read("src/components/discover/radarDisplay.jsx");
+  assert.match(disp, /export function CoverFallback\(\)[\s\S]*strokeWidth="1\.5"/);
+  const css = read("src/public.css");
+  assert.match(css, /\.lx-ed-media \{ position: relative; height: 200px;[^}]*border-radius: 16px 16px 0 0;/, "the picture is at least 180 px tall on a phone, rounded on top");
+  assert.match(css, /\.lx-ed-fallback \{[^}]*linear-gradient\(135deg, #E9D8B4/);
+});
+
+test("a calm header and radar tabs that fit a phone", () => {
+  const shell = read("src/components/discover/PublicShell.jsx");
+  const bar = shell.slice(shell.indexOf('<header className="lx-top">'), shell.indexOf("<MenuPanel", shell.indexOf('<header className="lx-top">')));
+  assert.doesNotMatch(bar, /פתיחת סטודיו|STUDIO_SIGNUP/, "the sticky bar carries the logo, the search and the menu");
+  assert.match(shell, /L\("פתיחת סטודיו בחינם", "Open a free Studio"\)/, "the menu still opens a Studio");
+  const radar = read("src/components/discover/radar.jsx");
+  assert.match(radar, /\{ id: "plans", he: "מסלולים ומחיר", en: "Plans & pricing", short: "מחירים", shortEn: "Pricing" \}/);
+  assert.match(read("src/public.css"), /\.lx \.lx-rdr-tablist \{ display: grid; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
+});

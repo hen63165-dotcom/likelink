@@ -1,0 +1,57 @@
+/* The stories strip and its full-screen preview (StoryStrip.jsx, 30.11). Round faces with a warm gradient ring,
+   a quiet name under each; the preview is black, full screen, the truth label on top, one white button below. */
+.lx .lx-st { margin: 4px auto 0; max-width: 720px; }
+.lx .lx-st-heading { margin: 0 0 8px; padding-inline: 16px; font-size: 13px; font-weight: 700; color: var(--lx-ink-2, #475569); text-align: start; }
+.lx .lx-st-row { display: flex; gap: 14px; margin: 0; padding: 2px 16px 6px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.lx .lx-st-row::-webkit-scrollbar { display: none; }
+.lx .lx-st-row > li { flex: none; }
+.lx .lx-st-item { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 72px; min-height: 0; padding: 0; border: 0; background: none; color: var(--lx-ink, #0F172A); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lx .lx-st-ring { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; padding: 2.5px; background: conic-gradient(from 210deg, #F5C451, #E0A82E, #C2410C, #0F172A, #F5C451); transition: transform 0.18s ease; }
+.lx .lx-st-item.is-radar .lx-st-ring { background: conic-gradient(from 210deg, #10B981, #0EA5E9, #0F172A, #10B981); }
+.lx .lx-st-face { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 2.5px solid var(--lx-paper, #fff); background: #0F172A; color: #FDE68A; }
+html body .lx .lx-st-face img { width: 100% !important; height: 100% !important; aspect-ratio: 1 !important; object-fit: cover !important; border-radius: 50% !important; }
+.lx .lx-st-name { max-width: 76px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 12px; font-weight: 600; line-height: 1.3; text-align: center; }
+@media (hover: hover) { .lx .lx-st-item:hover .lx-st-ring { transform: scale(1.04); } }
+.lx .lx-st-item:active .lx-st-ring { transform: scale(0.96); }
+.lx .lx-st-item:focus-visible { outline: none; }
+.lx .lx-st-item:focus-visible .lx-st-ring { outline: 2px solid var(--lx-ink, #0F172A); outline-offset: 2px; }
+
+/* The radar's own cover: an abstract glow and a thin radar mark, never a product picture. */
+.lx-st-radar { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; background: #0F172A; color: #FDE68A; isolation: isolate; }
+.lx-st-radar i { position: absolute; z-index: -1; border-radius: 50%; filter: blur(6px); }
+.lx-st-radar i:nth-child(1) { width: 80%; height: 80%; top: -20%; inset-inline-end: -20%; background: radial-gradient(circle, rgba(245, 196, 81, 0.9), rgba(245, 196, 81, 0) 70%); }
+.lx-st-radar i:nth-child(2) { width: 70%; height: 70%; bottom: -25%; inset-inline-start: -15%; background: radial-gradient(circle, rgba(16, 185, 129, 0.55), rgba(16, 185, 129, 0) 70%); }
+.lx-st-radar i:nth-child(3) { width: 50%; height: 50%; top: 30%; inset-inline-start: 30%; background: radial-gradient(circle, rgba(253, 230, 138, 0.5), rgba(253, 230, 138, 0) 70%); }
+.lx-st-radar.is-big { width: 160px; height: 160px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.16); }
+
+/* The full-screen preview. */
+.lx-st-view { position: fixed; inset: 0; z-index: 90; display: block; background: #000; color: #fff; font-family: var(--lx-ui, "Inter", "Heebo", system-ui, sans-serif); animation: lx-st-in 0.22s ease both; }
+@keyframes lx-st-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+.lx-st-media { position: absolute; inset: 0; display: grid; place-items: center; }
+html body .lx-st-media video { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; background: #000; }
+.lx-st-radar-full { display: grid; justify-items: center; gap: 10px; padding: 0 28px; text-align: center; background: radial-gradient(120% 80% at 70% 10%, rgba(245, 196, 81, 0.28), transparent 60%), radial-gradient(90% 70% at 20% 90%, rgba(16, 185, 129, 0.22), transparent 60%), #0B1220; position: absolute; inset: 0; align-content: center; }
+.lx-st-kicker { margin: 18px 0 0; padding: 5px 12px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; font-size: 13px; font-weight: 700; color: #FDE68A; }
+.lx-st-surge { margin: 0; font-size: clamp(64px, 20vw, 96px); font-weight: 800; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.lx-st-line { margin: 0; font-size: 16px; line-height: 1.5; color: rgba(255, 255, 255, 0.86); }
+.lx-st-fine { margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.62); }
+.lx-st-top { position: absolute; inset: 0 0 auto; z-index: 2; display: grid; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 28px; background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)); }
+.lx-st-bars { display: flex; gap: 4px; }
+.lx-st-bars span { flex: 1; height: 3px; overflow: hidden; border-radius: 3px; background: rgba(255, 255, 255, 0.32); }
+.lx-st-bars i { display: block; width: 100%; height: 100%; background: #fff; transform-origin: right center; transition: transform 0.1s linear; }
+[dir="ltr"] .lx-st-bars i { transform-origin: left center; }
+.lx-st-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lx-st-who { font-size: 15px; font-weight: 700; }
+.lx-st-close { display: grid; place-items: center; width: 44px; height: 44px; margin-inline-end: -6px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer; }
+.lx-st-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.lx-st-label { justify-self: start; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.92); }
+.lx-st-tap { position: absolute; z-index: 1; top: 120px; bottom: 150px; width: 34%; display: grid; align-items: center; padding: 0 8px; border: 0; background: transparent; color: rgba(255, 255, 255, 0.5); cursor: pointer; }
+.lx-st-tap.is-prev { inset-inline-start: 0; justify-items: start; }
+.lx-st-tap.is-next { inset-inline-end: 0; justify-items: end; }
+.lx-st-tap:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.8); outline-offset: -4px; }
+.lx-st-foot { position: absolute; inset: auto 0 0; z-index: 2; display: grid; gap: 12px; padding: 40px 16px calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.7)); }
+.lx-st-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.45; text-align: start; }
+.lx-st-cta { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 14px; background: #fff; color: #0F172A; font-size: 16px; font-weight: 800; text-decoration: none; }
+@media (min-width: 700px) { .lx-st-view { inset: 24px auto; left: 50%; width: 420px; transform: translateX(-50%); border-radius: 22px; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lx-st-view { animation: none; } .lx .lx-st-ring { transition: none; } }
+/* The portal wrapper: the site's tokens without its page box. */
+.lx.lx-st-portal { position: static; min-height: 0; background: none; }

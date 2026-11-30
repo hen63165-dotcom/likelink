@@ -49,3 +49,50 @@ export function RIcon({ e, size = 20 }) {
   const I = ICON_OF[e] || ICON_OF[String(e).replace(/️/g, "")] || Sparkles;
   return <I className="lx-rdr-hicon" size={size} strokeWidth={1.5} aria-hidden="true" focusable="false" />;
 }
+
+/** The cover of a product with no picture: a warm champagne-to-slate field and one thin radar mark. */
+export function CoverFallback() {
+  return (
+    <span className="lx-ed-fallback" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+        <circle cx="24" cy="24" r="19" /><circle cx="24" cy="24" r="12" opacity="0.7" /><circle cx="24" cy="24" r="2.5" fill="currentColor" stroke="none" /><path d="M24 24 37 11" />
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * One editorial product card (the owner, 30.11: "a large picture, a floating status, a clean Hebrew title, one
+ * button; the seller's raw words and the numbers in the details"). `media` is the picture (or null for the
+ * branded cover), `status` the plain badge ({ tone, he, en }) and `pct` its measured number, `cta` the one button.
+ */
+export function EditorialCard({ media = null, status = null, pct = null, pctNote = null, title, kicker = null, cta = null, drawerLabel, children }) {
+  const { L } = usePlainL();
+  return (
+    <article className="lx-ed">
+      <div className="lx-ed-media">
+        <CoverFallback />
+        {media}
+        {status ? (
+          <span className={`lx-ed-pill is-${status.tone}`}>
+            {L(status.he, status.en)}
+            {pct !== null && pct !== undefined ? <span className="lx-ed-pct"><span dir="ltr">{pct > 0 ? "+" : ""}{pct}%</span>{pctNote ? ` ${pctNote}` : ""}</span> : null}
+          </span>
+        ) : null}
+      </div>
+      <div className="lx-ed-body">
+        <div className="lx-ed-text">
+          {kicker ? <p className="lx-ed-kicker">{kicker}</p> : null}
+          <h3 className="lx-ed-title">{title}</h3>
+        </div>
+        {cta}
+      </div>
+      {children ? (
+        <details className="lx-ed-more">
+          <summary>{drawerLabel || L("הפרטים המלאים", "Full details")}</summary>
+          <div className="lx-ed-drawer">{children}</div>
+        </details>
+      ) : null}
+    </article>
+  );
+}
