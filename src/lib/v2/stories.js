@@ -15,6 +15,7 @@ import { hottestEnvelope } from "../v2Home.js";
 import { circleOf } from "../homeShowcase.js";
 import { REEL_STYLE_LABELS } from "../publicDiscovery.js";
 import { EDITORIAL_STYLES } from "./editorial.js";
+import { showcaseReady } from "./trendRank.js";
 
 const RANK = Object.freeze({ real_ugc: 5, seller_lookbook: 4, seller_photo_reel: 3.5, seller_video: 3, luna_talking: 2, luna_story: 2, luna_tip: 1 });
 const SAFE_URL = /^(?:https:\/\/|\/)[^\s"'<>]+$/;
@@ -90,7 +91,7 @@ export function storiesOf({ reels = [], products = [], board = null, max = 8 } =
     if (out.length >= max) break;
     const pid = String(r.productIds[0]);
     const p = byId.get(pid);
-    if (!p || shown.has(pid)) continue;
+    if (!p || shown.has(pid) || !showcaseReady(p)) continue;
     // The circle's picture is this reel's own cover, else this product's own photo; never one already shown.
     const cover = [r.poster, p.image].find((u) => SAFE_URL.test(String(u || "")) && !covers.has(String(u))) || null;
     if (!cover) continue;

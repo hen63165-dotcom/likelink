@@ -32,3 +32,16 @@ html body .ll-ed-stage > img { position: absolute !important; inset: 0; z-index:
 /* The store's feed: a calm magazine column, three across on a computer (30.11). */
 .lx .ll-store-wrap { max-width: 1120px; }
 @media (min-width: 1024px) { .lx .ll-store-wrap .grid { gap: 24px; } }
+
+/* While a picture loads (30.11): a quiet stone shimmer, never a placeholder card; a picture that fails takes its card away. */
+.ll-ed-loading { position: absolute; inset: 0; z-index: 0; background: linear-gradient(100deg, #F4F2EE 30%, #FAF8F4 50%, #F4F2EE 70%); background-size: 220% 100%; animation: ll-ed-shimmer 1.3s linear infinite; }
+@keyframes ll-ed-shimmer { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .ll-ed-loading { animation: none; } }
+/* The card's two corners (30.11): the heart top-left, the sale top-right, never touching, on a 170 px phone card. */
+.lx .ll-ed-card { position: relative; }
+.lx .ll-ed-card .ll-card-heart { position: absolute; top: 8px; left: 8px; right: auto; z-index: 4; }
+.lx .ll-card-sale { position: absolute; top: 8px; right: 8px; z-index: 3; display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 64px); padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #9A3412; font-size: 11.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
+/* The price: one line, the current price bold, the store's earlier price muted and struck through. */
+.lx .ll-card-price { white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+.lx .ll-card-price > span { flex-wrap: nowrap; }
+.lx .ll-store-note { margin-top: 28px; padding-block: 14px; border-top: 1px solid rgba(15, 23, 42, 0.06); font-size: 12px; line-height: 1.6; color: #64748B; text-align: center; }

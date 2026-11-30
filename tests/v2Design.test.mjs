@@ -409,7 +409,7 @@ test("one picture stage for the whole site: cleanest picture first, a broken or 
   assert.match(comp, /onError=\{next\}/);
   assert.match(comp, /usable\(e\.currentTarget, minWidth\) \? setReady\(true\) : next\(\)/, "a picture that decodes tiny or misshapen is skipped too");
   assert.match(comp, /naturalWidth/);
-  assert.match(comp, /!ready \? <BrandCover/, "until a picture is ready the warm cover shows, never grey");
+  assert.match(comp, /!ready \? \(cover === "plain" \? <span className="ll-ed-loading"/, "until a picture is ready a quiet stone shimmer (or the branded cover) shows, never grey");
   const css = read("src/components/discover/editorialImage.css");
   assert.match(css, /\.ll-ed-stage \{[^}]*background: #F4F2EE;/);
   assert.match(css, /filter: brightness\(1\.02\) contrast\(1\.03\) saturate\(0\.98\);/);
@@ -474,4 +474,93 @@ test("the quick-tap products are the sellers' own photos as LikeLink2 edited the
     assert.ok(readFileSync(`public/samples/${f}`).length > 8000, `${f} ships with the site`);
   }
   assert.doesNotMatch(T, /ae-1005007011405828\.jpg|samples\/p-live-03\.jpg/, "the dim hand shot and the glove on green cloth are out");
+});
+
+// The store fixes and the evergreen engine (the owner, 30.11, two commands merged). Pure; no network.
+test("the evergreen store order: fresh finds rise, what lingers rotates down, real attention and the store's sale count", async () => {
+  const { trendScore, rankTrending } = await import("../src/lib/v2/trendRank.js");
+  const now = Date.parse("2027-03-10T12:00:00+02:00");
+  const day = 86_400_000;
+  const base = { title: "תיק כתף", priceSource: "aliexpress_api", price: 50 };
+  const fresh = trendScore({ ...base, id: "a", createdAt: now - 1 * day }, { now }).score;
+  const older = trendScore({ ...base, id: "b", createdAt: now - 30 * day }, { now }).score;
+  const stale = trendScore({ ...base, id: "c", createdAt: now - 60 * day }, { now });
+  assert.ok(fresh > older && older > stale.score, "newer on the shelf ranks higher, all else equal");
+  assert.equal(stale.parts.linger, -0.3, "past 45 days with no attention it rotates down");
+  const seen = trendScore({ ...base, id: "d", createdAt: now - 60 * day, attention: { views: 20, clicks: 5 } }, { now });
+  assert.equal(seen.parts.linger, 0, "attention keeps an older product in play");
+  assert.ok(seen.score > stale.score);
+  const onSale = trendScore({ ...base, id: "e", createdAt: now - 30 * day, originalPrice: 100 }, { now }).score;
+  assert.ok(onSale > older, "the store's own sale lifts a product");
+});
+
+test("variety: no two neighbours of the same kind when another is waiting, at most two of a kind in the first six", async () => {
+  const { rankTrending } = await import("../src/lib/v2/trendRank.js");
+  const now = Date.parse("2027-03-10T12:00:00+02:00");
+  const mk = (id, title, ageDays) => ({ id, title, createdAt: now - ageDays * 86_400_000 });
+  const list = [mk("r1", "טבעת כסף", 1), mk("r2", "טבעת זהב", 1), mk("r3", "טבעת עדינה", 1), mk("r4", "טבעת פנינה", 2), mk("b1", "תיק כתף", 9), mk("s1", "סוודר סרוג", 9), mk("e1", "עגילים", 9), mk("h1", "שעון יד", 9)];
+  const out = rankTrending(list, { now }).map((p) => p.id);
+  const kind = (id) => id[0];
+  for (let i = 1; i < 6; i++) assert.notEqual(kind(out[i]), kind(out[i - 1]), out.join(","));
+  assert.ok(out.slice(0, 6).filter((id) => kind(id) === "r").length <= 2, out.join(","));
+  assert.equal(out.length, list.length, "nothing is lost, only reordered");
+});
+
+test("every season and every year, computed from the date: no year is written in the engine or the sale calendar", async () => {
+  const { seasonOf, wavesOn, hanukkahStart, trendScore } = await import("../src/lib/v2/trendRank.js");
+  const { activeSeasons, seasonWindow, SALE_SEASONS } = await import("../src/lib/saleSeason.js");
+  const at = (iso) => Date.parse(`${iso}T12:00:00+02:00`);
+  assert.equal(seasonOf(at("2027-01-15")).id, "winter");
+  assert.equal(seasonOf(at("2031-07-15")).id, "summer");
+  assert.equal(seasonOf(at("2029-10-15")).id, "autumn");
+  assert.equal(seasonOf(at("2030-04-15")).id, "spring");
+  assert.ok(wavesOn(at("2027-11-26")).some((w) => w.id === "black-friday"), "Black Friday 2027 is 26.11");
+  assert.ok(wavesOn(at("2032-02-10")).some((w) => w.id === "valentines"));
+  assert.equal(new Date(hanukkahStart(2027)).toISOString().slice(0, 10), "2027-12-25");
+  assert.equal(new Date(hanukkahStart(2030)).toISOString().slice(0, 10), "2030-12-21");
+  assert.deepEqual(seasonWindow(SALE_SEASONS["black-friday"], 2027), { from: "2027-11-12", to: "2027-11-29" });
+  assert.deepEqual(activeSeasons(at("2028-01-01")).map((s) => s.id), ["hanukkah-gifts"], "Hanukkah 2027 runs into January 2028");
+  const winterSweater = trendScore({ id: "w", title: "סוודר סרוג", createdAt: at("2027-01-10") }, { now: at("2027-01-15") }).parts.inSeason;
+  const summerSweater = trendScore({ id: "w", title: "סוודר סרוג", createdAt: at("2027-07-10") }, { now: at("2027-07-15") }).parts.inSeason;
+  assert.ok(winterSweater > summerSweater, "a sweater rises in winter, rests in summer");
+  for (const f of ["src/lib/v2/trendRank.js", "src/lib/saleSeason.js"]) {
+    const code = read(f).replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(code, /["'`]20\d\d-\d\d-\d\d|\b20[2-9]\d\b/, `${f}: no year written in the code`);
+  }
+  for (const w of [...wavesOn(at("2027-11-26")), ...wavesOn(at("2027-02-10")), ...wavesOn(at("2027-08-20"))]) assert.ok(!NO_WORD.test(` ${w.he} `), w.he);
+});
+
+test("pictures rejected by eye never lead: the watermarked heart pendant, the dim hand shot, the glove on green cloth", async () => {
+  const { SHOWCASE_REJECT, rankTrending, showcaseReady } = await import("../src/lib/v2/trendRank.js");
+  const { storiesOf } = await import("../src/lib/v2/stories.js");
+  for (const id of ["ae-1005007822533405", "ae-1005007011405828", "p-live-03"]) assert.ok(SHOWCASE_REJECT[id], id);
+  const list = [{ id: "ae-1005007822533405", title: "שרשרת · נירוסטה · לב" }, { id: "x1", title: "תיק כתף" }];
+  assert.deepEqual(rankTrending(list).map((p) => p.id), ["x1"]);
+  assert.equal(showcaseReady({ id: "p-live-03" }), false);
+  const reels = [{ id: "v1", url: "/r/1.mp4", poster: "/r/1-cover.jpg", style: "seller_lookbook", productIds: ["ae-1005007822533405"] }, { id: "v2", url: "/r/2.mp4", poster: "/r/2-cover.jpg", style: "seller_lookbook", productIds: ["x1"] }];
+  assert.deepEqual(storiesOf({ reels, products: list }).map((s) => s.id), ["v2"]);
+  const T = read("src/lib/v2/trapCheck.js");
+  for (const id of Object.keys(SHOWCASE_REJECT)) assert.ok(!T.includes(`from: "${id}"`), `${id} is never a quick-tap tile`);
+});
+
+test("the store card: heart top-left, sale top-right, one clean price line, no label over the picture, no line repeated per card", () => {
+  const kit = read("src/components/discover/kit.jsx");
+  const card = kit.slice(kit.indexOf("export function ProductCard("), kit.indexOf("\nexport function ", kit.indexOf("export function ProductCard(") + 20));
+  assert.match(card, /className="ll-card-heart"/);
+  assert.match(card, /className="ll-card-sale"/);
+  assert.doesNotMatch(card, /<MediaBadge/, "the media-truth badge lives where the video plays, never over a card's photo");
+  assert.doesNotMatch(card, /עמלה ליוצר|קישור שותפים/, "the affiliate line is said once, in the page's footer");
+  assert.doesNotMatch(card, /product\.merchant/, "no source or shop name squeezed beside the price");
+  assert.match(card, /<div className="ll-card-price mt-auto pt-1">\s*<PriceLine product=\{product\} \/>\s*<\/div>/);
+  assert.match(card, /onGiveUp=\{giveUp\}/, "a card whose picture fails leaves the grid");
+  assert.match(card, /if \(!product \|\| noPicture\) return null;/);
+  const css = read("src/components/discover/editorialImage.css");
+  assert.match(css, /\.ll-card-heart \{ position: absolute; top: 8px; left: 8px; right: auto;/);
+  assert.match(css, /\.ll-card-sale \{ position: absolute; top: 8px; right: 8px;/);
+  assert.match(css, /\.ll-card-price \{ white-space: nowrap;/);
+  const pages = read("src/components/discover/pages.jsx");
+  assert.equal((pages.match(/ll-store-note/g) || []).length, 1, "one affiliate note for the store page");
+  assert.match(pages, /rankTrending\(/);
+  const disp = read("src/components/discover/radarDisplay.jsx");
+  assert.match(disp, /lx-ed is-compact/, "a radar card without a picture is a compact row, never a blank box");
 });

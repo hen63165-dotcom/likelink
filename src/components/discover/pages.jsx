@@ -2,6 +2,7 @@
 // (src/lib/publicDiscovery.js); every section that lacks real evidence shows
 // an honest state instead of a filler.
 import { CATEGORY_GROUPS, groupOf } from "../../lib/v2/editorial.js";
+import { rankTrending, seasonOf, wavesOn } from "../../lib/v2/trendRank.js";
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpLeft,
@@ -386,7 +387,10 @@ export function ProductsPage({ graph, category }) {
   const videoOnly = only === "video";
   let list = inCategory.filter((p) => (!kindNow || productKind(p) === kindNow.id) && (!band || band.test(Number(p.price))) && (!videoOnly || withVideo.has(p.id)));
   const videoCount = inCategory.filter((p) => (!kindNow || productKind(p) === kindNow.id) && withVideo.has(p.id)).length;
-  list = [...list].sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
+  // The evergreen order (src/lib/v2/trendRank.js): fresh finds and real attention first, the season and the year's
+  // waves lifted, what lingers rotates down, variety across kinds, pictures rejected by eye out; the catalog's own
+  // quality order (rankProducts) is one of its inputs.
+  list = rankTrending([...list].sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9)), { qualityOrder: order });
   if (priced && sort === "price-asc") list = [...list].sort((a, b) => (Number(a.price) || Infinity) - (Number(b.price) || Infinity));
   if (priced && sort === "price-desc") list = [...list].sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
 
@@ -454,6 +458,7 @@ export function ProductsPage({ graph, category }) {
           </EmptyState>
         )}
       </section>
+      <p className="lx-wrap ll-store-wrap ll-store-note">{L(`#פרסומת · כל כפתור לחנות כאן הוא קישור שותפים: על קנייה דרכו היוצר/ת מקבל/ת עמלה מהחנות, במחיר זהה בשבילך. העונה עכשיו: ${seasonOf().he}${wavesOn().length ? ` · ${wavesOn().map((w) => w.he).join(" · ")}` : ""}.`, `#ad · every store button here is an affiliate link: the creator earns a commission from the store at the same price for you. The season now: ${seasonOf().id}.`)}</p>
     </>
   );
 }

@@ -113,7 +113,7 @@ export function StoryStrip({ board, className = "" }) {
         {stories.map((s, k) => (
           <li key={s.id}>
             <button type="button" className={`lx-st-item${s.kind === "radar" ? " is-radar" : ""}`} data-product={s.productId || "radar"} onClick={(e) => { last.current = e.currentTarget; setOpen(k); }}>
-              <span className="lx-st-ring"><span className="lx-st-face">{s.kind === "radar" ? <RadarCover /> : <EditorialProductImage candidates={[s.cover]} round minWidth={120} eager onGiveUp={() => drop(s.id)} />}</span></span>
+              <span className="lx-st-ring"><span className="lx-st-face">{s.kind === "radar" ? <RadarCover /> : <EditorialProductImage candidates={[s.cover]} round minWidth={120} eager cover="plain" onGiveUp={() => drop(s.id)} />}</span></span>
               <span className="lx-st-label">{s.kind === "radar" ? L("מהרדאר", "Radar") : L(s.he, s.en)}</span>
             </button>
           </li>

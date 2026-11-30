@@ -384,6 +384,8 @@ function HeroCheck() {
     setHint(L("לחיצה ארוכה בתוך התיבה ואז ״הדבקה״.", "Long-press inside the box, then Paste."));
   };
   const [picked, setPicked] = useState(null);
+  // A tile whose picture fails to load leaves the row: only real, loaded pictures are shown.
+  const [noTile, setNoTile] = useState(() => new Set());
   const tap = (s) => { const link = sampleLink(s.item); setPicked(s.item); setText(link); run(link); };
   const r = st.reading;
   const light = r ? lightOf(r.level) : null;
@@ -400,10 +402,10 @@ function HeroCheck() {
       <div className="v2h-samples" role="group" aria-labelledby="v2h-samples-label">
         <p id="v2h-samples-label" className="v2h-samples-label">{L("לחצו לבדיקה מהירה", "Tap for a quick check")}</p>
         <div className="v2h-samples-row">
-          {SAMPLES.map((s) => (
+          {SAMPLES.filter((s) => !noTile.has(s.item)).map((s) => (
             <SmartTip key={s.item} text={L(TIPS.sample.he, TIPS.sample.en)} hoverOnly className="v2h-sample-tip">
               <button type="button" className={`v2h-sample${picked === s.item ? " is-picked" : ""}`} onClick={() => tap(s)} disabled={st.phase === "busy"} aria-pressed={picked === s.item}>
-                <EditorialProductImage candidates={[s.img]} ratio="1 / 1" minWidth={200} eager className="v2h-sample-pic" />
+                <EditorialProductImage candidates={[s.img]} ratio="1 / 1" minWidth={200} eager cover="plain" onGiveUp={() => setNoTile((g) => new Set([...g, s.item]))} className="v2h-sample-pic" />
                 <span className="v2h-sample-name">{L(s.he, s.en)}</span>
               </button>
             </SmartTip>

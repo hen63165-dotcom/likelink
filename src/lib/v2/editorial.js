@@ -10,7 +10,7 @@ const BRANDS_HE = ["נייקי", "נייק", "אדידס", "גוצ'י", "גוצ�
 const BRAND_PAIRS = ["ראלף לורן", "ניו באלאנס", "ניו בלאנס", "איב סן לורן", "לואי ויטון", "דוקטור מרטינס", "מייקל קורס", "קלווין קליין", "טומי הילפיגר", "מיו מיו"];
 const UNITS = new Set(["קראט", "ס\"מ", "מ\"מ", "מ\"ל", "גרם", "ליטר", "יחידות", "יח'"]);
 const BEFORE_NUMBER = new Set(["לשנת", "שנת", "דגם", "מידה", "גודל", "גרסה", "מודל", "בתקן"]);
-const CONNECTORS = new Set(["עם", "של", "את", "על", "או", "גם", "עבור", "בשביל", "ו", "ב", "ל", "מ", "ה"]);
+const CONNECTORS = new Set(["עם", "של", "את", "על", "או", "גם", "עבור", "בשביל", "ו", "ב", "ל", "מ", "ה", "בסגנון", "בצבע", "בעיצוב", "בגודל", "מסוג", "בדגם"]);
 
 // What a product is, as people say it (the start of a clean title, or the whole name when the seller's words wander).
 export const PHRASES = Object.freeze([

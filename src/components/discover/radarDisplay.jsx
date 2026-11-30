@@ -71,10 +71,34 @@ export function CoverFallback() {
  */
 export function EditorialCard({ images = null, media = null, status = null, pct = null, pctNote = null, title, kicker = null, cta = null, drawerLabel, children }) {
   const { L } = usePlainL();
+  // A card with no picture, or whose picture fails, shows as a compact row: the status and the name, never a blank box.
+  const [noPicture, setNoPicture] = React.useState(false);
+  const giveUp = React.useCallback(() => setNoPicture(true), []);
+  const compact = Array.isArray(images) && (images.filter(Boolean).length === 0 || noPicture);
+  if (compact) {
+    return (
+      <article className="lx-ed is-compact">
+        <div className="lx-ed-body">
+          <div className="lx-ed-text">
+            {status ? <span className={`lx-ed-pill is-${status.tone} is-inline`}><span className="lx-ed-pill-text">{L(status.he, status.en)}{pct !== null && pct !== undefined ? <span className="lx-ed-pct"><span dir="ltr">{pct > 0 ? "+" : ""}{pct}%</span>{pctNote ? ` ${pctNote}` : ""}</span> : null}</span></span> : null}
+            {kicker ? <p className="lx-ed-kicker">{kicker}</p> : null}
+            <h3 className="lx-ed-title">{title}</h3>
+          </div>
+          {cta}
+        </div>
+        {children ? (
+          <details className="lx-ed-more">
+            <summary>{drawerLabel || L("הפרטים המלאים", "Full details")}</summary>
+            <div className="lx-ed-drawer">{children}</div>
+          </details>
+        ) : null}
+      </article>
+    );
+  }
   return (
     <article className="lx-ed">
       <div className="lx-ed-media">
-        {images ? <EditorialProductImage candidates={images} className="lx-ed-fill" /> : <><CoverFallback />{media}</>}
+        {images ? <EditorialProductImage candidates={images} className="lx-ed-fill" cover="plain" onGiveUp={giveUp} /> : <><CoverFallback />{media}</>}
         {status ? (
           <span className={`lx-ed-pill is-${status.tone}`}>
             <SmartTip text={statusTip(status) ? L(statusTip(status).he, statusTip(status).en) : null} label={L("מה זה אומר?", "What does it mean?")}>

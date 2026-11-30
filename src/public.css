@@ -1580,3 +1580,5 @@ body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: #FAF9F7; }
 .lx-ed-pill.is-red::before { background: #DC2626; }
 .lx-ed-pill.is-grey::before { background: #94A3B8; }
 .lx-ed-pill .lx-ed-pct { color: #334155; }
+.lx-ed.is-compact .lx-ed-body { align-items: center; }
+.lx-ed-pill.is-inline { position: static; display: inline-flex; margin-bottom: 6px; box-shadow: none; border: 1px solid rgba(15, 23, 42, 0.06); }

@@ -26,7 +26,7 @@ export function BrandCover({ compact = false }) {
   );
 }
 
-export function EditorialProductImage({ candidates = [], alt = "", ratio = "4 / 3", minHeight = null, round = false, minWidth = 240, eager = false, onGiveUp = null, className = "", children = null }) {
+export function EditorialProductImage({ candidates = [], alt = "", ratio = "4 / 3", minHeight = null, round = false, minWidth = 240, eager = false, onGiveUp = null, cover = "brand", className = "", children = null }) {
   const list = useMemo(() => [...new Set((Array.isArray(candidates) ? candidates : [candidates]).filter(Boolean))], [candidates]);
   const key = list.join("|");
   const [i, setI] = useState(0);
@@ -58,7 +58,8 @@ export function EditorialProductImage({ candidates = [], alt = "", ratio = "4 / 
           onError={next}
         />
       ) : null}
-      {!ready ? <BrandCover compact={round} /> : null}
+      {/* While a picture loads: a quiet stone shimmer (cards, tiles, circles) or the branded cover; never a grey box. */}
+      {!ready ? (cover === "plain" ? <span className="ll-ed-loading" aria-hidden="true" /> : <BrandCover compact={round} />) : null}
       {children}
     </span>
   );
