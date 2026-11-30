@@ -33,10 +33,13 @@ import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 from scipy import ndimage
 
-LABEL = "תמונת המוכר · רקע: LikeLink2"
+LABEL = "תמונת המוכר"
 # Thin, long or worn things whose cut-out came out broken in the pilot (30.11: tennis bracelets with gaps and skin,
 # folded tops, torsos cut at the neck): only the re-tone path, never a cut-out.
 NO_CUTOUT = {"Bracelets", "Necklaces", "Clothing", "Men", "Fitness", "Hair"}
+# The owner, 30.11, after the pilot: "too drawn, not natural; natural, normal, clear, like everyone uploads". The
+# default is now the seller's real photo, chosen and cropped (natural); the backdrop paths stay for reference only.
+MODE = __import__("os").environ.get("STUDIO_MODE", "natural")
 # The owner's example (30.11): a warm stone sweep, lighter towards the top, a soft window light from the upper left.
 TOP, FLOOR, LIGHT = (236, 231, 224), (226, 219, 209), (255, 252, 247)
 UA = {"User-Agent": "LikeLink2-studio-look/1 (+https://likelink2.vercel.app)"}
@@ -289,6 +292,32 @@ def retone(img: Image.Image, alpha: np.ndarray, bg_ref: float, edges: list[str],
     return Image.fromarray(np.clip(canvas, 0, 255).astype(np.uint8), "RGB")
 
 
+def sharpness(img: Image.Image) -> float:
+    g = np.array(img.convert("L").resize((512, round(512 * img.height / img.width))), np.float32)
+    return float(ndimage.laplace(g).var())
+
+
+def natural_crop(img: Image.Image, alpha: np.ndarray, fill: float = 0.68, max_side: int = 1200) -> Image.Image:
+    """The owner, 30.11: "natural, normal, clear photos, like everyone uploads; not drawn". The seller's own photo,
+    every pixel as it was: only a square crop around the product (found by the background-removal mask, used for
+    the crop alone) so the product is large and in the centre. Nothing is painted, recoloured or added."""
+    box = Image.fromarray(alpha).getbbox()
+    w, h = img.size
+    if not box:
+        side = min(w, h)
+        x, y = (w - side) // 2, (h - side) // 2
+    else:
+        bw, bh = box[2] - box[0], box[3] - box[1]
+        side = int(min(min(w, h), max(max(bw, bh) / fill, max(bw, bh) * 1.04)))
+        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        x = int(min(max(cx - side / 2, 0), w - side))
+        y = int(min(max(cy - side / 2, 0), h - side))
+    crop = img.crop((x, y, x + side, y + side))
+    if side > max_side:
+        crop = crop.resize((max_side, max_side), Image.LANCZOS)
+    return crop
+
+
 def pair(before: Image.Image | None, after: Image.Image, size: int = 560) -> Image.Image:
     out = Image.new("RGB", (size * 2 + 12, size), (250, 249, 247))
     if before is not None:
@@ -317,6 +346,37 @@ def main() -> int:
         best = None
         tone = None
         cutting = p.get("kind") not in NO_CUTOUT
+        if MODE == "natural":
+            pick = None
+            for url in p["photos"][:6]:
+                img = fetch(url)
+                if img is None:
+                    tried.append({"url": url, "reasons": ["unreadable"]})
+                    continue
+                m = measure(img)
+                why = [r for r in m["reasons"] if not r.startswith(("cut_by_frame", "thin_product", "dark_patches", "background_kept"))]
+                if len(m["words"]) >= 2:
+                    why.append("text_in_photo: " + " ".join(m["words"][:4]))
+                sharp = sharpness(img)
+                if sharp < 40:
+                    why.append(f"soft_{round(sharp)}")
+                tried.append({"url": url, "reasons": why, "cover": m["cover"], "sharp": round(sharp)})
+                score = -min(sharp, 900) / 300 - min(img.size) / 1500 + abs(m["cover"] - 0.3) * 2 + len(m["words"])
+                if not why and (pick is None or score < pick[2]):
+                    pick = (url, m, score)
+            if pick is None:
+                index["kept"][p["id"]] = {"why": [t["reasons"] for t in tried]}
+                print(f"{i + 1}/{len(products)} {p['id']} kept: {[t['reasons'] for t in tried]}", flush=True)
+                continue
+            url, m, _ = pick
+            img = natural_crop(m["img"], m["alpha"])
+            name = f"{p['id']}.webp"
+            img.save(out / name, "WEBP", quality=88, method=6)
+            shown = fetch(p["shown"]) if p.get("shown") else None
+            pair(shown, img).save(out / "pairs" / f"{p['id']}.jpg", quality=84)
+            index["looks"][p["id"]] = {"file": name, "from": url, "path": "natural", "cover": m["cover"], "size": img.size[0], "kind": p.get("kind")}
+            print(f"{i + 1}/{len(products)} {p['id']} natural ← {url.rsplit('/', 1)[-1]} cover {m['cover']} {img.size[0]}px ({time.time() - t0:.0f}s)", flush=True)
+            continue
         for url in p["photos"][:6]:
             img = fetch(url)
             if img is None:
