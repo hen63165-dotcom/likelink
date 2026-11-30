@@ -888,7 +888,7 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
           <Media src={look?.src || product.media.image} video={product.media.video} poster={product.media.poster} alt={title} ratio={ratio} eager={eager} label={title}>{badges}</Media>
         ) : (
           <span className="block" data-tip={look ? lookLabel(look.source, lang) : undefined}>
-            <EditorialProductImage candidates={imageCandidates(product)} alt={title} ratio="4 / 3" minHeight={190} eager={eager} cover="plain" onGiveUp={giveUp}>{badges}</EditorialProductImage>
+            <EditorialProductImage candidates={imageCandidates(product)} alt={title} ratio="1 / 1" eager={eager} cover="plain" onGiveUp={giveUp}>{badges}</EditorialProductImage>
           </span>
         )}
       </Go>

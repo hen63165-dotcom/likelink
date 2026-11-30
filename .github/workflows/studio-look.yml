@@ -45,7 +45,7 @@ jobs:
           pip install -q "rembg==2.0.67" onnxruntime scipy pillow numpy
       - name: The products and their store photos
         env:
-          PILOT: ${{ github.event.inputs.pilot || '24' }}
+          PILOT: ${{ github.event.inputs.pilot || '0' }}
           ONLY: ${{ github.event.inputs.only }}
           # The tennis bracelets every run (the owner, 30.11: "the bracelet is really unclear in the pictures").
           ALSO: p-live-02,p-live-03,ae-1005010706991166

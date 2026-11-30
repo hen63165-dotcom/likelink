@@ -1,6 +1,7 @@
 // The site-wide editorial layer (the owner, 30.11: "every image on the site cohesive and magazine-grade; clean,
 // trademark-safe Hebrew titles; five clear categories"). Pure and display-only: it chooses how a product that is
 // already on the shelf is named, grouped and pictured. It never changes what is stored, sealed, imported or graded.
+import { PHOTO_PICKS } from "./photoPicks.js";
 import { circleOf } from "../homeShowcase.js";
 import { cleanImage, STORE_GALLERY_PICKS } from "../looks.js";
 
@@ -116,6 +117,12 @@ const PICK_ORDER = { worn: 0, flat: 1, held: 2 };
 export function imageCandidates(product) {
   const out = [];
   const add = (u) => { const s = String(u || ""); if (/^(?:https:\/\/|\/)[^\s"'<>]+$/.test(s) && !out.includes(s)) out.push(s); };
+  // The owner, 30.11: "natural, normal, clear photos, like everyone uploads". The store's own photo a runner chose for
+  // this product (no text over it, no collage, sharp, the product large; scripts/media/studio-look/studio.py) comes
+  // first, but only while it is still one of the product's own store photos.
+  const pick = PHOTO_PICKS[product?.id];
+  const own = [product?.image, ...(Array.isArray(product?.images) ? product.images : [])];
+  if (pick && own.includes(pick)) add(pick);
   const look = cleanImage(product);
   add(look?.src);
   const picks = (STORE_GALLERY_PICKS[product?.id] || []).slice().sort((a, b) => (PICK_ORDER[a.kind] ?? 3) - (PICK_ORDER[b.kind] ?? 3));

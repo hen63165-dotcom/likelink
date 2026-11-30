@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: ["scripts/audit/image-audit.mjs", ".github/workflows/image-audit.yml", "src/components/discover/**", "src/lib/v2/**"]
+    paths: ["scripts/audit/image-audit.mjs", ".github/workflows/image-audit.yml", "src/lib/v2/photoPicks.js"]
 permissions:
   contents: write
 concurrency:
@@ -28,16 +28,17 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core tesseract-ocr tesseract-ocr-heb ffmpeg >/dev/null
           npm install --prefix /tmp/pw --no-audit --no-fund playwright@1.56.1 >/dev/null
           npm ci --no-audit --no-fund >/dev/null
-      - name: This branch's build, served on the runner
-        run: |
-          npm run build >/dev/null 2>&1
-          (npx vite preview --port 4173 --strictPort >/dev/null 2>&1 &)
-          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:4173/ && break; sleep 1; done
       - name: Audit
         env:
           PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
           AUDIT_BASES: live=https://likelink2.vercel.app,branch=http://127.0.0.1:4173
-        run: mkdir -p "$RUNNER_TEMP/image-audit" && node scripts/audit/image-audit.mjs | tee "$RUNNER_TEMP/image-audit/log.txt"
+        run: |
+          mkdir -p "$RUNNER_TEMP/image-audit"
+          # This branch's build, served on the runner in this same step (a server started in an earlier step was gone).
+          npm run build > "$RUNNER_TEMP/image-audit/build.txt" 2>&1 || { tail -30 "$RUNNER_TEMP/image-audit/build.txt"; exit 1; }
+          npx vite preview --port 4173 --strictPort > "$RUNNER_TEMP/image-audit/preview.txt" 2>&1 &
+          for i in $(seq 1 40); do curl -s -o /dev/null http://127.0.0.1:4173/ && break; sleep 1; done
+          node scripts/audit/image-audit.mjs | tee "$RUNNER_TEMP/image-audit/log.txt"
       - name: Publish the report
         if: always()
         env:
