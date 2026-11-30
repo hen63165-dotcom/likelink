@@ -313,3 +313,10 @@ test("her voice is never cloned unchanged: 'disguised' always moves pitch and fo
   const wf = readFileSync(new URL("../.github/workflows/radar-v2-voice.yml", import.meta.url), "utf8");
   assert.doesNotMatch(wf, /--ref \$RUNNER_TEMP\/ref\.wav/, "the options never clone her unchanged sample");
 });
+
+test("a voice line enters the reel only when speech recognition hears it almost exactly (8% of letters at most)", () => {
+  const src = readFileSync(new URL("../scripts/radar-v2/creative.mjs", import.meta.url), "utf8");
+  assert.match(src, /LIKELINK_MAX_CER: "0\.08"/);
+  const py = readFileSync(new URL("../scripts/media/voice/speak.py", import.meta.url), "utf8");
+  assert.match(py, /MAX_CER = float\(os\.environ\.get\("LIKELINK_MAX_CER", "0\.25"\)\)/);
+});

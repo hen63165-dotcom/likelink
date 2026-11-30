@@ -321,7 +321,7 @@ function ownVoice(scenes) {
     const spec = { id: "own", variants: [{ id: "own", exaggeration: 0.45, cfg: 0.5, temperature: 0.7, seed: 7 }], lines: scenes.map((sc) => ({ say: sayAs(sc.say, { vowels: false }) })) };
     writeFileSync(join(dir, "spec.json"), JSON.stringify(spec));
     const out = run(process.env.PYTHON || "python3", ["scripts/media/voice/speak.py", "--script", join(dir, "spec.json"), "--out", dir, "--takes", "3", ...args],
-      { timeout: 45 * 60_000, stdio: ["ignore", "pipe", "ignore"] }).toString();
+      { timeout: 45 * 60_000, stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, LIKELINK_MAX_CER: "0.08" } }).toString();
     for (const l of out.split("\n").filter((x) => /^(line \d+ take|variant |tts loaded|asr loaded|niqqud:)/.test(x))) log(`  ${l}`);
     const v = JSON.parse(readFileSync(join(dir, "own-lines.json"), "utf8")).variants[0];
     if (!v.pass) { log("voice: a line did not read back exactly; the computer voice is used"); return null; }

@@ -40,7 +40,7 @@ import torchaudio as ta  # noqa: E402
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS  # noqa: E402
 
 ASR_MODEL = os.environ.get("LIKELINK_ASR_MODEL", "ivrit-ai/whisper-large-v3-turbo-ct2")
-MAX_CER = 0.25          # a kept take must read back at least ~75% right
+MAX_CER = float(os.environ.get("LIKELINK_MAX_CER", "0.25"))  # a kept take must read back at least ~75% right (the reel asks 0.08)
 MIN_CHARS_PER_SEC = 6   # slower than this means the model babbled or stalled
 
 
