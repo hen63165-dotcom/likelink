@@ -297,6 +297,20 @@ def sharpness(img: Image.Image) -> float:
     return float(ndimage.laplace(g).var())
 
 
+def photo_grid(img: Image.Image) -> int:
+    """Straight seams that run across most of the picture (the edges between photos pasted into a collage): the count of
+    such rows and columns, 0 for one photo. A grid (a seam both ways) or three seams one way is a collage."""
+    g = np.array(img.convert("L").resize((480, 480)), np.float32)
+    def seams(a):
+        d = np.abs(np.diff(a, axis=0)) > 20            # a sharp step between neighbouring rows
+        share = d.mean(axis=1)                          # how much of the row's width steps at once
+        rows = np.where(share > 0.45)[0]
+        rows = rows[(rows > 12) & (rows < a.shape[0] - 13)]  # never the picture's own border
+        return len({int(r) // 6 for r in rows})         # neighbouring rows are one seam
+    h, v = seams(g), seams(g.T)
+    return h + v if (h and v) or h >= 3 or v >= 3 else 0
+
+
 def natural_crop(img: Image.Image, alpha: np.ndarray, fill: float = 0.68, max_side: int = 1200) -> Image.Image:
     """The owner, 30.11: "natural, normal, clear photos, like everyone uploads; not drawn". The seller's own photo,
     every pixel as it was: only a square crop around the product (found by the background-removal mask, used for
@@ -355,8 +369,15 @@ def main() -> int:
                     continue
                 m = measure(img)
                 why = [r for r in m["reasons"] if not r.startswith(("cut_by_frame", "thin_product", "dark_patches", "background_kept"))]
-                if len(m["words"]) >= 2:
-                    why.append("text_in_photo: " + " ".join(m["words"][:4]))
+                # Text the seller laid over the photo (a logo, "12PCS", sizes, a slogan): words read in the photo that
+                # are not printed on the product itself (a watch's dial name is the product's own and stays).
+                own = {w.lower() for w in m["onProduct"]}
+                overlay = [w for w in m["words"] if w.lower() not in own]
+                if overlay:
+                    why.append("text_over_photo: " + " ".join(overlay[:4]))
+                grid = photo_grid(m["img"])
+                if grid:
+                    why.append(f"collage_grid_{grid}")
                 sharp = sharpness(img)
                 if sharp < 40:
                     why.append(f"soft_{round(sharp)}")
