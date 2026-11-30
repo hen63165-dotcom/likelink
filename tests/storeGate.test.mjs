@@ -137,6 +137,7 @@ test("no blind daily import, and the owner's channel passes the identity gate be
   const auto = readFileSync("api/autopilot.mjs", "utf8");
   const run = auto.slice(auto.indexOf("export async function runChannelEngine"), auto.indexOf("export async function runChannelEngine") + 3000);
   assert.ok(/identityRefusal\(c\.storeTitle \|\| c\.title\)/.test(run), "every ranked candidate is checked for a brand or model");
+  assert.ok(/name_unclear/.test(run), "a one-word name (a claw machine titled 'טבעת') is never posted");
   assert.ok(!/attempt === 0 \? plan\.telegram/.test(run), "the first pick comes from the gated list, never the ungated plan");
 });
 

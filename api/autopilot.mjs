@@ -1149,12 +1149,12 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   // 🚪 The store's gate (storeGate.js, 1.12): a title with a maker's brand or a model code ("Magcubic HY300 Pro",
   // "QCY Crossky C50i") is never posted — its most specific name is the model, so the market check read a projector
   // sold by thousands as 17 similar listings (posted 26.11). Famous brands, unlisted kinds and copy claims too.
+  // And a one-word name is no name: on 25.11 a toy claw machine went out titled "טבעת" (a ring).
+  const gateOf = (c) => identityRefusal(c.storeTitle || c.title) || identityRefusal(c.title)
+    || (String(hebrewName(c) || c.title || "").trim().split(/\s+/).filter(Boolean).length < 2 ? "name_unclear" : null);
   const tried = [];
-  for (const c of plan.ranked) {
-    const why = identityRefusal(c.storeTitle || c.title) || identityRefusal(c.title);
-    if (why) tried.push({ itemId: c.itemId, reason: why });
-  }
-  let ranked = plan.ranked.filter((c) => !identityRefusal(c.storeTitle || c.title) && !identityRefusal(c.title));
+  for (const c of plan.ranked) { const why = gateOf(c); if (why) tried.push({ itemId: c.itemId, reason: why }); }
+  let ranked = plan.ranked.filter((c) => !gateOf(c));
   for (let attempt = 0; attempt < 3; attempt++) {
     const sel = selectNext(ranked, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
     if (!sel.pick) {
