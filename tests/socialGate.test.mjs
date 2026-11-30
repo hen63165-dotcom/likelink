@@ -16,7 +16,7 @@ import { evidenceOf } from "../src/lib/growth/radarEvidence.js";
 import { dealVerdict } from "../src/lib/growth/realDeal.js";
 import { DISCLOSURE, HOOKS, SOCIAL, TEMPLATES, captionOf, candidates, heroOk, hooksFor, pickPost, planPost, surgeDays, words } from "../src/lib/social/postGate.js";
 import { SIZES, frameHtml, geometry } from "../src/lib/social/templates.js";
-import { NEGATION, frameQa } from "../scripts/social/render-post.mjs";
+import { NEGATION, collageOf, frameQa } from "../scripts/social/render-post.mjs";
 import { hotIdsOf, morning } from "../scripts/social/luxury-post.mjs";
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), "utf8"));
@@ -173,4 +173,13 @@ test("every public word: no לא / אין / ללא, no brand name, no exclamatio
   }
   assert.ok(heroOk(PHOTO) && !heroOk("http://ae01.alicdn.com/x.jpg") && !heroOk("https://evil.example/x.jpg"));
   assert.equal(reveal.preview, undefined, "planPost never makes a preview frame");
+});
+
+test("a collage is never a hero: a 2×2 grid, or a large photo beside a column of small ones", () => {
+  const n = 480;
+  const mk = (f) => { const g = new Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) g[y * n + x] = f(x, y); return g; };
+  assert.equal(collageOf(mk((x, y) => Math.round(100 + 80 * Math.sin(x / 40) * Math.cos(y / 55)))), false, "one photo");
+  assert.equal(collageOf(mk((x, y) => (((x < 240) !== (y < 240)) ? 200 : 60))), true, "a 2×2 grid");
+  assert.equal(collageOf(mk((x, y) => (x < 360 ? 120 : y < 160 ? 220 : y < 320 ? 40 : 220))), true, "a photo beside three tiles");
+  assert.equal(collageOf(mk((x, y) => (y < 300 ? 210 : 90))), false, "one straight edge (a table) is still one photo");
 });

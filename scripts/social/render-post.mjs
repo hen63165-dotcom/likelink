@@ -43,6 +43,37 @@ export function photoWords(bytes) {
   } catch { return null; } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+/**
+ * A collage (several photos pasted into one picture) is never a hero. `gray` is the photo at 480×480 in grey.
+ * A seam is a row (or column) where most of the picture steps sharply at once (studio-look's photo_grid);
+ * a collage has seams both ways, three one way, or a full seam with another seam inside one of its parts
+ * (a large photo beside a column of small ones).
+ */
+export function collageOf(gray, n = 480) {
+  const at = (x, y) => gray[y * n + x];
+  const seams = (horizontal, from = 0, to = n) => {
+    const out = new Set();
+    for (let i = 13; i < n - 13; i++) {
+      let steps = 0;
+      for (let j = from; j < to; j++) {
+        const a = horizontal ? at(j, i) : at(i, j);
+        const b = horizontal ? at(j, i + 1) : at(i + 1, j);
+        if (Math.abs(a - b) > 20) steps++;
+      }
+      if (steps / (to - from) > 0.45) out.add(Math.floor(i / 6) * 6);
+    }
+    return [...out];
+  };
+  const h = seams(true);
+  const v = seams(false);
+  if ((h.length && v.length) || h.length >= 3 || v.length >= 3) return true;
+  // A full seam splits the picture; a part at least 15% wide with its own seam the other way is a tile.
+  const parts = (cuts) => { const xs = [0, ...cuts, n].sort((a, b) => a - b); return xs.slice(1).map((x, i) => [xs[i], x]).filter(([a, b]) => b - a >= n * 0.15); };
+  for (const [a, b] of parts(v)) if (v.length && seams(true, a, b).length) return true;
+  for (const [a, b] of parts(h)) if (h.length && seams(false, a, b).length) return true;
+  return false;
+}
+
 /** The checks on one rendered frame (measured in the page). */
 export function frameQa(m, post, size) {
   const S = SIZES[size];
@@ -85,6 +116,19 @@ export async function renderPost(post, { out, fonts = process.env.FONTS || "", c
   const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
   const result = { ok: true, frames: {} };
   try {
+    // The photo in grey at 480×480, read by the browser, for the collage check.
+    const probe = await browser.newPage();
+    const gray = await probe.evaluate(async (src) => {
+      const img = new Image(); img.src = src; await img.decode();
+      const c = document.createElement("canvas"); c.width = 480; c.height = 480;
+      const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0, 480, 480);
+      const d = ctx.getImageData(0, 0, 480, 480).data;
+      const g = new Array(480 * 480);
+      for (let i = 0; i < g.length; i++) g[i] = Math.round(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]);
+      return g;
+    }, dataUrl);
+    await probe.close();
+    if (collageOf(gray)) { result.ok = false; result.fails = ["photo_collage"]; return result; }
     for (const size of ["reel", "feed"]) {
       const S = SIZES[size];
       const page = await browser.newPage({ viewport: { width: S.w, height: S.h }, deviceScaleFactor: 1 });
