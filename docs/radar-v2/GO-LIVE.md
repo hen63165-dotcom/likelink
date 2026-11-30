@@ -67,7 +67,7 @@ The owner approved the tables, the function and the routes, and the V2 terms ("�
 - The command room → "גיבויים": the history, a check that opens a file, verifies its hash, signature and key, and says what a restore would add per part; the restore adds only missing rows (never overwrites, never deletes), never brings back an account its owner deleted (`v2_deleted_accounts` keeps the SHA-256 of the id for 45 days) and never the owner's passkey; it is written to the security log (`backup_restore`).
 - Honest limits: the backup's key lives in the function's secrets. If the whole Supabase project is lost with its secrets, the files on the release cannot be opened, unless `V2_BACKUP_KEY` was also kept somewhere else by her. The file is public on the release (the repository is public) but encrypted; its head shows only counts.
 
-## Release 2.3.0: the gold envelope, the calibration loop, the credit, the live trap check (prepared 29.11, on a branch)
+## Release 2.3.0: the gold envelope, the calibration loop, the credit, the live trap check (live 30.11: SQL applied, function version 20, merged)
 
 Built on `claude/radar-v2-core-unification-rghyzr` after the owner's "אשרי"; nothing merged, deployed or applied until her
 explicit yes. The order when she approves (each step checked before the next):
