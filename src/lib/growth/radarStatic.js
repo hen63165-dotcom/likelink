@@ -6,6 +6,7 @@
 // ledger and today's record), never crawler-only text or links. Pure: the build passes the public
 // board when it could read it; without one, only the fixed facts are written.
 
+import { worldReading } from "./radarWorld.js";
 import { receiptTotals } from "./runReceipt.js";
 import { provenRecord } from "./radarCore.js";
 
@@ -29,6 +30,9 @@ export function radarStaticMain(board = null) {
   const hits = num(rec?.hits) ?? 0;
   const ledger = board?.ledger && /^[0-9a-f]{64}$/.test(String(board.ledger.sha256 || "")) ? board.ledger : null;
   const today = [];
+  // 🌍 The world first: what the run's own receipt counted as answered (radarWorld.js).
+  const wr = board?.receipt ? worldReading(board.receipt) : null;
+  if (wr?.countries) today.push(`<li>הרדאר קרא חיפושים ב־${fmt(wr.countries)} מדינות (${fmt(wr.searches)} תשובות)${wr.videos ? `, ${fmt(wr.videos)} סרטונים חדשים` : ""}${wr.shops ? `, ${fmt(wr.shops)} דומיינים חדשים של חנויות בעולם` : ""}${wr.customs ? ` ונתוני מכס ב־${fmt(wr.customs)} שווקים` : ""}.</li>`);
   // Only counts the run made from real answers (boards before 21.11 counted a store error as "read").
   if (world && num(world.asked)) today.push(`<li>אליאקספרס ענתה על ${fmt(world.readToday ?? 0)} מתוך ${fmt(world.asked)} הקטגוריות שהרדאר שאל (${fmt(world.withItems ?? 0)} עם מוצרים חדשים), מתוך ${fmt(world.categories)} בעץ הקטגוריות שלה.</li>`);
   const receipt = board?.receipt && /^\d{4}-\d{2}-\d{2}T/.test(String(board.receipt.started || "")) ? board.receipt : null;
@@ -48,7 +52,7 @@ export function radarStaticMain(board = null) {
   if (anchor && /^[0-9a-f]{64}$/.test(String(anchor.block || "")) && Number.isInteger(anchor.height)) today.push(`<li>ספר החתימות של ${esc(dm(anchor.d))} נמצא בתוך בלוק ביטקוין <a href="https://mempool.space/block/${esc(anchor.block)}">#${esc(String(anchor.height))}</a> (נבדק מול שורש המרקל של הבלוק)</li>`);
   return `<main>
           <h1>רדאר הטרנדים של LikeLink2</h1>
-          <p>כל בוקר הרדאר שואל את אליאקספרס על הקטגוריות שלה: את האופנה בכל יום ואת השאר בסבב. הוא מודד את קצב ההזמנות, כמה מוכרים חדשים מצטרפים ואת המחיר, בודק אם כבר מחפשים את המוצר בגוגל וביוטיוב בעברית, ובודק את החיפוש בגוגל במדינות אחרות. כמה שאלות נשלחו וכמה ענו בכל ריצה: בקבלת הריצה, עם היומן הציבורי שלה. הוא קובע רק כשכל 4 הסימנים מסכימים: העולם, הביקוש, המוכרים וישראל.</p>
+          <p>כל בוקר הרדאר קורא מה מתחיל לרוץ בעולם, לפני שכולם מכירים: חיפושים בגוגל וביוטיוב בעשרות מדינות, סרטונים חדשים של יוצרים, דומיינים של חנויות שנפתחו בכל העולם, נתוני מכס של אירופה, בריטניה וארה״ב, ויקיפדיה ושיחות ברשתות. את קצב ההזמנות, המוכרים החדשים והמחיר הוא מודד בחנויות של אליאקספרס, ושם נבדק גם הציון של כל קביעה. כמה שאלות נשלחו וכמה ענו בכל ריצה: בקבלת הריצה, עם היומן הציבורי שלה. הוא קובע רק כשכל 4 הסימנים מסכימים: העולם, הביקוש, המוכרים וישראל.</p>
           <h2>איך יודעים שזה אמיתי?</h2>
           <p><strong>${esc(RADAR_CLAIM.he)}</strong> (לפי בדיקה עולמית מ־${esc(dm(RADAR_CLAIM.checked))})</p>
           <ul>
@@ -75,7 +79,7 @@ export function radarStaticMain(board = null) {
             ${today.join("\n            ")}
           </ul>
           <h2 lang="en" dir="ltr">In English</h2>
-          <p lang="en" dir="ltr">Every morning the LikeLink2 radar asks AliExpress about its categories (fashion every day, the rest in rotation), checks Google and YouTube searches in Hebrew and Google searches in other countries, and makes a call only when all four signals agree. How many requests each run sent and how many were answered is in its run receipt, with the run's public log. ${esc(RADAR_CLAIM.en)} (Per a worldwide check on ${esc(dm(RADAR_CLAIM.checked))}.) Each day's books are hashed with SHA-256 and timestamped in Bitcoin through OpenTimestamps, so anyone can check that nothing was added, removed or changed later. Beside the calls, one kind is drawn at random each day (seeded by the hash of that day's sealed store prices) and graded by the same rule, so the record shows the radar against luck.</p>
+          <p lang="en" dir="ltr">Every morning the LikeLink2 radar reads what starts to run worldwide, before everyone knows it: Google and YouTube searches in dozens of countries, creators' new videos, shop domains registered worldwide, EU, UK and US customs records, Wikipedia and social talk. It measures the pace of orders, new sellers and prices in AliExpress's stores, where every call is also graded, and makes a call only when all four signals agree: the world, demand, sellers and Israel. How many requests each run sent and how many were answered is in its run receipt, with the run's public log. ${esc(RADAR_CLAIM.en)} (Per a worldwide check on ${esc(dm(RADAR_CLAIM.checked))}.) Each day's books are hashed with SHA-256 and timestamped in Bitcoin through OpenTimestamps, so anyone can check that nothing was added, removed or changed later. Beside the calls, one kind is drawn at random each day (seeded by the hash of that day's sealed store prices) and graded by the same rule, so the record shows the radar against luck.</p>
           <nav aria-label="הרדאר">
             <a href="/radar#proof">איך יודעים שזה אמיתי</a> · <a href="/radar#ledger">ספר החתימות המלא</a> · <a href="/radar#data">המאגר החתום והקבצים הפתוחים</a> · <a href="/magic">כפתור הקסם</a> · <a href="/radar-pro">המסלולים</a>
           </nav>
