@@ -1,7 +1,8 @@
 # 🖼️ Channel photos (scripts/catalog/channel-photos.mjs; the owner, 1.12: "one clean product photo only"): every hour
 # the items the channel engine would post next get their store photos read for words, and the first clean one is
 # saved for the post (kv channel:photos through op=channel-photos). The engine posts only items with a saved clean
-# photo. Main saves; a branch run prints what it would save. Nothing is posted from here.
+# photo. Main saves; a branch run prints what it would save (and reads every candidate again). Nothing is posted
+# from here. Text printed on the product or its box may stay; overlays never (channel-photos.mjs photoVerdict, 1.12).
 name: Channel photos
 
 on:
@@ -32,8 +33,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Tools (tesseract with Latin, Hebrew and Chinese, ffmpeg)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-heb tesseract-ocr-chi-sim ffmpeg >/dev/null
+      - name: Tools (tesseract with Latin, Hebrew and Chinese, ffmpeg, an English word list)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-heb tesseract-ocr-chi-sim ffmpeg wamerican >/dev/null
       - name: Read the candidates' photos
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -41,5 +42,5 @@ jobs:
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
           CHANNEL_PHOTOS_SAVE: ${{ github.ref == 'refs/heads/main' && '1' || '0' }}
-          CHANNEL_PHOTOS_RECHECK: ${{ github.event.inputs.recheck == 'yes' && '1' || '0' }}
+          CHANNEL_PHOTOS_RECHECK: ${{ (github.event_name == 'push' || github.event.inputs.recheck == 'yes') && '1' || '0' }}
         run: node scripts/catalog/channel-photos.mjs

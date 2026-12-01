@@ -3,14 +3,25 @@
 // only — no collage of five, no photos loaded with coupons in English"). Runs on a GitHub runner (Actions →
 // "Channel photos"): asks the server which items the channel engine would post next (op=channel-candidates, cron),
 // reads each item's own store photos (productdetail.get: the main photo, then its gallery), and keeps the first one
-// that is at least 600×600 and carries no word at all — Latin, Hebrew or Chinese letters, a price, a percent — read
-// by tesseract. An item with no such photo is saved as refused, so the engine skips it. Main only saves
-// (CHANNEL_PHOTOS_SAVE=1); a branch run prints what it would save.
+// that is at least 600×600 and passes `photoVerdict` on what tesseract reads on it. An item with no such photo is
+// saved as refused, so the engine skips it. Main only saves (CHANNEL_PHOTOS_SAVE=1); a branch run prints what it would.
+//
+// What may be on the photo (the owner, 1.12: "soften it smartly — allow text printed physically on the product or on
+// its original packaging, but keep refusing any photo with marketing text, banners, prices or Chinese text laid over
+// it"): a few small plain words of a dictionary (`/usr/share/dict/words`, lower-case entries only, so no proper name)
+// or numbers with a unit, as a product or its box prints them ("magnetic tiles", "3+", "500ml"). Refused: any Chinese
+// or Hebrew letter, a price, a currency or a percent, a selling word (`MARKETING`: sale, free, shipping, new, hot,
+// upgrade, premium…), a brand, a maker's brand, a model code or a copy claim (the store gate's own checks), the
+// seller's label from the item's title, any word the dictionary does not know (a name can be a brand), more than
+// `OVERLAY.maxWords` words, or words covering more than `OVERLAY.maxArea` of the photo (an infographic or a banner).
+// Without the dictionary the old rule holds: any word refuses the photo.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { aeCall } from "../../api/_utils/aliexpressAffiliate.mjs";
+import { hasBrandName } from "../../src/lib/growth/deals.js";
+import { COPY_CLAIM, makerBrand, modelCode } from "../../src/lib/growth/storeGate.js";
 
 const API = process.env.CHANNEL_API || "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=growth-engine";
 export const PHOTO = Object.freeze({ minSide: 600, perItem: 6, perRun: 30, conf: 70 });
@@ -20,13 +31,82 @@ export function hasWords(tokens = []) {
   return (Array.isArray(tokens) ? tokens : []).some((t) => /[A-Za-z]{3,}|[֐-׿]{2,}|[一-鿿]|\d+\s?%|[$₪¥€]\s?\d|\d\s?[$₪¥€]/.test(String(t || "")));
 }
 
+export const OVERLAY = Object.freeze({ maxWords: 8, maxArea: 0.06, conf: 70 });
+// Words a seller lays over a photo to sell, never what a product or its box prints about itself.
+export const MARKETING = new Set(("sale sales free shipping ship delivery discount discounts coupon coupons deal deals hot new arrival arrivals " +
+  "best bestseller seller sellers top quality guarantee guaranteed gift gifts buy get price prices promo promotion limited offer offers bonus save " +
+  "cheap cheapest order orders now only store shop shops official authentic genuine brand brands upgrade upgraded premium luxury perfect ideal " +
+  "popular trending trend viral fast express stock choice vip bundle pcs piece pieces package includes include included size sizes material " +
+  "materials feature features function functions specification specifications details detail color colors colour colours step steps how use usage " +
+  "instructions easy capacity portable design designed durable multifunctional multifunction suitable powerful comfortable protection warranty " +
+  "year years hours days super amazing wow click link tiktok instagram").split(" "));
+// Labels products print that a word list may not hold.
+const PRINTED = new Set(["usb", "led", "lcd", "hdmi", "abs", "pvc", "diy", "rgb", "eva", "pu", "ml", "mah"]);
+
+const letters = (t) => String(t || "").toLowerCase().match(/[a-z]{3,}/g) || [];
+
+/** The seller's own label in a store title: words in capitals (four letters or more) and a capitalized first word the
+ *  dictionary does not know ("EILIECK 316L …", "Lnngy Certified …"), lower case. */
+export function labelWords(title = "", dict = null) {
+  const t = String(title || "");
+  const out = new Set((t.match(/(?<![\p{L}\d])[A-Z]{4,}(?![\p{L}\d])/gu) || []).map((w) => w.toLowerCase()));
+  const lead = /^\s*(?:\d+\s*(?:pcs|pc|pieces?|sets?|pairs?)?\s*[,:-]?\s*)?([A-Z][A-Za-z]{3,})/.exec(t)?.[1];
+  if (lead && (!dict || !dict.has(lead.toLowerCase()))) out.add(lead.toLowerCase());
+  return [...out];
+}
+
+/**
+ * Pure: may this photo carry the channel's post, by the words tesseract read on it? `words` are tesseract's word boxes
+ * ({ text, left, top, width, height, conf }), `size` the photo's { width, height }, `dict` a Set of lower-case words.
+ * Returns { ok: true, printed } or { ok: false, reason, words }.
+ */
+export function photoVerdict(words = [], size = {}, { dict = null, labels = [] } = {}) {
+  const toks = (Array.isArray(words) ? words : [])
+    .filter((w) => Number(w?.conf) >= OVERLAY.conf)
+    .map((w) => ({ ...w, text: String(w.text || "").trim() }))
+    .filter((w) => w.text && /[\p{L}\p{N}]/u.test(w.text));
+  const read = toks.map((w) => w.text).slice(0, 8);
+  if (!toks.length) return { ok: true, printed: [] };
+  const all = toks.map((w) => w.text).join(" ");
+  const no = (reason) => ({ ok: false, reason, words: read });
+  if (/[\u3400-\u9fff\uf900-\ufaff]/u.test(all)) return no("chinese_text");
+  if (/[\u0590-\u05ff]{2,}/u.test(all)) return no("hebrew_text");
+  if (/\d\s?%|%\s?\d|[$₪¥€£]\s?\d|\d\s?[$₪¥€£]|\b(usd|ils|rmb|nis)\b/i.test(all)) return no("price_or_percent");
+  if (hasBrandName(all) || makerBrand(all) || modelCode(all) || COPY_CLAIM.test(all)) return no("brand_or_model");
+  const latin = letters(all);
+  if (latin.some((w) => MARKETING.has(w))) return no("marketing_text");
+  if (latin.some((w) => labels.includes(w))) return no("brand_or_model");
+  if (!dict) return hasWords(toks.map((w) => w.text)) ? no("words_on_photo") : { ok: true, printed: [] };
+  if (latin.some((w) => !dict.has(w) && !PRINTED.has(w))) return no("unknown_word");
+  if (toks.length > OVERLAY.maxWords) return no("text_heavy");
+  const area = Number(size?.width) * Number(size?.height);
+  const covered = toks.reduce((s, w) => s + Math.max(0, Number(w.width) || 0) * Math.max(0, Number(w.height) || 0), 0);
+  if (!(area > 0) || covered / area > OVERLAY.maxArea) return no("text_heavy");
+  return { ok: true, printed: latin };
+}
+
+/** The dictionary's lower-case entries (no proper names), or null when the runner has none. */
+export function loadDict(path = "/usr/share/dict/words") {
+  try {
+    if (!existsSync(path)) return null;
+    const set = new Set(readFileSync(path, "utf8").split("\n").filter((w) => /^[a-z]{3,}$/.test(w)));
+    return set.size > 10_000 ? set : null;
+  } catch { return null; }
+}
+
 /** Pure: the photos to read for an item, the main one first, unique, https only. */
 export function photoList(main, gallery = [], { max = PHOTO.perItem } = {}) {
   const all = [main, ...(Array.isArray(gallery) ? gallery : [])].map((u) => String(u || "").replace(/^\/\//, "https://")).filter((u) => /^https:\/\//.test(u));
   return [...new Set(all)].slice(0, max);
 }
 
-function readPhoto(url, dir) {
+/** Pure: tesseract's TSV as word boxes. */
+export function tsvWords(tsv = "") {
+  return String(tsv || "").split("\n").slice(1).map((l) => l.split("\t")).filter((c) => c.length >= 12 && c[0] === "5" && c[11]?.trim())
+    .map((c) => ({ text: c[11], left: Number(c[6]), top: Number(c[7]), width: Number(c[8]), height: Number(c[9]), conf: Number(c[10]) }));
+}
+
+function readPhoto(url, dir, { dict = null, labels = [] } = {}) {
   const f = join(dir, "p.img");
   try {
     execFileSync("curl", ["-sfL", "--max-time", "20", "-o", f, url]);
@@ -34,8 +114,7 @@ function readPhoto(url, dir) {
     if (!(w >= PHOTO.minSide && h >= PHOTO.minSide)) return { ok: false, reason: "too_small" };
     execFileSync("ffmpeg", ["-y", "-v", "error", "-i", f, "-frames:v", "1", `${f}.png`]);
     const tsv = execFileSync("tesseract", [`${f}.png`, "-", "-l", "eng+heb+chi_sim", "--psm", "11", "tsv"], { stdio: ["ignore", "pipe", "ignore"], timeout: 45_000 }).toString();
-    const tokens = tsv.split("\n").slice(1).map((l) => l.split("\t")).filter((c) => c.length >= 12 && Number(c[10]) >= PHOTO.conf).map((c) => c[11]);
-    return hasWords(tokens) ? { ok: false, reason: "words_on_photo", words: tokens.filter(Boolean).slice(0, 6) } : { ok: true };
+    return photoVerdict(tsvWords(tsv), { width: w, height: h }, { dict, labels });
   } catch { return { ok: false, reason: "photo_unread" }; }
 }
 
@@ -52,21 +131,25 @@ async function main() {
     const ids = todo.slice(i, i + 20).map((c) => c.itemId);
     const res = await aeCall("aliexpress.affiliate.productdetail.get", { product_ids: ids.join(","), target_currency: "ILS", target_language: "EN", country: "IL", tracking_id: process.env.ALIEXPRESS_TRACKING_ID }, {}).catch(() => null);
     const list = res?.aliexpress_affiliate_productdetail_get_response?.resp_result?.result?.products?.product || [];
-    for (const x of list) facts.set(String(x.product_id), photoList(x.product_main_image_url, x.product_small_image_urls?.string));
+    for (const x of list) facts.set(String(x.product_id), { photos: photoList(x.product_main_image_url, x.product_small_image_urls?.string), title: String(x.product_title || "") });
   }
+  const dict = loadDict();
+  console.log(dict ? `dictionary: ${dict.size} words (printed text allowed by the rule)` : "dictionary: none (any word refuses)");
   const dir = mkdtempSync(join(tmpdir(), "chphoto-"));
   const photos = {};
   try {
     for (const c of todo) {
-      const list = facts.get(c.itemId) || photoList(c.image);
-      let chosen = null; const why = [];
+      const f = facts.get(c.itemId);
+      const list = f?.photos?.length ? f.photos : photoList(c.image);
+      const labels = labelWords(f?.title || "", dict);
+      let chosen = null; let printed = []; const why = [];
       for (const u of list) {
-        const r = readPhoto(u, dir);
-        if (r.ok) { chosen = u; break; }
-        why.push(r.reason);
+        const r = readPhoto(u, dir, { dict, labels });
+        if (r.ok) { chosen = u; printed = r.printed || []; break; }
+        why.push(r.words?.length ? `${r.reason}[${r.words.join(" ")}]` : r.reason);
       }
-      photos[c.itemId] = chosen ? { url: chosen } : { url: null, reason: why[0] || "no_photo" };
-      console.log(`PHOTO ${c.itemId} ${chosen ? `clean (${list.indexOf(chosen) + 1} of ${list.length})` : `refused: ${why.join(",") || "no_photo"}`}`);
+      photos[c.itemId] = chosen ? { url: chosen } : { url: null, reason: String(why[0] || "no_photo").replace(/\[.*$/, "") };
+      console.log(`PHOTO ${c.itemId} ${chosen ? `clean (${list.indexOf(chosen) + 1} of ${list.length})${printed.length ? ` printed: ${printed.join(" ")}` : ""}` : `refused: ${why.join(", ") || "no_photo"}`}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
   if (process.env.CHANNEL_PHOTOS_SAVE !== "1") { console.log(`dry run: ${Object.values(photos).filter((p) => p.url).length} clean of ${todo.length} (main saves)`); return; }
