@@ -10,8 +10,8 @@ export const HOME = Object.freeze({
   title: "בודקים מוצר לפני שקונים או מוכרים",
   titleEn: "Check a product before you buy or sell",
   how: "איך הרדאר עובד?",
-  lead: "כל בוקר רדאר V2 מסמן מוצרים שההזמנות שלהם מתחילות לעלות, לפני שהם הופכים לטרנד.",
-  sentence: "כל תחזית ננעלת מראש לפני שהשוק זז — ללא אפשרות עריכה או שינוי בדיעבד.",
+  lead: "כל בוקר רדאר V2 מסמן מוצרים שההזמנות שלהם מתחילות לעלות, ונועל את התחזית מראש.",
+  sentence: "כל תחזית ננעלת מראש, ונשארת בדיוק כפי שנכתבה, בלי שום שינוי בדיעבד.",
   graded: "הציון של כל תחזית מתפרסם ביום שנקבע לה, גם כשהיא מחטיאה.",
   badge: "מאומת קריפטוגרפית מראש",
   firstSeal: "הנעילה הראשונה נכתבת בריצת הבוקר הקרובה",
@@ -19,7 +19,7 @@ export const HOME = Object.freeze({
   spec: "מפרט אימות טכני",
   cap: "מחזור גישה ראשון — מוגבל ל־100 חשבונות פעילים",
   seoTitle: "LikeLink · רדאר V2: תחזיות מוצר שננעלות מראש",
-  seoDescription: "רדאר V2 של LikeLink מסמן כל בוקר מוצרים שההזמנות שלהם מתחילות לעלות. כל תחזית ננעלת מראש, נחתמת ומעוגנת בביטקוין, והציון שלה מתפרסם בפומבי ביום שנקבע לה. מסלולים בשקלים: Free, Pro ו־Business.",
+  seoDescription: "רדאר V2 של LikeLink מסמן כל בוקר מוצרים שההזמנות שלהם מתחילות לעלות. כל תחזית ננעלת מראש, נחתמת ומקבלת חותמת זמן של ביטקוין (OpenTimestamps), והציון שלה מתפרסם בפומבי ביום שנקבע לה. מסלולים בשקלים: Free, Pro ו־Business.",
 });
 
 const SITE = "https://likelink2.vercel.app"; // src/constants/domain.js PRODUCTION_ORIGIN (a test keeps them equal)
@@ -28,7 +28,7 @@ const SITE = "https://likelink2.vercel.app"; // src/constants/domain.js PRODUCTI
 export const ROUTES = Object.freeze([
   Object.freeze({ id: "buyers", to: "/magic", icon: "bag", he: "קונים חכם", en: "Buy smart", lineHe: "בודקים תוך שניות אם המחיר אמיתי ואם המוצר שווה קנייה", lineEn: "Check in seconds whether the price is real and the product is worth buying" }),
   Object.freeze({ id: "sellers", to: "/radar", icon: "store", he: "סוחרים וחנויות", en: "Sellers and shops", lineHe: "מוצרים שמתחילים לרוץ, מעטפת הזהב וייצוא בקליק לחנות", lineEn: "Products starting to run, the gold envelope and a one-click export to your shop" }),
-  Object.freeze({ id: "proof", to: "/v2", page: true, icon: "shield", he: "ספר ההוכחות", en: "The proof book", lineHe: "כל התחזיות החתומות בביטקוין והתוצאות שלהן, מתעדכן כל בוקר", lineEn: "Every forecast sealed in Bitcoin and its results, updated every morning" }),
+  Object.freeze({ id: "proof", to: "/v2", page: true, icon: "shield", he: "ספר ההוכחות", en: "The proof book", lineHe: "כל התחזיות החתומות מראש והתוצאות שלהן, מתעדכן כל בוקר", lineEn: "Every forecast sealed in advance and its results, updated every morning" }),
 ]);
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,7 +49,7 @@ export function trustLine(board, now = Date.now()) {
   const d = String(board?.receipt?.finished || board?.at || "").slice(0, 10);
   if (Number.isFinite(kept) && kept >= 1000 && ISO.test(d) && daysAgo(d, now) <= 3) {
     const n = new Intl.NumberFormat("en-US").format(Math.floor(kept / 1000) * 1000);
-    items.push({ id: "tracked", he: `\u2066${n}+\u2069 מוצרים במעקב יומי`, en: `${n}+ products tracked daily` });
+    items.push({ id: "tracked", he: `\u2066${n}+\u2069 קריאות מוצרים בסריקה האחרונה`, en: `${n}+ product readings in the latest scan` });
   }
   if (!items.length) items.push({ id: "live", he: "בדיקה חיה, תוך שניות", en: "A live check, in seconds" });
   return items;
@@ -113,6 +113,18 @@ export function yearly(m, y) {
 }
 
 const ils = (n) => `₪${new Intl.NumberFormat("he-IL").format(n)}`;
+
+// Cancel any time, in one click (the owner, 1.12: "like Claude: whoever pays can cancel whenever they want; add it
+// to the site"). The real terms, exactly as the V2 function's cancelTerms (edge/paypal.js) applies them: the next charge stops at
+// PayPal at once; within 14 days of payment a refund less 5% or ₪100 (whichever is lower); after 14 days the monthly
+// plan keeps access to the end of the paid month, the yearly one to the end of the current month with the months left
+// refunded. Shown next to every price (the home's plans, /v2-account, /en); a test keeps the copies equal.
+export const CANCEL = Object.freeze({
+  badge: "ביטול בכל רגע, בלחיצה אחת",
+  badgeEn: "Cancel any time, in one click",
+  line: "מבטלים מאזור החשבון, והחיוב הבא נעצר מיד ב־PayPal. ביטול תוך 14 יום מהתשלום: החזר בניכוי 5% או ₪100, הנמוך מביניהם. אחרי 14 יום: במסלול החודשי הגישה נשארת עד סוף החודש ששולם, ובשנתי עד סוף החודש הנוכחי, והחודשים שנותרו מוחזרים.",
+  lineEn: "Cancel from your account and the next charge stops at PayPal at once. Within 14 days of payment: a refund less 5% or ₪100, whichever is lower. After 14 days: monthly keeps access to the end of the paid month; yearly keeps it to the end of the current month and refunds the months left.",
+});
 
 /** The words under a price, for one period. */
 export function priceNote(plan, period) {
@@ -244,6 +256,15 @@ export function hottestEnvelope(board) {
   return all.length ? all.reduce((a, b) => (b.change > a.change ? b : a)) : null;
 }
 
+/** Every open envelope with a measured change, counted, with the median change (the hottest is one of them; the
+ *  card shows the whole picture beside it — 1.12, an outside audit: "the home shows only the best of six"). */
+export function envelopeSummary(board) {
+  const xs = envelopeLines(board, 60).filter((e) => e.change !== null && e.dayN !== null).map((e) => e.change).sort((a, b) => a - b);
+  if (!xs.length) return null;
+  const mid = xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2;
+  return { count: xs.length, median: Math.round(mid * 10) / 10, below: xs.filter((x) => x < 0).length };
+}
+
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The home's first paint (written into dist/index.html by the build): the same words a person reads, for
@@ -257,7 +278,7 @@ export function homeStaticMain() {
           <h2>${esc(HOME.how)}</h2>
           <p>${esc(HOME.lead)} ${esc(HOME.sentence)} ${esc(HOME.graded)}</p>
           <ul>${[HOME_PLANS.free, HOME_PLANS.pro, HOME_PLANS.biz].map(plan).join("")}</ul>
-          <p>${esc(HOME.cap)}. התשלום ב־PayPal, בשקלים. ביטול בקליק אחד.</p>
+          <p>${esc(HOME.cap)}. התשלום ב־PayPal, בשקלים. ${esc(CANCEL.badge)}: ${esc(CANCEL.line)}</p>
           <nav aria-label="ניווט ראשי">
             <a href="/v2-account">החשבון והמסלולים</a> · <a href="/v2">ספר החתימות ואימות בדפדפן</a> · <a href="/radar">הרדאר</a> · <a href="/shop">ההמלצות של היוצרים</a> · <a href="/magic">כפתור הקסם</a> · <a href="/join">פתיחת סטודיו</a>
           </nav>

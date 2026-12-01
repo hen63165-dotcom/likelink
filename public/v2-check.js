@@ -13,8 +13,8 @@ export const TRAP_READINGS = Object.freeze({
   }),
   BUZZING: Object.freeze({
     tone: "hype",
-    he: "מוצר בעלייה",
-    en: "A product on the rise",
+    he: "מדברים עליו ברשתות",
+    en: "Talked about on the networks",
     hintHe: "יש עניין ראשוני ועוד יחסית מעט מוכרים. מומלץ לעקוב לפני הזמנת מלאי.",
     hintEn: "Early interest and relatively few sellers. Worth watching before you order stock.",
   }),
@@ -102,7 +102,10 @@ export function linkWords(link) {
   return best.length ? { host, kind: "words", words: best.slice(0, 8).join(" ") } : { host, kind: "none", words: "" };
 }
 
-const askWords = (words, extra = {}) => ({ kind: "words", url: `/api/store?mode=magic&q=${encodeURIComponent(String(words).replace(/\s+/g, " ").trim().slice(0, MAX_WORDS))}`, ...extra });
+const askWords = (words, extra = {}) => {
+  const text = String(words).replace(/\s+/g, " ").trim().slice(0, MAX_WORDS);
+  return { kind: "words", url: `/api/store?mode=magic&q=${encodeURIComponent(text)}`, text, ...extra };
+};
 
 /**
  * What the visitor typed: an AliExpress item link (checked by its item), any other link (its address's own product
@@ -140,6 +143,50 @@ export function itemOf(answer) {
   return /^\d{6,20}$/.test(id) ? id : null;
 }
 
+// The product really measured (the owner, 1.12: "what the radar says is really what happens"; an outside audit typed
+// "moon lamp" and the first search answer was a wall lamp, read red as "the market is crowded"). From the words
+// search, the answer whose store title shares the most of the typed Hebrew words is measured (else the first, marked
+// unsure); after the hype door, the measured phrase must be made of the typed English words, or no light is shown.
+const HE_PREFIX = /^[הובלמש](?=[א-ת]{3,})/;
+const heWordsOf = (t) => String(t || "").replace(/[\u0591-\u05C7]/g, "").split(/[^א-ת]+/).filter((w) => w.length >= 2).map((w) => w.replace(HE_PREFIX, ""));
+const enWordsOf = (t) => String(t || "").toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3).map((w) => w.replace(/(?:es|s)$/, ""));
+
+/** The item a first answer points at, with its store title and whether it matches what was typed. */
+export function measuredOf(answer, ask = {}) {
+  const item = answer?.report?.item;
+  if (item && /^\d{6,20}$/.test(String(item.id || ""))) return { id: String(item.id), title: String(item.title || "").slice(0, 120), sure: true };
+  const items = (Array.isArray(answer?.items) ? answer.items : []).filter((x) => /^\d{6,20}$/.test(String(x?.id || "")));
+  if (!items.length) return null;
+  const typed = [...new Set(heWordsOf(ask.text))];
+  let best = items[0], score = 0;
+  if (typed.length) {
+    for (const x of items) {
+      const title = heWordsOf(`${x.title || ""} ${x.storeTitle || ""}`).join(" ");
+      const n = typed.filter((w) => title.includes(w)).length;
+      if (n > score) { best = x; score = n; }
+    }
+  }
+  return { id: String(best.id), title: String(best.title || "").slice(0, 120), sure: typed.length ? score >= Math.min(2, typed.length) : null };
+}
+
+/** Does the measured phrase name what was typed? true / false from English words; null when it cannot be told. */
+export function matchOf(reading, ask = {}) {
+  const want = new Set(enWordsOf(ask.text || ask.named));
+  const got = enWordsOf(reading?.phrase);
+  if (!want.size || !got.length) return null;
+  return got.every((w) => want.has(w));
+}
+
+/** What the visitor reads when the product measured is another one (no light is shown then). */
+export function otherProductLine(m, reading) {
+  const title = String(m?.title || "").trim();
+  const phrase = String(reading?.phrase || "").trim();
+  return {
+    he: `נמצא מוצר קרוב: ${title ? `„${title}”` : "מוצר אחר"}${phrase ? `, שנמדד לפי „${phrase}”` : ""}. לבדיקה של המוצר שלך, הדביקו את הקישור שלו או כתבו את שמו המלא.`,
+    en: `A nearby product was found: ${title ? `"${title}"` : "another product"}${phrase ? `, measured as "${phrase}"` : ""}. To check your product, paste its link or type its full name.`,
+  };
+}
+
 export const hypeUrl = (id) => `/api/store?mode=magic&hype=${encodeURIComponent(id)}`;
 
 /** The reading the page shows for the hype door's answer (a missing or malformed answer reads as being measured). */
@@ -171,7 +218,7 @@ export function stopOf(answer, input) {
 export const LIGHTS = Object.freeze({
   EARLY: Object.freeze({ light: "green", he: "יש קונים ומעט מוכרים, והרשתות עוד שקטות.", en: "There are buyers, few sellers, and the networks are still quiet." }),
   QUIET: Object.freeze({ light: "yellow", he: "עוד מוקדם: מעט קונים ומעט מוכרים, כדאי לעקוב לפני שמזמינים מלאי.", en: "Still early: few buyers and few sellers, worth watching before you order stock." }),
-  BUZZING: Object.freeze({ light: "yellow", he: "מוצר בעלייה: יש עניין ראשוני, מומלץ לעקוב לפני הזמנת מלאי.", en: "A product on the rise: early interest, worth watching before you order stock." }),
+  BUZZING: Object.freeze({ light: "yellow", he: "מדברים עליו ברשתות, ועוד יחסית מעט מוכרים: מומלץ לעקוב לפני הזמנת מלאי.", en: "Talked about on the networks, with relatively few sellers so far: worth watching before you order stock." }),
   KNOWN: Object.freeze({ light: "red", he: "הרבה מוכרים כבר מוכרים אותו, וקשה לבלוט.", en: "Many sellers already sell it, and standing out is hard." }),
   EVERYWHERE: Object.freeze({ light: "red", he: "כולם כבר מוכרים ומדברים עליו: הכניסה כאן מאוחרת.", en: "Everyone already sells it and talks about it: entering here is late." }),
   MEASURING: Object.freeze({ light: "grey", he: "הבדיקה עוד נמשכת. נסו שוב בעוד דקה.", en: "The check is still running. Try again in a minute." }),
@@ -234,7 +281,7 @@ export function trustItems(board, now = Date.now()) {
   const d = String(board?.receipt?.finished || board?.at || "").slice(0, 10);
   if (Number.isFinite(kept) && kept >= 1000 && iso.test(d) && ago(d) <= 3) {
     const n = new Intl.NumberFormat("en-US").format(Math.floor(kept / 1000) * 1000);
-    items.push({ id: "tracked", he: `\u2066${n}+\u2069 מוצרים במעקב יומי`, en: `${n}+ products tracked daily` });
+    items.push({ id: "tracked", he: `\u2066${n}+\u2069 קריאות מוצרים בסריקה האחרונה`, en: `${n}+ product readings in the latest scan` });
   }
   if (!items.length) items.push({ id: "live", he: "בדיקה חיה, תוך שניות", en: "A live check, in seconds" });
   return items;
@@ -277,13 +324,17 @@ export function mountTrapCheck(doc = document) {
           ask = after;
         }
         const first = await getJson(ask.url);
-        const id = itemOf(first);
-        if (!id) { const s = stopOf(first, ask); show(el("p", {}, T(s.he, s.en)), next()); return; }
+        const m = measuredOf(first, ask);
+        if (!m) { const s = stopOf(first, ask); show(el("p", {}, T(s.he, s.en)), next()); return; }
+        const id = m.id;
         const r = readingOf(await getJson(hypeUrl(id)));
+        // A reading of another product than the one typed gets no light: the visitor reads what was found instead.
+        if (m.sure === false || matchOf(r, ask) === false) { const s = otherProductLine(m, r); show(el("p", {}, T(s.he, s.en)), next()); return; }
         const light = lightOf(r.level);
-        const meta = `${r.phrase ? `${r.phrase} · ` : ""}${r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות דומות באליאקספרס · נבדק עכשיו`, `${new Intl.NumberFormat("en-US").format(r.listings)} similar AliExpress listings · checked now`) : T("נבדק עכשיו", "Checked now")}`;
+        const meta = `${r.phrase ? `${r.phrase} · ` : ""}${r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות דומות באליאקספרס · נמדד בחצי השעה האחרונה`, `${new Intl.NumberFormat("en-US").format(r.listings)} similar AliExpress listings · measured within the last half hour`) : T("נמדד בחצי השעה האחרונה", "Measured within the last half hour")}`;
         show(el("div", { class: `light is-${light.light}` },
           el("span", { class: "verdict" }, el("span", { class: "dot", "aria-hidden": "true" }), T(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])),
+          ...(m.title ? [el("p", { class: "light-meta" }, T(`המוצר שנמדד: ${m.title}`, `The product measured: ${m.title}`))] : []),
           ...(ask.named ? [el("p", { class: "light-meta" }, T(`השם מהקישור${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`, `The name in the link${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`))] : []),
           el("p", { class: "light-line" }, T(light.he, light.en)),
           el("p", { class: "light-meta" }, meta),

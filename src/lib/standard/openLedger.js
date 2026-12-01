@@ -203,7 +203,7 @@ export function bitcoinOfDay(d, anchors = [], board = null) {
 export const leadHe = (n) => (n === 1 ? "יום אחד" : n === 2 ? "יומיים" : `${n} ימים`);
 export const leadEn = (n) => (n === 1 ? "1 day" : `${n} days`);
 
-/** The certificate of a graded hit: "ננעל ראשון ב־LikeLink Radar · X ימים לפני הזינוק · מאומת בביטקוין". */
+/** The certificate of a graded hit: "ננעל מראש ב־LikeLink Radar · X ימים לפני הזינוק · מאומת בביטקוין". */
 export function hitCertificate(row, { anchors = [], board = null } = {}) {
   if (row?.result !== "HIT" || !row.surge) return null;
   const btc = bitcoinOfDay(row.sealed, anchors, board);
@@ -211,8 +211,8 @@ export function hitCertificate(row, { anchors = [], board = null } = {}) {
   return {
     key: row.key, kind: "HIT", book: row.book, title: row.title, sealed: row.sealed, surgeDay: row.surge.day, lead: row.surge.days,
     base: row.base, final: row.final, growth: row.growth, btc,
-    he: `ננעל ראשון ב־LikeLink Radar · ${leadHe(row.surge.days)} לפני הזינוק · ${verified ? "מאומת בביטקוין" : "חותמת הזמן בדרך לבלוק ביטקוין"}`,
-    en: `Locked first on LikeLink Radar · ${leadEn(row.surge.days)} before the surge · ${verified ? "verified in Bitcoin" : "timestamp on its way to a Bitcoin block"}`,
+    he: `ננעל מראש ב־LikeLink Radar · ${leadHe(row.surge.days)} לפני הזינוק · ${verified ? "מאומת בביטקוין" : "חותמת הזמן בדרך לבלוק ביטקוין"}`,
+    en: `Locked in advance on LikeLink Radar · ${leadEn(row.surge.days)} before the surge · ${verified ? "verified in Bitcoin" : "timestamp on its way to a Bitcoin block"}`,
     url: certificateUrl(row.key),
   };
 }

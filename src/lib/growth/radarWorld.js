@@ -29,6 +29,6 @@ export function worldReading(receipt) {
 
 /** The radar in one line, both languages: what it reads in the world, where orders and grades are measured. */
 export const RADAR_LINE = Object.freeze({
-  he: "מה מתחיל לרוץ בעולם, לפני שכולם מכירים. כל בוקר הרדאר קורא חיפושים בעשרות מדינות, סרטונים חדשים, חנויות שנפתחות, משלוחים במכס ואת קצב ההזמנות. כל קביעה נחתמת מראש בביטקוין ומקבלת ציון בפומבי.",
-  en: "What starts to run worldwide, before everyone knows it. Every morning the radar reads searches in dozens of countries, new videos, shops being opened, customs shipments and the pace of orders. Every call is sealed in advance in Bitcoin and graded in public.",
+  he: "מה מתחיל לרוץ בעולם. כל בוקר הרדאר קורא חיפושים בעשרות מדינות, סרטונים חדשים, חנויות שנפתחות, משלוחים במכס ואת קצב ההזמנות. כל קביעה נחתמת מראש בביטקוין ומקבלת ציון בפומבי.",
+  en: "What starts to run worldwide. Every morning the radar reads searches in dozens of countries, new videos, shops being opened, customs shipments and the pace of orders. Every call is sealed in advance in Bitcoin and graded in public.",
 });

@@ -10,11 +10,11 @@ import { StoryStrip } from "./StoryStrip.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { TIPS, statusTip } from "../../lib/v2/tips.js";
-import { GENESIS, HOME, ROUTES, countdown, hottestEnvelope, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
+import { CANCEL, GENESIS, HOME, ROUTES, countdown, envelopeSummary, hottestEnvelope, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
 import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
 import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { CLOUD } from "../../constants/cloud.js";
-import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, itemOf, lightOf, nextStepUrl, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
+import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, lightOf, matchOf, measuredOf, nextStepUrl, otherProductLine, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import "./radarHome.css";
 
@@ -285,6 +285,7 @@ function Plans({ plans, open }) {
         <div>
           <h2 id="v2h-plans" className="v2h-h2">{L("מסלולים", "Plans")}</h2>
           <p className="v2h-sub">{L(`בשקלים, כולל הכול. ${HOME.cap}.`, "In shekels, everything included. First access cycle — limited to 100 active accounts.")}</p>
+          <p className="v2h-cancel"><Check size={16} strokeWidth={2} aria-hidden="true" /><span>{L(CANCEL.badge, CANCEL.badgeEn)}</span></p>
         </div>
         <div className="v2h-period" role="group" aria-label={L("תקופת חיוב", "Billing period")}>
           <button type="button" aria-pressed={period === "m"} onClick={() => setPeriod("m")}>{L("חודשי", "Monthly")}</button>
@@ -306,8 +307,8 @@ function Plans({ plans, open }) {
         ))}
       </div>
       <p className="v2h-fine">{open
-        ? L("התשלום ל־LikeLink דרך PayPal. המסלול החודשי מתחדש עד ביטול; השנתי הוא תקופה אחת של 12 חודשים. ביטול בקליק אחד באזור החשבון.", "Payment to LikeLink through PayPal. Monthly renews until cancelled; yearly is one 12-month term. One-click cancel in the account area.")
-        : L("הרכישה נפתחת בעמוד החשבון. ביטול בקליק אחד.", "Purchase opens on the account page. One-click cancel.")}{" "}<a href="/v2-terms">{L("תנאי השימוש", "Terms")}</a></p>
+        ? L("התשלום ל־LikeLink דרך PayPal. המסלול החודשי מתחדש עד ביטול; השנתי הוא תקופה אחת של 12 חודשים.", "Payment to LikeLink through PayPal. Monthly renews until cancelled; yearly is one 12-month term.")
+        : L("הרכישה נפתחת בעמוד החשבון.", "Purchase opens on the account page.")}{" "}{L(CANCEL.line, CANCEL.lineEn)}{" "}<a href="/v2-terms">{L("תנאי השימוש", "Terms")}</a></p>
     </section>
   );
 }
@@ -376,10 +377,12 @@ function HeroCheck() {
         ask = after;
       }
       const first = await getJson(ask.url);
-      const id = itemOf(first);
-      if (!id) { setSt({ phase: "stop", stop: stopOf(first, ask) }); return; }
-      const hype = await getJson(hypeUrl(id));
-      setSt({ phase: "done", reading: readingOf(hype), id, named: ask.named || "", from: ask.from || "" });
+      const m = measuredOf(first, ask);
+      if (!m) { setSt({ phase: "stop", stop: stopOf(first, ask) }); return; }
+      const reading = readingOf(await getJson(hypeUrl(m.id)));
+      // A reading of another product than the one typed gets no light: the visitor reads what was found instead.
+      if (m.sure === false || matchOf(reading, ask) === false) { setSt({ phase: "stop", stop: otherProductLine(m, reading) }); return; }
+      setSt({ phase: "done", reading, id: m.id, title: m.title, named: ask.named || "", from: ask.from || "" });
     } catch { setSt({ phase: "stop", stop: stopOf(null, ask) }); }
   }
   const paste = async () => {
@@ -430,8 +433,9 @@ function HeroCheck() {
               <span className="v2h-verdict"><span className="v2h-lamp" aria-hidden="true" />{L(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])}</span>
             </SmartTip>
             <p className="v2h-light-line">{L(light.he, light.en)}</p>
+            {st.title ? <p className="v2h-light-meta">{L("המוצר שנמדד", "The product measured")}: {st.title}</p> : null}
             {st.named ? <p className="v2h-light-meta">{L("השם מהקישור", "The name in the link")}{st.from ? <> (<Ltr>{st.from}</Ltr>)</> : null}: <Ltr>{st.named}</Ltr></p> : null}
-            <p className="v2h-light-meta">{r.phrase ? <><Ltr>{r.phrase}</Ltr> · </> : null}{r.listings !== null ? L(`${nf.format(r.listings)} מודעות דומות באליאקספרס · נבדק עכשיו`, `${r.listings} similar AliExpress listings · checked now`) : L("נבדק עכשיו", "Checked now")}</p>
+            <p className="v2h-light-meta">{r.phrase ? <><Ltr>{r.phrase}</Ltr> · </> : null}{r.listings !== null ? L(`${nf.format(r.listings)} מודעות דומות באליאקספרס · נמדד בחצי השעה האחרונה`, `${r.listings} similar AliExpress listings · measured within the last half hour`) : L("נמדד בחצי השעה האחרונה", "Measured within the last half hour")}</p>
             <a className="v2h-btn v2h-light-next" href={nextStepUrl(st.id)}>{L("לבדיקה המלאה", "See the full check")}</a>
           </div>
         ) : null}
@@ -498,6 +502,7 @@ function GoldCard({ pulse }) {
 function EnvelopeCard({ board, pulse }) {
   const { L } = useL();
   const hot = hottestEnvelope(board);
+  const all = envelopeSummary(board);
   const g = goldLine(pulse?.gold, dmy);
   const goldOpen = g && (g.state === "open" || g.state === "exclusive");
   if (board === undefined) return <div className="v2h-wrap"><div className="v2h-env is-loading" aria-hidden="true" /></div>;
@@ -515,9 +520,10 @@ function EnvelopeCard({ board, pulse }) {
             <>
               <span className="v2h-env-surge"><TrendingUp size={26} strokeWidth={1.5} aria-hidden="true" /><Ltr>{sign}{hot.change}%</Ltr></span>
               <span className="v2h-env-line">{L(`בהזמנות מאז הנעילה · יום ${hot.dayN} מתוך 14`, `in orders since the seal · day ${hot.dayN} of 14`)}</span>
+              {all && all.count > 1 ? <span className="v2h-env-fine">{L(`השינוי הגדול מתוך ${all.count} מעטפות פתוחות · החציון: `, `The biggest change of ${all.count} open envelopes · the median: `)}<Ltr>{all.median > 0 ? "+" : ""}{all.median}%</Ltr>{all.below ? L(` · ${all.below} בירידה`, ` · ${all.below} falling`) : null}</span> : null}
             </>
           ) : <span className="v2h-env-line">{L(g.he, g.en)}</span>}
-          <a className="v2h-btn is-quiet v2h-env-cta" href="/radar#envelopes">{L("גלו מה ננעל היום", "See what was sealed today")}</a>
+          <a className="v2h-btn is-quiet v2h-env-cta" href="/radar#envelopes">{L("לכל המעטפות החתומות", "All the sealed envelopes")}</a>
           {hot?.due ? <span className="v2h-env-fine">{L(`התוכן נפתח לכולם ב־${dmy(hot.due).replace(/\.\d{4}$/, "")}, פגיעה או החטאה`, `It opens to everyone on ${hot.due}, hit or miss`)}</span> : null}
         </div>
       </div>

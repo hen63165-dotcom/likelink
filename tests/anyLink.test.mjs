@@ -115,3 +115,22 @@ test("every stop line says what IS", () => {
   for (const l of lines) assert.doesNotMatch(l, NO_WORD, l);
   assert.doesNotMatch(T.stopOf(null, { kind: "empty" }).he, /מאליאקספרס/);
 });
+
+test("the product measured is the product typed: another one never gets a light (1.12, an outside audit)", () => {
+  // The audit typed "moon lamp"; the first search answer was a wall lamp, read red as "the market is crowded".
+  const ans = { items: [{ id: "1005006097742074", title: "מנורת קיר מודרנית בעלת תאורה LED", storeTitle: "מנורת קיר" }, { id: "1005007171008633", title: "מתנה פסטיבל usb led אור הלילה", storeTitle: "מנורת כדור הארץ 3d ירח" }] };
+  const en = T.inputOf("moon lamp");
+  assert.equal(T.matchOf({ phrase: "wall lamp" }, en), false, "a wall lamp is not a moon lamp");
+  assert.equal(T.matchOf({ phrase: "moon lamp" }, en), true);
+  assert.equal(T.matchOf({ phrase: "moon lamps" }, T.inputOf("https://www.amazon.com/Moon-Lamp-Night-Light/dp/B0X")), true, "plural and singular are one word");
+  const he = T.inputOf("מנורת ירח");
+  assert.deepEqual(T.measuredOf(ans, he), { id: "1005007171008633", title: "מתנה פסטיבל usb led אור הלילה", sure: true }, "the answer sharing the typed words is measured");
+  assert.equal(T.measuredOf(ans, T.inputOf("כרית יוגה")).sure, false, "no answer shares the words: unsure, no light");
+  assert.equal(T.measuredOf({ report: { item: { id: "1005006861665924", title: "עגילים" } } }, T.inputOf("https://www.aliexpress.com/item/1005006861665924.html")).sure, true);
+  assert.equal(T.measuredOf({ items: [] }, en), null);
+  assert.doesNotMatch(T.otherProductLine(T.measuredOf(ans, en), { phrase: "wall lamp" }).he, NO_WORD);
+  for (const f of ["src/components/discover/radarHome.jsx", "public/v2-check.js"]) assert.match(read(f), /m\.sure === false \|\| matchOf\(/, `${f}: another product gets no light`);
+  assert.deepEqual(S.measuredOf(ans, he), T.measuredOf(ans, he));
+  assert.equal(T.TRAP_READINGS.BUZZING.he, "מדברים עליו ברשתות", "BUZZING says what is measured (buzz words), never a rise");
+  for (const f of ["src/components/discover/radarHome.jsx", "public/v2-check.js"]) assert.doesNotMatch(read(f), /נבדק עכשיו/, "a reading can be up to half an hour old (the cache)");
+});

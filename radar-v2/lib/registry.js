@@ -10,7 +10,7 @@
 // or how a pick is made (the changelog says what can be checked, never how a forecast is chosen). Pure.
 
 // The release. A new version is a new entry at the top of CHANGELOG and the numbers here; an entry is never edited.
-export const RELEASE = Object.freeze({ engine: "2.3.0", creative: "1.3.0", security: "1.1.0", format: 2, date: "2026-11-30" });
+export const RELEASE = Object.freeze({ engine: "2.3.1", creative: "1.3.0", security: "1.1.0", format: 2, date: "2026-12-01" });
 
 // The sealed book, format 2 (sealed from the first day, 30.11.2026), in the root's fixed order:
 //   g3 g7 g14 g30  growth claims per horizon (V2, the simple ranking, chance, the twin, the canary, side by side)
@@ -61,6 +61,17 @@ export const MODULES = Object.freeze({
 
 // The public changelog (Hebrew for the site, English for /en). What a reader can check, never how a pick is made.
 export const CHANGELOG = Object.freeze([
+  Object.freeze({
+    version: "2.3.1", date: "2026-12-01",
+    he: Object.freeze([
+      "רשימת הקבצים של רדאר V2 כוללת את תהליך הקריינות (הקול המשובט נפתח רק על השרת של GitHub). הספר, הכללים והחיתום נשארים כפי שהיו.",
+      "עדכוני הספר כותבים „נחתמו מראש” במקום „לפני שהשוק זז”: הנעילה מוכחת, והתזמון מול השוק נמדד בציון.",
+    ]),
+    en: Object.freeze([
+      "Radar V2's file list includes the narration workflow (the cloned voice is opened only on GitHub's runner). The book, the rules and the sealing stay as they were.",
+      "The book's feed posts say \"sealed in advance\" instead of \"before the market moved\": the lock is proven; the timing against the market is measured by the grade.",
+    ]),
+  }),
   Object.freeze({
     version: "2.3.0", date: "2026-11-30",
     he: Object.freeze([
