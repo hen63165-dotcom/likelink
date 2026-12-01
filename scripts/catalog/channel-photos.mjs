@@ -16,7 +16,7 @@
 // `OVERLAY.maxWords` words, or words covering more than `OVERLAY.maxArea` of the photo (an infographic or a banner).
 // Without the dictionary the old rule holds: any word refuses the photo.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { aeCall } from "../../api/_utils/aliexpressAffiliate.mjs";
@@ -149,7 +149,12 @@ async function main() {
       let chosen = null; let printed = []; const why = [];
       for (const u of list) {
         const r = readPhoto(u, dir, { dict, labels });
-        if (r.ok) { chosen = u; printed = r.printed || []; break; }
+        if (r.ok) {
+          chosen = u; printed = r.printed || [];
+          // A copy of the chosen photo for a person's eye (the workflow uploads the folder as a short-lived artifact).
+          if (process.env.CHANNEL_PHOTOS_OUT) { try { mkdirSync(process.env.CHANNEL_PHOTOS_OUT, { recursive: true }); copyFileSync(join(dir, "p.img.png"), join(process.env.CHANNEL_PHOTOS_OUT, `${c.itemId}.png`)); } catch { /* the copy is only for the eye */ } }
+          break;
+        }
         why.push(r.words?.length ? `${r.reason}[${r.words.join(" ")}]` : r.reason);
       }
       photos[c.itemId] = chosen ? { url: chosen } : { url: null, reason: String(why[0] || "no_photo").replace(/\[.*$/, "") };
