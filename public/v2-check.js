@@ -13,8 +13,8 @@ export const TRAP_READINGS = Object.freeze({
   }),
   BUZZING: Object.freeze({
     tone: "hype",
-    he: "מוצר בעלייה",
-    en: "A product on the rise",
+    he: "מדברים עליו ברשתות",
+    en: "Talked about on the networks",
     hintHe: "יש עניין ראשוני ועוד יחסית מעט מוכרים. מומלץ לעקוב לפני הזמנת מלאי.",
     hintEn: "Early interest and relatively few sellers. Worth watching before you order stock.",
   }),
@@ -49,23 +49,142 @@ export const TRAP_READINGS = Object.freeze({
 });
 
 const LINK = /^https?:\/\/[^\s]*aliexpress\.[a-z.]+\/\S*$/i;
+// An AliExpress search or category page names words, never one item: it is read like any other store's address.
+const ALI_WORDS = /aliexpress\.[a-z.]+\/(?:w|wholesale|af|category|gcp|ssr)\//i;
 const MAX_WORDS = 80;
 
-/** What the visitor typed: an AliExpress link (checked by its item), words (found first), or nothing usable. */
+// Every link, from anywhere (the owner, 1.12: "כל קישור בכל מקום מכל מקום"). An AliExpress item link is checked by its
+// item. Any other store's product address carries the product's own name in its path — Amazon /<name>/dp/…, Temu
+// /<name>-g-….html, Shein /<name>-p-….html, Etsy /listing/<id>/<name>, eBay /itm/<name>/…, Walmart /ip/<name>/…, a
+// Shopify shop /products/<name>, a Hebrew shop's encoded name — and those words are read from the address alone (the
+// store's page is never opened), then the radar finds and measures the same kind of product. A short or shared link
+// (amzn.to, temu.to, vm.tiktok.com…) hides the name: the server reads only its redirect's address (mode=magic&link=,
+// only these hosts, robots.txt first). A video or a post carries the video, so the visitor's own words decide.
+export const SHORT_HOSTS = Object.freeze(["amzn.to", "amzn.eu", "amzn.asia", "a.co", "temu.to", "share.temu.com", "app.temu.com", "onelink.shein.com", "shein.top", "api-shein.shein.com", "vm.tiktok.com", "vt.tiktok.com", "pin.it", "bit.ly", "tinyurl.com", "ebay.us", "etsy.me", "walmrt.us", "tgt.biz", "shope.ee", "spr.ly", "rebrand.ly", "is.gd", "cutt.ly", "shorturl.at"]);
+export const SOCIAL_HOSTS = Object.freeze(["tiktok.com", "instagram.com", "facebook.com", "fb.watch", "fb.com", "youtube.com", "youtu.be", "x.com", "twitter.com", "threads.net", "threads.com", "snapchat.com", "t.me", "telegram.me", "whatsapp.com", "wa.me", "linkedin.com", "reddit.com"]);
+const MARKERS = new Set(["dp", "gp", "product", "products", "item", "items", "itm", "ip", "listing", "listings", "p", "pd", "goods", "detail", "details", "sku", "prod", "produit", "produkt", "artikel", "shop"]);
+const SKIP = new Set([...MARKERS, "ref", "www", "com", "html", "htm", "php", "aspx", "jsp", "web", "en", "he", "il", "us", "uk", "de", "fr", "es", "it", "eu", "int", "ww", "search", "index", "default", "home", "collections", "collection", "category", "categories", "cat", "catalog", "store", "stores", "buy", "sale", "new", "hot", "free", "shipping", "official", "original", "wholesale", "the", "and", "for", "with", "of", "in", "to", "from", "by", "on", "at", "an", "or", "amp", "utm", "source", "medium", "campaign", "share", "shared", "app", "mobile", "page", "view", "title", "img", "image", "video", "pcs", "pc", "pack", "lot", "piece", "pieces", "set", "sets", "inch", "cm", "mm", "kids", "women", "men", "womens", "mens", "girls", "boys", "gift", "gifts"].filter((w) => !["kids", "women", "men", "set", "gift"].includes(w)));
+const QUERY_KEYS = ["k", "q", "keyword", "keywords", "query", "search_query", "st", "_nkw", "text", "searchTerm", "term", "SearchText"];
+
+const host0 = (u) => u.hostname.toLowerCase().replace(/^(?:www|m|mobile)\./, "");
+const hostIn = (h, list) => list.some((x) => h === x || h.endsWith(`.${x}`));
+const decode = (s) => { try { return decodeURIComponent(String(s || "").replace(/\+/g, " ")); } catch { return String(s || ""); } };
+/** The product words of one piece of an address: letters only (Latin or Hebrew), never an id, a code or a size. */
+function wordsIn(piece) {
+  const raw = decode(piece).replace(/\.(?:html?|php|aspx?|jsp)$/i, "").toLowerCase().split(/[\s\-_+.,/|:;()[\]]+/);
+  return raw
+    .map((w) => w.replace(/['’`]s$/, "").replace(/^['’`"]+|['’`"]+$/g, ""))
+    .filter((w) => (/^[a-z]{2,}$/.test(w) || /^[א-ת'"׳״]{2,}$/.test(w)) && !SKIP.has(w));
+}
+
+/**
+ * The product's name in a link's own address (pure, nothing is opened): { host, kind, words } — kind "words" when
+ * the address names the product, "short" for a short or shared link (the server reads its redirect), "social" for a
+ * video or a post, "none" for an address with only codes, "bad" for anything but http(s).
+ */
+export function linkWords(link) {
+  let u;
+  try { u = new URL(String(link || "").trim()); } catch { return { host: "", kind: "bad", words: "" }; }
+  if (!/^https?:$/.test(u.protocol)) return { host: "", kind: "bad", words: "" };
+  const host = host0(u);
+  if (hostIn(host, SOCIAL_HOSTS)) return { host, kind: "social", words: "" };
+  if (hostIn(host, SHORT_HOSTS)) return { host, kind: "short", words: "" };
+  const pieces = [];
+  for (const k of QUERY_KEYS) { const v = u.searchParams.get(k); if (v) pieces.push({ text: v, marked: true }); }
+  const parts = u.pathname.split("/").filter(Boolean);
+  parts.forEach((p, i) => pieces.push({ text: p, marked: i > 0 && MARKERS.has(decode(parts[i - 1]).toLowerCase()) }));
+  let best = [];
+  for (const piece of pieces) {
+    const w = [...new Set(wordsIn(piece.text))];
+    const ok = w.length >= 2 || (w.length === 1 && piece.marked && w[0].length >= 4);
+    if (ok && w.length > best.length) best = w;
+  }
+  return best.length ? { host, kind: "words", words: best.slice(0, 8).join(" ") } : { host, kind: "none", words: "" };
+}
+
+const askWords = (words, extra = {}) => {
+  const text = String(words).replace(/\s+/g, " ").trim().slice(0, MAX_WORDS);
+  return { kind: "words", url: `/api/store?mode=magic&q=${encodeURIComponent(text)}`, text, ...extra };
+};
+
+/**
+ * What the visitor typed: an AliExpress item link (checked by its item), any other link (its address's own product
+ * words, or its redirect read by the server), words (found first), or nothing usable. Words typed beside a link that
+ * hides the name are used instead ("מנורת ירח https://vm.tiktok.com/…").
+ */
 export function inputOf(text) {
   const t = String(text || "").trim();
   if (!t) return { kind: "empty" };
-  const link = t.split(/\s+/).find((w) => LINK.test(w));
-  if (link) return { kind: "link", url: `/api/store?mode=magic&u=${encodeURIComponent(link)}` };
-  if (/^https?:\/\//i.test(t)) return { kind: "other_link" };
-  const words = t.replace(/\s+/g, " ").slice(0, MAX_WORDS);
-  return { kind: "words", url: `/api/store?mode=magic&q=${encodeURIComponent(words)}` };
+  const link = t.split(/\s+/).find((w) => /^https?:\/\/\S+$/i.test(w));
+  if (link) {
+    if (LINK.test(link) && !ALI_WORDS.test(link)) return { kind: "link", url: `/api/store?mode=magic&u=${encodeURIComponent(link)}` };
+    const lw = linkWords(link);
+    if (lw.kind === "words") return askWords(lw.words, { from: lw.host, named: lw.words });
+    const rest = t.split(/\s+/).filter((w) => w !== link && !/^https?:\/\//i.test(w)).join(" ").trim();
+    if (/[א-תa-z]{2,}/i.test(rest)) return askWords(rest);
+    if (lw.kind === "short") return { kind: "short_link", url: `/api/store?mode=magic&link=${encodeURIComponent(link)}`, from: lw.host };
+    return { kind: "other_link", from: lw.host, social: lw.kind === "social" };
+  }
+  return askWords(t);
+}
+
+/** The next ask after the server read a short link's redirect: its AliExpress item, or the words its address names. */
+export function askAfterLink(answer) {
+  const ali = String(answer?.ali || "");
+  if (/^https:\/\/www\.aliexpress\.com\/item\/\d{6,20}\.html$/.test(ali)) return { kind: "link", url: `/api/store?mode=magic&u=${encodeURIComponent(ali)}` };
+  const words = typeof answer?.words === "string" ? answer.words.trim() : "";
+  if (answer?.ok && words) return askWords(words, { from: String(answer.host || ""), named: words });
+  return null;
 }
 
 /** The item a first answer points at (the check's report, or the first item found for the words), else null. */
 export function itemOf(answer) {
   const id = String(answer?.report?.item?.id || answer?.items?.[0]?.id || "");
   return /^\d{6,20}$/.test(id) ? id : null;
+}
+
+// The product really measured (the owner, 1.12: "what the radar says is really what happens"; an outside audit typed
+// "moon lamp" and the first search answer was a wall lamp, read red as "the market is crowded"). From the words
+// search, the answer whose store title shares the most of the typed Hebrew words is measured (else the first, marked
+// unsure); after the hype door, the measured phrase must be made of the typed English words, or no light is shown.
+const HE_PREFIX = /^[הובלמש](?=[א-ת]{3,})/;
+const heWordsOf = (t) => String(t || "").replace(/[\u0591-\u05C7]/g, "").split(/[^א-ת]+/).filter((w) => w.length >= 2).map((w) => w.replace(HE_PREFIX, ""));
+const enWordsOf = (t) => String(t || "").toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3).map((w) => w.replace(/(?:es|s)$/, ""));
+
+/** The item a first answer points at, with its store title and whether it matches what was typed. */
+export function measuredOf(answer, ask = {}) {
+  const item = answer?.report?.item;
+  if (item && /^\d{6,20}$/.test(String(item.id || ""))) return { id: String(item.id), title: String(item.title || "").slice(0, 120), sure: true };
+  const items = (Array.isArray(answer?.items) ? answer.items : []).filter((x) => /^\d{6,20}$/.test(String(x?.id || "")));
+  if (!items.length) return null;
+  const typed = [...new Set(heWordsOf(ask.text))];
+  let best = items[0], score = 0;
+  if (typed.length) {
+    for (const x of items) {
+      const title = heWordsOf(`${x.title || ""} ${x.storeTitle || ""}`).join(" ");
+      const n = typed.filter((w) => title.includes(w)).length;
+      if (n > score) { best = x; score = n; }
+    }
+  }
+  return { id: String(best.id), title: String(best.title || "").slice(0, 120), sure: typed.length ? score >= Math.min(2, typed.length) : null };
+}
+
+/** Does the measured phrase name what was typed? true / false from English words; null when it cannot be told. */
+export function matchOf(reading, ask = {}) {
+  const want = new Set(enWordsOf(ask.text || ask.named));
+  const got = enWordsOf(reading?.phrase);
+  if (!want.size || !got.length) return null;
+  return got.every((w) => want.has(w));
+}
+
+/** What the visitor reads when the product measured is another one (no light is shown then). */
+export function otherProductLine(m, reading) {
+  const title = String(m?.title || "").trim();
+  const phrase = String(reading?.phrase || "").trim();
+  return {
+    he: `נמצא מוצר קרוב: ${title ? `„${title}”` : "מוצר אחר"}${phrase ? `, שנמדד לפי „${phrase}”` : ""}. לבדיקה של המוצר שלך, הדביקו את הקישור שלו או כתבו את שמו המלא.`,
+    en: `A nearby product was found: ${title ? `"${title}"` : "another product"}${phrase ? `, measured as "${phrase}"` : ""}. To check your product, paste its link or type its full name.`,
+  };
 }
 
 export const hypeUrl = (id) => `/api/store?mode=magic&hype=${encodeURIComponent(id)}`;
@@ -86,8 +205,9 @@ export function readingOf(answer) {
 
 /** Why a check could not finish, in the owner's words (what to do next). */
 export function stopOf(answer, input) {
-  if (input?.kind === "empty") return { he: "כתבי שם של מוצר או הדביקי קישור מאליאקספרס.", en: "Type a product name or paste an AliExpress link." };
-  if (input?.kind === "other_link") return { he: "הבדיקה קוראת קישורים מאליאקספרס. אפשר גם לכתוב את שם המוצר.", en: "The check reads AliExpress links. You can also type the product's name." };
+  if (input?.kind === "empty") return { he: "כתבי שם של מוצר או הדביקי קישור מכל חנות ומכל אפליקציה.", en: "Type a product name or paste a link from any store or app." };
+  if (input?.kind === "other_link" && input.social) return { he: "זה קישור לסרטון או לפוסט. כתבי את שם המוצר שראית בו, והרדאר יבדוק אותו תוך שניות.", en: "This is a link to a video or a post. Type the name of the product you saw in it, and the radar checks it in seconds." };
+  if (input?.kind === "other_link" || input?.kind === "short_link") return { he: "בכתובת הזאת שם המוצר מוסתר. כתבי את שם המוצר, והרדאר יבדוק אותו תוך שניות.", en: "This address keeps the product's name hidden. Type the product's name, and the radar checks it in seconds." };
   if (answer?.reason === "rate_limited") return { he: "הרבה בדיקות בדקה האחרונה. אפשר לנסות שוב בעוד דקה.", en: "Many checks in the last minute. Try again in a minute." };
   if (answer?.reason === "no_words") return { he: "המילים האלה חסרות במילון של הבדיקה. נסי שם אחר או הדביקי קישור.", en: "These words are missing from the check's dictionary. Try another name or paste a link." };
   return { he: "החנות עוד מחזירה תשובה. אפשר לנסות שוב בעוד רגע.", en: "The store is still answering. Try again in a moment." };
@@ -98,7 +218,7 @@ export function stopOf(answer, input) {
 export const LIGHTS = Object.freeze({
   EARLY: Object.freeze({ light: "green", he: "יש קונים ומעט מוכרים, והרשתות עוד שקטות.", en: "There are buyers, few sellers, and the networks are still quiet." }),
   QUIET: Object.freeze({ light: "yellow", he: "עוד מוקדם: מעט קונים ומעט מוכרים, כדאי לעקוב לפני שמזמינים מלאי.", en: "Still early: few buyers and few sellers, worth watching before you order stock." }),
-  BUZZING: Object.freeze({ light: "yellow", he: "מוצר בעלייה: יש עניין ראשוני, מומלץ לעקוב לפני הזמנת מלאי.", en: "A product on the rise: early interest, worth watching before you order stock." }),
+  BUZZING: Object.freeze({ light: "yellow", he: "מדברים עליו ברשתות, ועוד יחסית מעט מוכרים: מומלץ לעקוב לפני הזמנת מלאי.", en: "Talked about on the networks, with relatively few sellers so far: worth watching before you order stock." }),
   KNOWN: Object.freeze({ light: "red", he: "הרבה מוכרים כבר מוכרים אותו, וקשה לבלוט.", en: "Many sellers already sell it, and standing out is hard." }),
   EVERYWHERE: Object.freeze({ light: "red", he: "כולם כבר מוכרים ומדברים עליו: הכניסה כאן מאוחרת.", en: "Everyone already sells it and talks about it: entering here is late." }),
   MEASURING: Object.freeze({ light: "grey", he: "הבדיקה עוד נמשכת. נסו שוב בעוד דקה.", en: "The check is still running. Try again in a minute." }),
@@ -161,7 +281,7 @@ export function trustItems(board, now = Date.now()) {
   const d = String(board?.receipt?.finished || board?.at || "").slice(0, 10);
   if (Number.isFinite(kept) && kept >= 1000 && iso.test(d) && ago(d) <= 3) {
     const n = new Intl.NumberFormat("en-US").format(Math.floor(kept / 1000) * 1000);
-    items.push({ id: "tracked", he: `\u2066${n}+\u2069 מוצרים במעקב יומי`, en: `${n}+ products tracked daily` });
+    items.push({ id: "tracked", he: `\u2066${n}+\u2069 קריאות מוצרים בסריקה האחרונה`, en: `${n}+ product readings in the latest scan` });
   }
   if (!items.length) items.push({ id: "live", he: "בדיקה חיה, תוך שניות", en: "A live check, in seconds" });
   return items;
@@ -192,19 +312,30 @@ export function mountTrapCheck(doc = document) {
       return links;
     };
     const run = async (value) => {
-      const ask = inputOf(value);
-      if (ask.kind !== "link" && ask.kind !== "words") { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); return; }
+      let ask = inputOf(value);
+      if (ask.kind !== "link" && ask.kind !== "words" && ask.kind !== "short_link") { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); return; }
       btn.disabled = true;
       btn.textContent = T("בודקת…", "Checking…");
       try {
+        // A short link: the server reads only its redirect's address, then the check runs on what it names.
+        if (ask.kind === "short_link") {
+          const after = askAfterLink(await getJson(ask.url));
+          if (!after) { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); return; }
+          ask = after;
+        }
         const first = await getJson(ask.url);
-        const id = itemOf(first);
-        if (!id) { const s = stopOf(first, ask); show(el("p", {}, T(s.he, s.en)), next()); return; }
+        const m = measuredOf(first, ask);
+        if (!m) { const s = stopOf(first, ask); show(el("p", {}, T(s.he, s.en)), next()); return; }
+        const id = m.id;
         const r = readingOf(await getJson(hypeUrl(id)));
+        // A reading of another product than the one typed gets no light: the visitor reads what was found instead.
+        if (m.sure === false || matchOf(r, ask) === false) { const s = otherProductLine(m, r); show(el("p", {}, T(s.he, s.en)), next()); return; }
         const light = lightOf(r.level);
-        const meta = `${r.phrase ? `${r.phrase} · ` : ""}${r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות דומות באליאקספרס · נבדק עכשיו`, `${new Intl.NumberFormat("en-US").format(r.listings)} similar AliExpress listings · checked now`) : T("נבדק עכשיו", "Checked now")}`;
+        const meta = `${r.phrase ? `${r.phrase} · ` : ""}${r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות דומות באליאקספרס · נמדד בחצי השעה האחרונה`, `${new Intl.NumberFormat("en-US").format(r.listings)} similar AliExpress listings · measured within the last half hour`) : T("נמדד בחצי השעה האחרונה", "Measured within the last half hour")}`;
         show(el("div", { class: `light is-${light.light}` },
           el("span", { class: "verdict" }, el("span", { class: "dot", "aria-hidden": "true" }), T(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])),
+          ...(m.title ? [el("p", { class: "light-meta" }, T(`המוצר שנמדד: ${m.title}`, `The product measured: ${m.title}`))] : []),
+          ...(ask.named ? [el("p", { class: "light-meta" }, T(`השם מהקישור${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`, `The name in the link${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`))] : []),
           el("p", { class: "light-line" }, T(light.he, light.en)),
           el("p", { class: "light-meta" }, meta),
           el("a", { class: "next", href: nextStepUrl(id) }, T("לבדיקה המלאה", "See the full check"))),

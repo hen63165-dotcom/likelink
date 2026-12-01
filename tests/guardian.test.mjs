@@ -103,7 +103,8 @@ function world({ products, board, history = [] }) {
         return new Response(JSON.stringify([next]), { status: 200 });
       }
     }
-    if (u.includes("api-sg.aliexpress.com") || u.includes("aliexpress")) {
+    const host = (() => { try { return new URL(u).hostname; } catch { return ""; } })();
+    if (/(^|\.)aliexpress\.(com|us)$/.test(host)) {
       const body = Object.fromEntries(new URLSearchParams(String(init.body)));
       if (body.method === "aliexpress.affiliate.productdetail.get") {
         const ids = body.product_ids.split(",");

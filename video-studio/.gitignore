@@ -2,3 +2,7 @@ node_modules/
 out/
 # Copied from the site's public/brand at render time (one source for the host image).
 public/brand/
+# The presenter clip, made from the owner's upload by prep-host.mjs (kept out of the repository).
+public/host/
+# The narration lines and their mix, from the `reels-voice` pre-release (render.mjs fetches them).
+public/voice/

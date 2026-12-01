@@ -21,6 +21,7 @@ import { hypeShareText } from "../../lib/growth/hypeMeter.js";
 import { PRICES_HOME, dealLines, dealShareText, dealVerdict, priceShard } from "../../lib/growth/realDeal.js";
 import { LENS, firstKindThisSession, rankKinds } from "../../lib/growth/lens.js";
 import { withBase } from "../../lib/basePath.js";
+import { askAfterLink, inputOf as linkInputOf } from "../../lib/v2/trapCheck.js";
 
 const STEPS = [
   ["באפליקציה של אליאקספרס, בטיקטוק או באינסטגרם: „שיתוף” ← „העתקת קישור”", "In AliExpress, TikTok or Instagram: Share → Copy link"],
@@ -30,7 +31,8 @@ const STEPS = [
 
 const ERRORS = {
   no_link: ["לא מצאנו קישור במה שהודבק. מעתיקים מהאפליקציה „שיתוף” ← „העתקת קישור” ומדביקים כאן.", "No link in what was pasted. In the app: Share → Copy link, then paste here."],
-  not_aliexpress: ["כרגע כפתור הקסם עובד עם קישורים של אליאקספרס.", "For now the magic button works with AliExpress links."],
+  not_aliexpress: ["בכתובת הזאת שם המוצר מוסתר. כתבי את שם המוצר בלשונית „מצאי לי באלי”, והרדאר יבדוק אותו.", "This address keeps the product's name hidden. Type its name in \"Find it on AliExpress\", and the radar checks it."],
+  social_link: ["זה קישור לסרטון או לפוסט. כתבי את שם המוצר שראית בו בלשונית „מצאי לי באלי”, או העלי צילום מסך בלשונית „יש לי צילום מסך”.", "This is a link to a video or a post. Type the product's name in \"Find it on AliExpress\", or upload a screenshot in \"I have a screenshot\"."],
   no_item: ["לא הצלחנו לזהות לאיזה מוצר הקישור מוביל. נסי להעתיק אותו שוב מעמוד המוצר עצמו.", "We couldn't tell which product the link opens. Copy it again from the product page itself."],
   store_not_returned: ["החנות לא החזירה את המוצר הזה. אולי הקישור ישן, או שהמוצר לא נשלח לישראל.", "The store didn't return this product. The link may be old, or it doesn't ship to Israel."],
   rate_limited: ["הרבה בדיקות ברצף. נסי שוב בעוד דקה.", "Many checks in a row. Try again in a minute."],
@@ -467,7 +469,32 @@ export function MagicPage({ graph }) {
     const link = firstLink(raw);
     setText(link || String(raw || ""));
     if (!link) { setState({ phase: "error", reason: "no_link" }); return; }
-    if (!isStoreLink(link)) { setState({ phase: "error", reason: "not_aliexpress" }); return; }
+    if (!isStoreLink(link) || /aliexpress\.[a-z.]+\/(?:w|wholesale|af|category|gcp|ssr)\//i.test(link)) {
+      // Every link, from anywhere (the owner, 1.12): another store's address names the product, so the radar finds
+      // the same kind on AliExpress and measures it ("מצאי לי באלי" with those words); a short link is read by the
+      // server (its redirect's address only); a video or a post asks for the product's name.
+      let ask = linkInputOf(String(raw || ""));
+      if (ask.kind === "short_link") {
+        setState({ phase: "loading", link });
+        const answer = await fetch(ask.url, { headers: { accept: "application/json" } }).then((r) => r.json()).catch(() => null);
+        ask = askAfterLink(answer) || ask;
+      }
+      if (ask.kind === "link") { check(decodeURIComponent(ask.url.split("u=")[1] || "")); return; }
+      if (ask.kind === "words") {
+        const words = decodeURIComponent(ask.url.split("q=")[1] || "");
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.delete("u");
+          u.searchParams.set("q", words);
+          window.history.replaceState(window.history.state, "", u.toString());
+        } catch { /* the address stays as it was */ }
+        setState({ phase: "idle" });
+        setTab("find");
+        return;
+      }
+      setState({ phase: "error", reason: ask.social ? "social_link" : "not_aliexpress" });
+      return;
+    }
     setState({ phase: "loading", link });
     try {
       const res = await fetch(`/api/store?mode=magic&u=${encodeURIComponent(link)}`, { headers: { accept: "application/json" } });
@@ -557,7 +584,7 @@ export function MagicPage({ graph }) {
             </>
           ) : (<>
           <p className="lx-profile-bio mt-4" style={{ fontSize: 16, maxWidth: "56ch" }}>
-            {L("ראית מוצר בטיקטוק, באינסטגרם או באפליקציה של אליאקספרס? הדביקי כאן את הקישור, ותוך כמה שניות תדעי מה המחיר בחנות עכשיו, מה לבדוק לפני שקונים, ואם זה כנראה חיקוי של מותג.", "Saw something on TikTok, Instagram or in the AliExpress app? Paste the link here and see the store's price now, what to check before buying, and whether it's likely a brand imitation.")}
+            {L("ראית מוצר באליאקספרס, באמזון, בטמו, בשיין או בכל חנות ואפליקציה אחרת? הדביקי כאן את הקישור. קישור מאליאקספרס מקבל תוך שניות את המחיר בחנות עכשיו, מה לבדוק לפני שקונים, ואם זה כנראה חיקוי של מותג. קישור מכל חנות אחרת: הרדאר קורא את שם המוצר מהכתובת, מוצא את אותו סוג מוצר ומודד אותו.", "Saw a product on AliExpress, Amazon, Temu, Shein or any other store or app? Paste the link here. An AliExpress link gets, in seconds, the store's price now, what to check before buying, and whether it's likely a brand imitation. A link from any other store: the radar reads the product's name in the address, finds the same kind and measures it.")}
           </p>
 
           <div className="mt-6 grid max-w-xl gap-3">
@@ -569,7 +596,7 @@ export function MagicPage({ graph }) {
               className="flex gap-2"
               onSubmit={(e) => { e.preventDefault(); check(text); }}
             >
-              <label htmlFor="magic-link" className="sr-only">{L("קישור מאליאקספרס", "An AliExpress link")}</label>
+              <label htmlFor="magic-link" className="sr-only">{L("קישור מכל חנות", "A link from any store")}</label>
               <input
                 id="magic-link"
                 ref={input}
@@ -579,7 +606,7 @@ export function MagicPage({ graph }) {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onPaste={(e) => { const v = e.clipboardData?.getData("text"); if (v && firstLink(v)) { e.preventDefault(); check(v); } }}
-                placeholder="https://a.aliexpress.com/…"
+                placeholder="https://…"
                 className="lx-input min-w-0 flex-1"
                 style={{ minHeight: 48, borderRadius: 999, padding: "0 18px", border: "1px solid var(--lx-line)", background: "var(--lx-bg, #fff)" }}
               />

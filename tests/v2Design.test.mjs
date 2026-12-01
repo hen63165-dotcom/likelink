@@ -33,7 +33,7 @@ test("the trust line: only what a fresh record backs, rounded down, the same rul
   assert.deepEqual(items.map((x) => x.id), ["bitcoin", "tracked"]);
   assert.equal(items[0].he, "מאומת יומית בביטקוין");
   assert.match(items[1].he, /8,000\+/);
-  assert.match(items[1].he, /במעקב יומי/, "said as what it is: read once a day");
+  assert.match(items[1].he, /קריאות מוצרים בסריקה האחרונה/, "said as what it is: the readings the latest scan kept (1.12: never \"tracked daily\", which counted pre-launch listings read once)");
   assert.deepEqual(S.trustItems(board, NOW), items, "the static page's copy is the same rule");
   const stale = trustLine(board, Date.parse("2026-12-10T10:00:00Z"));
   assert.deepEqual(stale.map((x) => x.id), ["live"], "a stale count or block is left out, never shown as today's");
@@ -216,7 +216,13 @@ test("the frosted envelope: the biggest measured change since a seal, never what
   const card = home.slice(home.indexOf("function EnvelopeCard("), home.indexOf("\nfunction ", home.indexOf("function EnvelopeCard(") + 10));
   assert.match(card, /backdrop|v2h-env-glass/);
   assert.doesNotMatch(card, /<img|\.image\b|\.title\b|<Img/, "the card draws an abstract glow, never the sealed product");
-  assert.match(card, /L\("גלו מה ננעל היום"/);
+  assert.match(card, /L\("לכל המעטפות החתומות"/);
+  // 1.12 (an outside audit: "the home shows only the best of six"): the count and the median stand beside the hottest.
+  const { envelopeSummary } = await import("../src/lib/v2Home.js");
+  const six = { envelopes: [77.8, 55.4, 67.2, 39.7, 20, -50.3].map((change, i) => ({ book: "fresh", sealed: "2026-11-25", due: "2026-12-09", dayN: 6, change, i })) };
+  assert.deepEqual(envelopeSummary(six), { count: 6, median: 47.6, below: 1 });
+  assert.equal(envelopeSummary({}), null);
+  assert.match(card, /envelopeSummary\(board\)/);
   assert.match(read("src/components/discover/radarHome.css"), /backdrop-filter: blur\(8px\)/);
 });
 

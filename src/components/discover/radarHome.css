@@ -136,6 +136,7 @@
 /* Plans */
 .lx .v2h-plans { padding-block: 56px 24px; }
 .lx .v2h-plans-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.lx .v2h-cancel { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 6px 12px; border: 1px solid var(--v2h-rule); border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--v2h-ink); }
 .lx .v2h-period { display: inline-flex; padding: 3px; border: 1px solid var(--v2h-rule); border-radius: 999px; }
 .lx .v2h-period button { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; background: none; color: var(--v2h-ink); font: inherit; cursor: pointer; }
 .lx .v2h-period button[aria-pressed="true"] { background: var(--v2h-ink); color: var(--v2h-paper); font-weight: 700; }
