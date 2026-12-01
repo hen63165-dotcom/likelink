@@ -142,7 +142,7 @@ function readPhoto(url, dir, { dict = null, labels = [] } = {}) {
     const half = (ws) => ws.map((x) => ({ ...x, left: x.left / 2, top: x.top / 2, width: x.width / 2, height: x.height / 2 }));
     const words = [...tsvWords(ocr(`${f}.png`, "eng+heb+chi_sim")), ...tsvWords(ocr(`${f}.png`, "eng")), ...half(tsvWords(ocr(`${f}.x2.png`, "eng")))];
     const v = photoVerdict(words, { width: w, height: h }, { dict, labels });
-    if (process.env.CHANNEL_PHOTOS_DEBUG === "1") console.log(`  read ${w}x${h}: ${words.filter((x) => x.conf >= 0).map((x) => `${x.text}@${Math.round(x.conf)}/${Math.round(x.top)}+${Math.round(x.height)}`).join(" ").slice(0, 900)} → ${v.ok ? "ok" : v.reason}`);
+    if (process.env.CHANNEL_PHOTOS_DEBUG === "1") console.log(`  read ${url.slice(-60)} ${w}x${h}: ${words.filter((x) => x.conf >= 0).map((x) => `${x.text}@${Math.round(x.conf)}/${Math.round(x.top)}+${Math.round(x.height)}`).join(" ").slice(0, 900)} → ${v.ok ? "ok" : v.reason}`);
     return v;
   } catch { return { ok: false, reason: "photo_unread" }; }
 }
