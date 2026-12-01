@@ -5,7 +5,7 @@
 # three takes, each read back and scored, with the kept take's word times (LIKELINK_WORD_TIMES) so the reel times its
 # captions and cuts to the voice. The lines go to the `reels-voice` pre-release. An unchanged clone of her voice is
 # never made; her sample is deleted from the runner after the run; nothing is posted.
-name: Reels studio voice
+name: Radar V2 narration (reels studio)
 
 on:
   workflow_dispatch:
@@ -17,13 +17,13 @@ on:
     branches-ignore: [main]
     paths:
       - video-studio/voice/*.json
-      - .github/workflows/reels-voice.yml
+      - .github/workflows/radar-v2-narration.yml
 
 permissions:
   contents: write
 
 concurrency:
-  group: reels-voice
+  group: radar-v2-narration
   cancel-in-progress: false
 
 jobs:
