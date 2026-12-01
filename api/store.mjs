@@ -1105,6 +1105,11 @@ export default async function handler(req, res) {
     const { default: whatsappHandler } = await import('./_utils/whatsappHandler.mjs');
     return whatsappHandler(req, res);
   }
+  // The blind-test vote (/blindtest): its own keys only, anonymous counts (blindtest/core.js).
+  if (new URL(req.url, 'https://x').searchParams.get('mode') === 'blindtest') {
+    const { default: blindTestHandler } = await import('./_utils/blindTestHandler.mjs');
+    return blindTestHandler(req, res);
+  }
   if (new URL(req.url, 'https://x').searchParams.get('mode') === 'magic') {
     const { default: magicHandler } = await import('./_utils/magicHandler.mjs');
     return magicHandler(req, res);
