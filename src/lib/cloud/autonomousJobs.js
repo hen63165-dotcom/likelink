@@ -867,6 +867,21 @@ registerJob("distribution-autorun", {
 // (each with its own server-verified plan and monthly quota). Internal feed
 // posts are PUBLISHED only after read-back; external channels need a provider
 // id, otherwise the cycle leaves tracked manual-share items.
+// 🛡️ The Radar Guardian (src/lib/guard/guardian.js, src/lib/cloud/guardRunner.js; the owner, 1.12: "a system that checks
+// all the time, by itself, and fixes at once"): every hour, every rule it guards — the store's gate on every listed
+// product, the owner's channel, the doors products come in by, the radar's board, the repository's own report.
+registerJob("radar-guard", {
+  description: "Radar Guardian: every listed product, the channel, the import doors and the board against the radar's rules; safe fixes applied",
+  intervalMs: 60 * 60 * 1000,
+  maxDurationMs: 60000,
+  async fn({ kvGet, kvSet, now }) {
+    const { runGuard } = await import("./guardRunner.js");
+    const env = typeof process !== "undefined" ? process.env : {};
+    const r = await runGuard({ kvGet, kvSet, env, now: Number(now) || Date.now() });
+    return { ok: r.ok, error: r.ok ? undefined : "guard_critical", cycle: "radar-guard", timestamp: now, state: r.state, fixed: r.fixed.length, open: r.open.length };
+  },
+});
+
 registerJob("marketing-engine", {
   description: "Autonomous marketing engine: opportunity → creative → video → distribution → proof → learning",
   intervalMs: 8 * 60 * 60 * 1000,
@@ -876,10 +891,11 @@ registerJob("marketing-engine", {
       import("./marketingEngineRunner.js"), import("./reelPublisher.js"), import("../discovery/publishers/index.js"),
     ]);
     const env = typeof process !== "undefined" ? process.env : {};
-    // The owner's AliExpress affiliate account first (at most once a day, only
-    // with its keys): new promotable products with the owner's own links.
-    const { dailyAffiliateImport } = await import("../../../api/_utils/aliexpressAffiliate.mjs");
-    const affiliate = await dailyAffiliateImport({ kvGet, kvSet, env, now: Number(now) || Date.now() });
+    // 1.12 (the owner: "only hot trends on the site, never a product the market is saturated with"): the daily
+    // import (dailyAffiliateImport) added six category items by rotation with no market check — on 30.11 none of
+    // them was rising. Products now join the shop only through the trend shelf's gate (storeGate.js, Actions →
+    // "Trend shelf") or her own picks ("Add trend products"); this job no longer imports.
+    const affiliate = { ok: true, outcome: "SHELF_GATE_ONLY" };
     const r = await engineSweep({
       kvGet, kvSet, env, now: Number(now) || Date.now(), trigger: "scheduler",
       requestVideo: (productId, ownerId) => requestRender({ productId, ownerIds: [ownerId], requestedBy: "marketing_engine" }, {}),
