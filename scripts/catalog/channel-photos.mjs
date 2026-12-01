@@ -127,8 +127,15 @@ function readPhoto(url, dir, { dict = null, labels = [] } = {}) {
     const [w, h] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", f]).toString().trim().split(",").map(Number);
     if (!(w >= PHOTO.minSide && h >= PHOTO.minSide)) return { ok: false, reason: "too_small" };
     execFileSync("ffmpeg", ["-y", "-v", "error", "-i", f, "-frames:v", "1", `${f}.png`]);
-    const tsv = execFileSync("tesseract", [`${f}.png`, "-", "-l", "eng+heb+chi_sim", "--psm", "11", "tsv"], { stdio: ["ignore", "pipe", "ignore"], timeout: 45_000 }).toString();
-    return photoVerdict(tsvWords(tsv), { width: w, height: h }, { dict, labels });
+    // Three reads, every word kept: the three scripts together (Chinese and Hebrew letters), English alone (a mixed
+    // read loses Latin words), and English on the photo doubled in size (small selling text on an infographic).
+    const ocr = (file, lang) => execFileSync("tesseract", [file, "-", "-l", lang, "--psm", "11", "tsv"], { stdio: ["ignore", "pipe", "ignore"], timeout: 45_000 }).toString();
+    execFileSync("ffmpeg", ["-y", "-v", "error", "-i", `${f}.png`, "-vf", "scale=iw*2:ih*2:flags=lanczos", `${f}.x2.png`]);
+    const half = (ws) => ws.map((x) => ({ ...x, left: x.left / 2, top: x.top / 2, width: x.width / 2, height: x.height / 2 }));
+    const words = [...tsvWords(ocr(`${f}.png`, "eng+heb+chi_sim")), ...tsvWords(ocr(`${f}.png`, "eng")), ...half(tsvWords(ocr(`${f}.x2.png`, "eng")))];
+    const v = photoVerdict(words, { width: w, height: h }, { dict, labels });
+    if (process.env.CHANNEL_PHOTOS_DEBUG === "1") console.log(`  read ${w}x${h}: ${words.filter((x) => x.conf >= 0).map((x) => `${x.text}@${Math.round(x.conf)}/${Math.round(x.top)}+${Math.round(x.height)}`).join(" ").slice(0, 900)} → ${v.ok ? "ok" : v.reason}`);
+    return v;
   } catch { return { ok: false, reason: "photo_unread" }; }
 }
 

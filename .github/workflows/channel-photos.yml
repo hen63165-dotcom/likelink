@@ -44,6 +44,7 @@ jobs:
           CHANNEL_PHOTOS_SAVE: ${{ github.ref == 'refs/heads/main' && '1' || '0' }}
           CHANNEL_PHOTOS_RECHECK: ${{ (github.event_name == 'push' || github.event.inputs.recheck == 'yes') && '1' || '0' }}
           CHANNEL_PHOTOS_OUT: chosen-photos
+          CHANNEL_PHOTOS_DEBUG: ${{ github.event_name == 'push' && '1' || '0' }}
         run: node scripts/catalog/channel-photos.mjs
       - name: The chosen photos, for a person's eye (3 days)
         if: always()
