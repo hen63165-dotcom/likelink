@@ -49,6 +49,8 @@ export const MARKETING = new Set(("sale sales free shipping ship delivery discou
   "assorted randomly random rounded edges connection high large small mini huge multiple various versatile convenient practical efficient " +
   "effective professional advanced innovative unique stylish fashion fashionable elegant beautiful cute lovely fun creative educational " +
   "learning develop development improve skills").split(" "));
+// Characters an edge or a line is read as (one or two strokes).
+const STROKES = new Set([..."一二三十八人入丨丿乀乙亅冂冖卜"]);
 // Labels products print that a word list may not hold.
 const PRINTED = new Set(["usb", "led", "lcd", "hdmi", "abs", "pvc", "diy", "rgb", "eva", "pu", "ml", "mah"]);
 
@@ -78,8 +80,14 @@ export function photoVerdict(words = [], size = {}, { dict = null, labels = [] }
   const read = sensed.map((w) => w.text).slice(0, 10);
   const no = (reason) => ({ ok: false, reason, words: read });
   const all = sensed.map((w) => w.text).join(" ");
-  if (/[\u3400-\u9fff\uf900-\ufaff]/u.test(all)) return no("chinese_text");
-  if (/[\u0590-\u05ff]{2,}/u.test(all)) return no("hebrew_text");
+  // A line or an edge is often read as a one-stroke character (一 二 八 人 十) or a lone Hebrew letter at low
+  // confidence (1.12's branch runs); text laid over a photo is read as real characters. So Chinese counts when one
+  // character outside the strokes is read at ≥ 60, or three of them at ≥ 30; Hebrew when a run of two letters is
+  // read at ≥ 60, or three such runs at ≥ 30.
+  const cjk = (w) => [...w.text].filter((ch) => /[\u3400-\u9fff\uf900-\ufaff]/u.test(ch) && !STROKES.has(ch));
+  if (sensed.some((w) => w.conf >= 60 && cjk(w).length) || sensed.reduce((n, w) => n + cjk(w).length, 0) >= 3) return no("chinese_text");
+  const heb = (w) => /[\u0590-\u05ff]{2,}/u.test(w.text);
+  if (sensed.some((w) => w.conf >= 60 && heb(w)) || sensed.filter(heb).length >= 3) return no("hebrew_text");
   if (/\d\s?%|%\s?\d|[$₪¥€£]\s?\d|\d\s?[$₪¥€£]|\b(usd|ils|rmb|nis)\b/i.test(all)) return no("price_or_percent");
   if (hasBrandName(all) || makerBrand(all) || modelCode(all) || COPY_CLAIM.test(all)) return no("brand_or_model");
   const sensedLatin = letters(all);

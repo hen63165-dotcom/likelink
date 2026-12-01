@@ -124,6 +124,9 @@ test("the photo rule: small plain words printed on a product or its box pass; ov
   assert.equal(photoVerdict([w("ON"), w("OFF")], size, { dict }).ok, true, "a switch prints ON / OFF");
   assert.equal(photoVerdict([], size, { dict }).ok, true, "no text at all");
   assert.equal(photoVerdict([w("garbage", { conf: 30 })], size, { dict }).ok, true, "an unsure read is no word");
+  // An edge read as a one-stroke character or a lone Hebrew letter at low confidence is no text (1.12's branch runs).
+  assert.equal(photoVerdict([w("一", { conf: 54 }), w("二", { conf: 35 }), w("八", { conf: 83 })], size, { dict }).ok, true, "strokes");
+  assert.equal(photoVerdict([w("ו", { conf: 58 }), w("וו", { conf: 44 })], size, { dict }).ok, true, "a lone letter");
   // Laid over the photo to sell.
   for (const [words, reason] of [
     [[w("HOT"), w("SALE")], "marketing_text"],
@@ -148,7 +151,9 @@ test("the photo rule: small plain words printed on a product or its box pass; ov
     [[w("MAGNETIC"), w("TILES"), w("DURABLE", { conf: 41 })], "marketing_text"],
     [[w("MAGNETIC"), w("SMOOTH", { conf: 35 }), w("EDGES", { conf: 35 })], "marketing_text"],
     [[w("Magcubic", { conf: 40 })], "brand_or_model"],
-    [[w("八", { conf: 35 })], "chinese_text"],
+    [[w("包邮", { conf: 45 }), w("新款", { conf: 40 })], "chinese_text"],
+    [[w("新", { conf: 75 })], "chinese_text"],
+    [[w("מבצע", { conf: 65 })], "hebrew_text"],
     [Array.from({ length: 9 }, (_, i) => w(`tiles`, { conf: 35, top: 200 + i * 20 })), "text_heavy"],
   ]) {
     const v = photoVerdict(words, size, { dict });
