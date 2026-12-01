@@ -10,7 +10,7 @@ import { StoryStrip } from "./StoryStrip.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { TIPS, statusTip } from "../../lib/v2/tips.js";
-import { CANCEL, GENESIS, HOME, ROUTES, countdown, envelopeSummary, hottestEnvelope, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, sealState, sealStateLine, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
+import { CANCEL, GENESIS, HOME, anchorLine, ROUTES, countdown, envelopeSummary, hottestEnvelope, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, sealState, sealStateLine, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
 import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
 import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { CLOUD } from "../../constants/cloud.js";
@@ -128,6 +128,7 @@ function SealCard({ pulse, verify, onVerify }) {
   const groups = hashGroups(verify?.root);
   const noLock = sealed?.lock === "NO_LOCK";
   const state = sealState(pulse);
+  const anchor = sealed ? anchorLine(pulse) : null;
   const stateLine = sealStateLine(state);
   const dayLabel = state === "loading" ? "…" : state === "before" || state === "waiting" ? L("לפני היום הראשון", "Before day one") : L("בדף האימות", "On the verification page");
   return (
@@ -149,7 +150,8 @@ function SealCard({ pulse, verify, onVerify }) {
             <li>{noLock
               ? L(`${noLockText(sealed.lockCode)}: היום נחתם בשרשרת בלי תחזיות ובלי ציונים`, `${sealed.lockCode === "stale_input" ? "NO-LOCK (stale input)" : "NO-LOCK (partial input)"}: the day is in the chain with no forecast and no grade`)
               : L(`${nf.format(sealed.claims || 0)} תחזיות ננעלו ביום הזה`, `${sealed.claims || 0} forecasts sealed that day`)}</li>
-            <li>{sealed.signed ? L("נחתם בחתימה דיגיטלית", "Signed with a digital signature") : L("החתימה הדיגיטלית בדרך", "The digital signature is on its way")}{sealed.bitcoin ? L(` · נשלח לעיגון בביטקוין (${nf.format(sealed.bitcoin)})`, ` · sent to Bitcoin anchoring (${sealed.bitcoin})`) : ""}</li>
+            <li>{sealed.signed ? L("נחתם בחתימה דיגיטלית", "Signed with a digital signature") : L("החתימה הדיגיטלית בדרך", "The digital signature is on its way")}{sealed.bitcoin && anchor?.d !== sealed.d ? L(` · נשלח לעיגון בביטקוין (${nf.format(sealed.bitcoin)})`, ` · sent to Bitcoin anchoring (${sealed.bitcoin})`) : ""}</li>
+            {anchor ? <li className="v2h-anchor"><a href={anchor.href} target="_blank" rel="noopener noreferrer">{L(anchor.he, anchor.en)}</a></li> : null}
           </>
         ) : stateLine ? (
           <li>{L(stateLine.he, stateLine.en)}</li>

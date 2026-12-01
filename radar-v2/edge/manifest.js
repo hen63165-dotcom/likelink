@@ -169,7 +169,8 @@ export function openApiOf() {
       "/api/v2/bundle/{day}": { get: { summary: "The offline proof bundle of a sealed day (likelink-proof-bundle/1)", parameters: [day], responses: ok("bundle") } },
       "/api/v2/proofs/{day}": { get: { summary: "The graded claims of a day that can be proven alone", parameters: [day], responses: ok("claims") } },
       "/api/v2/proof/{day}/{leaf}": { get: { summary: "One graded claim's proof bundle: its line, salt and Merkle path", parameters: [day, { name: "leaf", in: "path", required: true, schema: { type: "integer", minimum: 0 } }], responses: ok("bundle") } },
-      "/api/v2/ots/{day}/{n}.ots": { get: { summary: "An OpenTimestamps proof of the day's chain", parameters: [day, { name: "n", in: "path", required: true, schema: { type: "integer", minimum: 0, maximum: 4 } }], responses: { 200: { description: "application/octet-stream" }, 404: { description: "not_sealed" } } } },
+      "/api/v2/ots/{day}/{n}.ots": { get: { summary: "An OpenTimestamps proof of the day's chain: the complete one once its block is verified, else the pending one sealed that morning", parameters: [day, { name: "n", in: "path", required: true, schema: { type: "integer", minimum: 0, maximum: 4 } }], responses: { 200: { description: "application/octet-stream" }, 404: { description: "not_sealed" } } } },
+      "/api/v2/anchors": { get: { summary: "Which Bitcoin block each sealed day's proof is inside, checked against the block's own Merkle root", responses: ok("anchors") } },
       "/api/v2/feed.xml": { get: { summary: "Atom feed of sealed days and graded horizons", responses: { 200: { description: "application/atom+xml" } } } },
     },
   };

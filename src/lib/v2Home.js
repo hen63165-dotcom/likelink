@@ -164,6 +164,30 @@ export function trustedVerify(v, day) {
 }
 
 /**
+ * The newest sealed day proven inside a Bitcoin block (the pulse's `anchor`, written by the hourly anchor run only after
+ * the block's own Merkle root matched; the owner, 1.12): the block number, when it was mined (Israel time) and the
+ * explorer's page for it. Null unless the day is a real sealed day, the height a block number and the hash real.
+ */
+export function anchorLine(p) {
+  const a = p?.anchor;
+  const latest = p?.latest?.d;
+  if (!a || !DAY.test(String(a.d)) || !latest || a.d > latest || a.d < V2_START_DAY) return null;
+  const height = Number(a.height);
+  if (!Number.isInteger(height) || height <= 0 || !realHash(a.block)) return null;
+  const t = Date.parse(a.time || "");
+  const when = Number.isFinite(t) ? new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(t).replace(",", "") : null;
+  const h = new Intl.NumberFormat("en-US").format(height);
+  const same = a.d === latest;
+  return {
+    d: a.d,
+    height,
+    href: `https://mempool.space/block/${a.block}`,
+    he: `${same ? "היום הזה" : `היום ${dmy(a.d)}`} נמצא בתוך בלוק ביטקוין ${h}${when ? ` (נכרה ב־${when})` : ""}, נבדק מול הבלוק עצמו`,
+    en: `${same ? "This day is" : `${a.d} is`} inside Bitcoin block ${h}${Number.isFinite(t) ? ` (mined ${new Date(t).toISOString().slice(0, 16).replace("T", " ")} UTC)` : ""}, checked against the block itself`,
+  };
+}
+
+/**
  * What the seal card may say about the book right now (1.12, an audit of the live home: for the second before the
  * pulse arrived the card said "waiting for the first daily seal" on a day two were sealed):
  * `loading` (the pulse is on its way: undefined), `unread` (the server's answer failed: null), `checking` (the server

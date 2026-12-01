@@ -21,6 +21,7 @@ import { creativeRoute } from "./creative.js";
 import { codeFingerprint } from "./fingerprint.js";
 import { watchRoute, wakeWatchers } from "./watch.js";
 import { manifestOf, openApiOf, otsBytes } from "./manifest.js";
+import { anchorsView, b64ToBytes, latestAnchor, runAnchors } from "./anchors.js";
 import { gateOfText } from "../lib/gate.js";
 import { bundleOf } from "../lib/bundle.js";
 import { CHANGELOG, RELEASE, registryText } from "../lib/registry.js";
@@ -137,7 +138,9 @@ async function route(req) {
       const leads = (await db("v2_outcomes?select=lead_days,v2_predictions!inner(contender)&v2_predictions.contender=eq.v2&result=eq.HIT&lead_days=not.is.null&limit=5000")) || [];
       const closed = days.length ? ((await db("v2_outcomes?select=result,v2_predictions!inner(kind,h,contender)&result=in.(HIT,MISS)&limit=20000")) || []) : [];
       const body = manifestOf({ pulse, keyText: k?.text || null, keyDay: k?.d || null, leads, closed, board: await v1Board(), latestOts: Array.isArray(days.at(-1)?.ots) ? days.at(-1).ots.length : 0 });
-      return out(body, 200, { ...cors(req), "cache-control": "public, max-age=300" });
+      let anchor = null;
+      try { anchor = latestAnchor((await db("v2_anchors?select=d,n,height,block,block_time&order=d.desc&limit=10")) || []); } catch { anchor = null; }
+      return out({ ...body, bitcoin_anchor: anchor }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
     }
 
     // One OpenTimestamps proof of a sealed day, as the .ots file opentimestamps.org and the ots client read.
@@ -146,9 +149,29 @@ async function route(req) {
       route = "ots";
       if (!(await enabled("verify"))) return fail(route, "paused", 503);
       const [row] = (await db(`v2_ledger?d=eq.${ots[1]}&select=d,ots`)) || [];
-      const bytes = row ? otsBytes(row, Number(ots[2])) : null;
+      // The complete proof once the anchor run verified its block (v2_anchors), else the one sealed that morning.
+      let done = null;
+      try { [done] = (await db(`v2_anchors?d=eq.${ots[1]}&n=eq.${Number(ots[2])}&select=ots_b64`)) || []; } catch { done = null; }
+      let bytes = null;
+      try { bytes = done?.ots_b64 ? b64ToBytes(done.ots_b64) : null; } catch { bytes = null; }
+      if (!bytes) bytes = row ? otsBytes(row, Number(ots[2])) : null;
       if (!bytes) return fail(route, "not_sealed", 404);
       return new Response(bytes, { status: 200, headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="likelink-v2-${ots[1]}-${ots[2]}.ots"`, "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
+    }
+
+    // ⛓️ The anchors: which block each sealed day's proof is inside (public), and the hourly run that completes the
+    // proofs and checks each block's Merkle root at a public explorer before writing it once (machine auth).
+    if (path === "/api/v2/anchors" && req.method === "GET") {
+      route = "anchors";
+      if (!(await enabled("verify"))) return fail(route, "paused", 503);
+      const rows = (await db("v2_anchors?select=d,n,height,block,block_time&order=d.desc,n.asc&limit=400")) || [];
+      return out({ anchors: anchorsView(rows) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
+    }
+    if (path === "/api/v2/anchors/run" && req.method === "POST") {
+      route = "anchors_run";
+      if (!(await feedCron(req))) return fail(route, "not_found", 404);
+      const r = await runAnchors({ db });
+      return out({ ok: true, ...r });
     }
 
     // The public verification API's own description (OpenAPI 3.1), for engineers and AI agents.
@@ -257,7 +280,10 @@ async function route(req) {
       // The gold envelope of the newest sealed day: its shop area, window, seal day and whether it is open or held.
       let gold = null;
       try { gold = await goldPulse(days, today); } catch { gold = null; }
-      return out({ ...(await pulseView(days, sha256hex, atOnce)), watch, graded, nextGrade, gold, build: await codeFingerprint(sha256hex) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
+      // The newest day whose proof is verified inside a Bitcoin block (v2_anchors), when one is.
+      let anchor = null;
+      try { anchor = latestAnchor((await db("v2_anchors?select=d,n,height,block,block_time&order=d.desc&limit=10")) || []); } catch { anchor = null; }
+      return out({ ...(await pulseView(days, sha256hex, atOnce)), watch, graded, nextGrade, gold, anchor, build: await codeFingerprint(sha256hex) }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
     }
 
     // The machine's own writes: the daily run sends what it sealed (cron auth only).
