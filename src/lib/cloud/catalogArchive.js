@@ -53,7 +53,8 @@ export function applyArchive(products = [], decisions = [], { ownerId = "", now 
   return { products: next, applied, refused };
 }
 
-function client({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+/** The compare-and-swap kv client the archive writes with (the guard writes with it too: guardRunner.js). */
+export function client({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const url = env.VITE_SUPABASE_URL || env.SUPABASE_URL || "";
   const key = env.SUPABASE_SERVICE_ROLE_KEY || "";
   const h = { apikey: key, Authorization: `Bearer ${key}` };

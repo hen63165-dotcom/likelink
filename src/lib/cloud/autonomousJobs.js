@@ -867,6 +867,21 @@ registerJob("distribution-autorun", {
 // (each with its own server-verified plan and monthly quota). Internal feed
 // posts are PUBLISHED only after read-back; external channels need a provider
 // id, otherwise the cycle leaves tracked manual-share items.
+// 🛡️ The Radar Guardian (src/lib/guard/guardian.js, src/lib/cloud/guardRunner.js; the owner, 1.12: "a system that checks
+// all the time, by itself, and fixes at once"): every hour, every rule it guards — the store's gate on every listed
+// product, the owner's channel, the doors products come in by, the radar's board, the repository's own report.
+registerJob("radar-guard", {
+  description: "Radar Guardian: every listed product, the channel, the import doors and the board against the radar's rules; safe fixes applied",
+  intervalMs: 60 * 60 * 1000,
+  maxDurationMs: 60000,
+  async fn({ kvGet, kvSet, now }) {
+    const { runGuard } = await import("./guardRunner.js");
+    const env = typeof process !== "undefined" ? process.env : {};
+    const r = await runGuard({ kvGet, kvSet, env, now: Number(now) || Date.now() });
+    return { ok: r.ok, error: r.ok ? undefined : "guard_critical", cycle: "radar-guard", timestamp: now, state: r.state, fixed: r.fixed.length, open: r.open.length };
+  },
+});
+
 registerJob("marketing-engine", {
   description: "Autonomous marketing engine: opportunity → creative → video → distribution → proof → learning",
   intervalMs: 8 * 60 * 60 * 1000,

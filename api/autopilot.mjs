@@ -1154,7 +1154,11 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
     || (String(hebrewName(c) || c.title || "").trim().split(/\s+/).filter(Boolean).length < 2 ? "name_unclear" : null);
   const tried = [];
   for (const c of plan.ranked) { const why = gateOf(c); if (why) tried.push({ itemId: c.itemId, reason: why }); }
-  let ranked = plan.ranked.filter((c) => !gateOf(c));
+  // 🛡️ Items the Radar Guardian blocked after a post that broke a rule are never posted again (guard:blocklist).
+  const bl = await kvGet("guard:blocklist").catch(() => null);
+  const blocked = new Set(Array.isArray(bl) ? bl.map(String) : []);
+  for (const c of plan.ranked) if (blocked.has(String(c.itemId))) tried.push({ itemId: c.itemId, reason: "guard_blocked" });
+  let ranked = plan.ranked.filter((c) => !gateOf(c) && !blocked.has(String(c.itemId)));
   for (let attempt = 0; attempt < 3; attempt++) {
     const sel = selectNext(ranked, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
     if (!sel.pick) {

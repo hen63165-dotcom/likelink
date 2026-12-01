@@ -105,6 +105,27 @@ export function createMarketingEngineHandler({
         return;
       }
 
+      // 🛡️ The Radar Guardian: run (cron), the repository's report (cron, from the GitHub workflow), the public line
+      // (counts only) and the full report (the owner / admin).
+      if (req.method === "POST" && op === "guard-run" && cronAuthorized(req)) {
+        const { runGuard } = await import("../../src/lib/cloud/guardRunner.js");
+        json(res, await runGuard({ kvGet, kvSet, env, fetchImpl, now: now() }), 200, req);
+        return;
+      }
+      if (req.method === "POST" && op === "guard-repo" && cronAuthorized(req)) {
+        const body = (await readBody(req).catch(() => null)) || {};
+        const failed = (Array.isArray(body.failed) ? body.failed : []).slice(0, 20).map((f) => ({ check: String(f?.check || "").slice(0, 60), detail: String(f?.detail || "").slice(0, 160) }));
+        const repo = { at: new Date(now()).toISOString(), state: failed.length ? "ATTENTION" : "OK", passed: Number(body.passed) || 0, failed, sha: String(body.sha || "").slice(0, 40) };
+        await kvSet("guard:repo", repo);
+        json(res, { ok: true, state: repo.state }, 200, req);
+        return;
+      }
+      if (req.method === "GET" && op === "guard-status") {
+        const { publicStatus } = await import("../../src/lib/guard/guardian.js");
+        json(res, { ok: true, guard: publicStatus(await kvGet("guard:report", null), { now: now() }) }, 200, req);
+        return;
+      }
+
       if (req.method === "GET" && op === "affiliate-status") {
         const last = await kvGet("affiliate:aliexpress:last", null);
         json(res, { ok: true, provider: "aliexpress_affiliate_api", configured: aeStatus(env).configured, last }, 200, req);
@@ -121,6 +142,11 @@ export function createMarketingEngineHandler({
       }
 
       const who = await identify(req);
+      if (req.method === "GET" && op === "guard-report") {
+        if (!who || !(who.admin || who.platformOwner)) { json(res, { ok: false, error: who ? "owner_only" : "authentication_required" }, who ? 403 : 401, req); return; }
+        json(res, { ok: true, report: await kvGet("guard:report", null), log: ((await kvGet("guard:log", [])) || []).slice(0, 30) }, 200, req);
+        return;
+      }
 
       // The owner's affiliate account (platform owner / admin, or cron above).
       if (req.method === "POST" && (op === "affiliate-import" || op === "affiliate-repair")) {
