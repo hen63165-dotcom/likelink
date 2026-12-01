@@ -8,10 +8,17 @@
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-const { chromium } = createRequire(import.meta.url)("playwright");
 // A quiet day (no trend caught before everyone): what the radar measured, never a product.
 // Usage: FONTS=<dir> node scripts/marketing/bip-post.mjs quiet <day> <categories read> <fashion daily> <new products tracked> <outdir>
 const QUIET = process.argv[2] === "quiet";
+// 🛑 The hard kill (the owner, 30.11: "silence is 100x better than posting 'עוד שקט' five times in a row"):
+// a quiet day makes no picture. Today's post, when there is one, comes from scripts/social/luxury-post.mjs.
+if (QUIET) {
+  console.error("bip-post: a quiet day makes no post (scripts/social/luxury-post.mjs decides what is published)");
+  process.exit(3);
+}
+// The browser is loaded only for a real post (a quiet day refuses before it, so the refusal never depends on it).
+const { chromium } = createRequire(import.meta.url)("playwright");
 const [, , DAY, HE, EN, ORDERS, SEALED, DUE, OUT] = QUIET ? [null, null, process.argv[3], null, null, null, null, null, process.argv[7]] : process.argv;
 const [READ, FASHION, TRACKING] = QUIET ? process.argv.slice(4, 7).map((n) => Number(n).toLocaleString("en-US")) : [];
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
