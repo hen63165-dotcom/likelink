@@ -37,6 +37,9 @@ import { OTS_CALENDARS, hexBytes, otsProof, toBase64 } from "../../src/lib/growt
 import { signTest } from "../../src/lib/growth/radarBacktest.js";
 import { gateLine, inputGate } from "../../radar-v2/lib/gate.js";
 
+// 🧊 The last day of the owner's freeze (1.12): docs/radar-v2/FREEZE.md, pinned by tests/v2Freeze.test.mjs.
+export const FREEZE_UNTIL = "2026-12-29";
+
 const UA = "LikeLink2-radar-v2/1.0 (+https://likelink2.vercel.app/radar)";
 const sha256 = (t) => createHash("sha256").update(t).digest("hex");
 const readJson = (p, d) => { try { return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : d; } catch { return d; } };
@@ -276,11 +279,16 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   const check = verifyLedger(publicLedger(ledger, today), sha256);
   log.push(`ledger: ${check.checked} days · chain ${check.ok ? "intact" : `BROKEN ${JSON.stringify(check.broken)}`}`);
 
+  // 🧊 The freeze (the owner, 1.12: "no parameter of the algorithm, the scoring or the proofs changes until 29.12";
+  // docs/radar-v2/FREEZE.md): through FREEZE_UNTIL the weights in use never change by themselves — no canary is
+  // promoted or rolled back and no calibration makes a new one. The sheets, the seals and the grades run as they are.
+  const frozen = today <= FREEZE_UNTIL;
+  if (frozen) log.push(`freeze: the weights in use stay as they are through ${FREEZE_UNTIL} (no promotion, no new calibration)`);
   // 6. The canary's sealed record decides it (daily): promoted only when it beat V2 and the ranking.
   const recNow = recordOf({ graded: graded.graded, totals: graded.totals }, { signTest });
   for (const h of V2.horizons) {
     const c = weightsDoc.canary?.[h];
-    if (!c) continue;
+    if (!c || frozen) continue;
     const row = recNow.find((r) => r.kind === "g" && r.h === h);
     const verdict = canaryDecision(row, c.since, today, { daysBetween });
     if (verdict === "promote") { weightsDoc.current = { ...(weightsDoc.current || {}), [h]: c.weights }; weightsDoc.history = [...(weightsDoc.history || []), { d: today, h, version: c.weights.version, event: "promoted", duel: row?.canaryDuel }].slice(-60); delete weightsDoc.canary[h]; }
@@ -290,7 +298,7 @@ export async function runV2(v1Dir, v2Dir, { env = process.env, fetchImpl = globa
   // 7. Calibration (Mondays, or when no weights were ever chosen) and the backtest.
   const monday = new Date(`${today}T00:00:00Z`).getUTCDay() === 1;
   const ctx0 = ctxOf(V2.horizons[0]);
-  if (env.V2_CALIBRATE !== "0" && (monday || !weightsDoc.checked)) {
+  if (!frozen && env.V2_CALIBRATE !== "0" && (monday || !weightsDoc.checked)) {
     const cal = liveCalibration(registry, { ...ctx0, weights: undefined }, today, weightsDoc.current || {});
     for (const [h, c] of Object.entries(cal)) {
       log.push(`calibration ${h}d: ${c.why}${c.check?.later ? ` · later days ${c.check.later.from}→${c.check.later.to}: loss ${c.check.later.lossNow} → ${c.check.later.lossFit}, top-${V2.k} ${c.check.later.topNow}% → ${c.check.later.topFit}% (the simple ranking ${c.check.later.topRank}%)` : ` · ${JSON.stringify(c.check)}`}`);
