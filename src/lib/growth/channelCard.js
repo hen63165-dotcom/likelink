@@ -116,11 +116,12 @@ export function channelCard(pick = {}, { price = pick.verified?.price ?? pick.pr
   return { lines, caption, photo, reply_markup: cardMarkup({ buy, compass: compassLink(pick, { site }), join }) };
 }
 
-/** The pinned welcome (the owner's own words, 1.12) and its two buttons. */
+/** The pinned welcome (the owner's own words, 1.12; "לפני כולם" became "כשהם רק מתחילים לרוץ" on her yes, 1.12:
+ *  nothing sealed proves "before everyone" yet) and its two buttons. */
 export function pinnedCard({ site = CARD.site, join = CARD.join } = {}) {
   const text = [
     "ברוכים הבאים ל־LikeLink Radar 📡",
-    "כאן עולים המוצרים, הדיופים והטרנדים שהראדאר תופס לפני כולם — במחירים משתלמים ובאימות מלא.",
+    "כאן עולים המוצרים, הדיופים והטרנדים שהראדאר מזהה כשהם רק מתחילים לרוץ — במחירים משתלמים ובאימות מלא.",
     "כדי לתפוס את הגל בזמן: השאירו את ההתראות פתוחות 🔔",
   ].join("\n");
   const share = `https://t.me/share/url?url=${encodeURIComponent(join)}&text=${encodeURIComponent("הראדאר של LikeLink: מוצרים, דיופים וטרנדים במחירים משתלמים")}`;
