@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+// 🛡️ The Radar Guardian's repository and live checks (the server half is src/lib/cloud/guardRunner.js). Runs every hour
+// on GitHub (Actions → "Radar guardian") and after every push to main. Read only, except two things:
+//   • it sends its result to the guard (POST op=guard-repo, cron auth), so the one report holds both halves;
+//   • when the guard's own report is older than two hours (the scheduler missed it), it runs the guard itself
+//     (POST op=guard-run) — the guard is watched too.
+// Checks: the frozen V1 engine's hashes, the blind test's locked files, 12 Vercel functions, the Edge bundle built from
+// the code it claims, the live site answering and serving main's commit, the radar's public board fresh, and the
+// rule tests (the store's gate, the shelf, the isolation of V2).
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+const SITE = "https://likelink2.vercel.app";
+const API = process.env.GUARD_API || "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api";
+const secret = process.env.AUTOPILOT_SECRET || "";
+const head = process.env.GITHUB_SHA || execFileSync("git", ["rev-parse", "HEAD"]).toString().trim();
+const results = [];
+const check = (name, ok, detail = "") => { results.push({ check: name, ok: Boolean(ok), detail: String(detail).slice(0, 160) }); console.log(`${ok ? "✓" : "✗"} ${name}${detail ? ` — ${detail}` : ""}`); };
+const sha = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
+const get = async (url, opts = {}) => { try { const r = await fetch(url, { signal: AbortSignal.timeout(20_000), ...opts }); return { status: r.status, text: await r.text() }; } catch (e) { return { status: 0, text: String(e?.message || e) }; } };
+
+// 1. The frozen engine (tests/fixtures/v1-freeze.json) — until its own date.
+const freeze = JSON.parse(readFileSync("tests/fixtures/v1-freeze.json", "utf8"));
+if (new Date() <= new Date(`${freeze.until}T23:59:59Z`)) {
+  const changed = Object.entries(freeze.files).filter(([f, h]) => { try { return sha(f) !== h; } catch { return true; } }).map(([f]) => f);
+  check("frozen_engine_intact", changed.length === 0, changed.length ? `${changed.length} changed: ${changed.slice(0, 3).join(", ")}` : `${Object.keys(freeze.files).length} files`);
+}
+
+// 2. Exactly 12 Vercel functions (the Hobby limit).
+const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
+const fns = walk("api").filter((p) => /\.(mjs|js)$/.test(p) && !p.split("/").some((s) => s.startsWith("_")));
+check("vercel_functions", fns.length <= 12, `${fns.length}`);
+
+// 3. The Edge bundle is the build of the code it ships (api/ changed without a rebuild = the live API runs old code).
+try {
+  const before = readFileSync("edge/bundle/api.sha256", "utf8").trim();
+  execFileSync("node", ["scripts/edge/build.mjs"], { stdio: "ignore" });
+  const after = readFileSync("edge/bundle/api.sha256", "utf8").trim();
+  execFileSync("git", ["checkout", "--", "edge/bundle"], { stdio: "ignore" });
+  check("edge_bundle_current", before === after, before === after ? before.slice(0, 16) : `committed ${before.slice(0, 12)} · built ${after.slice(0, 12)}`);
+} catch (e) { check("edge_bundle_current", false, `build failed: ${String(e?.message || e).slice(0, 80)}`); }
+
+// 4. The rule tests.
+try {
+  execFileSync("node", ["--test", "tests/storeGate.test.mjs", "tests/trendShelf.test.mjs", "tests/guardian.test.mjs", "tests/v2Isolation.test.mjs", "tests/blindTestFreeze.test.mjs"], { stdio: "ignore", timeout: 300_000 });
+  check("rule_tests", true, "store gate, shelf, guardian, isolation, blind test");
+} catch { check("rule_tests", false, "a rule test failed"); }
+
+// 5. The live site.
+const home = await get(`${SITE}/`);
+check("site_home", home.status === 200, `HTTP ${home.status}`);
+const radar = await get(`${SITE}/radar`);
+check("site_radar", radar.status === 200, `HTTP ${radar.status}`);
+const ver = await get(`${SITE}/version.json?t=${Date.now()}`);
+let live = "";
+try { live = JSON.parse(ver.text).commit || ""; } catch { live = ""; }
+if (process.env.GITHUB_REF === "refs/heads/main") check("site_serves_main", live === head, `live ${live.slice(0, 7) || "?"} · main ${head.slice(0, 7)}`);
+const status = await get(`${API}/autopilot?mode=status`);
+check("api_answers", status.status === 200, `HTTP ${status.status}`);
+const board = await get(`${SITE}/radar/board.json?t=${Date.now()}`);
+let boardAt = null;
+try { boardAt = JSON.parse(board.text).at || null; } catch { boardAt = null; }
+const boardHours = boardAt ? (Date.now() - Date.parse(boardAt)) / 3_600_000 : Infinity;
+check("radar_board_fresh", boardHours <= 30, boardAt ? `${Math.round(boardHours)} h old` : "unread");
+
+// 6. The guard itself: its report fresh, else run it now.
+const gs = await get(`${API}/store?mode=growth-engine&op=guard-status`);
+let guard = null;
+try { guard = JSON.parse(gs.text).guard || null; } catch { guard = null; }
+const silent = !guard?.at || guard.minutesAgo > 120;
+if (silent && secret) {
+  const run = await get(`${API}/store?mode=growth-engine&op=guard-run`, { method: "POST", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" }, body: "{}" });
+  check("guard_awake", run.status === 200, `the guard was silent (${guard?.minutesAgo ?? "never"} min); ran it now: HTTP ${run.status}`);
+} else {
+  check("guard_awake", !silent, guard?.at ? `last check ${guard.minutesAgo} min ago · ${guard.state}` : "unread");
+}
+
+// The result goes to the guard's one report.
+const failed = results.filter((r) => !r.ok).map((r) => ({ check: r.check, detail: r.detail }));
+if (secret) {
+  const sent = await get(`${API}/store?mode=growth-engine&op=guard-repo`, { method: "POST", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" }, body: JSON.stringify({ passed: results.length - failed.length, failed, sha: head }) });
+  console.log(`report sent: HTTP ${sent.status}`);
+}
+console.log(`GUARD_REPO ${JSON.stringify({ passed: results.length - failed.length, failed })}`);
+process.exit(failed.some((f) => ["frozen_engine_intact", "rule_tests", "vercel_functions"].includes(f.check)) ? 1 : 0);
