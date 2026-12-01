@@ -55,7 +55,9 @@ export async function loadLiveKeys({ fetchImpl = globalThis.fetch, cloud = cloud
 // is listed again; every other field of the copy's record stays as checked.
 const ARCHIVE_FIELDS = ["status", "archivedAt", "archivedBy", "archivedReason", "restoredAt", "restoredBy"];
 function withRadarStatus(record, cloud) {
-  if (!cloud || (cloud.archivedBy !== "radar" && cloud.restoredBy !== "radar")) return record;
+  // The radar's daily archive and the Radar Guardian's (src/lib/guard/guardian.js) both decide the listing.
+  const byMachine = (by) => by === "radar" || by === "guard";
+  if (!cloud || (!byMachine(cloud.archivedBy) && !byMachine(cloud.restoredBy))) return record;
   const next = { ...record };
   for (const f of ARCHIVE_FIELDS) { if (cloud[f] === undefined) delete next[f]; else next[f] = cloud[f]; }
   return next;

@@ -1,0 +1,158 @@
+// The Radar Guardian (src/lib/guard/guardian.js, src/lib/cloud/guardRunner.js; the owner, 1.12: "a system that checks
+// all the time, by itself, and fixes at once"). Every check, every fix and its limits, proven on the real shapes of the
+// records it reads; the runner end to end against an in-memory catalog and store (no network).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { GUARD, applyGuard, boardFindings, channelFindings, guardedProducts, importFindings, productVerdict, publicStatus, report, storeDecisions, withStoreReadings } from "../src/lib/guard/guardian.js";
+import { runGuard } from "../src/lib/cloud/guardRunner.js";
+
+const OWNER = "msd6go4kff49s5";
+const p = (id, status = "approved", extra = {}) => ({ id: `ae-${id}`, marketerId: OWNER, status, title: "מוצר יפה לבית", ...extra });
+const rising = [["2026-11-24", 1000], ["2026-12-01", 1300]];
+
+test("the store verdict: the radar's own reads first, then the gate; missing data is never a reason to hide", () => {
+  const f = { title: "Bubble candle aesthetic soy", orders: 1300 };
+  assert.equal(productVerdict(p(1), { facts: f, boardMarket: { state: "SATURATED", similar: 42271 } }).rule, "saturated_sellers");
+  assert.equal(productVerdict(p(1), { facts: f, boardState: "COOLING" }).rule, "cooling");
+  assert.equal(productVerdict(p(1), { facts: f, boardState: "HOT", boardMarket: { state: "OPEN" } }).ok, true);
+  assert.equal(productVerdict(p(1), { facts: { ...f, orders: 13158 } }).rule, "saturated_mass");
+  assert.equal(productVerdict(p(1), { facts: { ...f, title: "Magcubic HY300 Pro projector" } }).rule, "brand_or_model");
+  assert.equal(productVerdict(p(1), { facts: f, series: [["2026-12-01", 1300]] }).hold, true, "one reading: wait");
+  assert.equal(productVerdict(p(1), { facts: f, series: [["2026-11-24", 1300], ["2026-12-01", 1300]] }).rule, "not_rising");
+  assert.equal(productVerdict(p(1), { facts: f, series: rising }).rule, "market_read_due");
+  assert.equal(productVerdict(p(1), { facts: f, series: rising, market: { phrase: "bubble candle", similar: 600, suggestions: [] } }).ok, true);
+  assert.equal(productVerdict(p(1), { facts: f, series: rising, market: { phrase: "bubble candle", similar: 600, suggestions: null } }).rule, "market_unread");
+  assert.equal(productVerdict(p(1), { facts: null, missed: 1 }).hold, true, "one miss may be the store's hiccup");
+  assert.equal(productVerdict(p(1), { facts: null, missed: 2 }).rule, "store_not_returned", "twice in a row: a dead buy link");
+});
+
+test("decisions: hide what fails and is listed, show again only what the guard itself hid", () => {
+  const products = [p(1), p(2, "archived", { archivedBy: "guard" }), p(3, "archived", { archivedBy: "radar" }), p(4), p(5)];
+  const v = new Map([["ae-1", { ok: false, rule: "saturated_mass" }], ["ae-2", { ok: true }], ["ae-3", { ok: true }], ["ae-4", { hold: true }], ["ae-5", { ok: true }]]);
+  const d = storeDecisions(products, v);
+  assert.deepEqual(d.map((x) => `${x.id}:${x.action}`), ["ae-1:archive", "ae-2:restore"]);
+  const { products: next, applied } = applyGuard(products, [...d, { id: "ae-3", action: "restore" }], { now: Date.parse("2026-12-01T10:00:00Z") });
+  assert.equal(applied.length, 2, "a radar archive is never undone by the guard");
+  assert.equal(next[0].status, "archived");
+  assert.equal(next[0].archivedBy, "guard");
+  assert.equal(next[0].archiveHistory.at(-1).by, "guard");
+  assert.equal(next[1].status, "approved");
+  assert.equal(next[2].status, "archived");
+  assert.equal(next[2].archivedBy, "radar");
+  assert.ok(storeDecisions(Array.from({ length: 200 }, (_, i) => p(i)), new Map(Array.from({ length: 200 }, (_, i) => [`ae-${i}`, { ok: false, rule: "cooling" }]))).length <= GUARD.maxChanges);
+});
+
+test("the guard watches only the owner's AliExpress products (a creator's product is never touched)", () => {
+  const list = [p(1), { ...p(2), marketerId: "someone-else" }, { id: "p-live-01", marketerId: OWNER, status: "approved" }, p(3, "archived", { archivedBy: "person" })];
+  assert.deepEqual(guardedProducts(list, { ownerId: OWNER }).map((x) => x.id), ["ae-1"]);
+});
+
+test("readings: one a day per item, a miss counted only when the store answered", () => {
+  const r = withStoreReadings({ items: {}, misses: { 9: 1 } }, new Map([["9", { title: "x", orders: 500 }]]), "2026-12-01");
+  assert.deepEqual(r.items["9"], [["2026-12-01", 500]]);
+  assert.equal(r.misses["9"], undefined, "seen again: the miss is cleared");
+});
+
+test("the channel: a post that broke a rule is found and blocked from every later post", () => {
+  const board = { pool: { list: [{ id: "1005012221786405", market: { state: "SATURATED" } }] } };
+  const now = Date.parse("2026-11-30T00:00:00Z");
+  const hist = [
+    { state: "SENT", at: "2026-11-26T23:46:51Z", itemId: "1005013362909618", title: "מקרן Magcubic משודרג HY300 Pro מיני נייד" },
+    { state: "SENT", at: "2026-11-29T17:33:06Z", itemId: "1005012221786405", title: "שק אחסון לחוטי מדפסת תלת-ממד" },
+    { state: "SENT", at: "2026-11-25T19:09:27Z", itemId: "1005009862347035", title: "טבעת" },
+    { state: "SENT", at: "2026-10-01T00:00:00Z", itemId: "1", title: "Magcubic old" },
+  ];
+  const { findings, block } = channelFindings(hist, board, { now });
+  assert.deepEqual(findings.map((f) => f.rule).sort(), ["brand_or_model", "name_unclear", "saturated_market"]);
+  assert.deepEqual(block.sort(), ["1005009862347035", "1005012221786405", "1005013362909618"]);
+});
+
+test("a door reopened is critical; a stale board is found; the report and its public line hold counts only", () => {
+  assert.equal(importFindings([], { at: "2026-12-02T08:00:00Z", imported: 6 })[0].severity, "critical");
+  assert.equal(importFindings([], { at: "2026-11-30T08:00:00Z" }).length, 0);
+  const now = Date.parse("2026-12-03T00:00:00Z");
+  assert.equal(boardFindings({ at: "2026-12-01T10:00:00Z", callGate: {} }, { now })[0].rule, "board_stale");
+  assert.equal(boardFindings(null)[0].severity, "critical");
+  const r = report({ at: "2026-12-01T00:00:00Z", findings: [{ area: "store", rule: "cooling", severity: "high", fix: { applied: true } }, { area: "radar", rule: "board_stale", severity: "high" }], fixed: [{ id: "ae-1" }], checked: { store: 70, channel: 22 } });
+  assert.equal(r.state, "ATTENTION");
+  assert.equal(r.open.length, 1);
+  const pub = publicStatus(r, { now: Date.parse("2026-12-01T00:30:00Z") });
+  assert.deepEqual(Object.keys(pub).sort(), ["at", "checks", "fixed", "minutesAgo", "open", "state"]);
+  assert.equal(pub.checks, 92);
+  assert.equal(pub.minutesAgo, 30);
+});
+
+// ── The runner end to end: an in-memory kv (the REST shape the catalog writer reads) and the store's answers. ──
+function world({ products, board, history = [] }) {
+  const rows = new Map([["marketplace:products", { value: JSON.stringify(products), updated_at: "v1" }]]);
+  const kv = new Map([["radar:board", board], [`channel:history:${OWNER}`, history]]);
+  let version = 1;
+  const fetchImpl = async (url, init = {}) => {
+    const u = String(url);
+    if (u.startsWith("https://db.test/rest/v1/kv")) {
+      const key = decodeURIComponent((u.match(/key=eq\.([^&]+)/) || [])[1] || "");
+      if ((init.method || "GET") === "GET") { const r = rows.get(key); return new Response(JSON.stringify(r ? [r] : []), { status: 200 }); }
+      if (init.method === "PATCH") {
+        const want = decodeURIComponent((u.match(/updated_at=eq\.([^&]+)/) || [])[1] || "");
+        const r = rows.get(key);
+        if (!r || r.updated_at !== want) return new Response("[]", { status: 200 });
+        version++;
+        const next = { value: JSON.parse(init.body).value, updated_at: `v${version}` };
+        rows.set(key, next);
+        return new Response(JSON.stringify([next]), { status: 200 });
+      }
+    }
+    if (u.includes("api-sg.aliexpress.com") || u.includes("aliexpress")) {
+      const body = Object.fromEntries(new URLSearchParams(String(init.body)));
+      if (body.method === "aliexpress.affiliate.productdetail.get") {
+        const ids = body.product_ids.split(",");
+        const titles = { 1: "Winter thick men socks warm", 2: "Bubble candle aesthetic soy", 3: "Magcubic HY300 Pro projector" };
+        const orders = { 1: 19370, 2: 1300, 3: 4400 };
+        return new Response(JSON.stringify({ aliexpress_affiliate_productdetail_get_response: { resp_result: { resp_code: 200, result: { products: { product: ids.filter((i) => titles[i]).map((i) => ({ product_id: i, product_title: titles[i], lastest_volume: orders[i] })) } } } } }), { status: 200 });
+      }
+    }
+    return new Response("", { status: 404 });
+  };
+  return { rows, kv, fetchImpl, kvGet: async (k, f) => (kv.has(k) ? kv.get(k) : f), kvSet: async (k, v) => { kv.set(k, v); } };
+}
+const env = { VITE_SUPABASE_URL: "https://db.test", SUPABASE_SERVICE_ROLE_KEY: "k", ALIEXPRESS_APP_KEY: "a", ALIEXPRESS_APP_SECRET: "b", ALIEXPRESS_TRACKING_ID: "c", MARKETPLACE_SINGLE_OWNER_ID: OWNER };
+
+test("the runner hides what fails (saturated, a brand), keeps what waits, reads back, reports — and GUARD_FIX=0 only reports", async () => {
+  const now = Date.parse("2026-12-01T06:00:00Z");
+  const products = [p(1), p(2), p(3), p(4)];
+  const board = { at: "2026-11-30T17:23:30Z", callGate: {}, site: { hot: [], cooling: [] } };
+  const dry = world({ products, board });
+  const r0 = await runGuard({ kvGet: dry.kvGet, kvSet: dry.kvSet, env: { ...env, GUARD_FIX: "0" }, fetchImpl: dry.fetchImpl, now });
+  assert.equal(r0.dryRun, true);
+  assert.equal(r0.fixed.length, 0);
+  assert.ok(JSON.parse(dry.rows.get("marketplace:products").value).every((x) => x.status === "approved"), "a dry run writes nothing");
+
+  const w = world({ products, board });
+  const r = await runGuard({ kvGet: w.kvGet, kvSet: w.kvSet, env, fetchImpl: w.fetchImpl, now });
+  const stored = new Map(JSON.parse(w.rows.get("marketplace:products").value).map((x) => [x.id, x]));
+  assert.equal(stored.get("ae-1").status, "archived", "19,370 orders a month: saturated");
+  assert.equal(stored.get("ae-1").archivedReason, "saturated_mass");
+  assert.equal(stored.get("ae-3").status, "archived", "a maker's brand and model");
+  assert.equal(stored.get("ae-2").status, "approved", "one reading: it waits for the next");
+  assert.equal(stored.get("ae-4").status, "approved", "the store did not return it once: it waits");
+  assert.deepEqual(r.fixed.map((f) => f.id).sort(), ["ae-1", "ae-3"]);
+  assert.ok(w.kv.get(GUARD.reportKey)?.at, "the report is stored");
+  // An hour later: the same verdicts, nothing to change, the store not read again.
+  const r2 = await runGuard({ kvGet: w.kvGet, kvSet: w.kvSet, env, fetchImpl: w.fetchImpl, now: now + 3_600_000 });
+  assert.equal(r2.fixed.length, 0);
+});
+
+test("the guard is wired: an hourly job, the doors, the channel reads its block list, the build follows its hides", () => {
+  const jobs = readFileSync("src/lib/cloud/autonomousJobs.js", "utf8");
+  assert.match(jobs, /registerJob\("radar-guard"/);
+  const doors = readFileSync("api/_utils/marketingEngineHandler.mjs", "utf8");
+  for (const op of ["guard-run", "guard-repo", "guard-status", "guard-report"]) assert.match(doors, new RegExp(`op === "${op}"`));
+  assert.match(doors, /op === "guard-run" && cronAuthorized\(req\)/);
+  assert.match(doors, /op === "guard-repo" && cronAuthorized\(req\)/);
+  assert.match(readFileSync("api/autopilot.mjs", "utf8"), /guard:blocklist/);
+  assert.match(readFileSync("scripts/catalog/live-catalog.mjs", "utf8"), /by === "guard"/);
+  const wf = readFileSync(".github/workflows/radar-guardian.yml", "utf8");
+  assert.match(wf, /cron: "47 \* \* \* \*"/);
+  assert.match(wf, /scripts\/guard\/repo-check\.mjs/);
+});
