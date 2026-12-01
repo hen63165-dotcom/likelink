@@ -129,10 +129,14 @@ async function main() {
   const facts = new Map();
   for (let i = 0; i < todo.length; i += 20) {
     const ids = todo.slice(i, i + 20).map((c) => c.itemId);
-    const res = await aeCall("aliexpress.affiliate.productdetail.get", { product_ids: ids.join(","), target_currency: "ILS", target_language: "EN", country: "IL", tracking_id: process.env.ALIEXPRESS_TRACKING_ID }, {}).catch(() => null);
+    // The store's keys go in as the env (aeEnv trims them); before 1.12 an empty opts left the call keyless, every
+    // answer was refused in silence and each item was read by its one candidate photo only.
+    const res = await aeCall("aliexpress.affiliate.productdetail.get", { product_ids: ids.join(","), target_currency: "ILS", target_language: "EN", country: "IL", tracking_id: process.env.ALIEXPRESS_TRACKING_ID }, { env: process.env })
+      .catch((e) => { console.log(`store: ${String(e?.message || e).slice(0, 100)}`); return null; });
     const list = res?.aliexpress_affiliate_productdetail_get_response?.resp_result?.result?.products?.product || [];
     for (const x of list) facts.set(String(x.product_id), { photos: photoList(x.product_main_image_url, x.product_small_image_urls?.string), title: String(x.product_title || "") });
   }
+  console.log(`store: ${facts.size} of ${todo.length} items answered with their gallery`);
   const dict = loadDict();
   console.log(dict ? `dictionary: ${dict.size} words (printed text allowed by the rule)` : "dictionary: none (any word refuses)");
   const dir = mkdtempSync(join(tmpdir(), "chphoto-"));
