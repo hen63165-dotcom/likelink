@@ -2,7 +2,8 @@ import { noteKvReadFailed, readKvResponse, assertKvWritable } from "../src/lib/c
 import { createPrivateKv } from "../src/lib/cloud/marketerPrivacy.js";
 import { isPromotable, sharedAffiliateLinks, isRealProductPhoto } from "../src/lib/discovery/catalogIntegrity.js";
 import { freshForChannel, hotOnlyPool, lookPool } from "../src/lib/growth/hotGate.js";
-import { ENGINE, claimOf, hebrewName, planChannels, selectNext, settleClaim, telegramPost, withClaim } from "../src/lib/growth/channelEngine.js";
+import { ENGINE, claimOf, hebrewName, planChannels, selectNext, settleClaim, withClaim } from "../src/lib/growth/channelEngine.js";
+import { CARD, channelCard, cleanPhotoOf } from "../src/lib/growth/channelCard.js";
 import { identityRefusal } from "../src/lib/growth/storeGate.js";
 import { aliexpressItemFacts, aliexpressShortLink } from "./_utils/aliexpressAffiliate.mjs";
 import { pitchFor } from "../src/lib/growth/postPitches.js";
@@ -635,6 +636,23 @@ export function telegramPhotoUrl(product) {
   return /^https:\/\//.test(img) && isRealProductPhoto(img) ? img : "";
 }
 
+/**
+ * 📣 The channel's card (channelCard.js, the owner, 1.12): one clean photo, the four-line caption (Telegram HTML)
+ * and the inline buttons. One message, one id; a refused photo sends nothing (the next run tries again), never a
+ * text-only post or an album.
+ */
+async function sendTelegramCard(ch, card) {
+  const r = await fetch(`https://api.telegram.org/bot${ch.botToken}/sendPhoto`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: cleanChatId(ch.chatId), photo: card.photo, caption: card.caption, parse_mode: "HTML", reply_markup: card.reply_markup }),
+    signal: AbortSignal.timeout(20000),
+  });
+  const d = await r.json().catch(() => null);
+  if (r.ok && d?.result?.message_id != null) return String(d.result.message_id);
+  throw new Error(`telegram_card_${r.status}${d?.description ? `: ${String(d.description).slice(0, 120)}` : ""}`);
+}
+
 async function sendTelegram(ch, text, product = null) {
   // A product with a verified video goes out as a video (Telegram fetches it from
   // the public media proxy); if Telegram refuses the file, the text post still goes.
@@ -1027,9 +1045,10 @@ async function sendWordPress(ch, text, link) {
  * `mediaProduct` = the product whose media Facebook may use (only the
  * scheduled run passes one); `product` = the one Instagram/Pinterest picture.
  */
-async function sendToChannel(ch, { text, link, product = null, mediaProduct = null, webhook = {} }) {
+async function sendToChannel(ch, { text, link, product = null, mediaProduct = null, webhook = {}, card = null }) {
   switch (ch.type) {
-    case "telegram": return sendTelegram(ch, text, mediaProduct || product);
+    // The owner's channel engine sends its card (one clean photo, four lines, the links as buttons: channelCard.js).
+    case "telegram": return card ? sendTelegramCard(ch, card) : sendTelegram(ch, text, mediaProduct || product);
     case "webhook": return sendWebhook(ch, { text, link, ...webhook });
     case "facebook": return sendFacebook(ch, text, link, mediaProduct || undefined);
     case "discord": return sendDiscord(ch, text);
@@ -1158,7 +1177,11 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   const bl = await kvGet("guard:blocklist").catch(() => null);
   const blocked = new Set(Array.isArray(bl) ? bl.map(String) : []);
   for (const c of plan.ranked) if (blocked.has(String(c.itemId))) tried.push({ itemId: c.itemId, reason: "guard_blocked" });
-  let ranked = plan.ranked.filter((c) => !gateOf(c) && !blocked.has(String(c.itemId)));
+  // 🖼️ One clean photo per post (the owner, 1.12): only items whose photo the channel-photos check read with no
+  // word on it (coupons, banners, a seller's text) — the map `channel:photos`, written by Actions → "Channel photos".
+  const photos = await kvGet("channel:photos").catch(() => null);
+  for (const c of plan.ranked) if (!gateOf(c) && !blocked.has(String(c.itemId)) && !cleanPhotoOf(photos, c.itemId, { now })) tried.push({ itemId: c.itemId, reason: "photo_unchecked" });
+  let ranked = plan.ranked.filter((c) => !gateOf(c) && !blocked.has(String(c.itemId)) && cleanPhotoOf(photos, c.itemId, { now }));
   for (let attempt = 0; attempt < 3; attempt++) {
     const sel = selectNext(ranked, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
     if (!sel.pick) {
@@ -1172,14 +1195,15 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
     const bad = !facts ? "store_check_failed" : facts.sat === "low" ? "low_satisfaction_at_send" : !(facts.price > 0) ? "no_store_price_at_send" : null;
     if (bad) { tried.push({ itemId: pick.itemId, reason: bad }); ranked = ranked.filter((c) => c !== pick && !c.keys.some((k) => pick.keys.includes(k))); continue; }
     pick.verified = facts;
+    const short = pick.linkKind === "store" ? await aliexpressShortLink(pick.itemId, { env }).catch(() => null) : null;
+    const link = pick.linkKind === "site" ? trackLink(pick.link, "telegram", pick.productId) : short || pick.link;
+    const joinTg = /^https:\/\//.test(String(cfg.joinLinks?.telegram || "")) ? cfg.joinLinks.telegram : CARD.join;
+    const card = channelCard(pick, { price: facts.price, photo: cleanPhotoOf(photos, pick.itemId, { now }), buy: link, join: joinTg, site: /^https:\/\//.test(String(origin || "")) ? origin : CARD.site });
+    if (card.refused) { tried.push({ itemId: pick.itemId, reason: card.refused }); ranked = ranked.filter((c) => c !== pick && !c.keys.some((k) => pick.keys.includes(k))); continue; }
+    const post = { text: card.lines.join("\n") };
     const claim = claimOf(pick, { channel: "telegram", now: Date.now() });
     const held = await updateChannelHistory(historyKey, (list) => withClaim(list, claim, { now: Date.now() }));
     if (!held.ok) { note(false, held.error === "slot_taken" ? "another run holds the slot: nothing sent" : held.error); return { ok: false, error: held.error }; }
-    const short = pick.linkKind === "store" ? await aliexpressShortLink(pick.itemId, { env }).catch(() => null) : null;
-    const link = pick.linkKind === "site" ? trackLink(pick.link, "telegram", pick.productId) : short || pick.link;
-    // The join links at the bottom of every post (her own channel and group), only when she set them.
-    const join = { telegram: /^https:\/\//.test(String(cfg.joinLinks?.telegram || "")) ? cfg.joinLinks.telegram : null, whatsapp: /^https:\/\//.test(String(cfg.joinLinks?.whatsapp || "")) ? cfg.joinLinks.whatsapp : null };
-    const post = telegramPost(pick, { link, join });
     const media = { id: pick.productId || `ae-${pick.itemId}`, title: hebrewName(pick) || pick.title, image: facts.image || pick.image, images: facts.images || [] };
     let providerId = null;
     let error = null;
@@ -1187,7 +1211,7 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
       const conn = await checkChannelConnection(store, ch.type, ch);
       if (conn === "BLOCKED" || conn === "DEGRADED") { error = `connection_${conn.toLowerCase()}`; continue; }
       try {
-        providerId = await sendToChannel(ch, { text: post.text, link, product: media, mediaProduct: media });
+        providerId = await sendToChannel(ch, { text: post.text, link, card, product: media, mediaProduct: media });
         await markChannelVerified(ch.type);
       } catch (e) { error = String(e?.message || e); }
       await recordCreatorAttempt({ contentType: "creator_autopilot", marketerId, productId: media.id, channel: ch.type, providerId, error: providerId ? null : error, text: post.text, link });
