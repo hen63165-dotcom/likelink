@@ -153,7 +153,7 @@ async function main() {
         why.push(r.words?.length ? `${r.reason}[${r.words.join(" ")}]` : r.reason);
       }
       photos[c.itemId] = chosen ? { url: chosen } : { url: null, reason: String(why[0] || "no_photo").replace(/\[.*$/, "") };
-      console.log(`PHOTO ${c.itemId} ${chosen ? `clean (${list.indexOf(chosen) + 1} of ${list.length})${printed.length ? ` printed: ${printed.join(" ")}` : ""}` : `refused: ${why.join(", ") || "no_photo"}`}`);
+      console.log(`PHOTO ${c.itemId} ${chosen ? `clean (${list.indexOf(chosen) + 1} of ${list.length})${printed.length ? ` printed: ${printed.join(" ")}` : ""} ${chosen}` : `refused: ${why.join(", ") || "no_photo"}`}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
   if (process.env.CHANNEL_PHOTOS_SAVE !== "1") { console.log(`dry run: ${Object.values(photos).filter((p) => p.url).length} clean of ${todo.length} (main saves)`); return; }
