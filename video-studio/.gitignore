@@ -1,0 +1,4 @@
+node_modules/
+out/
+# Copied from the site's public/brand at render time (one source for the host image).
+public/brand/
