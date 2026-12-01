@@ -55,7 +55,7 @@ export const MODULES = Object.freeze({
     "radar-v2/supabase/v2_cron.sql", "radar-v2/supabase/v2_feed.sql", "radar-v2/supabase/v2_growth.sql", "radar-v2/supabase/v2_ledger_guard.sql", "radar-v2/supabase/v2_selfcheck_cron.sql",
     "radar-v2/supabase/v2_watchers.sql", "radar-v2/supabase/v2_books.sql", "radar-v2/supabase/v2_seats.sql", "radar-v2/supabase/v2_telegram.sql", "radar-v2/supabase/v2_gold.sql", "radar-v2/supabase/v2_voice.sql",
   ]),
-  workflows: Object.freeze([".github/workflows/radar-v2.yml", ".github/workflows/radar-v2-sentinel.yml", ".github/workflows/radar-v2-creative.yml", ".github/workflows/radar-v2-pages.yml", ".github/workflows/radar-v2-shorts.yml", ".github/workflows/radar-v2-distill.yml", ".github/workflows/radar-v2-voice.yml"]),
+  workflows: Object.freeze([".github/workflows/radar-v2.yml", ".github/workflows/radar-v2-sentinel.yml", ".github/workflows/radar-v2-creative.yml", ".github/workflows/radar-v2-pages.yml", ".github/workflows/radar-v2-shorts.yml", ".github/workflows/radar-v2-distill.yml", ".github/workflows/radar-v2-voice.yml", ".github/workflows/radar-v2-narration.yml"]),
   skills: Object.freeze([".claude/skills/skill-crypto-verifier/SKILL.md", ".claude/skills/skill-fortress-guard/SKILL.md", ".claude/skills/skill-model-evolver/SKILL.md", ".claude/skills/skill-zero-hype-authority/SKILL.md", ".claude/skills/viral-creative-engine/SKILL.md", ".claude/skills/growth-distributor/SKILL.md"]),
 });
 
