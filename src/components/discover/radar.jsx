@@ -19,6 +19,7 @@ import { sanitizeBoard } from "../../lib/growth/radarBoard.js";
 import { RADAR_CLAIM } from "../../lib/growth/radarStatic.js";
 import { CoverFallback, EditorialCard, RIcon, plain, usePlainL } from "./radarDisplay.jsx";
 import { StoryStrip } from "./StoryStrip.jsx";
+import { DealCompass } from "./DealCompass.jsx";
 import { cardTitle } from "../../lib/heName.js";
 import { STATUS_BADGES, statusBadge } from "../../lib/v2Home.js";
 import { CAPABILITY_CLASSES, EXIT_LABELS, EXIT_WHY, INSTRUMENTS, NEXT_DOORS, SECTION_TABS, SOURCE_STATES, capabilityMap, findFacts, provenRecord, recordView, resultText, sourcesView } from "../../lib/growth/radarCore.js";
@@ -373,6 +374,12 @@ export function ConceptCard({ c }) {
             {c.opportunity.checks.map((x) => <li key={x.id}>{x.ok === true ? "✅" : x.ok === false ? "❌" : "⏳"} {x.he}{x.ok === null ? L(" (נמדד בקרוב)", " (not measured yet)") : ""}</li>)}
           </ul>
           {c.pick?.momentum?.line ? <p className="mt-2" style={{ color: "var(--lx-muted)" }}>{c.pick.momentum.line}</p> : null}
+        </details>
+      ) : null}
+      {c.stage && c.stage !== "UNVERIFIED" ? (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-[14px] font-bold">{L("🧭 מצפן העסקה ומכונת התרחישים", "🧭 Deal compass & scenarios")}</summary>
+          <DealCompass item={c} kind="concept" />
         </details>
       ) : null}
       <p className="mt-3 text-[11px]" style={{ color: "var(--lx-muted)" }}>{L(`על הרדאר מ־${dm(c.since)} · נמדד לאחרונה ${dm(c.measured)} · נתוני אליאקספרס`, `On the radar since ${dm(c.since)} · last measured ${dm(c.measured)} · AliExpress data`)}</p>
@@ -870,9 +877,11 @@ function opensIn(due, now) {
   return { d: Math.floor(ms / 86_400_000), h: Math.floor((ms % 86_400_000) / 3_600_000), m: Math.floor((ms % 3_600_000) / 60_000), today: false };
 }
 
-function Envelopes({ list, onOpen }) {
+function Envelopes({ list, onOpen, anchored = new Set() }) {
   const { L } = usePlainL();
   const [now, setNow] = useState(() => Date.now());
+  // 🧭 The Deal Compass for one envelope at a time (src/lib/compass/compass.js); the hottest one opens first.
+  const [picked, setPicked] = useState(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   const moving = list.filter((e) => Number.isFinite(e.change) && e.change > 0).length;
   // The hottest envelope: the biggest measured change since its seal (a measurement, never a promise).
@@ -905,11 +914,15 @@ function Envelopes({ list, onOpen }) {
                 {Number.isFinite(e.countries) && Number.isFinite(e.measured) ? <p className="text-[13px]">{L(`🌍 רמז: מחפשים אותו ב־${e.countries} מתוך ${e.measured} מדינות`, `🌍 Clue: searched in ${e.countries} of ${e.measured} countries`)}</p> : null}
                 {Number.isFinite(e.change) ? <p className="text-[13px] font-bold" style={{ color: e.change > 0 ? "#067647" : "var(--lx-muted)" }}>{L(`ההזמנות מאז החתימה: ${e.change > 0 ? "+" : ""}${e.change}%`, `Orders since the seal: ${e.change > 0 ? "+" : ""}${e.change}%`)}</p> : null}
                 <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{o ? `${left(o)} · ${dm(e.due)}` : L("נפתחת ביום הציון", "Opens on grading day")}</p>
-                <div className="mt-2"><ShareButton path="/radar" title={shareText(e)} variant="button" /></div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <ShareButton path="/radar" title={shareText(e)} variant="button" />
+                  <button type="button" className="lx-btn lx-btn-ghost" style={{ minHeight: 38, padding: "4px 12px", fontSize: 13 }} aria-pressed={(picked ?? (hot >= 0 ? hot : 0)) === i} onClick={() => setPicked(i)}>{L("🧭 מצפן העסקה", "🧭 Deal compass")}</button>
+                </div>
               </li>
             );
           })}
         </ul>
+        {list.length ? (() => { const sel = list[picked ?? (hot >= 0 ? hot : 0)]; return <DealCompass item={sel} kind="envelope" sealedInBitcoin={anchored.has(sel?.sealed)} />; })() : null}
         <button type="button" className="lx-btn lx-btn-ink mt-4" onClick={onOpen}>{L("לפתוח את המעטפות עכשיו", "Open the envelopes now")}</button>
       </div>
     </section>
@@ -2911,7 +2924,7 @@ export function RadarPage() {
         ) : null}
         {gated ? <div className="lx-wrap mt-6"><AccessCard acc={acc} /></div> : null}
         <InviteBox />
-        {gated && board?.envelopes?.length ? <Envelopes list={board.envelopes} onOpen={() => pick("plans")} /> : null}
+        {gated && board?.envelopes?.length ? <Envelopes list={board.envelopes} anchored={new Set((board.anchors?.list || []).map((a) => a?.d).filter(Boolean))} onOpen={() => pick("plans")} /> : null}
         <Verdict board={board} gated={gated} />
         {board?.takeoff ? <Takeoff t={board.takeoff} gated={gated} /> : null}
         {board?.noise ? <BeforeNoise noise={board.noise} gated={gated} /> : null}
