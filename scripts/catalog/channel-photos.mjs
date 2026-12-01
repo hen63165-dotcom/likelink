@@ -89,7 +89,8 @@ export function photoVerdict(words = [], size = {}, { dict = null, labels = [] }
   const heb = (w) => /[\u0590-\u05ff]{2,}/u.test(w.text);
   if (sensed.some((w) => w.conf >= 60 && heb(w)) || sensed.filter(heb).length >= 3) return no("hebrew_text");
   if (/\d\s?%|%\s?\d|[$₪¥€£]\s?\d|\d\s?[$₪¥€£]|\b(usd|ils|rmb|nis)\b/i.test(all)) return no("price_or_percent");
-  if (hasBrandName(all) || makerBrand(all) || modelCode(all) || COPY_CLAIM.test(all)) return no("brand_or_model");
+  const hit = brandHit(all);
+  if (hit) return { ...no("brand_or_model"), hit };
   const sensedLatin = letters(all);
   if (sensedLatin.some((w) => MARKETING.has(w))) return no("marketing_text");
   if (sensedLatin.some((w) => labels.includes(w))) return no("brand_or_model");
@@ -105,6 +106,18 @@ export function photoVerdict(words = [], size = {}, { dict = null, labels = [] }
   const covered = sensed.reduce((s, w) => s + Math.max(0, Number(w.width) || 0) * Math.max(0, Number(w.height) || 0), 0);
   if (!(area > 0) || covered / area > OVERLAY.maxArea) return no("text_heavy");
   return { ok: true, printed: sureLatin };
+}
+
+/** What on the photo reads as a brand, a maker's brand, a model code or a copy claim (the matched words), or null. */
+export function brandHit(text = "") {
+  const t = String(text || "");
+  if (hasBrandName(t)) return `brand:${(t.match(/[A-Za-z][A-Za-z'&.-]{1,}/g) || []).find((w) => hasBrandName(w)) || "?"}`;
+  const maker = makerBrand(t);
+  if (maker) return `maker:${maker}`;
+  const model = modelCode(t);
+  if (model) return `model:${model}`;
+  const copy = COPY_CLAIM.exec(t);
+  return copy ? `copy:${copy[1]}` : null;
 }
 
 /** The dictionary's lower-case entries (no proper names), or null when the runner has none. */
@@ -142,7 +155,7 @@ function readPhoto(url, dir, { dict = null, labels = [] } = {}) {
     const half = (ws) => ws.map((x) => ({ ...x, left: x.left / 2, top: x.top / 2, width: x.width / 2, height: x.height / 2 }));
     const words = [...tsvWords(ocr(`${f}.png`, "eng+heb+chi_sim")), ...tsvWords(ocr(`${f}.png`, "eng")), ...half(tsvWords(ocr(`${f}.x2.png`, "eng")))];
     const v = photoVerdict(words, { width: w, height: h }, { dict, labels });
-    if (process.env.CHANNEL_PHOTOS_DEBUG === "1") console.log(`  read ${url.slice(-60)} ${w}x${h}: ${words.filter((x) => x.conf >= 0).map((x) => `${x.text}@${Math.round(x.conf)}/${Math.round(x.top)}+${Math.round(x.height)}`).join(" ").slice(0, 900)} → ${v.ok ? "ok" : v.reason}`);
+    if (process.env.CHANNEL_PHOTOS_DEBUG === "1") console.log(`  read ${url.slice(-60)} ${w}x${h}: ${words.filter((x) => x.conf >= 0).map((x) => `${x.text}@${Math.round(x.conf)}/${Math.round(x.top)}+${Math.round(x.height)}`).join(" ").slice(0, 900)} → ${v.ok ? "ok" : v.reason}${v.hit ? ` (${v.hit})` : ""}`);
     return v;
   } catch { return { ok: false, reason: "photo_unread" }; }
 }
