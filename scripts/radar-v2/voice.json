@@ -1,0 +1,5 @@
+{
+ "about": "The reel's voice, chosen by the owner by ear (scripts/radar-v2/voice.mjs voiceConfig). edge = the computer voice (Hila) at its natural pace; model = the open model's own voice, nobody's; disguised = her sealed sample with pitch and formants moved by `pitch` (1.04–1.15 up, or its inverse down) so nobody recognises her. Until she chooses: edge.",
+ "style": "edge",
+ "pitch": 1.07
+}

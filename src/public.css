@@ -70,8 +70,8 @@
   --lx-glow: 0 0 0 1px rgba(109, 74, 255, 0.22), 0 20px 50px -16px rgba(109, 74, 255, 0.45);
   --lx-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --lx-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --lx-display: "Heebo", "Inter", system-ui, -apple-system, sans-serif;
-  --lx-ui: "Heebo", "Inter", system-ui, -apple-system, sans-serif;
+  --lx-display: "Inter", "Heebo", system-ui, -apple-system, sans-serif;
+  --lx-ui: "Inter", "Heebo", system-ui, -apple-system, sans-serif;
 
   position: relative;
   isolation: isolate;
@@ -1082,6 +1082,10 @@ html body .lx img {
 .lx-dd-account { margin-top: 12px; }
 .lx-dd-account svg { flex-shrink: 0; }
 .lx-dd-note { margin: 14px 30px 0; font-size: 13px; line-height: 1.55; color: var(--lx-mute); }
+/* The menu's two groups (30.11): the dock's five places first, then "עוד באתר" in a quiet label. */
+.lx-dd-group { margin: 14px 30px 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; color: var(--lx-mute); }
+.lx-dd-primary .lx-dd-link { display: flex; align-items: center; gap: 14px; font-weight: 800; }
+.lx-dd-primary .lx-dd-link svg { flex: none; color: var(--lx-mute); }
 .lx-dd-foot { display: flex; flex-wrap: wrap; gap: 18px; margin: 12px 30px 0; }
 .lx-dd-text { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-size: 14px; font-weight: 500; color: var(--lx-mute); }
 @media (hover: hover) { .lx-dd-text:hover { color: var(--lx-ink); } }
@@ -1446,3 +1450,137 @@ html body .lx img {
   .lx-hv-tile img, .lx-luxe-shot img, .lx-phone-video video, .lx-why-phone { transition: none; }
   .lx-hv-tile:hover img, .lx-luxe-piece:hover .lx-luxe-shot img, .lx-why-item:hover .lx-why-phone { transform: none; }
 }
+
+/* Typography, one system (the owner, 30.11: "Heebo for Hebrew, Inter for English and numbers, Apple's hierarchy").
+   Inter is listed first and carries only Latin letters and digits (its unicode-range), so Hebrew falls to Heebo.
+   Bold headings sit tight, body text breathes, and every number lines up (prices, percentages, counters). */
+.lx { line-height: 1.5; font-variant-numeric: tabular-nums; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.lx h1, .lx h2, .lx h3, .lx .lx-display { letter-spacing: -0.02em; }
+
+/* The header and the dock never cover content (the owner, 30.11: the plan cards were cut under the bars). The page
+   ends above the dock plus the phone's own safe area; a jump to any section (#plans, #spec…) stops below the sticky
+   header; anything scrolled into view (focus, a result card) stays clear of both bars. */
+.lx [id] { scroll-margin-top: 92px; scroll-margin-bottom: calc(110px + env(safe-area-inset-bottom)); }
+html:has(.lx-main) { scroll-padding-top: 92px; scroll-padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+.lx-top { padding-top: env(safe-area-inset-top); }
+@media (min-width: 1024px) {
+  .lx-main { padding-bottom: 0; }
+  .lx [id] { scroll-margin-bottom: 0; }
+  html:has(.lx-main) { scroll-padding-bottom: 0; }
+}
+
+/* The radar page, display only (30.11): a thin line icon where a heading's emoji stood; one plain status badge per
+   product (green surging, amber at its peak, red falling or crowded); a product row is a picture, a name, one
+   badge and one button, with the numbers and the seal one tap away. */
+.lx .lx-rdr-hicon { display: inline-block; flex: none; width: 1em; height: 1em; margin-inline-end: 0.4em; vertical-align: -0.14em; color: var(--lx-ink-2); stroke-width: 1.5; }
+.lx-rdr-status { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.lx-rdr-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.lx-rdr-status.is-green { background: #ECFDF5; color: #065F46; }
+.lx-rdr-status.is-amber { background: #FFFBEB; color: #92400E; }
+.lx-rdr-status.is-red { background: #FEF2F2; color: #991B1B; }
+.lx-rdr-status.is-grey { background: #F1F5F9; color: #475569; }
+.lx-rdr-prod { display: flex; align-items: center; gap: 12px; }
+.lx-rdr-prod-pic { flex: 0 0 72px; width: 72px; height: 72px; overflow: hidden; border-radius: 14px; border: 1px solid rgba(15, 23, 42, 0.08); background: #fff; }
+.lx-rdr-prod-main { display: grid; gap: 6px; min-width: 0; flex: 1; justify-items: start; }
+.lx-rdr-prod-title { margin: 0; width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13.5px; font-weight: 700; line-height: 1.35; text-align: start; }
+.lx .lx-rdr-prod-go { flex: none; min-height: 40px; padding: 0 14px; font-size: 13px; }
+.lx-rdr-more { margin-top: 10px; border-top: 1px solid rgba(15, 23, 42, 0.08); padding-top: 8px; }
+.lx-rdr-more > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--lx-ink-2); list-style: none; }
+.lx-rdr-more > summary::-webkit-details-marker { display: none; }
+.lx-rdr-more > summary::after { content: " +"; }
+.lx-rdr-more[open] > summary::after { content: " −"; }
+.lx-rdr-prod-meta { margin: 0; font-size: 12px; color: var(--lx-muted); font-variant-numeric: tabular-nums; }
+.lx-rdr-prod-pic { display: grid; place-items: center; color: var(--lx-mute); }
+.lx-rdr-prod-pic .lx-rdr-hicon { margin: 0; width: 26px; height: 26px; }
+/* On the radar page a jump to a section also clears its sticky tab bar. */
+html:has([role="tablist"]) .lx [id] { scroll-margin-top: 140px; }
+.lx-rdr-prod-meta { white-space: nowrap; }
+
+/* The radar's five tabs on a phone (30.11): one row of equal cells, every label whole at 375–390 px. */
+.lx-rdr-tab-short { display: none; }
+@media (max-width: 520px) {
+  .lx .lx-rdr-tablist { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; overflow: visible; padding-inline: 0; }
+  .lx .lx-rdr-tab { min-width: 0; min-height: 38px; padding: 8px 2px; font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; text-align: center; }
+  .lx .lx-rdr-tab-long { display: none; }
+  .lx .lx-rdr-tab-short { display: inline; }
+}
+.lx .lx-st-radar-page { padding-top: 14px; }
+
+/* Editorial product cards on the radar (30.11): a large picture with a floating status, a clean Hebrew title and
+   one button; the seller's own words and the numbers live in the drawer. */
+.lx-ed-grid { display: grid; gap: 16px; margin: 14px 0 0; padding: 0; list-style: none; }
+@media (min-width: 700px) { .lx-ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lx-ed { overflow: hidden; border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 16px; background: var(--lx-paper, #fff); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03); }
+.lx-ed-media { position: relative; height: 200px; overflow: hidden; border-radius: 16px 16px 0 0; background: #F1F5F9; }
+@media (min-width: 700px) { .lx-ed-media { height: 220px; } }
+html body .lx .lx-ed-media img { width: 100% !important; height: 100% !important; aspect-ratio: auto !important; object-fit: cover !important; }
+.lx-ed-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255, 255, 255, 0.85); background: radial-gradient(120% 90% at 85% 10%, #F3E3C3 0%, rgba(243, 227, 195, 0) 55%), linear-gradient(135deg, #E9D8B4 0%, #94A3B8 55%, #334155 100%); }
+.lx-ed-pill { position: absolute; top: 12px; inset-inline-start: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; line-height: 1.2; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.lx-ed-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.lx-ed-pill.is-green { background: rgba(236, 253, 245, 0.95); color: #065F46; }
+.lx-ed-pill.is-amber { background: rgba(255, 251, 235, 0.95); color: #92400E; }
+.lx-ed-pill.is-red { background: rgba(254, 242, 242, 0.95); color: #991B1B; }
+.lx-ed-pill.is-grey { background: rgba(241, 245, 249, 0.95); color: #475569; }
+.lx-ed-pct { font-variant-numeric: tabular-nums; }
+.lx-ed-body { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.lx-ed-text { flex: 1; min-width: 0; }
+.lx-ed-kicker { margin: 0 0 2px; font-size: 12.5px; font-weight: 600; color: var(--lx-mute, #64748B); }
+.lx-ed-title { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; color: var(--lx-ink, #0F172A); overflow-wrap: anywhere; }
+.lx .lx-ed-cta { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 12px; background: #0F172A; color: #fff; font-size: 14px; font-weight: 800; text-decoration: none; }
+.lx .lx-ed-cta .lx-ed-ad { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.16); font-size: 10.5px; font-weight: 700; }
+.lx-ed-more { border-top: 1px solid rgba(15, 23, 42, 0.06); }
+.lx-ed-more > summary { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 700; color: var(--lx-ink-2, #475569); }
+.lx-ed-more > summary::-webkit-details-marker { display: none; }
+.lx-ed-more > summary::after { content: "+"; font-size: 16px; font-weight: 500; }
+.lx-ed-more[open] > summary::after { content: "−"; }
+.lx-ed-drawer { padding: 0 16px 14px; }
+.lx-ed-seller { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--lx-ink-2, #475569); }
+.lx-ed-seller span { display: block; margin-top: 2px; font-weight: 600; color: var(--lx-ink, #0F172A); text-align: start; overflow-wrap: anywhere; }
+.lx-rdr-footnote { margin: 22px 0 0; padding: 14px 16px; border-top: 1px solid rgba(15, 23, 42, 0.08); font-size: 12.5px; line-height: 1.5; color: var(--lx-mute, #64748B); text-align: center; }
+html body .lx .lx-ed-media img { position: absolute; inset: 0; }
+
+/* Quiet luxury on the radar (30.11, evening): a calm canvas, a 24/34 px headline, 18 px section titles, a 1,120 px
+   column, editorial cards at 4:3 with a frosted status, three across on a computer, a soft zoom on hover. */
+.lx-main { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) { .lx-main { padding-bottom: 0; } }
+body:has(#rdr-tabs) .lx { background: #FAFAFB; }
+body:has(#rdr-tabs) .lx .lx-wrap { max-width: 1120px; }
+body:has(#rdr-tabs) .lx main h2 { font-size: 18px; font-weight: 600; line-height: 1.35; letter-spacing: -0.02em; }
+body:has(#rdr-tabs) .lx .lx-rdr-hero h1 { font-family: var(--lx-ui); font-size: 24px; font-weight: 700; line-height: 1.24; letter-spacing: -0.025em; }
+@media (min-width: 1024px) { body:has(#rdr-tabs) .lx .lx-rdr-hero h1 { font-size: 34px; } }
+.lx-ed { border: 1px solid rgba(15, 23, 42, 0.06); transition: transform 0.3s ease-out, box-shadow 0.3s ease-out; }
+@media (hover: hover) { .lx-ed:hover { transform: translateY(-2px); box-shadow: 0 16px 32px -20px rgba(15, 23, 42, 0.38), 0 2px 6px rgba(15, 23, 42, 0.04); } }
+.lx-ed-media { height: auto; aspect-ratio: 4 / 3; min-height: 190px; background: #F5F5F7; }
+@media (min-width: 700px) { .lx-ed-media { height: auto; } }
+html body .lx .lx-ed-media img { filter: contrast(1.03) saturate(1.04); transition: transform 0.3s ease-out; }
+@media (hover: hover) { .lx-ed:hover .lx-ed-media img { transform: scale(1.03); } }
+.lx-ed-pill { padding: 5px 10px; font-size: 12px; font-weight: 700; -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4); }
+.lx-ed-pill.is-green { background: rgba(236, 253, 245, 0.86); }
+.lx-ed-pill.is-amber { background: rgba(255, 251, 235, 0.86); }
+.lx-ed-pill.is-red { background: rgba(254, 242, 242, 0.86); }
+.lx-ed-pill.is-grey { background: rgba(241, 245, 249, 0.86); }
+.lx-ed-pill .ll-tip { gap: 2px; }
+.lx-ed-pill .ll-tip-i { width: 18px; height: 18px; margin: -3px 0; }
+.lx-ed-pill-text { display: inline-flex; align-items: center; gap: 6px; }
+.lx-ed-title { font-size: 17px; font-weight: 700; }
+@media (min-width: 1024px) { .lx-ed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1120px; margin-inline: auto; } }
+@media (prefers-reduced-motion: reduce) { .lx-ed, html body .lx .lx-ed-media img { transition: none; } }
+
+/* Site-wide editorial pass (30.11, evening): a warm ivory canvas, white cards with a hairline, every product picture
+   on the same stone stage (EditorialImage.jsx), frosted white status pills with a coloured dot. */
+.lx:not([data-theme="dark"]) { background: #FAF9F7; }
+body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: #FAF9F7; }
+.lx:not([data-theme="dark"]) .lx-card { border-color: rgba(15, 23, 42, 0.05); }
+.lx-ed { border-color: rgba(15, 23, 42, 0.05); }
+.lx-ed-media .ll-ed-stage.lx-ed-fill { position: absolute; inset: 0; aspect-ratio: auto !important; border-radius: 16px 16px 0 0; }
+.lx-ed-media { background: #F4F2EE; }
+.lx-ed-pill.is-green, .lx-ed-pill.is-amber, .lx-ed-pill.is-red, .lx-ed-pill.is-grey { background: rgba(255, 255, 255, 0.88); color: #0F172A; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); z-index: 3; }
+.lx-ed-pill.is-green::before { background: #059669; }
+.lx-ed-pill.is-amber::before { background: #D97706; }
+.lx-ed-pill.is-red::before { background: #DC2626; }
+.lx-ed-pill.is-grey::before { background: #94A3B8; }
+.lx-ed-pill .lx-ed-pct { color: #334155; }
+.lx-ed.is-compact .lx-ed-body { align-items: center; }
+.lx-ed-pill.is-inline { position: static; display: inline-flex; margin-bottom: 6px; box-shadow: none; border: 1px solid rgba(15, 23, 42, 0.06); }
+/* 📖 The proof tab's way into the open proof ledger (/ledger, openLedger.jsx). */
+.lx-rdr-ledger-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--lx-line-strong); border-radius: 14px; font-size: 15px; font-weight: 700; text-decoration: none; color: inherit; background: var(--lx-surface); }

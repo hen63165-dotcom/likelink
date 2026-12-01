@@ -65,7 +65,7 @@ export default function WixRadar({ board, lang }) {
       <header className="wr-head">
         <div>
           <h1>{L("רדאר הטרנדים", "Trend Radar")}</h1>
-          <p className="wr-sub">{L("מה מתחיל לרוץ באליאקספרס, נמדד כל בוקר. כל קביעה נחתמת מראש ומקבלת ציון בפומבי.", "What starts to run on AliExpress, measured every morning. Every call is sealed in advance and graded in public.")}</p>
+          <p className="wr-sub">{L("מה מתחיל לרוץ בעולם, לפני שכולם מכירים. כל קביעה נחתמת מראש ומקבלת ציון בפומבי.", "What starts to run worldwide, before everyone knows it. Every call is sealed in advance and graded in public.")}</p>
         </div>
         <div className="wr-clock">
           <div>{L(`הקריאה של ${d(verdict.day)}`, `Reading of ${d(verdict.day)}`)}</div>

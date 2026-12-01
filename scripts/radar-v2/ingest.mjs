@@ -27,12 +27,12 @@ const read = (dir, f, fallback) => { const p = join(dir, f); return existsSync(p
 /** A pick as a claim: what was said and what it is graded against, never how V2 ranked it. */
 export function claimOf(p) {
   return p.kind === "g" || p.kind === "t"
-    ? { rank: p.rank, basket: Array.isArray(p.basket) ? p.basket.map(String).slice(0, 50) : [], base: Number(p.base) || 0, ...(p.of ? { of: p.of } : {}) }
+    ? { rank: p.rank, basket: Array.isArray(p.basket) ? p.basket.map(String).slice(0, 50) : [], base: Number(p.base) || 0, ...(p.of ? { of: p.of } : {}), ...(p.kind === "g" && p.gold === true ? { gold: true, area: String(p.area || "").slice(0, 40) } : {}) }
     : { rank: p.rank, phrase: String(p.phrase || "").slice(0, 120), base: { searched: p.base?.searched ?? null, measured: p.base?.measured ?? null, state: p.base?.state ?? null } };
 }
 
 /** Everything to send, from the run's own files (pure apart from reading them). */
-export function payloadOf({ pub = {}, preds = {}, registry = {} } = {}, today, { window = WINDOW } = {}) {
+export function payloadOf({ pub = {}, preds = {}, registry = {}, signals = null } = {}, today, { window = WINDOW } = {}) {
   const days = (Array.isArray(pub.days) ? pub.days : []).filter((e) => isDay(e?.d));
   const ledger = days.map((e) => ({ d: e.d, root: e.root, prev: e.prev, chain: e.chain, books: e.books || {}, ots: Array.isArray(e.ots) ? e.ots : [], sig: e.sig || null }));
   const reveals = days.flatMap((e) => Object.entries(e.revealed || {}).filter(([, t]) => typeof t === "string" && t).map(([book, text]) => ({ d: e.d, book, text })));
@@ -55,7 +55,9 @@ export function payloadOf({ pub = {}, preds = {}, registry = {} } = {}, today, {
     const first = predictions.find((p) => p.canonical_id === id);
     return { canonical_id: id, category: String(e?.category || ""), founder_id: String(e?.founder || first?.claim?.basket?.[0] || id), first_seen: isDay(e?.first) ? e.first : first.d };
   });
-  return { ledger, reveals, entities, predictions, outcomes };
+  // The calibration loop's report (sealed by the function in the vault, never stored in the clear).
+  const report = signals && isDay(signals.d) && signals.ledger && typeof signals.ledger === "object" ? [{ d: signals.d, ledger: signals.ledger, proposals: Array.isArray(signals.proposals) ? signals.proposals.slice(0, 100) : [] }] : [];
+  return { ledger, reveals, entities, predictions, outcomes, signals: report };
 }
 
 /** A claim's inclusion proof as stored (shape-checked; nothing but the claim's own line, salt and path). */
@@ -67,11 +69,11 @@ export function proofRow(x) {
 
 const chunks = (rows) => { const out = []; for (let i = 0; i < rows.length; i += CHUNK) out.push(rows.slice(i, i + CHUNK)); return out; };
 
-/** Sends the payload in order (ledger → reveals → entities → predictions → outcomes), one table per request. */
+/** Sends the payload in order (ledger → reveals → entities → predictions → outcomes → signals), one table per request. */
 export async function sendAll(payload, { secret, fetchImpl = globalThis.fetch, base = V2_EDGE } = {}) {
   if (!secret || secret.length < 8) return { ok: false, why: "no_secret" };
   const sent = {};
-  for (const table of ["ledger", "reveals", "entities", "predictions", "outcomes"]) {
+  for (const table of ["ledger", "reveals", "entities", "predictions", "outcomes", "signals"]) {
     sent[table] = 0;
     for (const rows of chunks(payload[table] || [])) {
       const res = await fetchImpl(`${base}/api/v2/ingest`, { method: "POST", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json", "user-agent": "likelink2-radar-v2-ingest/1" }, body: JSON.stringify({ [table]: rows }) });
@@ -85,7 +87,7 @@ export async function sendAll(payload, { secret, fetchImpl = globalThis.fetch, b
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = process.argv[2] || "v2-state";
   const today = new Date().toISOString().slice(0, 10);
-  const payload = payloadOf({ pub: read(dir, "v2-ledger-public.json", {}), preds: read(dir, "v2-predictions.json", {}), registry: read(dir, "v2-entities.json", {}) }, today);
+  const payload = payloadOf({ pub: read(dir, "v2-ledger-public.json", {}), preds: read(dir, "v2-predictions.json", {}), registry: read(dir, "v2-entities.json", {}), signals: read(dir, "v2-signals.json", null) }, today);
   const counts = Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, v.length]));
   console.log(`v2 mirror: to send ${JSON.stringify(counts)}`);
   const r = await sendAll(payload, { secret: process.env.AUTOPILOT_SECRET || "" });

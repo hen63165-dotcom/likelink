@@ -107,5 +107,5 @@ test("the strict headers on /v2 and /en, and the security headers everywhere els
   assert.ok(!/unsafe-eval|script-src[^;]*unsafe-inline/.test(csp));
   const all = v.headers.find((h) => h.source === "/((?!wix/).*)").headers.map((h) => h.key);
   for (const k of ["Strict-Transport-Security", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy", "Content-Security-Policy", "X-Frame-Options"]) assert.ok(all.includes(k), k);
-  for (const f of ["public/v2.html", "public/en.html"]) assert.ok(!/<script(?![^>]*(type="application\/ld\+json"|src="\/v2-verify\.js"))/.test(read(f)), `${f}: no inline script the CSP would refuse`);
+  for (const f of ["public/v2.html", "public/en.html"]) assert.ok(!/<script(?![^>]*(type="application\/ld\+json"|src="\/v2-(?:verify|check)\.js"))/.test(read(f)), `${f}: no inline script the CSP would refuse`);
 });

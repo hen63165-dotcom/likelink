@@ -26,7 +26,8 @@ export const SALE_SEASONS = Object.freeze({
     ]),
     // The magic button remembers the price a person saw (priceMemory, on her device): check now, check again in the sale.
     priceMemory: true,
-    show: Object.freeze({ from: "2026-10-20", to: "2026-11-11" }),
+    // Every year, computed (no year is written here): 20.10 until 11.11.
+    when: "11-11",
   }),
   "black-friday": Object.freeze({
     id: "black-friday",
@@ -43,7 +44,8 @@ export const SALE_SEASONS = Object.freeze({
       "ae-1005010089139584", "ae-1005009960233694", "ae-1005011865423878", "ae-1005010044052123",
       "ae-1005007038743218", "ae-1005007171107355", "ae-1005006678126295", "ae-1005009806969082",
     ]),
-    show: Object.freeze({ from: "2026-11-12", to: "2026-11-30" }),
+    // Every year, computed: 12.11 until Cyber Monday (three days after Black Friday).
+    when: "black-friday",
   }),
   "hanukkah-gifts": Object.freeze({
     id: "hanukkah-gifts",
@@ -62,7 +64,8 @@ export const SALE_SEASONS = Object.freeze({
     note: { he: "צעצועים: בודקים בעמוד המוצר לאיזה גיל הם מתאימים.", en: "Toys: check the age range on the product page." },
     // The gift finder (src/lib/giftFinder.js): who it is for + a budget.
     finder: true,
-    show: Object.freeze({ from: "2026-11-05", to: "2026-12-13" }),
+    // Every year, computed from the Hebrew calendar: 30 days before the first candle until the day after the eighth.
+    when: "hanukkah",
   }),
 });
 
@@ -72,10 +75,37 @@ export const seasonName = (season, lang = "he") => {
   return typeof n === "string" ? n : (n?.[lang] || n?.he || "");
 };
 
-/** The seasons the home page links on a day (Israel date), in SALE_SEASONS order. */
+const DAY = 86_400_000;
+const iso = (t) => new Date(t).toISOString().slice(0, 10);
+// Black Friday: the day after the fourth Thursday of November; Hanukkah: 25 Kislev in the Hebrew calendar.
+function blackFriday(y) {
+  const first = new Date(Date.UTC(y, 10, 1)).getUTCDay();
+  return Date.UTC(y, 10, 1 + ((4 - first + 7) % 7) + 21 + 1);
+}
+function hanukkahStart(y) {
+  const fmt = new Intl.DateTimeFormat("en-u-ca-hebrew", { timeZone: "UTC", month: "long", day: "numeric" });
+  for (let t = Date.UTC(y, 10, 20); t <= Date.UTC(y, 11, 31); t += DAY) {
+    const parts = fmt.formatToParts(new Date(t));
+    if (parts.find((x) => x.type === "month")?.value === "Kislev" && parts.find((x) => x.type === "day")?.value === "25") return t;
+  }
+  return null;
+}
+/** A season's window in a given year (Israel dates, YYYY-MM-DD), computed every year; null when unknown. */
+export function seasonWindow(season, y) {
+  if (season?.when === "11-11") return { from: `${y}-10-20`, to: `${y}-11-11` };
+  if (season?.when === "black-friday") return { from: `${y}-11-12`, to: iso(blackFriday(y) + 3 * DAY) };
+  if (season?.when === "hanukkah") {
+    const start = hanukkahStart(y);
+    return start ? { from: iso(start - 30 * DAY), to: iso(start + 8 * DAY) } : null;
+  }
+  return null;
+}
+
+/** The seasons the home page links on a day (Israel date), in SALE_SEASONS order, in any year. */
 export function activeSeasons(now = Date.now()) {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now));
-  return Object.values(SALE_SEASONS).filter((s) => s.show && day >= s.show.from && day <= s.show.to);
+  const y = Number(day.slice(0, 4));
+  return Object.values(SALE_SEASONS).filter((s) => [y, y - 1].some((yy) => { const w = seasonWindow(s, yy); return w && day >= w.from && day <= w.to; }));
 }
 
 export const salePath = (id) => `/${id}`;

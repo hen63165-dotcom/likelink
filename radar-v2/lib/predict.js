@@ -54,9 +54,19 @@ export function pickDay(scored = [], d, { rules = V2, weights = null, items = {}
   // hype (never for being small, unmeasured, big, seasonal or within the noise), fastest first.
   const traps = byPace.slice(0, rules.trapLook ?? 60).filter((f) => TRAP_WHY.has(f.why) || (!f.why && audit.get(f.id)?.hard.includes("spike")));
   counts.traps = traps.length;
+  // The signals each of V2's picks had on the day (kept in V2's encrypted state for the calibration loop; never in
+  // a sealed line, an answer or a page), and the day's gold envelope: one pick, only when all of them agree.
+  const paceTop = new Set(byPace.slice(0, rules.k).map((f) => f.id));
+  const sigOf = (f, i) => signalsOf(f, { rank: i + 1, paceTop, audit: audit.get(f.id), rules });
+  const gold = goldOf(byScore.slice(0, rules.k).map((f, i) => ({ f, sig: sigOf(f, i) })), { rules });
+  counts.gold = gold ? 1 : 0;
   for (const h of rules.horizons) {
     const top = byScore.slice(0, rules.k);
-    top.forEach((f, i) => push(f, h, "v2", i, { s: Math.round(f.score * audit.get(f.id).factor * 1000) / 1000, audit: audit.get(f.id).soft }));
+    const goldHere = gold && (rules.gold?.horizons || []).includes(h);
+    top.forEach((f, i) => push(f, h, "v2", i, {
+      s: Math.round(f.score * audit.get(f.id).factor * 1000) / 1000, audit: audit.get(f.id).soft, sig: sigOf(f, i),
+      ...(goldHere && gold.e === f.id ? { gold: true, area: f.category || "" } : {}),
+    }));
     byPace.slice(0, rules.k).forEach((f, i) => push(f, h, "rank", i));
     byHash.slice(0, rules.k).forEach((f, i) => push(f, h, "random", i));
     if (byCanary) byCanary.slice(0, rules.k).forEach((f, i) => push(f, h, "canary", i));
@@ -72,7 +82,40 @@ export function pickDay(scored = [], d, { rules = V2, weights = null, items = {}
       due: addDays(d, h), s: Math.round(s * 1000) / 1000, ...(weights ? { wv: weights } : {}),
     }));
   }
-  return { picks, pool: pool.length, early: early.length, passed: passed.length, arrivable: arrivable.length, traps: traps.length, audit: counts };
+  return { picks, pool: pool.length, early: early.length, passed: passed.length, arrivable: arrivable.length, traps: traps.length, audit: counts, gold: gold ? { e: gold.e, area: gold.area } : null };
+}
+
+// 🥇 The high-conviction gate. Every signal is measured on the day, from the same readings as the score; the gate asks
+// them to agree, it never adds a new guess. The names stay in V2's state and the command room only.
+export const GOLD_SIGNALS = Object.freeze(["top", "rankAgrees", "clean", "worldQuiet", "supplyLow", "accel", "beatsNoise", "sellers"]);
+
+/** One V2 pick's signals on its day (booleans; an unmeasured signal is false, never assumed). */
+export function signalsOf(f, { rank, paceTop = new Set(), audit = null, rules = V2 } = {}) {
+  const g = rules.gold || {};
+  const v = f?.vel || {};
+  return {
+    top: Number.isFinite(rank) && rank <= (g.top ?? 3),
+    rankAgrees: paceTop.has(f?.id),
+    clean: Boolean(audit?.pass) && (audit?.soft || []).length === 0,
+    worldQuiet: f?.window === "EARLY" || f?.window === "ARBITRAGE",
+    supplyLow: Boolean(f?.supply) && Number.isFinite(f.supply.n) && f.supply.n <= (g.maxSupply ?? rules.satLine),
+    accel: v.acc !== null && v.acc !== undefined && v.acc >= 0,
+    beatsNoise: Number.isFinite(v.p) && v.p <= (g.maxP ?? 0.01),
+    sellers: (f?.sellers || 0) >= 2,
+  };
+}
+
+/** The day's gold envelope: the first of V2's picks (in V2's own order) whose every signal agrees, or null (a quiet day). */
+export function goldOf(ranked = [], { rules = V2 } = {}) {
+  if (!(rules.gold?.horizons || []).length) return null;
+  const hit = ranked.find(({ sig }) => sig && GOLD_SIGNALS.every((k) => sig[k] === true));
+  return hit ? { e: hit.f.id, area: hit.f.category || "" } : null;
+}
+
+/** The day an exclusive hold ends: `exclusiveDays` after it began, never past the envelope's opening day (its due day). */
+export function exclusiveUntil(claimDay, due, { rules = V2 } = {}) {
+  const end = addDays(claimDay, rules.gold?.exclusiveDays ?? 7);
+  return end < due ? end : due;
 }
 
 // The refusals that mark a trap (a fading or saturated hype), from score.js keptOut and the audit's hard checks.
@@ -112,7 +155,7 @@ export function sheetLines(picks = [], book) {
   return picks.filter((p) => p.kind === kind && p.h === h)
     .sort((a, b) => (a.c < b.c ? -1 : a.c > b.c ? 1 : a.e < b.e ? -1 : a.e > b.e ? 1 : 0))
     .map((p) => (kind === "g" || kind === "t"
-      ? `${kind}|${h}|${p.c}|${p.e}|${p.basket.join(",")}|${p.base}|${p.due}${p.of ? `|of=${p.of}` : ""}`
+      ? `${kind}|${h}|${p.c}|${p.e}|${p.basket.join(",")}|${p.base}|${p.due}${p.of ? `|of=${p.of}` : ""}${kind === "g" && p.gold === true ? "|gold=1" : ""}`
       : `a|${h}|${p.c}|${p.e}|${String(p.phrase).replace(/[|\n]/g, " ")}|${p.base.searched}/${p.base.measured}|${p.base.state}|${p.due}`));
 }
 
@@ -178,11 +221,13 @@ export function gradeAll(state = {}, { items = {}, world = {} } = {}, today, { r
 export function tally(prev = {}, newly = []) {
   const t = JSON.parse(JSON.stringify(prev && typeof prev === "object" ? prev : {}));
   for (const p of newly) {
-    const k = `${p.kind}${p.h}|${p.c}`;
-    const x = (t[k] ||= { graded: 0, hits: 0, unread: 0, lead: [] });
-    if (p.g.r === "UNREAD") { x.unread++; continue; }
-    x.graded++;
-    if (p.g.r === "HIT") { x.hits++; if (Number.isFinite(p.g.lead)) x.lead = [...x.lead, p.g.lead].slice(-200); }
+    // A gold pick counts in V2's own record and again in the gold record beside it.
+    for (const k of [`${p.kind}${p.h}|${p.c}`, ...(p.gold === true && p.kind === "g" ? [`${p.kind}${p.h}|gold`] : [])]) {
+      const x = (t[k] ||= { graded: 0, hits: 0, unread: 0, lead: [] });
+      if (p.g.r === "UNREAD") { x.unread++; continue; }
+      x.graded++;
+      if (p.g.r === "HIT") { x.hits++; if (Number.isFinite(p.g.lead)) x.lead = [...x.lead, p.g.lead].slice(-200); }
+    }
   }
   return t;
 }
@@ -207,6 +252,10 @@ export function recordOf(state = {}, { rules = V2, signTest = null } = {}) {
         // grading rule (null until both sides have graded claims; the sample size is always beside it).
         const spread = (x) => (row.v2.rate !== null && row[x].rate !== null ? Math.round((row.v2.rate - row[x].rate) * 10) / 10 : null);
         row.spread = { random: spread("random"), rank: spread("rank"), n: row.v2.graded };
+        if ((rules.gold?.horizons || []).includes(h)) {
+          const x = t[`g${h}|gold`] || { graded: 0, hits: 0, unread: 0, lead: [] };
+          row.gold = { graded: x.graded, hits: x.hits, unread: x.unread, rate: x.graded ? Math.round((x.hits / x.graded) * 1000) / 10 : null };
+        }
       }
       rows.push(row);
     }

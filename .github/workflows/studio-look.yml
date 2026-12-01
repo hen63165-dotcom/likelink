@@ -1,0 +1,60 @@
+# LikeLink2's studio look (the owner, 30.11, with her example: a product on a warm stone sweep, soft light, a gentle
+# shadow): each listed product's cleanest store photo, cut out with an open model (rembg, CPU, no key, no credits)
+# and set on one warm seamless backdrop (scripts/media/studio-look/studio.py). The product's pixels are never
+# repainted. A pilot (PILOT products across the shop's kinds) goes to the `studio-look-preview` pre-release with a
+# before/after sheet for review; nothing reaches the site from here.
+name: Studio look
+on:
+  workflow_dispatch:
+    inputs:
+      pilot:
+        description: "How many products, across the shop's kinds (0 = all)"
+        default: "24"
+      only:
+        description: "Exactly these product ids, comma separated (empty = the pilot)"
+        default: ""
+  push:
+    branches-ignore: [main]
+    paths: ["scripts/media/studio-look/**", ".github/workflows/studio-look.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: studio-look-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.u2net
+          key: studio-look-v1
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-heb >/dev/null
+          pip install -q "rembg==2.0.67" onnxruntime scipy pillow numpy
+      - name: The products and their store photos
+        env:
+          PILOT: ${{ github.event.inputs.pilot || '0' }}
+          ONLY: ${{ github.event.inputs.only }}
+          # The tennis bracelets every run (the owner, 30.11: "the bracelet is really unclear in the pictures").
+          ALSO: p-live-02,p-live-03,ae-1005010706991166
+        run: node scripts/media/studio-look/products.mjs "$RUNNER_TEMP/products.json"
+      - name: The studio look
+        run: python scripts/media/studio-look/studio.py "$RUNNER_TEMP/products.json" "$RUNNER_TEMP/look" 2>&1 | grep -vE "Downloading|%\|" | tee "$RUNNER_TEMP/look-log.txt"
+      - name: To the preview release (for review)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view studio-look-preview >/dev/null 2>&1 || gh release create studio-look-preview --prerelease --title "Studio look (review)" --notes "The shop's products on one warm studio backdrop: the seller's own photo, cut out; only the background and the shadow are LikeLink2's. For review; the site never reads this release."
+          cd "$RUNNER_TEMP/look" && cp "$RUNNER_TEMP/look-log.txt" log.txt && gh release upload studio-look-preview -R "$GITHUB_REPOSITORY" --clobber index.json sheet.jpg log.txt *.webp

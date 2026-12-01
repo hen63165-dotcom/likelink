@@ -22,6 +22,7 @@ import { CREATIVE, buildPackage, creativeFacts, creativeQa, estimateSeconds, ocr
 import { V2 } from "../../radar-v2/lib/config.js";
 import { loadRows, verifyRows } from "../../src/lib/v2/verify.js";
 import { verifyBundle } from "./verify-bundle.mjs";
+import { disguiseFilter, openToFile, sayAs, voiceConfig } from "./voice.mjs";
 
 const FN = "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/radar-v2";
 const CLOUD = { url: "https://vjitiuirqfysexsxdxqx.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqaXRpdWlycWZ5c2V4c3hkeHF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxODA4NDgsImV4cCI6MjEwNzc1Njg0OH0.zjxyDbAQggiFAUwlldvcDFoL8Sae5hyhqXITZLclD4Y" };
@@ -86,7 +87,7 @@ async function v2Checks() {
  * The newest graded V2 claim that hit (growth) and the newest trap that held, each used only when its offline proof
  * bundle verified here with the same zero-dependency checker anyone runs (scripts/radar-v2/verify-bundle.mjs).
  */
-export async function v2GradedFacts(pulse, today, { fetchImpl = fetch, maxDays = 10 } = {}) {
+export async function v2GradedFacts(pulse, today, { fetchImpl = fetch, maxDays = 12 } = {}) {
   const out = {};
   if (!(Number(pulse?.sealedDays) > 0) || !pulse.latest?.d) return out;
   const add = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -95,12 +96,14 @@ export async function v2GradedFacts(pulse, today, { fetchImpl = fetch, maxDays =
     try { const r = await fetchImpl(`${FN}/api/v2/proofs/${d}`, { signal: AbortSignal.timeout(20_000) }); list = r.ok ? ((await r.json())?.claims || []) : []; } catch { list = []; }
     for (const [key, kind] of [["hit", "g"], ["trap", "t"]]) {
       if (out[key]) continue;
-      const c = list.find((x) => x.contender === "v2" && x.kind === kind && x.result === "HIT");
+      // A gold envelope that hit comes first (its receipt after its 14 days), then any V2 hit of the day.
+      const c = (kind === "g" ? list.find((x) => x.contender === "v2" && x.kind === "g" && x.gold === true && x.result === "HIT") : null)
+        || list.find((x) => x.contender === "v2" && x.kind === kind && x.result === "HIT");
       if (!c) continue;
       try {
         const b = await (await fetchImpl(`${FN}/api/v2/proof/${d}/${c.i}`, { signal: AbortSignal.timeout(20_000) })).json();
         const v = verifyBundle(b);
-        if (v.ok && Number.isFinite(Number(b.grade?.pct))) out[key] = { ok: true, d, h: Number(c.h), pct: Number(b.grade.pct), line: V2.growLine[Number(c.h)], graded: b.grade.graded_on };
+        if (v.ok && Number.isFinite(Number(b.grade?.pct))) out[key] = { ok: true, d, h: Number(c.h), pct: Number(b.grade.pct), line: V2.growLine[Number(c.h)], graded: b.grade.graded_on, ...(c.gold === true ? { gold: true } : {}) };
         log(`v2 ${key} ${d} #${c.i}: bundle ${v.ok ? "verified" : `REFUSED (${v.steps.filter((x) => !x.ok).map((x) => x.step).join(",")})`}`);
       } catch (e) { log(`v2 ${key} ${d}: ${String(e.message || e).slice(0, 60)}`); }
     }
@@ -196,17 +199,17 @@ const STYLE = `${fontFace}
 html,body{background:#060b16;color:#f4f7fb;font-family:Heebo,"DejaVu Sans",sans-serif}
 .f{position:relative;overflow:hidden;background:radial-gradient(120% 70% at 50% 35%,#13223f 0%,#0a1428 55%,#050912 100%)}
 .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:60px 60px}
-.brand{position:absolute;top:118px;right:72px;display:flex;align-items:center;gap:14px;font-size:34px;font-weight:800;color:rgba(244,247,251,.78)}
+.brand{position:absolute;top:270px;right:72px;display:flex;align-items:center;gap:14px;font-size:34px;font-weight:800;color:rgba(244,247,251,.78)}
 .brand i{width:16px;height:16px;border-radius:50%;background:#5eead4;box-shadow:0 0 18px #5eead4}
-.count{position:absolute;top:118px;left:72px;font-size:30px;font-weight:800;color:rgba(244,247,251,.55);direction:ltr}
+.count{position:absolute;top:270px;left:72px;font-size:30px;font-weight:800;color:rgba(244,247,251,.55);direction:ltr}
 .glyph{width:150px;height:150px;fill:none;stroke:#5eead4;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 18px rgba(94,234,212,.35))}
 .cap{font-weight:900;line-height:1.12;text-align:center;letter-spacing:-.5px;text-wrap:balance}
 .cap.l2,.cap .l2{color:#5eead4}
 .big{font-size:300px;font-weight:900;line-height:.9;color:#5eead4;direction:ltr;letter-spacing:-6px;text-shadow:0 0 60px rgba(94,234,212,.35)}
 .f::after{content:"";position:absolute;inset:0;background:radial-gradient(80% 60% at 50% 45%,transparent 55%,rgba(0,0,0,.45) 100%);pointer-events:none}
 .mono{direction:ltr;unicode-bidi:isolate;font-family:"DejaVu Sans Mono",monospace;font-weight:700;color:#5eead4;background:rgba(94,234,212,.08);border:2px solid rgba(94,234,212,.45);border-radius:28px;letter-spacing:2px}
-.label{position:absolute;bottom:250px;left:0;right:0;text-align:center;font-size:28px;font-weight:500;color:rgba(244,247,251,.6)}
-.bar{position:absolute;bottom:200px;left:120px;right:120px;display:flex;gap:12px;direction:rtl}
+.label{position:absolute;bottom:430px;left:0;right:0;text-align:center;font-size:28px;font-weight:500;color:rgba(244,247,251,.6)}
+.bar{position:absolute;bottom:390px;left:120px;right:120px;display:flex;gap:12px;direction:rtl}
 .bar b{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.18)}
 .bar b.on{background:#5eead4}
 .body{font-weight:500;color:rgba(244,247,251,.78);text-align:center;line-height:1.35;text-wrap:pretty}
@@ -230,7 +233,7 @@ function reelFrame(scene, i, total, { full, voice }) {
   const glyph = GLYPH[scene.key] || GLYPH.hook;
   const size = scene.key === "hook" ? 100 : 92;
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>${STYLE}
-.f{width:1080px;height:1920px}.mid{position:absolute;top:300px;bottom:400px;left:60px;right:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px}
+.f{width:1080px;height:1920px}.mid{position:absolute;top:360px;bottom:500px;left:60px;right:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px}
 .glyph{width:190px;height:190px;margin-bottom:22px}.mono{font-size:66px;padding:30px 44px;margin-top:22px}</style></head><body><div class="f"><div class="grid"></div>
 <div class="brand"><i></i>LikeLink · רדאר</div><div class="count">${i + 1}/${total}</div>
 <div class="mid">${scene.visual && visualHtml(scene.visual, FACTS, scene) ? visualHtml(scene.visual, FACTS, scene) : `<svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>`}
@@ -281,14 +284,62 @@ let FACTS = null;
 const probe = (file) => JSON.parse(run("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "json", file]).toString());
 const seconds = (file) => Number(probe(file).format?.duration) || 0;
 
-function speak(text, file, rate = "+12%") {
+// The computer voice reads at its own pace (the owner, 30.11: "it sounds unnatural"; it used to be sped up 12%), and
+// reads dates, small numbers and "ביטקוין" as a person says them (voice.mjs sayAs). The captions never change.
+function speak(text, file, rate = "+0%") {
   for (let t = 0; t < 3; t++) {
     try {
-      run("edge-tts", ["--voice", VOICE, `--rate=${rate}`, "--text", text, "--write-media", file], { timeout: 60_000 });
+      run("edge-tts", ["--voice", VOICE, `--rate=${rate}`, "--text", sayAs(text), "--write-media", file], { timeout: 60_000 });
       if (existsSync(file) && seconds(file) > 0.3) return true;
     } catch { /* try again */ }
   }
   return false;
+}
+
+// The reel's voice (the owner, 30.11: "clone it so nobody knows it's me; a beautiful voice"), chosen by her ear in
+// scripts/radar-v2/voice.json: "model" — the open model's own voice, nobody's; "disguised" — her sealed sample with its
+// timbre moved (pitch and formants together, so nobody recognises her) before the model clones it; "edge" — the
+// computer voice. The sample opens only on a workflow runner and is deleted at the end of this step; her voice is
+// never cloned unchanged. Every line is read three times and kept only when Hebrew speech recognition hears exactly
+// the line (scripts/media/voice/speak.py). Anything short of that: the computer voice.
+const voiceChoice = () => { try { return voiceConfig(JSON.parse(readFileSync("scripts/radar-v2/voice.json", "utf8"))); } catch { return voiceConfig({}); } };
+async function ownVoice(scenes) {
+  const choice = voiceChoice();
+  if (process.env.NO_TTS || process.env.CREATIVE_VOICE === "edge" || choice.style === "edge") return null;
+  const ref = join(process.env.RUNNER_TEMP || OUT, `owner-voice-${process.pid}.wav`);
+  const moved = `${ref}.moved.wav`;
+  try {
+    const args = [];
+    if (choice.style === "disguised") {
+      if (!(await openToFile(ref))) { log("voice: no sealed sample on this runner; the computer voice is used"); return null; }
+      run("ffmpeg", ["-y", "-v", "error", "-i", ref, "-af", disguiseFilter(choice.pitch), "-ar", "24000", "-ac", "1", moved]);
+      rmSync(ref, { force: true });
+      args.push("--ref", moved);
+    }
+    const dir = join(OUT, "own");
+    mkdirSync(dir, { recursive: true });
+    const spec = { id: "own", variants: [{ id: "own", exaggeration: 0.45, cfg: 0.5, temperature: 0.7, seed: 7 }], lines: scenes.map((sc) => ({ say: sayAs(sc.say, { vowels: false }) })) };
+    writeFileSync(join(dir, "spec.json"), JSON.stringify(spec));
+    const out = run(process.env.PYTHON || "python3", ["scripts/media/voice/speak.py", "--script", join(dir, "spec.json"), "--out", dir, "--takes", "3", ...args],
+      { timeout: 45 * 60_000, stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, LIKELINK_MAX_CER: "0.08" } }).toString();
+    for (const l of out.split("\n").filter((x) => /^(line \d+ take|variant |tts loaded|asr loaded|niqqud:)/.test(x))) log(`  ${l}`);
+    const v = JSON.parse(readFileSync(join(dir, "own-lines.json"), "utf8")).variants[0];
+    if (!v.pass) { log("voice: a line did not read back exactly; the computer voice is used"); return null; }
+    v.clips.forEach((c, i) => run("ffmpeg", ["-y", "-v", "error", "-i", join(dir, c.file), "-ar", "48000", "-ac", "1", "-b:a", "160k", join(OUT, `v${i}.mp3`)]));
+    return choice.style === "model" ? "chatterbox-multilingual:own-voice" : `chatterbox-multilingual:disguised×${choice.pitch}`;
+  } catch (e) {
+    log(`voice: ${String(e.message || e).split("\n")[0].slice(0, 120)}; the computer voice is used`);
+    return null;
+  } finally { rmSync(ref, { force: true }); rmSync(moved, { force: true }); }
+}
+// A voice a little longer than the reel allows is played up to 12% faster (pitch kept), never cut.
+function fitVoice(files, limit) {
+  const total = files.reduce((s, f) => s + seconds(f) + 0.3, 0);
+  if (total <= limit) return true;
+  const k = total / limit;
+  if (k > 1.12) return false;
+  for (const f of files) { const t = `${f}.t.mp3`; run("ffmpeg", ["-y", "-v", "error", "-i", f, "-af", `atempo=${k.toFixed(3)}`, t]); rmSync(f); run("mv", [t, f]); }
+  return true;
 }
 
 function clip(png, dur, out, push) {
@@ -329,7 +380,7 @@ export async function main() {
   const facts = creativeFacts({ pulse: v2.pulse, board, today, verified: { v1Root: rootOk, v1Sig: sigOk, anchor, v2: v2.ok, ...graded } });
   if (!facts) { log("no verified subject today: no package"); process.exitCode = 1; return null; }
   FACTS = facts;
-  log(`formats with facts today: live ${facts.open ? "yes" : "no"} · receipt ${facts.hit ? "yes (bundle verified)" : "no graded hit yet"} · trap ${facts.trap ? "yes (bundle verified)" : "no graded trap yet"}`);
+  log(`formats with facts today: live ${facts.open ? "yes" : "no"} · receipt ${facts.hit ? `yes (bundle verified${facts.hit.gold ? ", a gold envelope" : ""})` : "no graded hit yet"} · trap ${facts.trap ? "yes (bundle verified)" : "no graded trap yet"} · trap warning ${facts.trapsOpen ? `${facts.trapsOpen.n} sealed${[0, 3].includes(facts.weekday) ? " (a warning day)" : ""}` : "none sealed"}`);
 
   let variants = {};
   if (MAIN && process.env.AUTOPILOT_SECRET) {
@@ -345,12 +396,20 @@ export async function main() {
 
   // Voice: one line per scene; all or nothing, so the reel never mixes a voiced and a silent scene.
   const scenes = pkg.reel.scenes;
-  let voiced = process.env.NO_TTS ? false : scenes.every((s, i) => speak(s.say, join(OUT, `v${i}.mp3`)));
-  // Over the length limit: the same lines once more, a little faster (never cut, never a different text).
-  const spoken = () => scenes.reduce((s, _, i) => s + seconds(join(OUT, `v${i}.mp3`)) + 0.3, 0);
-  if (voiced && spoken() > CREATIVE.maxSec - 0.5) { log(`voice: ${spoken().toFixed(1)}s at +12%, again at +28%`); voiced = scenes.every((s, i) => speak(s.say, join(OUT, `v${i}.mp3`), "+28%")); }
-  if (voiced) log(`voice per scene: ${scenes.map((_, i) => seconds(join(OUT, `v${i}.mp3`)).toFixed(1)).join(" ")}`);
-  if (!voiced && !process.env.NO_TTS) log("voice: edge-tts did not answer; the reel is rendered silent with its captions");
+  const vfiles = scenes.map((_, i) => join(OUT, `v${i}.mp3`));
+  const limit = CREATIVE.maxSec - 0.5;
+  // The voice she chose first; the computer voice at its natural pace otherwise (a little faster only when too long).
+  const chosen = await ownVoice(scenes);
+  let voice = chosen && fitVoice(vfiles, limit) ? chosen : null;
+  if (!voice && !process.env.NO_TTS) {
+    for (const rate of ["+0%", "+10%", "+20%"]) {
+      if (!scenes.every((s, i) => speak(s.say, vfiles[i], rate))) break;
+      if (fitVoice(vfiles, limit)) { voice = VOICE; if (rate !== "+0%") log(`voice: the computer voice at ${rate} to stay within ${CREATIVE.maxSec}s`); break; }
+    }
+  }
+  let voiced = Boolean(voice);
+  if (voiced) log(`voice (${voice}) per scene: ${scenes.map((_, i) => seconds(vfiles[i]).toFixed(1)).join(" ")}`);
+  if (!voiced && !process.env.NO_TTS) log("voice: no voice answered within the length; the reel is rendered silent with its captions");
   if (!voiced) pkg = withoutVoiceLabel(pkg); // the posts never say a voice narrates a silent reel
   const durs = scenes.map((s, i) => Math.max(1.8, voiced ? seconds(join(OUT, `v${i}.mp3`)) + 0.3 : estimateSeconds([s])));
 
@@ -395,7 +454,7 @@ export async function main() {
   const v = p.streams.find((s) => s.codec_type === "video") || {};
   const au = p.streams.find((s) => s.codec_type === "audio") || {};
   const sp = spelling(pkg);
-  const measured = { seconds: Math.round(seconds(reel) * 10) / 10, width: v.width, height: v.height, codec: v.codec_name, audio: au.codec_name, voice: voiced ? VOICE : "none", slides: pkg.carousel.slides.length, ocr: ocrs, unknownWords: sp.unknown, spellChecked: sp.checked, widows };
+  const measured = { seconds: Math.round(seconds(reel) * 10) / 10, width: v.width, height: v.height, codec: v.codec_name, audio: au.codec_name, voice: voiced ? voice : "none", slides: pkg.carousel.slides.length, ocr: ocrs, unknownWords: sp.unknown, spellChecked: sp.checked, widows };
   const qa = creativeQa(pkg, facts, { measured });
   log(`widows (one word alone on a rendered line): ${widows.length ? widows.join(", ") : "none"}`);
   log(`reel ${measured.seconds}s ${measured.width}×${measured.height} ${measured.codec}/${measured.audio} voice=${measured.voice}; OCR ${ocrs.map((o) => `${o.where}=${o.forward}`).join(" ")}; spelling ${sp.checked} words, unknown ${JSON.stringify(sp.unknown)}`);
@@ -411,6 +470,7 @@ export async function main() {
   };
   writeFileSync(join(OUT, `${pkg.id}.json`), JSON.stringify(record, null, 1));
   for (const f of readdirSafe(OUT)) if (/^(f\d+[ab]\.png|c\d+[ab]\.mp4|v\d+\.mp3|p\d+\.wav|parts\.txt|voice\.(txt|wav)|video\.mp4)$/.test(f)) rmSync(join(OUT, f));
+  rmSync(join(OUT, "own"), { recursive: true, force: true }); // her cloned lines stay on the runner, only inside the reel
   if (!qa.ok) { process.exitCode = 1; return record; }
 
   if (process.env.CREATIVE_UPLOAD === "1") {

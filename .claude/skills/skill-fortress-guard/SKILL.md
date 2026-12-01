@@ -20,6 +20,12 @@ description: Run and read Radar V2's security checks and keep the command room l
 - `/v2` and `/en` carry a strict CSP (`script-src 'self'`, no inline script) — a page change that needs an inline script
   breaks them; move the code into `public/v2-verify.js`.
 
+- The gold envelope (release 2.3.0): the pulse's `gold` field carries a state, a shop area, the window and days only, never a
+  product, a basket or a signal (`goldView`, tested). `POST /api/v2/me/gold` is same-site, signed-in, Business only, current
+  terms; one holder per envelope ever (the table's primary key), one open hold per account. `/api/v2/admin/gold*` sits
+  behind the owner's cookie like every room route (the stealth 404). `v2_gold_claims` and `v2_credit_flags`: RLS forced,
+  nothing for anon or authenticated. A credit is never paid by the code: her approval writes a refund request.
+
 ## Checks
 
 - Locally: `node --test tests/v2*.test.mjs` (auth flow, stealth 404, strikes, lockdown, push, webhook, isolation, sentinel).

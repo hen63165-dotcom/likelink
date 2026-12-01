@@ -1,0 +1,65 @@
+/* 🧭 The Deal Compass: warm ivory, champagne-gold hairlines, quiet type, thumb-sized pills. */
+.ll-cmp {
+  --cmp-ivory: #FAF9F7;
+  --cmp-ink: #1c1a17;
+  --cmp-muted: #6f6a62;
+  --cmp-gold: #c8a96a;
+  --cmp-hair: rgba(200, 169, 106, 0.45);
+  --cmp-soft: rgba(200, 169, 106, 0.12);
+  margin-top: 16px;
+  padding: 18px 16px 20px;
+  background: var(--cmp-ivory);
+  color: var(--cmp-ink);
+  border: 1px solid var(--cmp-hair);
+  border-radius: 18px;
+  text-align: right;
+  font-size: 14px;
+  line-height: 1.65;
+}
+/* The compass is an ivory card in every theme (its own colours are set above, so it reads the same on a dark page). */
+.ll-cmp { color-scheme: light; }
+.ll-cmp-head { display: grid; gap: 10px; }
+.ll-cmp-kicker { margin: 0; font-size: 11px; letter-spacing: 0.14em; color: var(--cmp-gold); font-weight: 700; }
+.ll-cmp-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border: 1px solid var(--cmp-hair); border-radius: 22px; background: var(--cmp-soft); }
+.ll-cmp-pill { min-height: 44px; padding: 6px 6px; border: 0; border-radius: 18px; background: transparent; color: var(--cmp-muted); font: inherit; font-size: 12.5px; line-height: 1.25; font-weight: 700; cursor: pointer; text-align: center; transition: background 160ms ease, color 160ms ease; }
+/* On a phone the three roles sit in one line by their short names; the full name is the button's label. */
+.ll-cmp-short { display: none; }
+@media (max-width: 520px) {
+  .ll-cmp-full { display: none; }
+  .ll-cmp-short { display: inline; }
+  .ll-cmp-pill { min-height: 40px; font-size: 14px; white-space: nowrap; }
+}
+.ll-cmp-pill.is-on { background: var(--cmp-ink); color: var(--cmp-ivory); }
+.ll-cmp-pill:focus-visible { outline: 2px solid var(--cmp-gold); outline-offset: 2px; }
+.ll-cmp-lock { margin-top: 14px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--cmp-hair); }
+.ll-cmp-label { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.1em; color: var(--cmp-gold); font-weight: 800; }
+.ll-cmp-lockline { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ll-cmp-note { margin: 10px 0 0; font-size: 12px; color: var(--cmp-muted); }
+.ll-cmp-layer { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--cmp-hair); }
+.ll-cmp-clock { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ll-cmp-clock li { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; font-size: 12px; font-weight: 700; color: var(--cmp-muted); text-align: center; }
+.ll-cmp-clock li.is-now { background: var(--cmp-soft); color: var(--cmp-ink); box-shadow: inset 0 0 0 1px var(--cmp-gold); }
+.ll-cmp-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--cmp-gold); }
+.ll-cmp-clock li.is-now .ll-cmp-dot, .ll-cmp-clock li.is-past .ll-cmp-dot { background: var(--cmp-gold); }
+.ll-cmp-stage { margin: 8px 0 0; font-weight: 800; }
+.ll-cmp-insight { margin: 8px 0 0; font-size: 15px; font-weight: 700; }
+.ll-cmp-basis { margin: 6px 0 0; font-size: 12px; color: var(--cmp-muted); font-variant-numeric: tabular-nums; }
+.ll-cmp-shield, .ll-cmp-scen { display: grid; gap: 10px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ll-cmp-shield li, .ll-cmp-scen li, .ll-cmp-after { padding: 10px 12px; border-radius: 12px; background: var(--cmp-soft); }
+.ll-cmp-shield p, .ll-cmp-scen p, .ll-cmp-after p, .ll-cmp-play p { margin: 0; }
+.ll-cmp-risk, .ll-cmp-scen-name, .ll-cmp-play-title { font-weight: 800; }
+.ll-cmp-scen-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ll-cmp-why { color: var(--cmp-muted); font-size: 13px; }
+.ll-cmp-fix { margin-top: 2px !important; }
+.ll-cmp-fix::before { content: "← "; color: var(--cmp-gold); }
+.ll-cmp-tag { display: inline-block; white-space: nowrap; margin-inline-start: 0; padding: 1px 8px; border: 1px solid var(--cmp-hair); border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--cmp-muted); }
+.ll-cmp-after { margin-top: 10px; display: grid; gap: 4px; }
+.ll-cmp-play { padding: 14px 12px 4px; }
+.ll-cmp-play-title { font-size: 16px; }
+@media (min-width: 900px) {
+  .ll-cmp { padding: 22px 24px 24px; }
+  .ll-cmp-pill { font-size: 13.5px; }
+  .ll-cmp-shield { grid-template-columns: 1fr 1fr; }
+  .ll-cmp-scen { grid-template-columns: repeat(3, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .ll-cmp-pill { transition: none; } }

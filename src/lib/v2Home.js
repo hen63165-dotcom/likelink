@@ -6,11 +6,14 @@
 // radar's public board. Voice: skill-zero-hype-authority (no exclamation marks, no hype, no promise).
 
 export const HOME = Object.freeze({
-  title: "תחזיות מוצר, נעולות מראש",
+  // The headline (the owner, 30.11: "short and sharp, plain words, up to 7 words").
+  title: "בודקים מוצר לפני שקונים או מוכרים",
+  titleEn: "Check a product before you buy or sell",
+  how: "איך הרדאר עובד?",
   lead: "כל בוקר רדאר V2 מסמן מוצרים שההזמנות שלהם מתחילות לעלות, לפני שהם הופכים לטרנד.",
   sentence: "כל תחזית ננעלת מראש לפני שהשוק זז — ללא אפשרות עריכה או שינוי בדיעבד.",
   graded: "הציון של כל תחזית מתפרסם ביום שנקבע לה, גם כשהיא מחטיאה.",
-  badge: "מאומת קריפטוגרפית מראש ✓",
+  badge: "מאומת קריפטוגרפית מראש",
   firstSeal: "הנעילה הראשונה נכתבת בריצת הבוקר הקרובה",
   runNote: "היא רצה מיד אחרי ריצת הבוקר של הרדאר הקיים (מתוזמנת ל־07:37 שעון ישראל; GitHub מתחיל אותה לפעמים באיחור).",
   spec: "מפרט אימות טכני",
@@ -21,10 +24,74 @@ export const HOME = Object.freeze({
 
 const SITE = "https://likelink2.vercel.app"; // src/constants/domain.js PRODUCTION_ORIGIN (a test keeps them equal)
 
+// 🧭 The three paths (the owner, 30.11: "a smart path router, three clean cards, one click").
+export const ROUTES = Object.freeze([
+  Object.freeze({ id: "buyers", to: "/magic", icon: "bag", he: "קונים חכם", en: "Buy smart", lineHe: "בודקים תוך שניות אם המחיר אמיתי ואם המוצר שווה קנייה", lineEn: "Check in seconds whether the price is real and the product is worth buying" }),
+  Object.freeze({ id: "sellers", to: "/radar", icon: "store", he: "סוחרים וחנויות", en: "Sellers and shops", lineHe: "מוצרים שמתחילים לרוץ, מעטפת הזהב וייצוא בקליק לחנות", lineEn: "Products starting to run, the gold envelope and a one-click export to your shop" }),
+  Object.freeze({ id: "proof", to: "/v2", page: true, icon: "shield", he: "ספר ההוכחות", en: "The proof book", lineHe: "כל התחזיות החתומות בביטקוין והתוצאות שלהן, מתעדכן כל בוקר", lineEn: "Every forecast sealed in Bitcoin and its results, updated every morning" }),
+]);
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const daysAgo = (d, now) => Math.floor((Date.parse(`${israelDayOf(now)}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86_400_000);
+const israelDayOf = (now) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now));
+
+/**
+ * The verification badge at the top (the owner, 30.11: "a bank-grade pill: verified daily in Bitcoin · 8,000+ products
+ * tracked"), every part backed by a record and said only while it is fresh: the Bitcoin anchoring of the existing
+ * radar's daily root (a block verified within 4 days) and how many products its last run measured (the run receipt's
+ * kept count, rounded down to the thousand, within 3 days). Without either, the badge names the live check only.
+ */
+export function trustLine(board, now = Date.now()) {
+  const items = [];
+  const a = Array.isArray(board?.anchors?.list) ? board.anchors.list.find((x) => ISO.test(String(x?.d)) && Number(x?.height) > 0) : null;
+  if (a && daysAgo(a.d, now) <= 4) items.push({ id: "bitcoin", he: "מאומת יומית בביטקוין", en: "Verified daily in Bitcoin" });
+  const kept = Number(board?.receipt?.sources?.aliexpress?.kept);
+  const d = String(board?.receipt?.finished || board?.at || "").slice(0, 10);
+  if (Number.isFinite(kept) && kept >= 1000 && ISO.test(d) && daysAgo(d, now) <= 3) {
+    const n = new Intl.NumberFormat("en-US").format(Math.floor(kept / 1000) * 1000);
+    items.push({ id: "tracked", he: `\u2066${n}+\u2069 מוצרים במעקב יומי`, en: `${n}+ products tracked daily` });
+  }
+  if (!items.length) items.push({ id: "live", he: "בדיקה חיה, תוך שניות", en: "A live check, in seconds" });
+  return items;
+}
+
+/**
+ * The products running now, for the home's "live today" box. With the full board (a member or the open trial): the
+ * radar's own exit signal on each earlier find (still running / slowing / time to exit), with its title. With the
+ * public board: the sealed envelopes only — the kind of call, day N of 14, the change since the seal and the day it
+ * opens, never what is inside.
+ */
+// The words a first-time shopper reads in half a second (the owner, 30.11): one badge per product, one colour.
+// An exit because the listings crossed the line (or soon will) says that, never "demand is falling".
+export const STATUS_BADGES = Object.freeze({
+  RUNNING: Object.freeze({ tone: "green", he: "מזנק עכשיו", en: "Surging now" }),
+  SLOWING: Object.freeze({ tone: "amber", he: "בשיא שלו", en: "At its peak" }),
+  COOLING: Object.freeze({ tone: "red", he: "יורד בביקוש", en: "Demand falling" }),
+  CROWDED: Object.freeze({ tone: "red", he: "השוק צפוף", en: "The market is crowded" }),
+  FILLING: Object.freeze({ tone: "red", he: "השוק מתמלא", en: "The market is filling up" }),
+  MEASURING: Object.freeze({ tone: "grey", he: "בבדיקה", en: "Checking" }),
+});
+/** The badge for the radar's exit signal (radarCore.js exitSignal: state + why). */
+export function statusBadge(state, why = null) {
+  if (state === "EXIT") return STATUS_BADGES[why === "window" ? "CROWDED" : why === "closing" ? "FILLING" : "COOLING"];
+  return STATUS_BADGES[state] || STATUS_BADGES.MEASURING;
+}
+const WATCH_TAGS = { RUNNING: 1, SLOWING: 1, EXIT: 1, MEASURING: 1 };
+export function runningList(board, max = 4) {
+  const watch = Array.isArray(board?.fresh?.watch) ? board.fresh.watch : [];
+  if (watch.length) {
+    return {
+      mode: "watch",
+      items: watch.filter((w) => w && WATCH_TAGS[w.exit] && w.title).slice(0, max).map((w) => ({ key: String(w.id || w.title), id: /^\d{6,20}$/.test(String(w.id || "")) ? String(w.id) : null, title: String(w.title).slice(0, 70), image: /^https:\/\/[a-z0-9.-]*(?:alicdn\.com|aliexpress-media\.com)\//.test(String(w.image || "")) ? String(w.image) : null, badge: statusBadge(w.exit, w.why), tag: [statusBadge(w.exit, w.why).he, statusBadge(w.exit, w.why).en], state: w.exit, change: Number.isFinite(Number(w.progress)) && w.progress !== null ? Number(w.progress) : null, dayN: Number.isFinite(Number(w.dayN)) ? Number(w.dayN) : null })),
+    };
+  }
+  return { mode: "envelopes", items: envelopeLines(board, max).map((e, i) => ({ key: `${e.sealed}-${i}`, kind: e.kind, sealed: e.sealed, due: e.due, dayN: e.dayN, change: e.change })) };
+}
+
 /** The plans (₪, VAT included). The live answer of /api/v2/plans wins; these are its fallback only. */
 export const HOME_PLANS = Object.freeze({
   free: { name: "Free", m: 0, y: 0, gets: ["התראות נבחרות", "ספר ההוכחות הפתוח: כל תחזית נעולה ואימות שלה בדפדפן"] },
-  pro: { name: "Pro", m: 149, y: 1390, gets: ["כל מה שב־Free", "התחזיות הנעולות של היום, לפני שהן נחשפות לציבור ביום הציון שלהן"] },
+  pro: { name: "Pro", m: 149, y: 1390, tag: "מומלץ", tagEn: "Recommended", gets: ["כל מה שב־Free", "התחזיות הנעולות של היום, לפני שהן נחשפות לציבור ביום הציון שלהן"] },
   biz: { name: "Business", m: 399, y: 3790, gets: ["כל מה שב־Pro", "כל המוצרים והמועמדים הנעולים של היום, כולל הדירוג המלא וייצוא קובץ CSV יומי"] },
 });
 
@@ -171,6 +238,12 @@ export function envelopeLines(board, max = 4) {
     .map((e) => ({ kind: BOOK[e.book], sealed: e.sealed, due: day(e.due), dayN: num(e.dayN), change: num(e.change), similar: num(e.similar), countries: num(e.countries), measured: num(e.measured) }));
 }
 
+/** The envelope with the biggest measured change since its seal (the home's frosted card), or null. */
+export function hottestEnvelope(board) {
+  const all = envelopeLines(board, 60).filter((e) => e.change !== null && e.dayN !== null);
+  return all.length ? all.reduce((a, b) => (b.change > a.change ? b : a)) : null;
+}
+
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The home's first paint (written into dist/index.html by the build): the same words a person reads, for
@@ -179,6 +252,9 @@ export function homeStaticMain() {
   const plan = (p) => `<li><strong>${esc(p.name)}</strong> · ${p.m > 0 ? `${esc(ils(p.m))} לחודש או ${esc(ils(p.y))} לשנה` : esc(ils(0))} · ${esc(p.gets.join(" · "))}</li>`;
   return `<main>
           <h1>${esc(HOME.title)}</h1>
+          <p>כתבו שם של מוצר או הדביקו קישור מאליאקספרס, וקבלו תוך שניות סימון ירוק, צהוב או אדום: כמה מוכרים כבר מוכרים אותו.</p>
+          <ul>${ROUTES.map((r) => `<li><a href="${esc(r.to)}">${esc(r.he)}</a> · ${esc(r.lineHe)}</li>`).join("")}</ul>
+          <h2>${esc(HOME.how)}</h2>
           <p>${esc(HOME.lead)} ${esc(HOME.sentence)} ${esc(HOME.graded)}</p>
           <ul>${[HOME_PLANS.free, HOME_PLANS.pro, HOME_PLANS.biz].map(plan).join("")}</ul>
           <p>${esc(HOME.cap)}. התשלום ב־PayPal, בשקלים. ביטול בקליק אחד.</p>

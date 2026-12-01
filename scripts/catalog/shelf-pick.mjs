@@ -1,0 +1,206 @@
+#!/usr/bin/env node
+// The trend shelf's daily choice (the owner, 30.11: "only the hottest dupes of every category, always upgrading
+// itself"; 1.12: "check again and again, 100% — only hot trends, never a product the market is saturated with, in any
+// form, renewed every time so it is never boring").
+//
+// Until 1.12 this took the best seller of each look, with no market check: the best seller of a look is exactly the
+// saturated one. Now every candidate goes through the store's gate (src/lib/growth/storeGate.js), the radar's own
+// rules and nothing looser:
+//   1. never a brand, a maker's brand or model code, an unlisted kind or a copy claim;
+//   2. under 5,000 orders in 30 days;
+//   3. hot now: its own 30-day orders ≥ +10% a week against a reading 3–14 days older (≥ 300 orders) — read here every
+//      morning into the shelf's history, so one reading is never hot;
+//   4. a rise beyond counting noise (p ≤ 0.05 against a flat week);
+//   5. the market read today: the look itself ≤ 2,000 store listings for its own search words (the call gate's rule for
+//      a kind), and ≤ 2,000 listings for the item's own most specific name with no tiktok / viral / trending / amazon in
+//      Google's US suggestions; unread is never open.
+// Then the owner's iron rule of 1.12 for the photos and the price ("the exact look of the original — zero logos, zero
+// registered brand names, zero '1:1' / 'original', in the photos and in the titles — at a worthwhile price, high rated"):
+//   6. every photo of the listing (main + gallery) screened (logo-check.mjs): no printed word, and no brand logo or
+//      monogram by an open image model; an unread photo refuses it;
+//   7. a worthwhile price: at or under the median shekel price of the same look's listings that passed the quality
+//      floor (≥ 95%, ≥ 300 orders) — measured on the morning's own listings.
+// Shoes and bags join only when the image model screened them (it loaded and found no logo); otherwise they wait for
+// her eye, as before. New to the shop, one per look, at most 8, the fastest rise first, never the biggest seller. A
+// morning where nothing passes adds nothing ("עוד שקט"). The report counts every refusal by its reason.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
+import { addItemReading } from "../../src/lib/growth/radarOpportunity.js";
+import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
+import { beforeMarket, marketPhrase, marketPool, storeVerdict, tally } from "../../src/lib/growth/storeGate.js";
+import { screenListing } from "./logo-check.mjs";
+
+export const SHELF = Object.freeze({
+  perDay: 8,
+  perLook: 1,
+  marketReads: 24, // the radar's own daily limit for this check (FRESH.checkUpTo)
+  keepDays: 21, // an item no look returned for three weeks leaves the history
+  needsHerEye: /boots|slippers|sneaker|flats|loafers|mary-janes|bag|sneakerina/,
+});
+
+const DAY = 86_400_000;
+const israelDay = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now));
+
+/** Pure: today's readings added to the shelf's history; items unseen for `keepDays` dropped. */
+export function withReadings(history = {}, candidates = [], today, { rules = SHELF } = {}) {
+  const items = { ...(history?.items || {}) };
+  for (const c of candidates) {
+    const n = Number(c?.orders);
+    if (!c?.id || !Number.isFinite(n)) continue;
+    items[String(c.id)] = addItemReading(items[String(c.id)] || [], [today, n]);
+  }
+  const cut = new Date(Date.parse(`${today}T00:00:00Z`) - rules.keepDays * DAY).toISOString().slice(0, 10);
+  for (const [id, s] of Object.entries(items)) if (!Array.isArray(s) || !s.length || s.at(-1)[0] < cut) delete items[id];
+  return { at: today, items };
+}
+
+/** Pure: the day's picks from the gated candidates (each with `rise`), the ids on the site and those with photo text. */
+export function choose(passed = [], { onSite = new Set(), withText = new Set(), rules = SHELF } = {}) {
+  const out = [];
+  const perLook = new Map();
+  for (const c of [...passed].sort((a, b) => (b.rise || 0) - (a.rise || 0) || (a.orders || 0) - (b.orders || 0))) {
+    if (out.length >= rules.perDay) break;
+    if (onSite.has(String(c.id)) || withText.has(String(c.id))) continue;
+    // Shoes and bags: only when the image model screened every photo (a logo is likelier there).
+    if (rules.needsHerEye.test(String(c.look || "")) && c.screen?.marks !== "checked") continue;
+    if ((perLook.get(c.look) || 0) >= rules.perLook) continue;
+    perLook.set(c.look, (perLook.get(c.look) || 0) + 1);
+    out.push(c);
+  }
+  return out;
+}
+
+/** Pure: the median shekel price of each look's listings (the quality floor already passed in look-candidates.mjs). */
+export function lookMedians(candidates = []) {
+  const by = new Map();
+  for (const c of candidates) { const v = Number(c?.price); if (c?.look && Number.isFinite(v) && v > 0) by.set(c.look, [...(by.get(c.look) || []), v]); }
+  const out = new Map();
+  for (const [look, list] of by) { const s = [...list].sort((a, b) => a - b); const m = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; out.set(look, Math.round(m * 100) / 100); }
+  return out;
+}
+
+/** Pure: a worthwhile price — at or under the look's median; an unknown price or median is never worthwhile. */
+export function worthwhile(c = {}, medians = new Map()) {
+  const v = Number(c.price);
+  const m = medians.get(c.look);
+  return Number.isFinite(v) && v > 0 && Number.isFinite(m) && v <= m;
+}
+
+/** Pure: the order the market is read in — the fastest rise first, one look at a time before a second of the same look. */
+export function readOrder(ok = [], { rules = SHELF } = {}) {
+  const byRise = [...ok].sort((a, b) => (b.rise || 0) - (a.rise || 0));
+  const seen = new Map();
+  const first = [];
+  const rest = [];
+  for (const c of byRise) { const n = seen.get(c.look) || 0; seen.set(c.look, n + 1); (n === 0 ? first : rest).push(c); }
+  return [...first, ...rest].slice(0, rules.marketReads);
+}
+
+
+const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function suggestionsAllowed() {
+  try {
+    const res = await fetch(`${SUGGEST_HOST}/robots.txt`, { headers: { "user-agent": UA }, redirect: "manual", signal: AbortSignal.timeout(12_000) });
+    const text = await res.text();
+    if (res.status === 200 && /^\s*<(?:!doctype\s+html|html)[\s>]/i.test(text)) return false;
+    return robotsAllows(res.status, text, SUGGEST_PATH);
+  } catch { return false; }
+}
+
+async function listingsFor(phrase, env) {
+  try {
+    const res = await aeCall("aliexpress.affiliate.product.query", { keywords: phrase, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "1" }, { env });
+    const rr = res?.aliexpress_affiliate_product_query_response?.resp_result;
+    return Number(rr?.resp_code) === 200 && Number.isFinite(Number(rr.result?.total_record_count)) ? Number(rr.result.total_record_count) : null;
+  } catch { return null; }
+}
+
+async function suggestionsFor(phrase) {
+  try {
+    const res = await fetch(suggestUrl(phrase, { hl: "en", gl: "us" }), { headers: { "user-agent": UA }, signal: AbortSignal.timeout(12_000) });
+    return res.status === 200 ? parseSuggest(await res.text()) : null;
+  } catch { return null; }
+}
+
+const readJson = (p, fallback) => { try { return p && existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : fallback; } catch { return fallback; } };
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const now = Date.now();
+  const today = israelDay(now);
+  const env = aeEnv(process.env);
+  const doc = readJson(process.argv[2], {});
+  const cands = (doc.picks || []).filter((c) => c && c.id);
+  // The shelf's own history (the `trend-shelf` pre-release); on its first morning, the look candidates read on 30.11.
+  let history = readJson(process.env.SHELF_HISTORY, null);
+  if (!history?.items) {
+    const seed = readJson(process.env.SHELF_SEED, null);
+    const seedDay = /^\d{4}-\d{2}-\d{2}/.test(String(seed?.at || "")) ? israelDay(Date.parse(seed.at)) : null;
+    history = seedDay && seedDay < today ? withReadings({}, seed.picks || [], seedDay) : { items: {} };
+  }
+  history = withReadings(history, cands, today);
+  writeFileSync(process.env.SHELF_HISTORY_OUT || "shelf-history.json", JSON.stringify(history));
+
+  const kv = readJson("public/snapshot/kv.json", {});
+  const onSite = new Set((kv.keys?.["marketplace:products"] || []).map((p) => String(p.id || "").replace(/^ae-/, "")));
+  const fresh = cands.filter((c) => !onSite.has(String(c.id)));
+  const verdicts = new Map();
+  const ok = [];
+  for (const c of fresh) {
+    const v = beforeMarket({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [] });
+    verdicts.set(String(c.id), v);
+    if (v.ok) ok.push({ ...c, rise: v.momentum.weekPct, momentum: v.momentum });
+  }
+  const pool = marketPool([...(Array.isArray(doc.pool) ? doc.pool : []), ...cands.map((c) => c.title)]);
+  const canSuggest = await suggestionsAllowed();
+  const passed = [];
+  for (const c of readOrder(ok)) {
+    if (!(Number.isFinite(c.listings) && c.listings <= 2000)) { verdicts.set(String(c.id), { ok: false, reason: Number.isFinite(c.listings) ? "kind_saturated" : "kind_unread" }); continue; }
+    const phrase = marketPhrase(c.title, pool);
+    const similar = phrase ? await listingsFor(phrase, env) : null;
+    const suggestions = phrase && canSuggest ? await suggestionsFor(phrase) : null;
+    await pause(300);
+    const v = storeVerdict({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [], kindListings: Number.isFinite(c.listings) ? c.listings : null }, { phrase, similar, suggestions });
+    verdicts.set(String(c.id), v);
+    if (v.ok) passed.push({ ...c, market: v.market });
+  }
+  // Read but beyond today's market reads: they wait for tomorrow, never assumed open.
+  for (const c of ok) if (verdicts.get(String(c.id))?.ok && !passed.some((p) => p.id === c.id)) verdicts.set(String(c.id), { ok: false, reason: "market_read_tomorrow" });
+
+  // The iron rule: a worthwhile price, then every photo screened (words and logos).
+  const medians = lookMedians(cands);
+  const withText = new Set();
+  const screened = [];
+  for (const c of passed) {
+    if (!worthwhile(c, medians)) { verdicts.set(String(c.id), { ok: false, reason: "price_above_look_median" }); withText.add(String(c.id)); continue; }
+    // The image model screens shoes and bags (where a logo is likeliest); every listing's photos are read for words.
+    const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
+    c.screen = sc;
+    screened.push({ id: c.id, look: c.look, ...sc });
+    if (!sc.clean) { verdicts.set(String(c.id), { ok: false, reason: sc.reason }); withText.add(String(c.id)); }
+  }
+  // A branch run can screen a sample of today's candidates, so the logo screen is seen working on real photos.
+  const sampleN = Number(process.env.SHELF_LOGO_SAMPLE || 0);
+  const sample = [];
+  for (const c of sampleN > 0 ? cands.filter((x) => !onSite.has(String(x.id))).slice(0, sampleN) : []) {
+    const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
+    sample.push({ id: c.id, look: c.look, clean: sc.clean, reason: sc.reason, marks: sc.marks, logo: sc.logo, words: sc.words });
+  }
+  const picks = choose(passed, { onSite, withText });
+  const report = {
+    day: today,
+    candidates: cands.length,
+    onSite: cands.length - fresh.length,
+    suggestions: canSuggest ? "read" : "closed_or_unread",
+    verdicts: tally([...verdicts.values()]),
+    refusedAtPhotoOrPrice: withText.size,
+    screened,
+    logoSample: sample,
+    chosen: picks.map((p) => ({ id: p.id, look: p.look, orders: p.orders, weekPct: p.rise, from: p.momentum?.from, ordersBefore: p.momentum?.ordersBefore, similar: p.market?.similar, phrase: p.market?.phrase })),
+  };
+  writeFileSync(process.env.SHELF_OUT || "shelf-picks.json", JSON.stringify(picks, null, 1));
+  writeFileSync(process.env.SHELF_REPORT || "shelf-report.json", JSON.stringify(report, null, 1));
+  console.error(`shelf ${today}: ${cands.length} candidates, ${fresh.length} new to the shop · ${JSON.stringify(report.verdicts)} · ${picks.length} chosen${picks.length ? `: ${picks.map((p) => `${p.look} +${p.rise}%/wk`).join(", ")}` : " (עוד שקט)"}`);
+  console.log(picks.map((p) => p.id).join(","));
+}

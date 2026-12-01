@@ -1,0 +1,35 @@
+# 🛡️ Radar guardian — the repository and live half of the Radar Guardian (the server half runs every hour inside the
+# scheduler: job "radar-guard", src/lib/cloud/guardRunner.js). Every hour and after every push to main: the frozen
+# engine's hashes, 12 Vercel functions, the Edge bundle built from its code, the rule tests, the live site serving main,
+# the radar's board fresh, and the guard's own report fresh (a silent guard is run from here). Read only, apart from
+# sending its result to the guard and waking it.
+name: Radar guardian
+on:
+  schedule:
+    - cron: "47 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: radar-guardian
+  cancel-in-progress: false
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Every rule, the repository and the live site
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: node scripts/guard/repo-check.mjs | tee "$RUNNER_TEMP/guard.txt"
+      - if: always()
+        run: |
+          { echo "### Radar guardian"; echo '```'; cat "$RUNNER_TEMP/guard.txt" 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -179,6 +179,15 @@ export async function creativeRoute(req, path, ctx) {
     if (!have) { try { await ctx.alert("creative", pkg.d); } catch { /* the queue holds it either way */ } }
     return out({ ok: true, id: pkg.id, status: "PENDING", replaced: Boolean(have) });
   }
+  // The owner's sealed voice sample (radar-v2/supabase/v2_voice.sql), for the creative runner only: the machine's
+  // secret, else the same 404 as an unknown address. The answer is still sealed (only the runner's key opens it).
+  if (path === "/api/v2/creative/voice") {
+    if (!cron(req)) return fail(route, "not_found", 404);
+    let hex = "";
+    try { const r = await db("rpc/v2_owner_voice", { method: "POST", body: "{}" }); hex = typeof r === "string" ? r : ""; } catch { hex = ""; }
+    if (!/^[0-9a-f]{200,}$/.test(hex)) return fail(route, "not_found", 404);
+    return out({ sealed: hex }, 200, { "cache-control": "no-store" });
+  }
   if (path === "/api/v2/creative/approve") {
     if (!(await ctx.feedCron(req))) return fail(route, "not_found", 404);
     let b = {};

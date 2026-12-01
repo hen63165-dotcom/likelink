@@ -32,6 +32,17 @@ export const V2 = Object.freeze({
   satLine: 2_000, // matching listings above this = saturated (V1's FRESH.maxSimilar)
   revealAfter: 3, // a book's text is published this many days after its horizon's due day
   keepDays: 60, // graded predictions kept in the state this long after their due day
+  // 🥇 The gold envelope (the owner, 29.11: "High-Conviction Gate"): at most one V2 pick a day, sealed in advance on
+  // its growth line (`|gold=1`) only when every signal below agrees; a day without one is a quiet day, sealed as such
+  // (no line carries the mark). A subset of V2's own picks: every pick is still sealed and graded, misses included,
+  // and the gold record is kept beside V2's, never instead of it. Never in an answer, a page or a post (the black box).
+  gold: Object.freeze({
+    horizons: Object.freeze([14]), // the envelope's window: sealed on the 14-day sheet, opened with it
+    top: 3, // among V2's own first this-many of the day
+    maxSupply: 1_000, // matching listings measured and at most this many
+    maxP: 0.01, // the growth beats the counting noise at this level
+    exclusiveDays: 7, // one Business account may hold it alone this long (never past its opening day)
+  }),
 });
 
 // The contenders of every sealed sheet: V2's early score after its audit, the simple ranking (the

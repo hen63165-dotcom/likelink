@@ -236,6 +236,10 @@
       "destination": "/"
     },
     {
+      "source": "/ledger",
+      "destination": "/"
+    },
+    {
       "source": "/size",
       "destination": "/"
     },

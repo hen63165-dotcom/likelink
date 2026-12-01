@@ -53,7 +53,7 @@ The owner approved the tables, the function and the routes, and the V2 terms ("�
 
 ## Stage 6e: open to everyone, the machine's door to billing, the feed on Supabase Cron (29.11, function version 7)
 
-- Checkout is open to everyone (B2C and B2B, the owner's decision). The business box is optional and stored when ticked. Terms `v2-2026-11-29c`.
+- Checkout is open to everyone (B2C and B2B, the owner's decision). The business box is optional and stored when ticked. Terms `v2-2026-11-29c` (from release 2.3.0: `v2-2026-11-30a`, the gold envelope and the monthly credit).
 - `POST /api/v2/admin/billing/open` (cron auth only): the same idempotent PayPal setup and switch as the room's buttons. Actions → "Radar V2 sentinel" → `billing=OPEN` (main only).
 - The feed: pg_cron `v2-feed` hourly at :12 → `/api/v2/feed/run` with the Vault token. Posts only from the sealed ledger and the graded claims; the site's list, Atom, the brand Telegram channel and webhook. Quiet on Saturday and Friday from 15:00.
 - Live checks (pg_net): pulse `build` cd0e864f24da3018 = the repository; `/api/v2/feed` 200 `{"posts":[]}`; `/api/v2/feed.xml` 200 through likelink2.vercel.app; `/api/v2/feed/run` and `/api/v2/admin/billing/open` 404 without auth; the scheduled call with the Vault token 200.
@@ -66,3 +66,28 @@ The owner approved the tables, the function and the routes, and the V2 terms ("�
 - The hourly backup (`radar-v2/edge/backup.js`, `scripts/radar-v2/backup.mjs`, `radar-v2/supabase/v2_backups.sql`, `tests/v2Backup.test.mjs`): the sentinel's own `backup` job (main only, the only job with `contents: write`) asks `POST /api/v2/backup/make` (cron auth; a 404 otherwise) for one snapshot of the sealed book (days, reveals, entities, predictions, outcomes), the vault (v2_config, v2_brain_vault) and the subscribers (accounts, their passkeys but never the owner's, subscriptions, refund requests). The function compresses it (gzip), encrypts it (AES-256-GCM, a key derived with HKDF from `V2_BACKUP_KEY` when it has 32+ characters, else the function's service key; never stored in the database) and signs it (Ed25519, a random key made on the first backup, its private half sealed in `v2_config` `backup_sign`). The file goes to the `radar-v2-backups` pre-release; the record (`v2_backups`: id, time, size, counts, sha256, key id, state made/stored/pruned) stays in the database. History: the newest 48 and the newest of each day for 30 days; the rest is deleted from the release and marked pruned.
 - The command room → "גיבויים": the history, a check that opens a file, verifies its hash, signature and key, and says what a restore would add per part; the restore adds only missing rows (never overwrites, never deletes), never brings back an account its owner deleted (`v2_deleted_accounts` keeps the SHA-256 of the id for 45 days) and never the owner's passkey; it is written to the security log (`backup_restore`).
 - Honest limits: the backup's key lives in the function's secrets. If the whole Supabase project is lost with its secrets, the files on the release cannot be opened, unless `V2_BACKUP_KEY` was also kept somewhere else by her. The file is public on the release (the repository is public) but encrypted; its head shows only counts.
+
+## Release 2.3.0: the gold envelope, the calibration loop, the credit, the live trap check (live 30.11: SQL applied, function version 20, merged)
+
+Built on `claude/radar-v2-core-unification-rghyzr` after the owner's "אשרי"; nothing merged, deployed or applied until her
+explicit yes. The order when she approves (each step checked before the next):
+
+1. Apply `radar-v2/supabase/v2_gold.sql` through the MCP (two new tables with RLS forced, the vault kind `signals`, the
+   refund reason `monthly_credit`). It must be applied BEFORE the merge: the run seals gold claims from the first
+   morning after the merge, and the mirror would otherwise refuse nothing (the claim JSON is free-form) but the room's
+   gold tab and the credit sweep would answer errors.
+2. Merge to main. The next morning's sheet carries at most one `|gold=1` line on its 14-day book (the format stays 2:
+   the books, the root and every verifier are unchanged; days sealed before keep their lines).
+3. Deploy the `radar-v2` function as the one-line loader at the merged commit, then re-pin `radar-v2/edge/deployed.json`
+   (`tests/v2Isolation`'s deploy-pin test fails until then, by design).
+4. Check live: `/api/v2/pulse` has `gold` (state, area, window, opens; never a product), `/api/v2/plans` has `credit`
+   (null until she sets the line), `POST /api/v2/me/gold` answers `sign_in_required` signed out, `/api/v2/admin/gold` is the
+   stealth 404 without her cookie, the home page and `/en` show the live trap check, `/v2-account#gold` the gold box.
+
+What each piece is: the gate (`predict.js goldOf/signalsOf`, `config.js V2.gold`), the holder (`edge/gold.js claimGold`,
+`holdFor` in `/api/v2/me/picks`), the credit (`creditSweep` from the mirror, `decideCredit` from the room; a refund
+request she pays in PayPal), the calibration report (`lib/signals.js`, sealed in `v2_brain_vault` kind `signals`,
+proposals only — weights still change only through the walk-forward fit and the sealed canary), the trap check
+(`src/lib/v2/trapCheck.js`, `public/v2-check.js`, through the magic button's existing door), the creative's
+`trapwarn` format (Sundays and Wednesdays) and receipts right after the morning run (`workflow_run` on "Radar V2 (shadow)").
+Tests: `tests/v2Gold.test.mjs`.

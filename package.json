@@ -17,7 +17,8 @@
     "start": "node server/portable.mjs",
     "portable:check": "node scripts/portable-check.mjs",
     "ops:doctor": "node scripts/ops/doctor.mjs",
-    "skills:run": "node scripts/skills/run.mjs"
+    "skills:run": "node scripts/skills/run.mjs",
+    "render:reel": "node video-studio/render.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.1",

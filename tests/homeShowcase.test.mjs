@@ -138,7 +138,9 @@ test("the header offers search, Studio sign-up and log-in into the Studio's form
   const shell = read("src/components/discover/PublicShell.jsx");
   assert.match(shell, /export const STUDIO_SIGNUP = "\/studio\?auth=signup"/);
   assert.match(shell, /export const STUDIO_LOGIN = "\/studio\?auth=login"/);
-  assert.match(shell, /<Go to=\{STUDIO_SIGNUP\} className="lx-top-btn lx-top-btn-dark" data-tip=\{authTip\}>\{L\("פתיחת סטודיו"/, "opening a Studio is the header's one black button");
+  // 30.11 (the owner): the sticky bar stays minimal (logo, search, menu); opening a Studio lives in the menu.
+  const top = shell.slice(shell.indexOf('<header className="lx-top">'), shell.indexOf("</header>"));
+  assert.doesNotMatch(top.slice(0, top.indexOf("<MenuPanel")), /STUDIO_SIGNUP/, "the header bar carries no Studio button");
   assert.match(shell, /<Go to=\{STUDIO_LOGIN\} className="lx-top-btn lx-top-btn-line lx-top-wide"/);
   assert.match(shell, /<HeaderSearch navigate=\{navigate\} \/>/);
   assert.match(shell, /<Go to="\/search" className="lx-top-round"/);

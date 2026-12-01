@@ -41,7 +41,7 @@ test("sending: V2's own function only, the machine secret, tables in reference o
   const payload = { ledger: [{ d: "2026-11-30" }], reveals: [], entities: [{ canonical_id: "lk_abcdefghij" }], predictions: Array.from({ length: 1600 }, (_, i) => ({ id: String(i) })), outcomes: [{ prediction_id: "1" }] };
   const r = await sendAll(payload, { secret: "s3cret-for-test", fetchImpl: ok });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.sent, { ledger: 1, reveals: 0, entities: 1, predictions: 1600, outcomes: 1 });
+  assert.deepEqual(r.sent, { ledger: 1, reveals: 0, entities: 1, predictions: 1600, outcomes: 1, signals: 0 });
   assert.ok(calls.every((c) => c.url === `${V2_EDGE}/api/v2/ingest` && c.auth === "Bearer s3cret-for-test"));
   assert.match(V2_EDGE, /\/functions\/v1\/radar-v2$/, "never the existing `api` function");
   assert.deepEqual(calls.map((c) => Object.keys(c.body)[0]), ["ledger", "entities", "predictions", "predictions", "outcomes"]);
