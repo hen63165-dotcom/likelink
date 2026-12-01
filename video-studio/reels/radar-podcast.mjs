@@ -21,9 +21,11 @@ export const PODCAST = {
   facts: { sealed: "2026-11-25", root: "e9f6280afc1d", block: 977538, change: 77.8, dayN: 6, due: "2026-12-09" },
   lead: 0.15, // silence before the first word (s)
   gap: 0.22, // between lines (s)
-  tail: 0.9, // after the last word (s)
+  tail: 1.5, // after the last word, so the call to action can be read (s)
+  release: 0.2, // a line ends this long after its last heard word: the clip's quiet tail (a breath) is cut (s)
   cutLead: 0.07, // a cut lands this much before the line it belongs to (s)
-  glide: 0.5, // the presenter's glide from the full frame into her window (s); no caption shows while she moves
+  glide: 0.4, // the presenter's glide from the full frame into her window (s): it runs in the pause before the line,
+  //             right after the hook's last word, and no caption shows while she moves
   lines: [
     { scene: "hook", kind: "host", captions: [
       { text: "רוצים לדעת מה מתחיל לרוץ,", em: ["לרוץ"] },
@@ -119,8 +121,11 @@ export function podcastTimeline(reel, report) {
   if (clips.length !== reel.lines.length) throw new Error(`the narration has ${clips.length} lines, the reel ${reel.lines.length}`);
   let t = reel.lead;
   const lines = reel.lines.map((l, i) => {
-    const c = clips[i];
-    const out = { ...l, i, file: c.file, start: t, end: t + c.seconds, seconds: c.seconds, clip: c };
+    const raw = clips[i];
+    const last = (raw.words || []).at(-1);
+    const seconds = last && Number.isFinite(last.e) ? Math.min(raw.seconds, last.e + reel.release) : raw.seconds;
+    const c = { ...raw, seconds };
+    const out = { ...l, i, file: c.file, start: t, end: t + seconds, seconds, clip: c };
     t = out.end + reel.gap;
     return out;
   });
@@ -129,7 +134,11 @@ export function podcastTimeline(reel, report) {
   for (const l of lines) {
     const last = scenes.at(-1);
     if (last && last.id === l.scene) { last.lines.push(l.i); continue; }
-    scenes.push({ id: l.scene, kind: l.kind, top: l.top || null, start: scenes.length ? Math.max(0, l.start - reel.cutLead) : 0, lines: [l.i] });
+    const prev = lines[l.i - 1];
+    const glides = last && last.kind === "host" && l.kind === "split";
+    // a cut lands just before its line; the glide into her window starts as soon as the line before has been said
+    const start = !scenes.length ? 0 : glides ? Math.max(prev.end - reel.release, l.start - reel.glide) : Math.max(0, l.start - reel.cutLead);
+    scenes.push({ id: l.scene, kind: l.kind, top: l.top || null, start, lines: [l.i] });
   }
   scenes.forEach((s, k) => { s.end = k < scenes.length - 1 ? scenes[k + 1].start : seconds; s.seconds = s.end - s.start; });
   const captions = lines.flatMap((l, li) => {
@@ -171,7 +180,8 @@ export function podcastTimeline(reel, report) {
 /** The ffmpeg inputs and filter that lay the narration's lines on one track at their places, loudness-normalised. */
 export function mixArgs(timeline, dir, out) {
   const inputs = timeline.lines.flatMap((l) => ["-i", `${dir}/${l.file}`]);
-  const parts = timeline.lines.map((l, k) => `[${k}:a]aresample=48000,adelay=${Math.round(l.start * 1000)}:all=1[a${k}]`);
+  // each line cut at its own end (the quiet tail after the last word goes) with a 60 ms fade, then put in its place
+  const parts = timeline.lines.map((l, k) => `[${k}:a]aresample=48000,atrim=0:${l.seconds.toFixed(3)},afade=t=out:st=${Math.max(0, l.seconds - 0.06).toFixed(3)}:d=0.06,adelay=${Math.round(l.start * 1000)}:all=1[a${k}]`);
   const mix = `${timeline.lines.map((_, k) => `[a${k}]`).join("")}amix=inputs=${timeline.lines.length}:normalize=0,apad,atrim=0:${timeline.seconds.toFixed(3)},loudnorm=I=-14:TP=-1.5:LRA=9[out]`;
   return ["-y", "-v", "error", ...inputs, "-filter_complex", `${parts.join(";")};${mix}`, "-map", "[out]", "-ac", "2", "-ar", "48000", out];
 }

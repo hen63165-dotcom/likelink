@@ -48,10 +48,13 @@ test("the structure she asked for: hook full → split (curve, scenario machine,
 test("every cut and caption follows the voice: in order, inside its scene, none while she glides", () => {
   const t = podcastTimeline(PODCAST, fakeReport());
   for (let i = 1; i < t.lines.length; i++) assert.ok(t.lines[i].start >= t.lines[i - 1].end + PODCAST.gap - 1e-9);
-  for (const s of t.scenes.slice(1)) {
-    const first = t.lines[s.lines[0]];
-    assert.ok(Math.abs(first.start - s.start - PODCAST.cutLead) < 1e-9, `${s.id} cuts just before its line`);
-  }
+  t.scenes.slice(1).forEach((s, k) => {
+    const first = t.lines[s.lines[0]], prev = t.lines[s.lines[0] - 1];
+    const glides = t.scenes[k].kind === "host" && s.kind === "split";
+    const want = glides ? Math.max(prev.end - PODCAST.release, first.start - PODCAST.glide) : first.start - PODCAST.cutLead;
+    assert.ok(Math.abs(s.start - want) < 1e-9, `${s.id} cuts just before its line`);
+    assert.ok(s.start >= prev.end - PODCAST.release - 1e-9, `${s.id}: never before the last word of the line before`);
+  });
   const caps = [...t.captions].sort((a, b) => a.from - b.from);
   for (let i = 1; i < caps.length; i++) assert.ok(caps[i].from >= caps[i - 1].to - 1e-9, `${caps[i - 1].text} / ${caps[i].text}`);
   for (const c of caps) {
