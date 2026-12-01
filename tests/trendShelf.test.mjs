@@ -36,7 +36,7 @@ test("the shelf adds from main only, never on Saturday, through the same checks 
 // The owner's iron rule of 1.12: shoes and bags open, by the exact look only — zero logos, zero brand names, zero
 // "1:1" / "original" in the photos and the titles — at a worthwhile price.
 import { lookMedians, worthwhile } from "../scripts/catalog/shelf-pick.mjs";
-import { LOGO, logoShare, photosOf } from "../scripts/catalog/logo-check.mjs";
+import { LOGO, logoShare, photosOf, wordsRefuse } from "../scripts/catalog/logo-check.mjs";
 
 test("shoes and bags join only when the image model screened every photo; others as before", () => {
   const cands = [
@@ -68,4 +68,13 @@ test("the logo screen: every photo (main + gallery, https, unique), and the mode
   const src = readFileSync(new URL("../scripts/catalog/logo-check.mjs", import.meta.url), "utf8");
   assert.match(src, /photo_unread/, "an unread photo refuses the listing");
   assert.match(src, /words_on_photo/);
+});
+
+test("words on photos: any word refuses the main photo; on the gallery only a brand, a copy claim or 'logo'", () => {
+  assert.equal(wordsRefuse(["Soft", "shoe", "upper"], { main: true }), "words_on_photo");
+  assert.equal(wordsRefuse(["Size", "chart", "cm"], { main: false }), null, "a size chart is no logo");
+  assert.equal(wordsRefuse(["GUCCI"], { main: false }), "brand_words_on_photo");
+  assert.equal(wordsRefuse(["original", "quality"], { main: false }), "brand_words_on_photo");
+  assert.equal(wordsRefuse(["with", "logo"], { main: false }), "brand_words_on_photo");
+  assert.equal(wordsRefuse([], { main: true }), null);
 });

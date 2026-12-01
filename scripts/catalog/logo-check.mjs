@@ -1,17 +1,22 @@
 // 🔍 The logo screen of the trend shelf (the owner, 1.12: "open shoes and bags too — by one iron rule: the exact look of
 // the original, zero logos, zero registered brand names, zero '1:1' / 'original', in the photos and in the titles").
 // Two independent checks on every photo of a listing (the main one and up to four of its gallery):
-//   • words: tesseract reads the photo; any Latin word of three letters or more (a printed brand, a wordmark, a slogan,
-//     a size chart) refuses it — a word the product itself does not carry is never on the shelf's photo;
-//   • marks: an open image model (CLIP ViT-B/32 through transformers.js, on the runner's CPU; no key, nothing paid) is
-//     asked whether the photo looks like a product carrying a brand's logo or monogram, against a plain unbranded
-//     product. A share at or above LOGO.max refuses it.
+//   • words: tesseract reads every photo. On the main photo (the one the shop shows) any Latin word of three letters or
+//     more refuses it — a word laid over the product never reaches the shelf; on the gallery photos a brand's name, a
+//     copy claim or the word "logo" refuses it (a seller's size chart or care note is no logo);
+//   • marks, for shoes and bags only (where a logo is likeliest): an open image model (CLIP ViT-B/32 through
+//     transformers.js, on the runner's CPU; no key, nothing paid) is asked whether the photo looks like a product carrying
+//     a brand's logo or monogram, against a plain unbranded product. A share at or above LOGO.max refuses it. On 1.12 the
+//     first branch run gave every sampled bag 0.75–0.99: the screen is that strict, so a shoe or a bag joins only when the
+//     model reads it clearly plain, and until then waits for her eye.
 // A photo that could not be read refuses the listing (unread is never clean). When the model itself cannot load, the
 // marks check reports itself unavailable and the shelf keeps shoes and bags for her eye, as before.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { hasBrandName } from "../../src/lib/growth/deals.js";
+import { COPY_CLAIM } from "../../src/lib/growth/storeGate.js";
 
 export const LOGO = Object.freeze({
   max: 0.5, // the model's share for "a brand's logo or monogram" at which a photo is refused
@@ -64,19 +69,28 @@ async function model() {
  * Screen one listing. → { clean, reason, marks: "checked" | "unavailable", logo: max share, words: [...] }
  * `clean` only when every photo was read, carries no word, and (when the model loaded) no logo share at the line.
  */
-export async function screenListing(c = {}, { rules = LOGO } = {}) {
+/** Pure: what the words read on a photo refuse — any word on the main photo; a brand, a copy claim or "logo" elsewhere. */
+export function wordsRefuse(words = [], { main = false } = {}) {
+  const list = (Array.isArray(words) ? words : []).filter(Boolean);
+  if (!list.length) return null;
+  if (main) return "words_on_photo";
+  const text = list.join(" ");
+  return hasBrandName(text) || COPY_CLAIM.test(text) || /(^|[^a-z])logo([^a-z]|$)/i.test(text) ? "brand_words_on_photo" : null;
+}
+
+export async function screenListing(c = {}, { rules = LOGO, marks = true } = {}) {
   const photos = photosOf(c, { rules });
   if (!photos.length) return { clean: false, reason: "no_photo", marks: "unavailable", logo: null, words: [] };
   const dir = mkdtempSync(join(tmpdir(), "logo-"));
-  const words = [];
   try {
-    for (const u of photos) {
+    for (const [i, u] of photos.entries()) {
       const w = wordsOn(u, dir);
-      if (w === null) return { clean: false, reason: "photo_unread", marks: "unavailable", logo: null, words };
-      words.push(...w);
+      if (w === null) return { clean: false, reason: "photo_unread", marks: "unavailable", logo: null, words: [] };
+      const why = wordsRefuse(w, { main: i === 0 });
+      if (why) return { clean: false, reason: why, marks: "unavailable", logo: null, words: w.slice(0, 6) };
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
-  if (words.length) return { clean: false, reason: "words_on_photo", marks: "unavailable", logo: null, words: words.slice(0, 6) };
+  if (!marks) return { clean: true, reason: null, marks: "not_needed", logo: null, words: [] };
   const clf = await model();
   if (!clf) return { clean: true, reason: null, marks: "unavailable", logo: null, words: [] };
   let max = 0;

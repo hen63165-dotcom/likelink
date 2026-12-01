@@ -174,7 +174,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const screened = [];
   for (const c of passed) {
     if (!worthwhile(c, medians)) { verdicts.set(String(c.id), { ok: false, reason: "price_above_look_median" }); withText.add(String(c.id)); continue; }
-    const sc = await screenListing(c);
+    // The image model screens shoes and bags (where a logo is likeliest); every listing's photos are read for words.
+    const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
     c.screen = sc;
     screened.push({ id: c.id, look: c.look, ...sc });
     if (!sc.clean) { verdicts.set(String(c.id), { ok: false, reason: sc.reason }); withText.add(String(c.id)); }
@@ -183,7 +184,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const sampleN = Number(process.env.SHELF_LOGO_SAMPLE || 0);
   const sample = [];
   for (const c of sampleN > 0 ? cands.filter((x) => !onSite.has(String(x.id))).slice(0, sampleN) : []) {
-    const sc = await screenListing(c);
+    const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
     sample.push({ id: c.id, look: c.look, clean: sc.clean, reason: sc.reason, marks: sc.marks, logo: sc.logo, words: sc.words });
   }
   const picks = choose(passed, { onSite, withText });
