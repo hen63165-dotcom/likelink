@@ -2,7 +2,7 @@
 # Her sealed sample is opened on this runner only (scripts/radar-v2/voice.mjs), disguised first — pitch and formants
 # moved by scripts/radar-v2/voice.json's `pitch` (the owner, 30.11: "clone it so nobody knows it's me") — and then the
 # open model (Chatterbox Multilingual, MIT; Dicta's Hebrew vowels; ivrit.ai's speech recognition) speaks every line in
-# three takes, each read back and scored, with the kept take's word times (LIKELINK_WORD_TIMES) so the reel times its
+# three takes, each read back and scored; of the clean takes the one closest to the spec's natural pace (`targetRate`) is kept, with its word times (LIKELINK_WORD_TIMES) so the reel times its
 # captions and cuts to the voice. The lines go to the `reels-voice` pre-release. An unchanged clone of her voice is
 # never made; her sample is deleted from the runner after the run; nothing is posted.
 name: Radar V2 narration (reels studio)
@@ -70,6 +70,7 @@ jobs:
           gh release download model-files-v1.0 -R thewh1teagle/dicta-onnx -p '*.onnx' -D ~/.cache/dicta --skip-existing
           f=$(ls ~/.cache/dicta/*int8*.onnx 2>/dev/null | head -1); [ -n "$f" ] || f=$(ls ~/.cache/dicta/*.onnx | head -1)
           export DICTA_MODEL="$f" LIKELINK_MAX_CER=0.08 LIKELINK_WORD_TIMES=1
+          export LIKELINK_TARGET_RATE=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).targetRate||"")' "$SPEC")
           mkdir -p "$RUNNER_TEMP/out"
           python scripts/media/voice/speak.py --script "$SPEC" --out "$RUNNER_TEMP/out" --takes 3 --ref "$RUNNER_TEMP/moved.wav" 2>/dev/null \
             | grep -E "^(line|variant|tts loaded|niqqud)" | tee -a "$GITHUB_STEP_SUMMARY"

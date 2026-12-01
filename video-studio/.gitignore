@@ -2,3 +2,5 @@ node_modules/
 out/
 # Copied from the site's public/brand at render time (one source for the host image).
 public/brand/
+# The presenter clip, made from the owner's upload by prep-host.mjs (kept out of the repository).
+public/host/

@@ -45,6 +45,9 @@ MIN_CHARS_PER_SEC = 6   # slower than this means the model babbled or stalled
 # LIKELINK_WORD_TIMES=1: keep each kept take's word times (from the same read-back), so a reel can time its captions
 # and cuts to the voice itself (video-studio). Off by default: the output is then exactly as before.
 WORD_TIMES = os.environ.get("LIKELINK_WORD_TIMES") == "1"
+# LIKELINK_TARGET_RATE=<letters a second>: among the takes that read back cleanly, keep the one whose pace is closest
+# to it, so every line of a reel sounds at one natural pace. Unset: the best-scoring take, exactly as before.
+TARGET_RATE = float(os.environ.get("LIKELINK_TARGET_RATE") or 0)
 
 
 def plain(s):
@@ -145,7 +148,11 @@ def main():
                 takes.append({"take": k, "file": m4a, "seconds": secs, "heard": heard, "cer": e,
                               "charsPerSec": rate, "score": round(score, 3), "words": words})
                 print(f"line {i + 1} take {k}: {secs:.2f}s cer {e:.2f} rate {rate} in {time.time() - t:.0f}s | {heard}", flush=True)
-            best = min(takes, key=lambda x: x["score"])
+            clean = [x for x in takes if x["cer"] <= MAX_CER and x["charsPerSec"] >= MIN_CHARS_PER_SEC]
+            if TARGET_RATE and clean:
+                best = min(clean, key=lambda x: (abs(x["charsPerSec"] - TARGET_RATE), x["cer"]))
+            else:
+                best = min(takes, key=lambda x: x["score"])
             name = f"{spec['id']}-{v['id']}-{i + 1:02d}.m4a"
             os.replace(best["file"], os.path.join(a.out, name))
             ok = best["cer"] <= MAX_CER and best["charsPerSec"] >= MIN_CHARS_PER_SEC
