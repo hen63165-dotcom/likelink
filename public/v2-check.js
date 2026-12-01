@@ -49,17 +49,89 @@ export const TRAP_READINGS = Object.freeze({
 });
 
 const LINK = /^https?:\/\/[^\s]*aliexpress\.[a-z.]+\/\S*$/i;
+// An AliExpress search or category page names words, never one item: it is read like any other store's address.
+const ALI_WORDS = /aliexpress\.[a-z.]+\/(?:w|wholesale|af|category|gcp|ssr)\//i;
 const MAX_WORDS = 80;
 
-/** What the visitor typed: an AliExpress link (checked by its item), words (found first), or nothing usable. */
+// Every link, from anywhere (the owner, 1.12: "כל קישור בכל מקום מכל מקום"). An AliExpress item link is checked by its
+// item. Any other store's product address carries the product's own name in its path — Amazon /<name>/dp/…, Temu
+// /<name>-g-….html, Shein /<name>-p-….html, Etsy /listing/<id>/<name>, eBay /itm/<name>/…, Walmart /ip/<name>/…, a
+// Shopify shop /products/<name>, a Hebrew shop's encoded name — and those words are read from the address alone (the
+// store's page is never opened), then the radar finds and measures the same kind of product. A short or shared link
+// (amzn.to, temu.to, vm.tiktok.com…) hides the name: the server reads only its redirect's address (mode=magic&link=,
+// only these hosts, robots.txt first). A video or a post carries the video, so the visitor's own words decide.
+export const SHORT_HOSTS = Object.freeze(["amzn.to", "amzn.eu", "amzn.asia", "a.co", "temu.to", "share.temu.com", "app.temu.com", "s.shein.com", "onelink.shein.com", "shein.top", "api-shein.shein.com", "vm.tiktok.com", "vt.tiktok.com", "pin.it", "bit.ly", "tinyurl.com", "ebay.us", "etsy.me", "walmrt.us", "tgt.biz", "go.shopee.co.th", "shope.ee", "spr.ly", "rebrand.ly", "linktr.ee", "lnkd.in", "t.co", "is.gd", "cutt.ly", "shorturl.at"]);
+export const SOCIAL_HOSTS = Object.freeze(["tiktok.com", "instagram.com", "facebook.com", "fb.watch", "fb.com", "youtube.com", "youtu.be", "x.com", "twitter.com", "threads.net", "threads.com", "snapchat.com", "t.me", "telegram.me", "whatsapp.com", "wa.me", "linkedin.com", "reddit.com"]);
+const MARKERS = new Set(["dp", "gp", "product", "products", "item", "items", "itm", "ip", "listing", "listings", "p", "pd", "goods", "detail", "details", "sku", "prod", "produit", "produkt", "artikel", "shop"]);
+const SKIP = new Set([...MARKERS, "ref", "www", "com", "html", "htm", "php", "aspx", "jsp", "web", "en", "he", "il", "us", "uk", "de", "fr", "es", "it", "eu", "int", "ww", "search", "index", "default", "home", "collections", "collection", "category", "categories", "cat", "catalog", "store", "stores", "buy", "sale", "new", "hot", "free", "shipping", "official", "original", "wholesale", "the", "and", "for", "with", "of", "in", "to", "from", "by", "on", "at", "an", "or", "amp", "utm", "source", "medium", "campaign", "share", "shared", "app", "mobile", "page", "view", "title", "img", "image", "video", "pcs", "pc", "pack", "lot", "piece", "pieces", "set", "sets", "inch", "cm", "mm", "kids", "women", "men", "womens", "mens", "girls", "boys", "gift", "gifts"].filter((w) => !["kids", "women", "men", "set", "gift"].includes(w)));
+const QUERY_KEYS = ["k", "q", "keyword", "keywords", "query", "search_query", "st", "_nkw", "text", "searchTerm", "term", "SearchText"];
+
+const host0 = (u) => u.hostname.toLowerCase().replace(/^(?:www|m|mobile)\./, "");
+const hostIn = (h, list) => list.some((x) => h === x || h.endsWith(`.${x}`));
+const decode = (s) => { try { return decodeURIComponent(String(s || "").replace(/\+/g, " ")); } catch { return String(s || ""); } };
+/** The product words of one piece of an address: letters only (Latin or Hebrew), never an id, a code or a size. */
+function wordsIn(piece) {
+  const raw = decode(piece).replace(/\.(?:html?|php|aspx?|jsp)$/i, "").toLowerCase().split(/[\s\-_+.,/|:;()[\]]+/);
+  return raw
+    .map((w) => w.replace(/['’`]s$/, "").replace(/^['’`"]+|['’`"]+$/g, ""))
+    .filter((w) => (/^[a-z]{2,}$/.test(w) || /^[א-ת'"׳״]{2,}$/.test(w)) && !SKIP.has(w));
+}
+
+/**
+ * The product's name in a link's own address (pure, nothing is opened): { host, kind, words } — kind "words" when
+ * the address names the product, "short" for a short or shared link (the server reads its redirect), "social" for a
+ * video or a post, "none" for an address with only codes, "bad" for anything but http(s).
+ */
+export function linkWords(link) {
+  let u;
+  try { u = new URL(String(link || "").trim()); } catch { return { host: "", kind: "bad", words: "" }; }
+  if (!/^https?:$/.test(u.protocol)) return { host: "", kind: "bad", words: "" };
+  const host = host0(u);
+  if (hostIn(host, SOCIAL_HOSTS)) return { host, kind: "social", words: "" };
+  if (hostIn(host, SHORT_HOSTS)) return { host, kind: "short", words: "" };
+  const pieces = [];
+  for (const k of QUERY_KEYS) { const v = u.searchParams.get(k); if (v) pieces.push({ text: v, marked: true }); }
+  const parts = u.pathname.split("/").filter(Boolean);
+  parts.forEach((p, i) => pieces.push({ text: p, marked: i > 0 && MARKERS.has(decode(parts[i - 1]).toLowerCase()) }));
+  let best = [];
+  for (const piece of pieces) {
+    const w = [...new Set(wordsIn(piece.text))];
+    const ok = w.length >= 2 || (w.length === 1 && piece.marked && w[0].length >= 4);
+    if (ok && w.length > best.length) best = w;
+  }
+  return best.length ? { host, kind: "words", words: best.slice(0, 8).join(" ") } : { host, kind: "none", words: "" };
+}
+
+const askWords = (words, extra = {}) => ({ kind: "words", url: `/api/store?mode=magic&q=${encodeURIComponent(String(words).replace(/\s+/g, " ").trim().slice(0, MAX_WORDS))}`, ...extra });
+
+/**
+ * What the visitor typed: an AliExpress item link (checked by its item), any other link (its address's own product
+ * words, or its redirect read by the server), words (found first), or nothing usable. Words typed beside a link that
+ * hides the name are used instead ("מנורת ירח https://vm.tiktok.com/…").
+ */
 export function inputOf(text) {
   const t = String(text || "").trim();
   if (!t) return { kind: "empty" };
-  const link = t.split(/\s+/).find((w) => LINK.test(w));
-  if (link) return { kind: "link", url: `/api/store?mode=magic&u=${encodeURIComponent(link)}` };
-  if (/^https?:\/\//i.test(t)) return { kind: "other_link" };
-  const words = t.replace(/\s+/g, " ").slice(0, MAX_WORDS);
-  return { kind: "words", url: `/api/store?mode=magic&q=${encodeURIComponent(words)}` };
+  const link = t.split(/\s+/).find((w) => /^https?:\/\/\S+$/i.test(w));
+  if (link) {
+    if (LINK.test(link) && !ALI_WORDS.test(link)) return { kind: "link", url: `/api/store?mode=magic&u=${encodeURIComponent(link)}` };
+    const lw = linkWords(link);
+    if (lw.kind === "words") return askWords(lw.words, { from: lw.host, named: lw.words });
+    const rest = t.split(/\s+/).filter((w) => w !== link && !/^https?:\/\//i.test(w)).join(" ").trim();
+    if (/[א-תa-z]{2,}/i.test(rest)) return askWords(rest);
+    if (lw.kind === "short") return { kind: "short_link", url: `/api/store?mode=magic&link=${encodeURIComponent(link)}`, from: lw.host };
+    return { kind: "other_link", from: lw.host, social: lw.kind === "social" };
+  }
+  return askWords(t);
+}
+
+/** The next ask after the server read a short link's redirect: its AliExpress item, or the words its address names. */
+export function askAfterLink(answer) {
+  const ali = String(answer?.ali || "");
+  if (/^https:\/\/www\.aliexpress\.com\/item\/\d{6,20}\.html$/.test(ali)) return { kind: "link", url: `/api/store?mode=magic&u=${encodeURIComponent(ali)}` };
+  const words = typeof answer?.words === "string" ? answer.words.trim() : "";
+  if (answer?.ok && words) return askWords(words, { from: String(answer.host || ""), named: words });
+  return null;
 }
 
 /** The item a first answer points at (the check's report, or the first item found for the words), else null. */
@@ -86,8 +158,9 @@ export function readingOf(answer) {
 
 /** Why a check could not finish, in the owner's words (what to do next). */
 export function stopOf(answer, input) {
-  if (input?.kind === "empty") return { he: "כתבי שם של מוצר או הדביקי קישור מאליאקספרס.", en: "Type a product name or paste an AliExpress link." };
-  if (input?.kind === "other_link") return { he: "הבדיקה קוראת קישורים מאליאקספרס. אפשר גם לכתוב את שם המוצר.", en: "The check reads AliExpress links. You can also type the product's name." };
+  if (input?.kind === "empty") return { he: "כתבי שם של מוצר או הדביקי קישור מכל חנות ומכל אפליקציה.", en: "Type a product name or paste a link from any store or app." };
+  if (input?.kind === "other_link" && input.social) return { he: "זה קישור לסרטון או לפוסט. כתבי את שם המוצר שראית בו, והרדאר יבדוק אותו תוך שניות.", en: "This is a link to a video or a post. Type the name of the product you saw in it, and the radar checks it in seconds." };
+  if (input?.kind === "other_link" || input?.kind === "short_link") return { he: "בכתובת הזאת שם המוצר מוסתר. כתבי את שם המוצר, והרדאר יבדוק אותו תוך שניות.", en: "This address keeps the product's name hidden. Type the product's name, and the radar checks it in seconds." };
   if (answer?.reason === "rate_limited") return { he: "הרבה בדיקות בדקה האחרונה. אפשר לנסות שוב בעוד דקה.", en: "Many checks in the last minute. Try again in a minute." };
   if (answer?.reason === "no_words") return { he: "המילים האלה חסרות במילון של הבדיקה. נסי שם אחר או הדביקי קישור.", en: "These words are missing from the check's dictionary. Try another name or paste a link." };
   return { he: "החנות עוד מחזירה תשובה. אפשר לנסות שוב בעוד רגע.", en: "The store is still answering. Try again in a moment." };
@@ -192,11 +265,17 @@ export function mountTrapCheck(doc = document) {
       return links;
     };
     const run = async (value) => {
-      const ask = inputOf(value);
-      if (ask.kind !== "link" && ask.kind !== "words") { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); return; }
+      let ask = inputOf(value);
+      if (ask.kind !== "link" && ask.kind !== "words" && ask.kind !== "short_link") { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); return; }
       btn.disabled = true;
       btn.textContent = T("בודקת…", "Checking…");
       try {
+        // A short link: the server reads only its redirect's address, then the check runs on what it names.
+        if (ask.kind === "short_link") {
+          const after = askAfterLink(await getJson(ask.url));
+          if (!after) { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); return; }
+          ask = after;
+        }
         const first = await getJson(ask.url);
         const id = itemOf(first);
         if (!id) { const s = stopOf(first, ask); show(el("p", {}, T(s.he, s.en)), next()); return; }
@@ -205,6 +284,7 @@ export function mountTrapCheck(doc = document) {
         const meta = `${r.phrase ? `${r.phrase} · ` : ""}${r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות דומות באליאקספרס · נבדק עכשיו`, `${new Intl.NumberFormat("en-US").format(r.listings)} similar AliExpress listings · checked now`) : T("נבדק עכשיו", "Checked now")}`;
         show(el("div", { class: `light is-${light.light}` },
           el("span", { class: "verdict" }, el("span", { class: "dot", "aria-hidden": "true" }), T(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])),
+          ...(ask.named ? [el("p", { class: "light-meta" }, T(`השם מהקישור${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`, `The name in the link${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`))] : []),
           el("p", { class: "light-line" }, T(light.he, light.en)),
           el("p", { class: "light-meta" }, meta),
           el("a", { class: "next", href: nextStepUrl(id) }, T("לבדיקה המלאה", "See the full check"))),

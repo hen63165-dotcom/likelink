@@ -14,7 +14,7 @@ import { GENESIS, HOME, ROUTES, countdown, hottestEnvelope, dmy, genesisOf, hash
 import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
 import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { CLOUD } from "../../constants/cloud.js";
-import { LIGHT_NAMES, SAMPLES, goldLine, sampleLink, hypeUrl, inputOf, itemOf, lightOf, nextStepUrl, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
+import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, itemOf, lightOf, nextStepUrl, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import "./radarHome.css";
 
@@ -351,7 +351,7 @@ function SignIn({ me }) {
 }
 
 // The live check at the top of the page (the owner, 30.11: "the check box right under the headline, a paste button
-// inside it, a live example, a traffic light in one second"). A name or an AliExpress link → the magic button's own
+// inside it, a live example, a traffic light in one second"). A name or a link from any store or app (1.12) → the magic button's own
 // rate-limited door → the two measures V2's trap warnings rest on (how many listings already sell its name, whether the
 // world searches it with a buzz word), measured now. A measurement of this moment; the sealed forecasts are in the book.
 async function getJson(url) {
@@ -365,15 +365,21 @@ function HeroCheck() {
   const [hint, setHint] = useState("");
   const input = useRef(null);
   async function run(value) {
-    const ask = inputOf(value);
-    if (ask.kind !== "link" && ask.kind !== "words") { setSt({ phase: "stop", stop: stopOf(null, ask) }); return; }
+    let ask = inputOf(value);
+    if (ask.kind !== "link" && ask.kind !== "words" && ask.kind !== "short_link") { setSt({ phase: "stop", stop: stopOf(null, ask) }); return; }
     setSt({ phase: "busy" });
     try {
+      // A short link (amzn.to, temu.to…): the server reads only its redirect's address, then the check runs on it.
+      if (ask.kind === "short_link") {
+        const after = askAfterLink(await getJson(ask.url));
+        if (!after) { setSt({ phase: "stop", stop: stopOf(null, ask) }); return; }
+        ask = after;
+      }
       const first = await getJson(ask.url);
       const id = itemOf(first);
       if (!id) { setSt({ phase: "stop", stop: stopOf(first, ask) }); return; }
       const hype = await getJson(hypeUrl(id));
-      setSt({ phase: "done", reading: readingOf(hype), id });
+      setSt({ phase: "done", reading: readingOf(hype), id, named: ask.named || "", from: ask.from || "" });
     } catch { setSt({ phase: "stop", stop: stopOf(null, ask) }); }
   }
   const paste = async () => {
@@ -394,9 +400,9 @@ function HeroCheck() {
   return (
     <div className="v2h-check">
       <form className="v2h-check-form" onSubmit={(e) => { e.preventDefault(); run(text); }}>
-        <label className="v2h-sr" htmlFor="v2h-check-in">{L("שם מוצר או קישור מאליאקספרס", "A product name or an AliExpress link")}</label>
+        <label className="v2h-sr" htmlFor="v2h-check-in">{L("שם מוצר או קישור מכל חנות", "A product name or a link from any store")}</label>
         <div className="v2h-check-field">
-          <input ref={input} id="v2h-check-in" className="v2h-check-in" type="text" inputMode="search" autoComplete="off" enterKeyHint="go" maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder={L("שם מוצר או קישור מאליאקספרס", "A product name or an AliExpress link")} />
+          <input ref={input} id="v2h-check-in" className="v2h-check-in" type="text" inputMode="search" autoComplete="off" enterKeyHint="go" maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder={L("שם מוצר או קישור מכל חנות", "A product name or a link from any store")} />
           <button type="button" className="v2h-paste" onClick={paste}><ClipboardPaste size={16} aria-hidden="true" /> {L("הדבקה", "Paste")}</button>
         </div>
         <button className="v2h-btn v2h-check-go" type="submit" disabled={st.phase === "busy"}>{st.phase === "busy" ? L("בודקת…", "Checking…") : L("בדיקה", "Check")}</button>
@@ -424,6 +430,7 @@ function HeroCheck() {
               <span className="v2h-verdict"><span className="v2h-lamp" aria-hidden="true" />{L(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])}</span>
             </SmartTip>
             <p className="v2h-light-line">{L(light.he, light.en)}</p>
+            {st.named ? <p className="v2h-light-meta">{L("השם מהקישור", "The name in the link")}{st.from ? <> (<Ltr>{st.from}</Ltr>)</> : null}: <Ltr>{st.named}</Ltr></p> : null}
             <p className="v2h-light-meta">{r.phrase ? <><Ltr>{r.phrase}</Ltr> · </> : null}{r.listings !== null ? L(`${nf.format(r.listings)} מודעות דומות באליאקספרס · נבדק עכשיו`, `${r.listings} similar AliExpress listings · checked now`) : L("נבדק עכשיו", "Checked now")}</p>
             <a className="v2h-btn v2h-light-next" href={nextStepUrl(st.id)}>{L("לבדיקה המלאה", "See the full check")}</a>
           </div>

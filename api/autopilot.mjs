@@ -1046,9 +1046,10 @@ async function sendWordPress(ch, text, link) {
  * scheduled run passes one); `product` = the one Instagram/Pinterest picture.
  */
 async function sendToChannel(ch, { text, link, product = null, mediaProduct = null, webhook = {}, card = null }) {
+  // The owner's channel engine sends its card (one clean photo, four lines, the links as buttons: channelCard.js).
+  if (card && ch.type === "telegram") return sendTelegramCard(ch, card);
   switch (ch.type) {
-    // The owner's channel engine sends its card (one clean photo, four lines, the links as buttons: channelCard.js).
-    case "telegram": return card ? sendTelegramCard(ch, card) : sendTelegram(ch, text, mediaProduct || product);
+    case "telegram": return sendTelegram(ch, text, mediaProduct || product);
     case "webhook": return sendWebhook(ch, { text, link, ...webhook });
     case "facebook": return sendFacebook(ch, text, link, mediaProduct || undefined);
     case "discord": return sendDiscord(ch, text);

@@ -24,7 +24,7 @@ import {
   Users,
 } from "lucide-react";
 import { useMarketplace } from "../../context/MarketplaceContext";
-import { MAGIC_PATH, firstLink, isStoreLink } from "../../lib/growth/magic.js";
+import { MAGIC_PATH, firstLink } from "../../lib/growth/magic.js";
 import {
   collectionsFor,
   findCollection,
@@ -1419,11 +1419,11 @@ export function SearchPage({ graph }) {
   const { L, lang } = useL();
   const [q, setQParam] = useQueryParam("q");
   const [draft, setDraft] = useState(q);
-  // An AliExpress link pasted into search is a check, not a search: the magic button answers it.
+  // A link pasted into search, from any store or app (the owner, 1.12), is a check, not a search: the magic button answers it.
   const navigate = useContext(NavCtx);
   useEffect(() => {
     const link = firstLink(q);
-    if (link && isStoreLink(link)) navigate(`${MAGIC_PATH}?u=${encodeURIComponent(link)}`);
+    if (link) navigate(`${MAGIC_PATH}?u=${encodeURIComponent(link)}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
   useEffect(() => {

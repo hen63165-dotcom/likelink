@@ -65,6 +65,19 @@ export function createWhatsappHandler({ env: rawEnv, fetchImpl = globalThis.fetc
       const hype = report?.item?.id ? (await core.hype(report.item.id))?.hype || null : null;
       return checkReply({ report, hype, link: it.link, origin: PRODUCTION_ORIGIN });
     }
+    if (it.kind === "short_link") {
+      // A short link: only its redirect's address is read (magicHandler resolveShortLink), then the same check or find.
+      const { resolveShortLink } = await import("./magicHandler.mjs");
+      const r = await resolveShortLink(it.link).catch(() => null);
+      if (r?.ali) {
+        const out = await core.check(r.ali);
+        const report = out?.body?.ok ? out.body.report : null;
+        const hype = report?.item?.id ? (await core.hype(report.item.id))?.hype || null : null;
+        return checkReply({ report, hype, link: r.ali, origin: PRODUCTION_ORIGIN });
+      }
+      if (r?.words) return findReply(await core.findWords(r.words, `wa-${who}`), { origin: PRODUCTION_ORIGIN });
+      return WA_OTHER_LINK;
+    }
     if (it.kind === "find") return findReply(await core.findWords(it.words, `wa-${who}`), { origin: PRODUCTION_ORIGIN });
     if (it.kind === "other_link") return WA_OTHER_LINK;
     return WA_HELP;

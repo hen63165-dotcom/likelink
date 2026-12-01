@@ -252,7 +252,7 @@ export function homeStaticMain() {
   const plan = (p) => `<li><strong>${esc(p.name)}</strong> · ${p.m > 0 ? `${esc(ils(p.m))} לחודש או ${esc(ils(p.y))} לשנה` : esc(ils(0))} · ${esc(p.gets.join(" · "))}</li>`;
   return `<main>
           <h1>${esc(HOME.title)}</h1>
-          <p>כתבו שם של מוצר או הדביקו קישור מאליאקספרס, וקבלו תוך שניות סימון ירוק, צהוב או אדום: כמה מוכרים כבר מוכרים אותו.</p>
+          <p>כתבו שם של מוצר או הדביקו קישור מכל חנות ומכל אפליקציה, וקבלו תוך שניות סימון ירוק, צהוב או אדום: כמה מוכרים כבר מוכרים אותו.</p>
           <ul>${ROUTES.map((r) => `<li><a href="${esc(r.to)}">${esc(r.he)}</a> · ${esc(r.lineHe)}</li>`).join("")}</ul>
           <h2>${esc(HOME.how)}</h2>
           <p>${esc(HOME.lead)} ${esc(HOME.sentence)} ${esc(HOME.graded)}</p>

@@ -8,9 +8,22 @@ const month = (back) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d
 const CENSUS = String(process.env.CENSUS_API_KEY || "").trim();
 console.log(`census key: ${CENSUS ? "present" : "absent"}`);
 const withKey = (u) => (CENSUS ? `${u}&key=${encodeURIComponent(CENSUS)}` : u);
+// 1.12: the short-link hosts the magic button's `link=` door may ask (src/lib/v2/trapCheck.js SHORT_HOSTS): each one's
+// robots.txt as the door reads it (RFC 9309: redirects followed, 4xx = no rules), and whether a product path is open.
+const { SHORT_HOSTS } = await import("../../src/lib/v2/trapCheck.js");
+const { robotsAllows } = await import("../../src/lib/growth/israelGap.js");
+for (const h of SHORT_HOSTS) {
+  try {
+    const r = await fetch(`https://${h}/robots.txt`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(10_000) });
+    const text = await r.text();
+    const status = r.status >= 400 && r.status < 500 && r.status !== 429 ? 404 : r.status;
+    const html = /html/i.test(r.headers.get("content-type") || "") && /<html|<!doctype/i.test(text);
+    const open = html ? true : robotsAllows(status, status === 200 ? text : "", "/abc123");
+    console.log(`short ${h}: ${r.status} → ${r.url} ${html ? "html" : ""} · ${open ? "OPEN" : "CLOSED"} · ${JSON.stringify(text.slice(0, 120))}`);
+  } catch (err) { console.log(`short ${h}: error ${String(err?.cause?.code || err?.message || err).slice(0, 80)} · CLOSED`); }
+}
 const DOORS = [
   { id: "census-robots (radar UA)", url: "https://api.census.gov/robots.txt", headers: { "user-agent": UA, accept: "*/*" }, max: 300 },
-  ...[1, 2, 3, 4].map((b) => ({ id: `census-probe-${month(b)}`, url: withKey(`https://api.census.gov/data/timeseries/intltrade/imports/hs?get=GEN_VAL_MO&COMM_LVL=HS2&I_COMMODITY=95&CTY_CODE=5700&time=${month(b)}`) })),
 ];
 for (const d of DOORS) {
   const t0 = Date.now();
