@@ -14,17 +14,21 @@
 //   5. the market read today: the look itself ≤ 2,000 store listings for its own search words (the call gate's rule for
 //      a kind), and ≤ 2,000 listings for the item's own most specific name with no tiktok / viral / trending / amazon in
 //      Google's US suggestions; unread is never open.
-// Then, as before: new to the shop, no words laid over the main photo (OCR), one per look, at most 8, shoes and bags
-// left for her eye. The fastest rise goes first, never the biggest seller. A morning where nothing passes adds nothing
-// ("עוד שקט"). The report counts every refusal by its reason; nothing is invented to fill a day.
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+// Then the owner's iron rule of 1.12 for the photos and the price ("the exact look of the original — zero logos, zero
+// registered brand names, zero '1:1' / 'original', in the photos and in the titles — at a worthwhile price, high rated"):
+//   6. every photo of the listing (main + gallery) screened (logo-check.mjs): no printed word, and no brand logo or
+//      monogram by an open image model; an unread photo refuses it;
+//   7. a worthwhile price: at or under the median shekel price of the same look's listings that passed the quality
+//      floor (≥ 95%, ≥ 300 orders) — measured on the morning's own listings.
+// Shoes and bags join only when the image model screened them (it loaded and found no logo); otherwise they wait for
+// her eye, as before. New to the shop, one per look, at most 8, the fastest rise first, never the biggest seller. A
+// morning where nothing passes adds nothing ("עוד שקט"). The report counts every refusal by its reason.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { addItemReading } from "../../src/lib/growth/radarOpportunity.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
 import { beforeMarket, marketPhrase, marketPool, storeVerdict, tally } from "../../src/lib/growth/storeGate.js";
+import { screenListing } from "./logo-check.mjs";
 
 export const SHELF = Object.freeze({
   perDay: 8,
@@ -56,12 +60,30 @@ export function choose(passed = [], { onSite = new Set(), withText = new Set(), 
   const perLook = new Map();
   for (const c of [...passed].sort((a, b) => (b.rise || 0) - (a.rise || 0) || (a.orders || 0) - (b.orders || 0))) {
     if (out.length >= rules.perDay) break;
-    if (onSite.has(String(c.id)) || withText.has(String(c.id)) || rules.needsHerEye.test(String(c.look || ""))) continue;
+    if (onSite.has(String(c.id)) || withText.has(String(c.id))) continue;
+    // Shoes and bags: only when the image model screened every photo (a logo is likelier there).
+    if (rules.needsHerEye.test(String(c.look || "")) && c.screen?.marks !== "checked") continue;
     if ((perLook.get(c.look) || 0) >= rules.perLook) continue;
     perLook.set(c.look, (perLook.get(c.look) || 0) + 1);
     out.push(c);
   }
   return out;
+}
+
+/** Pure: the median shekel price of each look's listings (the quality floor already passed in look-candidates.mjs). */
+export function lookMedians(candidates = []) {
+  const by = new Map();
+  for (const c of candidates) { const v = Number(c?.price); if (c?.look && Number.isFinite(v) && v > 0) by.set(c.look, [...(by.get(c.look) || []), v]); }
+  const out = new Map();
+  for (const [look, list] of by) { const s = [...list].sort((a, b) => a - b); const m = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; out.set(look, Math.round(m * 100) / 100); }
+  return out;
+}
+
+/** Pure: a worthwhile price — at or under the look's median; an unknown price or median is never worthwhile. */
+export function worthwhile(c = {}, medians = new Map()) {
+  const v = Number(c.price);
+  const m = medians.get(c.look);
+  return Number.isFinite(v) && v > 0 && Number.isFinite(m) && v <= m;
 }
 
 /** Pure: the order the market is read in — the fastest rise first, one look at a time before a second of the same look. */
@@ -74,15 +96,6 @@ export function readOrder(ok = [], { rules = SHELF } = {}) {
   return [...first, ...rest].slice(0, rules.marketReads);
 }
 
-function overlayWords(url, dir) {
-  try {
-    const f = join(dir, "p.img");
-    execFileSync("curl", ["-sL", "--max-time", "20", "-o", f, url]);
-    execFileSync("ffmpeg", ["-y", "-v", "error", "-i", f, "-frames:v", "1", `${f}.png`]);
-    const tsv = execFileSync("tesseract", [`${f}.png`, "-", "-l", "eng", "--psm", "11", "tsv"], { stdio: ["ignore", "pipe", "ignore"], timeout: 30_000 }).toString();
-    return tsv.split("\n").slice(1).map((l) => l.split("\t")).filter((c) => c.length >= 12 && Number(c[10]) >= 75 && /[A-Za-z]{3,}/.test(c[11] || "")).map((c) => c[11]);
-  } catch { return null; }
-}
 
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -155,13 +168,24 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // Read but beyond today's market reads: they wait for tomorrow, never assumed open.
   for (const c of ok) if (verdicts.get(String(c.id))?.ok && !passed.some((p) => p.id === c.id)) verdicts.set(String(c.id), { ok: false, reason: "market_read_tomorrow" });
 
-  const dir = mkdtempSync(join(tmpdir(), "shelf-"));
+  // The iron rule: a worthwhile price, then every photo screened (words and logos).
+  const medians = lookMedians(cands);
   const withText = new Set();
+  const screened = [];
   for (const c of passed) {
-    const words = overlayWords(c.image, dir);
-    if (words === null || words.length) withText.add(String(c.id));
+    if (!worthwhile(c, medians)) { verdicts.set(String(c.id), { ok: false, reason: "price_above_look_median" }); withText.add(String(c.id)); continue; }
+    const sc = await screenListing(c);
+    c.screen = sc;
+    screened.push({ id: c.id, look: c.look, ...sc });
+    if (!sc.clean) { verdicts.set(String(c.id), { ok: false, reason: sc.reason }); withText.add(String(c.id)); }
   }
-  rmSync(dir, { recursive: true, force: true });
+  // A branch run can screen a sample of today's candidates, so the logo screen is seen working on real photos.
+  const sampleN = Number(process.env.SHELF_LOGO_SAMPLE || 0);
+  const sample = [];
+  for (const c of sampleN > 0 ? cands.filter((x) => !onSite.has(String(x.id))).slice(0, sampleN) : []) {
+    const sc = await screenListing(c);
+    sample.push({ id: c.id, look: c.look, clean: sc.clean, reason: sc.reason, marks: sc.marks, logo: sc.logo, words: sc.words });
+  }
   const picks = choose(passed, { onSite, withText });
   const report = {
     day: today,
@@ -169,7 +193,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     onSite: cands.length - fresh.length,
     suggestions: canSuggest ? "read" : "closed_or_unread",
     verdicts: tally([...verdicts.values()]),
-    photoText: withText.size,
+    refusedAtPhotoOrPrice: withText.size,
+    screened,
+    logoSample: sample,
     chosen: picks.map((p) => ({ id: p.id, look: p.look, orders: p.orders, weekPct: p.rise, from: p.momentum?.from, ordersBefore: p.momentum?.ordersBefore, similar: p.market?.similar, phrase: p.market?.phrase })),
   };
   writeFileSync(process.env.SHELF_OUT || "shelf-picks.json", JSON.stringify(picks, null, 1));

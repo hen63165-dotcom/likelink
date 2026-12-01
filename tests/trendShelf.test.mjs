@@ -32,3 +32,40 @@ test("the shelf adds from main only, never on Saturday, through the same checks 
   assert.match(wf, /trend-finder\.mjs --add/);
   assert.match(wf, /run: npm test/);
 });
+
+// The owner's iron rule of 1.12: shoes and bags open, by the exact look only — zero logos, zero brand names, zero
+// "1:1" / "original" in the photos and the titles — at a worthwhile price.
+import { lookMedians, worthwhile } from "../scripts/catalog/shelf-pick.mjs";
+import { LOGO, logoShare, photosOf } from "../scripts/catalog/logo-check.mjs";
+
+test("shoes and bags join only when the image model screened every photo; others as before", () => {
+  const cands = [
+    { id: "1", look: "mini-boots", rise: 90, screen: { marks: "checked", clean: true } },
+    { id: "2", look: "half-moon-bag", rise: 80, screen: { marks: "unavailable", clean: true } },
+    { id: "3", look: "home-lamp", rise: 20 },
+  ];
+  assert.deepEqual(choose(cands).map((x) => x.id), ["1", "3"]);
+});
+
+test("a worthwhile price: at or under the median of the same look's listings; unknown is never worthwhile", () => {
+  const m = lookMedians([{ look: "a", price: 30 }, { look: "a", price: 50 }, { look: "a", price: 70 }, { look: "b", price: 10 }, { look: "b", price: 20 }]);
+  assert.equal(m.get("a"), 50);
+  assert.equal(m.get("b"), 15);
+  assert.equal(worthwhile({ look: "a", price: 49.9 }, m), true);
+  assert.equal(worthwhile({ look: "a", price: 50 }, m), true);
+  assert.equal(worthwhile({ look: "a", price: 51 }, m), false);
+  assert.equal(worthwhile({ look: "c", price: 5 }, m), false);
+  assert.equal(worthwhile({ look: "a" }, m), false);
+});
+
+test("the logo screen: every photo (main + gallery, https, unique), and the model's logo share against the line", () => {
+  assert.deepEqual(photosOf({ image: "//ae01.alicdn.com/kf/a.jpg", images: ["https://ae01.alicdn.com/kf/a.jpg", "https://ae01.alicdn.com/kf/b.jpg", "http://x/c.jpg"] }), ["https://ae01.alicdn.com/kf/a.jpg", "https://ae01.alicdn.com/kf/b.jpg"]);
+  assert.ok(photosOf({ image: "https://x/1.jpg", images: Array.from({ length: 9 }, (_, i) => `https://x/${i + 2}.jpg`) }).length <= LOGO.photos);
+  const ans = [{ label: LOGO.labels[0], score: 0.31 }, { label: LOGO.labels[1], score: 0.24 }, { label: LOGO.labels[2], score: 0.45 }];
+  assert.equal(Math.round(logoShare(ans) * 100), 55);
+  assert.ok(logoShare(ans) >= LOGO.max, "a share at the line refuses the photo");
+  assert.equal(logoShare([{ label: LOGO.labels[2], score: 0.9 }]), 0);
+  const src = readFileSync(new URL("../scripts/catalog/logo-check.mjs", import.meta.url), "utf8");
+  assert.match(src, /photo_unread/, "an unread photo refuses the listing");
+  assert.match(src, /words_on_photo/);
+});
