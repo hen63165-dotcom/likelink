@@ -1,14 +1,14 @@
 {
   "function": "radar-v2",
   "project": "vjitiuirqfysexsxdxqx",
-  "version": 20,
-  "deployed": "2026-11-30",
+  "version": 21,
+  "deployed": "2026-12-01",
   "entrypoint": "loader.js",
   "verify_jwt": false,
-  "loader": "import \"https://raw.githubusercontent.com/hen63165-dotcom/likelink/b0ae18c90329e442102f3a6bcf83c7f21938cd89/radar-v2/edge/index.js\";",
-  "source": "b0ae18c90329e442102f3a6bcf83c7f21938cd89",
-  "ezbr_sha256": "464b6dd9bb115e1b3ed16e20b3313cc44b6ff36e1fda0d98398bda33663ec024",
-  "build": "369142aa99104a5c",
+  "loader": "import \"https://raw.githubusercontent.com/hen63165-dotcom/likelink/fbad884a754e83f8a7515f6fca6c470306b0a5d9/radar-v2/edge/index.js\";",
+  "source": "fbad884a754e83f8a7515f6fca6c470306b0a5d9",
+  "ezbr_sha256": "0ce52f793408358acd6abfbb3ebbdc57a257db6adf9bdd3d9becc5e9faeebecc",
+  "build": "3d8b76bb1990903d",
   "files": {
     "edge/account.js": "3101d08271197ede309a67668365c82086c99641b3a7a3b6d797373e05d5ee94",
     "edge/backup.js": "bdcca242ca92f952af2e7c44e4a20c0a62012e034410b78a2abac9c76f61ad43",
@@ -16,7 +16,7 @@
     "edge/core.js": "6a5a85e3d62ef2b36353392c2466b89172d988c8de260919d11ba8f1d71ca2c7",
     "edge/creative.js": "0f5e4894c3e2a034b852eeb493c837e8bb4e043058b6073c1268bd8126cd1b42",
     "edge/evolve.js": "bb70acc8e0c90d8c81c6b8f866555d5a2bd047716a259615f899a6195492fded",
-    "edge/feed.js": "e172df76229ec89fa51dd459ba93beb46a5c6f76e34199e136da4a72981c7cf0",
+    "edge/feed.js": "48bba2f3fbd1f4c642bcd934c886235e0f32ba242ae108ae2270384acbe9e5fd",
     "edge/fingerprint.js": "e6e4ad57304b10503232f05542e0f5ddea88dd37e78f5977c3d6df97dd2b080a",
     "edge/geo.js": "ad88a4a0ae4241294380a8f8d629371524ff19cb2b5cdb4059b7c7802f313d76",
     "edge/gold.js": "8065c82267fad02df03802cc3ab313097973f35a7d80ced8036f423b07ff2498",
@@ -39,7 +39,7 @@
     "lib/ledger.js": "3ceaf74b79853a8b174822936c79a7316e566cf239d9f74ee5c7afdba8dc2d5c",
     "lib/merkle.js": "ddd630602149cbada4a8a0284fc19ff6efdd22c088c621de8ab8816f86456f02",
     "lib/predict.js": "afe7289237c6d8031b2ab1cd5af77719ab9f7bd67dc9fb9ab2e45011b7e86fe7",
-    "lib/registry.js": "229375df50033f35c97e2b4c70c2f51e3989f75cd5acaf7361e7513e59f7795b",
+    "lib/registry.js": "a677d526a305b0a521db602f9591f1e921b731530a73733d368906a2f9e445df",
     "lib/score.js": "faba3270697b2758235ee4d3c674d4ab8e700cffdf06805fabe089595b0efd3a"
   }
 }
