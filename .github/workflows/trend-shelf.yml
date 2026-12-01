@@ -3,7 +3,8 @@
 # form"). The look candidates (the look of what is trendy, never a brand name, logo or copy claim; ≥ 95% satisfaction,
 # ≥ 300 orders; every listing, never only the best sellers), then the store's gate (shelf-pick.mjs + storeGate.js: no
 # brand or model, under 5,000 orders a month, hot now by two readings at least 3 days apart, a rise beyond the noise,
-# ≤ 2,000 listings for its own name and no buzz in Google's US suggestions; unread is never open), then the same path
+# ≤ 2,000 listings for its own name and no buzz in Google's US suggestions; unread is never open; every photo screened
+# for words and logos, a price at or under the look's median — the owner's iron rule of 1.12), then the same path
 # as Actions → "Add trend products". A morning where nothing passes adds nothing. Products that cool off leave through
 # the radar's own daily archive. Only a run from main adds, commits and keeps the shelf's history; a branch run (push
 # or dispatch) measures and prints, and also audits every product the site lists (store-audit.mjs). Nothing on
@@ -56,12 +57,22 @@ jobs:
           mkdir -p "$RUNNER_TEMP/shelf"
           gh release download trend-shelf -R "$GITHUB_REPOSITORY" -p history.json -D "$RUNNER_TEMP/shelf" 2>/dev/null || echo "no shelf history yet"
           gh release download look-candidates -R "$GITHUB_REPOSITORY" -p candidates.json -O "$RUNNER_TEMP/shelf/seed.json" 2>/dev/null || echo "no seed"
+      - name: The open image model for the logo screen (scripts/catalog/logo-check.mjs; never a site dependency)
+        if: steps.day.outputs.skip == '0'
+        continue-on-error: true
+        run: |
+          for i in 1 2 3; do
+            npm install --no-save --no-audit --no-fund @huggingface/transformers@4.3.1 && exit 0
+            sleep 20
+          done
+          exit 1
       - name: Today's look candidates and the gate's choice
         if: steps.day.outputs.skip == '0'
         id: pick
         run: |
           LOOK_OUT="$RUNNER_TEMP/looks" node scripts/catalog/look-candidates.mjs
-          ids=$(SHELF_HISTORY="$RUNNER_TEMP/shelf/history.json" SHELF_SEED="$RUNNER_TEMP/shelf/seed.json" \
+          SAMPLE=0; [ "$MAIN" = "true" ] || SAMPLE=12
+          ids=$(SHELF_LOGO_SAMPLE=$SAMPLE SHELF_HISTORY="$RUNNER_TEMP/shelf/history.json" SHELF_SEED="$RUNNER_TEMP/shelf/seed.json" \
             SHELF_HISTORY_OUT="$RUNNER_TEMP/shelf/history.next.json" SHELF_REPORT="$RUNNER_TEMP/shelf/report.json" \
             node scripts/catalog/shelf-pick.mjs "$RUNNER_TEMP/looks/candidates.json")
           echo "ids=$ids" >> "$GITHUB_OUTPUT"

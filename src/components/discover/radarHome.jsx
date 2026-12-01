@@ -116,6 +116,7 @@ function GenesisCard({ pulse, onVerify }) {
       </ul>
       <WatchButton topic="seal" />
       <button type="button" className="v2h-seal-link" onClick={onVerify} aria-haspopup="dialog">{L("לבדוק את הספר בדפדפן שלך", "Check the book in your own browser")}</button>
+      <Go to="/ledger" className="v2h-seal-link">{L("ספר ההוכחות הפתוח: כל קביעה וכל ציון", "The open proof ledger: every call and every grade")}</Go>
     </aside>
   );
 }
@@ -158,6 +159,7 @@ function SealCard({ pulse, verify, onVerify }) {
         </div>
       ) : null}
       <button type="button" className="v2h-seal-link" onClick={onVerify} aria-haspopup="dialog">{L("לבדוק את הספר בדפדפן שלך", "Check the book in your own browser")}</button>
+      <Go to="/ledger" className="v2h-seal-link">{L("ספר ההוכחות הפתוח: כל קביעה וכל ציון", "The open proof ledger: every call and every grade")}</Go>
     </aside>
   );
 }

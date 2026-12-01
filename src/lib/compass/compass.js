@@ -9,9 +9,9 @@
 // windows of the playbook (24 h, 48–72 h). Public copy follows the owner's rule: positive wording only.
 
 export const PERSONAS = Object.freeze([
-  Object.freeze({ id: "seller", he: "בעלי חנויות וסוחרים", en: "Store owners & sellers" }),
-  Object.freeze({ id: "creator", he: "משפיענים ויוצרי תוכן", en: "Creators & influencers" }),
-  Object.freeze({ id: "shopper", he: "קונים חכמים", en: "Smart shoppers" }),
+  Object.freeze({ id: "seller", he: "בעלי חנויות וסוחרים", short: "סוחרים", en: "Store owners & sellers" }),
+  Object.freeze({ id: "creator", he: "משפיענים ויוצרי תוכן", short: "משפיענים", en: "Creators & influencers" }),
+  Object.freeze({ id: "shopper", he: "קונים חכמים", short: "קונים", en: "Smart shoppers" }),
 ]);
 export const PERSONA_KEY = "ll.compass.persona";
 const IDS = new Set(PERSONAS.map((p) => p.id));

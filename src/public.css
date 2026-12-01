@@ -1582,3 +1582,5 @@ body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: #FAF9F7; }
 .lx-ed-pill .lx-ed-pct { color: #334155; }
 .lx-ed.is-compact .lx-ed-body { align-items: center; }
 .lx-ed-pill.is-inline { position: static; display: inline-flex; margin-bottom: 6px; box-shadow: none; border: 1px solid rgba(15, 23, 42, 0.06); }
+/* 📖 The proof tab's way into the open proof ledger (/ledger, openLedger.jsx). */
+.lx-rdr-ledger-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--lx-line-strong); border-radius: 14px; font-size: 15px; font-weight: 700; text-decoration: none; color: inherit; background: var(--lx-surface); }
