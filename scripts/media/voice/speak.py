@@ -42,6 +42,9 @@ from chatterbox.mtl_tts import ChatterboxMultilingualTTS  # noqa: E402
 ASR_MODEL = os.environ.get("LIKELINK_ASR_MODEL", "ivrit-ai/whisper-large-v3-turbo-ct2")
 MAX_CER = float(os.environ.get("LIKELINK_MAX_CER", "0.25"))  # a kept take must read back at least ~75% right (the reel asks 0.08)
 MIN_CHARS_PER_SEC = 6   # slower than this means the model babbled or stalled
+# LIKELINK_WORD_TIMES=1: keep each kept take's word times (from the same read-back), so a reel can time its captions
+# and cuts to the voice itself (video-studio). Off by default: the output is then exactly as before.
+WORD_TIMES = os.environ.get("LIKELINK_WORD_TIMES") == "1"
 
 
 def plain(s):
@@ -131,13 +134,16 @@ def main():
                 ta.save(raw, wav, model.sr)
                 m4a = raw[:-4] + ".m4a"
                 secs = trim(raw, m4a)
-                segs, _ = asr.transcribe(m4a, language="he", beam_size=1, vad_filter=False)
+                segs, _ = asr.transcribe(m4a, language="he", beam_size=1, vad_filter=False, word_timestamps=WORD_TIMES)
+                segs = list(segs)
                 heard = " ".join(s.text.strip() for s in segs).strip()
+                words = [{"w": w.word.strip(), "s": round(w.start, 2), "e": round(w.end, 2)}
+                         for s in segs for w in (s.words or [])] if WORD_TIMES else []
                 e = round(cer(text, heard), 3)
                 rate = round(n / max(secs, 0.1), 1)
                 score = e + (0.5 if rate < MIN_CHARS_PER_SEC else 0)
                 takes.append({"take": k, "file": m4a, "seconds": secs, "heard": heard, "cer": e,
-                              "charsPerSec": rate, "score": round(score, 3)})
+                              "charsPerSec": rate, "score": round(score, 3), "words": words})
                 print(f"line {i + 1} take {k}: {secs:.2f}s cer {e:.2f} rate {rate} in {time.time() - t:.0f}s | {heard}", flush=True)
             best = min(takes, key=lambda x: x["score"])
             name = f"{spec['id']}-{v['id']}-{i + 1:02d}.m4a"
@@ -145,6 +151,7 @@ def main():
             ok = best["cer"] <= MAX_CER and best["charsPerSec"] >= MIN_CHARS_PER_SEC
             clips.append({"line": i + 1, "file": name, "seconds": best["seconds"], "say": text,
                           "heard": best["heard"], "cer": best["cer"], "pass": ok,
+                          **({"words": best["words"]} if WORD_TIMES else {}),
                           "takes": [{k: t[k] for k in ("take", "seconds", "cer", "charsPerSec", "heard")} for t in takes]})
         # One continuous track too (0.25 s between lines), for quick listening.
         listing = os.path.join(tmp, "list.txt")

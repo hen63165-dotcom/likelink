@@ -1,0 +1,81 @@
+# 🎙️ The reels studio's narration (video-studio/voice/*.json; the owner, 1.12: "with my voice that you already keep").
+# Her sealed sample is opened on this runner only (scripts/radar-v2/voice.mjs), disguised first — pitch and formants
+# moved by scripts/radar-v2/voice.json's `pitch` (the owner, 30.11: "clone it so nobody knows it's me") — and then the
+# open model (Chatterbox Multilingual, MIT; Dicta's Hebrew vowels; ivrit.ai's speech recognition) speaks every line in
+# three takes, each read back and scored, with the kept take's word times (LIKELINK_WORD_TIMES) so the reel times its
+# captions and cuts to the voice. The lines go to the `reels-voice` pre-release. An unchanged clone of her voice is
+# never made; her sample is deleted from the runner after the run; nothing is posted.
+name: Reels studio voice
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "The narration spec (video-studio/voice/<id>.json)"
+        default: "video-studio/voice/radar-podcast.json"
+  push:
+    branches-ignore: [main]
+    paths:
+      - video-studio/voice/*.json
+      - .github/workflows/reels-voice.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reels-voice
+  cancel-in-progress: false
+
+jobs:
+  speak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SPEC: ${{ github.event.inputs.script || 'video-studio/voice/radar-podcast.json' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/huggingface
+            ~/.cache/dicta
+          key: own-voice-v2
+      - name: Her sample, disguised before anything hears it
+        env:
+          VOICE_MACHINE_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_V2_STATE_KEY: ${{ secrets.RADAR_V2_STATE_KEY }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          ref="$RUNNER_TEMP/ref.wav"
+          node scripts/radar-v2/voice.mjs open "$ref" | tee /tmp/open.txt
+          grep -q "opened" /tmp/open.txt || { echo "her sealed sample did not open: nothing is spoken"; exit 1; }
+          pitch=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("scripts/radar-v2/voice.json","utf8")).pitch||1.07)')
+          f=$(node -e "import('./scripts/radar-v2/voice.mjs').then(m=>console.log(m.disguiseFilter(Number(process.argv[1]))))" "$pitch")
+          ffmpeg -y -v error -i "$ref" -af "$f" -ar 24000 -ac 1 "$RUNNER_TEMP/moved.wav"
+          rm -f "$ref"
+          echo "disguised with pitch $pitch"
+      - name: Speak every line (three takes, read back, word times)
+        run: |
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts dicta-onnx faster-whisper
+          mkdir -p ~/.cache/dicta
+          gh release download model-files-v1.0 -R thewh1teagle/dicta-onnx -p '*.onnx' -D ~/.cache/dicta --skip-existing
+          f=$(ls ~/.cache/dicta/*int8*.onnx 2>/dev/null | head -1); [ -n "$f" ] || f=$(ls ~/.cache/dicta/*.onnx | head -1)
+          export DICTA_MODEL="$f" LIKELINK_MAX_CER=0.08 LIKELINK_WORD_TIMES=1
+          mkdir -p "$RUNNER_TEMP/out"
+          python scripts/media/voice/speak.py --script "$SPEC" --out "$RUNNER_TEMP/out" --takes 3 --ref "$RUNNER_TEMP/moved.wav" 2>/dev/null \
+            | grep -E "^(line|variant|tts loaded|niqqud)" | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/moved.wav"
+      - name: Keep the lines on the reels-voice pre-release
+        run: |
+          gh release view reels-voice >/dev/null 2>&1 || gh release create reels-voice --prerelease --title "Reels studio narration" --notes "The reels studio's narration (video-studio/voice/*.json): every line in a disguised clone of the owner's voice (never her unchanged voice), with its read-back and word times. Nothing here is posted."
+          cd "$RUNNER_TEMP/out" && gh release upload reels-voice -R "$GITHUB_REPOSITORY" --clobber ./*.m4a ./*-lines.json
+          ls -la

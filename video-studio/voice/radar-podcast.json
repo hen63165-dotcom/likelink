@@ -1,0 +1,13 @@
+{
+ "id": "radar-podcast",
+ "about": "The narration of the reel 'הראדאר של לייקלינק' (video-studio/reels/radar-podcast.mjs), in the owner's own voice disguised (the owner, 1.12: \"with my voice that you already keep\"). `say` is what the voice reads; the captions are in the reel's data. Spoken by .github/workflows/reels-voice.yml.",
+ "lines": [
+  { "say": "רוצים לדעת מה מתחיל לרוץ, עוד לפני שכולם מכירים?" },
+  { "say": "הראדאר של לייק לינק קורא כל בוקר את העולם, ומסמן מוצרים בתחילת העלייה." },
+  { "say": "מכונת התרחישים מראה את הצעד הבא: לסוחרים, למשפיענים ולקונים." },
+  { "say": "וכל קביעה ננעלת מראש בביטקוין, ומקבלת ציון בפומבי. גם הטעויות." },
+  { "say": "רוצים לראות מה הוא נעל השבוע?" },
+  { "say": "כתבו ראדאר בתגובות." }
+ ],
+ "variants": [{ "id": "v", "exaggeration": 0.5, "cfg": 0.5, "temperature": 0.7, "seed": 11 }]
+}
