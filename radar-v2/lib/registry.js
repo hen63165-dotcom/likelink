@@ -10,7 +10,7 @@
 // or how a pick is made (the changelog says what can be checked, never how a forecast is chosen). Pure.
 
 // The release. A new version is a new entry at the top of CHANGELOG and the numbers here; an entry is never edited.
-export const RELEASE = Object.freeze({ engine: "2.3.1", creative: "1.3.0", security: "1.1.0", format: 2, date: "2026-12-01" });
+export const RELEASE = Object.freeze({ engine: "2.4.0", creative: "1.3.0", security: "1.1.0", format: 2, date: "2026-12-01" });
 
 // The sealed book, format 2 (sealed from the first day, 30.11.2026), in the root's fixed order:
 //   g3 g7 g14 g30  growth claims per horizon (V2, the simple ranking, chance, the twin, the canary, side by side)
@@ -47,13 +47,13 @@ export const MODULES = Object.freeze({
   edge: Object.freeze([
     "radar-v2/edge/index.js", "radar-v2/edge/io.js", "radar-v2/edge/core.js", "radar-v2/edge/account.js", "radar-v2/edge/paypal.js", "radar-v2/edge/feed.js",
     "radar-v2/edge/geo.js", "radar-v2/edge/channels.js", "radar-v2/edge/evolve.js", "radar-v2/edge/watch.js", "radar-v2/edge/webpush.js", "radar-v2/edge/manifest.js",
-    "radar-v2/edge/seats.js", "radar-v2/edge/gold.js",
+    "radar-v2/edge/seats.js", "radar-v2/edge/gold.js", "radar-v2/edge/anchors.js",
   ]),
   pages: Object.freeze(["public/v2.html", "public/v2-verify.js", "public/v2-check.js", "src/lib/v2/trapCheck.js", "public/en.html", "public/v2-account.html", "public/v2-account.js", "public/v1-benchmark.html", "scripts/radar-v2/pages.mjs"]),
   sql: Object.freeze([
     "radar-v2/supabase/v2_tables.sql", "radar-v2/supabase/v2_accounts.sql", "radar-v2/supabase/v2_billing.sql", "radar-v2/supabase/v2_backups.sql", "radar-v2/supabase/v2_creative.sql",
     "radar-v2/supabase/v2_cron.sql", "radar-v2/supabase/v2_feed.sql", "radar-v2/supabase/v2_growth.sql", "radar-v2/supabase/v2_ledger_guard.sql", "radar-v2/supabase/v2_selfcheck_cron.sql",
-    "radar-v2/supabase/v2_watchers.sql", "radar-v2/supabase/v2_books.sql", "radar-v2/supabase/v2_seats.sql", "radar-v2/supabase/v2_telegram.sql", "radar-v2/supabase/v2_gold.sql", "radar-v2/supabase/v2_voice.sql",
+    "radar-v2/supabase/v2_watchers.sql", "radar-v2/supabase/v2_books.sql", "radar-v2/supabase/v2_seats.sql", "radar-v2/supabase/v2_telegram.sql", "radar-v2/supabase/v2_gold.sql", "radar-v2/supabase/v2_voice.sql", "radar-v2/supabase/v2_anchors.sql",
   ]),
   workflows: Object.freeze([".github/workflows/radar-v2.yml", ".github/workflows/radar-v2-sentinel.yml", ".github/workflows/radar-v2-creative.yml", ".github/workflows/radar-v2-pages.yml", ".github/workflows/radar-v2-shorts.yml", ".github/workflows/radar-v2-distill.yml", ".github/workflows/radar-v2-voice.yml", ".github/workflows/radar-v2-narration.yml"]),
   skills: Object.freeze([".claude/skills/skill-crypto-verifier/SKILL.md", ".claude/skills/skill-fortress-guard/SKILL.md", ".claude/skills/skill-model-evolver/SKILL.md", ".claude/skills/skill-zero-hype-authority/SKILL.md", ".claude/skills/viral-creative-engine/SKILL.md", ".claude/skills/growth-distributor/SKILL.md"]),
@@ -61,6 +61,17 @@ export const MODULES = Object.freeze({
 
 // The public changelog (Hebrew for the site, English for /en). What a reader can check, never how a pick is made.
 export const CHANGELOG = Object.freeze([
+  Object.freeze({
+    version: "2.4.0", date: "2026-12-01",
+    he: Object.freeze([
+      "עיגון בביטקוין, נבדק: פעם בשעה הרדאר מבקש משרתי OpenTimestamps את המשך הנתיב של כל הוכחה, ושומר אותה רק כשה־Merkle root של הבלוק בבלוקצ׳יין זהה למה שההוכחה מגיעה אליו. ההוכחה המלאה נשמרת פעם אחת ונשארת כפי שנכתבה.",
+      "לכל יום חתום: מספר הבלוק, הזמן שבו נכרה, וקובץ ‎.ots‎ מלא לבדיקה עצמאית (/api/v2/anchors).",
+    ]),
+    en: Object.freeze([
+      "Bitcoin anchoring, checked: once an hour the radar asks the OpenTimestamps calendars for the rest of each proof's path and keeps it only when the block's own Merkle root equals the one the proof arrives at. The complete proof is written once and stays as written.",
+      "For every sealed day: the block number, when it was mined, and a complete .ots file to check independently (/api/v2/anchors).",
+    ]),
+  }),
   Object.freeze({
     version: "2.3.1", date: "2026-12-01",
     he: Object.freeze([
