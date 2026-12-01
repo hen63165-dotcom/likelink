@@ -10,7 +10,7 @@
 // or how a pick is made (the changelog says what can be checked, never how a forecast is chosen). Pure.
 
 // The release. A new version is a new entry at the top of CHANGELOG and the numbers here; an entry is never edited.
-export const RELEASE = Object.freeze({ engine: "2.4.0", creative: "1.3.0", security: "1.1.0", format: 2, date: "2026-12-01" });
+export const RELEASE = Object.freeze({ engine: "2.4.1", creative: "1.4.0", security: "1.1.0", format: 2, date: "2026-12-01" });
 
 // The sealed book, format 2 (sealed from the first day, 30.11.2026), in the root's fixed order:
 //   g3 g7 g14 g30  growth claims per horizon (V2, the simple ranking, chance, the twin, the canary, side by side)
@@ -61,6 +61,17 @@ export const MODULES = Object.freeze({
 
 // The public changelog (Hebrew for the site, English for /en). What a reader can check, never how a pick is made.
 export const CHANGELOG = Object.freeze([
+  Object.freeze({
+    version: "2.4.1", date: "2026-12-01",
+    he: Object.freeze([
+      "כל הטקסטים של רדאר V2 כותבים „ננעל מראש”: הדף, דפי ההוכחה, העדכונים, הסרטונים, הקרוסלות וכרטיס ההוכחה. התזמון מול השוק נמדד במרוץ מול החיפוש של גוגל, ויופיע בטקסט רק כשהרקורד יראה אותו.",
+      "שער האיכות של הקריאייטיב פוסל מעכשיו כל טענת „לפני השוק” או „לפני כולם”. התבניות הקודמות הוצאו משימוש ונשמרו כפי שנכתבו.",
+    ]),
+    en: Object.freeze([
+      "Every Radar V2 text says \"locked in advance\": the page, the proof pages, the feed, the reels, the carousels and the proof card. The timing against the market is measured by the race against Google's search and will appear in a text once the record shows it.",
+      "The creative gate now refuses any \"before the market\" or \"before everyone\" claim. The earlier templates are retired and kept as written.",
+    ]),
+  }),
   Object.freeze({
     version: "2.4.0", date: "2026-12-01",
     he: Object.freeze([

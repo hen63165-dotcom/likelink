@@ -7,7 +7,7 @@ export const TIPS = Object.freeze({
     en: "Every morning the radar stamps what it measured with a Bitcoin timestamp, so anyone can confirm the data stayed exactly as sealed.",
   },
   envelope: {
-    he: "כל בוקר הרדאר נועל בחירות לפני כולם, מראה כאן רק את השינוי בהזמנות מאז הנעילה, ופותח את התוכן לכולם ביום הציון.",
+    he: "כל בוקר הרדאר נועל בחירות מראש, מראה כאן רק את השינוי בהזמנות מאז הנעילה, ופותח את התוכן לכולם ביום הציון.",
     en: "Every morning the radar locks its picks ahead of everyone, shows here only the change in orders since the lock, and opens them to all on grading day.",
   },
   sample: { he: "לחצו לבדיקה מיידית", en: "Tap for an instant check" },

@@ -1,5 +1,5 @@
 // The home page of LikeLink / Radar V2 (the owner, 29.11). One promise, readable in three seconds: product
-// forecasts locked before the market moves. The memorable thing is the seal: the newest sealed day's root,
+// forecasts locked in advance. The memorable thing is the seal: the newest sealed day's root,
 // as the server recomputed it. Everything else is quiet. Every number is read from a record (the V2
 // function's pulse, verify, feed and plans; the existing radar's public board); before the first sealed
 // day the page says when the book opens, never a badge it has not earned. Voice: skill-zero-hype-authority.
@@ -235,7 +235,7 @@ function Metrics({ board }) {
       <h2 id="v2h-metrics" className="v2h-h3">{L("המספרים המאומתים", "The verified numbers")}</h2>
       <div className="v2h-metric-grid">
         <div className="v2h-metric">
-          <p className="v2h-metric-label">{L("ימי הקדמה לפני השוק · רדאר V2", "Lead time before the market · Radar V2")}</p>
+          <p className="v2h-metric-label">{L("ימים מהנעילה עד הזינוק · רדאר V2", "Days from the lock to the rise · Radar V2")}</p>
           <p className="v2h-metric-value">{L("נמדדים מהציון הראשון", "Measured from the first grade")}</p>
           <p className="v2h-fine">{L(`מרגע הנעילה החתומה ועד שהשוק הגיע. הציון הראשון ב־${dmy("2026-12-07")}, ואחריו בכל דף הוכחה.`, "From the sealed lock until the market arrived. The first grade is on 7.12.2026, then on every proof page.")}</p>
         </div>
@@ -591,8 +591,8 @@ function HowItWorks({ pulse, verify, board, open, onToggle }) {
       <details className="v2h-how" open={open} onToggle={(e) => onToggle(e.currentTarget.open)} id="spec">
         <summary>{L(HOME.how, "How does the radar work?")} <ChevronDown size={18} aria-hidden="true" className="v2h-how-chev" /></summary>
         <div className="v2h-how-body">
-          <p>{L(HOME.lead, "Every morning Radar V2 marks products whose orders are starting to rise, before they become a trend.")}</p>
-          <p>{L(HOME.sentence, "Every forecast is locked before the market moves — with no way to edit or change it after the fact.")}</p>
+          <p>{L(HOME.lead, "Every morning Radar V2 marks products whose orders are starting to rise, and locks the forecast in advance.")}</p>
+          <p>{L(HOME.sentence, "Every forecast is locked in advance and stays exactly as it was written, with zero changes after the fact.")}</p>
           <p>{L(HOME.graded, "Every forecast is graded in public on the day set for it, misses included.")}</p>
           <Metrics board={board} />
           <Spec pulse={pulse} verify={verify} />

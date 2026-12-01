@@ -78,7 +78,7 @@ const sample = (kind, layout, head, sub, stamp, p) => ({ kind, layout, template:
 const spare = products.filter((p) => !posts.some((x) => x.id === p.id)).reverse();
 for (const [kind, layout, head, sub, stamp] of [
   ["reveal", "editorial", "ננעל 7 ימים לפני הזינוק", "\u2066+117%\u2069 בהזמנות", "נחתם 20.11 · בלוק ביטקוין 976,711"],
-  ["find", "gallery", "תפסנו אותו לפני כולם", "\u2066+64%\u2069 הזמנות בשבוע", "נחתם היום בביטקוין · הציון בפומבי ב־14.12"],
+  ["find", "gallery", "תפסנו אותו כשהעולם עוד שקט", "\u2066+64%\u2069 הזמנות בשבוע", "נחתם היום בביטקוין · הציון בפומבי ב־14.12"],
 ]) {
   for (let i = 0; i < 6 && spare.length; i++) if (await rendered(sample(kind, layout, head, sub, stamp, spare.shift()))) break;
 }

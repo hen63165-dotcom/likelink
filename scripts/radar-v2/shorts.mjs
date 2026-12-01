@@ -30,7 +30,7 @@ body{display:flex;flex-direction:column;justify-content:space-between;padding:14
 export function slides(n) {
   const page = (body) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>${BASE}</style></head><body>${body}</body></html>`;
   return [
-    page(`<div><p class="brand">LikeLink · רדאר V2</p><p class="h">נעול מראש<br>ב־${esc(heDay(n.d))}</p><p class="p">לפני שהשוק זז. ללא אפשרות עריכה או שינוי בדיעבד.</p></div>
+    page(`<div><p class="brand">LikeLink · רדאר V2</p><p class="h">נעול מראש<br>ב־${esc(heDay(n.d))}</p><p class="p">בלי שום שינוי בדיעבד. הציון מתפרסם בפומבי.</p></div>
       <div class="slab"><p class="foot">טביעת האצבע של אותו יום (SHA-256)</p><p class="mono">${esc(n.root)}</p></div><p class="foot">חתום ומעוגן בביטקוין</p>`),
     page(`<div><p class="brand">LikeLink · רדאר V2</p><p class="h">הציון אחרי ${esc(n.h)} ימים</p></div>
       <div class="slab">${n.lines.map((l) => `<p class="row">${esc(l)}</p>`).join("")}</div><p class="foot">ההחטאות נשארות בספר.</p>`),

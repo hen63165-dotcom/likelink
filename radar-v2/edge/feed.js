@@ -38,7 +38,7 @@ export const israelDay = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", 
 /** The wording, two variants per kind. Each line is a fact from the record or a fixed rule. */
 export const VARIANTS = Object.freeze({
   proof: Object.freeze([
-    (x) => [`רדאר V2 · ${heDate(x.d)}`, `ננעלו ${x.claims} תחזיות לפני שהשוק זז.`, `שורש היום: ${x.root}`, x.signed ? "חתום בחתימה הדיגיטלית של הרדאר." : null, x.bitcoin ? `נשלח ל־${x.bitcoin} יומני זמן של ביטקוין.` : null, "כל תחזית מקבלת ציון בפומבי ביום שנקבע לה, גם כשהיא מחטיאה.", `אימות: ${x.link}`],
+    (x) => [`רדאר V2 · ${heDate(x.d)}`, `ננעלו מראש ${x.claims} תחזיות.`, `שורש היום: ${x.root}`, x.signed ? "חתום בחתימה הדיגיטלית של הרדאר." : null, x.bitcoin ? `נשלח ל־${x.bitcoin} יומני זמן של ביטקוין.` : null, "כל תחזית מקבלת ציון בפומבי ביום שנקבע לה, גם כשהיא מחטיאה.", `אימות: ${x.link}`],
     (x) => [`${heDate(x.d)} · ${x.claims} תחזיות חדשות נחתמו מראש ברדאר V2.`, "החתימה נבדקת בדפדפן, בלי לסמוך עלינו.", `שורש היום: ${x.root}`, `אימות: ${x.link}`],
   ]),
   log: Object.freeze([

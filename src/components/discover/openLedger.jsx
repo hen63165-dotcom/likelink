@@ -197,7 +197,7 @@ function Certificate({ cert, focus }) {
   );
 }
 
-const SHORT = Object.freeze({ fresh: { he: "מוצר חדש", en: "new product" }, early: { he: "לפני כולם", en: "before everyone" }, kinds: { he: "סוג חדש", en: "new kind" }, stages: { he: "סוג בעלייה", en: "rising kind" }, prelaunch: { he: "לפני מכירה ראשונה", en: "before the first sale" } });
+const SHORT = Object.freeze({ fresh: { he: "מוצר חדש", en: "new product" }, early: { he: "קביעה מוקדמת", en: "early call" }, kinds: { he: "סוג חדש", en: "new kind" }, stages: { he: "סוג בעלייה", en: "rising kind" }, prelaunch: { he: "לפני מכירה ראשונה", en: "before the first sale" } });
 
 function AnchorDay({ a }) {
   return (

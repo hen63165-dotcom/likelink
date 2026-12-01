@@ -37,7 +37,7 @@ export const signed = (n) => (Number.isFinite(n) ? `⁦${n > 0 ? "+" : ""}${roun
  * the yardsticks) are graded by other definitions and are listed apart, never blended into this number.
  */
 export const TREND_BOOKS = Object.freeze({
-  early: { he: "קביעות לפני כולם", en: "Before-everyone calls", ruleHe: "הזמנות +15% תוך 14 יום", ruleEn: "Orders +15% within 14 days" },
+  early: { he: "קביעות מוקדמות", en: "Early calls", ruleHe: "הזמנות +15% תוך 14 יום", ruleEn: "Orders +15% within 14 days" },
   stages: { he: "קביעות עלייה", en: "Rising calls", ruleHe: "הזמנות +15% תוך 14 יום", ruleEn: "Orders +15% within 14 days" },
   fresh: { he: "מוצרים חדשים שמתחילים לרוץ", en: "New products starting to run", ruleHe: "הזמנות +50% בקריאה של היום ה־14", ruleEn: "Orders +50% at the day-14 reading", hitPct: 50 },
   prelaunch: { he: "לפני המכירה הראשונה", en: "Before the first sale", ruleHe: "פי 3 בהזמנות, 300 לפחות, תוך 21 יום", ruleEn: "3× orders, 300 or more, within 21 days" },
@@ -393,7 +393,7 @@ export const COPY = Object.freeze({
   title: { he: "ספר ההוכחות הפתוח", en: "The Open Proof Ledger" },
   lead: { he: "כל קביעה של הרדאר נחתמת מראש, נעגנת בבלוק ביטקוין ומקבלת ציון בפומבי, כולל הטעויות. כל מספר בעמוד מחושב מהרשומות החתומות עצמן.", en: "Every radar call is sealed in advance, anchored in a Bitcoin block and graded in public, misses included. Every number on this page is computed from the sealed records themselves." },
   pulse: { he: "דופק השוק היום", en: "The market's pulse today" },
-  before: { he: "לפני כולם", en: "Before everyone" },
+  before: { he: "מתחילים לרוץ", en: "Starting to run" },
   beforeLead: { he: "מוצרים חדשים שהרדאר חתם היום ובימים האחרונים: קטנים, בקצב עלייה, עם מעט מודעות דומות בעולם.", en: "New products the radar sealed today and in recent days: small, rising, with few similar listings worldwide." },
   sealedLead: { he: "התוכן של כל קביעה נפתח לכולם ביום הציון שלה. עד אז מוצגים יום החתימה, התחום, הקצב והשינוי בהזמנות מאז החתימה.", en: "Each call's content opens to everyone on its grading day. Until then: the seal day, the shop area, the pace and the change in orders since the seal." },
   rate: { he: "אחוז פגיעה מאומת", en: "Verified hit rate" },

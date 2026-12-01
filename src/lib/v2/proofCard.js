@@ -43,7 +43,7 @@ export function drawCard(canvas, card) {
   ctx.font = "500 50px ui-monospace, Menlo, Consolas, monospace"; ctx.fillStyle = "#7ddfa8";
   ctx.fillText(card.hash || "—", 110, 470);
   ctx.direction = "rtl"; ctx.textAlign = "right";
-  ctx.font = "500 30px Heebo, Arial, sans-serif"; ctx.fillStyle = "#a9b6c5"; ctx.fillText("ננעל לפני שהשוק זז — ללא אפשרות עריכה בדיעבד", x, 570);
+  ctx.font = "500 30px Heebo, Arial, sans-serif"; ctx.fillStyle = "#a9b6c5"; ctx.fillText("ננעל מראש — בלי שום שינוי בדיעבד", x, 570);
   ctx.font = "500 38px Heebo, Arial, sans-serif"; ctx.fillStyle = "#eef3f8";
   y = 720;
   for (const b of card.body) for (const l of wrap(ctx, b, W - 180)) { if (y > H - 220) break; ctx.fillText(l, x, y); y += 54; }

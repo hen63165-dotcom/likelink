@@ -81,7 +81,7 @@ test("a find is published only while the radar's calls are open, with 'before ev
   assert.equal(planPost({ board, locked: true, today: "2026-12-01" }).publish, false, "behind the lock a find stays sealed");
   const open = planPost({ board, locked: false, today: "2026-12-01" });
   assert.equal(open.post.kind, "find");
-  assert.equal(open.post.head, "תפסנו אותו לפני כולם");
+  assert.equal(open.post.head, "תפסנו אותו כשהעולם עוד שקט");
   assert.equal(open.post.stamp, "נחתם היום בביטקוין · הציון בפומבי ב־15.12");
   const loud = planPost({ board: { fresh: { risers: [{ ...riser, known: { world: { before: false } } }] } }, locked: false, today: "2026-12-01" });
   assert.equal(loud.post.head, "המוצר שמתחיל לרוץ עכשיו");

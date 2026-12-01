@@ -235,11 +235,11 @@ export function shortOf(post, e, g, { heDay, h }) {
   const link = channelLink(post.id, "youtube");
   const title = `רדאר V2 · ציון ${h} ימים לתחזיות שננעלו ב־${heDay(e.d)}`.slice(0, 95);
   const description = [
-    `התחזיות ננעלו ב־${heDay(e.d)}, לפני שהשוק זז. טביעת האצבע (SHA-256) של אותו יום: ${e.root}.`,
+    `התחזיות ננעלו מראש ב־${heDay(e.d)}. טביעת האצבע (SHA-256) של אותו יום: ${e.root}.`,
     `הציון אחרי ${h} ימים:`, ...lines,
     "ההחטאות נשארות בספר.",
     `ההוכחה המלאה: ${link}`,
-    "כל תחזית ננעלת מראש לפני שהשוק זז — ללא אפשרות עריכה או שינוי בדיעבד. אין באמור ייעוץ השקעות.",
+    "כל תחזית ננעלת מראש — בלי שום שינוי בדיעבד. אין באמור ייעוץ השקעות.",
     "#Shorts",
   ].join("\n");
   return { id: post.id, d: e.d, h, root: e.root, chain: e.chain, lines, title, description, link, proof: `${SITE}/proof/${post.id}` };

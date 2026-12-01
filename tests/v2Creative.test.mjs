@@ -363,3 +363,41 @@ test("the runner fetches the sealed sample with the machine's secret, and keeps 
   assert.equal(await fetchSealed({ VOICE_MACHINE_SECRET: "machine-secret-1" }, async () => Response.json({ sealed: "00ff" })), null, "anything but a sealed sample is refused");
   assert.equal(await fetchSealed({ VOICE_MACHINE_SECRET: "machine-secret-1" }, async () => new Response("", { status: 404 })), null);
 });
+
+// 1.12, the radar's own records: the race against Google's search had it first on 0 of 9 sealed calls, the news on 0,
+// the open blog feeds on 0. A timing claim ("before the market moves", "before everyone", "before anyone ordered
+// stock") is said only once the record shows it; until then every text says what the seal proves: locked in advance.
+test("no unproven timing claim: the gate refuses it, the active templates and every V2 surface say 'locked in advance'", async () => {
+  const { UNPROVEN_LEAD, TEMPLATES, activeIndices } = await import("../radar-v2/lib/creative.js");
+  const f = facts();
+  const ok = buildPackage(f);
+  assert.ok(creativeQa(ok, f).ok);
+  for (const bad of ["נעל 46 תחזיות, לפני שהשוק זז.", "הוא ננעל לפני כולם.", "ננעלה לפני שמישהו הזמין מלאי.", "locked before the market moves"]) {
+    const p = structuredClone(ok);
+    p.reel.scenes[1].say = bad;
+    assert.ok(creativeQa(p, f).checks.some((c) => c.id === "no_unproven_lead" && !c.ok), bad);
+  }
+  assert.doesNotMatch("ננעל ב־1.12 לפני יום הבדיקה", UNPROVEN_LEAD);
+  // Every active template, with every format's facts, says nothing the gate refuses; the retired ones are never built.
+  const all = { ...f, hit: { d: "2026-11-24", pct: 64, h: 7, graded: "2026-11-29" }, trap: { d: "2026-11-24", line: 10, h: 7, graded: "2026-11-29" } };
+  for (const kind of ["reel", "carousel", "post"]) {
+    for (const i of activeIndices(kind)) {
+      const t = TEMPLATES[kind][i];
+      if (t.format === "trapwarn") continue;
+      const text = JSON.stringify(t.scenes?.(all) || t.slides?.(all) || t.lines?.(all));
+      assert.doesNotMatch(text, UNPROVEN_LEAD, t.id);
+    }
+    for (const id of ["live@1", "receipt@1"]) assert.ok(TEMPLATES[kind].find((t) => t.id === `${kind}.${id}`).retired, `${kind}.${id} retired`);
+  }
+  for (const v of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+    const pkg = buildPackage(all, { variants: { reel: v, carousel: v, post: v } });
+    assert.doesNotMatch(JSON.stringify(pkg), UNPROVEN_LEAD, pkg.templates.reel);
+  }
+  // The pages, the proof pages, the feed, the channels, the proof card, the Shorts and the Wix page.
+  const files = ["public/v2.html", "public/en.html", "src/components/discover/luxe.jsx", "src/components/discover/radarHome.jsx", "src/lib/v2Home.js", "src/lib/v2/proofCard.js", "src/wix/WixRadar.jsx", "radar-v2/edge/geo.js", "radar-v2/edge/channels.js", "radar-v2/edge/feed.js", "scripts/radar-v2/shorts.mjs"];
+  const said = /לפני\s+(?:ש?השוק|כולם|שכולם)|ללא אפשרות|before the market|before everyone|before they become|cannot be edited/i;
+  for (const file of files) {
+    const code = readFileSync(file, "utf8").split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
+    assert.doesNotMatch(code, said, file);
+  }
+});
