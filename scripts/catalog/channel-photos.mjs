@@ -31,15 +31,24 @@ export function hasWords(tokens = []) {
   return (Array.isArray(tokens) ? tokens : []).some((t) => /[A-Za-z]{3,}|[֐-׿]{2,}|[一-鿿]|\d+\s?%|[$₪¥€]\s?\d|\d\s?[$₪¥€]/.test(String(t || "")));
 }
 
-export const OVERLAY = Object.freeze({ maxWords: 8, maxArea: 0.06, conf: 70 });
+// Two reads of the same photo (1.12, the first softened run passed an infographic: a banner "COLORFUL ABS MAGNETIC
+// TILES" over the top and four selling boxes down the side, read with confidence under 70 except "magnetic tiles"):
+// every refusal looks at every word read with confidence ≥ `sense` (a low-confidence word is still a word on the
+// photo), and only the words that may stay are read at `conf`. A word in the top or bottom `edge` of the photo, at
+// least `bannerHeight` of its height tall, is a banner laid over it.
+export const OVERLAY = Object.freeze({ maxWords: 8, maxArea: 0.06, conf: 70, sense: 30, edge: 0.15, bannerHeight: 0.025 });
 // Words a seller lays over a photo to sell, never what a product or its box prints about itself.
 export const MARKETING = new Set(("sale sales free shipping ship delivery discount discounts coupon coupons deal deals hot new arrival arrivals " +
   "best bestseller seller sellers top quality guarantee guaranteed gift gifts buy get price prices promo promotion limited offer offers bonus save " +
   "cheap cheapest order orders now only store shop shops official authentic genuine brand brands upgrade upgraded premium luxury perfect ideal " +
   "popular trending trend viral fast express stock choice vip bundle pcs piece pieces package includes include included size sizes material " +
-  "materials feature features function functions specification specifications details detail color colors colour colours step steps how use usage " +
-  "instructions easy capacity portable design designed durable multifunctional multifunction suitable powerful comfortable protection warranty " +
-  "year years hours days super amazing wow click link tiktok instagram").split(" "));
+  "materials feature features function functions specification specifications details detail color colors colour colours colorful colourful " +
+  "step steps how use usage instructions easy capacity portable design designed durable multifunctional multifunction suitable powerful " +
+  "comfortable protection warranty year years hours days super amazing wow click link tiktok instagram smooth secure safe safety soft strong " +
+  "lightweight light weight waterproof foldable adjustable washable breathable rechargeable reusable ergonomic sturdy stable anti slip proof " +
+  "assorted randomly random rounded edges connection high large small mini huge multiple various versatile convenient practical efficient " +
+  "effective professional advanced innovative unique stylish fashion fashionable elegant beautiful cute lovely fun creative educational " +
+  "learning develop development improve skills").split(" "));
 // Labels products print that a word list may not hold.
 const PRINTED = new Set(["usb", "led", "lcd", "hdmi", "abs", "pvc", "diy", "rgb", "eva", "pu", "ml", "mah"]);
 
@@ -61,28 +70,33 @@ export function labelWords(title = "", dict = null) {
  * Returns { ok: true, printed } or { ok: false, reason, words }.
  */
 export function photoVerdict(words = [], size = {}, { dict = null, labels = [] } = {}) {
-  const toks = (Array.isArray(words) ? words : [])
-    .filter((w) => Number(w?.conf) >= OVERLAY.conf)
-    .map((w) => ({ ...w, text: String(w.text || "").trim() }))
+  const clean = (Array.isArray(words) ? words : [])
+    .map((w) => ({ ...w, text: String(w?.text || "").trim(), conf: Number(w?.conf) }))
     .filter((w) => w.text && /[\p{L}\p{N}]/u.test(w.text));
-  const read = toks.map((w) => w.text).slice(0, 8);
-  if (!toks.length) return { ok: true, printed: [] };
-  const all = toks.map((w) => w.text).join(" ");
+  const sensed = clean.filter((w) => w.conf >= OVERLAY.sense);
+  const toks = clean.filter((w) => w.conf >= OVERLAY.conf);
+  const read = sensed.map((w) => w.text).slice(0, 10);
   const no = (reason) => ({ ok: false, reason, words: read });
+  const all = sensed.map((w) => w.text).join(" ");
   if (/[\u3400-\u9fff\uf900-\ufaff]/u.test(all)) return no("chinese_text");
   if (/[\u0590-\u05ff]{2,}/u.test(all)) return no("hebrew_text");
   if (/\d\s?%|%\s?\d|[$₪¥€£]\s?\d|\d\s?[$₪¥€£]|\b(usd|ils|rmb|nis)\b/i.test(all)) return no("price_or_percent");
   if (hasBrandName(all) || makerBrand(all) || modelCode(all) || COPY_CLAIM.test(all)) return no("brand_or_model");
-  const latin = letters(all);
-  if (latin.some((w) => MARKETING.has(w))) return no("marketing_text");
-  if (latin.some((w) => labels.includes(w))) return no("brand_or_model");
-  if (!dict) return hasWords(toks.map((w) => w.text)) ? no("words_on_photo") : { ok: true, printed: [] };
-  if (latin.some((w) => !dict.has(w) && !PRINTED.has(w))) return no("unknown_word");
-  if (toks.length > OVERLAY.maxWords) return no("text_heavy");
-  const area = Number(size?.width) * Number(size?.height);
-  const covered = toks.reduce((s, w) => s + Math.max(0, Number(w.width) || 0) * Math.max(0, Number(w.height) || 0), 0);
+  const sensedLatin = letters(all);
+  if (sensedLatin.some((w) => MARKETING.has(w))) return no("marketing_text");
+  if (sensedLatin.some((w) => labels.includes(w))) return no("brand_or_model");
+  const H = Number(size?.height);
+  const W = Number(size?.width);
+  if (H > 0 && sensed.some((w) => /[A-Za-z]{3,}/.test(w.text) && Number(w.height) >= OVERLAY.bannerHeight * H && (Number(w.top) + Number(w.height) <= OVERLAY.edge * H || Number(w.top) >= (1 - OVERLAY.edge) * H))) return no("banner_text");
+  if (sensed.filter((w) => /[A-Za-z]{3,}/.test(w.text)).length > OVERLAY.maxWords) return no("text_heavy");
+  if (!toks.length && !sensedLatin.length) return { ok: true, printed: [] };
+  if (!dict) return hasWords(sensed.map((w) => w.text)) ? no("words_on_photo") : { ok: true, printed: [] };
+  const sureLatin = letters(toks.map((w) => w.text).join(" "));
+  if (sureLatin.some((w) => !dict.has(w) && !PRINTED.has(w))) return no("unknown_word");
+  const area = W * H;
+  const covered = sensed.reduce((s, w) => s + Math.max(0, Number(w.width) || 0) * Math.max(0, Number(w.height) || 0), 0);
   if (!(area > 0) || covered / area > OVERLAY.maxArea) return no("text_heavy");
-  return { ok: true, printed: latin };
+  return { ok: true, printed: sureLatin };
 }
 
 /** The dictionary's lower-case entries (no proper names), or null when the runner has none. */

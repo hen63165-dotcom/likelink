@@ -141,6 +141,15 @@ test("the photo rule: small plain words printed on a product or its box pass; ov
     [[w("Zorblex")], "unknown_word"],
     [Array.from({ length: 9 }, () => w("tiles")), "text_heavy"],
     [[w("MAGNETIC", { width: 600, height: 120 })], "text_heavy"],
+    // 1.12, the first softened run: an infographic passed because its banner and selling boxes were read with low
+    // confidence. Every refusal now reads every word at confidence ≥ 30, and a banner along an edge is refused.
+    [[w("MAGNETIC", { top: 10, height: 45 }), w("TILES", { top: 10, height: 45 })], "banner_text"],
+    [[w("TILES", { top: 760, height: 30 })], "banner_text"],
+    [[w("MAGNETIC"), w("TILES"), w("DURABLE", { conf: 41 })], "marketing_text"],
+    [[w("MAGNETIC"), w("SMOOTH", { conf: 35 }), w("EDGES", { conf: 35 })], "marketing_text"],
+    [[w("Magcubic", { conf: 40 })], "brand_or_model"],
+    [[w("八", { conf: 35 })], "chinese_text"],
+    [Array.from({ length: 9 }, (_, i) => w(`tiles`, { conf: 35, top: 200 + i * 20 })), "text_heavy"],
   ]) {
     const v = photoVerdict(words, size, { dict });
     assert.equal(v.ok, false, words.map((x) => x.text).join(" "));
