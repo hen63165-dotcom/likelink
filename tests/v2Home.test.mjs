@@ -128,3 +128,22 @@ test("the seal card's state: loading, unread and a refused record never read as 
   const src = (await import("node:fs")).readFileSync(new URL("../src/components/discover/radarHome.jsx", import.meta.url), "utf8");
   assert.match(src, /sealStateLine\(state\)/, "the seal card asks the state first");
 });
+
+// 1.12, the owner: "complete the anchoring to a block and update me with proof the moment it is verified". The seal
+// card names the block only from the pulse's anchor (written after the block's own Merkle root matched).
+test("the anchor line: the newest anchored day's block and when it was mined, linked to the block; nothing invented", async () => {
+  const { anchorLine } = await import("../src/lib/v2Home.js");
+  const block = "0000000000000000000134b4d83cbec0fb14282b7c38fc6d65bae69dbfeca577";
+  const p = { latest: { d: "2026-12-01" }, anchor: { d: "2026-12-01", height: 978266, block, time: "2026-12-01T01:09:42+00:00" } };
+  const a = anchorLine(p);
+  assert.equal(a.height, 978266);
+  assert.equal(a.href, `https://mempool.space/block/${block}`);
+  assert.equal(a.he, "היום הזה נמצא בתוך בלוק ביטקוין 978,266 (נכרה ב־1.12 03:09), נבדק מול הבלוק עצמו");
+  assert.match(a.en, /inside Bitcoin block 978,266 \(mined 2026-12-01 01:09 UTC\)/);
+  const older = anchorLine({ latest: { d: "2026-12-02" }, anchor: { ...p.anchor, d: "2026-11-30", height: 978221 } });
+  assert.match(older.he, /^היום 30\.11\.2026 נמצא בתוך בלוק ביטקוין 978,221/);
+  for (const bad of [null, {}, { latest: { d: "2026-12-01" } }, { latest: { d: "2026-11-30" }, anchor: p.anchor }, { latest: p.latest, anchor: { ...p.anchor, height: 0 } }, { latest: p.latest, anchor: { ...p.anchor, block: "f".repeat(64) } }, { latest: p.latest, anchor: { ...p.anchor, d: "2026-11-01" } }]) {
+    assert.equal(anchorLine(bad), null, JSON.stringify(bad));
+  }
+  assert.doesNotMatch(a.he, /(^|[^א-ת])(לא|אין|ללא)([^א-ת]|$)|!/);
+});
