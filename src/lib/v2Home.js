@@ -163,6 +163,28 @@ export function trustedVerify(v, day) {
   return v;
 }
 
+/**
+ * What the seal card may say about the book right now (1.12, an audit of the live home: for the second before the
+ * pulse arrived the card said "waiting for the first daily seal" on a day two were sealed):
+ * `loading` (the pulse is on its way: undefined), `unread` (the server's answer failed: null), `checking` (the server
+ * reported sealed days the page refused as untrusted), `sealed`, else `before` (before the first day) / `waiting`.
+ */
+export function sealState(p, now = Date.now()) {
+  if (p === undefined) return "loading";
+  if (!p) return "unread";
+  if (Number(p.sealedDays) > 0 && p.latest) return "sealed";
+  if (p.guarded) return "checking";
+  return israelDay(now) < V2_START_DAY ? "before" : "waiting";
+}
+
+/** The line for a state with nothing sealed to show; null for the states that use `waitingLine`. */
+export function sealStateLine(state) {
+  if (state === "loading") return { he: "קורא את ספר החתימות מהשרת…", en: "Reading the sealed book from the server…" };
+  if (state === "unread") return { he: "ספר החתימות פתוח לבדיקה בדף האימות ובספר ההוכחות הפתוח.", en: "The sealed book is open to check on the verification page and in the open proof ledger." };
+  if (state === "checking") return { he: "הרשומה האחרונה בבדיקה חוזרת. הפרטים בדף האימות.", en: "The latest record is being checked again. The details are on the verification page." };
+  return null;
+}
+
 /** What the page says while it waits for a seal: before the first day, the first day; after it, today's run. */
 export function waitingLine(p, now = Date.now()) {
   const today = israelDay(now);

@@ -10,7 +10,7 @@ import { StoryStrip } from "./StoryStrip.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { TIPS, statusTip } from "../../lib/v2/tips.js";
-import { CANCEL, GENESIS, HOME, ROUTES, countdown, envelopeSummary, hottestEnvelope, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
+import { CANCEL, GENESIS, HOME, ROUTES, countdown, envelopeSummary, hottestEnvelope, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, sealState, sealStateLine, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
 import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
 import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { CLOUD } from "../../constants/cloud.js";
@@ -127,11 +127,14 @@ function SealCard({ pulse, verify, onVerify }) {
   const sealed = Number(pulse?.sealedDays) > 0 ? pulse.latest : null;
   const groups = hashGroups(verify?.root);
   const noLock = sealed?.lock === "NO_LOCK";
+  const state = sealState(pulse);
+  const stateLine = sealStateLine(state);
+  const dayLabel = state === "loading" ? "…" : state === "before" || state === "waiting" ? L("לפני היום הראשון", "Before day one") : L("בדף האימות", "On the verification page");
   return (
     <aside className="v2h-seal" aria-labelledby="v2h-seal-title" aria-live="polite">
       <div className="v2h-seal-head">
         <h2 id="v2h-seal-title">{L("ספר החתימות", "The sealed book")}</h2>
-        <span className="v2h-seal-day">{sealed ? <Ltr>{dmy(sealed.d)}</Ltr> : L("לפני היום הראשון", "Before day one")}</span>
+        <span className="v2h-seal-day">{sealed ? <Ltr>{dmy(sealed.d)}</Ltr> : dayLabel}</span>
       </div>
       <p className="v2h-seal-label">{L("שורש היום", "The day's root")} <Ltr>SHA-256</Ltr></p>
       <div className={`v2h-hash${sealed && verify?.root ? " is-set" : ""}`} dir="ltr" aria-label={sealed && verify?.root ? verify.root : L("עוד לא נחתם", "Not sealed yet")}>
@@ -148,6 +151,8 @@ function SealCard({ pulse, verify, onVerify }) {
               : L(`${nf.format(sealed.claims || 0)} תחזיות ננעלו ביום הזה`, `${sealed.claims || 0} forecasts sealed that day`)}</li>
             <li>{sealed.signed ? L("נחתם בחתימה דיגיטלית", "Signed with a digital signature") : L("החתימה הדיגיטלית בדרך", "The digital signature is on its way")}{sealed.bitcoin ? L(` · נשלח לעיגון בביטקוין (${nf.format(sealed.bitcoin)})`, ` · sent to Bitcoin anchoring (${sealed.bitcoin})`) : ""}</li>
           </>
+        ) : stateLine ? (
+          <li>{L(stateLine.he, stateLine.en)}</li>
         ) : (
           <li>{L(`${waitingLine(pulse).he}. ${HOME.runNote} מאותו בוקר כל יום נקשר לקודם לו, וכל שינוי בדיעבד שובר את השרשרת.`, `${waitingLine(pulse).en}. It runs right after the existing radar's morning run (scheduled for 07:37 Israel time; GitHub sometimes starts it late). From then on every day links to the one before, and any later change breaks the chain.`)}</li>
         )}

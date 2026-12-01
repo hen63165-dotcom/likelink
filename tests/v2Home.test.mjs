@@ -103,3 +103,28 @@ test("cancel any time, in one click: shown next to every price, with the real te
   const year = cancelTerms({ planKey: "pro_y", startedAt: new Date(t0).toISOString(), now: t0 + 40 * day });
   assert.equal(year.refund.reason, "yearly_unused_months", "the months left are refunded");
 });
+
+// 1.12, an audit of the live home: while the pulse was on its way the seal card said "waiting for the first daily
+// seal" on a day two were sealed. Each state says only what is true of it.
+test("the seal card's state: loading, unread and a refused record never read as 'waiting for the first seal'", async () => {
+  const { sealState, sealStateLine, waitingLine } = await import("../src/lib/v2Home.js");
+  const now = Date.parse("2026-12-01T10:00:00Z");
+  const sealedPulse = { sealedDays: 2, first: "2026-11-30", latest: { d: "2026-12-01", chain: "a".repeat(40) + "1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e" } };
+  assert.equal(sealState(undefined, now), "loading");
+  assert.equal(sealState(null, now), "unread");
+  assert.equal(sealState({ sealedDays: 0, latest: null, guarded: true }, now), "checking");
+  assert.equal(sealState(sealedPulse, now), "sealed");
+  assert.equal(sealState({ sealedDays: 0, latest: null }, now), "waiting");
+  assert.equal(sealState({ sealedDays: 0, latest: null }, Date.parse("2026-11-29T10:00:00Z")), "before");
+  for (const s of ["loading", "unread", "checking"]) {
+    const line = sealStateLine(s);
+    assert.ok(line && line.he && line.en, s);
+    assert.doesNotMatch(line.he, /ממתין לנעילה היומית הראשונה/, s);
+    assert.doesNotMatch(line.he, /(^|[^א-ת])(לא|אין|ללא)([^א-ת]|$)/, s);
+  }
+  assert.equal(sealStateLine("waiting"), null);
+  assert.equal(sealStateLine("sealed"), null);
+  assert.match(waitingLine({ sealedDays: 0 }, now).he, /ממתין/);
+  const src = (await import("node:fs")).readFileSync(new URL("../src/components/discover/radarHome.jsx", import.meta.url), "utf8");
+  assert.match(src, /sealStateLine\(state\)/, "the seal card asks the state first");
+});
