@@ -265,7 +265,7 @@ test("the pages say what the sealed protocol says: 30 mornings, 20 picks a side 
 test("the pages run under the strict security policy: one script from the site, no inline script, own headers", () => {
   for (const f of PAGES) {
     const html = read(f);
-    assert.deepEqual([...html.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1].trim()), ['src="/blindtest.js" defer'], f);
+    assert.deepEqual([...html.matchAll(/<script\b([^>]*)>/gi)].map((m) => m[1].trim()), ['src="/blindtest.js" defer'], f);
     assert.ok(!/\son[a-z]+=/i.test(html), `${f}: no inline handler`);
     assert.ok(!/style="/.test(html), `${f}: no inline style`);
     assert.ok(!/<style\b/i.test(html), `${f}: no style block`);
