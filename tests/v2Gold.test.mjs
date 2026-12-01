@@ -175,7 +175,7 @@ test("the live trap check: a link or words, the hype door, the reading in the ow
   assert.ok(!FORBIDDEN.test(JSON.stringify(T.TRAP_READINGS)));
   // /en's static copy is the same core.
   assert.deepEqual(S.TRAP_READINGS, T.TRAP_READINGS);
-  for (const x of ["", "https://example.com/x", "https://www.aliexpress.com/item/1.html", "מנורה"]) assert.deepEqual(S.inputOf(x), T.inputOf(x));
+  for (const x of ["", "https://example.com/x", "https://www.aliexpress.com/item/1.html", "מנורה", "https://www.amazon.com/Moon-Lamp/dp/B0X", "https://amzn.to/3x"]) assert.deepEqual(S.inputOf(x), T.inputOf(x));
   assert.deepEqual(S.goldLine({ d: D, state: "open", opens: "2026-12-15" }), T.goldLine({ d: D, state: "open", opens: "2026-12-15" }));
   assert.equal(S.TELEGRAM, T.TELEGRAM);
 });

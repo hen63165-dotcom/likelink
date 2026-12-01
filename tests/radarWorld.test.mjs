@@ -29,8 +29,11 @@ test("the morning of 30.11.2026, from its own receipt: 52 countries, 3,242 searc
 });
 
 test("the radar is said world-first everywhere a visitor or an AI engine reads it", () => {
-  assert.match(RADAR_LINE.he, /^מה מתחיל לרוץ בעולם, לפני שכולם מכירים\./);
-  assert.match(RADAR_LINE.en, /^What starts to run worldwide, before everyone knows it\./);
+  // 1.12: "before everyone knows it" left the line (an outside audit: the radar's own Google race had it first on 0
+  // of 9 sealed calls); "before everyone" is said only by the graded record.
+  assert.match(RADAR_LINE.he, /^מה מתחיל לרוץ בעולם\. /);
+  assert.match(RADAR_LINE.en, /^What starts to run worldwide\. /);
+  assert.doesNotMatch(`${RADAR_LINE.he} ${RADAR_LINE.en}`, /לפני שכולם|before everyone/);
   for (const f of ["src/components/discover/radar.jsx", "src/wix/WixRadar.jsx"]) {
     assert.doesNotMatch(read(f), /מה מתחיל לרוץ באליאקספרס|What starts to run on AliExpress/, `${f} frames the radar as one store`);
   }

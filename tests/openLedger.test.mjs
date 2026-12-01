@@ -4,7 +4,7 @@
 //     locked board of 30.11.2026) gives a hit rate of null with its first grade day, never an invented number;
 //   · on graded records made by the radar's own producer (radarEvidence.js evidenceOf), the hit rate (all time
 //     and the last 30 days), the lead time to the measured surge and the re-grade are computed exactly;
-//   · the certificate says "ננעל ראשון ב־LikeLink Radar · X ימים לפני הזינוק · מאומת בביטקוין" only for a graded
+//   · the certificate says "ננעל מראש ב־LikeLink Radar · X ימים לפני הזינוק · מאומת בביטקוין" only for a graded
 //     hit whose seal day is anchored in a Bitcoin block, and a sealed call shows no product behind the lock;
 //   · the one-click Bitcoin check reads the real .ots proofs of 20–29.11.2026 offline and accepts a block only
 //     when its Merkle root matches (the block explorer is a stub: no network in this file);
@@ -160,13 +160,13 @@ test("graded records: hit rate all time and in the last 30 days, lead time to th
 test("the hit certificate: the exact words, only for a graded hit, and Bitcoin only when its day is anchored", () => {
   const rows = resolvedRows({ board: BOARD, evidence: gradedEvidence() });
   const a = hitCertificate(rows.find((r) => r.id === "1005000000000001"), { anchors: ANCHORS, board: BOARD });
-  assert.equal(a.he, "ננעל ראשון ב־LikeLink Radar · 3 ימים לפני הזינוק · מאומת בביטקוין");
+  assert.equal(a.he, "ננעל מראש ב־LikeLink Radar · 3 ימים לפני הזינוק · מאומת בביטקוין");
   assert.equal(a.btc.height, 976711);
   const b = hitCertificate(rows.find((r) => r.id === "1005000000000002"), { anchors: ANCHORS, board: BOARD });
-  assert.equal(b.he, "ננעל ראשון ב־LikeLink Radar · 7 ימים לפני הזינוק · מאומת בביטקוין");
+  assert.equal(b.he, "ננעל מראש ב־LikeLink Radar · 7 ימים לפני הזינוק · מאומת בביטקוין");
   assert.equal(hitCertificate(rows.find((r) => r.id === "1005000000000003"), { anchors: ANCHORS }), null, "a miss has no hit certificate");
   const pending = hitCertificate(rows.find((r) => r.id === "1005000000000001"), { anchors: [] });
-  assert.equal(pending.he, "ננעל ראשון ב־LikeLink Radar · 3 ימים לפני הזינוק · חותמת הזמן בדרך לבלוק ביטקוין");
+  assert.equal(pending.he, "ננעל מראש ב־LikeLink Radar · 3 ימים לפני הזינוק · חותמת הזמן בדרך לבלוק ביטקוין");
   const text = shareText(a, "he");
   assert.match(text, /הזמנות בחנות ב־30 יום: 100 ביום החתימה → 180 ביום הציון/);
   assert.match(text, /ההזמנות עברו את קו ההצלחה ב־23\.11\.2026/);

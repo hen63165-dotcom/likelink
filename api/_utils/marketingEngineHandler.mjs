@@ -120,6 +120,35 @@ export function createMarketingEngineHandler({
         json(res, { ok: true, state: repo.state }, 200, req);
         return;
       }
+      // 🖼️ The channel's clean photos (channelCard.js, the owner, 1.12): the runner asks which items the channel engine
+      // would post next (cron), reads their photos for words, and saves the one clean photo per item (cron).
+      if (req.method === "GET" && op === "channel-candidates" && cronAuthorized(req)) {
+        const { planChannels } = await import("../../src/lib/growth/channelEngine.js");
+        const owner = env.MARKETPLACE_SINGLE_OWNER_ID || "msd6go4kff49s5";
+        const [board, products, hist, photos] = await Promise.all([kvGet("radar:board", null), kvGet("marketplace:products", []), kvGet(`channel:history:${owner}`, []), kvGet("channel:photos", null)]);
+        if (!board || !Array.isArray(board.concepts)) { json(res, { ok: false, error: "radar_board_missing" }, 200, req); return; }
+        const mine = (Array.isArray(products) ? products : []).filter((p) => p.marketerId === owner);
+        const plan = planChannels(board, mine, { telegram: Array.isArray(hist) ? hist : [] }, { now: now() });
+        const known = photos && typeof photos === "object" ? photos : {};
+        const items = plan.ranked.filter((c) => c.itemId).slice(0, 40).map((c) => ({ itemId: String(c.itemId), image: c.image || null, checked: Boolean(known[String(c.itemId)]) }));
+        json(res, { ok: true, board: String(board.at || "").slice(0, 16), items }, 200, req);
+        return;
+      }
+      if (req.method === "POST" && op === "channel-photos" && cronAuthorized(req)) {
+        const body = (await readBody(req).catch(() => null)) || {};
+        const cur = (await kvGet("channel:photos", null)) || {};
+        const keep = now() - 21 * 86_400_000;
+        const next = {};
+        for (const [id, e] of Object.entries(cur)) if (Date.parse(e?.at || "") >= keep) next[id] = e;
+        for (const [id, e] of Object.entries(body.photos || {}).slice(0, 80)) {
+          if (!/^\d{6,20}$/.test(id)) continue;
+          const url = /^https:\/\/[a-z0-9.-]*(?:alicdn|aliexpress-media|aliexpress)\.com\//i.test(String(e?.url || "")) ? String(e.url) : null;
+          next[id] = { url, at: new Date(now()).toISOString(), reason: url ? null : String(e?.reason || "no_clean_photo").slice(0, 40) };
+        }
+        await kvSet("channel:photos", next);
+        json(res, { ok: true, saved: Object.keys(next).length, clean: Object.values(next).filter((e) => e.url).length }, 200, req);
+        return;
+      }
       if (req.method === "GET" && op === "guard-status") {
         const { publicStatus } = await import("../../src/lib/guard/guardian.js");
         json(res, { ok: true, guard: publicStatus(await kvGet("guard:report", null), { now: now() }) }, 200, req);

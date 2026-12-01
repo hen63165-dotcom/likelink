@@ -30,7 +30,9 @@ test("home: the plans in shekels are exactly the ones PayPal charges", () => {
 });
 
 test("home: the exact proof sentence and badge, the spec left to right, no hype", () => {
-  assert.equal(HOME.sentence, "כל תחזית ננעלת מראש לפני שהשוק זז — ללא אפשרות עריכה או שינוי בדיעבד.");
+  // 1.12: "before the market moved" left the sentence (an outside audit: the radar's own Google race shows calls the
+  // market already searched), and so did "ללא" (the owner's rule, 16.11).
+  assert.equal(HOME.sentence, "כל תחזית ננעלת מראש, ונשארת בדיוק כפי שנכתבה, בלי שום שינוי בדיעבד.");
   assert.equal(HOME.badge, "מאומת קריפטוגרפית מראש");
   assert.equal(HOME.spec, "מפרט אימות טכני");
   const page = read("src/components/discover/radarHome.jsx");
@@ -75,4 +77,29 @@ test("home: the first paint says the home's own words, and the creators' home li
   assert.match(pages, /export function HomePage\(\) \{[\s\S]*?return <RadarHome \/>;/);
   assert.match(pages, /export function ShopHomePage\(\{ graph \}\) \{[\s\S]*?<LuxeHome graph=\{graph\}/);
   assert.match(read("vercel.json"), /"source": "\/shop"/);
+});
+
+test("cancel any time, in one click: shown next to every price, with the real terms (the owner, 1.12)", async () => {
+  const { CANCEL } = await import("../src/lib/v2Home.js");
+  const { cancelTerms } = await import("../radar-v2/edge/paypal.js");
+  const NO = /(^|[^֐-׿])(?:ו|ש|וש|כש|ה|ב|ל)?(?:לא|אין|ללא)(?=[^֐-׿]|$)/;
+  assert.equal(CANCEL.badge, "ביטול בכל רגע, בלחיצה אחת");
+  for (const t of [CANCEL.badge, CANCEL.line]) assert.doesNotMatch(t, NO, t);
+  const home = read("src/components/discover/radarHome.jsx");
+  assert.match(home, /className="v2h-cancel"/);
+  assert.match(home, /L\(CANCEL\.line, CANCEL\.lineEn\)/);
+  const account = read("public/v2-account.html");
+  assert.match(account, /data-cancel-badge>ביטול בכל רגע, בלחיצה אחת</);
+  assert.ok(account.includes(CANCEL.line), "the account page says the same terms");
+  assert.ok(homeStaticMain().includes(CANCEL.line), "the first paint says them too");
+  // The words match what the code applies (radar-v2/edge/paypal.js cancelTerms).
+  const day = 86_400_000, t0 = Date.parse("2026-12-01T10:00:00Z");
+  const early = cancelTerms({ planKey: "pro_m", startedAt: new Date(t0).toISOString(), now: t0 + 3 * day });
+  assert.equal(early.refund.reason, "cooling_off_14d");
+  assert.ok(early.refund.fee <= 100 && early.refund.fee > 0);
+  const monthly = cancelTerms({ planKey: "pro_m", startedAt: new Date(t0).toISOString(), nextBillingAt: new Date(t0 + 45 * day).toISOString(), now: t0 + 20 * day });
+  assert.equal(monthly.refund, null);
+  assert.equal(monthly.accessUntil, new Date(t0 + 45 * day).toISOString(), "access to the end of the paid month");
+  const year = cancelTerms({ planKey: "pro_y", startedAt: new Date(t0).toISOString(), now: t0 + 40 * day });
+  assert.equal(year.refund.reason, "yearly_unused_months", "the months left are refunded");
 });

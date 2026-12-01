@@ -26,4 +26,29 @@ cd video-studio && npm run studio   # the Remotion studio, to edit a reel by eye
 - **Sound**: a silent AAC track only (Instagram takes it); the trending sound is chosen in the app. No music
   is made or added here.
 
+## The podcast reel (`radar-podcast`, the owner, 1.12)
+
+Her animated presenter clip, her own voice (disguised), and the radar's real lock:
+
+```bash
+node video-studio/prep-host.mjs <her-clip.mp4>   # → public/host/presenter-loop.mp4: sound removed, 1080×1920,
+                                                 #   30 fps, a ping-pong loop (no jump), kept out of the repository
+# the narration: push video-studio/voice/radar-podcast.json (or Actions → "Radar V2 narration (reels studio)").
+# Her sealed sample opens on the runner only, is disguised (scripts/radar-v2/voice.json pitch) before the open model
+# hears it, and every line comes back with its word times on the `reels-voice` pre-release; copy its
+# radar-podcast-lines.json to video-studio/voice/.
+npm run render:reel -- radar-podcast              # out/radar-podcast.mp4 + out/radar-podcast-frames/ + the face check
+```
+
+- **Timing**: every line is placed by its own length, every cut lands just before its line, and a caption changes
+  where the voice reaches its words (the speech recognition's word times, `chunkTimes`). No caption shows while
+  she glides from the full frame into her window.
+- **Layout**: hook and punch on the full frame (captions under her chin, her face measured with YuNet on her loop:
+  `LAYOUT.face`); the split screen has fixed bands — the card (the rising curve, the scenario machine, the Bitcoin
+  lock) 205–865, the caption 880–1010, her rounded window 1030–1880. `check-faces.py` checks the rendered file
+  itself: no caption within 40 px of her face.
+- **Captions**: Hebrew RTL, Heebo 900, white on a dark rounded field, key words in yellow `#FACC15`.
+- **No on-screen tag** (her request); the post's caption says the presenter is animated and the voice cloned.
+- Tests: `tests/videoStudioPodcast.test.mjs`.
+
 Nothing here posts anything.

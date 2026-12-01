@@ -55,6 +55,7 @@
   dl.facts dd { margin: 0; }
   [role="status"] { min-height: 1.6em; font-weight: 600; }
   .note { color: var(--muted); font-size: 15px; }
+  .cancel { display: inline-block; margin: 4px 0 12px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 15px; font-weight: 700; }
   .gets { margin: 10px 0 0; padding-inline-start: 18px; color: var(--muted); font-size: 15px; }
   .gets li { margin: 2px 0; }
   .b2b { margin: 16px 0 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
@@ -142,6 +143,7 @@
 
   <section id="plans">
     <h2>מסלולים</h2>
+    <p class="cancel" data-cancel-badge>ביטול בכל רגע, בלחיצה אחת</p>
     <p class="tag">מחזור גישה ראשון — מוגבל ל־100 חשבונות פעילים</p>
     <div><div class="period" role="group" aria-label="תקופת חיוב">
       <button type="button" data-period="m" aria-pressed="true">חודשי</button>
@@ -180,7 +182,7 @@
     </div>
     <div class="b2b" data-b2b hidden>
       <label class="check"><input type="checkbox" data-b2b-ok> <span>הרכישה לצורך עסקי או מסחרי (לא חובה)</span></label>
-      <p class="note" style="margin:8px 0 0">התשלום ל־LikeLink דרך PayPal, בשקלים, כולל הכול. ביטול בקליק אחד באזור החשבון: החיוב הבא נעצר מיד ב־PayPal. <a href="/v2-terms" target="_blank" rel="noopener">תנאי השימוש</a></p>
+      <p class="note" style="margin:8px 0 0">התשלום ל־LikeLink דרך PayPal, בשקלים, כולל הכול. מבטלים מאזור החשבון, והחיוב הבא נעצר מיד ב־PayPal. ביטול תוך 14 יום מהתשלום: החזר בניכוי 5% או ₪100, הנמוך מביניהם. אחרי 14 יום: במסלול החודשי הגישה נשארת עד סוף החודש ששולם, ובשנתי עד סוף החודש הנוכחי, והחודשים שנותרו מוחזרים. <a href="/v2-terms" target="_blank" rel="noopener">תנאי השימוש</a></p>
     </div>
     <dl class="facts dealer" data-dealer hidden>
       <dt>העסק</dt><dd data-dealer-name></dd>
@@ -190,7 +192,7 @@
     </dl>
     <p class="note" data-billing-note>הרכישה נפתחת בעמוד הזה. המחירים בשקלים, כולל הכול.</p>
     <p class="note">המסלולים בתשלום פתוחים לעסקים, לחנויות, למשווקים ולאנשים פרטיים. התוכן בתשלום קיים מהיום שבו נחתם גיליון ראשון של רדאר V2.</p>
-    <p class="note">המסלול השנתי הוא תקופה אחת של 12 חודשים, בלי חידוש אוטומטי. ביטול בקליק אחד: החיוב הבא נעצר מיד ב־PayPal. ביטול תוך 14 יום מזכה בהחזר בניכוי 5% או ₪100, הנמוך מביניהם.</p>
+    <p class="note">המסלול השנתי הוא תקופה אחת של 12 חודשים, בלי חידוש אוטומטי. ביטול בכל רגע, בלחיצה אחת: מבטלים מאזור החשבון, והחיוב הבא נעצר מיד ב־PayPal. ביטול תוך 14 יום מהתשלום: החזר בניכוי 5% או ₪100, הנמוך מביניהם. אחרי 14 יום: במסלול החודשי הגישה נשארת עד סוף החודש ששולם, ובשנתי עד סוף החודש הנוכחי, והחודשים שנותרו מוחזרים.</p>
   </section>
 </main>
 <footer>

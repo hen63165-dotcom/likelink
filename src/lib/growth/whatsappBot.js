@@ -6,6 +6,7 @@
 // wrote first and never starts a conversation. Phone numbers are never stored or logged.
 // Pure: the server (api/_utils/whatsappHandler.mjs) does the reading and the sending.
 
+import { inputOf as linkInput } from "../v2/trapCheck.js";
 import { firstLink, isStoreLink, shekel, MAGIC_PATH } from "./magic.js";
 
 export const WA = Object.freeze({
@@ -32,11 +33,19 @@ export function incomingMessages(body) {
   return out.slice(0, WA.maxPerHook);
 }
 
-/** What one message asks for (pure): a store link, Hebrew words to find, or help. */
+/**
+ * What one message asks for (pure): an AliExpress link, any other store's link (the product's name read from its own
+ * address, or a short link the server reads; the owner, 1.12: "every link, from anywhere"), Hebrew words to find, or help.
+ */
 export function intentOf(text = "") {
   const link = firstLink(text);
-  if (link && isStoreLink(link)) return { kind: "check", link };
-  if (link) return { kind: "other_link" };
+  if (link && isStoreLink(link) && !/aliexpress\.[a-z.]+\/(?:w|wholesale|af|category|gcp|ssr)\//i.test(link)) return { kind: "check", link };
+  if (link) {
+    const ask = linkInput(String(text));
+    if (ask.kind === "words") return { kind: "find", words: decodeURIComponent(ask.url.split("q=")[1] || "").slice(0, 80) };
+    if (ask.kind === "short_link") return { kind: "short_link", link };
+    return { kind: "other_link", social: Boolean(ask.social) };
+  }
   const words = String(text).replace(/[^֐-׿a-zA-Z0-9\s"״'׳₪]/g, " ").replace(/\s+/g, " ").trim();
   if (words.length >= 2 && /[֐-׿a-zA-Z]/.test(words)) return { kind: "find", words: words.slice(0, 80) };
   return { kind: "help" };
@@ -46,11 +55,11 @@ const AD = "#פרסומת · קישור שותפים";
 
 export const WA_HELP = [
   "היי! כאן הרדאר של LikeLink2 🔎",
-  "שלחי לי קישור של מוצר מאליאקספרס, או כתבי מה את מחפשת (למשל: ״סקווישי עד 20 ש״ח״).",
+  "שלחי לי קישור של מוצר מכל חנות ומכל אפליקציה, או כתבי מה את מחפשת (למשל: ״סקווישי עד 20 ש״ח״).",
   "אחזיר לך תוך שניות: המחיר בחנות עכשיו, 🔥 מד ההייפ (כמה מדברים עליו ברשתות וכמה מוכרים יש), ומה לבדוק לפני שקונים.",
 ].join("\n");
 
-export const WA_OTHER_LINK = "הרדאר בודק קישורים של אליאקספרס. שלחי קישור משם, או כתבי את שם המוצר בעברית 🙂";
+export const WA_OTHER_LINK = "בכתובת הזאת שם המוצר מוסתר. כתבי לי את שם המוצר, והרדאר יבדוק אותו תוך שניות 🙂";
 
 /** The reply to a checked link (pure; ≤ 4096 characters, WhatsApp's limit). */
 export function checkReply({ report = null, hype = null, link = "", origin = "" } = {}) {
@@ -80,7 +89,7 @@ export function checkReply({ report = null, hype = null, link = "", origin = "" 
 /** The reply to Hebrew words (pure): up to three items that passed the site's rules, the disclosure first. */
 export function findReply(found = null, { origin = "" } = {}) {
   const items = Array.isArray(found?.items) ? found.items.slice(0, 3) : [];
-  if (!found?.ok || !items.length) return "למה שכתבת עוד מחכה מוצר שעובר את כל הבדיקות של הרדאר. נסי מילים אחרות, או שלחי קישור מאליאקספרס ואבדוק אותו.";
+  if (!found?.ok || !items.length) return "למה שכתבת עוד מחכה מוצר שעובר את כל הבדיקות של הרדאר. נסי מילים אחרות, או שלחי קישור מכל חנות ואבדוק אותו.";
   const lines = [AD, `🔎 מה שמצאתי באליאקספרס (המחיר נבדק עכשיו בחנות):`];
   items.forEach((it, i) => {
     lines.push("", `${i + 1}. *${String(it.title || "").slice(0, 80)}*`);

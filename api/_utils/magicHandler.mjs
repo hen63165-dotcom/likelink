@@ -1,4 +1,12 @@
 // /api/store?mode=magic&u=<pasted link or shared text> — "כפתור הקסם" (/magic).
+// /api/store?mode=magic&link=<a short link>               — the name a short or shared link hides (amzn.to,
+//   temu.to, s.shein.com…: SHORT_HOSTS in src/lib/v2/trapCheck.js; the owner, 1.12: "every link, from anywhere"):
+//   only those hosts are asked, robots.txt first, one hop at a time with redirect: "manual"; only the redirect's
+//   address is read (never a page), and the product words it names, or its AliExpress item, are answered.
+// /api/store?mode=magic&name=<a product's name>          — the hype meter for the name itself (the owner, 1.12: "what
+//   the radar says is really what happens"): typed words, or the words a link's own address names, become the
+//   name's short product phrase (`namePhrase`; Hebrew through the find dictionary, only when every word is known) and
+//   that phrase is measured — AliExpress's listings for it and Google's US suggestions — never another product's.
 // /api/store?mode=magic&q=<Hebrew words>                 — "מצאי לי באלי" (src/lib/growth/findOnAli.js):
 //   product.query on the owner's account (ILS, ship to IL, her tracking id), at
 //   most two keyword attempts, only items that pass FIND_RULES, never a number
@@ -26,6 +34,7 @@ import { guessCategory, hasBrandName, isNotListedKind } from "../../src/lib/grow
 import { findAttempts, findResults, parseFind } from "../../src/lib/growth/findOnAli.js";
 import { hypeOf, hypePhrase } from "../../src/lib/growth/hypeMeter.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
+import { linkWords } from "../../src/lib/v2/trapCheck.js";
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const header = (req, name) => {
@@ -77,6 +86,36 @@ export async function resolveMagicLink(link, { fetchImpl = globalThis.fetch, hop
     current = next;
   }
   return { itemId, creator };
+}
+
+/**
+ * The product a short or shared link hides (pure but for fetchImpl): only a SHORT_HOSTS address is ever asked, each
+ * host's robots.txt first (`robotsOk`), one hop at a time with redirect: "manual", and only the Location header is
+ * read — never a page body, never the address it ends at. Answers { ok, ali } for an AliExpress item, { ok, words,
+ * host } when the final address names the product, else { ok: false, reason: "no_name" | "robots" }.
+ */
+export async function resolveShortLink(link, { fetchImpl = globalThis.fetch, hops = 3, robotsOk = async () => true } = {}) {
+  let cur;
+  try { cur = new URL(String(link || "").trim()); } catch { return { ok: false, reason: "no_name" }; }
+  if (cur.protocol === "http:") cur.protocol = "https:";
+  for (let i = 0; i < hops && linkWords(cur.href).kind === "short"; i += 1) {
+    if (!(await robotsOk(cur))) return { ok: false, reason: "robots" };
+    let res;
+    try {
+      res = await fetchImpl(cur.href, { redirect: "manual", signal: AbortSignal.timeout(6000), headers: { "user-agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", accept: "text/html,*/*;q=0.8" } });
+    } catch { return { ok: false, reason: "no_name" }; }
+    try { await res.body?.cancel?.(); } catch { /* nothing to read */ }
+    const where = res.headers?.get?.("location") || "";
+    if (!where) return { ok: false, reason: "no_name" };
+    try { cur = new URL(where, cur); } catch { return { ok: false, reason: "no_name" }; }
+  }
+  // An address on a bare IP or an internal name is no store (it is never asked either: only short hosts are).
+  if (/^(?:\d{1,3}(?:\.\d{1,3}){3}|\[.*\]|localhost)$/i.test(cur.hostname) || !cur.hostname.includes(".")) return { ok: false, reason: "no_name" };
+  const item = isStoreLink(cur.href) ? itemIdIn(cur.href) : "";
+  if (item) return { ok: true, ali: `https://www.aliexpress.com/item/${item}.html` };
+  const lw = linkWords(cur.href);
+  if (lw.kind === "words") return { ok: true, words: lw.words, host: lw.host };
+  return { ok: false, reason: "no_name", host: lw.host };
 }
 
 /** The owner's own tracked link for a store item (link.generate), "" when the store gives none. */
@@ -135,6 +174,46 @@ async function measureHype(itemId, x, { env, fetchImpl, now, sleep }) {
   return { level: h.level, he: h.he, en: h.en, hint: h.hint, phrase: h.phrase, buzz: h.buzz, listings: h.listings, lines: h.lines };
 }
 
+/**
+ * The short product phrase a typed name or a link's words stand for (pure): English words as they are, Hebrew only
+ * when the find dictionary knows every word (an unknown word is never guessed); the phrase the hype meter reads
+ * (`hypePhrase`, Hebrew order tried reversed first: "עגילי זהב" → "gold earrings"), a single word of 4+ letters
+ * alone, else the first two words. null when nothing can be said for sure.
+ */
+export function namePhrase(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!t) return null;
+  const hebrew = /[\u05d0-\u05ea]/.test(t);
+  let en;
+  if (!hebrew && /[a-z]/i.test(t)) en = t.toLowerCase().replace(/[^a-z\s'-]/g, " ").replace(/\s+/g, " ").trim();
+  else {
+    const parsed = parseFind(t);
+    if (!parsed.complete || !parsed.en) return null;
+    en = parsed.en;
+  }
+  const words = en.split(" ").filter((w) => w.length >= 2).slice(0, 8);
+  if (!words.length) return null;
+  if (words.length === 1) return words[0].length >= 4 ? words[0] : null;
+  const tries = hebrew ? [[...words].reverse(), words] : [words, [...words].reverse()];
+  for (const w of tries) { const ph = hypePhrase(w.join(" ")); if (ph) return ph; }
+  return hebrew ? [...words].reverse().slice(0, 2).join(" ") : words.slice(0, 2).join(" ");
+}
+
+/** The hype meter for a name's own phrase: listings and buzz measured; buyers are an item's, so they stay unsaid. */
+async function measureName(phrase, { env, fetchImpl, now, sleep }) {
+  let listings = null;
+  try {
+    const q = await aeCall("aliexpress.affiliate.product.query", { keywords: phrase, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "1" }, { env, fetchImpl, now, sleep });
+    const rr = q?.aliexpress_affiliate_product_query_response?.resp_result;
+    if (Number(rr?.resp_code) === 200 && Number.isFinite(Number(rr.result?.total_record_count))) listings = Number(rr.result.total_record_count);
+  } catch { listings = null; }
+  const suggestions = await suggestionsFor(phrase, { fetchImpl, now });
+  const h = hypeOf({ phrase, suggestions, listings, orders: null });
+  // Without an item, QUIET would say "few buyers", which nothing measured: the name's own level is FEW (few sellers).
+  const level = h.level === "QUIET" || h.level === "EARLY" ? "FEW" : h.level;
+  return { level, phrase: h.phrase, buzz: h.buzz, listings: h.listings, lines: h.lines, of: "name" };
+}
+
 export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, now = () => Date.now(), limiter = createRateLimiter({ windowMs: 60_000, max: 10 }), cache = new Map(), sleep } = {}) {
   const readEnv = () => aeEnv(rawEnv || process.env);
   const cached = (key) => {
@@ -146,6 +225,28 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
     cache.set(key, { at: now(), value });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
   };
+  // Each short-link host's robots.txt, read once a day per instance (a disallow, or an unreadable file, closes it).
+  const robotsByHost = new Map();
+  async function shortRobots(u) {
+    const day = new Date(now()).toISOString().slice(0, 10);
+    const hit = robotsByHost.get(u.host);
+    let rules = hit && hit.day === day ? hit : null;
+    if (!rules) {
+      try {
+        // RFC 9309: the rules file's redirects are followed; a 4xx means no rules; a 5xx or no answer closes the host.
+        const r = await fetchImpl(`https://${u.host}/robots.txt`, { signal: AbortSignal.timeout(5000) });
+        const status = r.status >= 400 && r.status < 500 && r.status !== 429 ? 404 : r.status;
+        const type = String(r.headers?.get?.("content-type") || "");
+        const text = status === 200 ? (await r.text()).slice(0, 100_000) : "";
+        if (status !== 200) { try { await r.body?.cancel?.(); } catch { /* nothing to read */ } }
+        // A web page where the rules file should be is no rules file (an HTML 200 is read as none: open).
+        rules = status === 200 && /html/i.test(type) && /<html|<!doctype/i.test(text) ? { day, status: 404, text: "" } : { day, status, text };
+      } catch { rules = { day, status: 0, text: "" }; }
+      robotsByHost.set(u.host, rules);
+      if (robotsByHost.size > 64) robotsByHost.delete(robotsByHost.keys().next().value);
+    }
+    return robotsAllows(rules.status, rules.text, u.pathname || "/");
+  }
 
   // "מצאי לי באלי": Hebrew words → the store's items that pass the site's rules.
   async function find(req, res, url, json) {
@@ -275,6 +376,31 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
         return json({ ok: false, reason: "rate_limited", retryAfter: v.retryAfter }, 429);
       }
       return json(await hypeFor(id));
+    }
+    if (url.searchParams.has("name")) {
+      const phrase = namePhrase(url.searchParams.get("name"));
+      if (!phrase) return json({ ok: false, reason: "no_words" });
+      const env = readEnv();
+      if (!aeStatus(env).configured) return json({ ok: false, reason: "store_connection_required" });
+      const key = `name|${phrase}`;
+      const hit = cached(key);
+      if (hit) return json({ ok: true, hype: hit });
+      const v = limiter(`name|${clientIp(req)}`);
+      if (!v.allowed) { res.setHeader?.("Retry-After", String(v.retryAfter || 60)); return json({ ok: false, reason: "rate_limited", retryAfter: v.retryAfter }, 429); }
+      const hype = await measureName(phrase, { env, fetchImpl, now: now(), sleep });
+      if (hype.level !== "MEASURING") remember(key, hype);
+      return json({ ok: true, hype });
+    }
+    if (url.searchParams.has("link")) {
+      const v = limiter(`link|${clientIp(req)}`);
+      if (!v.allowed) { res.setHeader?.("Retry-After", String(v.retryAfter || 60)); return json({ ok: false, reason: "rate_limited", retryAfter: v.retryAfter }, 429); }
+      const link = String(url.searchParams.get("link") || "").slice(0, 600);
+      const key = `short|${link}`;
+      const hit = cached(key);
+      if (hit) return json(hit);
+      const out = await resolveShortLink(link, { fetchImpl, robotsOk: shortRobots });
+      if (out.ok) remember(key, out);
+      return json(out);
     }
     const pasted = firstLink(url.searchParams.get("u") || "");
     if (!pasted) return json({ ok: false, reason: "no_link" });

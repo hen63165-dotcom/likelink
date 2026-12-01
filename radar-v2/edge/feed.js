@@ -47,7 +47,7 @@ export const VARIANTS = Object.freeze({
   ]),
 });
 const EN = Object.freeze({
-  proof: (x) => [`Radar V2 · ${x.d}`, `${x.claims} forecasts sealed before the market moved.`, `Root: ${x.root}`, `Verify: ${x.link}`],
+  proof: (x) => [`Radar V2 · ${x.d}`, `${x.claims} forecasts sealed in advance.`, `Root: ${x.root}`, `Verify: ${x.link}`],
   log: (x) => [`Radar V2 · ${x.h}-day grades for ${x.d}`, ...x.linesEn, "Misses stay in the book.", `Verify: ${x.link}`],
 });
 const join = (lines) => lines.filter(Boolean).join("\n");

@@ -148,7 +148,7 @@
       <ol class="steps">
         <li>כל בוקר נשמרת טביעת אצבע (<bdi dir="ltr">SHA-256</bdi>) של כל גיליון תחזיות. הטקסט עצמו נחשף שלושה ימים אחרי יום הבדיקה שלו.</li>
         <li>טביעות האצבע של היום מצטרפות לשורש אחד, והשורש נקשר לשורש של אתמול, כך שכל שינוי ביום קודם שובר את כל השרשרת שאחריו.</li>
-        <li>השרשרת נחתמת בחתימה דיגיטלית (<bdi dir="ltr">Ed25519</bdi>) במפתח שנחתם בספר ביום הראשון, וחותמת זמן נשלחת ל־<bdi dir="ltr">OpenTimestamps</bdi> ומעוגנת בבלוקצ׳יין של ביטקוין (בדיקה באתר <a href="https://opentimestamps.org" rel="noopener">opentimestamps.org</a>).</li>
+        <li>השרשרת נחתמת בחתימה דיגיטלית (<bdi dir="ltr">Ed25519</bdi>) במפתח שנחתם בספר ביום הראשון, וחותמת זמן נשלחת ל־<bdi dir="ltr">OpenTimestamps</bdi>, שמכניס אותה לבלוקצ׳יין של ביטקוין (בדיקה באתר <a href="https://opentimestamps.org" rel="noopener">opentimestamps.org</a>).</li>
         <li>הדף הזה מחשב הכול מחדש בדפדפן שלכם. ההוכחה של כל יום פתוחה גם בכתובת:<code class="block" dir="ltr">/api/v2/verify/YYYY-MM-DD</code></li>
       </ol>
       <h3>מה ננעל כל בוקר</h3>
