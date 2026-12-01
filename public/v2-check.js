@@ -39,6 +39,15 @@ export const TRAP_READINGS = Object.freeze({
     hintHe: "מעט קונים ומעט מוכרים בינתיים.",
     hintEn: "Few buyers and few sellers so far.",
   }),
+  // A name measured by itself (mode=magic&name=): few sellers use it and the networks are quiet; buyers belong to an
+  // item, so nothing is said about them here.
+  FEW: Object.freeze({
+    tone: "quiet",
+    he: "מעט מוכרים לשם הזה",
+    en: "Few sellers use this name",
+    hintHe: "מעט מוכרים באליאקספרס משתמשים בשם הזה, והרשתות שקטות סביבו. כמה קונים יש, רואים בבדיקה המלאה.",
+    hintEn: "Few AliExpress sellers use this name and the networks are quiet around it. How many buyers there are shows in the full check.",
+  }),
   MEASURING: Object.freeze({
     tone: "measuring",
     he: "הבדיקה נמשכת",
@@ -187,6 +196,12 @@ export function otherProductLine(m, reading) {
   };
 }
 
+/** The name's own measurement (mode=magic&name=): the typed words, or the words a link's address names. */
+export const nameUrl = (ask) => (ask?.kind === "words" && ask.text ? `/api/store?mode=magic&name=${encodeURIComponent(String(ask.text).slice(0, MAX_WORDS))}` : null);
+
+/** The full check of a name: "מצאי לי באלי" on /magic with the same words. */
+export const nameStepUrl = (ask) => `/magic?q=${encodeURIComponent(String(ask?.text || "").slice(0, MAX_WORDS))}`;
+
 export const hypeUrl = (id) => `/api/store?mode=magic&hype=${encodeURIComponent(id)}`;
 
 /** The reading the page shows for the hype door's answer (a missing or malformed answer reads as being measured). */
@@ -221,6 +236,7 @@ export const LIGHTS = Object.freeze({
   BUZZING: Object.freeze({ light: "yellow", he: "מדברים עליו ברשתות, ועוד יחסית מעט מוכרים: מומלץ לעקוב לפני הזמנת מלאי.", en: "Talked about on the networks, with relatively few sellers so far: worth watching before you order stock." }),
   KNOWN: Object.freeze({ light: "red", he: "הרבה מוכרים כבר מוכרים אותו, וקשה לבלוט.", en: "Many sellers already sell it, and standing out is hard." }),
   EVERYWHERE: Object.freeze({ light: "red", he: "כולם כבר מוכרים ומדברים עליו: הכניסה כאן מאוחרת.", en: "Everyone already sells it and talks about it: entering here is late." }),
+  FEW: Object.freeze({ light: "yellow", he: "מעט מוכרים משתמשים בשם הזה והרשתות שקטות סביבו. כמה קונים יש, רואים בבדיקה המלאה.", en: "Few sellers use this name and the networks are quiet around it. How many buyers there are shows in the full check." }),
   MEASURING: Object.freeze({ light: "grey", he: "הבדיקה עוד נמשכת. נסו שוב בעוד דקה.", en: "The check is still running. Try again in a minute." }),
 });
 export const LIGHT_NAMES = Object.freeze({ green: ["יש מקום להיכנס", "Room to enter"], yellow: ["כדאי לעקוב", "Worth watching"], red: ["השוק כבר צפוף", "The market is crowded"], grey: ["בבדיקה", "Checking"] });
@@ -322,6 +338,21 @@ export function mountTrapCheck(doc = document) {
           const after = askAfterLink(await getJson(ask.url));
           if (!after) { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); return; }
           ask = after;
+        }
+        // A name is measured by itself first (its own phrase: sellers and buzz); the store's search is the fallback.
+        const byName = nameUrl(ask) ? await getJson(nameUrl(ask)) : null;
+        if (byName?.ok && byName.hype) {
+          const r = readingOf(byName);
+          const light = lightOf(r.level);
+          const meta = `${r.phrase ? `${T("נמדד לפי השם", "Measured by the name")}: ${r.phrase} · ` : ""}${r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות באליאקספרס לשם הזה · נמדד בחצי השעה האחרונה`, `${new Intl.NumberFormat("en-US").format(r.listings)} AliExpress listings for this name · measured within the last half hour`) : T("נמדד בחצי השעה האחרונה", "Measured within the last half hour")}`;
+          show(el("div", { class: `light is-${light.light}` },
+            el("span", { class: "verdict" }, el("span", { class: "dot", "aria-hidden": "true" }), T(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])),
+            ...(ask.named ? [el("p", { class: "light-meta" }, T(`השם מהקישור${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`, `The name in the link${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`))] : []),
+            el("p", { class: "light-line" }, T(light.he, light.en)),
+            el("p", { class: "light-meta" }, meta),
+            el("a", { class: "next", href: nameStepUrl(ask) }, T("לבדיקה המלאה", "See the full check"))),
+          next());
+          return;
         }
         const first = await getJson(ask.url);
         const m = measuredOf(first, ask);

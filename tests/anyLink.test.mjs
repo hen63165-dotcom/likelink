@@ -134,3 +134,28 @@ test("the product measured is the product typed: another one never gets a light 
   assert.equal(T.TRAP_READINGS.BUZZING.he, "מדברים עליו ברשתות", "BUZZING says what is measured (buzz words), never a rise");
   for (const f of ["src/components/discover/radarHome.jsx", "public/v2-check.js"]) assert.doesNotMatch(read(f), /נבדק עכשיו/, "a reading can be up to half an hour old (the cache)");
 });
+
+test("a name is measured by itself: its own phrase, sellers and buzz, never another product's (1.12, second round)", async () => {
+  const { namePhrase } = await import("../api/_utils/magicHandler.mjs");
+  assert.equal(namePhrase("moon lamp night light kids"), "moon lamp");
+  assert.equal(namePhrase("עגילי זהב"), "gold earrings", "Hebrew through the dictionary, Hebrew order reversed");
+  assert.equal(namePhrase("צמיד פנינים"), "pearl bracelet");
+  assert.equal(namePhrase("squishy"), "squishy");
+  assert.equal(namePhrase("מנורת ירח"), null, "a word the dictionary lacks is never guessed: the store's search answers instead");
+  assert.equal(namePhrase("x"), null);
+  const a = T.inputOf("https://www.amazon.com/Moon-Lamp-Night-Light/dp/B0X");
+  assert.equal(T.nameUrl(a), "/api/store?mode=magic&name=moon%20lamp%20night%20light");
+  assert.equal(T.nameStepUrl(a), "/magic?q=moon%20lamp%20night%20light");
+  assert.equal(T.nameUrl(T.inputOf("https://www.aliexpress.com/item/1005006861665924.html")), null, "an item link keeps its item");
+  // FEW: few sellers, quiet networks; buyers belong to an item and are never said for a name.
+  assert.equal(T.lightOf("FEW").light, "yellow");
+  assert.doesNotMatch(T.LIGHTS.FEW.he + T.TRAP_READINGS.FEW.hintHe, /מעט קונים|יש קונים/);
+  assert.doesNotMatch(T.LIGHTS.FEW.he + T.TRAP_READINGS.FEW.hintHe, NO_WORD);
+  assert.equal(T.readingOf({ ok: true, hype: { level: "FEW", phrase: "moon lamp", listings: 812, buzz: [] } }).level, "FEW");
+  const src = read("api/_utils/magicHandler.mjs");
+  assert.match(src, /hypeOf\(\{ phrase, suggestions, listings, orders: null \}\)/, "a name has no buyers to measure");
+  assert.match(src, /h\.level === "QUIET" \|\| h\.level === "EARLY" \? "FEW"/);
+  assert.match(src, /limiter\(`name\|\$\{clientIp\(req\)\}`\)/);
+  for (const f of ["src/components/discover/radarHome.jsx", "public/v2-check.js"]) assert.match(read(f), /nameUrl\(ask\) \? await getJson\(nameUrl\(ask\)\)/, f);
+  assert.deepEqual(S.LIGHTS, T.LIGHTS);
+});
