@@ -43,7 +43,7 @@ export const HOOKS = Object.freeze({
     { head: "הרדאר נעל אותו {lead} לפני הזינוק", sub: "{growth} בהזמנות", cta: "הקישור בביו" },
   ],
   find: [
-    { head: "תפסנו אותו לפני כולם", sub: "{pace} הזמנות בשבוע", cta: "הקישור בביו", needs: "world" },
+    { head: "תפסנו אותו כשהעולם עוד שקט", sub: "{pace} הזמנות בשבוע", cta: "הקישור בביו", needs: "world" },
     { head: "המוצר שמתחיל לרוץ עכשיו", sub: "{pace} הזמנות בשבוע", cta: "הקישור בביו" },
   ],
   deal: [

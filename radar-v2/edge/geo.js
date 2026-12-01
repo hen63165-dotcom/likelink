@@ -104,7 +104,7 @@ function page({ title, description, canonical, h1, answer, slab, body, ld }) {
 <style>${CSS}</style><script type="application/ld+json">${jsonLd(ld)}</script></head>
 <body><header><a href="${SITE}/"><strong>LikeLink · רדאר V2</strong></a><a href="${SITE}/v2">ספר החתימות</a></header>
 <main><h1>${h1}</h1><p class="answer">${answer}</p><div class="slab">${slab}</div>${body}</main>
-<footer>כל תחזית ננעלת מראש לפני שהשוק זז — ללא אפשרות עריכה או שינוי בדיעבד. אין באמור ייעוץ השקעות. <a href="${SITE}/v2-terms">תנאי השימוש</a></footer></body></html>`;
+<footer>כל תחזית ננעלת מראש — בלי שום שינוי בדיעבד. אין באמור ייעוץ השקעות. <a href="${SITE}/v2-terms">תנאי השימוש</a></footer></body></html>`;
 }
 
 const faqHtml = (faq) => `<h2>שאלות ותשובות</h2>${faq.map(([q, a]) => `<details><summary><strong>${esc(q)}</strong></summary><p>${esc(a)}</p></details>`).join("")}`;
@@ -120,14 +120,14 @@ export function sealPage(e) {
   const url = `${SITE}/proof/${id}`;
   const dues = HORIZONS.map((h) => heDay(addDays(d, h)));
   const faq = FAQ(d);
-  const answer = `ב־${ltr(heDay(d))} נעל רדאר V2 ${n} תחזיות מוצר, לפני שהשוק זז. טביעת האצבע (SHA-256) של היום היא ${ltr(e.root.slice(0, 16))}…, והציונים מתפרסמים ב־${dues.map(ltr).join(", ")}.`;
+  const answer = `ב־${ltr(heDay(d))} נעל רדאר V2 מראש ${n} תחזיות מוצר. טביעת האצבע (SHA-256) של היום היא ${ltr(e.root.slice(0, 16))}…, והציונים מתפרסמים ב־${dues.map(ltr).join(", ")}.`;
   const slab = `<dl dir="ltr"><dt>sealed day</dt><dd>${esc(d)}</dd><dt>forecasts</dt><dd>${n}</dd><dt>root (SHA-256)</dt><dd class="mono">${esc(e.root)}</dd><dt>chain</dt><dd class="mono">${esc(e.chain)}</dd><dt>previous</dt><dd class="mono">${esc(e.prev)}</dd><dt>signature</dt><dd>${e.sig?.b64 ? `Ed25519 · kid ${esc(e.sig.kid || "")}` : "—"}</dd><dt>Bitcoin timestamps</dt><dd>${Array.isArray(e.ots) ? e.ots.length : 0} OpenTimestamps proof(s)</dd>${extraSlab(e)}</dl>`;
   const body = `<h2>חבילת אימות אופליין</h2><p>קובץ אחד עם כל מה שצריך כדי לבדוק את היום הזה במחשב שלך, בלי שרתי LikeLink: <a href="${SITE}/api/v2/bundle/${esc(d)}" download>הורדת חבילת האימות</a>. אחר כך: <span class="mono" dir="ltr">${esc(cliOf(`likelink-v2-proof-${d}.json`))}</span></p><h2>איך בודקים בעצמך</h2><ol><li>מורידים את רשומת היום: <a href="${SITE}/api/v2/verify/${esc(d)}" class="mono">/api/v2/verify/${esc(d)}</a>.</li><li>מחשבים SHA-256 לשורת השורש של היום ומשווים לשורש למעלה; אחר כך את החוליה מהשורש ומהחוליה הקודמת.</li><li>בודקים את החתימה במפתח שנחתם ביום הראשון, ואת קובצי ה־.ots ב־opentimestamps.org.</li></ol><p><a href="${SITE}/v2">לבדיקה המלאה בדפדפן</a> · <a href="${SITE}/">לדף הבית</a></p>${faqHtml(faq)}`;
   const ld = { "@context": "https://schema.org", "@graph": [
     { "@type": "Dataset", "@id": `${url}#dataset`, name: `רדאר V2 · התחזיות שננעלו ב־${heDay(d)}`, description: `${n} תחזיות מוצר שננעלו מראש ב־${d}. טביעת אצבע SHA-256 ${e.root}, שרשרת חתומה ועיגון בביטקוין. הציונים ב־3, 7, 14 ו־30 ימים.`, url, identifier: e.root, datePublished: d, creator: publisher, publisher, isAccessibleForFree: true, inLanguage: "he", distribution: [{ "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${SITE}/api/v2/verify/${d}` }] },
     faqLd(faq),
   ] };
-  return page({ title: `רדאר V2 · ${n} תחזיות ננעלו ב־${heDay(d)} · LikeLink`, description: `ב־${heDay(d)} נעל רדאר V2 ${n} תחזיות מוצר לפני שהשוק זז. SHA-256 ${e.root.slice(0, 16)}… · שרשרת חתומה ועיגון בביטקוין · ציון בפומבי.`, canonical: url, h1: `רדאר V2 נעל ${n} תחזיות ב־${ltr(heDay(d))}, לפני שהשוק זז`, answer, slab, body, ld });
+  return page({ title: `רדאר V2 · ${n} תחזיות ננעלו ב־${heDay(d)} · LikeLink`, description: `ב־${heDay(d)} נעל רדאר V2 מראש ${n} תחזיות מוצר. SHA-256 ${e.root.slice(0, 16)}… · שרשרת חתומה ועיגון בביטקוין · ציון בפומבי.`, canonical: url, h1: `רדאר V2 נעל ${n} תחזיות ב־${ltr(heDay(d))}`, answer, slab, body, ld });
 }
 
 /** A day the input gate sealed as NO_LOCK: the day is in the chain, with no forecast in it (lib/gate.js). */
@@ -182,7 +182,7 @@ function pageEn({ title, description, canonical, h1, answer, slab, body, ld }) {
 <style>${CSS}</style><script type="application/ld+json">${jsonLd(ld)}</script></head>
 <body><header><a href="${SITE}/en"><strong>LikeLink · Radar V2</strong></a><a href="${SITE}/en#verify">The sealed ledger</a></header>
 <main><h1>${h1}</h1><p class="answer">${answer}</p><div class="slab">${slab}</div>${body}</main>
-<footer>Every forecast is locked in advance, before the market moves, and cannot be edited afterwards. Not investment advice. <a href="${SITE}/v2-terms">Terms</a></footer></body></html>`;
+<footer>Every forecast is locked in advance and stays exactly as it was sealed. Not investment advice. <a href="${SITE}/v2-terms">Terms</a></footer></body></html>`;
 }
 const faqHtmlEn = (faq) => `<h2>Questions and answers</h2>${faq.map(([q, a]) => `<details><summary><strong>${esc(q)}</strong></summary><p>${esc(a)}</p></details>`).join("")}`;
 const enDay = (d) => d;
@@ -197,14 +197,14 @@ export function sealPageEn(e) {
   const faq = FAQ_EN(d);
   const answer = noLock
     ? `On ${esc(enDay(d))} Radar V2 locked no forecast: the morning's input was incomplete, so the day was sealed as NO-LOCK. The day itself is in the signed chain (SHA-256 ${esc(e.root.slice(0, 16))}…), so no forecast can be added to it afterwards.`
-    : `On ${esc(enDay(d))} Radar V2 locked ${n} product forecasts before the market moved. The day's SHA-256 root is ${esc(e.root.slice(0, 16))}…, and the grades are published on ${HORIZONS.map((h) => esc(addDays(d, h))).join(", ")}.`;
+    : `On ${esc(enDay(d))} Radar V2 locked ${n} product forecasts in advance. The day's SHA-256 root is ${esc(e.root.slice(0, 16))}…, and the grades are published on ${HORIZONS.map((h) => esc(addDays(d, h))).join(", ")}.`;
   const slab = `<dl dir="ltr"><dt>sealed day</dt><dd>${esc(d)}</dd><dt>status</dt><dd>${noLock ? "NO_LOCK (input gate)" : "LOCK"}</dd><dt>forecasts</dt><dd>${noLock ? 0 : n}</dd><dt>root (SHA-256)</dt><dd class="mono">${esc(e.root)}</dd><dt>chain</dt><dd class="mono">${esc(e.chain)}</dd><dt>previous</dt><dd class="mono">${esc(e.prev)}</dd><dt>signature</dt><dd>${e.sig?.b64 ? `Ed25519 · kid ${esc(e.sig.kid || "")}` : "—"}</dd><dt>Bitcoin timestamps</dt><dd>${Array.isArray(e.ots) ? e.ots.length : 0} OpenTimestamps proof(s)</dd>${extraSlab(e)}</dl>`;
   const body = `<h2>Offline proof bundle</h2><p>One file with everything needed to check this day on your own computer, with no LikeLink server: <a href="${SITE}/api/v2/bundle/${esc(d)}" download>download the proof bundle</a>. Then: <span class="mono">${esc(cliOf(`likelink-v2-proof-${d}.json`))}</span></p><h2>Check it yourself</h2><ol><li>Download the day's record: <a href="${SITE}/api/v2/verify/${esc(d)}" class="mono">/api/v2/verify/${esc(d)}</a>.</li><li>Hash the day's root text with SHA-256 and compare it with the root above; then the chain link from the root and the previous link.</li><li>Check the signature with the key sealed on the first day, and the .ots files at opentimestamps.org.</li></ol><p><a href="${SITE}/en#verify">Full check in your browser</a> · <a href="${SITE}/proof/${id}">עברית</a></p>${faqHtmlEn(faq)}`;
   const ld = { "@context": "https://schema.org", "@graph": [
     { "@type": "Dataset", "@id": `${url}#dataset`, name: `LikeLink Radar V2 · forecasts sealed on ${d}`, description: noLock ? `On ${d} Radar V2 locked no forecast (NO-LOCK: partial input). The day is sealed in the chain: SHA-256 ${e.root}.` : `${n} product forecasts locked in advance on ${d}. SHA-256 root ${e.root}, a signed hash chain and a Bitcoin anchor. Graded after 3, 7, 14 and 30 days.`, url, identifier: e.root, datePublished: d, creator: publisher, publisher, isAccessibleForFree: true, inLanguage: "en", distribution: [{ "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${SITE}/api/v2/bundle/${d}` }] },
     faqLd(faq),
   ] };
-  return pageEn({ title: `LikeLink Radar V2 · ${noLock ? "NO-LOCK" : `${n} forecasts sealed`} on ${d}`, description: noLock ? `On ${d} Radar V2 locked no forecast: the morning's input was incomplete. The day is sealed in the chain as NO-LOCK.` : `On ${d} Radar V2 locked ${n} product forecasts before the market moved. SHA-256 ${e.root.slice(0, 16)}… · signed chain · Bitcoin anchor · graded in public.`, canonical: url, h1: noLock ? `${esc(d)} · NO-LOCK: the day was sealed with no forecast` : `Radar V2 locked ${n} forecasts on ${esc(d)}, before the market moved`, answer, slab, body, ld });
+  return pageEn({ title: `LikeLink Radar V2 · ${noLock ? "NO-LOCK" : `${n} forecasts sealed`} on ${d}`, description: noLock ? `On ${d} Radar V2 locked no forecast: the morning's input was incomplete. The day is sealed in the chain as NO-LOCK.` : `On ${d} Radar V2 locked ${n} product forecasts in advance. SHA-256 ${e.root.slice(0, 16)}… · signed chain · Bitcoin anchor · graded in public.`, canonical: url, h1: noLock ? `${esc(d)} · NO-LOCK: the day was sealed with no forecast` : `Radar V2 locked ${n} forecasts on ${esc(d)}`, answer, slab, body, ld });
 }
 
 /** The English proof page of one graded horizon. */

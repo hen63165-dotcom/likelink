@@ -416,7 +416,7 @@ function MarketMap({ list, openId = "" }) {
                     <span className="font-bold" dir={c.auto ? "ltr" : undefined}>{c.he}</span>
                     <span className="flex flex-wrap items-baseline gap-2">
                       {c.early && c.early.level !== "NONE" ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: c.early.level === "CALL" ? "#fef3c7" : "#f2f4f7", color: "#0b0b0b" }}>{c.early.level === "CALL" ? "🎯" : "👀"} {c.early.count}/4</span> : null}
-                      {c.early?.beforeAll ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: "#dbeafe", color: "#0b0b0b" }}>🚀 {L("לפני כולם", "before everyone")}</span> : c.early?.aheadOf?.includes("buzz") ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: "#dbeafe", color: "#0b0b0b" }}>🚀 {L("לפני הרשתות", "before the networks")}</span> : null}
+                      {c.early?.beforeAll ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: "#dbeafe", color: "#0b0b0b" }}>🚀 {L("כל קווי הסיום שקטים", "every finish line quiet")}</span> : c.early?.aheadOf?.includes("buzz") ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: "#dbeafe", color: "#0b0b0b" }}>🚀 {L("לפני הרשתות", "before the networks")}</span> : null}
                       {WORLD_SIGNAL.has(c.world?.state) ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: WORLD_STYLE[c.world.state].bg, color: WORLD_STYLE[c.world.state].fg }}>🌍 {WORLD_STATES[c.world.state].he}</span> : null}
                       {["GAP", "QUIET", "ARRIVING"].includes(c.gap?.state) ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: (GAP_STYLE[c.gap.state] || GAP_STYLE.UNKNOWN).bg, color: (GAP_STYLE[c.gap.state] || GAP_STYLE.UNKNOWN).fg }}>{c.gap.state === "GAP" ? "🔓 " : ""}{gapHe(c.gap)}</span> : null}
                       {c.pick?.momentum?.state === "HOT" ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: "#dcfce7", color: "#166534" }}>🔥 {c.pick.momentum.he}</span> : null}
@@ -775,7 +775,7 @@ function Verdict({ board, gated = false }) {
                   <Go to={`/radar#${e.concept.id}`} className="lx-btn lx-btn-ink" style={{ minHeight: 52, fontSize: 17 }}>{L("👉 מה לעשות עכשיו", "👉 What to do now")}</Go>
                   <ShareButton path="/radar" title={shareTitle(e)} variant="button" />
                 </div>
-                <p className="mt-2 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`${e.concept.early?.count || 4} מתוך 4 סימנים · חתום היום · הציון ב־${dm(e.due)}`, `${e.concept.early?.count || 4} of 4 signals · sealed today · graded ${dm(e.due)}`)}{e.concept.early?.beforeAll ? L(" · 🚀 לפני כולם", " · 🚀 before everyone") : ""}</p>
+                <p className="mt-2 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`${e.concept.early?.count || 4} מתוך 4 סימנים · חתום היום · הציון ב־${dm(e.due)}`, `${e.concept.early?.count || 4} of 4 signals · sealed today · graded ${dm(e.due)}`)}{e.concept.early?.beforeAll ? L(" · 🚀 כל קווי הסיום שקטים", " · 🚀 every finish line quiet") : ""}</p>
               </li>
             ))}
           </ul>
@@ -868,7 +868,7 @@ function Factories({ f }) {
 }
 
 /** ✉️ The sealed envelopes (radarGate.envelopesOf): the open calls behind the lock, never what is inside. */
-const ENVELOPE_BOOK = { early: ["🚀 קביעה לפני כולם", "🚀 A before-everyone call"], fresh: ["🆕 מוצר חדש", "🆕 A new product"], kinds: ["🧬 סוג חדש", "🧬 A new kind"] };
+const ENVELOPE_BOOK = { early: ["🚀 קביעה מוקדמת", "🚀 An early call"], fresh: ["🆕 מוצר חדש", "🆕 A new product"], kinds: ["🧬 סוג חדש", "🧬 A new kind"] };
 // The time left to an envelope's opening: the grading run reads the morning of its due day (05:37 UTC).
 function opensIn(due, now) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(due || ""))) return null;
@@ -940,7 +940,7 @@ function PathLine({ p }) {
     <p className="mt-2 text-[13px]" style={{ color: p.before ? "#067647" : "var(--lx-muted)" }}>
       <b>{L(`🧭 בדרך של טרנד: ${PATH_NAMES[p.at][0]}`, `🧭 On the trend's path: ${PATH_NAMES[p.at][1]}`)}</b>
       {lit.length ? L(` · ${lit.map((k) => `${PATH_NAMES[k][0]} מ־${dm(p.steps[k])}`).join(" · ")}`, ` · ${lit.map((k) => `${PATH_NAMES[k][1]} from ${dm(p.steps[k])}`).join(" · ")}`) : null}
-      {p.before ? L(" · עוד לפני המירוץ של המוכרים ולפני כולם", " · still before the sellers' rush and before everyone") : null}
+      {p.before ? L(" · עוד לפני המירוץ של המוכרים", " · still before the sellers' rush") : null}
     </p>
   );
 }
@@ -981,7 +981,7 @@ function TrendPath({ path }) {
             </li>
           ))}
         </ul>
-        {path.before ? <p className="mt-2 text-[14px] font-bold" style={{ color: "#067647" }}>{L(`${path.before} סוגים עכשיו עוד לפני המירוץ של המוכרים ולפני כולם.`, `${path.before} kinds stand now before the sellers' rush and before everyone.`)}</p> : null}
+        {path.before ? <p className="mt-2 text-[14px] font-bold" style={{ color: "#067647" }}>{L(`${path.before} סוגים עכשיו עוד לפני המירוץ של המוכרים.`, `${path.before} kinds stand now before the sellers' rush.`)}</p> : null}
         <p className="mt-3 text-[14px] font-black">{L("מה הרדאר למד מהדרך", "What the radar learned from the path")}</p>
         <ul className="mt-1 grid gap-1 text-[13px]">
           {PATH_STEPS.filter((k) => k !== "mass").map((k) => {
@@ -1548,7 +1548,7 @@ function CapabilityMap({ board }) {
 }
 
 // 📰 Who said it first (newsSignal.js): every sealed call against the world's news (GDELT), per book.
-const NEWS_BOOK = { stages: ["קביעות שלב", "Stage calls"], early: ["לפני כולם", "Before everyone"], fresh: ["מוצרים חדשים", "New products"], kinds: ["סוגים חדשים", "New kinds"] };
+const NEWS_BOOK = { stages: ["קביעות שלב", "Stage calls"], early: ["קביעות מוקדמות", "Early calls"], fresh: ["מוצרים חדשים", "New products"], kinds: ["סוגים חדשים", "New kinds"] };
 function NewsRace({ news }) {
   const { L } = usePlainL();
   const a = news.all;
@@ -1569,7 +1569,7 @@ function NewsRace({ news }) {
 }
 
 // 🏁 Who named it first: the radar or the trend companies (rivalSignal.js): their public RSS feeds only.
-const RIVAL_BOOK = { early: ["קביעה לפני כולם", "Before-everyone call"], stages: ["קביעת עלייה", "Rising call"], fresh: ["מוצר חדש", "New product"], kinds: ["סוג חדש", "New kind"], prelaunch: ["לפני המכירה הראשונה", "Before the first sale"] };
+const RIVAL_BOOK = { early: ["קביעה מוקדמת", "Early call"], stages: ["קביעת עלייה", "Rising call"], fresh: ["מוצר חדש", "New product"], kinds: ["סוג חדש", "New kind"], prelaunch: ["לפני המכירה הראשונה", "Before the first sale"] };
 function RivalRace({ rivals }) {
   const { L } = usePlainL();
   const a = rivals.all;
@@ -1704,7 +1704,7 @@ function GateLine({ g }) {
   return (
     <section className="lx-wrap mt-6" id="gate">
       <div className="lx-card lx-rdr-panel p-5">
-        <h2 className="text-[20px] font-black"><RIcon e="🚪" />{L("🚪 השער: רק מה שעוד לפני כולם", "🚪 The gate: only what is still before everyone")}</h2>
+        <h2 className="text-[20px] font-black"><RIcon e="🚪" />{L("🚪 השער: רק מה שעוד שקט בעולם", "🚪 The gate: only what is still quiet worldwide")}</h2>
         <p className="mt-1 text-[14px] leading-6">{L("כל קביעה עוברת את כל הבדיקות באותו בוקר: הביקוש מתחיל לעלות, העולם עוד שקט, גם בחו״ל עוד שקט, ישראל עוד לפני, הקצב עולה, עד 2,000 מודעות דומות (נספר היום), והעלייה גדולה מהרעש. מה שנחתם לפני השער נשאר בספר ומקבל ציון כמו כל קביעה.", "Every call passes every check on the same morning: demand starting to rise, the world still quiet, no buzz abroad, Israel not there yet, not fading, not saturated (up to 2,000 similar listings, counted today), and a rise bigger than the noise. What was sealed before the gate stays in the ledger and is graded like every call.")}</p>
         <p className="mt-2 text-[14px] font-bold">{L(`ב־${dm(g.d)}: ${g.rising} סוגים עלו, ${g.called} עברו את השער.`, `On ${dm(g.d)}: ${g.rising} kinds rose, ${g.called} passed the gate.`)}{parts.length ? L(` נשארו בחוץ: ${parts.map(([k, he]) => `${he} ${g[k]}`).join(" · ")}.`, ` Kept out: ${parts.map(([k, , en]) => `${en} ${g[k]}`).join(" · ")}.`) : ""}</p>
       </div>

@@ -205,7 +205,7 @@ const sealScene = (f) => ({
 const ctaV2 = () => ({ key: "cta", caption: `כתבו "${CREATIVE.trigger}"\nונשלח לכם את דף האימות`, say: "כתבו רדאר, ושלחו למי שמזמין מלאי.", visual: "cta" });
 const REEL_V2 = [
   Object.freeze({
-    id: "reel.live@1", hook: "stake", format: "live",
+    id: "reel.live@1", retired: "2026-12-01", hook: "stake", format: "live",
     scenes: (f) => [
       { key: "hook", caption: "לפני שמזמינים מלאי\nבודקים מי צדק מראש", say: "לפני שמזמינים מלאי, בודקים מראש.", visual: "question" },
       { key: "stake", caption: `${f.open.pending} תחזיות נעולות\nעל מוצרים וטרנדים`, say: `${f.subject.name} נעל ${f.open.pending} תחזיות, לפני שהשוק זז.`, visual: "envelope" },
@@ -215,7 +215,7 @@ const REEL_V2 = [
     ],
   }),
   Object.freeze({
-    id: "reel.receipt@1", hook: "result", format: "receipt",
+    id: "reel.receipt@1", retired: "2026-12-01", hook: "result", format: "receipt",
     scenes: (f) => [
       { key: "hook", caption: `מוצר אחד זינק\nב־${f.hit.pct}% אחרי הנעילה`, say: `מוצר אחד זינק ב־${f.hit.pct} אחוז, אחרי הנעילה.`, visual: "curve" },
       { key: "when", caption: `ננעל ב־${dm(f.hit.d)}\nלפני שהשוק זז`, say: `הוא ננעל ב־${dm(f.hit.d)}, לפני כולם.`, visual: "envelope" },
@@ -247,7 +247,7 @@ const REEL_V2 = [
 ];
 const CAROUSEL_V2 = [
   Object.freeze({
-    id: "carousel.live@1", hook: "stake", format: "live",
+    id: "carousel.live@1", retired: "2026-12-01", hook: "stake", format: "live",
     slides: (f) => [
       { key: "hook", title: "מה יימכר בשבוע הבא?\nאת זה בודקים מראש", body: "נעול לפני שהשוק זז, ונבדק באותו כלל לכולם.", visual: "question" },
       { key: "stake", title: `${f.open.pending} תחזיות נעולות`, body: `${f.subject.name} נעל ${whatLocked(f)}. התוכן סגור עד יום הבדיקה.`, visual: "envelope" },
@@ -258,7 +258,7 @@ const CAROUSEL_V2 = [
     ],
   }),
   Object.freeze({
-    id: "carousel.receipt@1", hook: "result", format: "receipt",
+    id: "carousel.receipt@1", retired: "2026-12-01", hook: "result", format: "receipt",
     slides: (f) => [
       { key: "hook", title: `מוצר אחד זינק ב־${f.hit.pct}%\nאחרי שנעלנו אותו`, body: "הקבלה נחתמה לפני שהשוק זז.", visual: "curve" },
       { key: "when", title: `ננעל ב־${dm(f.hit.d)}`, body: "השורה שלו נכנסה לעץ החתום של אותו בוקר.", visual: "envelope" },
@@ -269,7 +269,7 @@ const CAROUSEL_V2 = [
     ],
   }),
   Object.freeze({
-    id: "carousel.trap@1", hook: "warning", format: "trap",
+    id: "carousel.trap@1", retired: "2026-12-01", hook: "warning", format: "trap",
     slides: (f) => [
       { key: "hook", title: "מוצר שנראה חם\nוהרדאר סימן כמלכודת", body: "האזהרה ננעלה מראש, כמו כל תחזית.", visual: "trap" },
       { key: "when", title: `ננעל ב־${dm(f.trap.d)}`, body: "לפני שמישהו הזמין מלאי.", visual: "envelope" },
@@ -293,15 +293,15 @@ const CAROUSEL_V2 = [
 ];
 const POST_V2 = [
   Object.freeze({
-    id: "post.live@1", hook: "stake", format: "live",
+    id: "post.live@1", retired: "2026-12-01", hook: "stake", format: "live",
     lines: (f) => ["מה יימכר בשבוע הבא? את זה נועלים מראש ובודקים בפומבי.", `${f.subject.name} נעל ${whatLocked(f)}, לפני שהשוק זז.`, `המעטפה הראשונה נפתחת ב־${dm(f.open.due)}, גם אם זו החטאה.`, f.anchor ? `הכל חתום ומעוגן בביטקוין, בבלוק ${num(f.anchor.height)}.` : "הכל חתום במפתח של הרדאר.", triggerLine()],
   }),
   Object.freeze({
-    id: "post.receipt@1", hook: "result", format: "receipt",
+    id: "post.receipt@1", retired: "2026-12-01", hook: "result", format: "receipt",
     lines: (f) => [`מוצר אחד זינק ב־${f.hit.pct}% אחרי שהרדאר נעל אותו.`, `התחזית ננעלה ב־${dm(f.hit.d)}, לפני שהשוק זז.`, `הציון ניתן אחרי ${f.hit.h} ימים, באותו כלל לכולם.`, f.anchor ? "הקבלה חתומה ומעוגנת בביטקוין." : "הקבלה חתומה במפתח של הרדאר.", triggerLine()],
   }),
   Object.freeze({
-    id: "post.trap@1", hook: "warning", format: "trap",
+    id: "post.trap@1", retired: "2026-12-01", hook: "warning", format: "trap",
     lines: (f) => ["מוצר שנראה חם, והרדאר סימן אותו מראש כמלכודת.", `הוא נשאר מתחת לקו של ${f.trap.line}% עלייה.`, `האזהרה ננעלה ב־${dm(f.trap.d)}, לפני שמישהו הזמין מלאי.`, f.anchor ? "האזהרה חתומה ומעוגנת בביטקוין." : "האזהרה חתומה במפתח של הרדאר.", triggerLine()],
   }),
   Object.freeze({
@@ -310,6 +310,87 @@ const POST_V2 = [
   }),
 ];
 const triggerLine = () => `כתבו "${CREATIVE.trigger}" ונשלח לכם את דף האימות.`;
+
+/* ---------------------------------------------- version 2 of the lead-free wording (1.12) */
+// 1.12, an audit of the radar's own records: the race against Google's search had the radar first on 0 of 9 sealed
+// calls, the news on 0, the open blog feeds on 0. "Before the market moves", "before everyone" and "before anyone
+// ordered stock" are timing claims those records do not show yet, so these versions say what the seal proves — locked
+// in advance, before its grading day — and the timing is left to the grade. The @1 versions are retired, never edited.
+const LEAD_FREE = Object.freeze({
+  reel: [
+    Object.freeze({
+      id: "reel.live@2", hook: "stake", format: "live",
+      scenes: (f) => [
+        { key: "hook", caption: "לפני שמזמינים מלאי\nבודקים מי צדק מראש", say: "לפני שמזמינים מלאי, בודקים מראש.", visual: "question" },
+        { key: "stake", caption: `${f.open.pending} תחזיות נעולות\nעל מוצרים וטרנדים`, say: `${f.subject.name} נעל מראש ${f.open.pending} תחזיות.`, visual: "envelope" },
+        { key: "open", caption: `המעטפה נפתחת ב־${dm(f.open.due)}\nגם אם זו החטאה`, say: `ב־${dm(f.open.due)} פותחים, גם את הטעויות.`, visual: "blur", countdown: f.open.inDays },
+        sealScene(f),
+        ctaV2(),
+      ],
+    }),
+    Object.freeze({
+      id: "reel.receipt@2", hook: "result", format: "receipt",
+      scenes: (f) => [
+        { key: "hook", caption: `מוצר אחד זינק\nב־${f.hit.pct}% אחרי הנעילה`, say: `מוצר אחד זינק ב־${f.hit.pct} אחוז, אחרי הנעילה.`, visual: "curve" },
+        { key: "when", caption: `ננעל ב־${dm(f.hit.d)}\nלפני יום הבדיקה`, say: `הוא ננעל מראש ב־${dm(f.hit.d)}.`, visual: "envelope" },
+        { key: "graded", caption: `הציון אחרי ${f.hit.h} ימים\nבאותו כלל לכולם`, say: `הציון אחרי ${f.hit.h} ימים, באותו כלל לכולם.`, visual: "curve" },
+        sealScene(f),
+        ctaV2(),
+      ],
+    }),
+  ],
+  carousel: [
+    Object.freeze({
+      id: "carousel.live@2", hook: "stake", format: "live",
+      slides: (f) => [
+        { key: "hook", title: "מה יימכר בשבוע הבא?\nאת זה בודקים מראש", body: "נעול מראש, ונבדק באותו כלל לכולם.", visual: "question" },
+        { key: "stake", title: `${f.open.pending} תחזיות נעולות`, body: `${f.subject.name} נעל ${whatLocked(f)}. התוכן סגור עד יום הבדיקה.`, visual: "envelope" },
+        { key: "open", title: `המעטפה נפתחת ב־${dm(f.open.due)}`, body: "גם אם זו החטאה, היא תתפרסם באותו מקום, ליד הפגיעות.", visual: "blur" },
+        { key: "money", title: "למה זה חשוב למי שמוכר", body: "מלאי שהוזמן אחרי שכולם כבר יודעים נשאר על המדף.", visual: "question" },
+        { key: "seal", title: f.anchor ? "חתום ומעוגן בביטקוין" : "חתום במפתח של הרדאר", mono: short(f.subject.root), body: f.anchor ? `שינוי של אות אחת משנה את כל החתימה. היום הקודם כבר בתוך בלוק ${num(f.anchor.height)}.` : "שינוי של אות אחת משנה את כל החתימה.", visual: "stamp" },
+        { key: "cta", title: `כתבו "${CREATIVE.trigger}" בתגובות`, body: "ונשלח לכם את דף האימות. שתפו עם מי שמזמין מלאי.", visual: "cta" },
+      ],
+    }),
+    Object.freeze({
+      id: "carousel.receipt@2", hook: "result", format: "receipt",
+      slides: (f) => [
+        { key: "hook", title: `מוצר אחד זינק ב־${f.hit.pct}%\nאחרי שנעלנו אותו`, body: "הקבלה נחתמה מראש, לפני יום הבדיקה.", visual: "curve" },
+        { key: "when", title: `ננעל ב־${dm(f.hit.d)}`, body: "השורה שלו נכנסה לעץ החתום של אותו בוקר.", visual: "envelope" },
+        { key: "graded", title: `הציון אחרי ${f.hit.h} ימים`, body: "באותו כלל של הדירוג הפשוט וההגרלה, באותם ימים.", visual: "curve" },
+        { key: "alone", title: "תחזית אחת מוכחת לבד", body: "אפשר להוריד את ההוכחה שלה בלי לפתוח אף תחזית אחרת.", visual: "envelope" },
+        { key: "seal", title: f.anchor ? "חתום ומעוגן בביטקוין" : "חתום במפתח של הרדאר", mono: short(f.subject.root), body: "שינוי של אות אחת משנה את כל החתימה.", visual: "stamp" },
+        { key: "cta", title: `כתבו "${CREATIVE.trigger}" בתגובות`, body: "ונשלח לכם את דף האימות וקובץ ההוכחה.", visual: "cta" },
+      ],
+    }),
+    Object.freeze({
+      id: "carousel.trap@2", hook: "warning", format: "trap",
+      slides: (f) => [
+        { key: "hook", title: "מוצר שנראה חם\nוהרדאר סימן כמלכודת", body: "האזהרה ננעלה מראש, כמו כל תחזית.", visual: "trap" },
+        { key: "when", title: `ננעל ב־${dm(f.trap.d)}`, body: "השורה שלו נכנסה לעץ החתום של אותו בוקר.", visual: "envelope" },
+        { key: "result", title: `הוא נשאר מתחת לקו של ${f.trap.line}%`, body: `הבדיקה נעשתה אחרי ${f.trap.h} ימים, באותו כלל לכולם.`, visual: "curve" },
+        { key: "money", title: "הכסף נשאר בכיס", body: "במקום מלאי תקוע על המדף.", visual: "trap" },
+        { key: "seal", title: f.anchor ? "חתום ומעוגן בביטקוין" : "חתום במפתח של הרדאר", mono: short(f.subject.root), body: "שינוי של אות אחת משנה את כל החתימה.", visual: "stamp" },
+        { key: "cta", title: `כתבו "${CREATIVE.trigger}" בתגובות`, body: "ונשלח לכם את דף האימות. שתפו עם מי שמזמין מלאי.", visual: "cta" },
+      ],
+    }),
+  ],
+  post: [
+    Object.freeze({
+      id: "post.live@2", hook: "stake", format: "live",
+      lines: (f) => ["מה יימכר בשבוע הבא? את זה נועלים מראש ובודקים בפומבי.", `${f.subject.name} נעל ${whatLocked(f)}.`, `המעטפה הראשונה נפתחת ב־${dm(f.open.due)}, גם אם זו החטאה.`, f.anchor ? `הכל חתום ומעוגן בביטקוין, בבלוק ${num(f.anchor.height)}.` : "הכל חתום במפתח של הרדאר.", triggerLine()],
+    }),
+    Object.freeze({
+      id: "post.receipt@2", hook: "result", format: "receipt",
+      lines: (f) => [`מוצר אחד זינק ב־${f.hit.pct}% אחרי שהרדאר נעל אותו.`, `התחזית ננעלה מראש ב־${dm(f.hit.d)}.`, `הציון ניתן אחרי ${f.hit.h} ימים, באותו כלל לכולם.`, f.anchor ? "הקבלה חתומה ומעוגנת בביטקוין." : "הקבלה חתומה במפתח של הרדאר.", triggerLine()],
+    }),
+    Object.freeze({
+      id: "post.trap@2", hook: "warning", format: "trap",
+      lines: (f) => ["מוצר שנראה חם, והרדאר סימן אותו מראש כמלכודת.", `הוא נשאר מתחת לקו של ${f.trap.line}% עלייה.`, `האזהרה ננעלה מראש ב־${dm(f.trap.d)}.`, f.anchor ? "האזהרה חתומה ומעוגנת בביטקוין." : "האזהרה חתומה במפתח של הרדאר.", triggerLine()],
+    }),
+  ],
+});
+/** A timing claim the sealed records do not prove yet (1.12): the gate refuses it in every text. */
+export const UNPROVEN_LEAD = /לפני\s+(?:ש?השוק|כולם|שכולם|שמישהו)|before\s+(?:the\s+market|everyone|anyone)/i;
 
 /** The template indices a kind may use today: never a retired version, and only a format whose facts exist. */
 export function eligible(kind, facts) {
@@ -341,6 +422,7 @@ export const REEL_TEMPLATES = Object.freeze([
     ],
   }),
   ...REEL_V2,
+  ...LEAD_FREE.reel,
 ]);
 
 const hookSlides = Object.freeze({
@@ -364,6 +446,7 @@ export const CAROUSEL_TEMPLATES = Object.freeze([
   Object.freeze({ id: "carousel.proof@1", hook: "proof", retired: "2026-11-29", slides: (f) => carouselBody(f, "proof") }),
   Object.freeze({ id: "carousel.mistake@1", hook: "mistake", retired: "2026-11-29", slides: (f) => carouselBody(f, "mistake") }),
   ...CAROUSEL_V2,
+  ...LEAD_FREE.carousel,
 ]);
 
 export const POST_TEMPLATES = Object.freeze([
@@ -376,6 +459,7 @@ export const POST_TEMPLATES = Object.freeze([
     lines: (f) => ["תחזית שאפשר לשנות אחר כך לא מוכיחה כלום.", lockLine(f.subject), `טביעת אצבע: ${short(f.subject.root)}`, marketLines(f).post, triggerLine()],
   }),
   ...POST_V2,
+  ...LEAD_FREE.post,
 ]);
 export const TEMPLATES = Object.freeze({ reel: REEL_TEMPLATES, carousel: CAROUSEL_TEMPLATES, post: POST_TEMPLATES });
 
@@ -538,6 +622,8 @@ export function creativeQa(pkg, facts, { measured = null } = {}) {
   add("no_tviah_word", tviah.length === 0, tviah);
   const neg = texts.filter((x) => x.kind !== "mono" && NO_WORD.test(x.text)).map((x) => x.where);
   add("no_lo_word", neg.length === 0, neg);
+  const lead = texts.filter((x) => x.kind !== "mono" && UNPROVEN_LEAD.test(x.text)).map((x) => x.where);
+  add("no_unproven_lead", lead.length === 0, lead);
   const crowded = [];
   for (const x of texts) {
     if (x.kind === "mono") continue;

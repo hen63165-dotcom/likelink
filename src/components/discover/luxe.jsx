@@ -513,7 +513,7 @@ function LockedForecastsStrip() {
     <div className="lx-wrap" style={{ paddingTop: 8 }}>
       <a href="/v2" className="lx-btn lx-btn-ghost" style={{ display: "flex", width: "100%", justifyContent: "center", flexWrap: "wrap", gap: 8, minHeight: 44 }}>
         <Lock size={16} aria-hidden="true" />
-        <span>{L("תחזיות שננעלות לפני שהשוק זז", "Forecasts locked before the market moves")}</span>
+        <span>{L("תחזיות שננעלות מראש", "Forecasts locked in advance")}</span>
         {state !== "none" ? (
           <span className="opacity-80" style={{ fontWeight: 600 }}>
             {state === "verified" ? L("· מאומת קריפטוגרפית מראש ✓", "· cryptographically verified in advance ✓") : L("· ספר החתימות נפתח ב־30.11", "· the sealed book opens on 30.11")}

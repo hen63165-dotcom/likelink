@@ -286,7 +286,7 @@ export const dmy = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? `${Numb
 
 /** The existing radar's sealed envelopes from its public board: what kind of call, when it was sealed, day N
  *  of 14, the measured change in orders since the seal, the day it opens. Never what is inside. */
-const BOOK = { early: "קביעה לפני כולם", fresh: "מוצר חדש", kinds: "סוג חדש" };
+const BOOK = { early: "קביעה מוקדמת", fresh: "מוצר חדש", kinds: "סוג חדש" };
 export function envelopeLines(board, max = 4) {
   const day = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? d : null);
   const num = (x) => (Number.isFinite(Number(x)) && x !== null && x !== "" ? Number(x) : null);
