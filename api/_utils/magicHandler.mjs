@@ -3,6 +3,10 @@
 //   temu.to, s.shein.com…: SHORT_HOSTS in src/lib/v2/trapCheck.js; the owner, 1.12: "every link, from anywhere"):
 //   only those hosts are asked, robots.txt first, one hop at a time with redirect: "manual"; only the redirect's
 //   address is read (never a page), and the product words it names, or its AliExpress item, are answered.
+// /api/store?mode=magic&name=<a product's name>          — the hype meter for the name itself (the owner, 1.12: "what
+//   the radar says is really what happens"): typed words, or the words a link's own address names, become the
+//   name's short product phrase (`namePhrase`; Hebrew through the find dictionary, only when every word is known) and
+//   that phrase is measured — AliExpress's listings for it and Google's US suggestions — never another product's.
 // /api/store?mode=magic&q=<Hebrew words>                 — "מצאי לי באלי" (src/lib/growth/findOnAli.js):
 //   product.query on the owner's account (ILS, ship to IL, her tracking id), at
 //   most two keyword attempts, only items that pass FIND_RULES, never a number
@@ -170,6 +174,46 @@ async function measureHype(itemId, x, { env, fetchImpl, now, sleep }) {
   return { level: h.level, he: h.he, en: h.en, hint: h.hint, phrase: h.phrase, buzz: h.buzz, listings: h.listings, lines: h.lines };
 }
 
+/**
+ * The short product phrase a typed name or a link's words stand for (pure): English words as they are, Hebrew only
+ * when the find dictionary knows every word (an unknown word is never guessed); the phrase the hype meter reads
+ * (`hypePhrase`, Hebrew order tried reversed first: "עגילי זהב" → "gold earrings"), a single word of 4+ letters
+ * alone, else the first two words. null when nothing can be said for sure.
+ */
+export function namePhrase(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!t) return null;
+  const hebrew = /[\u05d0-\u05ea]/.test(t);
+  let en;
+  if (!hebrew && /[a-z]/i.test(t)) en = t.toLowerCase().replace(/[^a-z\s'-]/g, " ").replace(/\s+/g, " ").trim();
+  else {
+    const parsed = parseFind(t);
+    if (!parsed.complete || !parsed.en) return null;
+    en = parsed.en;
+  }
+  const words = en.split(" ").filter((w) => w.length >= 2).slice(0, 8);
+  if (!words.length) return null;
+  if (words.length === 1) return words[0].length >= 4 ? words[0] : null;
+  const tries = hebrew ? [[...words].reverse(), words] : [words, [...words].reverse()];
+  for (const w of tries) { const ph = hypePhrase(w.join(" ")); if (ph) return ph; }
+  return hebrew ? [...words].reverse().slice(0, 2).join(" ") : words.slice(0, 2).join(" ");
+}
+
+/** The hype meter for a name's own phrase: listings and buzz measured; buyers are an item's, so they stay unsaid. */
+async function measureName(phrase, { env, fetchImpl, now, sleep }) {
+  let listings = null;
+  try {
+    const q = await aeCall("aliexpress.affiliate.product.query", { keywords: phrase, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "1" }, { env, fetchImpl, now, sleep });
+    const rr = q?.aliexpress_affiliate_product_query_response?.resp_result;
+    if (Number(rr?.resp_code) === 200 && Number.isFinite(Number(rr.result?.total_record_count))) listings = Number(rr.result.total_record_count);
+  } catch { listings = null; }
+  const suggestions = await suggestionsFor(phrase, { fetchImpl, now });
+  const h = hypeOf({ phrase, suggestions, listings, orders: null });
+  // Without an item, QUIET would say "few buyers", which nothing measured: the name's own level is FEW (few sellers).
+  const level = h.level === "QUIET" || h.level === "EARLY" ? "FEW" : h.level;
+  return { level, phrase: h.phrase, buzz: h.buzz, listings: h.listings, lines: h.lines, of: "name" };
+}
+
 export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, now = () => Date.now(), limiter = createRateLimiter({ windowMs: 60_000, max: 10 }), cache = new Map(), sleep } = {}) {
   const readEnv = () => aeEnv(rawEnv || process.env);
   const cached = (key) => {
@@ -332,6 +376,20 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
         return json({ ok: false, reason: "rate_limited", retryAfter: v.retryAfter }, 429);
       }
       return json(await hypeFor(id));
+    }
+    if (url.searchParams.has("name")) {
+      const phrase = namePhrase(url.searchParams.get("name"));
+      if (!phrase) return json({ ok: false, reason: "no_words" });
+      const env = readEnv();
+      if (!aeStatus(env).configured) return json({ ok: false, reason: "store_connection_required" });
+      const key = `name|${phrase}`;
+      const hit = cached(key);
+      if (hit) return json({ ok: true, hype: hit });
+      const v = limiter(`name|${clientIp(req)}`);
+      if (!v.allowed) { res.setHeader?.("Retry-After", String(v.retryAfter || 60)); return json({ ok: false, reason: "rate_limited", retryAfter: v.retryAfter }, 429); }
+      const hype = await measureName(phrase, { env, fetchImpl, now: now(), sleep });
+      if (hype.level !== "MEASURING") remember(key, hype);
+      return json({ ok: true, hype });
     }
     if (url.searchParams.has("link")) {
       const v = limiter(`link|${clientIp(req)}`);

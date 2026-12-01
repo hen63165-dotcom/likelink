@@ -14,7 +14,7 @@ import { CANCEL, GENESIS, HOME, ROUTES, countdown, envelopeSummary, hottestEnvel
 import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
 import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { CLOUD } from "../../constants/cloud.js";
-import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, lightOf, matchOf, measuredOf, nextStepUrl, otherProductLine, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
+import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, lightOf, matchOf, measuredOf, nameStepUrl, nameUrl, nextStepUrl, otherProductLine, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import "./radarHome.css";
 
@@ -376,6 +376,12 @@ function HeroCheck() {
         if (!after) { setSt({ phase: "stop", stop: stopOf(null, ask) }); return; }
         ask = after;
       }
+      // A name is measured by itself first (its own phrase: sellers and buzz); the store's search is the fallback.
+      const byName = nameUrl(ask) ? await getJson(nameUrl(ask)) : null;
+      if (byName?.ok && byName.hype) {
+        setSt({ phase: "done", reading: readingOf(byName), next: nameStepUrl(ask), byName: true, named: ask.named || "", from: ask.from || "" });
+        return;
+      }
       const first = await getJson(ask.url);
       const m = measuredOf(first, ask);
       if (!m) { setSt({ phase: "stop", stop: stopOf(first, ask) }); return; }
@@ -435,8 +441,8 @@ function HeroCheck() {
             <p className="v2h-light-line">{L(light.he, light.en)}</p>
             {st.title ? <p className="v2h-light-meta">{L("המוצר שנמדד", "The product measured")}: {st.title}</p> : null}
             {st.named ? <p className="v2h-light-meta">{L("השם מהקישור", "The name in the link")}{st.from ? <> (<Ltr>{st.from}</Ltr>)</> : null}: <Ltr>{st.named}</Ltr></p> : null}
-            <p className="v2h-light-meta">{r.phrase ? <><Ltr>{r.phrase}</Ltr> · </> : null}{r.listings !== null ? L(`${nf.format(r.listings)} מודעות דומות באליאקספרס · נמדד בחצי השעה האחרונה`, `${r.listings} similar AliExpress listings · measured within the last half hour`) : L("נמדד בחצי השעה האחרונה", "Measured within the last half hour")}</p>
-            <a className="v2h-btn v2h-light-next" href={nextStepUrl(st.id)}>{L("לבדיקה המלאה", "See the full check")}</a>
+            <p className="v2h-light-meta">{r.phrase ? <>{st.byName ? L("נמדד לפי השם: ", "Measured by the name: ") : null}<Ltr>{r.phrase}</Ltr> · </> : null}{r.listings !== null ? L(`${nf.format(r.listings)} ${st.byName ? "מודעות באליאקספרס לשם הזה" : "מודעות דומות באליאקספרס"} · נמדד בחצי השעה האחרונה`, `${r.listings} similar AliExpress listings · measured within the last half hour`) : L("נמדד בחצי השעה האחרונה", "Measured within the last half hour")}</p>
+            <a className="v2h-btn v2h-light-next" href={st.next || nextStepUrl(st.id)}>{L("לבדיקה המלאה", "See the full check")}</a>
           </div>
         ) : null}
       </div>
