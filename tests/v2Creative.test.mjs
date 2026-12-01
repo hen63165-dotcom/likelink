@@ -39,6 +39,22 @@ test("facts come only from verified records, never a day after today", () => {
   assert.equal(creativeFacts({ pulse, board, today: "2026-11-30", verified }).subject.system, "V1");
 });
 
+test("a V2 package names no Bitcoin block: the board's anchors are the existing radar's (1.12)", async () => {
+  const { ownAnchor } = await import("../scripts/radar-v2/creative.mjs");
+  const pulse = { sealedDays: 2, chainOk: true, nextGrade: "2026-12-03", latest: { d: "2026-12-01", root: ROOT, claims: 387, signed: true, lock: "LOCK" } };
+  const v2 = ownAnchor(creativeFacts({ pulse, board, today: "2026-12-01", verified: { ...verified, v2: true } }));
+  assert.equal(v2.subject.system, "V2");
+  assert.equal(v2.anchor, null);
+  const pkg = buildPackage(v2);
+  const texts = [...Object.values(pkg.posts), ...pkg.reel.scenes.map((x) => `${x.caption} ${x.say}`), ...pkg.carousel.slides.map((x) => `${x.title} ${x.body}`)];
+  for (const text of texts) assert.doesNotMatch(text, /977,?779|בבלוק|בלוק \d|#ביטקוין/, text);
+  const qa = creativeQa(pkg, v2);
+  assert.ok(qa.ok, JSON.stringify(qa.checks.filter((x) => !x.ok)));
+  // The existing radar keeps its own verified block.
+  assert.deepEqual(ownAnchor(facts()).anchor, { d: "2026-11-27", height: 977779 });
+  assert.equal(ownAnchor(null), null);
+});
+
 test("every template builds a package that passes the gate, with no link or UTM in any post", () => {
   for (let r = 0; r < REEL_TEMPLATES.length; r++) for (let c = 0; c < CAROUSEL_TEMPLATES.length; c++) for (let p = 0; p < POST_TEMPLATES.length; p++) {
     const pkg = buildPackage(facts(), { variants: { reel: r, carousel: c, post: p } });

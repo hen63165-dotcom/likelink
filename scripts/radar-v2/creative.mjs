@@ -367,6 +367,16 @@ function spelling(pkg) {
 
 /* ------------------------------------------------------------------------------ the run */
 
+/**
+ * The Bitcoin block a package may name belongs to the system the package is about. The board's anchors are the existing
+ * radar's roots; Radar V2's own roots wait at the OpenTimestamps calendars until Bitcoin confirms them. So a V2 package
+ * names no block (1.12: "רדאר V2 נעל 387 תחזיות … בבלוק 978,087" took the existing radar's block for V2's).
+ */
+export function ownAnchor(facts) {
+  if (facts && facts.subject?.system !== "V1") facts.anchor = null;
+  return facts;
+}
+
 export async function main() {
   const today = process.env.CREATIVE_DAY || israelDay();
   rmSync(OUT, { recursive: true, force: true });
@@ -377,7 +387,7 @@ export async function main() {
   const v2 = process.env.NO_NET ? { pulse: null, ok: false } : await v2Checks();
   log(`facts: V1 root ${rootOk ? "recomputed" : "FAILED"}, signature ${sigOk ? "OK" : "FAILED"}, anchor ${anchor ? "matches mempool.space" : "not verified"}, V2 ${v2.ok ? "chain verified" : "not sealed or not verified"}`);
   const graded = v2.ok && !process.env.NO_NET ? await v2GradedFacts(v2.pulse, today) : {};
-  const facts = creativeFacts({ pulse: v2.pulse, board, today, verified: { v1Root: rootOk, v1Sig: sigOk, anchor, v2: v2.ok, ...graded } });
+  const facts = ownAnchor(creativeFacts({ pulse: v2.pulse, board, today, verified: { v1Root: rootOk, v1Sig: sigOk, anchor, v2: v2.ok, ...graded } }));
   if (!facts) { log("no verified subject today: no package"); process.exitCode = 1; return null; }
   FACTS = facts;
   log(`formats with facts today: live ${facts.open ? "yes" : "no"} · receipt ${facts.hit ? `yes (bundle verified${facts.hit.gold ? ", a gold envelope" : ""})` : "no graded hit yet"} · trap ${facts.trap ? "yes (bundle verified)" : "no graded trap yet"} · trap warning ${facts.trapsOpen ? `${facts.trapsOpen.n} sealed${[0, 3].includes(facts.weekday) ? " (a warning day)" : ""}` : "none sealed"}`);
