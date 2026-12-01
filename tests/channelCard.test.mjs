@@ -128,6 +128,7 @@ test("the photo rule: small plain words printed on a product or its box pass; ov
   assert.equal(photoVerdict([w("一", { conf: 54 }), w("二", { conf: 35 }), w("八", { conf: 83 })], size, { dict }).ok, true, "strokes");
   assert.equal(photoVerdict([w("ו", { conf: 58 }), w("וו", { conf: 44 })], size, { dict }).ok, true, "a lone letter");
   assert.equal(photoVerdict([w("L347", { conf: 41 })], size, { dict }).ok, true, "noise read as a model code at low confidence");
+  assert.equal(photoVerdict([w("tiles", { conf: 40, top: 10, height: 45 })], size, { dict }).ok, true, "an unclear word along an edge is no banner");
   assert.equal(photoVerdict([w("HY300", { conf: 92 })], size, { dict }).reason, "brand_or_model", "a model code read with confidence");
   // Laid over the photo to sell.
   for (const [words, reason] of [

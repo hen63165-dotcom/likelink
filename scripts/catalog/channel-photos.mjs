@@ -96,7 +96,9 @@ export function photoVerdict(words = [], size = {}, { dict = null, labels = [] }
   if (sensedLatin.some((w) => labels.includes(w))) return no("brand_or_model");
   const H = Number(size?.height);
   const W = Number(size?.width);
-  if (H > 0 && sensed.some((w) => /[A-Za-z]{3,}/.test(w.text) && Number(w.height) >= OVERLAY.bannerHeight * H && (Number(w.top) + Number(w.height) <= OVERLAY.edge * H || Number(w.top) >= (1 - OVERLAY.edge) * H))) return no("banner_text");
+  // A banner is read clearly (1.12: "A GIFT FOR" at 96, "COMPACT TRAVEL SIZE" at 96); noise along an edge is not.
+  const banner = H > 0 ? sensed.find((w) => w.conf >= 60 && /[A-Za-z]{3,}/.test(w.text) && Number(w.height) >= OVERLAY.bannerHeight * H && (Number(w.top) + Number(w.height) <= OVERLAY.edge * H || Number(w.top) >= (1 - OVERLAY.edge) * H)) : null;
+  if (banner) return { ...no("banner_text"), hit: banner.text };
   if (sensed.filter((w) => /[A-Za-z]{3,}/.test(w.text)).length > OVERLAY.maxWords) return no("text_heavy");
   if (!toks.length && !sensedLatin.length) return { ok: true, printed: [] };
   if (!dict) return hasWords(sensed.map((w) => w.text)) ? no("words_on_photo") : { ok: true, printed: [] };
