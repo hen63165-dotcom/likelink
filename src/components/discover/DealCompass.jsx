@@ -31,8 +31,9 @@ function Switcher({ persona, onPick }) {
   return (
     <div className="ll-cmp-switch" role="radiogroup" aria-label="תפקיד">
       {PERSONAS.map((p) => (
-        <button key={p.id} type="button" role="radio" aria-checked={persona === p.id} className={`ll-cmp-pill${persona === p.id ? " is-on" : ""}`} onClick={() => onPick(p.id)}>
-          {p.he}
+        <button key={p.id} type="button" role="radio" aria-checked={persona === p.id} aria-label={p.he} className={`ll-cmp-pill${persona === p.id ? " is-on" : ""}`} onClick={() => onPick(p.id)}>
+          <span className="ll-cmp-full">{p.he}</span>
+          <span className="ll-cmp-short" aria-hidden="true">{p.short}</span>
         </button>
       ))}
     </div>

@@ -22,6 +22,13 @@
 .ll-cmp-kicker { margin: 0; font-size: 11px; letter-spacing: 0.14em; color: var(--cmp-gold); font-weight: 700; }
 .ll-cmp-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border: 1px solid var(--cmp-hair); border-radius: 22px; background: var(--cmp-soft); }
 .ll-cmp-pill { min-height: 44px; padding: 6px 6px; border: 0; border-radius: 18px; background: transparent; color: var(--cmp-muted); font: inherit; font-size: 12.5px; line-height: 1.25; font-weight: 700; cursor: pointer; text-align: center; transition: background 160ms ease, color 160ms ease; }
+/* On a phone the three roles sit in one line by their short names; the full name is the button's label. */
+.ll-cmp-short { display: none; }
+@media (max-width: 520px) {
+  .ll-cmp-full { display: none; }
+  .ll-cmp-short { display: inline; }
+  .ll-cmp-pill { min-height: 40px; font-size: 14px; white-space: nowrap; }
+}
 .ll-cmp-pill.is-on { background: var(--cmp-ink); color: var(--cmp-ivory); }
 .ll-cmp-pill:focus-visible { outline: 2px solid var(--cmp-gold); outline-offset: 2px; }
 .ll-cmp-lock { margin-top: 14px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--cmp-hair); }
@@ -41,10 +48,11 @@
 .ll-cmp-shield li, .ll-cmp-scen li, .ll-cmp-after { padding: 10px 12px; border-radius: 12px; background: var(--cmp-soft); }
 .ll-cmp-shield p, .ll-cmp-scen p, .ll-cmp-after p, .ll-cmp-play p { margin: 0; }
 .ll-cmp-risk, .ll-cmp-scen-name, .ll-cmp-play-title { font-weight: 800; }
+.ll-cmp-scen-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ll-cmp-why { color: var(--cmp-muted); font-size: 13px; }
 .ll-cmp-fix { margin-top: 2px !important; }
 .ll-cmp-fix::before { content: "← "; color: var(--cmp-gold); }
-.ll-cmp-tag { display: inline-block; white-space: nowrap; margin-inline-start: 8px; padding: 1px 8px; border: 1px solid var(--cmp-hair); border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--cmp-muted); }
+.ll-cmp-tag { display: inline-block; white-space: nowrap; margin-inline-start: 0; padding: 1px 8px; border: 1px solid var(--cmp-hair); border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--cmp-muted); }
 .ll-cmp-after { margin-top: 10px; display: grid; gap: 4px; }
 .ll-cmp-play { padding: 14px 12px 4px; }
 .ll-cmp-play-title { font-size: 16px; }
