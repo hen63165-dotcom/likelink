@@ -9,7 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CARD, NEGATION, channelCard, cleanPhotoOf, compassLink, nameLine, pinnedCard, positive, priceLine, radarLine } from "../src/lib/growth/channelCard.js";
-import { MARKETING, hasWords, labelWords, photoList, photoVerdict, tsvWords } from "../scripts/catalog/channel-photos.mjs";
+import { MARKETING, brandHit, hasWords, labelWords, photoList, photoVerdict, tsvWords } from "../scripts/catalog/channel-photos.mjs";
 
 const TITLE = "ערכת אריחים מגנטיים ניידת בקופסת פח מתכתית, לבניית STEM, צעצוע מגנטי צבעוני מ-ABS לילדים מגיל 3+ בנים ובנות, מתנה ליום הולדת ולחגים";
 const PHOTO = "https://ae-pic-a1.aliexpress-media.com/kf/Sa3c04d863b29419aaa5ab6560feb1dacl.jpg";
@@ -127,6 +127,8 @@ test("the photo rule: small plain words printed on a product or its box pass; ov
   // An edge read as a one-stroke character or a lone Hebrew letter at low confidence is no text (1.12's branch runs).
   assert.equal(photoVerdict([w("一", { conf: 54 }), w("二", { conf: 35 }), w("八", { conf: 83 })], size, { dict }).ok, true, "strokes");
   assert.equal(photoVerdict([w("ו", { conf: 58 }), w("וו", { conf: 44 })], size, { dict }).ok, true, "a lone letter");
+  assert.equal(photoVerdict([w("L347", { conf: 41 })], size, { dict }).ok, true, "noise read as a model code at low confidence");
+  assert.equal(photoVerdict([w("HY300", { conf: 92 })], size, { dict }).reason, "brand_or_model", "a model code read with confidence");
   // Laid over the photo to sell.
   for (const [words, reason] of [
     [[w("HOT"), w("SALE")], "marketing_text"],
@@ -168,6 +170,8 @@ test("the photo rule: small plain words printed on a product or its box pass; ov
   // Without a dictionary the strict rule holds: any word refuses.
   assert.equal(photoVerdict([w("MAGNETIC")], size, { dict: null }).reason, "words_on_photo");
   assert.ok(MARKETING.has("sale") && MARKETING.has("shipping") && MARKETING.has("upgrade"));
+  assert.equal(brandHit("noise L347", ""), null);
+  assert.equal(brandHit("MAGCUBIC HY300", "MAGCUBIC HY300").startsWith("maker:") || brandHit("MAGCUBIC HY300", "MAGCUBIC HY300").startsWith("model:"), true);
 });
 
 test("tesseract's TSV is read as word boxes (level 5 only)", () => {

@@ -89,7 +89,7 @@ export function photoVerdict(words = [], size = {}, { dict = null, labels = [] }
   const heb = (w) => /[\u0590-\u05ff]{2,}/u.test(w.text);
   if (sensed.some((w) => w.conf >= 60 && heb(w)) || sensed.filter(heb).length >= 3) return no("hebrew_text");
   if (/\d\s?%|%\s?\d|[$₪¥€£]\s?\d|\d\s?[$₪¥€£]|\b(usd|ils|rmb|nis)\b/i.test(all)) return no("price_or_percent");
-  const hit = brandHit(all);
+  const hit = brandHit(all, toks.map((w) => w.text).join(" "));
   if (hit) return { ...no("brand_or_model"), hit };
   const sensedLatin = letters(all);
   if (sensedLatin.some((w) => MARKETING.has(w))) return no("marketing_text");
@@ -108,13 +108,15 @@ export function photoVerdict(words = [], size = {}, { dict = null, labels = [] }
   return { ok: true, printed: sureLatin };
 }
 
-/** What on the photo reads as a brand, a maker's brand, a model code or a copy claim (the matched words), or null. */
-export function brandHit(text = "") {
+/** What on the photo reads as a brand, a maker's brand, a model code or a copy claim (the matched words), or null.
+ *  A model code counts only among the words read with confidence (`sure`): noise often reads as letters and digits
+ *  ("L347" on a clean photo of tiles in a tin, 1.12); a brand name, a maker's brand or a copy claim counts at any. */
+export function brandHit(text = "", sure = text) {
   const t = String(text || "");
   if (hasBrandName(t)) return `brand:${(t.match(/[A-Za-z][A-Za-z'&.-]{1,}/g) || []).find((w) => hasBrandName(w)) || "?"}`;
   const maker = makerBrand(t);
   if (maker) return `maker:${maker}`;
-  const model = modelCode(t);
+  const model = modelCode(String(sure || ""));
   if (model) return `model:${model}`;
   const copy = COPY_CLAIM.exec(t);
   return copy ? `copy:${copy[1]}` : null;
