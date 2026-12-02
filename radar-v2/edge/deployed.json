@@ -1,13 +1,13 @@
 {
   "function": "radar-v2",
   "project": "vjitiuirqfysexsxdxqx",
-  "version": 23,
-  "deployed": "2026-12-01",
+  "version": 24,
+  "deployed": "2026-12-02",
   "entrypoint": "loader.js",
   "verify_jwt": false,
-  "loader": "import \"https://raw.githubusercontent.com/hen63165-dotcom/likelink/4f385193af2787791dc79d42a869e800dff83976/radar-v2/edge/index.js\";",
-  "source": "4f385193af2787791dc79d42a869e800dff83976",
-  "ezbr_sha256": "80679641e2d2b4f15359cc28f7bebbaa6119bc5a2eedfaab0db96b7d46af1246",
+  "loader": "import \"https://raw.githubusercontent.com/hen63165-dotcom/likelink/fd34b467f27c0661b731bb53780a54575660ed02/radar-v2/edge/index.js\";",
+  "source": "fd34b467f27c0661b731bb53780a54575660ed02",
+  "ezbr_sha256": "71599d6c78ecb339e7dbbdeb4d94b152725b48dc0b99982754bdc914f0382540",
   "build": "864e61a71c41d7a5",
   "files": {
     "edge/account.js": "3101d08271197ede309a67668365c82086c99641b3a7a3b6d797373e05d5ee94",
