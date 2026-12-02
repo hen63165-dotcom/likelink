@@ -117,6 +117,10 @@ export function creativeFacts({ pulse = null, board = null, today, verified = {}
   return facts;
 }
 
+/** The system's own name is a name, never a number the package says ("רדאר V2", like "SHA-256"): 2.12, a live V2
+ *  package was refused for the 2 of its name on every day no fact happened to equal 2. */
+const SYSTEM_NAME = /רדאר V2/g;
+
 /** Every number and date a package may say, from the facts (the QA gate's whitelist). */
 export function factWhitelist(f) {
   const numbers = new Set(["256"]);
@@ -629,7 +633,7 @@ export function creativeQa(pkg, facts, { measured = null } = {}) {
     if (x.kind === "mono") continue;
     for (const line of String(x.text).split("\n")) {
       if (!DATE_ALONE.test(line)) continue;
-      const rest = line.replace(SHORT_HASH, " ").replace(/\b[0-9a-f]{64}\b/g, " ").replace(DATE_RE, " ").replace(/SHA-256/g, " ");
+      const rest = line.replace(SHORT_HASH, " ").replace(/\b[0-9a-f]{64}\b/g, " ").replace(DATE_RE, " ").replace(/SHA-256/g, " ").replace(SYSTEM_NAME, " ");
       if (/\d/.test(rest) || /^\s*\d{1,2}\.\d{1,2}\s*:/.test(line)) crowded.push(`${x.where}:${line.slice(0, 24)}`);
     }
   }
@@ -648,7 +652,7 @@ export function creativeQa(pkg, facts, { measured = null } = {}) {
   // Numbers: every number said is in the facts (dates and the hash removed first; "SHA-256" is a name).
   const badNums = [];
   for (const x of texts) {
-    const clean = String(x.text).replace(SHORT_HASH, " ").replace(/\b[0-9a-f]{64}\b/g, " ").replace(DATE_RE, " ").replace(/SHA-256/g, " ").replace(/(\d),(\d{3})/g, "$1$2");
+    const clean = String(x.text).replace(SHORT_HASH, " ").replace(/\b[0-9a-f]{64}\b/g, " ").replace(DATE_RE, " ").replace(/SHA-256/g, " ").replace(SYSTEM_NAME, " ").replace(/(\d),(\d{3})/g, "$1$2");
     for (const n of clean.match(/\d+/g) || []) if (!wl.numbers.has(String(Number(n)))) badNums.push(`${x.where}:${n}`);
   }
   add("numbers_traceable", badNums.length === 0, badNums.slice(0, 5));

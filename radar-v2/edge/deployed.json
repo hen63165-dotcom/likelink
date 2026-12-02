@@ -8,7 +8,7 @@
   "loader": "import \"https://raw.githubusercontent.com/hen63165-dotcom/likelink/4f385193af2787791dc79d42a869e800dff83976/radar-v2/edge/index.js\";",
   "source": "4f385193af2787791dc79d42a869e800dff83976",
   "ezbr_sha256": "80679641e2d2b4f15359cc28f7bebbaa6119bc5a2eedfaab0db96b7d46af1246",
-  "build": "aaac4f1441132d5a",
+  "build": "864e61a71c41d7a5",
   "files": {
     "edge/account.js": "3101d08271197ede309a67668365c82086c99641b3a7a3b6d797373e05d5ee94",
     "edge/anchors.js": "f67a3af592f6eadb75caf51cff7d054bbaae723ef8f7827c86ea6bce2d38ec5f",
@@ -35,7 +35,7 @@
     "lib/audit.js": "8e40148c22c8f53a16046e34bbbe19e4cd600a13fa8a1f8ab71410c36f8925af",
     "lib/bundle.js": "6a3f623244eb80e2cf75672713f30ca2d148a26967bdf53e2ba3f3d1cffed64f",
     "lib/config.js": "a5c1d01f538e98fbb49b3871ca3b08accf4f8a063ad622175cebd5c69c52b380",
-    "lib/creative.js": "2fcc7a8aa86d28c14740840e63e876df1a992b0dd39d9287d6957b3252bb0e42",
+    "lib/creative.js": "b95f04df00a0ba34631267428ff7625f9b565cdcc1745b7221839fa3e0edfa31",
     "lib/gate.js": "1be483a31a4b9b0cd48e0f1e827e1dbcd63f01aa62b931adf14d3618b5840e14",
     "lib/ledger.js": "3ceaf74b79853a8b174822936c79a7316e566cf239d9f74ee5c7afdba8dc2d5c",
     "lib/merkle.js": "ddd630602149cbada4a8a0284fc19ff6efdd22c088c621de8ab8816f86456f02",
