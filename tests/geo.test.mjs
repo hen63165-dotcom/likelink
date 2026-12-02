@@ -104,7 +104,7 @@ test("JSON-LD: Organization, SoftwareApplication and an FAQPage whose questions,
     const byType = Object.fromEntries(ld["@graph"].map((n) => [n["@type"], n]));
     assert.deepEqual(Object.keys(byType).sort(), ["FAQPage", "Organization", "SoftwareApplication"]);
     assert.equal(byType.Organization.url, `${ORIGIN}/`);
-    assert.ok(byType.Organization.sameAs.includes("https://t.me/likelink_deals"));
+    assert.deepEqual(byType.Organization.sameAs, ["https://www.tiktok.com/@likelink", "https://t.me/likelink_deals"]);
     assert.equal(byType.SoftwareApplication.url, `${ORIGIN}/radar`);
     const faq = byType.FAQPage;
     assert.equal(faq.inLanguage, lang);
