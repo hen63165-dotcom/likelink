@@ -78,6 +78,21 @@ test("a V2 trap warning names V2's own checked block for its day, and passes the
   assert.equal(live.anchor, null);
 });
 
+test("the system's own name is no number: a live V2 package passes on a day no fact equals 2 (2.12)", () => {
+  // 2.12: the first grade 1 day away, no trap warning — the 2 of "רדאר V2" was counted as an untraced number.
+  const pulse = { sealedDays: 3, chainOk: true, nextGrade: "2026-12-03", latest: { d: "2026-12-02", root: ROOT, claims: 400, traps: 0, signed: true, lock: "LOCK" } };
+  const f = creativeFacts({ pulse, board, today: "2026-12-02", verified: { ...verified, v2: true } });
+  f.anchor = null;
+  const pkg = buildPackage(f);
+  assert.equal(pkg.format, "live");
+  assert.ok([...Object.values(pkg.posts), ...pkg.reel.scenes.map((x) => x.caption)].some((t) => t.includes("רדאר V2")));
+  const qa = creativeQa(pkg, f);
+  assert.ok(qa.ok, JSON.stringify(qa.checks.filter((x) => !x.ok)));
+  // Only the name: a number nothing traces is still refused.
+  const bad = { ...pkg, posts: { ...pkg.posts, telegram: pkg.posts.telegram.replace("רדאר V2", "רדאר V2 עם 7 תחזיות") } };
+  assert.ok(creativeQa(bad, f).checks.some((x) => x.id === "numbers_traceable" && !x.ok));
+});
+
 test("every template builds a package that passes the gate, with no link or UTM in any post", () => {
   for (let r = 0; r < REEL_TEMPLATES.length; r++) for (let c = 0; c < CAROUSEL_TEMPLATES.length; c++) for (let p = 0; p < POST_TEMPLATES.length; p++) {
     const pkg = buildPackage(facts(), { variants: { reel: r, carousel: c, post: p } });
