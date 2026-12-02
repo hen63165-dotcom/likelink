@@ -230,7 +230,7 @@ const NEGATION = /(^|[^֐-׿])(?:ו|ש|וש|כש|ה|מ)?(?:לא|אין|ללא)(?
 const EN_NEGATION = /\b(?:no|not|never|none|nothing|without|cannot)\b|n't\b/i;
 const HYPE = /מטורף|מדהים|מובטח|בטוח|הכי טוב|מהפכ|guarantee|revolution|amazing|incredible|best ever|100%/i;
 // The pages carry no inline script or style (pinned below), so their text is what lies between the tags.
-const visibleText = (html) => html.split(/<[^>]*>/).join("\n").split(/&[a-z]+;/).join(" ");
+const visibleText = (html) => html.split(/<[^>]*>/).join("\n").split(/&[a-z]+;/).join(" ").replace(/\u00a0/g, " ");
 const metaText = (html) => [...html.matchAll(/(?:content|placeholder|alt|aria-label)="([^"]*)"/g)].map((m) => m[1]);
 const jsLiterals = (src) => [...src.replace(/^\s*\/\/.*$/gm, "").matchAll(/"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? m[2]);
 
@@ -265,7 +265,8 @@ test("the pages say what the sealed protocol says: 30 mornings, 20 picks a side 
 test("the pages run under the strict security policy: one script from the site, no inline script, own headers", () => {
   for (const f of PAGES) {
     const html = read(f);
-    assert.deepEqual([...html.matchAll(/<script\b([^>]*)>/gi)].map((m) => m[1].trim()), ['src="/blindtest.js" defer'], f);
+    // One script from the site, plus structured data (a data block the browser never runs).
+    assert.deepEqual([...html.matchAll(/<script\b([^>]*)>/gi)].map((m) => m[1].trim()), ['type="application/ld+json"', 'src="/blindtest.js" defer'], f);
     assert.ok(!/\son[a-z]+=/i.test(html), `${f}: no inline handler`);
     assert.ok(!/style="/.test(html), `${f}: no inline style`);
     assert.ok(!/<style\b/i.test(html), `${f}: no style block`);

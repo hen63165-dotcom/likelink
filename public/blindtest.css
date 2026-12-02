@@ -101,3 +101,14 @@ footer { margin: 34px auto 0; padding-block: 22px 40px; border-top: 1px solid va
 footer p { margin: 0 0 6px; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .bars .fill, .choices button { transition: none; } }
+/* Search and answer engines read the page as plain HTML: the date, the questions and the table. */
+.updated { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+.faq { margin: 34px 0 0; display: grid; gap: 22px; }
+.qa h2 { font-size: 20px; margin: 0 0 8px; }
+.qa p { margin: 0; color: var(--ink); }
+.table-wrap { margin: 28px 0 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.facts-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; font-size: 15px; }
+.facts-table caption { text-align: start; font-weight: 800; font-size: 18px; padding: 0 0 10px; }
+.facts-table th, .facts-table td { text-align: start; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line); }
+.facts-table thead th { border-top: 0; background: var(--sky); color: var(--sky-ink); font-size: 14px; }
+.facts-table tbody th { font-weight: 700; white-space: nowrap; width: 1%; }
