@@ -243,6 +243,10 @@ ${voice ? `<div class="label">${esc(CREATIVE.voiceLabel)}</div>` : ""}
 <div class="bar">${Array.from({ length: total }, (_, k) => `<b class="${k <= i ? "on" : ""}"></b>`).join("")}</div></div></body></html>`;
 }
 
+// A title line keeps its last two words together (a no-break space), so a wrapped line never ends on one word
+// (2.12: the trap warning's first slide left "כמלכודת" alone and the measured gate refused it). Typesetting only:
+// the package's text, the OCR and the spelling check read the same words.
+const glue = (line) => String(line || "").replace(/\s+(\S+)\s*$/, "\u00a0$1");
 function slideFrame(slide, i, total) {
   const [t1, t2] = String(slide.title).split("\n");
   const glyph = GLYPH[slide.key] || GLYPH.hook;
@@ -253,7 +257,7 @@ function slideFrame(slide, i, total) {
 .bar{bottom:80px}.glyph{width:${first ? 0 : 120}px;height:${first ? 0 : 120}px}</style></head><body><div class="f"><div class="grid"></div>
 <div class="brand"><i></i>LikeLink · רדאר</div><div class="count">${i + 1}/${total}</div>
 <div class="mid">${slide.visual && visualHtml(slide.visual, FACTS, slide) ? visualHtml(slide.visual, FACTS, slide) : first ? "" : `<svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>`}
-<div class="cap">${esc(t1)}${t2 ? `<br><span class="l2">${esc(t2)}</span>` : ""}</div>
+<div class="cap">${esc(glue(t1))}${t2 ? `<br><span class="l2">${esc(glue(t2))}</span>` : ""}</div>
 ${slide.mono ? `<div class="mono">${esc(slide.mono)}</div>` : ""}
 <div class="body">${esc(slide.body || "")}</div></div>
 <div class="bar">${Array.from({ length: total }, (_, k) => `<b class="${k <= i ? "on" : ""}"></b>`).join("")}</div></div></body></html>`;
