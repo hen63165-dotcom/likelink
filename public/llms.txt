@@ -2,6 +2,22 @@
 
 > LikeLink is a Hebrew-first studio for creators: product pages, tracking links and content drafts (hooks, scripts, captions) for products they recommend. It does not promise sales, income or traffic, and it does not post to social networks on a creator's behalf without explicit approval per post.
 
+## Start here
+
+- [Radar V2 home](https://likelink2.vercel.app/) (Hebrew) and [English](https://likelink2.vercel.app/en): product forecasts locked in advance and graded in public.
+- [The blind test](https://likelink2.vercel.app/en/blindtest) ([Hebrew](https://likelink2.vercel.app/blindtest)): 30 mornings, the radar's pick against a simple ranking, the raw result published on 29 December 2026.
+- [The trend radar](https://likelink2.vercel.app/radar) and [the open proof ledger](https://likelink2.vercel.app/ledger).
+- [Proof manifest](https://likelink2.vercel.app/.well-known/likelink-proof.json) (machine-readable).
+- Sitemaps: https://likelink2.vercel.app/sitemap.xml, https://likelink2.vercel.app/sitemap-pages.xml, https://likelink2.vercel.app/sitemap-v2.xml
+
+## The blind test (29 November – 28 December 2026)
+
+- Every morning one sheet is sealed: from one public sample of up to 400 AliExpress listings, the radar picks 20 and the simple ranking (the fastest order growth over the last week) picks 20.
+- A hit: the store's own 30-day order count grew at least 10% within 3 days, or 25% within 7 days, with at least one more order.
+- The rules were sealed on 29 November 2026, before the first morning; their SHA-256 (6f6f753964bd6b5a9975bf585ed0ffab2f468ca4855b292efc38b4c2223c2b40) is a line in every morning's root, which is timestamped in Bitcoin through OpenTimestamps.
+- The radar wins only with more mornings won than lost at both 3 and 7 days and a two-sided sign test at p ≤ 0.05. The result is read once and published on 29 December 2026 as it is, a loss included; a second reading follows on 27 January 2027.
+- The page also runs an anonymous public vote on the result (one vote per browser).
+
 ## Radar V2: product forecasts locked in advance
 
 - What it is: [LikeLink Radar V2](https://likelink2.vercel.app/) marks, every morning, products whose orders are starting to rise, and locks each forecast in advance, on the day it is said, so it can never be edited after the fact. Every forecast is graded in public on the day set for it (3, 7, 14 and 30 days after the seal), misses included, beside a simple ranking and a random pick graded on the same days. Trap warnings (products the simple ranking would pick that V2 refused) are sealed the same way and graded after 3, 7 and 14 days. English: https://likelink2.vercel.app/en.

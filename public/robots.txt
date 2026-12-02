@@ -91,6 +91,7 @@ User-agent: Claude-Web
 User-agent: anthropic-ai
 User-agent: PerplexityBot
 User-agent: Perplexity-User
+User-agent: DuckAssistBot
 User-agent: CCBot
 User-agent: Bytespider
 User-agent: Amazonbot
@@ -125,3 +126,4 @@ Allow: /
 
 Sitemap: https://likelink2.vercel.app/sitemap.xml
 Sitemap: https://likelink2.vercel.app/sitemap-v2.xml
+Sitemap: https://likelink2.vercel.app/sitemap-pages.xml

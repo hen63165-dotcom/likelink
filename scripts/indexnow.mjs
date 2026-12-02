@@ -40,7 +40,10 @@ export function indexNowPayload(urls = [], origin = PRODUCTION_ORIGIN, key = IND
 export async function notify({ dist = "dist", origin = PRODUCTION_ORIGIN, fetchImpl = fetch } = {}) {
   const sitemap = join(dist, "sitemap-static.xml");
   if (!existsSync(sitemap)) return { sent: false, reason: "no sitemap in dist" };
-  const payload = indexNowPayload(sitemapUrls(readFileSync(sitemap, "utf8")), origin);
+  // The public pages' own sitemap (scripts/seo/sitemap-pages.mjs) joins when the build wrote it.
+  const pages = join(dist, "sitemap-pages.xml");
+  const urls = [sitemap, pages].filter((f) => existsSync(f)).flatMap((f) => sitemapUrls(readFileSync(f, "utf8")));
+  const payload = indexNowPayload(urls, origin);
   if (!payload.urlList.length) return { sent: false, reason: "no URLs for this host" };
   // The engines fetch the key file; without it the request would be refused.
   let live = false;
