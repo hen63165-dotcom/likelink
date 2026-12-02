@@ -1,6 +1,14 @@
 {
  "pages": [
   {
+   "id": "seal-20261202",
+   "sha256": "d5c57837958f225bbf53bb9ea550789207f9fba61a4cc50303d89fe050eed395"
+  },
+  {
+   "id": "en/seal-20261202",
+   "sha256": "cd8350f9b62694103dc77045b8a648dfab9a7ef1d1328ff54de3e28a631bf0bb"
+  },
+  {
    "id": "seal-20261201",
    "sha256": "233bfc96bd46683a0be45ed9337b9bb82d7079330d79458f9f21d09c68e2c9c5"
   },
@@ -15,14 +23,6 @@
   {
    "id": "en/seal-20261130",
    "sha256": "c4af17751b67ffa12d681c5c04fe29bcca31995b516bbdf69ef5cd4384b87792"
-  },
-  {
-   "id": "seal-20261202",
-   "sha256": "d5c57837958f225bbf53bb9ea550789207f9fba61a4cc50303d89fe050eed395"
-  },
-  {
-   "id": "en/seal-20261202",
-   "sha256": "cd8350f9b62694103dc77045b8a648dfab9a7ef1d1328ff54de3e28a631bf0bb"
   }
  ]
 }
