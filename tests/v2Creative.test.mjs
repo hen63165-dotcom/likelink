@@ -55,6 +55,29 @@ test("a V2 package names no Bitcoin block: the board's anchors are the existing 
   assert.equal(ownAnchor(null), null);
 });
 
+test("a V2 trap warning names V2's own checked block for its day, and passes the gate (2.12)", async () => {
+  const { ownAnchor } = await import("../scripts/radar-v2/creative.mjs");
+  // Wednesday 2.12: V2 sealed 10 trap warnings; its own run anchored 2.12 in block 978,400 (and 1.12 in 978,266).
+  const pulse = { sealedDays: 3, chainOk: true, nextGrade: "2026-12-03", latest: { d: "2026-12-02", root: ROOT, claims: 400, traps: 10, signed: true, lock: "LOCK" } };
+  const make = (list) => ownAnchor(creativeFacts({ pulse, board, today: "2026-12-02", verified: { ...verified, v2: true } }), { list });
+  const anchors = [{ d: "2026-12-02", height: 978401 }, { d: "2026-12-02", height: 978400 }, { d: "2026-12-01", height: 978266 }];
+  const f = make(anchors);
+  assert.equal(f.subject.system, "V2");
+  assert.deepEqual(f.anchor, { d: "2026-12-02", height: 978400 });
+  const pkg = buildPackage(f);
+  assert.equal(pkg.format, "trapwarn");
+  const texts = [...Object.values(pkg.posts), ...pkg.reel.scenes.map((x) => `${x.caption} ${x.say}`), ...pkg.carousel.slides.map((x) => `${x.title} ${x.body}`)];
+  for (const text of texts) assert.doesNotMatch(text, /977,?779|978,?266/, text);
+  const qa = creativeQa(pkg, f);
+  assert.ok(qa.ok, JSON.stringify(qa.checks.filter((x) => !x.ok)));
+  // No block for its own day → no block at all, never another day's or the existing radar's.
+  assert.equal(make([{ d: "2026-12-01", height: 978266 }]).anchor, null);
+  assert.equal(make([]).anchor, null);
+  // A live day keeps no block even when its day is anchored (its slide speaks of the previous day).
+  const live = ownAnchor(creativeFacts({ pulse: { ...pulse, latest: { ...pulse.latest, traps: 0 } }, board, today: "2026-12-02", verified: { ...verified, v2: true } }), { list: anchors });
+  assert.equal(live.anchor, null);
+});
+
 test("every template builds a package that passes the gate, with no link or UTM in any post", () => {
   for (let r = 0; r < REEL_TEMPLATES.length; r++) for (let c = 0; c < CAROUSEL_TEMPLATES.length; c++) for (let p = 0; p < POST_TEMPLATES.length; p++) {
     const pkg = buildPackage(facts(), { variants: { reel: r, carousel: c, post: p } });
