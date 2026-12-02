@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { CREATIVE, buildPackage, creativeFacts, creativeQa, estimateSeconds, ocrVerdict, withoutVoiceLabel } from "../../radar-v2/lib/creative.js";
+import { CREATIVE, buildPackage, creativeFacts, creativeQa, estimateSeconds, forcedFormat, ocrVerdict, withoutVoiceLabel } from "../../radar-v2/lib/creative.js";
 import { V2 } from "../../radar-v2/lib/config.js";
 import { loadRows, verifyRows } from "../../src/lib/v2/verify.js";
 import { verifyBundle } from "./verify-bundle.mjs";
@@ -243,6 +243,10 @@ ${voice ? `<div class="label">${esc(CREATIVE.voiceLabel)}</div>` : ""}
 <div class="bar">${Array.from({ length: total }, (_, k) => `<b class="${k <= i ? "on" : ""}"></b>`).join("")}</div></div></body></html>`;
 }
 
+// A title line keeps its last two words together (a no-break space), so a wrapped line never ends on one word
+// (2.12: the trap warning's first slide left "כמלכודת" alone and the measured gate refused it). Typesetting only:
+// the package's text, the OCR and the spelling check read the same words.
+const glue = (line) => String(line || "").replace(/\s+(\S+)\s*$/, "\u00a0$1");
 function slideFrame(slide, i, total) {
   const [t1, t2] = String(slide.title).split("\n");
   const glyph = GLYPH[slide.key] || GLYPH.hook;
@@ -253,7 +257,7 @@ function slideFrame(slide, i, total) {
 .bar{bottom:80px}.glyph{width:${first ? 0 : 120}px;height:${first ? 0 : 120}px}</style></head><body><div class="f"><div class="grid"></div>
 <div class="brand"><i></i>LikeLink · רדאר</div><div class="count">${i + 1}/${total}</div>
 <div class="mid">${slide.visual && visualHtml(slide.visual, FACTS, slide) ? visualHtml(slide.visual, FACTS, slide) : first ? "" : `<svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>`}
-<div class="cap">${esc(t1)}${t2 ? `<br><span class="l2">${esc(t2)}</span>` : ""}</div>
+<div class="cap">${esc(glue(t1))}${t2 ? `<br><span class="l2">${esc(glue(t2))}</span>` : ""}</div>
 ${slide.mono ? `<div class="mono">${esc(slide.mono)}</div>` : ""}
 <div class="body">${esc(slide.body || "")}</div></div>
 <div class="bar">${Array.from({ length: total }, (_, k) => `<b class="${k <= i ? "on" : ""}"></b>`).join("")}</div></div></body></html>`;
@@ -369,12 +373,46 @@ function spelling(pkg) {
 
 /**
  * The Bitcoin block a package may name belongs to the system the package is about. The board's anchors are the existing
- * radar's roots; Radar V2's own roots wait at the OpenTimestamps calendars until Bitcoin confirms them. So a V2 package
- * names no block (1.12: "רדאר V2 נעל 387 תחזיות … בבלוק 978,087" took the existing radar's block for V2's).
+ * radar's roots (1.12: "רדאר V2 נעל 387 תחזיות … בבלוק 978,087" took the existing radar's block for V2's). Radar V2's own
+ * days are anchored by its own hourly run (v2_anchors, `/api/v2/anchors`), so a V2 package names the block that holds the
+ * very day it shows — and, for a receipt or a trap, the day its claim was sealed — and only a block whose hash
+ * mempool.space confirmed on this runner (`v2Anchors`). A live package names no block: its slide says "the previous day
+ * is already inside block N" while its seal shows today's root, which one block cannot both be (2.12). Without a block a
+ * V2 package said "של רדאר V2", whose digit the gate rightly counts as an untraced number (2.12: the trap warning was
+ * refused twice).
  */
-export function ownAnchor(facts) {
-  if (facts && facts.subject?.system !== "V1") facts.anchor = null;
+export function ownAnchor(facts, v2 = null) {
+  if (!facts || facts.subject?.system === "V1") return facts;
+  facts.anchor = null;
+  const format = forcedFormat(facts);
+  const list = Array.isArray(v2?.list) ? v2.list : [];
+  if (!format || !list.length) return facts;
+  const lowest = (d) => list.filter((a) => a?.d === d && Number.isInteger(Number(a.height)) && Number(a.height) > 0).sort((a, b) => a.height - b.height)[0] || null;
+  const own = lowest(facts.subject.d);
+  const claim = format === "receipt" ? facts.hit : format === "trap" ? facts.trap : null;
+  if (!own || (claim && !lowest(claim.d))) return facts;
+  facts.anchor = { d: own.d, height: Number(own.height) };
   return facts;
+}
+
+/** V2's anchored days, each day's lowest block kept only when mempool.space gives that height the same block hash. */
+export async function v2Anchors({ since, fetchImpl = fetch } = {}) {
+  try {
+    const r = await fetchImpl(`${FN}/api/v2/anchors`, { signal: AbortSignal.timeout(20_000) });
+    const list = r.ok ? (await r.json())?.anchors : null;
+    if (!Array.isArray(list)) return { list: [] };
+    const days = [...new Set(list.map((a) => a?.d).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && (!since || d >= since)))];
+    const kept = [];
+    for (const d of days) {
+      const a = list.filter((x) => x.d === d && Number(x.height) > 0 && /^[0-9a-f]{64}$/.test(String(x.block))).sort((x, y) => x.height - y.height)[0];
+      if (!a) continue;
+      try {
+        const m = await fetchImpl(`https://mempool.space/api/block-height/${Number(a.height)}`, { signal: AbortSignal.timeout(20_000) });
+        if (m.ok && (await m.text()).trim() === a.block) kept.push({ d: a.d, height: Number(a.height) });
+      } catch { /* an unread block is no block */ }
+    }
+    return { list: kept };
+  } catch { return { list: [] }; }
 }
 
 export async function main() {
@@ -387,7 +425,9 @@ export async function main() {
   const v2 = process.env.NO_NET ? { pulse: null, ok: false } : await v2Checks();
   log(`facts: V1 root ${rootOk ? "recomputed" : "FAILED"}, signature ${sigOk ? "OK" : "FAILED"}, anchor ${anchor ? "matches mempool.space" : "not verified"}, V2 ${v2.ok ? "chain verified" : "not sealed or not verified"}`);
   const graded = v2.ok && !process.env.NO_NET ? await v2GradedFacts(v2.pulse, today) : {};
-  const facts = ownAnchor(creativeFacts({ pulse: v2.pulse, board, today, verified: { v1Root: rootOk, v1Sig: sigOk, anchor, v2: v2.ok, ...graded } }));
+  const v2a = v2.ok && !process.env.NO_NET ? await v2Anchors({ since: v2.pulse?.latest?.d ? new Date(Date.parse(`${v2.pulse.latest.d}T00:00:00Z`) - 14 * 864e5).toISOString().slice(0, 10) : null }) : { list: [] };
+  const facts = ownAnchor(creativeFacts({ pulse: v2.pulse, board, today, verified: { v1Root: rootOk, v1Sig: sigOk, anchor, v2: v2.ok, ...graded } }), v2a);
+  if (facts?.subject?.system === "V2") log(`V2 anchors checked on mempool.space: ${v2a.list.map((a) => `${a.d}→${a.height}`).join(", ") || "none"}; this package names ${facts.anchor ? `block ${facts.anchor.height} (${facts.anchor.d})` : "no block"}`);
   if (!facts) { log("no verified subject today: no package"); process.exitCode = 1; return null; }
   FACTS = facts;
   log(`formats with facts today: live ${facts.open ? "yes" : "no"} · receipt ${facts.hit ? `yes (bundle verified${facts.hit.gold ? ", a gold envelope" : ""})` : "no graded hit yet"} · trap ${facts.trap ? "yes (bundle verified)" : "no graded trap yet"} · trap warning ${facts.trapsOpen ? `${facts.trapsOpen.n} sealed${[0, 3].includes(facts.weekday) ? " (a warning day)" : ""}` : "none sealed"}`);
