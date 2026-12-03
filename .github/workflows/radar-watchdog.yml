@@ -1,14 +1,22 @@
 name: Radar watchdog
 
-# The morning reading (trend-radar.yml) runs on a schedule at 05:37 UTC, and GitHub drops scheduled
-# runs under load (28.11: no scheduled run that morning; it was started by hand). This watchdog asks
-# GitHub's own run list whether today's reading ran on main (a scheduled or hand-started run, in
-# progress or successful) and, if none did, starts it once. A failed morning run is started again
-# too. Events made with GITHUB_TOKEN start no workflow, except workflow_dispatch, which is what it
-# uses. A push or a dry-run dispatch only prints what it would do.
+# The morning reading (trend-radar.yml) runs on a schedule at 05:37 UTC, and GitHub starts scheduled runs late or
+# drops them (28.11: none that morning; 24.11–3.12: started 14:28–17:22 UTC on most days, 1.12's slot 18.6 hours late,
+# 2.12's never). The punctual start is the database's own clock (supabase/ops/radar_kick.sql, pg_cron every 5 minutes
+# with the owner's token); this watchdog is the second net, on GitHub's own clock, at several hours of the day.
+# It asks GitHub's run list whether today's reading ran on main (any trigger, in progress or successful) and, from
+# 06:30 UTC, if none did, starts it once. The second radar following the reading is the database clock's check.
+# Events made with GITHUB_TOKEN start no workflow, except workflow_dispatch, which is what it uses. It never changes
+# code, rules, dates or inputs. A push or a dry-run dispatch only prints what it would do.
 on:
   schedule:
     - cron: "17 7 * * *"
+    - cron: "47 9 * * *"
+    - cron: "17 12 * * *"
+    - cron: "47 14 * * *"
+    - cron: "17 17 * * *"
+    - cron: "47 19 * * *"
+    - cron: "17 22 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -40,10 +48,13 @@ jobs:
         run: |
           set -euo pipefail
           today=$(date -u +%Y-%m-%d)
-          runs=$(gh api "repos/$REPO/actions/workflows/trend-radar.yml/runs?branch=main&created=%3E%3D${today}&per_page=100" \
-            --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | select(.status != "completed" or .conclusion == "success")] | length')
-          echo "today's ($today) scheduled or hand-started readings on main, running or successful: $runs"
-          if [ "$runs" -gt 0 ]; then echo "the reading ran: nothing to do"; exit 0; fi
+          runs() { gh api "repos/$REPO/actions/workflows/$1/runs?branch=main&created=%3E%3D${today}&per_page=50"; }
+          alive() { runs trend-radar.yml | jq '[.workflow_runs[] | select(.created_at[0:10] == "'"$today"'") | select(.status != "completed" or .conclusion == "success")] | length'; }
+          n=$(alive)
+          echo "today's ($today) readings on main, running or successful (any trigger): $n"
+          if [ "$n" -gt 0 ]; then echo "the reading ran: nothing to do"; exit 0; fi
+          hm=$((10#$(date -u +%H%M)))
+          if [ "$hm" -lt 630 ]; then echo "before 06:30 UTC: the schedule and the database's clock come first"; exit 0; fi
           if [ "$DRY" = "true" ]; then echo "dry run: would start today's reading on main"; exit 0; fi
           gh workflow run trend-radar.yml --ref main -R "$REPO"
-          echo "started today's reading on main (no scheduled or hand-started run today)"
+          echo "started today's reading on main (no reading ran today)"

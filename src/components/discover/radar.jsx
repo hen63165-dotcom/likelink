@@ -884,11 +884,14 @@ function Factories({ f }) {
 
 /** ✉️ The sealed envelopes (radarGate.envelopesOf): the open calls behind the lock, never what is inside. */
 const ENVELOPE_BOOK = { early: ["🚀 קביעה מוקדמת", "🚀 An early call"], fresh: ["🆕 מוצר חדש", "🆕 A new product"], kinds: ["🧬 סוג חדש", "🧬 A new kind"] };
-// The time left to an envelope's opening: the grading run reads the morning of its due day (05:37 UTC).
+// The time left to an envelope's opening: the grading run reads the morning of its due day (05:37 UTC). Once that
+// time passed the envelope opens with the reading itself, so the line names the reading, never an hour: GitHub can
+// start the morning run late, and on a day it never ran the envelope opens with the next reading (`late`).
 function opensIn(due, now) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(due || ""))) return null;
   const ms = Date.parse(`${due}T05:37:00Z`) - now;
-  if (!Number.isFinite(ms) || ms <= 0) return { d: 0, h: 0, m: 0, today: true };
+  if (Number.isFinite(ms) && ms <= 0) return { d: 0, h: 0, m: 0, today: true, late: now >= Date.parse(`${due}T00:00:00Z`) + 86_400_000 };
+  if (!Number.isFinite(ms)) return null;
   return { d: Math.floor(ms / 86_400_000), h: Math.floor((ms % 86_400_000) / 3_600_000), m: Math.floor((ms % 3_600_000) / 60_000), today: false };
 }
 
@@ -913,7 +916,7 @@ function Envelopes({ list, onOpen, anchored = new Set() }) {
   // The hottest envelope: the biggest measured change since its seal (a measurement, never a promise).
   const hot = list.reduce((best, e, i) => (Number.isFinite(e.change) && e.change > 0 && (best < 0 || e.change > list[best].change) ? i : best), -1);
   const next = list.map((e) => opensIn(e.due, now)).filter(Boolean).sort((a, b) => a.d * 1440 + a.h * 60 + a.m - (b.d * 1440 + b.h * 60 + b.m))[0];
-  const left = (o) => (o.today ? L("נפתחת הבוקר", "Opens this morning") : L(`נפתחת בעוד ${o.d ? `${o.d === 1 ? "יום אחד" : o.d === 2 ? "יומיים" : `${o.d} ימים`} ו־` : ""}${o.h} שעות ו־${o.m} דקות`, `Opens in ${o.d ? `${enN(o.d, "day", "days")}, ` : ""}${o.h} h ${o.m} min`));
+  const left = (o) => (o.late ? L("נפתחת עם הקריאה הבאה של הרדאר", "Opens with the radar's next reading") : o.today ? L("נפתחת עם הקריאה של היום", "Opens with today's reading") : L(`נפתחת בעוד ${o.d ? `${o.d === 1 ? "יום אחד" : o.d === 2 ? "יומיים" : `${o.d} ימים`} ו־` : ""}${o.h} שעות ו־${o.m} דקות`, `Opens in ${o.d ? `${enN(o.d, "day", "days")}, ` : ""}${o.h} h ${o.m} min`));
   const shareText = (e) => {
     const what = L(ENVELOPE_BOOK[e.book][0].replace(/^\S+\s/, ""), ENVELOPE_BOOK[e.book][1].replace(/^\S+\s/, ""));
     const where = e.area && AREA_HE[e.area] ? L(` בתחום ${AREA_HE[e.area]}`, "") : "";
