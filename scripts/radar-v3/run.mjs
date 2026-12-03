@@ -17,7 +17,7 @@ import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } fro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
+import { LAUNCHES, mergeLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
 import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
@@ -86,6 +86,31 @@ export const readingDay = (pool = {}) => Object.values(pool).map((e) => e?.seen)
  * left 1,841 of 6,000 without a vector, so the hunter could not see them): the hunter makes those
  * vectors itself with the same open model and keeps them in its own state. No model → they stay unseen.
  */
+/** The launch feeds (hunter.js LAUNCHES): each door's robots.txt first, then its feed, once a run. */
+async function launchReads(mine, today, { net, fetchImpl, log }) {
+  const doors = [];
+  let st = mine.launches || { items: {}, days: [] };
+  const fresh = [];
+  for (const d of LAUNCHES.doors) {
+    if (!net) { doors.push({ id: d.id, state: "NOT_ASKED" }); continue; }
+    try {
+      const rb = await fetchImpl(`${d.site}/robots.txt`, { headers: { "user-agent": UA, accept: "text/plain" }, signal: AbortSignal.timeout(12_000) });
+      const rules = rb.status === 200 ? await rb.text() : "";
+      if (/^\s*<(?:!doctype\s+html|html)[\s>]/i.test(rules) || !robotsAllows(rb.status, rules, d.feed)) { doors.push({ id: d.id, state: "CLOSED_BY_ITS_RULES" }); continue; }
+      const r = await fetchImpl(`${d.site}${d.feed}`, { headers: { "user-agent": UA, accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(20_000) });
+      if (r.status !== 200) { doors.push({ id: d.id, state: `HTTP_${r.status}` }); continue; }
+      const entries = parseLaunches(await r.text(), today);
+      const before = new Set(Object.keys(st.items || {}));
+      const got = mergeLaunches(st, d.id, entries, today);
+      st = got.state;
+      for (const e of entries) if (!before.has(e.link)) fresh.push({ door: d.id, ...e });
+      doors.push({ id: d.id, state: entries.length ? "OK" : "EMPTY", entries: entries.length, fresh: got.fresh });
+    } catch { doors.push({ id: d.id, state: "FAILED" }); }
+  }
+  mine.launches = st;
+  return { doors, kept: Object.keys(st.items || {}).length, days: (st.days || []).length, fresh };
+}
+
 let modelOnce;
 const getEmbed = () => (modelOnce ??= (async () => { try { return await (await import("../catalog/radar-embed.mjs")).loadModel(KINDS.model); } catch { return null; } })());
 
@@ -266,6 +291,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
   await ownVectors(state, mine, { net, log });
   await customsVectors(state, mine, { net, log });
+  const launches = await launchReads(mine, today, { net, fetchImpl, log });
   const box = boxReport(state, today);
   const clock = idClock(state.pool);
   const h = hunt(state, today, { concepts });
@@ -319,7 +345,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   mine.runs = [...(mine.runs || []), { d: today, at: new Date().toISOString(), tally: h.tally, reads, sealed: sealing }].slice(-60);
 
   const record = recordOf(mine.sheets);
-  for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads, sealing, clock, season: seasonStats })) log(line);
+  for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads, sealing, clock, season: seasonStats, launches })) log(line);
 
   mkdirSync(out, { recursive: true });
   const key = stateKeys(env)[0].key;
@@ -330,7 +356,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
   const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
   const show = (o) => ({ key: o.key, customs: o.customs || null, keys: o.keys, season: extra.season[o.key] || null, ageDays: extra.age[o.key] ?? null, oldest: extra.oldest[o.key] || null, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
-  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
+  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40) }, clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
   return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };

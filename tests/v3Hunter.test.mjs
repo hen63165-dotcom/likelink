@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -422,4 +422,24 @@ test("customs is a world outside the marketplace: a line that doubled, near the 
   // A line that only resembles it a little is no family.
   const far = hunt({ ...w, customs: { lines, vecs: { "EU|85437007": Array.from({ length: 12 }, (_, k) => (k === 0 ? 0.4 : k === 8 ? 0.9 : 0)), "UK|87116010": axis(9) } } }, TODAY, { rules: on });
   assert.equal(far.candidates.length, 0);
+});
+
+test("launches upstream: a site's own feed is read as title, link and day; each launch is kept once, for 180 days", () => {
+  const xml = `<?xml version="1.0"?><rss><channel><title>Makuake</title>
+    <item><title><![CDATA[雲の形の加湿器ライト &amp; アロマ]]></title><link>https://www.makuake.com/project/cloud-lamp/</link><pubDate>Thu, 03 Dec 2026 09:00:00 +0900</pubDate></item>
+    <item><title>折りたたみ式ポータブル洗濯機</title><link>https://www.makuake.com/project/fold-wash/</link></item>
+    <item><title>no link here</title><link>ftp://x</link></item></channel></rss>`;
+  const got = parseLaunches(xml, TODAY);
+  assert.deepEqual(got, [
+    { title: "雲の形の加湿器ライト & アロマ", link: "https://www.makuake.com/project/cloud-lamp/", d: "2026-12-03" },
+    { title: "折りたたみ式ポータブル洗濯機", link: "https://www.makuake.com/project/fold-wash/", d: TODAY },
+  ]);
+  const a = mergeLaunches({}, "makuake", got, TODAY);
+  assert.deepEqual([a.fresh, Object.keys(a.state.items).length, a.state.days], [2, 2, [TODAY]]);
+  const b = mergeLaunches(a.state, "makuake", got, day(1));
+  assert.equal(b.fresh, 0, "the same launch is never counted twice");
+  assert.equal(b.state.items[got[0].link].seen, TODAY, "its first day stays");
+  const later = mergeLaunches(b.state, "makuake", [], day(181));
+  assert.equal(Object.keys(later.state.items).length, 0, "old launches leave");
+  assert.deepEqual(LAUNCHES.doors.map((d) => [d.id, d.feed]), [["makuake", "/rss/"]]);
 });

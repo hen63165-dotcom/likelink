@@ -458,6 +458,48 @@ export function oldestOf(products = [], name = "", { rules = HUNTER } = {}) {
   return { matched, oldest: best };
 }
 
+// 🇯🇵 Launches upstream of the marketplace (the owner, 3.12: "a product exists before TikTok in four
+// places"; the doors were read from a runner that night: Kickstarter, Indiegogo and zeczec refuse a
+// reader outright, Reddit, Xiaohongshu, 1688's product pages, Google News' feed and the EU's design
+// search are closed by their own robots.txt; Makuake, Japan's largest crowdfunding site, publishes a
+// feed of its new projects and its robots.txt allows it). A feed is what a site offers automated
+// readers. Collected only: nothing here makes a call until a way of tying a launch to an object on
+// the marketplace has been read by eye and proves itself.
+export const LAUNCHES = Object.freeze({
+  keepDays: 180,
+  doors: Object.freeze([Object.freeze({ id: "makuake", site: "https://www.makuake.com", feed: "/rss/", country: "JP" })]),
+});
+const unxml = (t) => String(t || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
+
+/** A feed's entries: title, link and day (RSS items or Atom entries). A feed without dates gets `today`. */
+export function parseLaunches(xml = "", today = null) {
+  const out = [];
+  for (const b of String(xml || "").match(/<item[\s>][\s\S]*?<\/item>|<entry[\s>][\s\S]*?<\/entry>/g) || []) {
+    const tag = (t) => (b.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)<\\/${t}>`)) || [])[1] || "";
+    const title = unxml(tag("title")).slice(0, 200);
+    const link = (unxml(tag("link")) || (b.match(/<link[^>]*href="([^"]+)"/) || [])[1] || "").trim().slice(0, 300);
+    const when = Date.parse(unxml(tag("pubDate") || tag("published") || tag("updated") || tag("dc:date")));
+    const d = Number.isFinite(when) ? new Date(when).toISOString().slice(0, 10) : today;
+    if (!title || !/^https:\/\//.test(link) || !DAY.test(String(d || ""))) continue;
+    out.push({ title, link, d });
+  }
+  return out;
+}
+
+/** The launches kept: each link once, with the day it was first read; old ones leave. */
+export function mergeLaunches(state = {}, door, entries = [], today, { rules = LAUNCHES } = {}) {
+  const cut = addDays(today, -rules.keepDays);
+  const items = Object.fromEntries(Object.entries(state?.items || {}).filter(([, v]) => v?.seen > cut));
+  let fresh = 0;
+  for (const e of entries) {
+    if (items[e.link]) continue;
+    items[e.link] = { t: e.title, d: e.d, seen: today, door };
+    fresh++;
+  }
+  const days = [...new Set([...(state?.days || []), today])].filter((d) => d > cut).sort();
+  return { state: { items, days }, fresh };
+}
+
 /** The market's answer for a name, in the hunter's words. */
 export const quietOf = (check) => (!check || check.reason === "NOT_CHECKED" ? "UNMEASURED" : check.unknown ? "QUIET" : "KNOWN");
 
@@ -586,7 +628,7 @@ export function boxReport({ pool = {}, items = {}, vectors = {}, prelaunch = {},
 }
 
 /** The lines the public log may print: numbers and dates, never a name, a title or an id. */
-export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true, clock = null, season = null } = {}) {
+export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true, clock = null, season = null, launches = null } = {}) {
   const out = [];
   if (box) {
     out.push(`box: ${box.pool} listings since ${box.since} over ${box.firstDays} days, ${box.areas} areas · first seen this week ${box.seenThisWeek}`);
@@ -606,6 +648,7 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
   if (reads) out.push(`market: read ${reads.read} of ${reads.asked} · quiet ${reads.quiet} · known ${reads.known} · unread ${reads.unread}`);
   if (clock) out.push(clock.days >= 2 && Number.isFinite(clock.steps) ? `listing-number clock: ${clock.ok ? "proven" : "not proven"} · ${clock.days} days ${clock.from} → ${clock.to} · rose on ${Math.round(clock.steps * 100)}% of the steps · pace ${Math.round(clock.perDay * 1e5) / 1e5} a day` : `listing-number clock: not measured (${clock.days} days)`);
   if (season) out.push(season.trusted === false ? "year-ago reading: failed its own self-check today, so it is not used" : `year-ago reading: asked ${season.asked} · comes back every year ${season.seasonal} · steady ${season.steady} · unmeasured ${season.unmeasured}`);
+  if (launches) out.push(`launches upstream (collected, not counted): ${launches.doors.map((d) => `${d.id} ${d.state}${d.state === "OK" ? ` · ${d.entries} in the feed, ${d.fresh} new` : ""}`).join(" · ")} · kept ${launches.kept} over ${launches.days} days`);
   if (picks && (picks.seasonal || picks.old)) out.push(`refused after the market: returns every year ${picks.seasonal.length} · old on the market by the clock ${picks.old.length}`);
   if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
   if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);
