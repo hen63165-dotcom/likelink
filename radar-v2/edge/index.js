@@ -45,6 +45,8 @@ async function atOnceOf() {
   return { gates: of("i"), merkles: of("m"), releases: of("r") };
 }
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+// The tables anon may read, by design: the sealed ledger, its revealed texts, and (since 2.4.0) the Bitcoin anchors.
+const ANON_READABLE = Object.freeze(["v2_ledger", "v2_ledger_reveals", "v2_anchors"]);
 /** The rows a bundle is built from: every sealed day up to `d`, the genesis key book and the day's Merkle book. */
 async function bundleRows(d) {
   const days = ((await db(`v2_ledger?d=lte.${d}&select=d,root,prev,chain,books,ots,sig&order=d.asc`)) || []);
@@ -328,7 +330,7 @@ async function route(req) {
       try { body = await req.json(); } catch { body = {}; }
       const audit = (row) => db("v2_security_audits", { method: "POST", body: JSON.stringify(row), headers: { prefer: "return=minimal" } });
       const chk = await db("rpc/v2_security_check", { method: "POST", body: "{}" });
-      const ok = Boolean(chk && chk.tables > 0 && chk.tables === chk.rls_forced && chk.append_only_triggers >= 8 && Array.isArray(chk.anon_readable) && chk.anon_readable.every((t) => t === "v2_ledger" || t === "v2_ledger_reveals"));
+      const ok = Boolean(chk && chk.tables > 0 && chk.tables === chk.rls_forced && chk.append_only_triggers >= 8 && Array.isArray(chk.anon_readable) && chk.anon_readable.every((t) => ANON_READABLE.includes(t)));
       await audit({ check_name: "rls_and_triggers", ok, detail: { tables: chk?.tables, rls_forced: chk?.rls_forced, append_only: chk?.append_only_triggers, anon_readable: chk?.anon_readable?.length } });
       const rep = body && typeof body.report === "object" && body.report ? body.report : null;
       if (rep) {

@@ -117,7 +117,21 @@ export function applyCors(res, req, options = {}) {
   }
 }
 
+// A server failure answers with a fixed code, never the exception's own words or a stack line (an internal
+// message can name a table, a key or a path). A value that is already a code (lower-case letters, digits, _)
+// stays, so the browser's Hebrew error map keeps working.
+const ERROR_CODE = /^[a-z][a-z0-9_]{1,59}$/;
+export function publicFailure(obj, status) {
+  if (status < 500 || !obj || typeof obj !== "object" || Array.isArray(obj)) return obj;
+  const { stack, ...rest } = obj; // eslint-disable-line no-unused-vars
+  if ("error" in rest && !ERROR_CODE.test(String(rest.error ?? ""))) rest.error = "server_error";
+  if (typeof rest.message === "string" && !ERROR_CODE.test(rest.message)) delete rest.message;
+  if (typeof rest.detail === "string") delete rest.detail;
+  return rest;
+}
+
 export function jsonCors(res, obj, status = 200, req, options = {}) {
+  obj = publicFailure(obj, status);
   res.status(status);
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");

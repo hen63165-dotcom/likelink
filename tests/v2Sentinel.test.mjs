@@ -1,7 +1,7 @@
 // 🛡️ V2's hourly sentinel: how it judges an answer, what it isolates (and what it never does by itself).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FN, SITE, isolateFor, judge, probesFor, runSentinel } from "../scripts/radar-v2/sentinel.mjs";
+import { lockedBoardFails, FN, SITE, isolateFor, judge, probesFor, runSentinel } from "../scripts/radar-v2/sentinel.mjs";
 
 const json = (status, body) => ({ status, type: "application/json; charset=utf-8", body: JSON.stringify(body) });
 
@@ -42,12 +42,22 @@ const { createHash } = await import("node:crypto");
 const BUILD = await codeFingerprint(async (t) => createHash("sha256").update(t).digest("hex"));
 
 const { RELEASE } = await import("../radar-v2/lib/registry.js");
-function fakeV2({ leakPulse = false, build = BUILD, openRoom = false, sealed = false, bundle = null } = {}) {
+// The existing radar's doors as they answer while its board is locked (the V1 probes, v1Checks).
+const TEASER = { v: 2, teaser: true, at: "2026-11-30T05:37:00Z", concepts: [], early: { ledger: [{ concept: "a", result: "HIT" }], seal: { d: "2026-11-30", sha256: "a".repeat(64) } } };
+function fakeV2({ leakPulse = false, build = BUILD, openRoom = false, sealed = false, bundle = null, v1 = {} } = {}) {
   const sent = [];
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(url);
     const path = u.pathname.replace(/^\/functions\/v1\/radar-v2/, "");
     const res = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
+    if (u.hostname === "hen63165-dotcom.github.io") return res(200, v1.pagesBoard || TEASER);
+    if (path === "/api/store" && u.searchParams.get("mode") === "radar-board") {
+      const op = u.searchParams.get("op") || "";
+      if (op === "") return res(402, { ok: false, error: "subscription_required", teaser: v1.teaser || TEASER });
+      if (op === "leaderboard") return res(200, { ok: true, table: [], duel: { radar: { open: 1 }, crowd: { open: 0 } }, seal: { d: "2026-11-28", sha256: "b".repeat(64), text: v1.sealText ?? null, opens: "2026-12-12", ots: [] } });
+      if (op === "put" || op === "crowd") return res(v1.openPut && op === "put" ? 200 : 401, { ok: false, error: "unauthorized" });
+      if (op === "receipt") return res(400, { ok: false, error: "invalid_receipt" });
+    }
     if (path === "/api/v2/selfcheck" && init.headers?.authorization === "Bearer machine-secret-ok") { sent.push(JSON.parse(init.body)); return res(200, { ok: true, tables: 23, rls_forced: 23, append_only: 8, isolated: JSON.parse(init.body).isolate }); }
     if (path === "/api/v2/selfcheck" || path === "/api/v2/ingest") return res(401, { error: "unauthorized", message: "Not allowed." });
     if (path === "/api/v2/pulse") return res(200, leakPulse ? { sealedDays: 0, threshold: 0.4, build, release: { engine: RELEASE.engine } } : { sealedDays: sealed ? 1 : 0, first: sealed ? "2026-11-30" : null, latest: sealed ? { d: "2026-11-30" } : null, chainOk: sealed ? true : null, build, release: { engine: RELEASE.engine } });
@@ -104,4 +114,16 @@ test("self-attestation: once a day is sealed, its offline bundle is verified eve
   assert.equal(bad.ok, false);
   const stale = await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" }, fetchImpl: fakeV2({ build: BUILD }).fetchImpl });
   assert.ok(!stale.failed.some((f) => f.startsWith("fn_bundle")), "before the first seal there is no bundle to check");
+});
+
+test("the existing radar's doors: a locked board names no open call, the picks' text waits, machine doors refuse", async () => {
+  const ok = await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" }, fetchImpl: fakeV2().fetchImpl, now: new Date("2026-11-30T10:17:00Z") });
+  assert.deepEqual(ok.failed, []);
+  for (const name of ["v1_board", "v1_pages_board", "v1_picks", "v1_put_noauth", "v1_crowd_noauth", "v1_error_shape"]) assert.ok(ok.results.some((r) => r.name === name), name);
+  const leaky = { ...TEASER, concepts: [{ id: "open-kind" }], fresh: { items: [{ id: 1 }] }, luck: { seal: { text: "2026-11-30|item" } } };
+  const bad = await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" }, fetchImpl: fakeV2({ v1: { teaser: leaky, pagesBoard: leaky, sealText: "2026-11-28|open-kind|1|anon", openPut: true } }).fetchImpl, now: new Date("2026-11-30T10:17:00Z") });
+  for (const f of ["v1_board_kinds", "v1_board_finds", "v1_board_seal_text", "v1_pages_board_kinds", "v1_picks_seal_text", "v1_put_noauth_open"]) assert.ok(bad.failed.includes(f), f);
+  assert.equal(bad.ok, false);
+  assert.deepEqual(bad.isolate, [], "a V1 finding never switches off a V2 route");
+  assert.deepEqual(lockedBoardFails("x", { concepts: [], early: { ledger: [{ concept: "a" }] } }), ["x_open_call"]);
 });

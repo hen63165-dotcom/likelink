@@ -1,0 +1,31 @@
+# 🗄️ Radar vault — point-in-time copies of the radar's encrypted state (scripts/ops/radar-vault.mjs). After every
+# main run of the existing radar, and once a night as a fallback, the encrypted state as uploaded is copied once, under its
+# day and digest, to the `radar-vault` pre-release. No key on this job; nothing of a radar is read, opened or changed.
+name: Radar vault
+on:
+  workflow_run:
+    workflows: ["Trend radar"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "11 22 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: radar-vault
+  cancel-in-progress: false
+jobs:
+  copy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Copy the sealed states once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ops/radar-vault.mjs

@@ -192,3 +192,29 @@ test("the server answers a receipt by its receipt id only, and hands each own pi
   await h({ method: "GET", url: "/api/store?mode=radar-board&op=receipt&r=0123456789abcdef", headers: { origin: "https://likelink2.vercel.app" } }, none);
   assert.equal(none.code, 404);
 });
+
+// The picks' sealed text names what was picked; like every open call behind the lock, it is shown
+// once the picks in it are graded (or while the board is open), and the hash and proofs always.
+test("the picks' seal: the hash and proofs always, the text once its picks are graded or the board is open", async () => {
+  const { publicPicksSeal, createRadarBoardHandler } = await import("../api/_utils/radarBoardHandler.mjs");
+  const seal = { d: "2026-11-28", sha256: "b".repeat(64), count: 2, text: "2026-11-20|graded-one|500|anon\n2026-11-28|open-one|800|הרדאר", ots: [{ cal: "a.pool.opentimestamps.org", b64: "AAE=" }] };
+  const picks = [{ at: "2026-11-20", concept: "graded-one", result: "HIT" }, { at: "2026-11-28", concept: "open-one" }];
+  const shut = publicPicksSeal(seal, picks, { today: "2026-12-03" });
+  assert.equal(shut.text, null);
+  assert.equal(shut.opens, "2026-12-12");
+  assert.equal(shut.sha256, seal.sha256);
+  assert.equal(shut.ots.length, 1);
+  assert.equal(publicPicksSeal(seal, picks, { openPicks: true, today: "2026-12-03" }).text, seal.text);
+  const graded = picks.map((p) => ({ ...p, result: "MISS" }));
+  assert.equal(publicPicksSeal(seal, graded, { today: "2026-12-14" }).text, seal.text);
+  assert.equal(publicPicksSeal(seal, picks, { today: "2026-12-16" }).text, seal.text, "a pick unread 3 days past due no longer holds the text");
+  assert.equal(publicPicksSeal({ ...seal, sha256: "x" }, picks), null);
+  const fakeRes = () => { const r = { code: 0, body: null, headers: {} }; return Object.assign(r, { status(c) { r.code = c; return r; }, setHeader(k, v) { r.headers[k] = v; }, json(b) { r.body = b; } }); };
+  const data = { "radar:picks": picks.map((p, i) => ({ id: `p${i}`, userId: "radar", nick: "הרדאר", show: true, base: 1, due: "x", ...p })), "radar:picks:seal": seal, "marketplace:settings": { radarAccess: { trial: true, startedAt: "2026-11-01T00:00:00Z", trialDays: 14 }, radarBilling: { enabled: true, approvedAt: "2026-11-15T05:33:08Z", approvedPrices: { radar_basic: { monthly: 29, yearly: 290 } } } } };
+  const kv = { kvGet: async (k, fb) => (k in data ? data[k] : fb), kvSet: async (k, v) => { data[k] = v; } };
+  const h = createRadarBoardHandler({ kv, now: () => Date.parse("2026-12-03T10:00:00Z") });
+  const res = fakeRes();
+  await h({ method: "GET", url: "/api/store?mode=radar-board&op=leaderboard", headers: { origin: "https://likelink2.vercel.app" } }, res);
+  assert.equal(res.body.seal.text, null);
+  assert.doesNotMatch(JSON.stringify(res.body), /open-one/);
+});

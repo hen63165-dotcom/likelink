@@ -18,6 +18,9 @@ export class ErrorBoundary extends React.Component {
   }
 
   componentDidMount() {
+    // Going back or forward to another page clears the screen: the next page gets its own chance to draw.
+    this.onNav = () => { if (this.state.error) this.setState({ error: null }); };
+    try { window.addEventListener("popstate", this.onNav); } catch {}
     // Clear a previous one-time recovery marker after a clean boot.
     // This prevents reload loops while still allowing the next real failure
     // to trigger the automatic stale-cache/service-worker recovery.
@@ -26,6 +29,10 @@ export class ErrorBoundary extends React.Component {
         try { sessionStorage.removeItem("likelink:auto-recovery"); } catch {}
       }, 20000);
     } catch {}
+  }
+
+  componentWillUnmount() {
+    try { window.removeEventListener("popstate", this.onNav); } catch {}
   }
 
   componentDidCatch(error, info) {

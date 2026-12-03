@@ -38,14 +38,40 @@ async function sealPicks(picks, { kvGet, kvSet, fetchImpl, today }) {
 import { currentRadarSub, ownRadarSubs } from "../../src/lib/growth/radarSubs.js";
 import { REFERRAL, claimReferral, codeFromBytes, ensureCode, grantBonus, referralView } from "../../src/lib/growth/radarReferral.js";
 import { crowdKinds, crowdOf } from "../../src/lib/growth/crowdSensor.js";
+import { createRadarWatch } from "./radarWatch.mjs";
 
 const header = (req, k) => String((req.headers?.get ? req.headers.get(k) : req.headers?.[k]) || "");
+
+/**
+ * The picks' seal as the public table shows it. Its hash, count and proofs always; its text (which names
+ * each pick's concept) only while the board itself is open or once every pick in it is graded, so an open
+ * pick is never read before its grading day. The text is the sealed one, unchanged: anyone can recompute
+ * the hash the day it opens (`opens`).
+ */
+export function publicPicksSeal(seal, picks = [], { openPicks = false, today = "" } = {}) {
+  if (!seal || !/^[0-9a-f]{64}$/.test(String(seal.sha256 || ""))) return null;
+  const DAY = 86_400_000;
+  const plus = (d, n) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10) : "");
+  const graded = new Set((Array.isArray(picks) ? picks : []).filter((p) => p && p.result).map((p) => `${p.at}|${p.concept}`));
+  const lines = typeof seal.text === "string" && seal.text ? seal.text.split("\n") : [];
+  // A line is open unless its own pick carries a grade; a line whose pick left the list counts as open
+  // until its grading day (and three days of grace) has passed.
+  const openDue = lines.map((l) => l.split("|")).filter(([at, concept]) => !graded.has(`${at}|${concept}`) && !(today && plus(at, 14 + 3) && plus(at, 14 + 3) < today)).map(([at]) => plus(at, 14)).filter(Boolean).sort();
+  const show = openPicks || openDue.length === 0;
+  return {
+    d: seal.d, sha256: seal.sha256, count: seal.count,
+    text: show ? (seal.text || null) : null,
+    opens: show ? null : openDue[openDue.length - 1] || null,
+    ots: Array.isArray(seal.ots) ? seal.ots.slice(0, 2) : [],
+  };
+}
 
 // A pick's public receipt id: 16 hex of SHA-256 over its stored id (the stored id never leaves the server).
 const ridOf = async (p) => (await sha256Hex(`receipt|${p.id}`)).slice(0, 16);
 
 export function createRadarBoardHandler({ kv = null, verify = verifyToken, now = () => Date.now(), fetchImpl = (...a) => globalThis.fetch(...a) } = {}) {
   const store = async () => kv || (await import("../store.mjs"));
+  let watch = null;
   return async function radarBoardHandler(req, res) {
     const json = (obj, status = 200) => jsonCors(res, obj, status, req);
     if (req.method === "OPTIONS") return json({ ok: true });
@@ -96,14 +122,23 @@ export function createRadarBoardHandler({ kv = null, verify = verifyToken, now =
     const origin = header(req, "origin");
     if (origin && !isApprovedOrigin(origin)) return json({ ok: false, error: "origin_not_allowed" }, 403);
     const op = url.searchParams.get("op") || "";
+    // Every public request: a per-visitor rate limit, and the door's quiet watch (radarWatch.mjs).
+    watch = watch || createRadarWatch({ kvGet, kvSet, now });
+    const limited = watch.gate(req);
+    if (limited) {
+      await watch.seen(req, { op, limited: true });
+      res.setHeader?.("Retry-After", String(limited.retryAfter || 60));
+      return json({ ok: false, error: "rate_limited" }, 429);
+    }
     if (req.method === "GET" && op === "leaderboard") {
+      await watch.seen(req, { op });
       const seal = await kvGet(RADAR_PICKS_SEAL_KEY, null);
       const all = (await kvGet(RADAR_PICKS_KEY, [])) || [];
       // The radar's open picks are named only while the board itself is open (the launch trial).
       const openPicks = !accessOf((await kvGet("marketplace:settings", {})) || {}, { now: now() }).locked;
       const duel = duelOf(all, { openPicks });
       duel.recent = await Promise.all(duel.recent.map(async ({ id, ...r }) => ({ ...r, rid: await ridOf({ id }) })));
-      return json({ ok: true, table: leaderboard(all), duel, seal: seal && /^[0-9a-f]{64}$/.test(String(seal.sha256 || "")) ? { d: seal.d, sha256: seal.sha256, count: seal.count, text: seal.text || null, ots: Array.isArray(seal.ots) ? seal.ots.slice(0, 2) : [] } : null });
+      return json({ ok: true, table: leaderboard(all), duel, seal: publicPicksSeal(seal, all, { openPicks, today: new Date(now()).toISOString().slice(0, 10) }) });
     }
     if (req.method === "POST" && op === "pick") {
       const token = header(req, "authorization").replace(/^Bearer\s+/i, "");
@@ -172,10 +207,11 @@ export function createRadarBoardHandler({ kv = null, verify = verifyToken, now =
     // The sealed receipt (radarPicks.js receiptView): public, by its receipt id only.
     if (req.method === "GET" && op === "receipt") {
       const rid = String(url.searchParams.get("r") || "");
-      if (!RECEIPT_ID.test(rid)) return json({ ok: false, error: "invalid_receipt" }, 400);
+      if (!RECEIPT_ID.test(rid)) { await watch.seen(req, { op, miss: true, token: rid.slice(0, 64) }); return json({ ok: false, error: "invalid_receipt" }, 400); }
       const all = (await kvGet(RADAR_PICKS_KEY, [])) || [];
       let hit = null;
       for (const p of all) { if ((await ridOf(p)) === rid) { hit = p; break; } }
+      await watch.seen(req, { op, miss: !hit, token: rid });
       if (!hit) return json({ ok: false, error: "receipt_not_found" }, 404);
       const board = await kvGet(RADAR_BOARD_KEY, null);
       const seal = await kvGet(RADAR_PICKS_SEAL_KEY, null);
@@ -185,6 +221,7 @@ export function createRadarBoardHandler({ kv = null, verify = verifyToken, now =
       return json({ ok: true, receipt: { rid, ...receiptView(hit, { he, sealText: seal?.text || "", revealConcept }), sealDay: seal?.d || null } });
     }
     if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
+    await watch.seen(req, { op: op || "board" });
     const board = await kvGet(RADAR_BOARD_KEY, null);
     if (!board) return json({ ok: false, error: "board_not_ready" }, 503);
     const settings = (await kvGet("marketplace:settings", {})) || {};
@@ -214,7 +251,7 @@ export function createRadarBoardHandler({ kv = null, verify = verifyToken, now =
     }
     const access = boardAccess({ settings, sub, trial, signedIn, now: t });
     if (access.full) return json({ ok: true, access: access.reason, trialEndsAt: access.trialEndsAt || null, daysLeft: access.daysLeft ?? null, board });
-    return json({ ok: false, error: access.reason, trialDays: userTrialDays(settings), teaser: teaserBoard(board) }, 402);
+    return json({ ...(await watch.extra()), ok: false, error: access.reason, trialDays: userTrialDays(settings), teaser: teaserBoard(board) }, 402);
   };
 }
 
