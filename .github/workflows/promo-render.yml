@@ -10,7 +10,10 @@ permissions:
   contents: write
 jobs:
   render:
-    runs-on: ubuntu-latest
+    # Pinned (4.12): on 27.11 `ubuntu-latest` became Ubuntu 26.04, which Playwright 1.56.1 cannot install its
+    # system dependencies on ("Cannot install dependencies for ubuntu26.04-x64"); the same install line passes on
+    # 24.04 (proof: Actions run 47225190537, both images side by side).
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
