@@ -78,3 +78,9 @@ test("the hero's two buttons come right after its opening lines, before the proo
   assert.ok(i('className="rs-line"') < i('className="rs-ctas"') && i('className="rs-ctas"') < i('className="rs-edges"'));
   assert.match(signals, /לחנויות אונליין, למותגים וליבואנים בכל העולם\./);
 });
+
+test("the shared footer says its copyright line in the page's language", () => {
+  const shell = read("src/components/discover/PublicShell.jsx");
+  assert.match(shell, /LikeLink · \{L\("כל הזכויות שמורות", "All rights reserved"\)\}/);
+  assert.doesNotMatch(shell, /LikeLink · כל הזכויות שמורות<\/span>/);
+});
