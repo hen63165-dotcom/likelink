@@ -8,7 +8,11 @@
 // The log prints numbers and the sheet's SHA-256 only: never a name, a title or an item id.
 // Network (after the radar finished; HUNTER_NET=0 turns it off): at most HUNTER.quietReads names are
 // asked the radar's own two questions (the listings AliExpress counts for the name; Google's public
-// suggestions for it, robots.txt first), and the sheet's hash goes to the OpenTimestamps calendars.
+// suggestions for it, robots.txt first).
+// 👁️ Look only until the owner says otherwise (radar-v3/mode.json, 3.12: "no stamp before I saw the
+// output with my own eyes"): while `seal` is false no sheet is written and nothing goes to the
+// OpenTimestamps calendars. The first run sealed a sheet before she saw anything (no call, two
+// controls); it is kept as a trial sheet, graded like any other, outside the record.
 import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -120,14 +124,18 @@ async function stamp(sha, fetchImpl) {
   return proofs;
 }
 
-export async function run({ dir, out, env = process.env, fetchImpl = globalThis.fetch, log = console.log } = {}) {
+/** radar-v3/mode.json: whether a sheet is sealed at all, and the days whose sheets are trials. */
+export const readMode = () => { const m = readJson(join(ROOT, "radar-v3", "mode.json"), {}); return { seal: m?.seal === true, trial: Array.isArray(m?.trial) ? m.trial.map(String) : [] }; };
+
+export async function run({ dir, out, env = process.env, fetchImpl = globalThis.fetch, log = console.log, mode = readMode() } = {}) {
   const state = loadState(dir);
   const today = env.HUNTER_TODAY || readingDay(state.pool);
   if (!today) { log("hunter: no reading in the state"); return { ok: false, reason: "no_reading" }; }
   const watch = readJson(join(ROOT, "scripts", "catalog", "radar-concepts.json"), {});
   const concepts = [...(Array.isArray(watch?.concepts) ? watch.concepts : []), ...(Array.isArray(state.discovered) ? state.discovered : [])];
   const net = env.HUNTER_NET !== "0";
-  log(`hunter v${HUNTER.v}: the reading of ${today} · network ${net ? "on" : "off"}`);
+  const sealing = mode?.seal === true;
+  log(`hunter v${HUNTER.v}: the reading of ${today} · network ${net ? "on" : "off"} · ${sealing ? "sealing" : "look only: nothing is sealed, nothing is stamped"}`);
 
   // Its own state, from the last morning (first morning: empty).
   let mine = { v: HUNTER.v, sheets: [], runs: [] };
@@ -137,6 +145,8 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     mine = JSON.parse(files["hunter.json"]);
     log(`hunter: own state opened · ${mine.sheets.length} sheets`);
   } else log("hunter: first morning, no state of its own yet");
+  for (const s of mine.sheets) if ((mode?.trial || []).includes(s.d) && !s.trial) s.trial = true;
+  if (mine.sheets.some((s) => s.trial)) log(`hunter: ${mine.sheets.filter((s) => s.trial).length} trial sheet(s) kept, outside the record`);
 
   const box = boxReport(state, today);
   const h = hunt(state, today, { concepts });
@@ -168,7 +178,10 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const picks = picksOf(h, checks, today);
   let sha = already?.sha || null;
   let ots = already ? already.ots.length : null;
-  if (!already) {
+  if (!sealing) {
+    sha = null;
+    ots = null;
+  } else if (!already) {
     const all = [...picks.calls, ...picks.controls];
     const text = sheetText(today, all);
     sha = sha256(text);
@@ -176,10 +189,10 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     ots = proofs.length;
     mine.sheets.push({ d: today, text, sha, ots: proofs, picks: all.map((p) => ({ ...p, centre: packVector(p.centre) })) });
   } else log("hunter: today's sheet was sealed by an earlier run and stays as it is");
-  mine.runs = [...(mine.runs || []), { d: today, at: new Date().toISOString(), tally: h.tally, reads }].slice(-60);
+  mine.runs = [...(mine.runs || []), { d: today, at: new Date().toISOString(), tally: h.tally, reads, sealed: sealing }].slice(-60);
 
   const record = recordOf(mine.sheets);
-  for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads })) log(line);
+  for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads, sealing })) log(line);
 
   mkdirSync(out, { recursive: true });
   const key = stateKeys(env)[0].key;
@@ -190,7 +203,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
   const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
   const show = (o) => ({ key: o.key, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
-  const view = { v: 1, day: today, box, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
+  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
   return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };

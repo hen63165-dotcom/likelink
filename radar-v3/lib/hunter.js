@@ -86,7 +86,12 @@ export function refusalOf({ name, key, titles = [] } = {}, { concepts = [] } = {
   if (!name || !key) return "unnamed";
   if (!namesAThing(key)) return "not_a_thing";
   const id = identityRefusal(name);
-  if (id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || titles.some((t) => hasBrandName(t))) return "brand";
+  // The first real run (3.12) let through a drill sold by its maker's name and model and watches
+  // titled "AAA original brand": the name's two words were clean, the listings' titles were not.
+  // So every title is read: a brand name in any of them, or a maker's label, a model code or a copy
+  // claim in at least half of them, refuses the object.
+  const marked = titles.filter((t) => { const r = identityRefusal(t); return r === "brand_or_model" || r === "copy_claim"; }).length;
+  if (id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || titles.some((t) => hasBrandName(t)) || (titles.length > 0 && marked * 2 >= titles.length)) return "brand";
   if (id === "unlisted_kind" || titles.some((t) => isNotListedKind(t))) return "unlisted";
   if (isSeasonal(name) || titles.filter((t) => isSeasonal(t)).length * 2 >= titles.length) return "seasonal";
   if (covered(name, concepts)) return "watched";
@@ -312,8 +317,10 @@ export function gradePick(pick, { stores = null, listings = 0, check = null } = 
 
 /** The record, calls and controls apart; the edge only once both sides have three grades. */
 export function recordOf(sheets = []) {
+  // A trial sheet (sealed before the owner saw any output) is kept and graded, and stays outside the record.
+  const counted = sheets.filter((s) => !s.trial);
   const side = (role) => {
-    const all = sheets.flatMap((s) => s.picks || []).filter((p) => p.role === role);
+    const all = counted.flatMap((s) => s.picks || []).filter((p) => p.role === role);
     const graded = all.filter((p) => p.grade === "HIT" || p.grade === "MISS");
     const hits = graded.filter((p) => p.grade === "HIT").length;
     return { picks: all.length, graded: graded.length, hits, unread: all.filter((p) => p.grade === "UNREAD").length, open: all.filter((p) => !p.grade).length, rate: graded.length ? Math.round((hits / graded.length) * 1000) / 10 : null };
@@ -366,7 +373,7 @@ export function boxReport({ pool = {}, items = {}, vectors = {}, prelaunch = {},
 }
 
 /** The lines the public log may print: numbers and dates, never a name, a title or an id. */
-export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null } = {}) {
+export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true } = {}) {
   const out = [];
   if (box) {
     out.push(`box: ${box.pool} listings since ${box.since} over ${box.firstDays} days, ${box.areas} areas · first seen this week ${box.seenThisWeek}`);
@@ -382,7 +389,7 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
     out.push(`hunt: inside the band ${tally.inBand} · stores jumped ${tally.jumped} · families 0/1/2/3/4: ${[0, 1, 2, 3, 4].map((k) => tally.families[k]).join("/")}`);
   }
   if (reads) out.push(`market: read ${reads.read} of ${reads.asked} · quiet ${reads.quiet} · known ${reads.known} · unread ${reads.unread}`);
-  if (picks) out.push(`sheet: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
+  if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
   if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);
   if (record) out.push(`record: calls ${record.call.hits}/${record.call.graded} graded (${record.call.open} open) · controls ${record.control.hits}/${record.control.graded} (${record.control.open} open) · edge ${record.edge ?? "-"}`);
   return out;

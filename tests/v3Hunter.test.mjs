@@ -193,7 +193,8 @@ test("the morning run keeps only encrypted files, prints no product, and seals o
   const env = { AUTOPILOT_SECRET: "a-test-secret-of-its-own", HUNTER_NET: "0" };
   const logs = [];
   const boom = () => { throw new Error("the network was asked while it is off"); };
-  const res = await run({ dir, out, env, fetchImpl: boom, log: (l) => logs.push(l) });
+  const SEAL = { seal: true, trial: [] };
+  const res = await run({ dir, out, env, fetchImpl: boom, log: (l) => logs.push(l), mode: SEAL });
   assert.equal(res.ok, true);
   assert.equal(res.today, TODAY);
   assert.deepEqual(readdirSync(out).sort(), [HUNTER_STATE, VIEW_FILE].sort());
@@ -209,7 +210,7 @@ test("the morning run keeps only encrypted files, prints no product, and seals o
   assert.match(mine.sheets[0].sha, /^[0-9a-f]{64}$/);
   // Unread market → nothing is called: the candidate waits.
   assert.equal(mine.sheets[0].picks.length, 0);
-  const again = await run({ dir, out, env, fetchImpl: boom, log: () => {} });
+  const again = await run({ dir, out, env, fetchImpl: boom, log: () => {}, mode: SEAL });
   assert.equal(again.sha, res.sha, "a second run the same day keeps the first sheet");
   assert.equal(JSON.parse(openAny(readFileSync(join(out, HUNTER_STATE)), stateKeys(env)).files["hunter.json"]).sheets.length, 1);
   // A wrong key opens nothing.
@@ -241,4 +242,62 @@ test("zero touch: nothing that exists loads the hunter, and the hunter writes no
   assert.ok(uploads.length > 0);
   for (const f of uploads) assert.match(f, /\.enc$/, `${f} would be uploaded in the clear`);
   assert.ok(!/branches:\s*\[?\s*["']?main/.test(wf), "the hunter runs from main before the owner's yes");
+});
+
+test("the gate reads every title: the first real run's drill by maker and model, and 'AAA original brand' watches, are refused (3.12)", () => {
+  const pool = {};
+  const items = {};
+  const vectors = {};
+  let id = 5000;
+  const add = (title, vec, shop) => { const k = String(++id); pool[k] = { id: k, title, category: "tools", first: day(-3), seen: TODAY, orders: 40, shop: String(shop) }; items[k] = [[TODAY, 40]]; vectors[k] = vec; };
+  add("'2026 New!' DEWALT DCD805 Brushless Compact Electric Screwdriver Impact Drill Hand Drill Power", axis(0), 1);
+  add("NEW 2026 DEWALT DCD805 20V Lithium Battery Brushless Compact Electric Screwdriver Impact Drill", axis(0), 2);
+  add("2026 New! DEWALT DCD805 20V Battery Cordless Brushless Compact Hammer Drill Driver", axis(0), 3);
+  add("2026 New Top Quality Original Brand Watches For Mens Multifunction Chronograph Quartz WristWatch", axis(1), 4);
+  add("2026 New AAA Original Brand Watches For Mens Multifunctional Chronograph Military Auto Date", axis(1), 5);
+  add("2026 New Top Quality Geneve Style AAA Original Brand Watches For Mens Fashion Automatic", axis(1), 6);
+  add("2026 new Anti-scald Clip Silicone Kitchen Anti Scald Plate Bowl Dish Pot Holder", axis(2), 7);
+  add("2026 new Anti-scald Clip Silicone Kitchen Anti Scald Plate Bowl Dish Pot Holder Anti-hot Clip", axis(2), 8);
+  add("2026 New Anti-Scald Clip Silicone Kitchen Anti Scald Plate Bowl Dish Pot Holder Anti-Hot", axis(2), 9);
+  const h = hunt({ pool, items, vectors }, TODAY);
+  assert.equal(h.tally.refused.brand, 2, "the drill and the watches");
+  const through = [...h.candidates, ...h.controlPool];
+  assert.equal(through.length, 1);
+  assert.match(through[0].name, /scald|clip/);
+});
+
+test("look only until the owner says yes: nothing is sealed, nothing reaches the calendars, a trial sheet stays outside the record", async () => {
+  assert.equal(JSON.parse(readFileSync("radar-v3/mode.json", "utf8")).seal, false, "sealing is on before the owner saw the hunter's output");
+  assert.ok(!/^\s*schedule:/m.test(readFileSync(".github/workflows/radar-v3.yml", "utf8")), "the hunter runs by itself on a schedule");
+  const dir = mkdtempSync(join(tmpdir(), "hunter-in-"));
+  const out = mkdtempSync(join(tmpdir(), "hunter-out-"));
+  const w = world();
+  writeFileSync(join(dir, "fresh.json"), JSON.stringify(w.pool));
+  writeFileSync(join(dir, "items.json"), JSON.stringify(w.items));
+  writeFileSync(join(dir, "embeds.json"), JSON.stringify({ model: "test", vecs: Object.fromEntries(Object.entries(w.vectors).map(([k, v]) => [k, packVector(v)])) }));
+  const env = { AUTOPILOT_SECRET: "a-test-secret-of-its-own" };
+  const asked = [];
+  const net = async (url) => {
+    asked.push(String(url));
+    if (/robots\.txt$/.test(url)) return { status: 404, text: async () => "" };
+    return { status: 200, text: async () => JSON.stringify(["q", []]), arrayBuffer: async () => new ArrayBuffer(8) };
+  };
+  const logs = [];
+  const look = await run({ dir, out, env, fetchImpl: net, log: (l) => logs.push(l), mode: { seal: false, trial: [] } });
+  assert.equal(look.sha, null);
+  assert.ok(asked.length > 0, "the market was read");
+  assert.ok(!asked.some((u) => /opentimestamps/.test(u)), "a hash went to the calendars in look-only mode");
+  assert.ok(logs.some((l) => /look only/.test(l)));
+  const open = () => JSON.parse(openAny(readFileSync(join(out, HUNTER_STATE)), stateKeys(env)).files["hunter.json"]);
+  assert.equal(open().sheets.length, 0);
+  // With the owner's yes a sheet is sealed and stamped; a day named a trial stays outside the record.
+  const sealed = await run({ dir, out, env, fetchImpl: net, log: () => {}, mode: { seal: true, trial: [] } });
+  assert.match(sealed.sha, /^[0-9a-f]{64}$/);
+  assert.ok(asked.some((u) => /opentimestamps/.test(u)));
+  await run({ dir, out, env, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [TODAY] } });
+  const mine = open();
+  assert.equal(mine.sheets.length, 1);
+  assert.equal(mine.sheets[0].trial, true);
+  const hit = { key: "a b", role: "call", grade: "HIT" };
+  assert.equal(recordOf([{ trial: true, picks: [hit] }, { picks: [hit] }]).call.graded, 1);
 });
