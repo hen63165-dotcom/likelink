@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -468,4 +468,12 @@ test("a launch on the marketplace: its replicas are the listings that hold its w
     assert.match(link, /^https:\/\/www\.makuake\.com\/project\/[a-z0-9_-]+\/$/);
     assert.match(name, /^[a-z]+( [a-z]+){1,3}$/, `"${name}": two to four plain words`);
   }
+});
+
+test("the owner's eye test is counted as she marks it, and no product is named in the marks file", () => {
+  assert.deepEqual(eyesTally([{ mark: "wow" }, { mark: "wow" }, { mark: "known" }, { mark: "junk" }, { mark: "other" }]), { wow: 2, known: 1, junk: 1, all: 4, wowPct: 50, goalPct: 70 });
+  assert.equal(eyesTally([]).wowPct, null);
+  const file = JSON.parse(readFileSync("radar-v3/eyes.json", "utf8"));
+  for (const m of file.marks) { assert.match(m.k, /^[0-9a-f]{64}$/); assert.ok(["wow", "known", "junk"].includes(m.mark)); assert.match(m.d, /^\d{4}-\d{2}-\d{2}$/); }
+  assert.ok(existsSync("radar-v3/README.md"));
 });

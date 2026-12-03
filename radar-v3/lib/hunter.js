@@ -538,6 +538,14 @@ export function launchVerdict(m, { rules = HUNTER } = {}) {
   return "EARLY";
 }
 
+/** The owner's eye test in numbers: how many of each mark, and the share she called wow. */
+export function eyesTally(marks = []) {
+  const t = { wow: 0, known: 0, junk: 0 };
+  for (const m of Array.isArray(marks) ? marks : []) if (m && Object.hasOwn(t, m.mark)) t[m.mark]++;
+  const all = t.wow + t.known + t.junk;
+  return { ...t, all, wowPct: all ? Math.round((t.wow / all) * 1000) / 10 : null, goalPct: 70 };
+}
+
 /** The market's answer for a name, in the hunter's words. */
 export const quietOf = (check) => (!check || check.reason === "NOT_CHECKED" ? "UNMEASURED" : check.unknown ? "QUIET" : "KNOWN");
 
@@ -666,7 +674,7 @@ export function boxReport({ pool = {}, items = {}, vectors = {}, prelaunch = {},
 }
 
 /** The lines the public log may print: numbers and dates, never a name, a title or an id. */
-export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true, clock = null, season = null, launches = null } = {}) {
+export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true, clock = null, season = null, launches = null, eyes = null } = {}) {
   const out = [];
   if (box) {
     out.push(`box: ${box.pool} listings since ${box.since} over ${box.firstDays} days, ${box.areas} areas · first seen this week ${box.seenThisWeek}`);
@@ -688,6 +696,7 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
   if (season) out.push(season.trusted === false ? "year-ago reading: failed its own self-check today, so it is not used" : `year-ago reading: asked ${season.asked} · comes back every year ${season.seasonal} · steady ${season.steady} · unmeasured ${season.unmeasured}`);
   if (launches) out.push(`launches upstream (collected, not counted): ${launches.doors.map((d) => `${d.id} ${d.state}${d.state === "OK" ? ` · ${d.entries} in the feed, ${d.fresh} new` : ""}`).join(" · ")} · kept ${launches.kept} over ${launches.days} days`);
   if (launches?.verdicts) out.push(`launches on the marketplace: named ${launches.named} · measured ${launches.measured} · ${Object.entries(launches.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
+  if (eyes) out.push(`the owner's eye test: marked ${eyes.all} · wow ${eyes.wow} · known ${eyes.known} · junk ${eyes.junk} · wow share ${eyes.wowPct ?? "-"}% (her goal ${eyes.goalPct}%)`);
   if (picks && (picks.seasonal || picks.old)) out.push(`refused after the market: returns every year ${picks.seasonal.length} · old on the market by the clock ${picks.old.length}`);
   if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
   if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);
