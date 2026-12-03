@@ -23,6 +23,14 @@
   {
    "id": "en/seal-20261130",
    "sha256": "c4af17751b67ffa12d681c5c04fe29bcca31995b516bbdf69ef5cd4384b87792"
+  },
+  {
+   "id": "seal-20261203",
+   "sha256": "ce8d4c6fb8ab41e0075dea89649d8eca8d634e0620d70c3c3cd3c94e34a0f384"
+  },
+  {
+   "id": "en/seal-20261203",
+   "sha256": "ddba49fa92ec717ae238f6d9f17a7ef3dcdc8164b41849e8daae213ece41a1a3"
   }
  ]
 }
