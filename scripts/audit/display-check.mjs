@@ -14,6 +14,8 @@ export const RAW = /(^|[^\p{L}\p{N}_])(null|undefined|NaN|-?Infinity)(?=$|[^\p{L
 /** The site's whole-page error screen and a section's fallback line (SectionBoundary). */
 export const BROKEN = /משהו השתבש בדף הזה|Something went wrong on this page|החלק הזה נמדד מחדש|This part is being measured again/;
 
+const LIVE = process.env.DISPLAY_LIVE === "1";
+
 const PAGES = [
   ["home", "/", ["he"]],
   ["radar", "/radar", ["he", "en"]],
@@ -30,12 +32,15 @@ async function main() {
   const failures = [];
   const fail = (m) => { failures.push(m); console.log(`FAIL ${m}`); };
   let cspTotal = 0;
-  console.log(`BASE ${BASE}`);
+  console.log(`BASE ${BASE} ${LIVE ? "live path (?cloud=1)" : "automated path (the shipped copy)"}`);
   for (const [vp, w, h] of [["phone", 390, 844], ["desktop", 1440, 900]]) {
     for (const [name, path, langs] of PAGES) {
       for (const lang of langs) {
         const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: lang === "he" ? "he-IL" : "en-US" });
         await ctx.addInitScript((l) => { try { localStorage.setItem("sch:local:ui:lang", l); } catch { /* private window */ } }, lang);
+        // An automated browser reads the shipped copy and the radar's public file (src/lib/automation.js);
+        // DISPLAY_LIVE=1 checks the live path a visitor gets, as the check after a deployment does.
+        if (LIVE) await ctx.addInitScript(() => { try { sessionStorage.setItem("ll.cloud", "1"); } catch { /* no storage */ } });
         await ctx.route("**/*", (r) => (r.request().method() === "GET" || r.request().method() === "HEAD" ? r.continue() : r.abort()));
         const page = await ctx.newPage();
         const errors = [];

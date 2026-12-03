@@ -11,6 +11,10 @@ on:
       base:
         description: "Another https build on vercel.app to check (empty = the live site)"
         default: ""
+      live:
+        description: "Check the live data path a visitor gets (reads the cloud; the daily run reads the shipped copy)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -34,4 +38,5 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
           AUDIT_BASE: ${{ github.event.inputs.base }}
+          DISPLAY_LIVE: ${{ github.event.inputs.live == 'true' && '1' || '0' }}
         run: node scripts/audit/display-check.mjs
