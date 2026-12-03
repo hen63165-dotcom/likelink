@@ -5,6 +5,12 @@
 name: Radar V3 hunter
 on:
   workflow_dispatch:
+  # Once this file is on main: right after the radar's own morning run, every day, by itself.
+  # Look only (radar-v3/mode.json): the day's picks are written down and graded, nothing is stamped.
+  workflow_run:
+    workflows: ["Trend radar"]
+    types: [completed]
+    branches: [main]
   push:
     branches: ["claude/**"]
     paths:
@@ -18,6 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   hunt:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -58,4 +65,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view radar-v3 >/dev/null 2>&1 || gh release create radar-v3 --prerelease --target "${{ github.sha }}" --title "Radar V3 hunter (encrypted)" --notes "The hunter's own state and the morning's view, both encrypted. Nothing here is readable without its key."
+          test -s hunter-out/view.enc || { echo "hunter: nothing new to keep"; exit 0; }
           gh release upload radar-v3 hunter-out/hunter.enc hunter-out/view.enc --clobber

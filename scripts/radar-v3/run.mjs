@@ -17,7 +17,7 @@ import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } fro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
+import { RULE, addToSheet, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
 import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
@@ -116,6 +116,27 @@ async function launchReads(mine, today, { net, fetchImpl, log }) {
  * the name (one call, the radar's own search), the listings that hold the name, their stores and
  * orders, and the radar's own quiet check. Measured again after a week; at most 30 names a run.
  */
+/** One name on the marketplace: the listings counted for it, its replicas among the 50 best sellers, the quiet check. */
+async function measureName(name, { e, suggest, fetchImpl }) {
+  let similar = null;
+  let rep = null;
+  let suggestions = null;
+  try {
+    const res = await aeCall(SEARCH, { keywords: name, tracking_id: e.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "50", sort: "LAST_VOLUME_DESC" }, { env: e, fetchImpl, now: Date.now() });
+    const rr = res?.aliexpress_affiliate_product_query_response?.resp_result;
+    if (Number(rr?.resp_code) === 200) { similar = Number(rr.result?.total_record_count); const raw = rr.result?.products?.product; rep = replicasOf(Array.isArray(raw) ? raw : raw ? [raw] : [], name); }
+    else if (Number(rr?.resp_code) === 405) { similar = 0; rep = { listings: 0, stores: 0, orders: 0 }; }
+  } catch { /* unread */ }
+  if (suggest) {
+    try { const r = await fetchImpl(suggestUrl(name, { hl: "en", gl: "us" }), { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); suggestions = r.status === 200 ? parseSuggest(await r.text()) : null; } catch { suggestions = null; }
+    await pause(700);
+  }
+  return { similar, rep, check: unknownCheck({ phrase: name, similar: Number.isFinite(similar) ? similar : null, suggestions }) };
+}
+async function suggestDoor(fetchImpl) {
+  try { const r = await fetchImpl(`${SUGGEST_HOST}/robots.txt`, { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); return robotsAllows(r.status, r.status === 200 ? await r.text() : "", SUGGEST_PATH); } catch { return false; }
+}
+
 async function launchChecks(mine, today, { net, env, fetchImpl, log }) {
   const names = readJson(join(ROOT, "radar-v3", "launch-names.json"), {})?.names || {};
   const items = mine.launches?.items || {};
@@ -130,23 +151,9 @@ async function launchChecks(mine, today, { net, env, fetchImpl, log }) {
     const stale = !it.m || it.m.name !== name || Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${it.m.d}T00:00:00Z`)) / 86_400_000) >= 7;
     if (stale && net && store && asked < 30) {
       asked++;
-      if (suggest === null) {
-        try { const r = await fetchImpl(`${SUGGEST_HOST}/robots.txt`, { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); suggest = robotsAllows(r.status, r.status === 200 ? await r.text() : "", SUGGEST_PATH); } catch { suggest = false; }
-      }
-      let similar = null;
-      let rep = null;
-      let suggestions = null;
-      try {
-        const res = await aeCall(SEARCH, { keywords: name, tracking_id: e.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "50", sort: "LAST_VOLUME_DESC" }, { env: e, fetchImpl, now: Date.now() });
-        const rr = res?.aliexpress_affiliate_product_query_response?.resp_result;
-        if (Number(rr?.resp_code) === 200) { similar = Number(rr.result?.total_record_count); const raw = rr.result?.products?.product; rep = replicasOf(Array.isArray(raw) ? raw : raw ? [raw] : [], name); }
-        else if (Number(rr?.resp_code) === 405) { similar = 0; rep = { listings: 0, stores: 0, orders: 0 }; }
-      } catch { /* unread */ }
-      if (suggest) {
-        try { const r = await fetchImpl(suggestUrl(name, { hl: "en", gl: "us" }), { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); suggestions = r.status === 200 ? parseSuggest(await r.text()) : null; } catch { suggestions = null; }
-        await pause(700);
-      }
-      const check = unknownCheck({ phrase: name, similar: Number.isFinite(similar) ? similar : null, suggestions });
+      if (suggest === null) suggest = await suggestDoor(fetchImpl);
+      const got = await measureName(name, { e, suggest, fetchImpl });
+      const { similar, rep, check } = got;
       it.m = { d: today, name, similar: Number.isFinite(similar) ? similar : null, ...(rep || { listings: null, stores: null, orders: null }), quiet: quietOf(check), reason: check.reason, buzz: check.buzz || [] };
     }
     rows.push({ link, title: it.t, door: it.door, seen: it.seen, name, m: it.m || null, verdict: launchVerdict(it.m) });
@@ -313,10 +320,16 @@ async function stamp(sha, fetchImpl) {
 /** radar-v3/mode.json: whether a sheet is sealed at all, and the days whose sheets are trials. */
 export const readMode = () => { const m = readJson(join(ROOT, "radar-v3", "mode.json"), {}); return { seal: m?.seal === true, trial: Array.isArray(m?.trial) ? m.trial.map(String) : [] }; };
 
-export async function run({ dir, out, env = process.env, fetchImpl = globalThis.fetch, log = console.log, mode = readMode() } = {}) {
+export async function run({ dir, out, env = process.env, fetchImpl = globalThis.fetch, log = console.log, mode = readMode(), now = Date.now() } = {}) {
   const state = loadState(dir);
   const today = env.HUNTER_TODAY || readingDay(state.pool);
   if (!today) { log("hunter: no reading in the state"); return { ok: false, reason: "no_reading" }; }
+  // A run that must follow the morning's reading: the state's day is today's, by the UTC or the Israel calendar.
+  const calendar = [new Date(now).toISOString().slice(0, 10), new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(now))];
+  if (env.HUNTER_REQUIRE_TODAY === "1" && !calendar.includes(today)) {
+    log(`hunter: the radar's reading in the state is of ${today}, not of today: nothing is done until the morning's reading is there`);
+    return { ok: true, skipped: true, today };
+  }
   const watch = readJson(join(ROOT, "scripts", "catalog", "radar-concepts.json"), {});
   const concepts = [...(Array.isArray(watch?.concepts) ? watch.concepts : []), ...(Array.isArray(state.discovered) ? state.discovered : [])];
   const net = env.HUNTER_NET !== "0";
@@ -365,30 +378,90 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   }
 
   // Yesterday's sheets: grade what is due, by the rule sealed with each sheet. Never edited after.
-  for (const s of mine.sheets) {
-    s.picks = s.picks.map((p) => {
-      if (p.grade || today < p.due) return p;
-      const near = storesNear(unpackVector(p.centre), state.pool, state.vectors);
-      return gradePick(p, { ...near, check: checks[p.key] || null }, today);
-    });
+  {
+    const e = aeEnv(env);
+    const canAsk = net && Boolean(e.ALIEXPRESS_APP_KEY && e.ALIEXPRESS_APP_SECRET);
+    let door = null;
+    for (const s of mine.sheets) {
+      const next = [];
+      for (const p of s.picks) {
+        if (p.grade || today < p.due) { next.push(p); continue; }
+        if (p.role === "launch" || p.role === "launch-control") {
+          let got = null;
+          if (canAsk) { if (door === null) door = await suggestDoor(fetchImpl); got = await measureName(p.name, { e, suggest: door, fetchImpl }); }
+          next.push(gradePick(p, got?.rep ? { stores: got.rep.stores, listings: got.rep.listings, orders: got.rep.orders, check: got.check } : {}, today));
+        } else {
+          const near = storesNear(unpackVector(p.centre), state.pool, state.vectors);
+          next.push(gradePick(p, { ...near, check: checks[p.key] || null }, today));
+        }
+      }
+      s.picks = next;
+    }
   }
 
   // Today's sheet (one a day: a second run the same day keeps the first).
-  const already = mine.sheets.find((s) => s.d === today);
+  const already = mine.sheets.find((s) => s.d === today && !s.trial && !s.practice);
   const picks = picksOf(h, checks, today, { extra });
   let sha = already?.sha || null;
   let ots = already ? already.ots.length : null;
-  if (!sealing) {
+  const fromLaunches = launchPicks(lc.rows, mine.sheets, today);
+  const mineToday = mine.sheets.find((s) => s.d === today && !s.trial);
+  // Beside the launch picks, controls measured the same way (by name, on the marketplace): names
+  // from the day's control pool that the same measurement finds inside the band and quiet.
+  const launchControls = [];
+  {
+    const have = (mineToday?.picks || []).filter((p) => p.role === "launch-control").length;
+    const lp = fromLaunches.length + (mineToday?.picks || []).filter((p) => p.role === "launch").length;
+    const want = launchControlsWanted(lp) - have;
+    const e = aeEnv(env);
+    if (want > 0 && fromLaunches.length && net && e.ALIEXPRESS_APP_KEY && e.ALIEXPRESS_APP_SECRET) {
+      const door = await suggestDoor(fetchImpl);
+      let tried = 0;
+      for (const o of h.controlPool) {
+        if (launchControls.length >= want || tried >= 12) break;
+        if ((mineToday?.picks || []).some((p) => p.role === "launch-control" && p.key === o.name)) continue;
+        tried++;
+        const got = await measureName(o.name, { e, suggest: door, fetchImpl });
+        const m = { d: today, name: o.name, similar: Number.isFinite(got.similar) ? got.similar : null, ...(got.rep || { listings: null, stores: null, orders: null }), quiet: quietOf(got.check) };
+        if (launchVerdict(m) === "EARLY") launchControls.push(nameRow(o.name, m, "launch-control", today));
+      }
+      log(`hunter: controls for the launches, measured by name: asked ${tried} · kept ${launchControls.length}`);
+    }
+  }
+  // The base every pool pick is graded against: the same measurement the grade will use.
+  const based = (p) => (p.centre && !p.base ? { ...p, base: (({ stores, orders }) => ({ stores, orders }))(storesNear(p.centre, state.pool, state.vectors)) } : p);
+  const pack = (p) => (p.centre ? { ...p, centre: packVector(p.centre) } : p);
+  if (mineToday?.practice) {
+    const want = Math.min(HUNTER.maxControls, Math.max(HUNTER.minControls, mineToday.picks.filter((p) => p.role === "call").length + picks.calls.length));
+    const room = Math.max(0, want - mineToday.picks.filter((p) => p.role === "control").length);
+    const onSheet = new Set(mineToday.picks.map((p) => `${p.role}|${p.key}`));
+    const more = [...picks.calls, ...fromLaunches, ...launchControls, ...picks.controls.filter((p) => !onSheet.has(`control|${p.key}`)).slice(0, room)].map(based).map(pack);
+    const next = addToSheet(mineToday, more);
+    if (next !== mineToday) {
+      next.sha = sha256(next.text);
+      mine.sheets[mine.sheets.indexOf(mineToday)] = next;
+      log(`hunter: today's practice sheet gained ${next.picks.length - mineToday.picks.length} pick(s); the earlier ones stay as written`);
+    } else log("hunter: today's practice sheet was written by an earlier run and stays as it is");
     sha = null;
     ots = null;
-  } else if (!already) {
-    const all = [...picks.calls, ...picks.controls];
+  } else if (mineToday) {
+    log("hunter: today's sheet was sealed by an earlier run and stays as it is");
+  } else {
+    const all = [...picks.calls, ...fromLaunches, ...launchControls, ...picks.controls].map(based);
     const text = sheetText(today, all);
-    sha = sha256(text);
-    const proofs = net ? await stamp(sha, fetchImpl) : [];
-    ots = proofs.length;
-    mine.sheets.push({ d: today, text, sha, ots: proofs, picks: all.map((p) => ({ ...p, centre: packVector(p.centre) })) });
-  } else log("hunter: today's sheet was sealed by an earlier run and stays as it is");
+    if (sealing) {
+      sha = sha256(text);
+      const proofs = net ? await stamp(sha, fetchImpl) : [];
+      ots = proofs.length;
+      mine.sheets.push({ d: today, rule: RULE, text, sha, ots: proofs, picks: all.map(pack) });
+    } else {
+      // Look only: the day's picks are written down and graded on their day like any others, and
+      // nothing goes to the calendars. A practice record, kept apart from a sealed one.
+      sha = null;
+      ots = null;
+      mine.sheets.push({ d: today, rule: RULE, practice: true, text, sha: sha256(text), ots: [], picks: all.map(pack) });
+    }
+  }
   mine.runs = [...(mine.runs || []), { d: today, at: new Date().toISOString(), tally: h.tally, reads, sealed: sealing }].slice(-60);
 
   const record = recordOf(mine.sheets);
@@ -396,7 +469,8 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const marks = readJson(join(ROOT, "radar-v3", "eyes.json"), {})?.marks || [];
   const eyeOf = (id) => marks.find((m) => m?.k === sha256(String(id)))?.mark || null;
   const eyes = eyesTally(marks);
-  for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads, sealing, clock, season: seasonStats, launches, eyes })) log(line);
+  const practiceRecord = recordOf(mine.sheets, { practice: true });
+  for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads, sealing, clock, season: seasonStats, launches, eyes, practiceRecord })) log(line);
 
   mkdirSync(out, { recursive: true });
   const key = stateKeys(env)[0].key;
@@ -407,7 +481,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
   const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
   const show = (o) => ({ key: o.key, eye: eyeOf(o.key), customs: o.customs || null, keys: o.keys, season: extra.season[o.key] || null, ageDays: extra.age[o.key] ?? null, oldest: extra.oldest[o.key] || null, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
-  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), checked: lc.rows.map((r) => ({ ...r, eye: eyeOf(r.link) })) }, eyes, clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
+  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), checked: lc.rows.map((r) => ({ ...r, eye: eyeOf(r.link) })) }, eyes, practiceRecord, sheetToday: (mine.sheets.find((s) => s.d === today && !s.trial)?.picks || []).map((p) => ({ key: p.key, role: p.role, stores: p.stores, orders: p.orders, due: p.due })), clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
   return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };

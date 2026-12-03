@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { RULE, addToSheet, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -155,9 +155,13 @@ test("the sheet's text is deterministic, sorted, and names its own rule", () => 
   const text = sheetText(TODAY, picks);
   assert.equal(text, sheetText(TODAY, [...picks].reverse()));
   const lines = text.split("\n");
-  assert.equal(lines[0], `hunter|v0|${TODAY}|hit=25stores-or-noise|days=14`);
+  assert.equal(RULE, 2);
+  assert.equal(lines[0], `hunter|v0|${TODAY}|hit=x2orders-or-25stores-or-noise|days=14`);
   assert.equal(lines[1], `a thing|call|${TODAY}|6|2|270|factories+buyers|31|${day(14)}`);
   assert.equal(lines[2], `b thing|control|${TODAY}|3|3|90|-|12|${day(14)}`);
+  // The first rule (the trial sheet of 3.12) keeps its own header; a base is written on the pick's line.
+  assert.equal(sheetText(TODAY, picks, { rule: 1 }).split("\n")[0], `hunter|v0|${TODAY}|hit=25stores-or-noise|days=14`);
+  assert.ok(sheetText(TODAY, [{ ...picks[1], base: { stores: 7, orders: 300 } }]).endsWith(`|${day(14)}|base=7/300`));
 });
 
 test("a grade waits for its day, follows the sealed rule, and is never changed after", () => {
@@ -176,10 +180,70 @@ test("a grade waits for its day, follows the sealed rule, and is never changed a
   assert.deepEqual([rec.call.hits, rec.call.graded, rec.call.unread, rec.call.open, rec.control.graded, rec.edge], [1, 1, 1, 1, 1, null]);
 });
 
+test("the second rule (from 4.12): a hit is orders doubled by the same measurement, or stores reaching 25 from under it, or the noise", () => {
+  const pick = { key: "a thing", role: "call", rule: 2, at: TODAY, due: day(14), stores: 6, orders: 250, base: { stores: 7, orders: 200 } };
+  const hit = gradePick(pick, { stores: 9, listings: 9, orders: 400 }, day(14));
+  assert.deepEqual([hit.grade, hit.by, hit.ordersAt], ["HIT", "orders", 400], "doubled against the base, never against the object's own count");
+  const miss = gradePick(pick, { stores: 9, listings: 9, orders: 399 }, day(14));
+  assert.deepEqual([miss.grade, miss.ordersAt, miss.storesAt], ["MISS", 399, 9]);
+  assert.equal(gradePick(pick, { stores: 25, listings: 30, orders: 210 }, day(14)).by, "stores");
+  // A pick that already had 25 stores or more is never a hit for having them.
+  const wide = { ...pick, stores: 28, base: { stores: 28, orders: 300 } };
+  assert.equal(gradePick(wide, { stores: 31, listings: 40, orders: 320 }, day(14)).grade, "MISS");
+  assert.equal(gradePick(wide, { stores: 31, listings: 40, orders: 600 }, day(14)).by, "orders");
+  assert.equal(gradePick(pick, { stores: 8, listings: 9, orders: 210, check: { unknown: false, reason: "BUZZ" } }, day(14)).by, "buzz");
+  assert.equal(gradePick(pick, {}, day(15)).grade, undefined, "unread waits three days");
+  assert.equal(gradePick(pick, {}, day(18)).grade, "UNREAD");
+  // Without a base on its line (an older sheet) the pick's own numbers are the base.
+  assert.equal(gradePick({ ...pick, base: undefined }, { stores: 9, listings: 9, orders: 500 }, day(14)).by, "orders");
+});
+
+test("a launch becomes a pick only when measured early today, once; its controls are measured the same way; the practice record stays apart", () => {
+  const m = { d: TODAY, stores: 9, orders: 601, listings: 14, similar: 255, quiet: "QUIET" };
+  const rows = [
+    { link: "https://www.makuake.com/project/a/", door: "makuake", name: "ergonomic keyboard screen", m, verdict: "EARLY" },
+    { link: "https://www.makuake.com/project/b/", door: "makuake", name: "nano bubble shower", m: { ...m, orders: 46 }, verdict: "FEW_ORDERS" },
+    { link: "https://www.makuake.com/project/c/", door: "makuake", name: "semi solid power bank", m: { ...m, d: day(-3) }, verdict: "EARLY" },
+  ];
+  const picks = launchPicks(rows, [], TODAY);
+  assert.equal(picks.length, 1, "only the launch measured early today");
+  assert.deepEqual([picks[0].role, picks[0].key, picks[0].rule, picks[0].due, picks[0].base], ["launch", "ergonomic keyboard screen", 2, day(14), { stores: 9, orders: 601 }]);
+  assert.deepEqual(launchPicks(rows, [{ picks }], TODAY), [], "a launch is picked once");
+  assert.deepEqual([0, 1, 2, 3, 9].map(launchControlsWanted), [0, 2, 2, 3, 4]);
+  const control = nameRow("magnetic spice rack", m, "launch-control", TODAY);
+  assert.deepEqual([control.role, control.families, control.link], ["launch-control", ["factories"], undefined]);
+
+  // A practice sheet may gain picks during its day; what was written stays; a sealed sheet is never touched.
+  const sheet = { d: TODAY, rule: 2, practice: true, text: sheetText(TODAY, picks), picks };
+  const more = addToSheet(sheet, [picks[0], control]);
+  assert.equal(more.picks.length, 2);
+  assert.equal(more.picks[0], picks[0]);
+  assert.equal(more.text, sheetText(TODAY, [picks[0], control]));
+  assert.equal(addToSheet(more, [control]), more, "nothing new, nothing changed");
+  const sealed = { d: TODAY, rule: 2, text: "x", picks };
+  assert.equal(addToSheet(sealed, [control]), sealed);
+
+  // The record: a practice sheet never counts in the sealed record, and the other way round.
+  const g = (p, grade) => ({ ...p, grade });
+  const sheets = [
+    { d: day(-20), practice: true, picks: [g(picks[0], "HIT"), g(picks[0], "HIT"), g(picks[0], "MISS"), g(control, "MISS"), g(control, "MISS"), g(control, "HIT")] },
+    { d: day(-19), picks: [g({ ...picks[0], role: "call" }, "HIT")] },
+    { d: day(-18), trial: true, practice: true, picks: [g(picks[0], "HIT")] },
+  ];
+  const practice = recordOf(sheets, { practice: true });
+  assert.deepEqual([practice.launch.hits, practice.launch.graded, practice.launchControl.hits, practice.launchControl.graded, practice.launchEdge, practice.call.picks], [2, 3, 1, 3, 33.4, 0]);
+  const sealedRecord = recordOf(sheets);
+  assert.deepEqual([sealedRecord.call.graded, sealedRecord.launch.picks, sealedRecord.launchEdge], [1, 0, null]);
+  const lines = publicLines({ record: sealedRecord, practiceRecord: practice }).join("\n");
+  assert.match(lines, /sealed record: calls 1\/1 graded/);
+  assert.match(lines, /practice record \(kept and graded, never stamped\): .*launches 2\/3 \(0 open\) · their controls 1\/3 \(0 open\) · launch edge 33\.4/);
+  assert.ok(!lines.includes("keyboard") && !lines.includes("spice"));
+});
+
 test("the stores near a pick's centre are counted from today's pool", () => {
   const w = world();
   const lamp = objectsOf(w.pool, w.items, w.vectors, TODAY).find((o) => o.name && o.name.includes("humidifier"));
-  assert.deepEqual(storesNear(lamp.centre, w.pool, w.vectors), { stores: 6, listings: 6 });
+  assert.deepEqual(storesNear(lamp.centre, w.pool, w.vectors), { stores: 6, listings: 6, orders: 270 });
   assert.deepEqual(unpackVector(packVector(axis(2))), axis(2));
 });
 
@@ -255,7 +319,11 @@ test("zero touch: nothing that exists loads the hunter, and the hunter writes no
   const uploads = [...wf.matchAll(/release upload radar-v3 ([^\n]+)/g)].flatMap((m) => m[1].split(/\s+/).filter((x) => x && !x.startsWith("--")));
   assert.ok(uploads.length > 0);
   for (const f of uploads) assert.match(f, /\.enc$/, `${f} would be uploaded in the clear`);
-  assert.ok(!/branches:\s*\[?\s*["']?main/.test(wf), "the hunter runs from main before the owner's yes");
+  // From main it starts only one way: after the radar's own morning run (the owner, 3.12: "the radar does
+  // everything by itself"). A push to main never starts it, and it has no clock of its own.
+  assert.match(wf, /push:\n\s+branches: \["claude\/\*\*"\]/);
+  assert.equal((wf.match(/branches:[^\n]*main/g) || []).length, 1, "main starts the hunter in a second way");
+  assert.match(wf, /workflow_run:\n\s+workflows: \["Trend radar"\]/);
 });
 
 test("the gate reads every title: the first real run's drill by maker and model, and 'AAA original brand' watches, are refused (3.12)", () => {
@@ -282,7 +350,12 @@ test("the gate reads every title: the first real run's drill by maker and model,
 
 test("look only until the owner says yes: nothing is sealed, nothing reaches the calendars, a trial sheet stays outside the record", async () => {
   assert.equal(JSON.parse(readFileSync("radar-v3/mode.json", "utf8")).seal, false, "sealing is on before the owner saw the hunter's output");
-  assert.ok(!/^\s*schedule:/m.test(readFileSync(".github/workflows/radar-v3.yml", "utf8")), "the hunter runs by itself on a schedule");
+  // By itself it runs only right after the radar's own morning run on main, never on a clock of its own,
+  // and only to look: the sheet of such a run is a practice sheet.
+  const flow = readFileSync(".github/workflows/radar-v3.yml", "utf8");
+  assert.ok(!/^\s*schedule:/m.test(flow), "the hunter runs on a clock of its own");
+  assert.match(flow, /workflow_run:\n\s+workflows: \["Trend radar"\]\n\s+types: \[completed\]\n\s+branches: \[main\]/);
+  assert.match(flow, /github\.event\.workflow_run\.conclusion == 'success'/);
   const dir = mkdtempSync(join(tmpdir(), "hunter-in-"));
   const out = mkdtempSync(join(tmpdir(), "hunter-out-"));
   const w = world();
@@ -302,18 +375,71 @@ test("look only until the owner says yes: nothing is sealed, nothing reaches the
   assert.ok(asked.length > 0, "the market was read");
   assert.ok(!asked.some((u) => /opentimestamps/.test(u)), "a hash went to the calendars in look-only mode");
   assert.ok(logs.some((l) => /look only/.test(l)));
-  const open = () => JSON.parse(openAny(readFileSync(join(out, HUNTER_STATE)), stateKeys(env)).files["hunter.json"]);
-  assert.equal(open().sheets.length, 0);
+  const open = (o = out) => JSON.parse(openAny(readFileSync(join(o, HUNTER_STATE)), stateKeys(env)).files["hunter.json"]);
+  // The day is written down as a practice sheet: kept, graded on its day, never stamped, outside the sealed record.
+  const first = open();
+  assert.equal(first.sheets.length, 1);
+  assert.deepEqual([first.sheets[0].practice, first.sheets[0].ots, first.sheets[0].rule], [true, [], 2]);
+  await run({ dir, out, env, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [] } });
+  assert.equal(open().sheets.length, 1, "one practice sheet a day");
+  assert.ok(!asked.some((u) => /opentimestamps/.test(u)));
   // With the owner's yes a sheet is sealed and stamped; a day named a trial stays outside the record.
-  const sealed = await run({ dir, out, env, fetchImpl: net, log: () => {}, mode: { seal: true, trial: [] } });
+  const out2 = mkdtempSync(join(tmpdir(), "hunter-out-"));
+  const sealed = await run({ dir, out: out2, env, fetchImpl: net, log: () => {}, mode: { seal: true, trial: [] } });
   assert.match(sealed.sha, /^[0-9a-f]{64}$/);
   assert.ok(asked.some((u) => /opentimestamps/.test(u)));
-  await run({ dir, out, env, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [TODAY] } });
-  const mine = open();
-  assert.equal(mine.sheets.length, 1);
+  await run({ dir, out: out2, env, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [TODAY] } });
+  const mine = open(out2);
+  assert.equal(mine.sheets.length, 2, "the trial sheet and the day's practice sheet");
   assert.equal(mine.sheets[0].trial, true);
+  assert.deepEqual([mine.sheets[1].practice, mine.sheets[1].trial], [true, undefined]);
   const hit = { key: "a b", role: "call", grade: "HIT" };
   assert.equal(recordOf([{ trial: true, picks: [hit] }, { picks: [hit] }]).call.graded, 1);
+});
+
+test("by itself: a look-only morning writes its picks down, and fourteen days later they are graded with nobody looking", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "hunter-in-"));
+  const out = mkdtempSync(join(tmpdir(), "hunter-out-"));
+  const env = { AUTOPILOT_SECRET: "a-test-secret-of-its-own", ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t" };
+  const put = (w) => {
+    writeFileSync(join(dir, "fresh.json"), JSON.stringify(w.pool));
+    writeFileSync(join(dir, "items.json"), JSON.stringify(w.items));
+    writeFileSync(join(dir, "embeds.json"), JSON.stringify({ model: "test", vecs: Object.fromEntries(Object.entries(w.vectors).map(([k, v]) => [k, packVector(v)])) }));
+  };
+  // The store answers every name: a dozen listings, none of the buzz words. Nothing else answers with data.
+  const net = async (url, init) => {
+    if (init?.method === "POST") return { ok: true, status: 200, json: async () => ({ aliexpress_affiliate_product_query_response: { resp_result: { resp_code: 200, result: { total_record_count: 12, products: { product: [] } } } } }) };
+    if (/robots\.txt$/.test(url)) return { status: 404, text: async () => "" };
+    return { status: 200, text: async () => JSON.stringify(["q", []]), arrayBuffer: async () => new ArrayBuffer(8) };
+  };
+  const w = world();
+  put(w);
+  const logs = [];
+  await run({ dir, out, env, fetchImpl: net, log: (l) => logs.push(l), mode: { seal: false, trial: [] } });
+  const open = () => JSON.parse(openAny(readFileSync(join(out, HUNTER_STATE)), stateKeys(env)).files["hunter.json"]);
+  const sheet = open().sheets[0];
+  assert.equal(sheet.practice, true);
+  const control = sheet.picks.find((p) => p.role === "control");
+  assert.ok(control, "the spice rack is inside the band, read quiet: a control");
+  assert.deepEqual([control.rule, control.base, control.due], [2, { stores: 3, orders: 90 }, day(14)]);
+  assert.ok(sheet.text.includes("|base=3/90"));
+  // Fourteen days later the radar's own reading shows the control's listings sold twice as much.
+  const later = { pool: {}, items: w.items, vectors: w.vectors };
+  for (const [k, e] of Object.entries(w.pool)) later.pool[k] = { ...e, seen: day(14), orders: /spice/.test(e.title) ? e.orders * 2 : e.orders };
+  put(later);
+  const logs2 = [];
+  const res = await run({ dir, out, env, fetchImpl: net, log: (l) => logs2.push(l), mode: { seal: false, trial: [] } });
+  assert.equal(res.today, day(14));
+  const graded = open().sheets[0].picks.find((p) => p.role === "control");
+  assert.deepEqual([graded.grade, graded.by, graded.ordersAt, graded.gradedOn], ["HIT", "orders", 180, day(14)]);
+  assert.ok(logs2.some((l) => /practice record \(kept and graded, never stamped\): .*controls 1\/1/.test(l)));
+  assert.ok(![...logs, ...logs2].join("\n").includes("spice"), "a product in the log");
+  // A run asked to wait for today's reading does nothing on a state that is not of today.
+  const wait = { ...env, HUNTER_REQUIRE_TODAY: "1" };
+  const waited = await run({ dir, out, env: wait, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [] }, now: Date.parse(`${day(15)}T06:00:00Z`) });
+  assert.equal(waited.skipped, true);
+  const onTime = await run({ dir, out, env: wait, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [] }, now: Date.parse(`${day(14)}T06:00:00Z`) });
+  assert.equal(onTime.skipped, undefined);
 });
 
 test("a kind that returns every winter or summer is refused: by its words, and by the same month in earlier years", () => {

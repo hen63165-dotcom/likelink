@@ -44,8 +44,28 @@ owner's explicit yes.
 
 ## How it runs
 
-No schedule. A push to the branch that touches the hunter's files runs it; the latest run can be started
-again with `gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/rerun`.
+Actions → "Radar V3 hunter": by hand, on a push to a `claude/**` branch that touches its files, and,
+once the workflow file is on `main`, by itself right after every successful "Trend radar" morning run
+(look only). It has no clock of its own and a push to `main` never starts it.
+
+## The practice record (from 4.12): graded with nobody looking
+
+While `mode.json` says look only, every morning's picks are still written down as a **practice sheet**
+(kept in the hunter's encrypted state, never sent to the calendars) and graded on their day by the
+rule written in the sheet's first line. A practice sheet never counts in a sealed record.
+
+- **Rule 2** (`hit=x2orders-or-25stores-or-noise`, 14 days): a hit is the pick's 30-day orders at
+  least doubled **by the same measurement that wrote its base** (`base=<stores>/<orders>` on its line);
+  or its stores reaching 25 when the base had fewer; or the market no longer quiet. The trial sheet of
+  3.12 keeps rule 1.
+- **Calls and controls** are measured in the radar's own pool (the listings near the pick's centre).
+- **Launches** (a launch upstream that the marketplace shows inside the band and quiet) and **their
+  own controls** (names from the day's control pool, kept only when the same by-name measurement finds
+  them inside the band and quiet) are measured by name on the marketplace, the 50 best sellers.
+- An edge is printed only once both of its sides have three grades. Until then the record says how
+  many are open. The first practice grades fall due 14 days after the first practice sheet.
+- A practice sheet may gain picks during its own day (a later run that measured a new launch); a pick
+  once written is never changed or removed.
 
 ## The doors read on 3.12 (each site's own robots.txt, from a runner)
 

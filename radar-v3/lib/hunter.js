@@ -556,7 +556,7 @@ export const quietOf = (check) => (!check || check.reason === "NOT_CHECKED" ? "U
  */
 export function picksOf(h, checks = {}, today, { rules = HUNTER, extra = null } = {}) {
   const due = addDays(today, rules.gradeDays);
-  const row = (o, role) => ({ key: o.key, name: o.name, role, at: today, due, stores: o.stores, before: o.before, orders: o.orders, families: o.families.map((f) => f.family), similar: Number.isFinite(checks[o.key]?.similar) ? checks[o.key].similar : null, members: o.members, centre: o.centre });
+  const row = (o, role) => ({ key: o.key, name: o.name, role, rule: RULE, at: today, due, stores: o.stores, before: o.before, orders: o.orders, families: o.families.map((f) => f.family), similar: Number.isFinite(checks[o.key]?.similar) ? checks[o.key].similar : null, members: o.members, centre: o.centre });
   const calls = [];
   const known = [];
   const unmeasured = [];
@@ -583,23 +583,64 @@ export function picksOf(h, checks = {}, today, { rules = HUNTER, extra = null } 
   return { calls, controls, known, unmeasured, seasonal, old };
 }
 
-/** The sheet's sealed text: one line a pick, sorted, under a header that names the rule. */
-export function sheetText(day, picks = []) {
-  const lines = picks.map((p) => `${p.key}|${p.role}|${p.at}|${p.stores}|${p.before}|${p.orders}|${p.families.join("+") || "-"}|${p.similar ?? ""}|${p.due}`).sort();
-  return [`hunter|v${HUNTER.v}|${day}|hit=${HUNTER.hitStores}stores-or-noise|days=${HUNTER.gradeDays}`, ...lines].join("\n");
+// The grading rule every pick of a sheet is graded by, written into the sheet before its first day.
+//   1 (the trial sheet of 3.12): the stores reached 25, or the market stopped being quiet.
+//   2 (from 4.12): its 30-day orders, measured the same way as on the sheet's day, at least doubled;
+//     or its stores reached 25 when it had fewer; or the market stopped being quiet.
+export const RULE = 2;
+const RULE_TEXT = { 1: `hit=${HUNTER.hitStores}stores-or-noise`, 2: `hit=x2orders-or-${HUNTER.hitStores}stores-or-noise` };
+
+/** The sheet's text: one line a pick, sorted, under a header that names the rule. */
+export function sheetText(day, picks = [], { rule = RULE } = {}) {
+  const lines = picks.map((p) => `${p.key}|${p.role}|${p.at}|${p.stores}|${p.before ?? ""}|${p.orders}|${p.families.join("+") || "-"}|${p.similar ?? ""}|${p.due}${p.base ? `|base=${p.base.stores}/${p.base.orders}` : ""}`).sort();
+  return [`hunter|v${HUNTER.v}|${day}|${RULE_TEXT[rule] || RULE_TEXT[RULE]}|days=${HUNTER.gradeDays}`, ...lines].join("\n");
+}
+
+/** A pick measured by its name on the marketplace (a launch, or a control measured the same way). */
+export function nameRow(name, m, role, today, { rules = HUNTER, link = null, door = null } = {}) {
+  return { key: name, name, role, rule: RULE, ...(link ? { link } : {}), ...(door ? { door } : {}), at: today, due: addDays(today, rules.gradeDays), stores: m.stores, before: null, orders: m.orders, families: role === "launch" ? ["launch", "factories"] : ["factories"], similar: m.similar, base: { stores: m.stores, orders: m.orders } };
+}
+
+/**
+ * The launches that become picks: launched upstream and, on the marketplace, inside the band and
+ * quiet (launchVerdict EARLY). One pick a launch, never again while it is open or was picked before.
+ */
+export function launchPicks(rows = [], sheets = [], today, { rules = HUNTER } = {}) {
+  const had = new Set(sheets.flatMap((s) => s.picks || []).filter((p) => p.role === "launch").map((p) => p.link));
+  return rows.filter((r) => r.verdict === "EARLY" && r.m && r.m.d === today && !had.has(r.link))
+    .map((r) => nameRow(r.name, r.m, "launch", today, { rules, link: r.link, door: r.door }))
+    .sort((a, b) => (a.key < b.key ? -1 : 1));
+}
+
+/** How many controls, measured by name, stand beside a day's launch picks. */
+export const launchControlsWanted = (launches) => (launches > 0 ? Math.min(4, Math.max(2, launches)) : 0);
+
+/**
+ * A practice sheet may gain picks during its own day (a later run the same day that measured a new
+ * launch); a pick once written is never changed or removed. A sealed sheet is never touched.
+ */
+export function addToSheet(sheet, more = []) {
+  if (!sheet || !sheet.practice) return sheet;
+  const have = new Set((sheet.picks || []).map((p) => `${p.role}|${p.key}`));
+  const fresh = more.filter((p) => p && !have.has(`${p.role}|${p.key}`) && have.add(`${p.role}|${p.key}`));
+  if (!fresh.length) return sheet;
+  const picks = [...sheet.picks, ...fresh];
+  return { ...sheet, picks, text: sheetText(sheet.d, picks, { rule: sheet.rule || RULE }) };
 }
 
 /** How many different stores sell, today, what a pick's centre describes. */
 export function storesNear(centre = [], pool = {}, vectors = {}, { rules = HUNTER } = {}) {
   const shops = new Set();
   let listings = 0;
+  let orders = 0;
   for (const e of Object.values(pool || {})) {
     const v = vectors?.[e?.id];
     if (!Array.isArray(v) || !v.length || dot(unit(v), centre) < rules.sim) continue;
     listings++;
     if (e.shop) shops.add(e.shop);
+    if (Number.isFinite(Number(e.orders))) orders += Number(e.orders);
   }
-  return { stores: shops.size, listings };
+  return { stores: shops.size, listings, orders };
 }
 
 /**
@@ -607,19 +648,27 @@ export function storesNear(centre = [], pool = {}, vectors = {}, { rules = HUNTE
  * the market stopped being quiet (its name passed the saturation line, or the buzz arrived); MISS
  * when it was read and neither happened; UNREAD when nothing could be read three days past due.
  */
-export function gradePick(pick, { stores = null, listings = 0, check = null } = {}, today, { rules = HUNTER } = {}) {
+export function gradePick(pick, { stores = null, listings = 0, orders = null, check = null } = {}, today, { rules = HUNTER } = {}) {
   if (!pick || pick.grade || !DAY.test(String(today || "")) || today < pick.due) return pick;
   const q = quietOf(check);
-  if (Number.isFinite(stores) && stores >= rules.hitStores) return { ...pick, grade: "HIT", by: "stores", storesAt: stores, gradedOn: today };
+  const two = (pick.rule || 1) >= 2;
+  // The base is what the same measurement read on the sheet's day (written on the sheet's line).
+  const base = pick.base || { stores: pick.stores, orders: pick.orders };
+  if (two && listings > 0 && Number.isFinite(orders) && base.orders > 0 && orders >= 2 * base.orders) return { ...pick, grade: "HIT", by: "orders", ordersAt: orders, storesAt: Number.isFinite(stores) ? stores : null, gradedOn: today };
+  if (Number.isFinite(stores) && stores >= rules.hitStores && (!two || base.stores < rules.hitStores)) return { ...pick, grade: "HIT", by: "stores", storesAt: stores, gradedOn: today };
   if (q === "KNOWN") return { ...pick, grade: "HIT", by: check.reason === "BUZZ" ? "buzz" : "listings", storesAt: Number.isFinite(stores) ? stores : null, gradedOn: today };
-  if (listings > 0 || q === "QUIET") return { ...pick, grade: "MISS", storesAt: Number.isFinite(stores) ? stores : null, gradedOn: today };
+  if (listings > 0 || q === "QUIET") return { ...pick, grade: "MISS", storesAt: Number.isFinite(stores) ? stores : null, ...(two && Number.isFinite(orders) ? { ordersAt: orders } : {}), gradedOn: today };
   return today > addDays(pick.due, rules.unreadDays) ? { ...pick, grade: "UNREAD", gradedOn: today } : pick;
 }
 
-/** The record, calls and controls apart; the edge only once both sides have three grades. */
-export function recordOf(sheets = []) {
+/**
+ * The record, each side apart: calls against controls (both measured in the radar's own pool), and
+ * launches against their own controls (both measured by name on the marketplace). An edge only once
+ * both of its sides have three grades.
+ */
+export function recordOf(sheets = [], { practice = false } = {}) {
   // A trial sheet (sealed before the owner saw any output) is kept and graded, and stays outside the record.
-  const counted = sheets.filter((s) => !s.trial);
+  const counted = sheets.filter((s) => !s.trial && Boolean(s.practice) === practice);
   const side = (role) => {
     const all = counted.flatMap((s) => s.picks || []).filter((p) => p.role === role);
     const graded = all.filter((p) => p.grade === "HIT" || p.grade === "MISS");
@@ -628,7 +677,10 @@ export function recordOf(sheets = []) {
   };
   const call = side("call");
   const control = side("control");
-  return { call, control, edge: call.graded >= 3 && control.graded >= 3 ? Math.round((call.rate - control.rate) * 10) / 10 : null };
+  const launch = side("launch");
+  const launchControl = side("launch-control");
+  const edgeOf = (a, b) => (a.graded >= 3 && b.graded >= 3 ? Math.round((a.rate - b.rate) * 10) / 10 : null);
+  return { call, launch, control, launchControl, edge: edgeOf(call, control), launchEdge: edgeOf(launch, launchControl) };
 }
 
 /**
@@ -674,7 +726,7 @@ export function boxReport({ pool = {}, items = {}, vectors = {}, prelaunch = {},
 }
 
 /** The lines the public log may print: numbers and dates, never a name, a title or an id. */
-export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true, clock = null, season = null, launches = null, eyes = null } = {}) {
+export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true, clock = null, season = null, launches = null, eyes = null, practiceRecord = null } = {}) {
   const out = [];
   if (box) {
     out.push(`box: ${box.pool} listings since ${box.since} over ${box.firstDays} days, ${box.areas} areas · first seen this week ${box.seenThisWeek}`);
@@ -700,6 +752,8 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
   if (picks && (picks.seasonal || picks.old)) out.push(`refused after the market: returns every year ${picks.seasonal.length} · old on the market by the clock ${picks.old.length}`);
   if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
   if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);
-  if (record) out.push(`record: calls ${record.call.hits}/${record.call.graded} graded (${record.call.open} open) · controls ${record.control.hits}/${record.control.graded} (${record.control.open} open) · edge ${record.edge ?? "-"}`);
+  const rec = (r) => `calls ${r.call.hits}/${r.call.graded} graded (${r.call.open} open) · controls ${r.control.hits}/${r.control.graded} (${r.control.open} open) · edge ${r.edge ?? "-"} · launches ${r.launch.hits}/${r.launch.graded} (${r.launch.open} open) · their controls ${r.launchControl.hits}/${r.launchControl.graded} (${r.launchControl.open} open) · launch edge ${r.launchEdge ?? "-"}`;
+  if (record) out.push(`sealed record: ${rec(record)}`);
+  if (practiceRecord) out.push(`practice record (kept and graded, never stamped): ${rec(practiceRecord)}`);
   return out;
 }
