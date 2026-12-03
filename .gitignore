@@ -12,6 +12,9 @@ likelink2/
 .claude/*
 # Repo skills are shared (e.g. .claude/skills/viral-marketing); local settings stay out.
 !.claude/skills/
+# The freeze guard hook (until 29.12.2026) applies to every session on this repository.
+!.claude/settings.json
+!.claude/hooks/
 _ship_*.ps1
 _ship_evidence.txt
 cli-override-temp.json

@@ -17,6 +17,7 @@ import { CLOUD } from "../../constants/cloud.js";
 import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, lightOf, matchOf, measuredOf, nameStepUrl, nameUrl, nextStepUrl, otherProductLine, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import "./radarHome.css";
+import { SectionBoundary as SB } from "../SectionBoundary.jsx";
 
 const nf = new Intl.NumberFormat("he-IL");
 const ils = (n) => `₪${nf.format(n)}`;
@@ -622,10 +623,11 @@ export function RadarHome() {
     setHowOpen(true);
     requestAnimationFrame(() => document.getElementById("spec")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
+  const rk = `${board?.at || ""}|${pulse?.latest?.d || ""}|${pulse ? 1 : 0}`;
   return (
     <div className="v2h">
       {/* 1. Above the fold: the headline, one trust line, the live check and its traffic light. */}
-      <StoryStrip board={board} className="v2h-stories" />
+      <SB name="StoryStrip" reset={rk}><StoryStrip board={board} className="v2h-stories" /></SB>
       <section className="v2h-wrap v2h-hero" aria-labelledby="v2h-title">
         {/* The badge opens "how it works" once the server itself recomputed V2's chain; before that it is a plain pill. */}
         <SmartTip text={L(TIPS.verified.he, TIPS.verified.en)} className="v2h-badge-tip" label={L("מה זה אומר?", "What does it mean?")}>
@@ -635,22 +637,22 @@ export function RadarHome() {
         <HeroCheck />
       </section>
       {/* 1b. The frosted envelope: one number, one click. */}
-      <EnvelopeCard board={board} pulse={pulse} />
+      <SB name="EnvelopeCard" reset={rk}><EnvelopeCard board={board} pulse={pulse} /></SB>
       {/* 2. The three paths. */}
       <Router />
       {/* 3. Live today: the gold envelope, what is running, the day's seal. */}
       <section className="v2h-wrap v2h-today" aria-labelledby="v2h-today-title">
         <h2 id="v2h-today-title" className="v2h-h2">{L("חי היום", "Live today")}</h2>
         <div className="v2h-today-grid">
-          <GoldCard pulse={pulse} />
-          <Running board={board} />
-          {pulse && genesisOf(pulse) === "seal" ? <GenesisCard pulse={pulse} onVerify={openVerify} /> : <SealCard pulse={pulse} verify={verify} onVerify={openVerify} />}
+          <SB name="GoldCard" reset={rk}><GoldCard pulse={pulse} /></SB>
+          <SB name="Running" reset={rk}><Running board={board} /></SB>
+          <SB name="SealCard" reset={rk}>{pulse && genesisOf(pulse) === "seal" ? <GenesisCard pulse={pulse} onVerify={openVerify} /> : <SealCard pulse={pulse} verify={verify} onVerify={openVerify} />}</SB>
         </div>
       </section>
       {/* 4. Every long explanation, closed by default. */}
-      <HowItWorks pulse={pulse} verify={verify} board={board} open={howOpen} onToggle={setHowOpen} />
+      <SB name="HowItWorks" reset={rk}><HowItWorks pulse={pulse} verify={verify} board={board} open={howOpen} onToggle={setHowOpen} /></SB>
       <VerifyPanel dialogRef={verifyRef} />
-      <Plans plans={plans} open={plans?.on === true} />
+      <SB name="Plans" reset={rk}><Plans plans={plans} open={plans?.on === true} /></SB>
       <SignIn me={me} />
       <section className="v2h-wrap v2h-more-band" aria-labelledby="v2h-shop">
         <h2 id="v2h-shop" className="v2h-h3">{L("LikeLink ליוצרים ולחנויות", "LikeLink for creators and shops")}</h2>

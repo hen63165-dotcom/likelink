@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { sanitizeBoard } from "../lib/growth/radarBoard.js";
 import { wixLang } from "../lib/growth/wixRadar.js";
 import WixRadar from "./WixRadar.jsx";
+import { SectionBoundary } from "../components/SectionBoundary.jsx";
 import "./wix.css";
 
 const BASE = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
@@ -34,6 +35,6 @@ const msg = (he, en) => root.render(<main className="wr" dir={lang === "he" ? "r
 
 msg("טוען את הקריאה של הבוקר…", "Loading this morning's reading…");
 loadBoard().then((board) => {
-  if (board) root.render(<WixRadar board={board} lang={lang} />);
-  else msg("הקריאה בדרך. נסו לרענן בעוד דקה.", "The reading did not load. Try refreshing in a minute.");
+  if (board) root.render(<SectionBoundary name="wix" reset={board.at}><WixRadar board={board} lang={lang} /></SectionBoundary>);
+  else msg("הקריאה בדרך. נסו לרענן בעוד דקה.", "The reading is on its way. Refresh in a minute.");
 });

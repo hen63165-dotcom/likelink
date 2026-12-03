@@ -18,6 +18,7 @@ import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { statusTip } from "../../lib/v2/tips.js";
 import { plainWords } from "../../lib/radar/plainWords.js";
+import { measuringWords } from "../../lib/radar/measuring.js";
 
 // Pictographs, flags and their joiners/variation selectors, with the space after them.
 const EMOJI = /(?:[\u{1F1E6}-\u{1F1FF}]{2}|(?:\p{Extended_Pictographic}|[\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\u{2700}-\u{27BF}\u{2600}-\u{26FF}\u{2300}-\u{23FF}])(?:\u{FE0F}|\u{20E3}|\u{200D}(?:\p{Extended_Pictographic}))*)(?:\u{FE0F})?\s*/gu;
@@ -25,12 +26,13 @@ const KEEP = new Set(["←", "→", "↑", "↓", "↔", "©", "®", "™"]);
 
 /**
  * The text without emojis (arrows and legal marks stay) and in plain words (plainWords.js: the run receipt, the
- * gate, books and roots said the way anyone says them); anything that is not a string passes through.
+ * gate, books and roots said the way anyone says them), a value still being measured said as "בבדיקה"/"measuring"
+ * (measuring.js); anything that is not a string passes through.
  */
 export function plain(t) {
   if (typeof t !== "string") return t;
   const bare = t.replace(EMOJI, (m) => (KEEP.has(m.trim()) ? m : "")).replace(/\s{2,}/g, " ");
-  const out = plainWords(bare === t ? t : bare.replace(/^\s+/, ""));
+  const out = measuringWords(plainWords(bare === t ? t : bare.replace(/^\s+/, "")));
   return out === t ? t : out;
 }
 

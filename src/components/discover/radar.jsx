@@ -18,6 +18,7 @@ import { storage } from "../../lib/storage.js";
 import { sanitizeBoard } from "../../lib/growth/radarBoard.js";
 import { RADAR_CLAIM } from "../../lib/growth/radarStatic.js";
 import { CoverFallback, EditorialCard, RIcon, plain, usePlainL } from "./radarDisplay.jsx";
+import { SectionBoundary as SB } from "../SectionBoundary.jsx";
 import { SignalsExplorer, SignalsHero } from "./RadarSignals.jsx";
 import { displayBoard, marketLine } from "../../lib/radar/signals.js";
 import { LABELS as EN_LABELS, doorEn, englishBoard } from "../../lib/radar/english.js";
@@ -111,8 +112,10 @@ function recordExit(concept, link) {
   if (automated()) return;
   let attr = {};
   try { attr = landingAttribution() || {}; } catch { attr = {}; }
-  const m = /\/item\/(\d{6,20})/.exec(link || "") || [];
-  const ev = { id: `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, productId: m[1] ? `ae-${m[1]}` : `radar-${concept}`, ts: Date.now(), ...attr, med: "radar", camp: concept };
+  // The exit is counted by its card (`camp`), which is what the radar reads back; the store item it
+  // opened stays in the visitor's own browser, so an open find is never written to a shared record.
+  void link;
+  const ev = { id: `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, productId: `radar-${concept}`, ts: Date.now(), ...attr, med: "radar", camp: concept };
   storage.set("marketplace:clicks", JSON.stringify([ev]), true, { keepalive: true }).catch(() => {});
 }
 
@@ -650,7 +653,7 @@ function PicksBox({ board }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const load = async (t) => {
-    fetch("/api/store?mode=radar-board&op=leaderboard").then((r) => r.json()).then((b) => { setTable(Array.isArray(b?.table) ? b.table.slice(0, 10) : []); setDuel(cleanDuel(b?.duel)); const s = b?.seal; setPickSeal(s && /^[0-9a-f]{64}$/.test(String(s.sha256 || "")) ? { d: s.d, sha256: s.sha256, text: typeof s.text === "string" && /^[\p{L}\p{N} |._\n-]*$/u.test(s.text) ? s.text : null, ots: (Array.isArray(s.ots) ? s.ots : []).filter((o) => ["a.pool.opentimestamps.org", "b.pool.opentimestamps.org"].includes(o?.cal) && /^[A-Za-z0-9+/]+=*$/.test(String(o?.b64 || ""))).slice(0, 2) } : null); }).catch(() => {});
+    fetch("/api/store?mode=radar-board&op=leaderboard").then((r) => r.json()).then((b) => { setTable(Array.isArray(b?.table) ? b.table.slice(0, 10) : []); setDuel(cleanDuel(b?.duel)); const s = b?.seal; setPickSeal(s && /^[0-9a-f]{64}$/.test(String(s.sha256 || "")) ? { d: s.d, sha256: s.sha256, text: typeof s.text === "string" && /^[\p{L}\p{N} |._\n-]*$/u.test(s.text) ? s.text : null, opens: /^\d{4}-\d{2}-\d{2}$/.test(String(s.opens || "")) ? s.opens : null, ots: (Array.isArray(s.ots) ? s.ots : []).filter((o) => ["a.pool.opentimestamps.org", "b.pool.opentimestamps.org"].includes(o?.cal) && /^[A-Za-z0-9+/]+=*$/.test(String(o?.b64 || ""))).slice(0, 2) } : null); }).catch(() => {});
     if (t) fetch("/api/store?mode=radar-board&op=mine", { headers: { Authorization: `Bearer ${t}` } }).then((r) => r.json()).then((b) => { setMine(Array.isArray(b?.picks) ? b.picks : []); setBeat(b?.beat === true); }).catch(() => {});
   };
   useEffect(() => {
@@ -737,7 +740,7 @@ function PicksBox({ board }) {
       {pickSeal ? (
         <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>
           {L(`⛓️ כל הבחירות נחתמו בביטקוין (${dm(pickSeal.d)}, ${pickSeal.sha256.slice(0, 12)}…). לבדיקה: מורידים את שני הקבצים וגוררים ל־opentimestamps.org. `, `⛓️ Every pick is sealed in Bitcoin (${dm(pickSeal.d)}, ${pickSeal.sha256.slice(0, 12)}…). To check: download both files and drop them on opentimestamps.org. `)}
-          {pickSeal.text ? <a className="underline" download={`radar-picks-${pickSeal.d}.txt`} href={`data:text/plain;charset=utf-8,${encodeURIComponent(pickSeal.text)}`}>{L("הבחירות החתומות", "the sealed picks")}</a> : null}
+          {pickSeal.text ? <a className="underline" download={`radar-picks-${pickSeal.d}.txt`} href={`data:text/plain;charset=utf-8,${encodeURIComponent(pickSeal.text)}`}>{L("הבחירות החתומות", "the sealed picks")}</a> : pickSeal.opens ? <span>{L(`הטקסט החתום נפתח לכולם ב־${dm(pickSeal.opens)}, אחרי הציון.`, `The sealed text opens to everyone on ${dm(pickSeal.opens)}, after the grade.`)}</span> : null}
           {pickSeal.ots.map((o) => <span key={o.cal}> · <a className="underline" download={`radar-picks-${pickSeal.d}.txt.ots`} href={`data:application/octet-stream;base64,${o.b64}`}>{L(`הוכחה (${o.cal.split(".")[0]})`, `proof (${o.cal.split(".")[0]})`)}</a></span>)}
         </p>
       ) : null}
@@ -814,7 +817,7 @@ function Verdict({ board, gated = false }) {
           <div className="mt-4">
             <p className="text-[14px] font-extrabold">{L("🐣 נולד עכשיו: המוכרים כבר ממהרים, הקונים עוד לא", "🐣 Born now: sellers rush in, buyers not yet")}</p>
             <ul className="mt-1 grid gap-1 text-[13px]">
-              {born.map((c) => <li key={c.id}><Go to={`/radar#${c.id}`} className="font-bold underline">{c.he}</Go>{L(` · ${c.factory.weekPct > 0 ? "+" : ""}${c.factory.weekPct}% מודעות בשבוע (${c.factory.from.toLocaleString("he-IL")} → ${c.factory.to.toLocaleString("he-IL")} ב־${c.factory.days} ימים)`, ` · ${c.factory.weekPct > 0 ? "+" : ""}${c.factory.weekPct}% listings a week (${c.factory.from} → ${c.factory.to} in ${c.factory.days} days)`)}</li>)}
+              {born.map((c) => <li key={c.id}><Go to={`/radar#${c.id}`} className="font-bold underline">{c.he}</Go>{L(` · ${c.factory.weekPct > 0 ? "+" : ""}${c.factory.weekPct}% מודעות בשבוע (${c.factory.from?.toLocaleString("he-IL")} → ${c.factory.to?.toLocaleString("he-IL")} ב־${c.factory.days} ימים)`, ` · ${c.factory.weekPct > 0 ? "+" : ""}${c.factory.weekPct}% listings a week (${c.factory.from} → ${c.factory.to} in ${c.factory.days} days)`)}</li>)}
             </ul>
             <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("מפעלים ומוכרים מעלים מוצר חדש לפני שמחפשים אותו. זה הסימן הכי מוקדם שהרדאר מודד.", "Factories and sellers list a new product before people search for it: the earliest sign the radar measures.")}</p>
           </div>
@@ -1745,8 +1748,8 @@ function RecordTable({ board }) {
                       <a href={`#${r.section}`} className="font-extrabold">{L(r.he, r.en)}</a>
                       <span className="block text-[12px] font-normal" style={{ color: "var(--lx-muted)" }}>{L(r.whatHe, r.whatEn)}</span>
                     </th>
-                    <td data-label={L("אמר", "Said")}>{r.given === null ? "·" : r.given.toLocaleString("he-IL")}</td>
-                    <td data-label={L("נבדק", "Checked")}>{r.graded === null ? "·" : r.graded.toLocaleString("he-IL")}</td>
+                    <td data-label={L("אמר", "Said")}>{r.given == null ? "·" : r.given.toLocaleString("he-IL")}</td>
+                    <td data-label={L("נבדק", "Checked")}>{r.graded == null ? "·" : r.graded.toLocaleString("he-IL")}</td>
                     <td className={r.result ? "is-result" : "is-pending"}>{r.sealed ? <span className="lx-rdr-seal" role="img" aria-label={L("חתום היום", "Sealed today")}><RIcon e="🔏" size={14} /></span> : null}{L(t.he, t.en)}</td>
                   </tr>
                 );
@@ -2907,11 +2910,14 @@ export function RadarPage({ routeLang = "he" }) {
     setTimeout(() => (document.getElementById("signals") || results.current)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
 
+  const rk = board?.at || (board === null ? "none" : "loading");
   return (
     <>
-      <SignalsHero board={board} line={L(RADAR_LINE.he, RADAR_LINE.en)} onExplore={press} onPlans={() => pick("plans")}>
-        <TrialBanner />
-      </SignalsHero>
+      <SB name="SignalsHero" reset={rk}>
+        <SignalsHero board={board} line={L(RADAR_LINE.he, RADAR_LINE.en)} onExplore={press} onPlans={() => pick("plans")}>
+          <SB name="TrialBanner" reset={rk}><TrialBanner /></SB>
+        </SignalsHero>
+      </SB>
 
       <RadarTabs tab={tab} onPick={pick} />
 
@@ -2922,15 +2928,16 @@ export function RadarPage({ routeLang = "he" }) {
         {gated ? <div className="lx-wrap mt-6"><AccessCard acc={acc} /></div> : null}
         {/* #supply (the "demand ahead of supply" book) lands on the signals that now show it. */}
         <span id="supply" aria-hidden="true" />
-        <SignalsExplorer board={board} gated={gated} openId={hashId} onPlans={() => pick("plans")} onExit={recordExit} />
-        {gated && board?.envelopes?.length ? <Envelopes list={board.envelopes} anchored={new Set((board.anchors?.list || []).map((a) => a?.d).filter(Boolean))} onOpen={() => pick("plans")} /> : null}
-        <Verdict board={board} gated={gated} />
-        {board?.takeoff ? <Takeoff t={board.takeoff} gated={gated} /> : null}
-        {board?.noise ? <BeforeNoise noise={board.noise} gated={gated} /> : null}
-        {board?.prelaunch ? <Prelaunch p={board.prelaunch} gated={gated} /> : null}
-        {!gated && board?.fresh ? <FreshRisers fresh={board.fresh} world={board.world} gap={board.worldGap} day={String(board.at || "").slice(0, 10)} /> : null}
-        {board?.path ? <TrendPath path={board.path} /> : null}
-        {!gated && board?.kinds ? <NewKinds kinds={board.kinds} day={String(board.at || "").slice(0, 10)} /> : null}
+        <SB name="SignalsExplorer" reset={rk}><SignalsExplorer board={board} gated={gated} openId={hashId} onPlans={() => pick("plans")} onExit={recordExit} /></SB>
+        {gated && board?.envelopes?.length ? <SB name="Envelopes" reset={rk}><Envelopes list={board.envelopes} anchored={new Set((board.anchors?.list || []).map((a) => a?.d).filter(Boolean))} onOpen={() => pick("plans")} /></SB> : null}
+        <SB name="Verdict" reset={rk}><Verdict board={board} gated={gated} /></SB>
+        {board?.takeoff ? <SB name="Takeoff" reset={rk}><Takeoff t={board.takeoff} gated={gated} /></SB> : null}
+        {board?.noise ? <SB name="BeforeNoise" reset={rk}><BeforeNoise noise={board.noise} gated={gated} /></SB> : null}
+        {board?.prelaunch ? <SB name="Prelaunch" reset={rk}><Prelaunch p={board.prelaunch} gated={gated} /></SB> : null}
+        {!gated && board?.fresh ? <SB name="FreshRisers" reset={rk}><FreshRisers fresh={board.fresh} world={board.world} gap={board.worldGap} day={String(board.at || "").slice(0, 10)} /></SB> : null}
+        {board?.path ? <SB name="TrendPath" reset={rk}><TrendPath path={board.path} /></SB> : null}
+        {!gated && board?.kinds ? <SB name="NewKinds" reset={rk}><NewKinds kinds={board.kinds} day={String(board.at || "").slice(0, 10)} /></SB> : null}
+        <SB name="results" reset={rk}>
         <section ref={results} className="lx-wrap mt-8 md:mt-12" style={{ scrollMarginTop: 80 }} aria-labelledby="radar-results">
           {showAll ? <h2 id="radar-results" className="lx-display text-[26px] md:text-[34px]">{L("כל מה שהרדאר מודד", "Everything the radar measures")}</h2> : null}
           {!gated && board === undefined ? <div className="mt-6"><Spinner /></div> : null}
@@ -3001,57 +3008,59 @@ export function RadarPage({ routeLang = "he" }) {
                   </div>
                 );
               })()}
-              {measuring.length ? <MarketMap list={measuring} openId={hashId} /> : null}
-              <SiteHot site={board.site} />
+              {measuring.length ? <SB name="MarketMap" reset={rk}><MarketMap list={measuring} openId={hashId} /></SB> : null}
+              <SB name="SiteHot" reset={rk}><SiteHot site={board.site} /></SB>
               <p className="mt-6 text-[12px] leading-5" style={{ color: "var(--lx-muted)" }}>
                 {L("#פרסומת · קישורי שותפים: הכפתורים לחנות הם קישורים של LikeLink2, ואם קונים דרכם נקבל עמלה קטנה מהחנות. המחיר שלך נשאר אותו מחיר. המספרים הם של אליאקספרס (הזמנות ב־30 הימים האחרונים ומספר המודעות), נמדדים פעם ביום. ״בישראל״ נמדד בהשלמה האוטומטית הציבורית של גוגל ושל יוטיוב בישראל בעברית (ובגוגל בארה״ב באנגלית), בטרנדים היומיים של Google Trends לישראל ובכניסות של מבקרי LikeLink2 לחנות: זה סימן לחיפושים. ״בעברית עוד שקט״ נקבע רק כששני מקורות החיפוש מסכימים, ובחנויות בארץ ייתכן שכבר יש. הרדאר מראה סימנים מדודים, וההחלטה מה לקנות ומה למכור היא שלכם.", "#ad · affiliate links: the store buttons are LikeLink2's links; if you buy through them we get a small commission from the store. Your price doesn't change. The numbers are AliExpress's (orders in the last 30 days and the number of listings), measured once a day. “In Israel” is measured with Google's and YouTube's public autocomplete in Israel in Hebrew (and Google in the US in English), Google Trends' daily Israel feed and LikeLink2 visitors' exits to the store: a sign of searches, not a count. “Not here yet” needs both search sources to agree. The radar shows measured signs; what to buy or sell is your call.")}
               </p>
             </>
           ) : null}
         </section>
+        </SB>
       </div>
 
       <div role="tabpanel" id="rdr-panel-research" aria-labelledby="rdr-tab-research" hidden={tab !== "research"}>
         <div className="lx-wrap mt-6">
           <p className="text-[15px] leading-7" style={{ color: "var(--lx-muted)" }}>{L("המספרים הגולמיים שהרדאר קורא בדרך: מה המפעלים שולחים למכס באירופה, בבריטניה ובארה״ב, אילו חנויות קופצות, ועל מה נפתחות חנויות חדשות בעולם. הם עדות לצד ההזמנות, וההחלטות של הרדאר נמצאות בלשונית ״היום״.", "The raw numbers the radar reads along the way: what factories ship through customs in Europe, the UK and the US, which stores jump, and what new shops open for. They are evidence beside the orders; the radar's decisions are in the Today tab.")}</p>
         </div>
-        {!gated && board?.factories?.top?.length ? <Factories f={board.factories} /> : null}
-        {board?.trade?.partners?.length ? <Trade t={board.trade} /> : null}
-        {board?.tradeUs?.partners?.length ? <Trade t={board.tradeUs} /> : null}
-        {board?.tradeUk?.partners?.length ? <Trade t={board.tradeUk} eu={board.trade} /> : null}
-        {!gated && board?.shopWords ? <ShopWords s={board.shopWords} /> : null}
+        {!gated && board?.factories?.top?.length ? <SB name="Factories" reset={rk}><Factories f={board.factories} /></SB> : null}
+        {board?.trade?.partners?.length ? <SB name="Trade" reset={rk}><Trade t={board.trade} /></SB> : null}
+        {board?.tradeUs?.partners?.length ? <SB name="Trade" reset={rk}><Trade t={board.tradeUs} /></SB> : null}
+        {board?.tradeUk?.partners?.length ? <SB name="Trade" reset={rk}><Trade t={board.tradeUk} eu={board.trade} /></SB> : null}
+        {!gated && board?.shopWords ? <SB name="ShopWords" reset={rk}><ShopWords s={board.shopWords} /></SB> : null}
         {!(board?.factories?.top?.length || board?.trade?.partners?.length || board?.tradeUs?.partners?.length || board?.tradeUk?.partners?.length || board?.shopWords) ? <div className="lx-wrap mt-4"><p className="text-[14px]">{board === undefined ? L("טוען…", "Loading…") : L("המחקר המלא פתוח למנויים ובניסיון החינמי.", "The full research is open to members and during the free trial.")}</p></div> : null}
       </div>
 
       <div role="tabpanel" id="rdr-panel-proof" aria-labelledby="rdr-tab-proof" hidden={tab !== "proof"}>
-        {board?.callGate ? <GateLine g={board.callGate} /> : null}
+        {board?.callGate ? <SB name="GateLine" reset={rk}><GateLine g={board.callGate} /></SB> : null}
         <div className="lx-wrap mt-4"><Go to="/ledger" className="lx-rdr-ledger-link">{L("ספר ההוכחות הפתוח: אחוז הפגיעה, זמן ההקדמה ותעודה לכל קביעה", "The open proof ledger: the hit rate, the lead time and a certificate for every call")}</Go></div>
-        {board ? <ThirtyDays board={board} /> : null}
-        {board ? <RecordTable board={board} /> : null}
-        {board?.news?.all?.calls ? <NewsRace news={board.news} /> : null}
-        {board?.rivals ? <RivalRace rivals={board.rivals} /> : null}
-        {board ? <RadarStandard board={board} /> : null}
-        {board?.googleRace ? <GoogleRace race={board.googleRace} /> : null}
-        {board ? <CapabilityMap board={board} /> : null}
-        {board?.sourcesToday ? <SourcesToday sources={board.sourcesToday} receipt={board.receipt || null} scan={board.scan || null} health={board.sourceHealth || null} /> : null}
-        {board?.promise ? <ProvenRange promise={board.promise} /> : null}
-        {board?.window ? <WindowClock win={board.window} /> : null}
-        <Proof record={board?.record} hasLedger={Boolean(board?.ledger?.sha256)} />
-        {board?.ledger?.sha256 ? <VerifyYourself board={board} /> : null}
-        {board ? <DataPool board={board} /> : null}
-        {board?.ledger ? <Ledger ledger={board.ledger} freshBook={gated ? null : board.fresh?.seal} stagesBook={gated ? null : board.stagesSeal} kindsBook={gated ? null : board.kinds?.seal} brainBook={gated ? null : board.brain?.seal} promiseBook={gated ? null : board.promise?.seal} windowBook={gated ? null : board.window?.seal} anchors={board.anchors} /> : null}
-        {board?.luck ? <Luck luck={board.luck} concepts={board.concepts || []} /> : null}
-        {board?.backtest || board?.versus ? <HeadToHead bt={board.backtest} versus={board.versus} /> : null}
-        <TenYears />
-        {board?.baseline ? <Baseline baseline={board.baseline} /> : null}
-        {!gated && board?.brain ? <Brain brain={board.brain} /> : null}
-        {board?.challenge ? <Challenge ch={board.challenge} /> : null}
+        {board ? <SB name="ThirtyDays" reset={rk}><ThirtyDays board={board} /></SB> : null}
+        {board ? <SB name="RecordTable" reset={rk}><RecordTable board={board} /></SB> : null}
+        {board?.news?.all?.calls ? <SB name="NewsRace" reset={rk}><NewsRace news={board.news} /></SB> : null}
+        {board?.rivals ? <SB name="RivalRace" reset={rk}><RivalRace rivals={board.rivals} /></SB> : null}
+        {board ? <SB name="RadarStandard" reset={rk}><RadarStandard board={board} /></SB> : null}
+        {board?.googleRace ? <SB name="GoogleRace" reset={rk}><GoogleRace race={board.googleRace} /></SB> : null}
+        {board ? <SB name="CapabilityMap" reset={rk}><CapabilityMap board={board} /></SB> : null}
+        {board?.sourcesToday ? <SB name="SourcesToday" reset={rk}><SourcesToday sources={board.sourcesToday} receipt={board.receipt || null} scan={board.scan || null} health={board.sourceHealth || null} /></SB> : null}
+        {board?.promise ? <SB name="ProvenRange" reset={rk}><ProvenRange promise={board.promise} /></SB> : null}
+        {board?.window ? <SB name="WindowClock" reset={rk}><WindowClock win={board.window} /></SB> : null}
+        <SB name="Proof" reset={rk}><Proof record={board?.record} hasLedger={Boolean(board?.ledger?.sha256)} /></SB>
+        {board?.ledger?.sha256 ? <SB name="VerifyYourself" reset={rk}><VerifyYourself board={board} /></SB> : null}
+        {board ? <SB name="DataPool" reset={rk}><DataPool board={board} /></SB> : null}
+        {board?.ledger ? <SB name="Ledger" reset={rk}><Ledger ledger={board.ledger} freshBook={gated ? null : board.fresh?.seal} stagesBook={gated ? null : board.stagesSeal} kindsBook={gated ? null : board.kinds?.seal} brainBook={gated ? null : board.brain?.seal} promiseBook={gated ? null : board.promise?.seal} windowBook={gated ? null : board.window?.seal} anchors={board.anchors} /></SB> : null}
+        {board?.luck ? <SB name="Luck" reset={rk}><Luck luck={board.luck} concepts={board.concepts || []} /></SB> : null}
+        {board?.backtest || board?.versus ? <SB name="HeadToHead" reset={rk}><HeadToHead bt={board.backtest} versus={board.versus} /></SB> : null}
+        <SB name="TenYears" reset={rk}><TenYears /></SB>
+        {board?.baseline ? <SB name="Baseline" reset={rk}><Baseline baseline={board.baseline} /></SB> : null}
+        {!gated && board?.brain ? <SB name="Brain" reset={rk}><Brain brain={board.brain} /></SB> : null}
+        {board?.challenge ? <SB name="Challenge" reset={rk}><Challenge ch={board.challenge} /></SB> : null}
       </div>
 
       <div role="tabpanel" id="rdr-panel-tools" aria-labelledby="rdr-tab-tools" hidden={tab !== "tools"}>
-        {!gated && board?.concepts?.length ? <Styles concepts={board.concepts} /> : null}
-        {!gated && board?.waves ? <Waves waves={board.waves} /> : null}
-        {!gated && board?.globe ? <Globe globe={board.globe} /> : null}
+        {!gated && board?.concepts?.length ? <SB name="Styles" reset={rk}><Styles concepts={board.concepts} /></SB> : null}
+        {!gated && board?.waves ? <SB name="Waves" reset={rk}><Waves waves={board.waves} /></SB> : null}
+        {!gated && board?.globe ? <SB name="Globe" reset={rk}><Globe globe={board.globe} /></SB> : null}
+        <SB name="how" reset={rk}>
         <section className="lx-wrap mt-6" id="how">
           <details className="lx-card p-4" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
             <summary className="cursor-pointer text-[16px] font-extrabold">{L("❓ איך הרדאר עובד? (4 צעדים, דקה קריאה)", "❓ How does the radar work? (4 steps, one minute)")}</summary>
@@ -3094,10 +3103,11 @@ export function RadarPage({ routeLang = "he" }) {
           </div>
           </details>
         </section>
+        </SB>
       </div>
 
       <div role="tabpanel" id="rdr-panel-plans" aria-labelledby="rdr-tab-plans" hidden={tab !== "plans"}>
-        {plansSeen ? <Suspense fallback={<div className="lx-wrap mt-8"><Spinner /></div>}><RadarTiers withAccount /></Suspense> : null}
+        {plansSeen ? <SB name="plans" reset={rk}><Suspense fallback={<div className="lx-wrap mt-8"><Spinner /></div>}><RadarTiers withAccount /></Suspense></SB> : null}
       </div>
 
       <p className="lx-wrap lx-rdr-footnote mt-10 mb-12">{L("#פרסומת · כפתורי ״לחנות״ ברדאר הם קישורי שותפים של LikeLink. ההסברים על כל מספר נמצאים ב״איך הרדאר בוחר״ שבכל חלק.", "#ad · the radar's Store buttons are LikeLink affiliate links. Every number is explained under \"How the radar picks\" in each part.")}</p>

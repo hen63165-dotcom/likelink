@@ -96,3 +96,10 @@ test("no 'real price' promise while prices come from the store page", () => {
     assert.doesNotMatch(read(f), /עם מחיר אמיתי|עם מחיר,|with real prices/, f);
   }
 });
+
+test("the static sitemap names the radar in English and the open proof ledger", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync("scripts/prerender-products.mjs", "utf8");
+  const list = src.slice(src.indexOf("const paths = ["), src.indexOf("writeFileSync(join(dist, \"sitemap-static.xml\")"));
+  for (const p of ["/radar", "/en/radar", "/ledger"]) assert.ok(list.includes(`"${p}"`), p);
+});
