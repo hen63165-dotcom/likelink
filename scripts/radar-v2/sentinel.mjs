@@ -141,7 +141,7 @@ export function lockedBoardFails(name, b) {
   return fails;
 }
 
-export async function v1Checks(fetchImpl = globalThis.fetch, { site = SITE, pages = PAGES_BOARD } = {}) {
+export async function v1Checks(fetchImpl = globalThis.fetch, { site = SITE, pages = PAGES_BOARD, now = new Date() } = {}) {
   const get = async (url, init = {}) => {
     try {
       const r = await fetchImpl(url, { redirect: "manual", ...init, headers: { "user-agent": UA, origin: site, ...(init.headers || {}) }, signal: AbortSignal.timeout(20_000) });
@@ -170,6 +170,17 @@ export async function v1Checks(fetchImpl = globalThis.fetch, { site = SITE, page
   for (const [name, url, init] of machine) {
     const r = await get(url, init);
     add(name, r.status, r.status >= 200 && r.status < 300 ? [`${name}_open`] : r.status === 401 ? [] : [`${name}_status`]);
+  }
+  // The open evidence file names a call only once it is graded while the board is locked (radarEvidence.js).
+  const ev = await get(pages.replace(/board\.json$/, "evidence.json"), { headers: { origin: "" } });
+  const evOpen = [ev.data?.calls, ev.data?.baseline?.naive, ev.data?.baseline?.random].flat().filter(Boolean).some((c) => c && !c.result);
+  add("v1_evidence", ev.status, ev.status === 200 && locked && evOpen ? ["v1_evidence_open_call"] : ev.status === 0 ? ["v1_evidence_unreachable"] : []);
+  // The second radar's sheets of today and yesterday are still open (every horizon is 3 days or more): none of
+  // their claims may be listed. A finding here is reported and wakes the owner; it never switches a route off.
+  const days = [0, 1].map((n) => new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10));
+  for (const d of days) {
+    const pr = await get(`${site}/api/v2/proofs/${d}`);
+    add(`leak_v2_claims_${d}`, pr.status, pr.status === 200 && Array.isArray(pr.data?.claims) && pr.data.claims.length ? ["leak_v2_open_claims"] : []);
   }
   const bad = await get(`${site}/api/store?mode=radar-board&op=receipt&r=${encodeURIComponent("'\"><script>")}`);
   add("v1_error_shape", bad.status, [...(bad.status === 400 ? [] : ["v1_error_shape_status"]), ...(STACK.test(bad.body) || /<script>/.test(bad.body) ? ["v1_error_shape_leak"] : [])]);
@@ -205,7 +216,7 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
       results.push({ name: probe.name, status: res.status, fails });
     }
   }
-  results.push(...(await v1Checks(fetchImpl)));
+  results.push(...(await v1Checks(fetchImpl, { now })));
   const failed = results.flatMap((r) => r.fails);
   const isolate = isolateFor(failed);
   const bool = (x) => (x === "1" ? true : x === "0" ? false : null);

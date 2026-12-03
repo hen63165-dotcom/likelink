@@ -50,7 +50,7 @@ function fakeV2({ leakPulse = false, build = BUILD, openRoom = false, sealed = f
     const u = new URL(url);
     const path = u.pathname.replace(/^\/functions\/v1\/radar-v2/, "");
     const res = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
-    if (u.hostname === "hen63165-dotcom.github.io") return res(200, v1.pagesBoard || TEASER);
+    if (u.hostname === "hen63165-dotcom.github.io") return res(200, u.pathname.endsWith("/evidence.json") ? (v1.evidence || { calls: [], baseline: { naive: [], random: [] } }) : (v1.pagesBoard || TEASER));
     if (path === "/api/store" && u.searchParams.get("mode") === "radar-board") {
       const op = u.searchParams.get("op") || "";
       if (op === "") return res(402, { ok: false, error: "subscription_required", teaser: v1.teaser || TEASER });
@@ -64,6 +64,7 @@ function fakeV2({ leakPulse = false, build = BUILD, openRoom = false, sealed = f
     if (path === "/api/v2/release") return res(200, { release: RELEASE });
     if (path === "/api/v2/openapi.json") return res(200, { openapi: "3.1.0" });
     if (path === "/api/v2/proofs/2000-01-01") return res(200, { d: "2000-01-01", claims: [] });
+    if (path.startsWith("/api/v2/proofs/")) return res(200, { d: path.slice(-10), claims: v1.todayClaims ? [{ leaf: 0, book: "g3" }] : [] });
     if (sealed && path === "/api/v2/bundle/2026-11-30") return res(200, bundle || {});
     if (path === "/api/v2/manifest") return res(200, { spec: "likelink-proof/1", latest_date: null, tampered_records_count: 0, build });
     if (path === "/api/v2/me") return res(401, { error: "sign_in_required", message: "Please sign in first." });
@@ -119,10 +120,13 @@ test("self-attestation: once a day is sealed, its offline bundle is verified eve
 test("the existing radar's doors: a locked board names no open call, the picks' text waits, machine doors refuse", async () => {
   const ok = await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" }, fetchImpl: fakeV2().fetchImpl, now: new Date("2026-11-30T10:17:00Z") });
   assert.deepEqual(ok.failed, []);
-  for (const name of ["v1_board", "v1_pages_board", "v1_picks", "v1_put_noauth", "v1_crowd_noauth", "v1_error_shape"]) assert.ok(ok.results.some((r) => r.name === name), name);
+  for (const name of ["v1_board", "v1_pages_board", "v1_picks", "v1_put_noauth", "v1_crowd_noauth", "v1_error_shape", "v1_evidence", "leak_v2_claims_2026-11-30", "leak_v2_claims_2026-11-29"]) assert.ok(ok.results.some((r) => r.name === name), name);
   const leaky = { ...TEASER, concepts: [{ id: "open-kind" }], fresh: { items: [{ id: 1 }] }, luck: { seal: { text: "2026-11-30|item" } } };
   const bad = await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" }, fetchImpl: fakeV2({ v1: { teaser: leaky, pagesBoard: leaky, sealText: "2026-11-28|open-kind|1|anon", openPut: true } }).fetchImpl, now: new Date("2026-11-30T10:17:00Z") });
   for (const f of ["v1_board_kinds", "v1_board_finds", "v1_board_seal_text", "v1_pages_board_kinds", "v1_picks_seal_text", "v1_put_noauth_open"]) assert.ok(bad.failed.includes(f), f);
+  const early = await runSentinel({ env: { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" }, fetchImpl: fakeV2({ v1: { evidence: { calls: [{ id: "1005000000000001", result: null }] }, todayClaims: true } }).fetchImpl, now: new Date("2026-11-30T10:17:00Z") });
+  for (const f of ["v1_evidence_open_call", "leak_v2_open_claims"]) assert.ok(early.failed.includes(f), f);
+  assert.deepEqual(early.isolate, [], "a finding before an opening is reported, never a route switched off");
   assert.equal(bad.ok, false);
   assert.deepEqual(bad.isolate, [], "a V1 finding never switches off a V2 route");
   assert.deepEqual(lockedBoardFails("x", { concepts: [], early: { ledger: [{ concept: "a" }] } }), ["x_open_call"]);
