@@ -466,18 +466,20 @@ function SiteHot({ site }) {
   );
 }
 
-/** The trial line the owner's settings call for (accessOf); nothing when the radar is simply open. */
+/**
+ * The launch trial's line (accessOf), only while it runs. After it, each account's own free days speak for
+ * themselves (the access card or "N days left"), so the page never says "ended" beside "N days free"
+ * (the owner, 3.12).
+ */
 export function TrialBanner() {
   const { L } = usePlainL();
   const { settings } = useMarketplace();
   const a = accessOf(settings);
-  if (a.state === "OPEN") return null;
+  if (a.state !== "TRIAL") return null;
   return (
     <p className="lx-card mt-4 p-3 text-[14px] leading-6" role="status" style={{ boxShadow: "none", border: "1px solid var(--lx-line)", background: "var(--lx-sky-soft, var(--lx-sunk))" }}>
-      {a.state === "TRIAL"
-        ? L(`תקופת ניסיון חינם: עוד ${a.daysLeft} ימים (עד ${dm(a.endsAt.slice(0, 10))}). המחירים של Basic ו־Pro ייקבעו בהמשך.`, `Free trial: ${a.daysLeft} days left (until ${dm(a.endsAt.slice(0, 10))}). Basic and Pro prices are not set yet.`)
-        : L("תקופת הניסיון הסתיימה. הרדאר נשאר פתוח עד שייקבעו המסלולים; אפשר להצטרף לרשימת ההמתנה.", "The trial has ended. The radar stays open until the tiers are set; you can join the waitlist.")}{" "}
-      <Go to="/radar-pro" className="font-bold underline">{L("למסלולים", "See the tiers")}</Go>
+      {L(`הרדאר פתוח לכולם בחינם עוד ${a.daysLeft} ימים (עד ${dm(a.endsAt.slice(0, 10))}).`, `The radar is open to everyone for free for ${a.daysLeft} more days (until ${dm(a.endsAt.slice(0, 10))}).`)}{" "}
+      <Go to="/radar-pro" className="font-bold underline">{L("למסלולים", "See the plans")}</Go>
     </p>
   );
 }

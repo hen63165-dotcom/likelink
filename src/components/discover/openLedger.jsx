@@ -7,7 +7,14 @@
 // Voice: skill-zero-hype-authority; the owner's rule of 16.11 (what IS, never "לא"/"אין"/"ללא").
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, BookOpenCheck, Copy, Download, ExternalLink, FileCheck2, Hourglass, Link2, ListChecks, Lock, Send, Share2, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
-import { Go, useL } from "./kit";
+import { Go, useL as useKitL } from "./kit";
+import { plainWords } from "../../lib/radar/plainWords.js";
+
+/** The site's language helper, every sentence in plain words (the owner, 3.12: books → lists, a root → a seal). */
+function useL() {
+  const x = useKitL();
+  return useMemo(() => ({ ...x, L: (a, b) => plainWords(x.L(a, b)) }), [x.lang]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { sanitizeBoard } from "../../lib/growth/radarBoard.js";
 import { getSessionToken } from "../../lib/auth.js";

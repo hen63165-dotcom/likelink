@@ -39,7 +39,7 @@ export function radarStaticMain(board = null) {
   if (receipt) {
     const t = receiptTotals(receipt);
     const run = receipt.run && /^https:\/\/github\.com\/hen63165-dotcom\/likelink\/actions\/runs\/\d+$/.test(String(receipt.run.url || "")) ? receipt.run : null;
-    today.push(`<li>קבלת הריצה של ${esc(dm(receipt.started.slice(0, 10)))}: הרדאר שלח ${fmt(t.asked)} שאלות, ${fmt(t.answered)} ענו עם נתונים${run ? `. היומן הציבורי של הריצה: <a href="${esc(run.url)}">GitHub, ריצה ${esc(run.id)}</a>` : ""}.</li>`);
+    today.push(`<li>יומן הסריקה היומית של ${esc(dm(receipt.started.slice(0, 10)))}: הרדאר שלח ${fmt(t.asked)} שאלות, ${fmt(t.answered)} ענו עם נתונים${run ? `. הרישום הציבורי של הסריקה: <a href="${esc(run.url)}">GitHub, סריקה ${esc(run.id)}</a>` : ""}.</li>`);
   }
   const proven = board ? provenRecord(board) : null;
   if (proven) today.push(`<li>טווחי הזמנות ל־${fmt(proven.h)} ימים, כל אחד חתום מראש בביטקוין ונבדק ביום שלו: ${fmt(proven.held)} מתוך ${fmt(proven.n)} התקיימו, כשהרדאר אמר ${fmt(proven.level)}%.</li>`);
@@ -49,10 +49,10 @@ export function radarStaticMain(board = null) {
     : `<li>הקביעה הבאה נחתמת כשכל 4 הסימנים מסכימים, והציון שלה מתפרסם אחרי 14 יום.</li>`);
   if (ledger) today.push(`<li>החתימה היומית האחרונה בביטקוין: ${esc(dm(ledger.d))} · SHA-256 <span dir="ltr">${esc(ledger.sha256.slice(0, 16))}…</span></li>`);
   const anchor = board?.anchors?.list?.[0];
-  if (anchor && /^[0-9a-f]{64}$/.test(String(anchor.block || "")) && Number.isInteger(anchor.height)) today.push(`<li>ספר החתימות של ${esc(dm(anchor.d))} נמצא בתוך בלוק ביטקוין <a href="https://mempool.space/block/${esc(anchor.block)}">#${esc(String(anchor.height))}</a> (נבדק מול שורש המרקל של הבלוק)</li>`);
+  if (anchor && /^[0-9a-f]{64}$/.test(String(anchor.block || "")) && Number.isInteger(anchor.height)) today.push(`<li>רשימת החתימות של ${esc(dm(anchor.d))} נמצאת בתוך בלוק ביטקוין <a href="https://mempool.space/block/${esc(anchor.block)}">#${esc(String(anchor.height))}</a> (נבדק מול שורש המרקל של הבלוק)</li>`);
   return `<main>
           <h1>רדאר הטרנדים של LikeLink2</h1>
-          <p>כל בוקר הרדאר קורא מה מתחיל לרוץ בעולם: חיפושים בגוגל וביוטיוב בעשרות מדינות, סרטונים חדשים של יוצרים, דומיינים של חנויות שנפתחו בכל העולם, נתוני מכס של אירופה, בריטניה וארה״ב, ויקיפדיה ושיחות ברשתות. את קצב ההזמנות, המוכרים החדשים והמחיר הוא מודד בחנויות של אליאקספרס, ושם נבדק גם הציון של כל קביעה. כמה שאלות נשלחו וכמה ענו בכל ריצה: בקבלת הריצה, עם היומן הציבורי שלה. הוא קובע רק כשכל 4 הסימנים מסכימים: העולם, הביקוש, המוכרים וישראל.</p>
+          <p>כל בוקר הרדאר קורא מה מתחיל לרוץ בעולם: חיפושים בגוגל וביוטיוב בעשרות מדינות, סרטונים חדשים של יוצרים, דומיינים של חנויות שנפתחו בכל העולם, נתוני מכס של אירופה, בריטניה וארה״ב, ויקיפדיה ושיחות ברשתות. את קצב ההזמנות, המוכרים החדשים והמחיר הוא מודד בחנויות של אליאקספרס, ושם נבדק גם הציון של כל קביעה. כמה שאלות נשלחו וכמה ענו בכל סריקה: ביומן הסריקה היומית, עם הרישום הציבורי שלה. הוא קובע רק כשכל 4 הסימנים מסכימים: העולם, הביקוש, המוכרים וישראל.</p>
           <h2>איך יודעים שזה אמיתי?</h2>
           <p><strong>${esc(RADAR_CLAIM.he)}</strong> (לפי בדיקה עולמית מ־${esc(dm(RADAR_CLAIM.checked))})</p>
           <ul>

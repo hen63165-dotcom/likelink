@@ -179,7 +179,7 @@ export const MARKET_LABELS = Object.freeze({
 
 /** The call gate's answer for a kind (callGate.js gateWhy), as a short badge. */
 export const GATE_LABELS = Object.freeze({
-  ok: { he: "עבר את שער הקריאה", en: "Passed the call gate", tone: "go" },
+  ok: { he: "עבר את כל הבדיקות", en: "Passed every check", tone: "go" },
   stage: { he: "נתון שוק", en: "Market data", tone: "calm" },
   world_known: { he: "מוכר כבר בעולם", en: "Known worldwide", tone: "warn" },
   world_spreading: { he: "מתפשט בעולם", en: "Spreading worldwide", tone: "warn" },
@@ -194,8 +194,8 @@ export const GATE_LABELS = Object.freeze({
 
 /** Why the gate answered so, one sentence each, saying what IS. */
 const GATE_WHY = Object.freeze({
-  ok: { he: "עבר את כל בדיקות השער: צומח, שקט בעולם ובישראל, מעבר לרעש המדידה ובשוק פתוח.", en: "It passed every gate check: growing, quiet worldwide and in Israel, beyond measurement noise and in an open market." },
-  stage: { he: "השער פותח קריאה לסוג בשלב ״מתחיל לצמוח״ או ״בעלייה״. הסוג הזה מוצג כנתון שוק, עם המדידה המלאה.", en: "The gate opens a call for a kind that is emerging or rising. This kind is shown as market data, with its full measurement." },
+  ok: { he: "עבר את כל הבדיקות של הרדאר: הביקוש צומח, בעולם עוד שקט, העלייה אמיתית ולא מקרית, ויש עוד מקום בשוק.", en: "It passed every one of the radar's checks: demand is growing, the world is still quiet, the rise is real rather than chance, and the market has room." },
+  stage: { he: "הרדאר חותם קביעה רק על סוג שמתחיל לצמוח או נמצא בעלייה. הסוג הזה מוצג כנתון שוק, עם המדידה המלאה.", en: "The radar seals a call only for a kind that is starting to grow or rising. This kind is shown as market data, with its full measurement." },
   world_known: { he: "מחפשים אותו כבר ברוב המדינות שנבדקו, ולכן הוא מוצג כנתון שוק.", en: "Most of the countries read already search for it, so it is shown as market data." },
   world_spreading: { he: "מחפשים אותו כבר בשלוש מדינות או יותר, ולכן הוא מוצג כנתון שוק.", en: "Three or more countries already search for it, so it is shown as market data." },
   world_unmeasured: { he: "קריאת החיפושים בעולם עוד בדרך. הקריאה הבאה תכריע.", en: "The worldwide search reading is still on its way. The next reading decides." },

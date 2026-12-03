@@ -20,6 +20,7 @@ import { startAutoPilotSwarm } from "./lib/autopilotTick.js";
 import { capturePayPalCheckout } from "./lib/paymentFlow.js";
 import { toHebrewError } from "./lib/errorMessages.js";
 import PasswordRecovery from "./components/auth/PasswordRecovery.jsx";
+import { previewRedirect } from "./lib/previewHost.js";
 
 // The link a visitor last pressed, so navigate() can turn its picture into the
 // next page's hero (View Transitions). Only an <a> whose own path is the route.
@@ -97,19 +98,17 @@ export default function AppRoot() {
 }
 
 function App() {
-  // Canonicalize project preview URLs in the live app. The browser can otherwise
-  // stay on an old immutable Vercel deployment URL with different Preview env
-  // values/code. Production is the single customer-facing surface.
+  // Canonicalize old immutable deployment URLs to production (the single
+  // customer-facing surface). A branch preview address, or any preview opened
+  // with ?preview=1, stays on its own host so the new version can be reviewed
+  // (src/lib/previewHost.js).
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const host = window.location.hostname;
-    const isLikelinkPreviewHost =
-      host.endsWith(".vercel.app") &&
-      host !== "likelink2.vercel.app" &&
-      (host.startsWith("likelink2-") || host.startsWith("likelink2-git-"));
-    if (!isLikelinkPreviewHost) return;
-    const target = `https://likelink2.vercel.app${window.location.pathname}${window.location.search}${window.location.hash}`;
-    window.location.replace(target);
+    let store = null;
+    try { store = window.sessionStorage; } catch { /* closed storage */ }
+    const buildEnv = typeof __LL_DEPLOY_ENV__ === "string" ? __LL_DEPLOY_ENV__ : ""; // eslint-disable-line no-undef
+    const target = previewRedirect(window.location, store, { buildEnv });
+    if (target) window.location.replace(target);
   }, []);
 
   const { loading, toast, showToast } = useMarketplace();

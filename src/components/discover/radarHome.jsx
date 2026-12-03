@@ -137,7 +137,7 @@ function SealCard({ pulse, verify, onVerify }) {
         <h2 id="v2h-seal-title">{L("ספר החתימות", "The sealed book")}</h2>
         <span className="v2h-seal-day">{sealed ? <Ltr>{dmy(sealed.d)}</Ltr> : dayLabel}</span>
       </div>
-      <p className="v2h-seal-label">{L("שורש היום", "The day's root")} <Ltr>SHA-256</Ltr></p>
+      <p className="v2h-seal-label">{L("החותם של היום", "The day's seal")} <Ltr>SHA-256</Ltr></p>
       <div className={`v2h-hash${sealed && verify?.root ? " is-set" : ""}`} dir="ltr" aria-label={sealed && verify?.root ? verify.root : L("עוד לא נחתם", "Not sealed yet")}>
         {groups.map((g, i) => <span key={i} style={{ "--i": i }}>{g || "········"}</span>)}
       </div>
@@ -156,7 +156,7 @@ function SealCard({ pulse, verify, onVerify }) {
         ) : stateLine ? (
           <li>{L(stateLine.he, stateLine.en)}</li>
         ) : (
-          <li>{L(`${waitingLine(pulse).he}. ${HOME.runNote} מאותו בוקר כל יום נקשר לקודם לו, וכל שינוי בדיעבד שובר את השרשרת.`, `${waitingLine(pulse).en}. It runs right after the existing radar's morning run (scheduled for 07:37 Israel time; GitHub sometimes starts it late). From then on every day links to the one before, and any later change breaks the chain.`)}</li>
+          <li>{L(`${waitingLine(pulse).he}. ${HOME.runNote} מאותו בוקר כל יום נקשר לקודם לו, וכל שינוי בדיעבד שובר את השרשרת.`, `${waitingLine(pulse).en}. The lock happens every morning after the radar's scan (around 07:37 Israel time, sometimes later). From then on every day links to the one before, and any later change breaks the chain.`)}</li>
         )}
       </ul>
       {sealed && genesisOf(pulse) === "grade" ? (
@@ -259,8 +259,8 @@ function Spec({ pulse, verify }) {
       <summary>{L(HOME.spec, "Technical verification spec")} <span aria-hidden="true">▾</span></summary>
       <div className="v2h-spec-body">
         <ol>
-          <li>{L("כל בוקר נשמרת טביעת אצבע של כל גיליון תחזיות, והטביעות של היום מצטרפות לשורש אחד.", "Every morning each forecast sheet is fingerprinted, and the day's fingerprints join one root.")}</li>
-          <li>{L("השורש נקשר לשורש של אתמול. שינוי ביום קודם שובר את כל השרשרת שאחריו.", "The root links to yesterday's. A change to an earlier day breaks the whole chain after it.")}</li>
+          <li>{L("כל בוקר נשמרת טביעת אצבע של כל גיליון תחזיות, והטביעות של היום מצטרפות לחותם יומי אחד.", "Every morning each forecast sheet is fingerprinted, and the day's fingerprints join one daily seal.")}</li>
+          <li>{L("החותם נקשר לחותם של אתמול. שינוי ביום קודם שובר את כל השרשרת שאחריו.", "The seal links to yesterday's. A change to an earlier day breaks the whole chain after it.")}</li>
           <li>{L("השרשרת נחתמת, וחותמת זמן נשלחת לעיגון בבלוקצ׳יין של ביטקוין.", "The chain is signed, and a timestamp is sent to be anchored in Bitcoin's blockchain.")}</li>
           <li>{L("הטקסט של כל גיליון נחשף אחרי יום הבדיקה שלו, וכל אחד יכול לחשב את הכול מחדש.", "Each sheet's text is revealed after its grading day, and anyone can recompute everything.")}</li>
         </ol>

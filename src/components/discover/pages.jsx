@@ -715,7 +715,7 @@ export function ProductPage({ graph, id, navigate }) {
             ) : null}
             <p className="mt-3 text-[13px]">
               <Go to={MAGIC_PATH} className="underline" data-tip={L("מדביקים קישור או כותבים בעברית מה מחפשים", "Paste a link or write in Hebrew what you want")}>
-                ✨ {L("ראית מוצר אחר באלי? בדקי אותו בכפתור הקסם", "Saw something else on AliExpress? Check it with the magic button")}
+                ✨ {L("ראית מוצר בחנות אחרת? בדקי אותו בכפתור הקסם", "Saw a product in another store? Check it with the magic button")}
               </Go>
             </p>
             <TelegramJoin className="mt-3" />

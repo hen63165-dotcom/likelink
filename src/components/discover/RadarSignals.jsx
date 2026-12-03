@@ -89,7 +89,7 @@ export function SignalsHero({ board, line, onExplore, onPlans, children }) {
         {k?.latest ? (
           <div className="rs-hero-btc">
             <BitcoinBadge
-              text={L(`מאומת בביטקוין · השורש של ${day(k.latest.d)} · בלוק ${isolate(`#${k.latest.height.toLocaleString("en-US")}`)}`, `Verified on Bitcoin · root of ${day(k.latest.d)} · block #${k.latest.height.toLocaleString("en-US")}`)}
+              text={L(`מאומת בביטקוין · החותם של ${day(k.latest.d)} · בלוק ${isolate(`#${k.latest.height.toLocaleString("en-US")}`)}`, `Verified on Bitcoin · the seal of ${day(k.latest.d)} · block #${k.latest.height.toLocaleString("en-US")}`)}
               href={k.latest.url}
             />
             <Go to="/ledger" className="rs-hero-ledger">{L("ספר ההוכחות הפתוח", "The open proof ledger")}</Go>
@@ -248,7 +248,7 @@ function SignalDrawer({ r, board, onClose, onExit }) {
                 </p>
               </>
             ) : (
-              <p className="rs-seal-note">{L("הקריאה של הסוג נכללת בספר החתום של היום.", "The kind's reading is part of today's sealed book.")}</p>
+              <p className="rs-seal-note">{L("המדידה של הסוג נכללת ברשימה החתומה של היום.", "The kind's reading is part of today's sealed list.")}</p>
             )}
             <Go to="/ledger" className="rs-ledger-link">{L("לבדיקה בספר ההוכחות הפתוח", "Check it in the open proof ledger")}</Go>
           </section>
@@ -328,7 +328,7 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
     ["all", L("הכול", "All")],
     ["ahead", L("הביקוש מקדים את ההיצע", "Demand ahead of supply")],
     ["rising", L("בעלייה", "Rising")],
-    ["passed", L("עבר את שער הקריאה", "Passed the call gate")],
+    ["passed", L("עבר את כל הבדיקות", "Passed every check")],
   ];
   const day = typeof board?.at === "string" ? dayLabel(board.at.slice(0, 10), lang) : "";
 
@@ -395,7 +395,7 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
           {waiting || merged ? (
             <p className="rs-note">
               {[
-                waiting ? L(`עוד ${n(waiting, lang)} סוגים נמדדים ונחתמים בספר, ויצטרפו לרשימה כשיהיה להם שם מוצר ברור.`, `${n(waiting, lang)} more kinds are measured and sealed in the book; they join this list once they carry a clear product name.`) : "",
+                waiting ? L(`עוד ${n(waiting, lang)} סוגים נמדדים ונחתמים כל יום, ויצטרפו לרשימה כשיהיה להם שם מוצר ברור.`, `${n(waiting, lang)} more kinds are measured and sealed every day; they join this list once they carry a clear product name.`) : "",
                 merged ? L(`${n(merged, lang)} סוגים שנחתמו בשני שמות לאותו מוצר מוצגים פעם אחת, עם שתי המדידות.`, `${n(merged, lang)} kinds sealed under two names for one product are shown once, with both measurements.`) : "",
               ].filter(Boolean).join(" ")}
             </p>
