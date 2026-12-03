@@ -56,6 +56,12 @@ export const HUNTER = Object.freeze({
   // goods, months old, never one product: it is the world outside the marketplace saying "more of this
   // kind is shipped". An object belongs to a line when their words mean alike (the same open model).
   customsSim: 0.5,
+  // Read by eye on the real data the night it was connected (3.12): at 0.5 the pairs were a mix of the
+  // right kind (wigs with false hair), the wrong one (stockings with leather boots, a dress with
+  // shorts), and the truest pair of the night (a kids' learning tablet with "education devices for
+  // children") stood under the line at 0.47. So the nearness is measured and shown, and never counts
+  // as a family until a way of matching proves itself.
+  customsCounts: false,
 });
 export const FAMILIES = Object.freeze(["factories", "buyers", "creators", "shops"]);
 export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "for_brand", "unlisted", "seasonal", "weather", "watched"]);
@@ -345,7 +351,7 @@ export function hunt(state = {}, today, { rules = HUNTER, concepts = [] } = {}) 
     const customs = state.customs?.lines?.length ? customsOf(o.centre, state.customs.lines, state.customs.vecs) : null;
     if (customs) {
       for (const cut of [0.3, 0.4, 0.5, 0.6]) if (customs.sim >= cut) tally.customs[cut] += 1;
-      if (customs.sim >= rules.customsSim) families.push({ family: "customs", market: customs.market, code: customs.code, valuePct: customs.valuePct, sim: customs.sim });
+      if (rules.customsCounts && customs.sim >= rules.customsSim) families.push({ family: "customs", market: customs.market, code: customs.code, valuePct: customs.valuePct, sim: customs.sim });
     }
     o.customs = customs;
     tally.inBand++;
@@ -595,7 +601,7 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
     out.push(`hunt: refused: ${REFUSALS.map((r) => `${r} ${tally.refused[r]}`).join(" · ")} · under 50 orders ${tally.cold} · over 800 orders ${tally.sold} · same name twice ${tally.twins}`);
     out.push(`hunt: inside the band ${tally.inBand} · stores jumped ${tally.jumped} · families 0/1/2/3/4: ${[0, 1, 2, 3, 4].map((k) => tally.families[k]).join("/")}`);
     out.push(`hunt: two worlds (a family from outside the marketplace) ${tally.twoWorlds} · two families of the marketplace alone ${tally.oneWorld}`);
-    if (tally.customs) out.push(`customs: ${tally.customsLines} lines that doubled (EU, UK, US) · objects inside the band whose words are near a line: ≥0.3 ${tally.customs[0.3]} · ≥0.4 ${tally.customs[0.4]} · ≥0.5 ${tally.customs[0.5]} · ≥0.6 ${tally.customs[0.6]}`);
+    if (tally.customs) out.push(`customs (measured, shown, not counted as a family): ${tally.customsLines} lines that doubled (EU, UK, US) · objects inside the band whose words are near a line: ≥0.3 ${tally.customs[0.3]} · ≥0.4 ${tally.customs[0.4]} · ≥0.5 ${tally.customs[0.5]} · ≥0.6 ${tally.customs[0.6]}`);
   }
   if (reads) out.push(`market: read ${reads.read} of ${reads.asked} · quiet ${reads.quiet} · known ${reads.known} · unread ${reads.unread}`);
   if (clock) out.push(clock.days >= 2 && Number.isFinite(clock.steps) ? `listing-number clock: ${clock.ok ? "proven" : "not proven"} · ${clock.days} days ${clock.from} → ${clock.to} · rose on ${Math.round(clock.steps * 100)}% of the steps · pace ${Math.round(clock.perDay * 1e5) / 1e5} a day` : `listing-number clock: not measured (${clock.days} days)`);

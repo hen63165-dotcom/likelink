@@ -408,11 +408,18 @@ test("customs is a world outside the marketplace: a line that doubled, near the 
   // The lamp's words are near the first line (its own direction), far from the second.
   const vecs = { "EU|85437007": axis(0), "UK|87116010": axis(9) };
   assert.deepEqual(customsOf(lamp.centre, lines, vecs), { sim: 1, market: "EU", partner: "CN", code: "85437007", label: lines[0].label, valuePct: 132, months: trade.months });
-  const h = hunt({ ...w, customs: { lines, vecs } }, TODAY);
+  // Measured and shown, never counted: the real pairs read by eye on 3.12 were not reliable enough.
+  assert.equal(HUNTER.customsCounts, false);
+  const shown = hunt({ ...w, customs: { lines, vecs } }, TODAY);
+  assert.equal(shown.candidates.length, 0);
+  assert.equal(shown.near[0].customs.code, "85437007");
+  assert.equal(shown.tally.customsLines, 2);
+  // The rule itself, for the day a way of matching proves itself.
+  const on = { ...HUNTER, customsCounts: true };
+  const h = hunt({ ...w, customs: { lines, vecs } }, TODAY, { rules: on });
   assert.deepEqual(h.candidates.map((o) => o.key), [lamp.key], "sellers, buyers and customs: two worlds");
   assert.deepEqual(h.candidates[0].families.map((f) => f.family), ["factories", "buyers", "customs"]);
-  assert.equal(h.tally.customsLines, 2);
   // A line that only resembles it a little is no family.
-  const far = hunt({ ...w, customs: { lines, vecs: { "EU|85437007": Array.from({ length: 12 }, (_, k) => (k === 0 ? 0.4 : k === 8 ? 0.9 : 0)), "UK|87116010": axis(9) } } }, TODAY);
+  const far = hunt({ ...w, customs: { lines, vecs: { "EU|85437007": Array.from({ length: 12 }, (_, k) => (k === 0 ? 0.4 : k === 8 ? 0.9 : 0)), "UK|87116010": axis(9) } } }, TODAY, { rules: on });
   assert.equal(far.candidates.length, 0);
 });
