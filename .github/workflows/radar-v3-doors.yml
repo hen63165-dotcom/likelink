@@ -1,13 +1,9 @@
 # 🚪 Which doors upstream of TikTok are open (scripts/radar-v3/doors.mjs): each site's own robots.txt,
 # feeds and terms, read once from a runner. Nothing is kept; no secret is used.
 name: Radar V3 doors
+# By hand only: the sites were read once on 3.12, and are read again only when someone asks.
 on:
   workflow_dispatch:
-  push:
-    branches: ["claude/**"]
-    paths:
-      - scripts/radar-v3/doors.mjs
-      - .github/workflows/radar-v3-doors.yml
 permissions:
   contents: read
 jobs:

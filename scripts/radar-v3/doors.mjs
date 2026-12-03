@@ -37,7 +37,7 @@ async function get(url, accept = "*/*") {
     return { status: r.status, type: r.headers.get("content-type") || "", text, url: r.url };
   } catch (e) { return { status: 0, type: "", text: "", err: String(e?.cause?.code || e?.name || e).slice(0, 40) }; }
 }
-const strip = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ");
+const strip = (html) => html.replace(/<script\b[\s\S]*?<\/script\b[^>]*>|<style\b[\s\S]*?<\/style\b[^>]*>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ");
 
 for (const d of DOORS) {
   console.log(`\n=== ${d.id} · ${d.site}`);

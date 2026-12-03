@@ -557,6 +557,9 @@ test("launches upstream: a site's own feed is read as title, link and day; each 
     <item><title>折りたたみ式ポータブル洗濯機</title><link>https://www.makuake.com/project/fold-wash/</link></item>
     <item><title>no link here</title><link>ftp://x</link></item></channel></rss>`;
   const got = parseLaunches(xml, TODAY);
+  // An entity is decoded once: "&amp;lt;b&amp;gt;" is the text "&lt;b&gt;", never a tag.
+  const twice = parseLaunches('<rss><item><title>Bag &amp;lt;b&amp;gt; &amp;amp; strap &amp; clip</title><link>https://www.makuake.com/project/x/</link></item></rss>', TODAY);
+  assert.equal(twice[0].title, "Bag &lt;b&gt; &amp; strap & clip");
   assert.deepEqual(got, [
     { title: "雲の形の加湿器ライト & アロマ", link: "https://www.makuake.com/project/cloud-lamp/", d: "2026-12-03" },
     { title: "折りたたみ式ポータブル洗濯機", link: "https://www.makuake.com/project/fold-wash/", d: TODAY },

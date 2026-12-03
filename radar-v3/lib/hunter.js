@@ -469,7 +469,8 @@ export const LAUNCHES = Object.freeze({
   keepDays: 180,
   doors: Object.freeze([Object.freeze({ id: "makuake", site: "https://www.makuake.com", feed: "/rss/", country: "JP" })]),
 });
-const unxml = (t) => String(t || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
+// The ampersand is decoded last: "&amp;lt;" is the text "&lt;", never a "<" (decoded once, not twice).
+const unxml = (t) => String(t || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 
 /** A feed's entries: title, link and day (RSS items or Atom entries). A feed without dates gets `today`. */
 export function parseLaunches(xml = "", today = null) {
