@@ -346,7 +346,8 @@ export function MarketplaceProvider({ children }) {
   useEffect(() => {
     if (loading) return;
     const flagged = findProductsNeedingTracking(products, marketers);
-    if (flagged.length) {
+    // A note for the developer only: a visitor's console stays clean on the live site.
+    if (flagged.length && import.meta.env?.DEV) {
       console.warn("[Likelink] Products needing a manual tracking-ID fix:", flagged);
     }
   }, [loading, products, marketers]);

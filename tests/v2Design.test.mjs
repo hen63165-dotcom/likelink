@@ -83,7 +83,7 @@ test("one primary navigation: the dock and the top of the menu, the same five pl
 
 test("the radar page: raw customs and factory numbers in their own tab; long explanations closed by default", () => {
   const page = read("src/components/discover/radar.jsx");
-  assert.match(page, /\{ id: "research", he: "מחקר עומק", en: "Deep research" \}/);
+  assert.match(page, /\{ id: "research", he: "מחקר עומק", en: "Deep research"(?:, short: "מחקר עומק", shortEn: "Research")? \}/);
   assert.match(page, /const RESEARCH = new Set\(\["research", "factories", "trade", "trade-uk", "trade-us", "shopwords"\]\)/);
   const today = page.slice(page.indexOf('id="rdr-panel-today"'), page.indexOf('id="rdr-panel-research"'));
   assert.doesNotMatch(today, /<Factories |<Trade |<ShopWords /, "the today tab carries the decisions, the research tab the raw numbers");

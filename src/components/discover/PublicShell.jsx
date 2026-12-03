@@ -318,7 +318,7 @@ function Footer({ graph = null }) {
         { to: "/studio", he: "פתיחת חנות / כניסה לסטודיו", en: "Open a shop / Studio sign-in" },
         { to: "/creators", he: "קהילת היוצרים", en: "Creator community" },
         { to: "/merchants", he: "יש לך מוצרים?", en: "Have products?" },
-        { to: "/magic", he: "כפתור הקסם: בדיקת מוצר מאלי", en: "Magic button: check an AliExpress product" },
+        { to: "/magic", he: "כפתור הקסם: בדיקת מוצר מכל חנות", en: "Magic button: check a product from any store" },
         { to: "/radar", he: "רדאר הטרנדים: מה מתחיל לעלות בעולם", en: "Trend radar: what is starting to rise abroad" },
         { to: "/guide", he: "המדריך החינמי של לונה", en: "Luna's free guide" },
         { to: "/size", he: "מודד מידת טבעת וצמיד", en: "Ring & bracelet size meter" },

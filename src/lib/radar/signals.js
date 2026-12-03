@@ -341,12 +341,13 @@ export function sealLine(seal, lang = "he") {
   const d = (x) => dayLabel(x, lang);
   if (lang === "en") {
     return seal.anchor
-      ? `Verified on Bitcoin · locked ${d(seal.day)} · checked ${d(seal.due)} · block #${seal.anchor.height.toLocaleString("en-US")}`
-      : `Locked ${d(seal.day)} · checked ${d(seal.due)} · Bitcoin timestamp on its way`;
+      ? `Verified on Bitcoin · locked ${d(seal.day)} · public check ${d(seal.due)} · block #${seal.anchor.height.toLocaleString("en-US")}`
+      : `Locked ${d(seal.day)} · public check ${d(seal.due)} · Bitcoin timestamp on its way`;
   }
+  // "the public check: <day>", true before the day and after it (never "checked" for a day still ahead).
   return seal.anchor
-    ? `מאומת בביטקוין · ננעל ${d(seal.day)} · נבדק ${d(seal.due)} · בלוק ⁦#${seal.anchor.height.toLocaleString("en-US")}⁩`
-    : `ננעל ${d(seal.day)} · נבדק ${d(seal.due)} · חותמת הביטקוין בדרך`;
+    ? `מאומת בביטקוין · ננעל ${d(seal.day)} · הבדיקה הפומבית ${d(seal.due)} · בלוק ⁦#${seal.anchor.height.toLocaleString("en-US")}⁩`
+    : `ננעל ${d(seal.day)} · הבדיקה הפומבית ${d(seal.due)} · חותמת הביטקוין בדרך`;
 }
 
 /** A signed weekly percentage, e.g. +38.6%. */
@@ -400,15 +401,34 @@ export function kpisOf(board, list = null) {
   const open = Array.isArray(list) && list.length > 0;
   const record = board?.record || null;
   const sup = board?.supply?.record || null;
-  const due = [record?.nextDue, sup?.nextDue].filter(Boolean).sort()[0] || null;
+  // Every book of calls the page shows, so the hero's count and first check agree with the envelopes: the
+  // trend calls and "room to make it", plus the new products, new kinds and early calls (from their own
+  // records when the board is open, from the sealed envelopes behind the lock, never both).
+  const sealed = Array.isArray(board?.envelopes) ? board.envelopes.filter((e) => e && typeof e.due === "string") : [];
+  let extraCalls = 0;
+  let extraGraded = 0;
+  const dues = [record?.nextDue, sup?.nextDue];
+  for (const book of ["fresh", "kinds", "early"]) {
+    const rec = board?.[book]?.record;
+    if (rec && typeof rec === "object" && num(rec.calls)) {
+      extraCalls += num(rec.calls);
+      extraGraded += num(rec.graded) || 0;
+      dues.push(rec.nextDue);
+    } else {
+      const env = sealed.filter((e) => e.book === book);
+      extraCalls += env.length;
+      dues.push(...env.map((e) => e.due));
+    }
+  }
+  const due = dues.filter((d) => typeof d === "string" && d).sort()[0] || null;
   const anchors = board?.anchors || null;
   return {
     kinds: open ? list.length : num(board?.supply?.measured),
     ahead: open ? list.filter((r) => r.supplyState === "UNDERSUPPLIED").length : num(board?.supply?.under),
     rising: open ? list.filter((r) => r.stage === "EMERGING" || r.stage === "RISING").length : num(board?.callGate?.rising),
     called: num(board?.callGate?.called),
-    sealedCalls: (num(record?.calls) || 0) + (num(sup?.calls) || 0),
-    graded: (num(record?.graded) || 0) + (num(sup?.graded) || 0),
+    sealedCalls: (num(record?.calls) || 0) + (num(sup?.calls) || 0) + extraCalls,
+    graded: (num(record?.graded) || 0) + (num(sup?.graded) || 0) + extraGraded,
     nextCheck: due,
     lockedDays: num(anchors?.days),
     latest: anchors?.list?.[0] ? { d: anchors.list[0].d, height: anchors.list[0].height, url: `https://mempool.space/block/${anchors.list[0].block}` } : null,

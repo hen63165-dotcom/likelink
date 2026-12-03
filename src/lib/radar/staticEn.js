@@ -20,7 +20,7 @@ export function radarStaticMainEn(board = null) {
     if (k.kinds) today.push(`<li>${fmt(k.kinds)} product kinds tracked daily${k.readingDay ? ` (the reading of ${esc(day(k.readingDay))})` : ""}.</li>`);
     if (Number.isFinite(k.ahead)) today.push(`<li>${fmt(k.ahead)} kinds where orders grow faster than new listings: demand ahead of supply.</li>`);
     if (k.sealedCalls) today.push(`<li>${fmt(k.sealedCalls)} calls locked and waiting for their public grade${k.nextCheck ? `, the first on ${esc(day(k.nextCheck))}` : ""}.</li>`);
-    if (src.store) today.push(`<li>AliExpress answered ${fmt(src.store.answered)} of the ${fmt(src.store.asked)} requests in the latest reading.</li>`);
+    if (src.store) today.push(`<li>Orders and listings: AliExpress global marketplace data, as the store reports them.</li>`);
     if (src.searchCountries) today.push(`<li>Public Google and YouTube search suggestions read in ${fmt(src.searchCountries)} countries.</li>`);
     if (k.latest && /^\d+$/.test(String(k.latest.height || ""))) today.push(`<li>Verified on Bitcoin: the root of ${esc(day(k.latest.d))} is inside block <a href="${esc(k.latest.url)}">#${fmt(k.latest.height)}</a>.</li>`);
   }

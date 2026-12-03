@@ -71,9 +71,10 @@
 .lx .rs-source ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .lx .rs-source li { font-size: 13.5px; line-height: 1.55; color: var(--lx-ink-2); }
 
-.lx .rs-ctas { margin: 22px 0 0; display: grid; gap: 10px; }
+.lx .rs-ctas { margin: 20px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 560px) { .lx .rs-ctas { display: flex; flex-wrap: wrap; } }
-.lx .rs-cta { min-height: 50px; font-size: 16px; padding-inline: 24px; }
+.lx .rs-cta { min-height: 50px; font-size: 16px; padding-inline: 16px; }
+@media (min-width: 560px) { .lx .rs-cta { padding-inline: 24px; } }
 
 /* ---------------------------------------------------------------- the explorer */
 .lx .rs-explorer { margin-top: 28px; scroll-margin-top: 84px; }

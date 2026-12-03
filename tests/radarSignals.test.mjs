@@ -106,11 +106,14 @@ test("the Bitcoin badge names the locked day, the check day and the block only w
   assert.equal(w.day, "2026-11-30");
   assert.equal(w.anchor.height, 978221);
   assert.match(w.anchor.url, /^https:\/\/mempool\.space\/block\/0{64}$/);
-  assert.equal(sealLine(w, "en"), "Verified on Bitcoin · locked Nov 30 · checked Dec 14 · block #978,221");
-  assert.match(sealLine(w, "he"), /^מאומת בביטקוין · ננעל 30\.11 · נבדק 14\.12 · בלוק/);
+  assert.equal(sealLine(w, "en"), "Verified on Bitcoin · locked Nov 30 · public check Dec 14 · block #978,221");
+  assert.match(sealLine(w, "he"), /^מאומת בביטקוין · ננעל 30\.11 · הבדיקה הפומבית 14\.12 · בלוק/);
+  // a day still ahead is never said in the past tense (the owner, 3.12: every label true to its data)
+  assert.doesNotMatch(sealLine(w, "he"), /נבדק /);
+  assert.doesNotMatch(sealLine(w, "en"), /\bchecked\b/);
   const pending = sealOf({ ...board, anchors: { list: [] } }, ["leopard-print-skirt"]);
   assert.equal(pending.anchor, null);
-  assert.equal(sealLine(pending, "en"), "Locked Nov 26 · checked Dec 10 · Bitcoin timestamp on its way");
+  assert.equal(sealLine(pending, "en"), "Locked Nov 26 · public check Dec 10 · Bitcoin timestamp on its way");
   assert.equal(sealOf(board, ["mini-food-squishy-set"]), null);
   assert.equal(dayLabel("2026-12-02", "en"), "Dec 2");
   assert.equal(dayLabel("2026-12-02", "he"), "2.12");
