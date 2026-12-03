@@ -139,6 +139,12 @@ async function seasonReads(names, today, { fetchImpl, log }) {
   const known = [];
   for (const k of ["scarf", "swimsuit", "humidifier", "wig"]) { const r = await read(k); known.push(`${k} ${r.state}${r.ratio ? ` x${r.ratio}` : ""}`); }
   log(`year-ago self-check (this month in earlier years against that year's median month): ${known.join(" · ")}`);
+  // The reading is believed only when it sees what everyone knows: a scarf comes back every winter
+  // (November–February), a swimsuit every summer (May–August). Otherwise it is not used today.
+  const m = Number(today.slice(5, 7));
+  const proof = [11, 12, 1, 2].includes(m) ? "scarf" : [5, 6, 7, 8].includes(m) ? "swimsuit" : null;
+  stats.trusted = proof ? byHead.get(proof)?.state === "SEASONAL" : false;
+  if (!stats.trusted) { log("year-ago reading: failed its own self-check, so nothing is refused or cleared by it today"); return { season: out, stats }; }
   for (const { key } of names) {
     const head = headOf(key);
     if (!head) continue;
@@ -243,7 +249,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   let seasonStats = null;
   const due = mine.sheets.flatMap((s) => s.picks.filter((p) => !p.grade && today >= p.due).map((p) => ({ key: p.key, name: p.name })));
   if (net) {
-    const want = [...h.candidates.map((o) => ({ key: o.key, name: o.name })), ...h.controlPool.slice(0, HUNTER.maxControls * 2).map((o) => ({ key: o.key, name: o.name }))].slice(0, HUNTER.quietReads);
+    const want = [...h.candidates, ...h.near, ...h.controlPool.slice(0, HUNTER.maxControls * 2)].map((o) => ({ key: o.key, name: o.name })).slice(0, HUNTER.quietReads);
     const seen = new Set();
     const names = [...due, ...want].filter((x) => x.key && !seen.has(x.key) && seen.add(x.key));
     const got = await marketReads(names, { env, fetchImpl, log, clock });
@@ -296,7 +302,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
   const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
   const show = (o) => ({ key: o.key, keys: o.keys, season: extra.season[o.key] || null, ageDays: extra.age[o.key] ?? null, oldest: extra.oldest[o.key] || null, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
-  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
+  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
   return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };

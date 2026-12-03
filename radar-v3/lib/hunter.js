@@ -53,7 +53,30 @@ export const HUNTER = Object.freeze({
   sharedBy: 0.8, // a phrase nearly all of an object's listings share also names it at the other doors
 });
 export const FAMILIES = Object.freeze(["factories", "buyers", "creators", "shops"]);
-export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "unlisted", "seasonal", "weather", "watched"]);
+export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "for_brand", "unlisted", "seasonal", "weather", "watched"]);
+// A signal from outside the marketplace. Sellers and buyers are two sides of one market (more sellers
+// bring more orders), so by the owner's rule ("two worlds") a call needs at least one of these.
+export const OUTSIDE = Object.freeze(["creators", "shops"]);
+
+// The second real run (3.12) drew a hobby drill and a table-tennis rubber sold under their makers'
+// names and models ("DSPIAE AT-MHD", "YINHE SATURN S1"): no list knows every maker. A maker's label or
+// a model is written in capitals inside an ordinary title, so a capitals token most of an object's
+// listings carry refuses it. A heuristic, not a dictionary: common shouted words are left out.
+const CAPS_STOP = new Set("NEW HOT SALE FREE BEST GIFT GIFTS SETS PACK PIECE PIECES WITH FROM THIS THAT DIY LED USB RGB LCD OLED AMOLED WIFI WI-FI GPS NFC HDMI UHD FHD PVC ABS EVA TPU TWS ANC IPX CARPLAY ANDROID BLUETOOTH TYPE-C USB-C MINI PLUS ULTRA XXXL XXL SIZE COLOR STYLE WOMEN WOMENS MENS KIDS BABY FASHION ORIGINAL QUALITY HIGH HOME AUTO SMART PORTABLE WIRELESS UPGRADED UPGRADE ARRIVAL ARRIVALS SELLING YEAR SPRING".split(" "));
+const CAPS = /(?<![A-Za-z0-9])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*(?![A-Za-z0-9])/g;
+export function makerMarks(titles = []) {
+  const count = new Map();
+  for (const t of titles) {
+    const words = String(t || "").split(/\s+/).filter(Boolean);
+    const caps = new Set((String(t || "").match(CAPS) || []).filter((x) => x.length >= 4 && (x.match(/[A-Z]/g) || []).length >= 2 && !CAPS_STOP.has(x)));
+    if (!caps.size || caps.size * 5 > words.length * 2) continue; // a title shouted in capitals says nothing
+    for (const c of caps) count.set(c, (count.get(c) || 0) + 1);
+  }
+  return count;
+}
+// An accessory made for one brand's product lives and dies with that brand: never the hunter's find.
+const FOR_BRAND = /\bfor\s+(?:the\s+)?(?:new\s+)?(?:tesla|bmw|audi|mercedes|benz|toyota|honda|ford|volkswagen|vw|hyundai|kia|nissan|mazda|byd|volvo|jeep|porsche|lexus|subaru|chevrolet|peugeot|renault|skoda|iphone|ipad|samsung|galaxy|xiaomi|redmi|huawei|macbook|apple|airpods|ps5|playstation|xbox|nintendo|switch|dji|gopro)\b/i;
+export const isForBrand = (title = "") => FOR_BRAND.test(String(title || ""));
 
 // Winter and summer come back every year (the owner's rule: "a product that jumps every winter or
 // every summer is refused on the spot"). Words only; the year-ago reading is `seasonOf`.
@@ -122,6 +145,8 @@ export function refusalOf({ name, key, titles = [] } = {}, { concepts = [] } = {
   // claim in at least half of them, refuses the object.
   const marked = titles.filter((t) => { const r = identityRefusal(t); return r === "brand_or_model" || r === "copy_claim"; }).length;
   if (id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || titles.some((t) => hasBrandName(t)) || (titles.length > 0 && marked * 2 >= titles.length)) return "brand";
+  if (titles.length >= 2 && [...makerMarks(titles).values()].some((n) => n * 2 >= titles.length)) return "brand";
+  if (titles.length > 0 && titles.filter((t) => isForBrand(t)).length * 2 >= titles.length) return "for_brand";
   if (id === "unlisted_kind" || titles.some((t) => isNotListedKind(t))) return "unlisted";
   if (isSeasonal(name) || titles.filter((t) => isSeasonal(t)).length * 2 >= titles.length) return "seasonal";
   if (isWeatherSeasonal(name) || (titles.length > 0 && titles.filter((t) => isWeatherSeasonal(t)).length * 2 >= titles.length)) return "weather";
@@ -269,7 +294,7 @@ export function familiesOf(o, idx, { rules = HUNTER } = {}) {
 export function hunt(state = {}, today, { rules = HUNTER, concepts = [] } = {}) {
   const objects = objectsOf(state.pool, state.items, state.vectors, today, { rules, concepts });
   const idx = indexSignals(state, today, { rules });
-  const tally = { objects: objects.length, single: 0, refused: Object.fromEntries(REFUSALS.map((r) => [r, 0])), thin: 0, crowded: 0, cold: 0, sold: 0, inBand: 0, twins: 0, families: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 }, jumped: 0 };
+  const tally = { objects: objects.length, single: 0, refused: Object.fromEntries(REFUSALS.map((r) => [r, 0])), thin: 0, crowded: 0, cold: 0, sold: 0, inBand: 0, twins: 0, families: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 }, jumped: 0, twoWorlds: 0, oneWorld: 0 };
   const rows = [];
   const seen = new Set();
   for (const o of objects) {
@@ -287,11 +312,18 @@ export function hunt(state = {}, today, { rules = HUNTER, concepts = [] } = {}) 
     if (o.jumped) tally.jumped++;
     rows.push({ ...o, families });
   }
-  const strong = rows.filter((r) => r.families.length >= rules.minFamilies)
-    .sort((a, b) => b.families.length - a.families.length || b.stores / Math.max(1, b.before) - a.stores / Math.max(1, a.before) || b.fresh - a.fresh || a.orders - b.orders || (a.key < b.key ? -1 : 1));
+  const order = (a, b) => b.families.length - a.families.length || b.stores / Math.max(1, b.before) - a.stores / Math.max(1, a.before) || b.fresh - a.fresh || a.orders - b.orders || (a.key < b.key ? -1 : 1);
+  const outside = (r) => r.families.some((f) => OUTSIDE.includes(f.family));
+  const many = rows.filter((r) => r.families.length >= rules.minFamilies);
+  // Two worlds: at least one family from outside the marketplace. Two families of the marketplace
+  // alone (its sellers and its buyers) are one world: shown apart, never a call.
+  const strong = many.filter(outside).sort(order);
+  const near = many.filter((r) => !outside(r)).sort(order);
+  tally.twoWorlds = strong.length;
+  tally.oneWorld = near.length;
   const controlPool = rows.filter((r) => r.families.length < rules.minFamilies)
     .sort((a, b) => fnv(`hunter|${today}|${a.key}`) - fnv(`hunter|${today}|${b.key}`) || (a.key < b.key ? -1 : 1));
-  return { tally, candidates: strong.slice(0, rules.show), waiting: Math.max(0, strong.length - rules.show), controlPool };
+  return { tally, candidates: strong.slice(0, rules.show), near: near.slice(0, rules.show), waiting: Math.max(0, strong.length - rules.show), controlPool };
 }
 
 /**
@@ -521,10 +553,11 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
     out.push(`hunt: ${tally.objects} objects · one listing ${tally.single} · under 3 stores ${tally.thin} · over 40 stores ${tally.crowded}`);
     out.push(`hunt: refused: ${REFUSALS.map((r) => `${r} ${tally.refused[r]}`).join(" · ")} · under 50 orders ${tally.cold} · over 800 orders ${tally.sold} · same name twice ${tally.twins}`);
     out.push(`hunt: inside the band ${tally.inBand} · stores jumped ${tally.jumped} · families 0/1/2/3/4: ${[0, 1, 2, 3, 4].map((k) => tally.families[k]).join("/")}`);
+    out.push(`hunt: two worlds (a family from outside the marketplace) ${tally.twoWorlds} · two families of the marketplace alone ${tally.oneWorld}`);
   }
   if (reads) out.push(`market: read ${reads.read} of ${reads.asked} · quiet ${reads.quiet} · known ${reads.known} · unread ${reads.unread}`);
   if (clock) out.push(clock.days >= 2 && Number.isFinite(clock.steps) ? `listing-number clock: ${clock.ok ? "proven" : "not proven"} · ${clock.days} days ${clock.from} → ${clock.to} · rose on ${Math.round(clock.steps * 100)}% of the steps · pace ${Math.round(clock.perDay * 1e5) / 1e5} a day` : `listing-number clock: not measured (${clock.days} days)`);
-  if (season) out.push(`year-ago reading: asked ${season.asked} · comes back every year ${season.seasonal} · steady ${season.steady} · unmeasured ${season.unmeasured}`);
+  if (season) out.push(season.trusted === false ? "year-ago reading: failed its own self-check today, so it is not used" : `year-ago reading: asked ${season.asked} · comes back every year ${season.seasonal} · steady ${season.steady} · unmeasured ${season.unmeasured}`);
   if (picks && (picks.seasonal || picks.old)) out.push(`refused after the market: returns every year ${picks.seasonal.length} · old on the market by the clock ${picks.old.length}`);
   if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
   if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);

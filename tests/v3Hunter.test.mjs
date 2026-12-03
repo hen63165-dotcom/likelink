@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -45,6 +45,12 @@ function world() {
   add("folding laundry basket", axis(7), { shop: 61, first: day(-3), orders: 100 });
   // The "home" area's seed day must exist for the lamp's two old stores to count as before.
   return { pool, items, vectors };
+}
+
+/** The same world, with three creators showing the lamp this week (a world outside the marketplace). */
+function seenOutside(w) {
+  const lamp = hunt(w, TODAY).near[0];
+  return { ...w, hauls: { [lamp.key]: { [day(-2)]: ["c1", "c2", "c3"] } } };
 }
 
 test("the owner's rule is the hunter's numbers (3–40 stores, 50–800 orders, two families in 14 days, graded after 14 days)", () => {
@@ -94,9 +100,13 @@ test("the gate: a brand, a holiday, a crowd, a cold or sold object and a lone li
 test("two worlds agree: a candidate needs two independent families inside 14 days; one family is the control pool", () => {
   const w = world();
   const h = hunt(w, TODAY);
-  // The lamp: its stores jumped (factories) and its orders rose beyond the noise (buyers).
-  assert.equal(h.candidates.length, 1);
-  assert.deepEqual(h.candidates[0].families.map((f) => f.family), ["factories", "buyers"]);
+  // The lamp: its stores jumped (factories) and its orders rose beyond the noise (buyers). Both are
+  // the marketplace itself, one world: shown apart, never a candidate.
+  assert.equal(h.candidates.length, 0);
+  assert.equal(h.near.length, 1);
+  assert.deepEqual(h.near[0].families.map((f) => f.family), ["factories", "buyers"]);
+  assert.deepEqual([h.tally.twoWorlds, h.tally.oneWorld], [0, 1]);
+  assert.deepEqual(OUTSIDE, ["creators", "shops"]);
   assert.equal(h.controlPool.length, 1, "the spice rack: inside the band, named by nobody");
   assert.equal(h.controlPool[0].families.length, 0);
   // The other doors count when the radar read them inside the window, and never when older.
@@ -108,11 +118,15 @@ test("two worlds agree: a candidate needs two independent families inside 14 day
   const old = indexSignals({ hauls: { [rack.name]: { [day(-20)]: ["c1", "c2", "c3"] } } }, TODAY);
   assert.deepEqual(familiesOf(rack, old), []);
   const withDoors = hunt({ ...w, hauls, shopWords }, TODAY);
-  assert.equal(withDoors.candidates.length, 2);
+  assert.deepEqual(withDoors.candidates.map((o) => o.key), [rack.key], "creators and shop domains: two worlds");
+  // The lamp joins once a world outside the marketplace names it too.
+  const lampKey = h.near[0].key;
+  const both = hunt({ ...w, hauls: { ...hauls, [lampKey]: { [day(-2)]: ["x1", "x2", "x3"] } }, shopWords }, TODAY);
+  assert.deepEqual(both.candidates.map((o) => o.key).sort(), [lampKey, rack.key].sort());
 });
 
 test("only a market read quiet becomes a call; a control goes through the same check; unread waits", () => {
-  const w = world();
+  const w = seenOutside(world());
   const h = hunt(w, TODAY);
   const lamp = h.candidates[0];
   const rack = h.controlPool[0];
@@ -355,7 +369,7 @@ test("the other doors may call the object by another pair of its words; a late r
   const idx = indexSignals({ hauls: { "humidifier lamps": { [day(-2)]: ["c1", "c2", "c3"] } } }, TODAY);
   assert.deepEqual(familiesOf(o, idx).map((f) => f.family), ["creators"]);
   assert.deepEqual(familiesOf({ ...o, keys: undefined }, idx), [], "its first name alone met nobody");
-  const w = world();
+  const w = seenOutside(world());
   const h = hunt(w, TODAY);
   const quiet = (k) => ({ unknown: true, reason: "UNKNOWN", phrase: k, similar: 31, buzz: [] });
   const [lamp, rack] = [h.candidates[0], h.controlPool[0]];
@@ -364,4 +378,22 @@ test("the other doors may call the object by another pair of its words; a late r
   assert.deepEqual([p.calls.length, p.controls.length, p.seasonal, p.old], [0, 0, [lamp.key], [rack.key]]);
   p = picksOf(h, checks, TODAY, { extra: { season: { [lamp.key]: { state: "STEADY" } }, age: { [rack.key]: 200 } } });
   assert.deepEqual([p.calls.length, p.controls.length], [1, 1]);
+});
+
+test("a maker's label or model in capitals, and an accessory made for one brand, are refused (the second real run, 3.12)", () => {
+  const drill = ["DSPIAE AT-MHD Mobius Hand Drill High Precision Spin-Lock Dual Bearing Hobby Tool for Model Assembly", "【2026 New】DSPIAE AT-MHD Mobius Hand Drill Hobby Tool with Spin-Lock Dual Bearing High Precision", "【2026 New】DSPIAE AT-MHD Mobius Hand Drill Hobby Tool with Spin-Lock Dual Bearing"];
+  assert.equal(makerMarks(drill).get("DSPIAE"), 3);
+  assert.equal(makerMarks(["2026 NEW Wireless CarPlay Android Auto 2IN1 Wireless Adapter Smart Mini Box", "NEW Plus Size Ultra Thin Over The Knee Lace Long Socks", "3XXXL Women's Plus Size White Lace Silk Stockings"]).size, 0, "shouted common words are no maker");
+  assert.equal(makerMarks(["BEST HOT NEW DSPIAE DRILL TOOL FOR MODEL"]).size, 0, "a title shouted in capitals says nothing");
+  assert.ok(isForBrand("For Tesla New Model Y 2026 RWD Standard Car Seat Cover") && isForBrand("Case for iPhone 17 Pro") && !isForBrand("Car Seat Cover Nappa Leather for women"));
+  const pool = {};
+  const items = {};
+  const vectors = {};
+  let id = 8000;
+  const add = (title, vec, shop) => { const k = String(++id); pool[k] = { id: k, title, category: "x", first: day(-3), seen: TODAY, orders: 40, shop: String(shop) }; items[k] = [[TODAY, 40]]; vectors[k] = vec; };
+  drill.forEach((t, i) => add(t, axis(0), i + 1));
+  for (const s of [4, 5, 6]) add("YINHE SATURN S1 Table Tennis Rubber Sticky Ping Pong Rubber Sheet with Medium Dense Sponge", axis(1), s);
+  for (const s of [7, 8, 9]) add("For Tesla New Model Y Juniper 2026 Car Seat Cover Nappa Leather Anti Fouling", axis(2), s);
+  const h = hunt({ pool, items, vectors }, TODAY);
+  assert.deepEqual([h.tally.refused.brand, h.tally.refused.for_brand, h.tally.inBand], [2, 1, 0]);
 });
