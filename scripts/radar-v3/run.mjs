@@ -17,7 +17,7 @@ import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } fro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
+import { customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
 import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
@@ -72,6 +72,9 @@ export function loadState(dir) {
     shopWords: readJson(join(dir, "shop-words.json"), {}),
     noise: readJson(join(dir, "noise.json"), {}),
     discovered: readJson(join(dir, "discovered.json"), []),
+    trade: readJson(join(dir, "trade.json"), null),
+    tradeUk: readJson(join(dir, "trade-uk.json"), null),
+    tradeUs: readJson(join(dir, "trade-us.json"), null),
   };
 }
 
@@ -83,6 +86,31 @@ export const readingDay = (pool = {}) => Object.values(pool).map((e) => e?.seen)
  * left 1,841 of 6,000 without a vector, so the hunter could not see them): the hunter makes those
  * vectors itself with the same open model and keeps them in its own state. No model → they stay unseen.
  */
+let modelOnce;
+const getEmbed = () => (modelOnce ??= (async () => { try { return await (await import("../catalog/radar-embed.mjs")).loadModel(KINDS.model); } catch { return null; } })());
+
+/** The customs lines' own words as vectors (kept in the hunter's state; only new lines are embedded). */
+async function customsVectors(state, mine, { net, log }) {
+  const lines = customsLines(state);
+  const cache = mine.customs?.model === KINDS.model && mine.customs.vecs ? { ...mine.customs.vecs } : {};
+  const vecs = {};
+  const todo = [];
+  for (const l of lines) { if (cache[l.id]?.label === l.label) vecs[l.id] = unpackVector(cache[l.id].v); else todo.push(l); }
+  if (todo.length && net) {
+    const embed = await getEmbed();
+    if (embed) {
+      try {
+        const out = await embed(todo.map((l) => l.label.toLowerCase()));
+        todo.forEach((l, k) => { if (Array.isArray(out[k])) { vecs[l.id] = out[k]; cache[l.id] = { label: l.label, v: packVector(out[k]) }; } });
+      } catch { /* the lines stay unread today */ }
+    }
+  }
+  mine.customs = { model: KINDS.model, vecs: Object.fromEntries(lines.filter((l) => cache[l.id]).map((l) => [l.id, cache[l.id]])) };
+  state.customs = { lines: lines.filter((l) => vecs[l.id]), vecs };
+  const by = (m) => lines.filter((l) => l.market === m).length;
+  log(`customs: lines that doubled — EU ${by("EU")} · UK ${by("UK")} · US ${by("US")} · read into vectors ${state.customs.lines.length}`);
+}
+
 async function ownVectors(state, mine, { net, log, budgetMs = 420_000 }) {
   const cache = mine.vecs?.model === KINDS.model && mine.vecs.vecs ? { ...mine.vecs.vecs } : {};
   const radars = Object.keys(state.vectors).length;
@@ -93,8 +121,7 @@ async function ownVectors(state, mine, { net, log, budgetMs = 420_000 }) {
   }
   let made = 0;
   if (todo.length && net) {
-    let embed = null;
-    try { embed = await (await import("../catalog/radar-embed.mjs")).loadModel(KINDS.model); } catch { embed = null; }
+    const embed = await getEmbed();
     if (embed) {
       const t0 = Date.now();
       for (let i = 0; i < todo.length && Date.now() - t0 < budgetMs; i += 64) {
@@ -238,6 +265,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   if (mine.sheets.some((s) => s.trial)) log(`hunter: ${mine.sheets.filter((s) => s.trial).length} trial sheet(s) kept, outside the record`);
 
   await ownVectors(state, mine, { net, log });
+  await customsVectors(state, mine, { net, log });
   const box = boxReport(state, today);
   const clock = idClock(state.pool);
   const h = hunt(state, today, { concepts });
@@ -301,7 +329,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   writeFileSync(join(out, HUNTER_STATE), sealed);
 
   const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
-  const show = (o) => ({ key: o.key, keys: o.keys, season: extra.season[o.key] || null, ageDays: extra.age[o.key] ?? null, oldest: extra.oldest[o.key] || null, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
+  const show = (o) => ({ key: o.key, customs: o.customs || null, keys: o.keys, season: extra.season[o.key] || null, ageDays: extra.age[o.key] ?? null, oldest: extra.oldest[o.key] || null, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
   const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);

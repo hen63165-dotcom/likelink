@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -106,7 +106,7 @@ test("two worlds agree: a candidate needs two independent families inside 14 day
   assert.equal(h.near.length, 1);
   assert.deepEqual(h.near[0].families.map((f) => f.family), ["factories", "buyers"]);
   assert.deepEqual([h.tally.twoWorlds, h.tally.oneWorld], [0, 1]);
-  assert.deepEqual(OUTSIDE, ["creators", "shops"]);
+  assert.deepEqual(OUTSIDE, ["creators", "shops", "customs"]);
   assert.equal(h.controlPool.length, 1, "the spice rack: inside the band, named by nobody");
   assert.equal(h.controlPool[0].families.length, 0);
   // The other doors count when the radar read them inside the window, and never when older.
@@ -396,4 +396,23 @@ test("a maker's label or model in capitals, and an accessory made for one brand,
   for (const s of [7, 8, 9]) add("For Tesla New Model Y Juniper 2026 Car Seat Cover Nappa Leather Anti Fouling", axis(2), s);
   const h = hunt({ pool, items, vectors }, TODAY);
   assert.deepEqual([h.tally.refused.brand, h.tally.refused.for_brand, h.tally.inBand], [2, 1, 0]);
+});
+
+test("customs is a world outside the marketplace: a line that doubled, near the object's words, is a family", () => {
+  const trade = { months: ["2026-09", "2026-08", "2026-07"], partners: [{ id: "CN", top: [{ code: "85437007", label: "Portable interactive electronic education devices primarily designed for children", valuePct: 132, kgPct: 52 }] }, { id: "KR", top: [{ code: "85437007", label: "Portable interactive electronic education devices primarily designed for children", valuePct: 90, kgPct: 60 }] }] };
+  const tradeUk = { months: ["2026-09"], partners: [{ id: "CN", top: [{ code: "87116010", label: "Bicycles with pedal assistance, with an auxiliary electric motor", valuePct: 373, kgPct: 193 }] }] };
+  const lines = customsLines({ trade, tradeUk, tradeUs: null });
+  assert.deepEqual(lines.map((l) => [l.id, l.valuePct]), [["EU|85437007", 132], ["UK|87116010", 373]], "one row a market and line, its strongest partner");
+  const w = world();
+  const lamp = hunt(w, TODAY).near[0];
+  // The lamp's words are near the first line (its own direction), far from the second.
+  const vecs = { "EU|85437007": axis(0), "UK|87116010": axis(9) };
+  assert.deepEqual(customsOf(lamp.centre, lines, vecs), { sim: 1, market: "EU", partner: "CN", code: "85437007", label: lines[0].label, valuePct: 132, months: trade.months });
+  const h = hunt({ ...w, customs: { lines, vecs } }, TODAY);
+  assert.deepEqual(h.candidates.map((o) => o.key), [lamp.key], "sellers, buyers and customs: two worlds");
+  assert.deepEqual(h.candidates[0].families.map((f) => f.family), ["factories", "buyers", "customs"]);
+  assert.equal(h.tally.customsLines, 2);
+  // A line that only resembles it a little is no family.
+  const far = hunt({ ...w, customs: { lines, vecs: { "EU|85437007": Array.from({ length: 12 }, (_, k) => (k === 0 ? 0.4 : k === 8 ? 0.9 : 0)), "UK|87116010": axis(9) } } }, TODAY);
+  assert.equal(far.candidates.length, 0);
 });

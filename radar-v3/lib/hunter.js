@@ -51,12 +51,17 @@ export const HUNTER = Object.freeze({
   // the numbers rise day by day (`clockSteps`), and only as an estimate.
   clock: Object.freeze({ minDays: 8, minPerDay: 30, steps: 0.8, oldDays: 365, minOrders: 50 }),
   sharedBy: 0.8, // a phrase nearly all of an object's listings share also names it at the other doors
+  // Customs (the owner, 3.12: "we read Europe's and America's customs, remember"): the lines the radar
+  // already found at least doubled in the EU's, the UK's and the US's own records. A line is a kind of
+  // goods, months old, never one product: it is the world outside the marketplace saying "more of this
+  // kind is shipped". An object belongs to a line when their words mean alike (the same open model).
+  customsSim: 0.5,
 });
 export const FAMILIES = Object.freeze(["factories", "buyers", "creators", "shops"]);
 export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "for_brand", "unlisted", "seasonal", "weather", "watched"]);
 // A signal from outside the marketplace. Sellers and buyers are two sides of one market (more sellers
 // bring more orders), so by the owner's rule ("two worlds") a call needs at least one of these.
-export const OUTSIDE = Object.freeze(["creators", "shops"]);
+export const OUTSIDE = Object.freeze(["creators", "shops", "customs"]);
 
 // The second real run (3.12) drew a hobby drill and a table-tennis rubber sold under their makers'
 // names and models ("DSPIAE AT-MHD", "YINHE SATURN S1"): no list knows every maker. A maker's label or
@@ -265,6 +270,36 @@ export function indexSignals({ noise = {}, prelaunch = {}, hauls = {}, shopWords
   return { pre, creators, shops, doors };
 }
 
+/** The customs lines that at least doubled, from the radar's three records (its own rule decided them). */
+export function customsLines({ trade = null, tradeUk = null, tradeUs = null } = {}) {
+  const out = new Map();
+  for (const [market, t] of [["EU", trade], ["UK", tradeUk], ["US", tradeUs]]) {
+    for (const p of Array.isArray(t?.partners) ? t.partners : []) {
+      for (const r of Array.isArray(p?.top) ? p.top : []) {
+        const label = String(r?.label || "").replace(/\s+/g, " ").trim();
+        if (!label || !r.code) continue;
+        const id = `${market}|${r.code}`;
+        const was = out.get(id);
+        const row = { id, market, partner: String(p.id || ""), code: String(r.code), label, valuePct: Number(r.valuePct) || 0, kgPct: Number.isFinite(Number(r.kgPct)) ? Number(r.kgPct) : null, months: Array.isArray(t.months) ? t.months : [] };
+        if (!was || row.valuePct > was.valuePct) out.set(id, row);
+      }
+    }
+  }
+  return [...out.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
+/** The customs line an object's words are nearest to, with how near (cosine). */
+export function customsOf(centre = [], lines = [], vecs = {}) {
+  let best = null;
+  for (const l of lines) {
+    const v = vecs?.[l.id];
+    if (!Array.isArray(v) || v.length !== centre.length) continue;
+    const sim = dot(unit(v), centre);
+    if (!best || sim > best.sim) best = { sim, line: l };
+  }
+  return best ? { sim: Math.round(best.sim * 1000) / 1000, market: best.line.market, partner: best.line.partner, code: best.line.code, label: best.line.label, valuePct: best.line.valuePct, months: best.line.months } : null;
+}
+
 /** The independent families that named the object inside the window, each with what it rests on. */
 export function familiesOf(o, idx, { rules = HUNTER } = {}) {
   const out = [];
@@ -294,7 +329,7 @@ export function familiesOf(o, idx, { rules = HUNTER } = {}) {
 export function hunt(state = {}, today, { rules = HUNTER, concepts = [] } = {}) {
   const objects = objectsOf(state.pool, state.items, state.vectors, today, { rules, concepts });
   const idx = indexSignals(state, today, { rules });
-  const tally = { objects: objects.length, single: 0, refused: Object.fromEntries(REFUSALS.map((r) => [r, 0])), thin: 0, crowded: 0, cold: 0, sold: 0, inBand: 0, twins: 0, families: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 }, jumped: 0, twoWorlds: 0, oneWorld: 0 };
+  const tally = { objects: objects.length, single: 0, refused: Object.fromEntries(REFUSALS.map((r) => [r, 0])), thin: 0, crowded: 0, cold: 0, sold: 0, inBand: 0, twins: 0, families: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 }, jumped: 0, twoWorlds: 0, oneWorld: 0, customs: { 0.3: 0, 0.4: 0, 0.5: 0, 0.6: 0 }, customsLines: state.customs?.lines?.length || 0 };
   const rows = [];
   const seen = new Set();
   for (const o of objects) {
@@ -307,6 +342,12 @@ export function hunt(state = {}, today, { rules = HUNTER, concepts = [] } = {}) 
     if (seen.has(o.key)) { tally.twins++; continue; }
     seen.add(o.key);
     const families = familiesOf(o, idx, { rules });
+    const customs = state.customs?.lines?.length ? customsOf(o.centre, state.customs.lines, state.customs.vecs) : null;
+    if (customs) {
+      for (const cut of [0.3, 0.4, 0.5, 0.6]) if (customs.sim >= cut) tally.customs[cut] += 1;
+      if (customs.sim >= rules.customsSim) families.push({ family: "customs", market: customs.market, code: customs.code, valuePct: customs.valuePct, sim: customs.sim });
+    }
+    o.customs = customs;
     tally.inBand++;
     tally.families[Math.min(4, families.length)]++;
     if (o.jumped) tally.jumped++;
@@ -554,6 +595,7 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
     out.push(`hunt: refused: ${REFUSALS.map((r) => `${r} ${tally.refused[r]}`).join(" · ")} · under 50 orders ${tally.cold} · over 800 orders ${tally.sold} · same name twice ${tally.twins}`);
     out.push(`hunt: inside the band ${tally.inBand} · stores jumped ${tally.jumped} · families 0/1/2/3/4: ${[0, 1, 2, 3, 4].map((k) => tally.families[k]).join("/")}`);
     out.push(`hunt: two worlds (a family from outside the marketplace) ${tally.twoWorlds} · two families of the marketplace alone ${tally.oneWorld}`);
+    if (tally.customs) out.push(`customs: ${tally.customsLines} lines that doubled (EU, UK, US) · objects inside the band whose words are near a line: ≥0.3 ${tally.customs[0.3]} · ≥0.4 ${tally.customs[0.4]} · ≥0.5 ${tally.customs[0.5]} · ≥0.6 ${tally.customs[0.6]}`);
   }
   if (reads) out.push(`market: read ${reads.read} of ${reads.asked} · quiet ${reads.quiet} · known ${reads.known} · unread ${reads.unread}`);
   if (clock) out.push(clock.days >= 2 && Number.isFinite(clock.steps) ? `listing-number clock: ${clock.ok ? "proven" : "not proven"} · ${clock.days} days ${clock.from} → ${clock.to} · rose on ${Math.round(clock.steps * 100)}% of the steps · pace ${Math.round(clock.perDay * 1e5) / 1e5} a day` : `listing-number clock: not measured (${clock.days} days)`);
