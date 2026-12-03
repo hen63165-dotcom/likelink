@@ -385,7 +385,7 @@ function Footer({ graph = null }) {
         </p>
       ) : null}
       <div className="lx-wrap mt-6 flex flex-wrap items-center justify-between gap-3 text-[12px]">
-        <span className="lx-mute">© {year} LikeLink · כל הזכויות שמורות</span>
+        <span className="lx-mute">© {year} LikeLink · {L("כל הזכויות שמורות", "All rights reserved")}</span>
         <LangToggle />
       </div>
     </footer>
