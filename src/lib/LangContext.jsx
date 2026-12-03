@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { storage } from "./storage.js";
 import { translations, categoryLabels } from "./i18n.js";
 
@@ -7,11 +7,13 @@ const LANG_KEY = "ui:lang";
 
 export function LangProvider({ children }) {
   const [lang, setLangState] = useState("he");
+  // Once a page or the visitor chose a language, the saved choice read later never overrides it.
+  const chosen = useRef(false);
 
   useEffect(() => {
     (async () => {
       const res = await storage.get(LANG_KEY, false);
-      if (res && (res.value === "he" || res.value === "en")) setLangState(res.value);
+      if (!chosen.current && res && (res.value === "he" || res.value === "en")) setLangState(res.value);
     })();
   }, []);
 
@@ -20,9 +22,12 @@ export function LangProvider({ children }) {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const setLang = useCallback((l) => {
+  // `persist: false`: a page whose address names its language (/radar, /en/radar) sets it for itself
+  // and leaves the visitor's saved choice as it was.
+  const setLang = useCallback((l, { persist = true } = {}) => {
+    chosen.current = true;
     setLangState(l);
-    storage.set(LANG_KEY, l, false);
+    if (persist) storage.set(LANG_KEY, l, false);
   }, []);
 
   const dict = translations[lang];

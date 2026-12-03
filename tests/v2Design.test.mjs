@@ -273,7 +273,8 @@ test("the stories: the radar's own story first (a number, never the sealed produ
   assert.match(strip, /aria-label=\{L\("סגירה", "Close"\)\}/);
   assert.match(strip, /const truth = storyLabel\(s\);/, "every video story shows its truth label");
   assert.match(read("src/components/discover/radarHome.jsx"), /<StoryStrip board=\{board\}/);
-  assert.match(read("src/components/discover/radar.jsx"), /<StoryStrip board=\{board\}/);
+  // The radar page is for sellers, brands and importers (the owner, 2.12): the stories stay on the home.
+  assert.doesNotMatch(read("src/components/discover/radar.jsx"), /<StoryStrip /);
 });
 
 test("a Hebrew name from a fixed list of what things are, skipping what an accessory fits; the seller's words in the drawer", async () => {
@@ -287,7 +288,8 @@ test("a Hebrew name from a fixed list of what things are, skipping what an acces
   const radar = read("src/components/discover/radar.jsx");
   const fresh = radar.slice(radar.indexOf("function FreshRisers("), radar.indexOf("\nfunction ", radar.indexOf("function FreshRisers(") + 10));
   assert.match(fresh, /<EditorialCard/);
-  assert.match(fresh, /title=\{cardTitle\(r\.title, AREA_HE\[r\.category\]\)\}/);
+  // The Hebrew page draws the Hebrew name; the English page (/en/radar, 2.12) the same dictionary's English noun.
+  assert.match(fresh, /title=\{L\(cardTitle\(r\.title, AREA_HE\[r\.category\]\), enCardTitle\(r\.title\)\)\}/);
   assert.match(fresh, /<p className="lx-ed-seller">[^\n]*<span dir="ltr">\{r\.title\}<\/span>/, "the seller's English words live inside the drawer");
   assert.doesNotMatch(fresh, /כפתור החנות הוא קישור שותפים|השם הוא המילים של המוכר|קצב של שבוע הוא הסימן המוקדם/, "no repeated lines between the cards");
   assert.match(fresh, /className="lx-ed-cta">\{L\("לחנות", "Store"\)\}<span className="lx-ed-ad">\{L\("פרסומת", "Ad"\)\}<\/span>/, "the store button still says it is an ad, next to the link");
