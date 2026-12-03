@@ -118,3 +118,21 @@ test("a seller title that names a brand stays hidden on the takeoff list", () =>
   assert.match(page, /!x\.brand && !identityRefusal\(x\.title\)/);
   assert.match(page, /x\.phrase && !x\.brand && !identityRefusal\(x\.title\) && !identityRefusal\(x\.phrase\)/);
 });
+
+test("/en/radar's first paint is an English document, and both radar addresses name each other", async () => {
+  const { radarStaticMainEn, withRadarAlternates, withRadarMainEn } = await import("../src/lib/radar/staticEn.js");
+  const shell = '<!doctype html>\n<html lang="he" dir="rtl">\n  <head>\n    <meta property="og:locale" content="he_IL" />\n    <meta property="og:locale:alternate" content="en_US" />\n  </head>\n  <body><div dir="rtl" lang="he" class="ll-first"><main><h1>ההמלצות של היוצרים</h1></main></div></body>\n</html>';
+  const out = withRadarAlternates(withRadarMainEn(shell, board), "https://likelink2.vercel.app");
+  assert.match(out, /<html lang="en" dir="ltr">/);
+  assert.match(out, /<div dir="ltr" lang="en" class="ll-first">/);
+  assert.match(out, /<meta property="og:locale" content="en_US" \/>/);
+  assert.match(out, /hreflang="he" href="https:\/\/likelink2\.vercel\.app\/radar"/);
+  assert.match(out, /hreflang="en" href="https:\/\/likelink2\.vercel\.app\/en\/radar"/);
+  const main = out.slice(out.indexOf("<main>"), out.indexOf("</main>"));
+  assert.ok(!HEBREW.test(main.replace(/<a href="\/radar" hreflang="he" lang="he">עברית<\/a>/, "")), "English only, the language link aside");
+  assert.match(radarStaticMainEn(null), /LikeLink Radar: early supply and demand signals for ecommerce/);
+  assert.doesNotMatch(radarStaticMainEn(null), /<h2>Today<\/h2>/, "without a board only the fixed facts");
+  assert.doesNotMatch(main, /\b(not|never|no|only|first in the world|before everyone)\b/i);
+  const pre = read("scripts/prerender-products.mjs");
+  assert.match(pre, /page\.path === "\/en\/radar" \? withRadarMainEn\(head, radarBoard\)/);
+});

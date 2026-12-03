@@ -44,7 +44,8 @@ test("the shell's first paint swaps its <main>, and the build writes it into /ra
   assert.doesNotMatch(out, /ההמלצות של היוצרים/);
   assert.match(out, /רדאר הטרנדים של LikeLink2/);
   const build = readFileSync("scripts/prerender-products.mjs", "utf8");
-  assert.match(build, /page\.path === "\/radar" \? withRadarMain\(head, radarBoard\) : head/);
+  // /en/radar gets its own English first paint (src/lib/radar/staticEn.js, the owner, 2.12); every other page keeps the shell.
+  assert.match(build, /page\.path === "\/radar" \? withRadarMain\(head, radarBoard\) : page\.path === "\/en\/radar" \? withRadarMainEn\(head, radarBoard\) : head/);
   const llms = readFileSync("public/llms.txt", "utf8");
   assert.match(llms, /\/radar/);
   assert.ok(llms.includes(RADAR_CLAIM.en), "AI engines read the same sentence in llms.txt");
