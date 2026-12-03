@@ -1,0 +1,244 @@
+// 🏹 The hunter (radar-v3): the owner's rule as numbers, the gate, supply velocity, the two-families
+// rule, the sealed sheet and its grading — and the promises around it: it only reads the radar, it
+// keeps nothing in the clear, and its public log never names a product.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { HUNTER, boxReport, familiesOf, gradePick, hunt, indexSignals, nameOf, objectsOf, picksOf, publicLines, quietOf, recordOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
+import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
+
+const TODAY = "2026-12-04";
+const day = (n) => new Date(Date.parse(`${TODAY}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const axis = (i, n = 12) => Array.from({ length: n }, (_, k) => (k === i ? 1 : 0));
+
+/** A small world: one object spreading across stores, a crowded one, a brand, a holiday, a cold one. */
+function world() {
+  const pool = {};
+  const items = {};
+  const vectors = {};
+  let id = 1000;
+  const add = (title, vec, { shop, first, orders, category = "home", was = null } = {}) => {
+    const k = String(++id);
+    pool[k] = { id: k, title, image: `https://ae01.alicdn.com/kf/${k}.jpg`, link: `https://s.click.aliexpress.com/e/${k}`, price: 20, category, first, seen: TODAY, orders, ...(shop ? { shop: String(shop) } : {}) };
+    items[k] = was === null ? [[TODAY, orders]] : [[day(-7), was], [TODAY, orders]];
+    vectors[k] = vec;
+    return k;
+  };
+  // The area's first reading (its seed) was 20 days ago; two stores sold the lamp then.
+  add("cloud humidifier lamp desk seed", axis(0), { shop: 1, first: day(-20), orders: 60, was: 30 });
+  add("cloud humidifier lamp night seed", axis(0), { shop: 2, first: day(-20), orders: 50, was: 25 });
+  // Four more stores this week.
+  for (const s of [3, 4, 5, 6]) add("cloud humidifier lamp bedroom", axis(0), { shop: s, first: day(-2), orders: 40, was: 10 });
+  // An object inside the band nobody else named (the control pool).
+  for (const s of [11, 12, 13]) add("magnetic spice rack fridge", axis(1), { shop: s, first: day(-10), orders: 30 });
+  // A crowded one: 41 stores.
+  for (let s = 100; s < 141; s++) add("silicone ice tray mold", axis(2), { shop: s, first: day(-3), orders: 5 });
+  // A brand, a holiday, a cold one, a sold one, a single listing.
+  for (const s of [21, 22, 23]) add("lego compatible brick set", axis(3), { shop: s, first: day(-3), orders: 60 });
+  for (const s of [31, 32, 33]) add("christmas tree ornament balls", axis(4), { shop: s, first: day(-3), orders: 60 });
+  for (const s of [41, 42, 43]) add("bamboo drawer organizer tray", axis(5), { shop: s, first: day(-3), orders: 5 });
+  for (const s of [51, 52, 53]) add("rotating makeup organizer stand", axis(6), { shop: s, first: day(-3), orders: 400 });
+  add("folding laundry basket", axis(7), { shop: 61, first: day(-3), orders: 100 });
+  // The "home" area's seed day must exist for the lamp's two old stores to count as before.
+  return { pool, items, vectors };
+}
+
+test("the owner's rule is the hunter's numbers (3–40 stores, 50–800 orders, two families in 14 days, graded after 14 days)", () => {
+  assert.deepEqual(HUNTER.band, { min: 3, max: 40 });
+  assert.deepEqual(HUNTER.orders, { min: 50, max: 800 });
+  assert.equal(HUNTER.minFamilies, 2);
+  assert.equal(HUNTER.windowDays, 14);
+  assert.equal(HUNTER.gradeDays, 14);
+  assert.equal(HUNTER.hitStores, 25);
+});
+
+test("an object is its listings by meaning; its stores are counted once each, this week against before", () => {
+  const w = world();
+  const objects = objectsOf(w.pool, w.items, w.vectors, TODAY);
+  const lamp = objects.find((o) => o.name && o.name.includes("humidifier"));
+  assert.ok(lamp, "the lamp is one object");
+  assert.equal(lamp.n, 6);
+  assert.equal(lamp.stores, 6);
+  assert.equal(lamp.before, 2, "the two stores of the area's first reading are 'before'");
+  assert.equal(lamp.fresh, 4);
+  assert.equal(lamp.jumped, true, "2 stores → 6 is a jump");
+  assert.equal(lamp.orders, 60 + 50 + 4 * 40);
+  assert.ok(lamp.grew && lamp.grew.was === 95 && lamp.grew.now === 270);
+  assert.equal(lamp.refusal, null);
+  assert.equal(lamp.samples.length, 3);
+});
+
+test("the name is the most specific phrase its listings share, never one listing's quirk", () => {
+  const df = new Map([["humidifier lamp", 6], ["cloud humidifier", 6], ["lamp bedroom", 4], ["led lamp", 400]]);
+  assert.equal(nameOf(["led lamp cloud humidifier lamp", "cloud humidifier lamp bedroom", "cloud humidifier lamp desk"], df), "cloud humidifier");
+  assert.equal(nameOf(["alpha beta"], new Map()), null, "one listing names nothing");
+});
+
+test("the gate: a brand, a holiday, a crowd, a cold or sold object and a lone listing never reach the sheet", () => {
+  const w = world();
+  const h = hunt(w, TODAY);
+  const keys = [...h.candidates, ...h.controlPool].map((o) => o.name);
+  assert.equal(h.tally.refused.brand, 1);
+  assert.equal(h.tally.refused.seasonal, 1);
+  assert.equal(h.tally.crowded, 1);
+  assert.equal(h.tally.cold, 1);
+  assert.equal(h.tally.sold, 1);
+  assert.equal(h.tally.single, 1);
+  assert.ok(!keys.some((k) => /lego|christmas|ice tray|drawer|makeup|laundry/.test(k)), keys.join(", "));
+});
+
+test("two worlds agree: a candidate needs two independent families inside 14 days; one family is the control pool", () => {
+  const w = world();
+  const h = hunt(w, TODAY);
+  // The lamp: its stores jumped (factories) and its orders rose beyond the noise (buyers).
+  assert.equal(h.candidates.length, 1);
+  assert.deepEqual(h.candidates[0].families.map((f) => f.family), ["factories", "buyers"]);
+  assert.equal(h.controlPool.length, 1, "the spice rack: inside the band, named by nobody");
+  assert.equal(h.controlPool[0].families.length, 0);
+  // The other doors count when the radar read them inside the window, and never when older.
+  const rack = h.controlPool[0];
+  const hauls = { [rack.name]: { [day(-3)]: ["c1", "c2"], [day(-1)]: ["c3"] } };
+  const shopWords = { days: [day(-1)], w: { [rack.name]: { [day(-1)]: 2 } } };
+  const idx = indexSignals({ hauls, shopWords }, TODAY);
+  assert.deepEqual(familiesOf(rack, idx).map((f) => f.family), ["creators", "shops"]);
+  const old = indexSignals({ hauls: { [rack.name]: { [day(-20)]: ["c1", "c2", "c3"] } } }, TODAY);
+  assert.deepEqual(familiesOf(rack, old), []);
+  const withDoors = hunt({ ...w, hauls, shopWords }, TODAY);
+  assert.equal(withDoors.candidates.length, 2);
+});
+
+test("only a market read quiet becomes a call; a control goes through the same check; unread waits", () => {
+  const w = world();
+  const h = hunt(w, TODAY);
+  const lamp = h.candidates[0];
+  const rack = h.controlPool[0];
+  const quiet = (k) => ({ unknown: true, reason: "UNKNOWN", phrase: k, similar: 31, buzz: [] });
+  assert.equal(quietOf(null), "UNMEASURED");
+  assert.equal(quietOf({ unknown: false, reason: "NOT_CHECKED" }), "UNMEASURED");
+  assert.equal(quietOf({ unknown: false, reason: "SATURATED", similar: 5000 }), "KNOWN");
+  let p = picksOf(h, {}, TODAY);
+  assert.deepEqual([p.calls.length, p.controls.length, p.unmeasured.length], [0, 0, 1]);
+  p = picksOf(h, { [lamp.key]: { unknown: false, reason: "BUZZ", similar: 40, buzz: ["tiktok"] } }, TODAY);
+  assert.deepEqual([p.calls.length, p.known.length], [0, 1]);
+  p = picksOf(h, { [lamp.key]: quiet(lamp.key), [rack.key]: quiet(rack.key) }, TODAY);
+  assert.equal(p.calls.length, 1);
+  assert.equal(p.calls[0].role, "call");
+  assert.equal(p.calls[0].due, day(14));
+  assert.equal(p.calls[0].similar, 31);
+  assert.equal(p.controls.length, 1);
+  assert.equal(p.controls[0].role, "control");
+});
+
+test("the sheet's text is deterministic, sorted, and names its own rule", () => {
+  const picks = [
+    { key: "b thing", role: "control", at: TODAY, due: day(14), stores: 3, before: 3, orders: 90, families: [], similar: 12 },
+    { key: "a thing", role: "call", at: TODAY, due: day(14), stores: 6, before: 2, orders: 270, families: ["factories", "buyers"], similar: 31 },
+  ];
+  const text = sheetText(TODAY, picks);
+  assert.equal(text, sheetText(TODAY, [...picks].reverse()));
+  const lines = text.split("\n");
+  assert.equal(lines[0], `hunter|v0|${TODAY}|hit=25stores-or-noise|days=14`);
+  assert.equal(lines[1], `a thing|call|${TODAY}|6|2|270|factories+buyers|31|${day(14)}`);
+  assert.equal(lines[2], `b thing|control|${TODAY}|3|3|90|-|12|${day(14)}`);
+});
+
+test("a grade waits for its day, follows the sealed rule, and is never changed after", () => {
+  const pick = { key: "a thing", role: "call", at: TODAY, due: day(14), stores: 6 };
+  assert.equal(gradePick(pick, { stores: 30, listings: 30 }, day(13)).grade, undefined, "never before its day");
+  const hit = gradePick(pick, { stores: 25, listings: 30 }, day(14));
+  assert.deepEqual([hit.grade, hit.by, hit.storesAt], ["HIT", "stores", 25]);
+  assert.equal(gradePick(pick, { stores: 8, listings: 9, check: { unknown: false, reason: "BUZZ" } }, day(14)).by, "buzz");
+  assert.equal(gradePick(pick, { stores: 8, listings: 9, check: { unknown: false, reason: "SATURATED" } }, day(14)).by, "listings");
+  assert.equal(gradePick(pick, { stores: 8, listings: 9 }, day(14)).grade, "MISS");
+  assert.equal(gradePick(pick, { stores: 0, listings: 0, check: { unknown: true, reason: "UNKNOWN" } }, day(14)).grade, "MISS");
+  assert.equal(gradePick(pick, { stores: 0, listings: 0 }, day(15)).grade, undefined, "unread waits three days");
+  assert.equal(gradePick(pick, { stores: 0, listings: 0 }, day(18)).grade, "UNREAD");
+  assert.equal(gradePick(hit, { stores: 0, listings: 0 }, day(20)), hit, "a grade is never edited");
+  const rec = recordOf([{ picks: [hit, { ...pick, role: "control", grade: "MISS" }, { ...pick, grade: "UNREAD" }, pick] }]);
+  assert.deepEqual([rec.call.hits, rec.call.graded, rec.call.unread, rec.call.open, rec.control.graded, rec.edge], [1, 1, 1, 1, 1, null]);
+});
+
+test("the stores near a pick's centre are counted from today's pool", () => {
+  const w = world();
+  const lamp = objectsOf(w.pool, w.items, w.vectors, TODAY).find((o) => o.name && o.name.includes("humidifier"));
+  assert.deepEqual(storesNear(lamp.centre, w.pool, w.vectors), { stores: 6, listings: 6 });
+  assert.deepEqual(unpackVector(packVector(axis(2))), axis(2));
+});
+
+test("the box report and the public lines are numbers only: never a title, a name or an item id", () => {
+  const w = world();
+  const box = boxReport({ ...w, prelaunch: { days: [day(-8), TODAY], ps: { "cloud humidifier": { 1: day(-1), 2: day(-1), 3: day(-1) } } } }, TODAY);
+  assert.equal(box.pool, Object.keys(w.pool).length);
+  assert.equal(box.prelaunch.stores3, 1);
+  assert.equal(box.history.twoReadings, 6);
+  const h = hunt(w, TODAY);
+  const lines = publicLines({ box, tally: h.tally, picks: picksOf(h, {}, TODAY), record: recordOf([]), sha: "ab".repeat(32), ots: 2, reads: { asked: 2, read: 0, quiet: 0, known: 0, unread: 2 } }).join("\n");
+  for (const e of Object.values(w.pool)) {
+    assert.ok(!lines.includes(e.id), `item id ${e.id} in the public lines`);
+    for (const word of e.title.split(" ").filter((x) => x.length > 5)) assert.ok(!lines.includes(word), `"${word}" in the public lines`);
+  }
+});
+
+test("the morning run keeps only encrypted files, prints no product, and seals one sheet a day", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "hunter-in-"));
+  const out = mkdtempSync(join(tmpdir(), "hunter-out-"));
+  const w = world();
+  writeFileSync(join(dir, "fresh.json"), JSON.stringify(w.pool));
+  writeFileSync(join(dir, "items.json"), JSON.stringify(w.items));
+  writeFileSync(join(dir, "embeds.json"), JSON.stringify({ model: "test", vecs: Object.fromEntries(Object.entries(w.vectors).map(([k, v]) => [k, packVector(v)])) }));
+  const env = { AUTOPILOT_SECRET: "a-test-secret-of-its-own", HUNTER_NET: "0" };
+  const logs = [];
+  const boom = () => { throw new Error("the network was asked while it is off"); };
+  const res = await run({ dir, out, env, fetchImpl: boom, log: (l) => logs.push(l) });
+  assert.equal(res.ok, true);
+  assert.equal(res.today, TODAY);
+  assert.deepEqual(readdirSync(out).sort(), [HUNTER_STATE, VIEW_FILE].sort());
+  const text = logs.join("\n");
+  for (const e of Object.values(w.pool)) assert.ok(!text.includes(e.id) && !text.includes("humidifier") && !text.includes("spice"), "a product in the log");
+  for (const f of [HUNTER_STATE, VIEW_FILE]) {
+    const raw = readFileSync(join(out, f)).toString("latin1");
+    assert.ok(!raw.includes("humidifier") && !raw.includes("spice rack"), `${f} holds a product in the clear`);
+  }
+  const mine = JSON.parse(openAny(readFileSync(join(out, HUNTER_STATE)), stateKeys(env)).files["hunter.json"]);
+  assert.equal(mine.sheets.length, 1);
+  assert.equal(mine.sheets[0].d, TODAY);
+  assert.match(mine.sheets[0].sha, /^[0-9a-f]{64}$/);
+  // Unread market → nothing is called: the candidate waits.
+  assert.equal(mine.sheets[0].picks.length, 0);
+  const again = await run({ dir, out, env, fetchImpl: boom, log: () => {} });
+  assert.equal(again.sha, res.sha, "a second run the same day keeps the first sheet");
+  assert.equal(JSON.parse(openAny(readFileSync(join(out, HUNTER_STATE)), stateKeys(env)).files["hunter.json"]).sheets.length, 1);
+  // A wrong key opens nothing.
+  assert.throws(() => openAny(readFileSync(join(out, HUNTER_STATE)), stateKeys({ AUTOPILOT_SECRET: "another-secret" })));
+});
+
+test("the view opens only with the viewing key's private half", () => {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
+  const box = JSON.parse(sealView({ hello: "מועמדים" }, publicKey).toString("utf8"));
+  assert.ok(!JSON.stringify(box).includes("מועמדים"));
+  const key = privateDecrypt({ key: privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(box.k, "base64"));
+  const d = createDecipheriv("aes-256-gcm", key, Buffer.from(box.iv, "base64"));
+  d.setAuthTag(Buffer.from(box.tag, "base64"));
+  assert.deepEqual(JSON.parse(Buffer.concat([d.update(Buffer.from(box.body, "base64")), d.final()]).toString("utf8")), { hello: "מועמדים" });
+  assert.match(readFileSync("radar-v3/view-key.pem", "utf8"), /^-----BEGIN PUBLIC KEY-----/, "only a public key is in the repository");
+});
+
+test("zero touch: nothing that exists loads the hunter, and the hunter writes nothing of the radar's", () => {
+  const walk = (d) => (existsSync(d) ? readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (f === "node_modules" ? [] : walk(p)) : [p]; }) : []);
+  const others = [...walk("src"), ...walk("api"), ...walk("radar-v2"), ...walk("scripts/catalog"), ...walk("scripts/radar-v2"), ...walk("netlify")].filter((p) => /\.(m?js|jsx)$/.test(p));
+  for (const p of others) assert.ok(!/radar-v3/.test(readFileSync(p, "utf8")), `${p} loads the hunter`);
+  const runner = readFileSync("scripts/radar-v3/run.mjs", "utf8");
+  assert.ok(!/\bpack\(|radar-state\.mjs["'] pack|writeFileSync\(join\(dir/.test(runner), "the runner writes into the radar's state");
+  assert.ok(!/YOUTUBE/i.test(runner + readFileSync("radar-v3/lib/hunter.js", "utf8")), "the hunter asks YouTube");
+  const wf = readFileSync(".github/workflows/radar-v3.yml", "utf8");
+  assert.ok(!/YOUTUBE_API_KEY|SUPABASE|PAYPAL|TELEGRAM/.test(wf), "a key the hunter has no use for");
+  assert.ok(!/release upload radar(?!-v3)/.test(wf) && !/radar-state\.mjs pack/.test(wf), "the workflow writes the radar's release");
+  const uploads = [...wf.matchAll(/release upload radar-v3 ([^\n]+)/g)].flatMap((m) => m[1].split(/\s+/).filter((x) => x && !x.startsWith("--")));
+  assert.ok(uploads.length > 0);
+  for (const f of uploads) assert.match(f, /\.enc$/, `${f} would be uploaded in the clear`);
+  assert.ok(!/branches:\s*\[?\s*["']?main/.test(wf), "the hunter runs from main before the owner's yes");
+});

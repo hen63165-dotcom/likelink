@@ -1,0 +1,389 @@
+// 🏹 The hunter (radar-v3, v0). The owner, 3.12.2026: "everything united, now, on tomorrow's
+// reading, with nothing that exists touched".
+//
+// One pass over the readings the radar already keeps (its encrypted state, opened read only on the
+// runner), under her four layers:
+//   1. where a product is born    — the doors the radar reads: new listings and their stores, the
+//                                    stores listing a name nobody has bought yet, first creators
+//                                    (haul videos), new shop domains;
+//   2. supply velocity            — how many DIFFERENT stores sell the same object this week against
+//                                    a week earlier (an object = listings whose titles mean the same);
+//   3. the clean gate             — a physical thing with a name, never a brand, a maker's label, a
+//                                    model code, a holiday or an unlisted kind;
+//   4. two worlds agree           — at least two independent families of signals inside 14 days, the
+//                                    object sold by 3–40 stores, still 50–800 orders together, and
+//                                    the market read quiet (few listings for its name, no buzz).
+// Every morning's picks are a sealed sheet with a control drawn beside them, graded 14 days later by
+// one rule written here before the first morning. Nothing here writes to the radar: it only reads.
+// Pure and deterministic; the runner (scripts/radar-v3/run.mjs) does the reading and the sealing.
+import { groupByMeaning, kindLabel } from "../../src/lib/growth/newKinds.js";
+import { growthOverDays, isSeasonal, listingAge } from "../../src/lib/growth/freshRisers.js";
+import { keyOf, namesAThing } from "../../src/lib/growth/beforeNoise.js";
+import { identityRefusal } from "../../src/lib/growth/storeGate.js";
+import { hasBrandName, isNotListedKind } from "../../src/lib/growth/deals.js";
+import { covered, phrasesOf } from "../../src/lib/growth/radarDiscovery.js";
+
+export const HUNTER = Object.freeze({
+  v: 0,
+  sim: 0.86, // titles this alike are the same object (a kind's 0.8 is wider on purpose)
+  band: Object.freeze({ min: 3, max: 40 }), // different stores selling the object
+  orders: Object.freeze({ min: 50, max: 800 }), // its 30-day orders together
+  weekDays: 7,
+  windowDays: 14,
+  jump: 2, // the stores at least doubled against a week earlier
+  minNewStores: 3, // stores the radar first saw selling it this week
+  minChannels: 3, // different channels showing it in haul videos
+  minShopDomains: 2, // new domains named after it
+  buyersP: 0.01, // the orders' rise beyond counting noise (against a +10% week)
+  minFamilies: 2,
+  gradeDays: 14,
+  hitStores: 25,
+  unreadDays: 3,
+  show: 12,
+  minControls: 3,
+  maxControls: 6,
+  quietReads: 20, // market reads a morning, picks and controls together
+});
+export const FAMILIES = Object.freeze(["factories", "buyers", "creators", "shops"]);
+export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "unlisted", "seasonal", "watched"]);
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const gap = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+const seriesOf = (s) => (Array.isArray(s) ? s : []).filter((r) => Array.isArray(r) && DAY.test(String(r[0])) && Number.isFinite(Number(r[1]))).map((r) => [String(r[0]), Number(r[1])]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+
+/** FNV-1a, for an order nobody chooses (the controls). */
+export function fnv(text = "") {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+const unit = (v) => { const n = Math.sqrt(dot(v, v)) || 1; return Array.from(v, (x) => x / n); };
+
+/**
+ * The object's own name: among the two-word phrases at least half its listings share, first those
+ * nearly all of them share (four in five: a phrase of some listings only is their quirk), then the
+ * one the fewest of the pool's titles hold (the most specific), then the one that comes first in
+ * the titles. Else the phrase most of them share.
+ */
+export function nameOf(titles = [], df = new Map()) {
+  const count = new Map();
+  const place = new Map();
+  for (const t of titles) [...new Set(phrasesOf(t))].forEach((p, i) => { count.set(p, (count.get(p) || 0) + 1); place.set(p, (place.get(p) || 0) + i); });
+  const need = Math.max(2, Math.ceil(titles.length / 2));
+  const shared = [...count.entries()].filter(([, n]) => n >= need);
+  if (!shared.length) return titles.length >= 2 ? kindLabel(titles) : null;
+  const most = (n) => (n * 5 >= titles.length * 4 ? 0 : 1);
+  const at = (p) => place.get(p) / count.get(p);
+  shared.sort((a, b) => most(a[1]) - most(b[1]) || (df.get(a[0]) ?? 1e9) - (df.get(b[0]) ?? 1e9) || b[1] - a[1] || at(a[0]) - at(b[0]) || (a[0] < b[0] ? -1 : 1));
+  return shared[0][0];
+}
+
+/** Why an object never becomes a candidate, or null. */
+export function refusalOf({ name, key, titles = [] } = {}, { concepts = [] } = {}) {
+  if (!name || !key) return "unnamed";
+  if (!namesAThing(key)) return "not_a_thing";
+  const id = identityRefusal(name);
+  if (id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || titles.some((t) => hasBrandName(t))) return "brand";
+  if (id === "unlisted_kind" || titles.some((t) => isNotListedKind(t))) return "unlisted";
+  if (isSeasonal(name) || titles.filter((t) => isSeasonal(t)).length * 2 >= titles.length) return "seasonal";
+  if (covered(name, concepts)) return "watched";
+  return null;
+}
+
+/**
+ * Every object in the pool: listings whose titles mean the same, with the stores selling it.
+ * A store is "before" when it sold the object a week ago or at its area's first reading (its age is
+ * then unknown), "fresh" when the radar first saw it selling the object this week.
+ */
+export function objectsOf(pool = {}, items = {}, vectors = {}, today, { rules = HUNTER, concepts = [], df = null } = {}) {
+  const all = Object.values(pool || {}).filter((e) => e?.id && e.title);
+  const start = {};
+  for (const e of all) if (DAY.test(String(e.first || "")) && (!start[e.category] || e.first < start[e.category])) start[e.category] = e.first;
+  const counts = df instanceof Map ? df : (() => { const m = new Map(); for (const e of all) for (const p of new Set(phrasesOf(e.title))) m.set(p, (m.get(p) || 0) + 1); return m; })();
+  const rows = all.filter((e) => Array.isArray(vectors?.[e.id]) && vectors[e.id].length).sort((a, b) => (Number(b.orders) || 0) - (Number(a.orders) || 0) || (a.id < b.id ? -1 : 1));
+  const groups = groupByMeaning(rows.map((e) => vectors[e.id]), { sim: rules.sim });
+  const weekAgo = addDays(today, -rules.weekDays);
+  const windowAgo = addDays(today, -rules.windowDays);
+  const out = [];
+  for (const g of groups) {
+    const members = g.map((i) => rows[i]);
+    const shops = new Map();
+    for (const m of members) {
+      if (!m.shop) continue;
+      const seed = !DAY.test(String(m.first || "")) || m.first === start[m.category];
+      const was = shops.get(m.shop);
+      shops.set(m.shop, { first: was && was.first < m.first ? was.first : m.first, seed: Boolean(was?.seed) || seed });
+    }
+    const per = [...shops.values()];
+    const stores = per.length;
+    const before = per.filter((s) => s.seed || s.first <= weekAgo).length;
+    const in14 = per.filter((s) => !s.seed && s.first > windowAgo).length;
+    let orders = 0;
+    let was = 0;
+    let now = 0;
+    const spans = [];
+    for (const m of members) {
+      const s = seriesOf(items?.[m.id]);
+      const last = s.length ? s[s.length - 1] : null;
+      const cur = last ? last[1] : Number(m.orders);
+      if (Number.isFinite(cur)) orders += cur;
+      if (!last) continue;
+      const older = s.filter((r) => { const d = gap(r[0], last[0]); return d >= 3 && d <= 14; }).sort((a, b) => Math.abs(gap(a[0], last[0]) - 7) - Math.abs(gap(b[0], last[0]) - 7))[0];
+      if (older) { was += older[1]; now += last[1]; spans.push(gap(older[0], last[0])); }
+    }
+    const days = spans.length ? spans.reduce((s, d) => s + d, 0) / spans.length : 0;
+    const ev = was > 0 && now > 0 && days > 0 ? growthOverDays({ before: was, after: now, days }) : null;
+    const titles = members.map((m) => m.title);
+    const name = nameOf(titles, counts);
+    const key = name ? keyOf(name) : null;
+    const sum = new Array(vectors[members[0].id].length).fill(0);
+    for (const m of members) { const v = unit(vectors[m.id]); for (let k = 0; k < sum.length; k++) sum[k] += v[k]; }
+    const cats = new Map();
+    for (const m of members) cats.set(m.category, (cats.get(m.category) || 0) + 1);
+    out.push({
+      key,
+      name,
+      n: members.length,
+      members: members.map((m) => m.id).sort(),
+      stores,
+      before,
+      fresh: stores - before,
+      in14,
+      jumped: stores - before >= rules.minNewStores && stores >= rules.jump * Math.max(1, before),
+      orders,
+      grew: ev ? { was, now, days: Math.round(days * 10) / 10, p: ev.p, lowWeekPct: ev.lowWeekPct } : null,
+      category: [...cats.entries()].sort((a, b) => b[1] - a[1] || (String(a[0]) < String(b[0]) ? -1 : 1))[0]?.[0] ?? "",
+      first: members.map((m) => m.first).filter((d) => DAY.test(String(d || ""))).sort()[0] || null,
+      refusal: refusalOf({ name, key, titles }, { concepts }),
+      samples: [...members].sort((a, b) => (Number(b.orders) || 0) - (Number(a.orders) || 0) || (a.id < b.id ? -1 : 1)).slice(0, 3).map((m) => ({ id: m.id, title: m.title, image: m.image, orders: Number(m.orders) || 0, price: m.price ?? null })),
+      centre: unit(sum),
+    });
+  }
+  return out;
+}
+
+/** The other doors, by object key: what the radar already read, inside the window. */
+export function indexSignals({ noise = {}, prelaunch = {}, hauls = {}, shopWords = {} } = {}, today, { rules = HUNTER } = {}) {
+  const since = addDays(today, -rules.windowDays);
+  const inWindow = (d) => DAY.test(String(d || "")) && d > since && d <= today;
+  const pre = new Map();
+  for (const [ph, per] of Object.entries(prelaunch?.ps || {})) {
+    const k = keyOf(ph);
+    if (!k) continue;
+    const set = pre.get(k) || new Set();
+    for (const [shop, d] of Object.entries(per || {})) if (inWindow(d)) set.add(shop);
+    if (set.size) pre.set(k, set);
+  }
+  const creators = new Map();
+  for (const [ph, days] of Object.entries(hauls || {})) {
+    const k = keyOf(ph);
+    if (!k || !days || typeof days !== "object") continue;
+    const set = creators.get(k) || new Set();
+    for (const [d, list] of Object.entries(days)) if (inWindow(d)) for (const c of Array.isArray(list) ? list : []) set.add(c);
+    if (set.size) creators.set(k, set);
+  }
+  const shops = new Map();
+  for (const [w, per] of Object.entries(shopWords?.w || {})) {
+    if (!String(w).includes(" ")) continue;
+    const k = keyOf(w);
+    if (!k) continue;
+    let n = 0;
+    for (const [d, c] of Object.entries(per || {})) if (inWindow(d)) n += Number(c) || 0;
+    if (n) shops.set(k, (shops.get(k) || 0) + n);
+  }
+  const doors = new Map();
+  for (const [k, per] of Object.entries(noise?.sig || {})) {
+    const live = {};
+    for (const [door, v] of Object.entries(per || {})) if (inWindow(v?.last)) live[door] = Number(v.n) || 1;
+    if (Object.keys(live).length) doors.set(k, live);
+  }
+  return { pre, creators, shops, doors };
+}
+
+/** The independent families that named the object inside the window, each with what it rests on. */
+export function familiesOf(o, idx, { rules = HUNTER } = {}) {
+  const out = [];
+  const d = idx?.doors?.get(o.key) || {};
+  const pre = idx?.pre?.get(o.key)?.size || 0;
+  if (o.jumped || pre >= rules.minNewStores || d.prelaunch) out.push({ family: "factories", stores: o.stores, before: o.before, unsold: pre });
+  if ((o.grew && o.grew.p <= rules.buyersP) || d.listings) out.push({ family: "buyers", was: o.grew?.was ?? null, now: o.grew?.now ?? null, lowWeekPct: o.grew?.lowWeekPct ?? null });
+  const ch = idx?.creators?.get(o.key)?.size || 0;
+  if (ch >= rules.minChannels) out.push({ family: "creators", channels: ch });
+  const dom = idx?.shops?.get(o.key) || 0;
+  if (dom >= rules.minShopDomains || d.shops) out.push({ family: "shops", domains: dom });
+  return out;
+}
+
+/**
+ * The morning's hunt, before the market is read: the objects that pass the gate, sit inside the
+ * band and were named by two families (candidates), and those inside the band that one family or
+ * none named (the control pool, in an order seeded by the day).
+ */
+export function hunt(state = {}, today, { rules = HUNTER, concepts = [] } = {}) {
+  const objects = objectsOf(state.pool, state.items, state.vectors, today, { rules, concepts });
+  const idx = indexSignals(state, today, { rules });
+  const tally = { objects: objects.length, single: 0, refused: Object.fromEntries(REFUSALS.map((r) => [r, 0])), thin: 0, crowded: 0, cold: 0, sold: 0, inBand: 0, twins: 0, families: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 }, jumped: 0 };
+  const rows = [];
+  const seen = new Set();
+  for (const o of objects) {
+    if (o.n < 2) { tally.single++; continue; }
+    if (o.stores < rules.band.min) { tally.thin++; continue; }
+    if (o.stores > rules.band.max) { tally.crowded++; continue; }
+    if (o.refusal) { tally.refused[o.refusal]++; continue; }
+    if (!(o.orders >= rules.orders.min)) { tally.cold++; continue; }
+    if (o.orders > rules.orders.max) { tally.sold++; continue; }
+    if (seen.has(o.key)) { tally.twins++; continue; }
+    seen.add(o.key);
+    const families = familiesOf(o, idx, { rules });
+    tally.inBand++;
+    tally.families[Math.min(4, families.length)]++;
+    if (o.jumped) tally.jumped++;
+    rows.push({ ...o, families });
+  }
+  const strong = rows.filter((r) => r.families.length >= rules.minFamilies)
+    .sort((a, b) => b.families.length - a.families.length || b.stores / Math.max(1, b.before) - a.stores / Math.max(1, a.before) || b.fresh - a.fresh || a.orders - b.orders || (a.key < b.key ? -1 : 1));
+  const controlPool = rows.filter((r) => r.families.length < rules.minFamilies)
+    .sort((a, b) => fnv(`hunter|${today}|${a.key}`) - fnv(`hunter|${today}|${b.key}`) || (a.key < b.key ? -1 : 1));
+  return { tally, candidates: strong.slice(0, rules.show), waiting: Math.max(0, strong.length - rules.show), controlPool };
+}
+
+/** The market's answer for a name, in the hunter's words. */
+export const quietOf = (check) => (!check || check.reason === "NOT_CHECKED" ? "UNMEASURED" : check.unknown ? "QUIET" : "KNOWN");
+
+/**
+ * The morning's picks after the market was read (`checks`: key → the radar's own unknown check):
+ * a candidate the market read quiet is a call; beside the calls, as many controls (at least
+ * `minControls`) from the control pool, through the same check. Unread ones wait for tomorrow.
+ */
+export function picksOf(h, checks = {}, today, { rules = HUNTER } = {}) {
+  const due = addDays(today, rules.gradeDays);
+  const row = (o, role) => ({ key: o.key, name: o.name, role, at: today, due, stores: o.stores, before: o.before, orders: o.orders, families: o.families.map((f) => f.family), similar: Number.isFinite(checks[o.key]?.similar) ? checks[o.key].similar : null, members: o.members, centre: o.centre });
+  const calls = [];
+  const known = [];
+  const unmeasured = [];
+  for (const o of h.candidates || []) {
+    const q = quietOf(checks[o.key]);
+    if (q === "QUIET") calls.push(row(o, "call")); else if (q === "KNOWN") known.push(o.key); else unmeasured.push(o.key);
+  }
+  const want = Math.min(rules.maxControls, Math.max(rules.minControls, calls.length));
+  const controls = [];
+  for (const o of h.controlPool || []) {
+    if (controls.length >= want) break;
+    if (quietOf(checks[o.key]) === "QUIET") controls.push(row(o, "control"));
+  }
+  return { calls, controls, known, unmeasured };
+}
+
+/** The sheet's sealed text: one line a pick, sorted, under a header that names the rule. */
+export function sheetText(day, picks = []) {
+  const lines = picks.map((p) => `${p.key}|${p.role}|${p.at}|${p.stores}|${p.before}|${p.orders}|${p.families.join("+") || "-"}|${p.similar ?? ""}|${p.due}`).sort();
+  return [`hunter|v${HUNTER.v}|${day}|hit=${HUNTER.hitStores}stores-or-noise|days=${HUNTER.gradeDays}`, ...lines].join("\n");
+}
+
+/** How many different stores sell, today, what a pick's centre describes. */
+export function storesNear(centre = [], pool = {}, vectors = {}, { rules = HUNTER } = {}) {
+  const shops = new Set();
+  let listings = 0;
+  for (const e of Object.values(pool || {})) {
+    const v = vectors?.[e?.id];
+    if (!Array.isArray(v) || !v.length || dot(unit(v), centre) < rules.sim) continue;
+    listings++;
+    if (e.shop) shops.add(e.shop);
+  }
+  return { stores: shops.size, listings };
+}
+
+/**
+ * A pick's grade on its day, never edited after: HIT when the stores selling it reached the line or
+ * the market stopped being quiet (its name passed the saturation line, or the buzz arrived); MISS
+ * when it was read and neither happened; UNREAD when nothing could be read three days past due.
+ */
+export function gradePick(pick, { stores = null, listings = 0, check = null } = {}, today, { rules = HUNTER } = {}) {
+  if (!pick || pick.grade || !DAY.test(String(today || "")) || today < pick.due) return pick;
+  const q = quietOf(check);
+  if (Number.isFinite(stores) && stores >= rules.hitStores) return { ...pick, grade: "HIT", by: "stores", storesAt: stores, gradedOn: today };
+  if (q === "KNOWN") return { ...pick, grade: "HIT", by: check.reason === "BUZZ" ? "buzz" : "listings", storesAt: Number.isFinite(stores) ? stores : null, gradedOn: today };
+  if (listings > 0 || q === "QUIET") return { ...pick, grade: "MISS", storesAt: Number.isFinite(stores) ? stores : null, gradedOn: today };
+  return today > addDays(pick.due, rules.unreadDays) ? { ...pick, grade: "UNREAD", gradedOn: today } : pick;
+}
+
+/** The record, calls and controls apart; the edge only once both sides have three grades. */
+export function recordOf(sheets = []) {
+  const side = (role) => {
+    const all = sheets.flatMap((s) => s.picks || []).filter((p) => p.role === role);
+    const graded = all.filter((p) => p.grade === "HIT" || p.grade === "MISS");
+    const hits = graded.filter((p) => p.grade === "HIT").length;
+    return { picks: all.length, graded: graded.length, hits, unread: all.filter((p) => p.grade === "UNREAD").length, open: all.filter((p) => !p.grade).length, rate: graded.length ? Math.round((hits / graded.length) * 1000) / 10 : null };
+  };
+  const call = side("call");
+  const control = side("control");
+  return { call, control, edge: call.graded >= 3 && control.graded >= 3 ? Math.round((call.rate - control.rate) * 10) / 10 : null };
+}
+
+/**
+ * What is inside the box, in counts only (the audit of 3.12: "6,000 on paper is still a black box").
+ */
+export function boxReport({ pool = {}, items = {}, vectors = {}, prelaunch = {}, hauls = {}, shopWords = {}, noise = {} } = {}, today, { rules = HUNTER } = {}) {
+  const all = Object.values(pool || {}).filter((e) => e?.id);
+  const weekAgo = addDays(today, -rules.weekDays);
+  const firsts = all.map((e) => e.first).filter((d) => DAY.test(String(d || ""))).sort();
+  const withShop = all.filter((e) => e.shop);
+  let two = 0, isNew = 0, established = 0, noHistory = 0, grew = 0, fell = 0;
+  for (const e of all) {
+    const s = seriesOf(items?.[e.id]);
+    if (!s.length) { noHistory++; continue; }
+    const age = listingAge(s);
+    if (age?.state === "NEW") isNew++; else established++;
+    if (s.length < 2) continue;
+    two++;
+    const a = s[0][1];
+    const b = s[s.length - 1][1];
+    if (b >= a * 1.1 && b > a) grew++; else if (b <= a * 0.9 && b < a) fell++;
+  }
+  const ps = Object.values(prelaunch?.ps || {}).map((per) => Object.keys(per || {}).length);
+  const sig = Object.values(noise?.sig || {});
+  return {
+    day: today,
+    pool: all.length,
+    since: firsts[0] || null,
+    firstDays: new Set(firsts).size,
+    areas: new Set(all.map((e) => e.category)).size,
+    seenThisWeek: all.filter((e) => DAY.test(String(e.first || "")) && e.first > weekAgo).length,
+    withStore: withShop.length,
+    storeSince: withShop.map((e) => e.first).filter((d) => DAY.test(String(d || ""))).sort()[0] || null,
+    stores: new Set(withShop.map((e) => e.shop)).size,
+    withVector: all.filter((e) => Array.isArray(vectors?.[e.id]) && vectors[e.id].length).length,
+    history: { none: noHistory, newAtFirstReading: isNew, establishedAtFirstReading: established, twoReadings: two, grew, fell },
+    refusedAlone: { identity: all.filter((e) => identityRefusal(e.title)).length, seasonal: all.filter((e) => isSeasonal(e.title)).length },
+    prelaunch: { days: (prelaunch?.days || []).length, since: (prelaunch?.days || [])[0] || null, names: ps.length, stores3: ps.filter((n) => n >= rules.band.min).length, inBand: ps.filter((n) => n >= rules.band.min && n <= rules.band.max).length },
+    hauls: { names: Object.keys(hauls || {}).length },
+    shopWords: { days: (shopWords?.days || []).length, pairs: Object.keys(shopWords?.w || {}).filter((w) => w.includes(" ")).length },
+    doors: { names: sig.length, two: sig.filter((per) => Object.keys(per || {}).length >= 2).length },
+  };
+}
+
+/** The lines the public log may print: numbers and dates, never a name, a title or an id. */
+export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null } = {}) {
+  const out = [];
+  if (box) {
+    out.push(`box: ${box.pool} listings since ${box.since} over ${box.firstDays} days, ${box.areas} areas · first seen this week ${box.seenThisWeek}`);
+    out.push(`box: with a store id ${box.withStore} (since ${box.storeSince}), ${box.stores} stores · with a title vector ${box.withVector}`);
+    out.push(`box: order history none ${box.history.none} · new at first reading ${box.history.newAtFirstReading} · already selling ${box.history.establishedAtFirstReading} · two readings ${box.history.twoReadings} (grew ${box.history.grew}, fell ${box.history.fell})`);
+    out.push(`box: refused alone: brand/label/model/kind ${box.refusedAlone.identity} · holiday ${box.refusedAlone.seasonal}`);
+    out.push(`box: unsold listings: ${box.prelaunch.days} days since ${box.prelaunch.since}, ${box.prelaunch.names} names, ${box.prelaunch.stores3} with 3+ stores, ${box.prelaunch.inBand} inside the band`);
+    out.push(`box: haul names ${box.hauls.names} · shop-domain pairs ${box.shopWords.pairs} over ${box.shopWords.days} days · names from the radar's doors ${box.doors.names} (two doors ${box.doors.two})`);
+  }
+  if (tally) {
+    out.push(`hunt: ${tally.objects} objects · one listing ${tally.single} · under 3 stores ${tally.thin} · over 40 stores ${tally.crowded}`);
+    out.push(`hunt: refused: ${REFUSALS.map((r) => `${r} ${tally.refused[r]}`).join(" · ")} · under 50 orders ${tally.cold} · over 800 orders ${tally.sold} · same name twice ${tally.twins}`);
+    out.push(`hunt: inside the band ${tally.inBand} · stores jumped ${tally.jumped} · families 0/1/2/3/4: ${[0, 1, 2, 3, 4].map((k) => tally.families[k]).join("/")}`);
+  }
+  if (reads) out.push(`market: read ${reads.read} of ${reads.asked} · quiet ${reads.quiet} · known ${reads.known} · unread ${reads.unread}`);
+  if (picks) out.push(`sheet: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
+  if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);
+  if (record) out.push(`record: calls ${record.call.hits}/${record.call.graded} graded (${record.call.open} open) · controls ${record.control.hits}/${record.control.graded} (${record.control.open} open) · edge ${record.edge ?? "-"}`);
+  return out;
+}

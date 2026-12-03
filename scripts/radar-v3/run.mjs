@@ -1,0 +1,203 @@
+// 🏹 The hunter's morning (radar-v3/lib/hunter.js): runs AFTER the radar's own run, on the radar's
+// encrypted state opened read only on the runner. It writes nothing back to the radar.
+//   node scripts/radar-v3/run.mjs <dir with the unpacked radar state> <out dir>
+// Out (both encrypted; the repository and its releases are public):
+//   hunter.enc — the hunter's own state (its sealed sheets, their picks and grades), sealed like the
+//                radar's state (AES-256-GCM, scrypt), opened only with the machine's key;
+//   view.enc   — the morning's candidates for the owner's eyes, sealed to radar-v3/view-key.pem.
+// The log prints numbers and the sheet's SHA-256 only: never a name, a title or an item id.
+// Network (after the radar finished; HUNTER_NET=0 turns it off): at most HUNTER.quietReads names are
+// asked the radar's own two questions (the listings AliExpress counts for the name; Google's public
+// suggestions for it, robots.txt first), and the sheet's hash goes to the OpenTimestamps calendars.
+import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { HUNTER, boxReport, gradePick, hunt, picksOf, publicLines, quietOf, recordOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
+import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
+import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
+import { OTS_CALENDARS, hexBytes, otsProof, toBase64 } from "../../src/lib/growth/radarSeal.js";
+import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
+import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
+const SEARCH = "aliexpress.affiliate.product.query";
+export const HUNTER_STATE = "hunter.enc";
+export const VIEW_FILE = "view.enc";
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const readJson = (p, fallback) => { try { return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : fallback; } catch { return fallback; } };
+const sha256 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+
+/** One stored vector (int8, base64: scripts/catalog/radar-embed.mjs packVector). */
+export function unpackVector(s) {
+  const b = Buffer.from(String(s || ""), "base64");
+  return Array.from(new Int8Array(b.buffer, b.byteOffset, b.length), (x) => x / 127);
+}
+export function packVector(v) {
+  const b = new Int8Array(v.length);
+  for (let i = 0; i < v.length; i++) b[i] = Math.max(-127, Math.min(127, Math.round(v[i] * 127)));
+  return Buffer.from(b.buffer).toString("base64");
+}
+
+/** For the owner's eyes only: a random AES-256-GCM key wrapped with the viewing key (RSA-OAEP, SHA-256). */
+export function sealView(obj, publicPem) {
+  const key = randomBytes(32);
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", key, iv);
+  const body = Buffer.concat([c.update(Buffer.from(JSON.stringify(obj), "utf8")), c.final()]);
+  const wrapped = publicEncrypt({ key: publicPem, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key);
+  return Buffer.from(JSON.stringify({ v: 1, alg: "RSA-OAEP-256+A256GCM", k: wrapped.toString("base64"), iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), body: body.toString("base64") }));
+}
+
+/** The radar's state as the hunter reads it. */
+export function loadState(dir) {
+  const pool = readJson(join(dir, "fresh.json"), {});
+  const embeds = readJson(join(dir, "embeds.json"), {});
+  const vecs = embeds?.vecs && typeof embeds.vecs === "object" ? embeds.vecs : {};
+  const vectors = {};
+  for (const id of Object.keys(pool)) if (vecs[id]) vectors[id] = unpackVector(vecs[id]);
+  return {
+    pool,
+    items: readJson(join(dir, "items.json"), {}),
+    vectors,
+    prelaunch: readJson(join(dir, "prelaunch.json"), {}),
+    hauls: readJson(join(dir, "hauls.json"), {}),
+    shopWords: readJson(join(dir, "shop-words.json"), {}),
+    noise: readJson(join(dir, "noise.json"), {}),
+    discovered: readJson(join(dir, "discovered.json"), []),
+  };
+}
+
+/** The day of the reading the hunter reads: the newest day a listing was seen. */
+export const readingDay = (pool = {}) => Object.values(pool).map((e) => e?.seen).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""))).sort().pop() || null;
+
+async function marketReads(names, { env, fetchImpl, log }) {
+  const out = {};
+  const stats = { asked: names.length, read: 0, quiet: 0, known: 0, unread: 0 };
+  const e = aeEnv(env);
+  const store = Boolean(e.ALIEXPRESS_APP_KEY && e.ALIEXPRESS_APP_SECRET);
+  let suggest = false;
+  try {
+    const r = await fetchImpl(`${SUGGEST_HOST}/robots.txt`, { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) });
+    suggest = robotsAllows(r.status, r.status === 200 ? await r.text() : "", SUGGEST_PATH);
+  } catch { suggest = false; }
+  log(`market: store keys ${store ? "present" : "missing"} · suggestions door ${suggest ? "open" : "closed or unread"}`);
+  for (const { key, name } of names) {
+    let similar = null;
+    let suggestions = null;
+    if (store) {
+      try {
+        const res = await aeCall(SEARCH, { keywords: name, tracking_id: e.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "1" }, { env: e, fetchImpl, now: Date.now() });
+        const rr = res?.aliexpress_affiliate_product_query_response?.resp_result;
+        if (Number(rr?.resp_code) === 200) similar = Number(rr.result?.total_record_count);
+        else if (Number(rr?.resp_code) === 405) similar = 0;
+      } catch { /* unread stays unread */ }
+    }
+    if (suggest) {
+      try {
+        const r = await fetchImpl(suggestUrl(name, { hl: "en", gl: "us" }), { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) });
+        suggestions = r.status === 200 ? parseSuggest(await r.text()) : null;
+      } catch { suggestions = null; }
+      await pause(700);
+    }
+    const check = unknownCheck({ phrase: name, similar: Number.isFinite(similar) ? similar : null, suggestions });
+    out[key] = check;
+    const q = quietOf(check);
+    if (q === "UNMEASURED") stats.unread++; else { stats.read++; if (q === "QUIET") stats.quiet++; else stats.known++; }
+  }
+  return { checks: out, stats };
+}
+
+async function stamp(sha, fetchImpl) {
+  const proofs = [];
+  for (const cal of OTS_CALENDARS) {
+    try {
+      const res = await fetchImpl(`${cal}/digest`, { method: "POST", headers: { Accept: "application/vnd.opentimestamps.v1", "Content-Type": "application/x-www-form-urlencoded" }, body: hexBytes(sha), signal: AbortSignal.timeout(20_000) });
+      if (res.status === 200) proofs.push({ cal, b64: toBase64(otsProof(sha, new Uint8Array(await res.arrayBuffer()))) });
+    } catch { /* the other calendar may answer */ }
+  }
+  return proofs;
+}
+
+export async function run({ dir, out, env = process.env, fetchImpl = globalThis.fetch, log = console.log } = {}) {
+  const state = loadState(dir);
+  const today = env.HUNTER_TODAY || readingDay(state.pool);
+  if (!today) { log("hunter: no reading in the state"); return { ok: false, reason: "no_reading" }; }
+  const watch = readJson(join(ROOT, "scripts", "catalog", "radar-concepts.json"), {});
+  const concepts = [...(Array.isArray(watch?.concepts) ? watch.concepts : []), ...(Array.isArray(state.discovered) ? state.discovered : [])];
+  const net = env.HUNTER_NET !== "0";
+  log(`hunter v${HUNTER.v}: the reading of ${today} · network ${net ? "on" : "off"}`);
+
+  // Its own state, from the last morning (first morning: empty).
+  let mine = { v: HUNTER.v, sheets: [], runs: [] };
+  const prev = join(out, HUNTER_STATE);
+  if (existsSync(prev)) {
+    const { files } = openAny(readFileSync(prev), stateKeys(env));
+    mine = JSON.parse(files["hunter.json"]);
+    log(`hunter: own state opened · ${mine.sheets.length} sheets`);
+  } else log("hunter: first morning, no state of its own yet");
+
+  const box = boxReport(state, today);
+  const h = hunt(state, today, { concepts });
+
+  // The market's own answer, for the candidates and as many of the control pool as the sheet may need.
+  let checks = {};
+  let reads = { asked: 0, read: 0, quiet: 0, known: 0, unread: 0 };
+  const due = mine.sheets.flatMap((s) => s.picks.filter((p) => !p.grade && today >= p.due).map((p) => ({ key: p.key, name: p.name })));
+  if (net) {
+    const want = [...h.candidates.map((o) => ({ key: o.key, name: o.name })), ...h.controlPool.slice(0, HUNTER.maxControls * 2).map((o) => ({ key: o.key, name: o.name }))].slice(0, HUNTER.quietReads);
+    const seen = new Set();
+    const names = [...due, ...want].filter((x) => x.key && !seen.has(x.key) && seen.add(x.key));
+    const got = await marketReads(names, { env, fetchImpl, log });
+    checks = got.checks;
+    reads = got.stats;
+  }
+
+  // Yesterday's sheets: grade what is due, by the rule sealed with each sheet. Never edited after.
+  for (const s of mine.sheets) {
+    s.picks = s.picks.map((p) => {
+      if (p.grade || today < p.due) return p;
+      const near = storesNear(unpackVector(p.centre), state.pool, state.vectors);
+      return gradePick(p, { ...near, check: checks[p.key] || null }, today);
+    });
+  }
+
+  // Today's sheet (one a day: a second run the same day keeps the first).
+  const already = mine.sheets.find((s) => s.d === today);
+  const picks = picksOf(h, checks, today);
+  let sha = already?.sha || null;
+  let ots = already ? already.ots.length : null;
+  if (!already) {
+    const all = [...picks.calls, ...picks.controls];
+    const text = sheetText(today, all);
+    sha = sha256(text);
+    const proofs = net ? await stamp(sha, fetchImpl) : [];
+    ots = proofs.length;
+    mine.sheets.push({ d: today, text, sha, ots: proofs, picks: all.map((p) => ({ ...p, centre: packVector(p.centre) })) });
+  } else log("hunter: today's sheet was sealed by an earlier run and stays as it is");
+  mine.runs = [...(mine.runs || []), { d: today, at: new Date().toISOString(), tally: h.tally, reads }].slice(-60);
+
+  const record = recordOf(mine.sheets);
+  for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads })) log(line);
+
+  mkdirSync(out, { recursive: true });
+  const key = stateKeys(env)[0].key;
+  const sealed = sealStrong({ "hunter.json": JSON.stringify(mine) }, key);
+  // Round trip before anything is kept: what was sealed opens to the same text.
+  if (openAny(sealed, stateKeys(env)).files["hunter.json"] !== JSON.stringify(mine)) throw new Error("hunter state did not survive its own seal");
+  writeFileSync(join(out, HUNTER_STATE), sealed);
+
+  const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
+  const show = (o) => ({ key: o.key, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
+  const view = { v: 1, day: today, box, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
+  writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
+  log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
+  return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [dir = "hunter-in", out = "hunter-out"] = process.argv.slice(2);
+  const res = await run({ dir, out });
+  if (!res.ok) process.exit(1);
+}

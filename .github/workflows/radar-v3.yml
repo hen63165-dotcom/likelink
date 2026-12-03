@@ -1,0 +1,51 @@
+# 🏹 The hunter (radar-v3/lib/hunter.js, scripts/radar-v3/run.mjs). It reads the encrypted state of the
+# main `radar` release (read only: nothing is written back to it) after the radar's own morning run,
+# and keeps its own state and the morning's view on the `radar-v3` pre-release, both encrypted.
+# The log prints numbers and the sheet's SHA-256 only.
+name: Radar V3 hunter
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - radar-v3/**
+      - scripts/radar-v3/**
+      - .github/workflows/radar-v3.yml
+permissions:
+  contents: write
+concurrency:
+  group: radar-v3-hunter
+  cancel-in-progress: false
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The radar's state (read only) and the hunter's own
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          mkdir -p hunter-in hunter-out
+          gh release download radar --dir hunter-in --pattern state.enc --clobber
+          node scripts/catalog/radar-state.mjs unpack hunter-in
+          gh release download radar-v3 --dir hunter-out --pattern hunter.enc --clobber || echo "hunter: no state of its own yet"
+      - name: The hunt
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+        run: node scripts/radar-v3/run.mjs hunter-in hunter-out
+      - name: Keep (encrypted files only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view radar-v3 >/dev/null 2>&1 || gh release create radar-v3 --prerelease --target "${{ github.sha }}" --title "Radar V3 hunter (encrypted)" --notes "The hunter's own state and the morning's view, both encrypted. Nothing here is readable without its key."
+          gh release upload radar-v3 hunter-out/hunter.enc hunter-out/view.enc --clobber
