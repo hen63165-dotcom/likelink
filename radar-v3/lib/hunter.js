@@ -500,6 +500,44 @@ export function mergeLaunches(state = {}, door, entries = [], today, { rules = L
   return { state: { items, days }, fresh };
 }
 
+/**
+ * A launch's product on the marketplace: among the store's best sellers for its name, the listings
+ * that hold every word of the name, the different stores selling them and their orders together.
+ */
+export function replicasOf(products = [], name = "") {
+  const w = String(name || "").toLowerCase().split(/\s+/).filter((x) => x.length >= 3);
+  const stores = new Set();
+  let listings = 0;
+  let orders = 0;
+  for (const p of Array.isArray(products) ? products : []) {
+    const t = String(p?.product_title || "").toLowerCase();
+    if (!w.length || !w.every((x) => t.includes(x))) continue;
+    listings++;
+    if (/^\d{3,20}$/.test(String(p.shop_id ?? ""))) stores.add(String(p.shop_id));
+    const o = Number(p.lastest_volume);
+    if (Number.isFinite(o)) orders += o;
+  }
+  return { listings, stores: stores.size, orders };
+}
+
+/**
+ * Two worlds for one product: it was launched upstream (a crowdfunding site in Japan), and on the
+ * marketplace it is sold by a few stores, still with few orders, while the market reads quiet.
+ * EARLY: inside the hunter's own band and quiet. Otherwise why it is not: nobody sells it yet, too
+ * few or too many stores, too few or too many orders, known to the market, or unread.
+ */
+export function launchVerdict(m, { rules = HUNTER } = {}) {
+  if (!m || !Number.isFinite(m.stores) || !Number.isFinite(m.similar)) return "UNREAD";
+  if (m.quiet === "KNOWN") return "KNOWN";
+  if (m.quiet !== "QUIET") return "UNREAD";
+  if (m.listings === 0) return "NOT_ON_THE_MARKET";
+  if (m.stores < rules.band.min) return "FEW_STORES";
+  if (m.stores > rules.band.max) return "MANY_STORES";
+  if (m.orders < rules.orders.min) return "FEW_ORDERS";
+  if (m.orders > rules.orders.max) return "MANY_ORDERS";
+  return "EARLY";
+}
+
 /** The market's answer for a name, in the hunter's words. */
 export const quietOf = (check) => (!check || check.reason === "NOT_CHECKED" ? "UNMEASURED" : check.unknown ? "QUIET" : "KNOWN");
 
@@ -649,6 +687,7 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
   if (clock) out.push(clock.days >= 2 && Number.isFinite(clock.steps) ? `listing-number clock: ${clock.ok ? "proven" : "not proven"} · ${clock.days} days ${clock.from} → ${clock.to} · rose on ${Math.round(clock.steps * 100)}% of the steps · pace ${Math.round(clock.perDay * 1e5) / 1e5} a day` : `listing-number clock: not measured (${clock.days} days)`);
   if (season) out.push(season.trusted === false ? "year-ago reading: failed its own self-check today, so it is not used" : `year-ago reading: asked ${season.asked} · comes back every year ${season.seasonal} · steady ${season.steady} · unmeasured ${season.unmeasured}`);
   if (launches) out.push(`launches upstream (collected, not counted): ${launches.doors.map((d) => `${d.id} ${d.state}${d.state === "OK" ? ` · ${d.entries} in the feed, ${d.fresh} new` : ""}`).join(" · ")} · kept ${launches.kept} over ${launches.days} days`);
+  if (launches?.verdicts) out.push(`launches on the marketplace: named ${launches.named} · measured ${launches.measured} · ${Object.entries(launches.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
   if (picks && (picks.seasonal || picks.old)) out.push(`refused after the market: returns every year ${picks.seasonal.length} · old on the market by the clock ${picks.old.length}`);
   if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
   if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);

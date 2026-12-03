@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -442,4 +442,30 @@ test("launches upstream: a site's own feed is read as title, link and day; each 
   const later = mergeLaunches(b.state, "makuake", [], day(181));
   assert.equal(Object.keys(later.state.items).length, 0, "old launches leave");
   assert.deepEqual(LAUNCHES.doors.map((d) => [d.id, d.feed]), [["makuake", "/rss/"]]);
+});
+
+test("a launch on the marketplace: its replicas are the listings that hold its whole name; EARLY only inside the band and quiet", () => {
+  const products = [
+    { product_title: "Automatic Toilet Air Freshener Touchless", shop_id: "1101", lastest_volume: 40 },
+    { product_title: "toilet freshener automatic spray", shop_id: "1102", lastest_volume: 30 },
+    { product_title: "Automatic toilet freshener gel", shop_id: "1102", lastest_volume: 5 },
+    { product_title: "toilet brush automatic", shop_id: "1103", lastest_volume: 900 },
+    { product_title: "AUTOMATIC TOILET FRESHENER for home", shop_id: "1104", lastest_volume: 10 },
+  ];
+  assert.deepEqual(replicasOf(products, "automatic toilet freshener"), { listings: 4, stores: 3, orders: 85 });
+  const m = (o) => ({ similar: 60, listings: 4, stores: 3, orders: 85, quiet: "QUIET", ...o });
+  assert.equal(launchVerdict(m({})), "EARLY");
+  assert.equal(launchVerdict(m({ quiet: "KNOWN" })), "KNOWN");
+  assert.equal(launchVerdict(m({ quiet: "UNMEASURED" })), "UNREAD");
+  assert.equal(launchVerdict(m({ listings: 0, stores: 0, orders: 0 })), "NOT_ON_THE_MARKET");
+  assert.equal(launchVerdict(m({ stores: 2 })), "FEW_STORES");
+  assert.equal(launchVerdict(m({ stores: 41 })), "MANY_STORES");
+  assert.equal(launchVerdict(m({ orders: 49 })), "FEW_ORDERS");
+  assert.equal(launchVerdict(m({ orders: 801 })), "MANY_ORDERS");
+  assert.equal(launchVerdict(null), "UNREAD");
+  const names = JSON.parse(readFileSync("radar-v3/launch-names.json", "utf8")).names;
+  for (const [link, name] of Object.entries(names)) {
+    assert.match(link, /^https:\/\/www\.makuake\.com\/project\/[a-z0-9_-]+\/$/);
+    assert.match(name, /^[a-z]+( [a-z]+){1,3}$/, `"${name}": two to four plain words`);
+  }
 });
