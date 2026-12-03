@@ -63,3 +63,16 @@
   .ll-cmp-scen { grid-template-columns: repeat(3, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .ll-cmp-pill { transition: none; } }
+
+/* Folded under one line where the page has more to say (the radar's product window, the check page). */
+.ll-cmp-fold { border: 1px solid var(--lx-line, #e4e7ec); border-radius: 14px; background: var(--lx-surface, #fff); }
+.ll-cmp-fold-sum {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 14px; cursor: pointer;
+  font-size: 15px; font-weight: 800; color: var(--lx-ink, #0d0d0f); list-style: none;
+}
+.ll-cmp-fold-sum::-webkit-details-marker { display: none; }
+.ll-cmp-fold-sum::after { content: "▾"; margin-inline-start: auto; color: var(--lx-mute, #667085); transition: transform 0.2s; }
+.ll-cmp-fold[open] > .ll-cmp-fold-sum::after { transform: rotate(180deg); }
+.ll-cmp-fold-sum:focus-visible { outline: 2px solid var(--lx-ink, #0d0d0f); outline-offset: 2px; border-radius: 14px; }
+.ll-cmp-fold > .ll-cmp { margin: 0 8px 8px; }
+@media (prefers-reduced-motion: reduce) { .ll-cmp-fold-sum::after { transition: none; } }

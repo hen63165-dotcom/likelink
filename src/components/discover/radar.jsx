@@ -10,7 +10,7 @@ import { scorecard } from "../../lib/growth/radarScorecard.js";
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import { PARTNER_NAMES, bothMarkets } from "../../lib/growth/tradeSignal.js";
-import { Clock, ExternalLink, Radar, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { Clock, Compass, ExternalLink, Radar, Search, ShieldCheck, Sparkles } from "lucide-react";
 import { BASE } from "../../lib/basePath.js";
 import { BOT_UA } from "../../lib/funnel.js";
 import { landingAttribution } from "../../lib/attribution.js";
@@ -885,8 +885,19 @@ function opensIn(due, now) {
 function Envelopes({ list, onOpen, anchored = new Set() }) {
   const { L } = usePlainL();
   const [now, setNow] = useState(() => Date.now());
-  // 🧭 The Deal Compass for one envelope at a time (src/lib/compass/compass.js); the hottest one opens first.
+  // 🧭 The Deal Compass (src/lib/compass/compass.js) opens right under the envelope pressed, one at a time; a second
+  // press closes it (the owner, 3.12: it used to switch a panel ~1,200 px below the list, so a press showed nothing).
   const [picked, setPicked] = useState(null);
+  const compassRef = useRef(null);
+  useEffect(() => {
+    const el = compassRef.current;
+    if (picked === null || !el || typeof window === "undefined") return;
+    // Bring its top into view when it opened low on the screen (under the dock on a phone).
+    if (el.getBoundingClientRect().top > window.innerHeight * 0.6) {
+      const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    }
+  }, [picked]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   const moving = list.filter((e) => Number.isFinite(e.change) && e.change > 0).length;
   // The hottest envelope: the biggest measured change since its seal (a measurement, never a promise).
@@ -905,7 +916,7 @@ function Envelopes({ list, onOpen, anchored = new Set() }) {
         <h2 className="text-[22px] font-black"><RIcon e="✉️" />{L(`✉️ ${list.length} מעטפות חתומות${moving ? `. ב־${moving} ההזמנות כבר זזות` : ""}`, `✉️ ${list.length} sealed envelopes${moving ? `. ${moving} already moving` : ""}`)}</h2>
         <p className="mt-1 text-[14px] leading-6">{L("בכל מעטפה קביעה שהרדאר כבר חתם בביטקוין, והיא נשארת בדיוק כמו שנחתמה. מה שרואים מבחוץ הם רק הרמזים שהרדאר מדד ביום החתימה: התחום, הקצב, כמה מעט מוכרים יש בעולם, ובכמה מדינות מחפשים. מה בפנים? המנויות רואות עכשיו. כולם רואים ביום הציון, פגיעה או פספוס.", "Each envelope holds a call the radar already sealed in Bitcoin; it stays exactly as sealed. From outside you see only the clues the radar measured on the day of the seal: the area, the pace, how few sellers the world has, how many countries search it. What's inside? Members see it now. Everyone sees it on grading day, hit or miss.")}</p>
         {next ? <p className="mt-2 text-[14px] font-extrabold">{L("⏳ המעטפה הבאה: ", "⏳ The next envelope: ")}{left(next)}</p> : null}
-        <ul className="mt-3 grid gap-2 md:grid-cols-2">
+        <ul className="mt-3 grid items-start gap-2 md:grid-cols-2">
           {list.map((e, i) => {
             const o = opensIn(e.due, now);
             return (
@@ -921,13 +932,23 @@ function Envelopes({ list, onOpen, anchored = new Set() }) {
                 <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{o ? `${left(o)} · ${dm(e.due)}` : L("נפתחת ביום הציון", "Opens on grading day")}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <ShareButton path="/radar" title={shareText(e)} variant="button" />
-                  <button type="button" className="lx-btn lx-btn-ghost" style={{ minHeight: 38, padding: "4px 12px", fontSize: 13 }} aria-pressed={(picked ?? (hot >= 0 ? hot : 0)) === i} onClick={() => setPicked(i)}>{L("🧭 מצפן העסקה", "🧭 Deal compass")}</button>
+                  {/* The compass is fixed Hebrew guidance; the English page leaves the button out with it. */}
+                  {L(
+                    <button type="button" className="lx-btn lx-btn-ghost" style={{ minHeight: 38, padding: "4px 12px", fontSize: 13 }} aria-expanded={picked === i} aria-controls={`rdr-env-compass-${i}`} onClick={() => setPicked((p) => (p === i ? null : i))}>
+                      <Compass size={15} aria-hidden="true" /> {picked === i ? "סגירת המצפן" : "מצפן העסקה"}
+                    </button>,
+                    null,
+                  )}
                 </div>
+                {picked === i && L(true, false) ? (
+                  <div id={`rdr-env-compass-${i}`} ref={compassRef} style={{ scrollMarginTop: 136 }}>
+                    <DealCompass item={e} kind="envelope" sealedInBitcoin={anchored.has(e?.sealed)} />
+                  </div>
+                ) : null}
               </li>
             );
           })}
         </ul>
-        {list.length ? (() => { const sel = list[picked ?? (hot >= 0 ? hot : 0)]; return L(<DealCompass item={sel} kind="envelope" sealedInBitcoin={anchored.has(sel?.sealed)} />, null); })() : null}
         <button type="button" className="lx-btn lx-btn-ink mt-4" onClick={onOpen}>{L("לפתוח את המעטפות עכשיו", "Open the envelopes now")}</button>
       </div>
     </section>

@@ -5,12 +5,13 @@
 // it; the frozen engine is imported read only).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, Bitcoin, ExternalLink, Lock, Radar, Scale, Search, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bitcoin, Compass, ExternalLink, Lock, Radar, Scale, Search, ShieldCheck, X } from "lucide-react";
 import {
   GATE_LABELS, MARKET_LABELS, STAGE_LABELS, dayLabel, filterSignals, indexLines, kindsOf, kpisOf, pct,
   sealLine, sealOf, signalsOf, sourcesOf, whyOf,
 } from "../../lib/radar/signals.js";
 import { Go, useL } from "./kit";
+import { DealCompass } from "./DealCompass.jsx";
 import "./radarSignals.css";
 
 const PAGE = 24;
@@ -159,6 +160,13 @@ function SignalDrawer({ r, board, onClose, onExit }) {
   const gate = GATE_LABELS[r.gateWhy];
   const day = (x) => dayLabel(x, lang);
   const follow = board?.supply?.record?.followPct ?? 15;
+  // 🧭 The Deal Compass for this kind (Hebrew page only: fixed, reviewed Hebrew guidance): the kind's own stage,
+  // its order pace this week, its listings and its world searches; the seal, when the kind has one, opens it.
+  const compassItem = useMemo(() => {
+    if (lang === "en") return null;
+    const c = (board?.concepts || []).find((x) => x?.id === r.id);
+    return c ? { ...c, category: c.kind || r.kind || null, weekPct: r.demandPct } : null;
+  }, [board, r, lang]);
   useEffect(() => {
     const prev = document.activeElement;
     closeRef.current?.focus();
@@ -233,6 +241,15 @@ function SignalDrawer({ r, board, onClose, onExit }) {
                   <span className="rs-example-go">{L("לצפייה במודעה", "View the listing")} <ExternalLink size={13} aria-hidden="true" /><span className="rs-ad">{L("פרסומת", "Ad")}</span></span>
                 </span>
               </a>
+            </section>
+          ) : null}
+
+          {compassItem ? (
+            <section>
+              <details className="ll-cmp-fold">
+                <summary className="ll-cmp-fold-sum"><Compass size={17} aria-hidden="true" /> מצפן העסקה ומכונת התרחישים</summary>
+                <DealCompass item={compassItem} kind="concept" seal={seal ? { day: seal.day, due: seal.due } : null} sealedInBitcoin={Boolean(seal?.anchor)} />
+              </details>
             </section>
           ) : null}
 

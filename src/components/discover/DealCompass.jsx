@@ -40,12 +40,19 @@ function Switcher({ persona, onPick }) {
   );
 }
 
-/** The panel. `item` is a radar item; `kind` says which ("envelope", "concept", "find"). */
-export function DealCompass({ item, kind = "envelope", sealedInBitcoin = false }) {
+/**
+ * The panel. `item` is a radar item; `kind` says which ("envelope", "concept", "find"). The first line says only
+ * what is true of this item: a sealed envelope, or a kind whose seal the page passes in `seal` ({ day, due }), reads
+ * "locked in advance"; a kind on the radar reads the day it joined and that it is measured every morning; a check
+ * made on the site now (`measuredNow`) reads that it was measured at the moment of the check.
+ */
+export function DealCompass({ item, kind = "envelope", sealedInBitcoin = false, seal = null, measuredNow = false }) {
   const [persona, choose] = usePersona();
   if (!item) return null;
   const c = compassFor(item, persona, { kind });
   const steps = ["early", "active", "peak"];
+  const locked = kind === "envelope" || Boolean(seal?.day) || (kind === "find" && Boolean(c.lock.sealed) && !measuredNow);
+  const lock = seal?.day ? { sealed: seal.day, due: seal.due || null, dayN: null } : c.lock;
   return (
     <section className="ll-cmp" dir="rtl" aria-label="מצפן העסקה ומכונת התרחישים">
       <header className="ll-cmp-head">
@@ -53,15 +60,24 @@ export function DealCompass({ item, kind = "envelope", sealedInBitcoin = false }
         <Switcher persona={persona} onPick={choose} />
       </header>
 
-      <div className="ll-cmp-lock">
-        <p className="ll-cmp-label">הנעילה המאומתת</p>
-        <p className="ll-cmp-lockline">
-          {c.lock.sealed ? `ננעל מראש ב־${dm(c.lock.sealed)}` : "ננעל מראש בספר החתימות"}
-          {sealedInBitcoin ? " · חתום בביטקוין" : ""}
-          {c.lock.dayN ? ` · יום ${c.lock.dayN} מתוך 14` : ""}
-          {c.lock.due ? ` · הציון בפומבי ב־${dm(c.lock.due)}` : ""}
-        </p>
-      </div>
+      {locked ? (
+        <div className="ll-cmp-lock">
+          <p className="ll-cmp-label">הנעילה המאומתת</p>
+          <p className="ll-cmp-lockline">
+            {lock.sealed ? `ננעל מראש ב־${dm(lock.sealed)}` : "ננעל מראש ברשימת החתימות"}
+            {sealedInBitcoin ? " · חתום בביטקוין" : ""}
+            {lock.dayN ? ` · יום ${lock.dayN} מתוך 14` : ""}
+            {lock.due ? ` · הציון בפומבי ב־${dm(lock.due)}` : ""}
+          </p>
+        </div>
+      ) : (
+        <div className="ll-cmp-lock">
+          <p className="ll-cmp-label">המדידה</p>
+          <p className="ll-cmp-lockline">
+            {measuredNow ? "נמדד עכשיו, ברגע הבדיקה" : lock.sealed ? `על הרדאר מ־${dm(lock.sealed)} · נמדד כל בוקר` : "נמדד כל בוקר ברדאר"}
+          </p>
+        </div>
+      )}
 
       <p className="ll-cmp-note">מכאן והלאה: הכוונה אסטרטגית מבוססת על המדידות של הפריט. תרחישים אפשריים ונקודות הכרעה; ההחלטה שלך.</p>
 

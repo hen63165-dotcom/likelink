@@ -88,7 +88,7 @@ test("no invented numbers: every number shown is the item's own, or the playbook
 
 test("the compass sits on the sealed envelopes and on every measured concept card; 12 functions as before", () => {
   const radar = readFileSync("src/components/discover/radar.jsx", "utf8");
-  assert.match(radar, /<DealCompass item=\{sel\} kind="envelope"/);
+  assert.match(radar, /<DealCompass item=\{e\} kind="envelope"/);
   assert.match(radar, /<DealCompass item=\{c\} kind="concept"/);
   const panel = readFileSync("src/components/discover/DealCompass.jsx", "utf8");
   assert.match(panel, /הנעילה המאומתת/);
@@ -97,4 +97,56 @@ test("the compass sits on the sealed envelopes and on every measured concept car
   assert.match(readFileSync("src/components/discover/dealCompass.css", "utf8"), /#FAF9F7/i);
   const walk = (d) => readdirSync(d).flatMap((n) => { const q = `${d}/${n}`; return statSync(q).isDirectory() ? walk(q) : [q]; });
   assert.ok(walk("api").filter((q) => /\.(mjs|js)$/.test(q) && !q.split("/").some((x) => x.startsWith("_"))).length <= 12);
+});
+
+// The owner, 3.12: "what is supposed to open when you press the deal compass?" — a press switched a panel ~1,200 px
+// below the six envelopes, so on a phone nothing seemed to happen; the product window had none; and the channel's
+// button "to the deal compass" opened the check page, which had none either.
+test("an envelope's compass opens right under the envelope pressed, and a second press closes it", () => {
+  const radar = readFileSync("src/components/discover/radar.jsx", "utf8");
+  const env = radar.slice(radar.indexOf("function Envelopes("), radar.indexOf("function PathLine("));
+  assert.match(env, /setPicked\(\(p\) => \(p === i \? null : i\)\)/, "a second press closes it");
+  assert.match(env, /aria-expanded=\{picked === i\}/);
+  assert.match(env, /סגירת המצפן/);
+  // Inside the envelope's own card, before the card closes: never one shared panel after the list.
+  const li = env.slice(env.indexOf("{list.map((e, i) => {"), env.indexOf("</ul>"));
+  assert.match(li, /<DealCompass item=\{e\} kind="envelope"/);
+  assert.ok(li.indexOf("<DealCompass") < li.lastIndexOf("</li>"), "the compass is inside the envelope's card");
+  assert.doesNotMatch(env.slice(env.indexOf("</ul>")), /<DealCompass/, "no panel after the list");
+  assert.match(env, /scrollIntoView/, "an opening low on the screen is brought into view");
+});
+
+test("the radar's product window carries the compass on the Hebrew page, opened by the kind's own seal", () => {
+  const ui = readFileSync("src/components/discover/RadarSignals.jsx", "utf8");
+  const drawer = ui.slice(ui.indexOf("function SignalDrawer("), ui.indexOf("function SignalCard("));
+  assert.match(drawer, /<DealCompass item=\{compassItem\} kind="concept" seal=/);
+  assert.match(drawer, /if \(lang === "en"\) return null;/, "Hebrew guidance stays on the Hebrew page");
+  assert.match(drawer, /ll-cmp-fold/);
+});
+
+test("the check page shows the compass for a clean check, and opens it for the channel's compass button", () => {
+  const ui = readFileSync("src/components/discover/magic.jsx", "utf8");
+  assert.match(ui, /<MagicCompass item=\{report\.item\} hype=\{state\.hype\} verdict=\{report\.verdict\} \/>/);
+  const comp = ui.slice(ui.indexOf("function MagicCompass("), ui.indexOf("function RealDeal("));
+  assert.match(comp, /verdict !== "OK"/, "a stopped kind or a brand-name item gets none");
+  assert.match(comp, /utm_campaign=compass/);
+  assert.match(comp, /measuredNow=\{!concept\}/);
+  // The channel's button still lands on the check page with that campaign.
+  const card = readFileSync("src/lib/growth/channelCard.js", "utf8");
+  const link = card.slice(card.indexOf("export function compassLink("), card.indexOf("export function compassLink(") + 600);
+  assert.match(link, /utm_campaign=compass/);
+  assert.match(link, /\/magic\?u=/);
+});
+
+test("the first line says only what is true of the item: locked, on the radar since, or measured now", () => {
+  const panel = readFileSync("src/components/discover/DealCompass.jsx", "utf8");
+  assert.match(panel, /const locked = kind === "envelope" \|\| Boolean\(seal\?\.day\)/);
+  assert.match(panel, /נמדד עכשיו, ברגע הבדיקה/);
+  assert.match(panel, /על הרדאר מ־/);
+  // A kind's listings come from its own count, never from a series that reads as nothing.
+  const concept = { stage: "RISING", listings: [["2026-11-26", 87]], today: { listings: 88 }, since: "2026-11-26", kind: "kids" };
+  assert.equal(signalsOf(concept, "concept").similar, 88);
+  // An envelope's pace is the one read on its seal day; a kind's is its latest week.
+  assert.match(waveStage(signalsOf(ENV_FAST)).basis.find((b) => b.k === "pace").he, /ביום החתימה/);
+  assert.match(waveStage(signalsOf({ ...concept, weekPct: 12 }, "concept")).basis.find((b) => b.k === "pace").he, /^קצב ההזמנות/);
 });

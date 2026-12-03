@@ -47,7 +47,7 @@ const heNum = (n) => Number(n).toLocaleString("he-IL");
  */
 export function signalsOf(item = {}, kind = "envelope") {
   if (kind === "concept") {
-    return { kind, stage: item.stage || null, pace: num(item.weekPct ?? item.today?.weekPct), change: null, similar: num(item.market?.similar ?? item.listings ?? item.today?.listings), countries: num(item.worldGap?.searched), measured: num(item.worldGap?.answered), dayN: null, sealed: item.since || null, due: null, area: item.category || null };
+    return { kind, stage: item.stage || null, pace: num(item.weekPct ?? item.today?.weekPct), change: null, similar: num(item.market?.similar) ?? num(item.listings) ?? num(item.today?.listings), countries: num(item.worldGap?.searched), measured: num(item.worldGap?.answered), dayN: null, sealed: item.since || null, due: null, area: item.category || null };
   }
   if (kind === "find") {
     return { kind, stage: null, pace: num(item.weekPct), change: null, similar: num(item.check?.similar ?? item.similar), countries: num(item.world?.searched), measured: num(item.world?.answered), dayN: null, sealed: item.called || null, due: item.due || null, area: item.category || null };
@@ -58,7 +58,12 @@ export function signalsOf(item = {}, kind = "envelope") {
 /** The wave's stage from the measured signals only, with the measurements it rests on. */
 export function waveStage(s = {}) {
   const basis = [];
-  if (s.pace !== null && s.pace !== undefined) basis.push({ k: "pace", he: `קצב ביום החתימה: ${signed(s.pace)} בשבוע`, en: `Pace on the seal day: ${signed(s.pace)} a week` });
+  if (s.pace !== null && s.pace !== undefined) {
+    // The pace an envelope carries is the one read on its seal day; a kind's or a checked item's is its latest week.
+    basis.push(s.kind === "envelope"
+      ? { k: "pace", he: `קצב ביום החתימה: ${signed(s.pace)} בשבוע`, en: `Pace on the seal day: ${signed(s.pace)} a week` }
+      : { k: "pace", he: `קצב ההזמנות: ${signed(s.pace)} בשבוע`, en: `Order pace: ${signed(s.pace)} a week` });
+  }
   if (s.change !== null && s.change !== undefined) basis.push({ k: "change", he: `ההזמנות מאז החתימה: ${signed(s.change)}`, en: `Orders since the seal: ${signed(s.change)}` });
   if (s.similar !== null && s.similar !== undefined) basis.push({ k: "similar", he: `${heNum(s.similar)} מודעות דומות בעולם`, en: `${Number(s.similar).toLocaleString("en-US")} similar listings worldwide` });
   if (s.countries !== null && s.countries !== undefined && s.measured) basis.push({ k: "countries", he: `מחפשים ב־${s.countries} מתוך ${s.measured} מדינות`, en: `Searched in ${s.countries} of ${s.measured} countries` });
