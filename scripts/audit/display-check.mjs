@@ -8,7 +8,6 @@
 import { createRequire } from "node:module";
 
 const BASE = /^(https:\/\/[a-z0-9.-]+\.vercel\.app|http:\/\/127\.0\.0\.1:\d{4})$/.test(process.env.AUDIT_BASE || "") ? process.env.AUDIT_BASE : "https://likelink2.vercel.app";
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
 
 /** What a visitor must never read: a raw empty value where a number or a word belongs. */
 export const RAW = /(^|[^\p{L}\p{N}_])(null|undefined|NaN|-?Infinity)(?=$|[^\p{L}\p{N}_])/u;
@@ -25,6 +24,8 @@ const PAGES = [
 ];
 
 async function main() {
+  // Loaded only when the check runs, so the tests can read its rules without a browser installed.
+  const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
   const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
   const failures = [];
   const fail = (m) => { failures.push(m); console.log(`FAIL ${m}`); };
