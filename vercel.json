@@ -232,6 +232,10 @@
       "destination": "/"
     },
     {
+      "source": "/en/radar",
+      "destination": "/"
+    },
+    {
       "source": "/radar-pro",
       "destination": "/"
     },

@@ -7,7 +7,7 @@
 // radar's board (radarBoard.js radarForItem) says where the item's kind stands: rising or not, and
 // whether Israelis already search it in Hebrew.
 import React, { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ClipboardPaste, ExternalLink, Info, Octagon, Search, Smartphone, Sparkles } from "lucide-react";
+import { AlertTriangle, ClipboardPaste, Compass, ExternalLink, Info, Octagon, Search, Smartphone, Sparkles } from "lucide-react";
 import { MAGIC_FAQ, MAGIC_PATH, RECENT_KEY, addRecent, catalogMatch, firstLink, isStoreLink, priceMemory, shekel, shortDate } from "../../lib/growth/magic.js";
 import { activeSeasons, seasonName } from "../../lib/saleSeason.js";
 import { trackFunnel, BOT_UA } from "../../lib/funnel.js";
@@ -17,6 +17,7 @@ import { storage } from "../../lib/storage.js";
 import { Go, Img, ProductCard, ShareButton, Spinner, TelegramJoin, useL } from "./kit";
 import { loadBoard } from "./radar.jsx";
 import { radarForItem, siteHotFor } from "../../lib/growth/radarBoard.js";
+import { DealCompass } from "./DealCompass.jsx";
 import { hypeShareText } from "../../lib/growth/hypeMeter.js";
 import { PRICES_HOME, dealLines, dealShareText, dealVerdict, priceShard } from "../../lib/growth/realDeal.js";
 import { LENS, firstKindThisSession, rankKinds } from "../../lib/growth/lens.js";
@@ -318,6 +319,39 @@ function RadarHint({ item }) {
 }
 
 
+
+/**
+ * 🧭 The Deal Compass for the checked item (the owner, 3.12: the channel's button "to the deal compass" lands here).
+ * When the radar reads the item's kind, the kind's own stage and measurements; otherwise the measurement of the
+ * moment (the hype meter's listings for the item's own name), labelled as measured now. Hebrew only (fixed, reviewed
+ * Hebrew guidance); a clean check only: a stopped kind or a brand-name item gets none. It opens by itself when the
+ * visitor came from the channel's compass button (utm_campaign=compass), folded under one line otherwise.
+ */
+function MagicCompass({ item, hype, verdict }) {
+  const { he } = useL();
+  const [concept, setConcept] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setConcept(null);
+    boardOnce = boardOnce || loadBoard().catch(() => null);
+    boardOnce.then((b) => {
+      if (!live || !b) return;
+      const r = radarForItem(b, { itemId: item?.id, title: item?.title });
+      setConcept((r && (b.concepts || []).find((c) => c?.id === r.id)) || null);
+    });
+    return () => { live = false; };
+  }, [item?.id, item?.title]);
+  const fromChannel = typeof window !== "undefined" && /[?&]utm_campaign=compass(?:&|$)/.test(window.location.search);
+  if (!he || verdict !== "OK" || !item) return null;
+  const listings = Number.isFinite(hype?.listings) ? hype.listings : null;
+  const one = concept ? { ...concept, category: concept.kind || item.kind || null } : { similar: listings, category: item.kind || null };
+  return (
+    <details className="ll-cmp-fold mt-4" open={fromChannel || undefined} id="compass">
+      <summary className="ll-cmp-fold-sum"><Compass size={17} aria-hidden="true" /> מצפן העסקה ומכונת התרחישים</summary>
+      <DealCompass item={one} kind={concept ? "concept" : "find"} measuredNow={!concept} />
+    </details>
+  );
+}
 
 /** 🏷️ המבצע האמיתי (realDeal.js): the price now against the radar's recorded, Bitcoin-sealed daily prices. */
 function RealDeal({ deal, title, link }) {
@@ -672,6 +706,7 @@ export function MagicPage({ graph }) {
               </ul>
 
               <RadarHint item={report.item} />
+              <MagicCompass item={report.item} hype={state.hype} verdict={report.verdict} />
 
               {listed ? (
                 <p className="mt-4 rounded-[14px] p-3 text-[14px] font-bold" style={{ background: "var(--lx-sky-50, #eef6fb)" }}>

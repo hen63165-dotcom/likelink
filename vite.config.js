@@ -16,6 +16,9 @@ function resolveBase() {
 export default defineConfig({
   base: resolveBase(),
   plugins: [react()],
+  // Which Vercel environment built this bundle ("preview" on a branch build): a preview build stays on its own
+  // address instead of moving to production (src/lib/previewHost.js; the owner, 3.12).
+  define: { __LL_DEPLOY_ENV__: JSON.stringify(process.env.VERCEL_ENV || '') },
   build: {
     // No source maps in the production build: the shipped code is minified only (the owner, 29.11).
     sourcemap: false,

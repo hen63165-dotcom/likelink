@@ -126,7 +126,7 @@ function pageSEO(route, graph, lang) {
     case "magic":
       return section("magic");
     case "radar":
-      return section("radar");
+      return route.lang === "en" ? section("radarEn") : section("radar");
     case "radarPro":
       return section("radarPro");
     case "ledger":
@@ -228,7 +228,7 @@ export default function PublicSite({ route, navigate }) {
       page = <MagicPage key={route.nav || "magic"} graph={graph} />;
       break;
     case "radar":
-      page = <RadarPage key={route.nav || "radar"} />;
+      page = <RadarPage key={route.nav || "radar"} routeLang={route.lang === "en" ? "en" : "he"} />;
       break;
     case "radarPro":
       page = <RadarProPage />;

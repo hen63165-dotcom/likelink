@@ -28,7 +28,7 @@ test("today's numbers come from the public board only, escaped", () => {
     receipt: { started: "2026-11-21T14:19:00.000Z", run: { id: "44847192706", url: "https://github.com/hen63165-dotcom/likelink/actions/runs/44847192706" }, sources: { aliexpress: { asked: 900, answered: 850, empty: 40, refused: 6, failed: 4 }, seal: { asked: 20, answered: 20, empty: 0, refused: 0, failed: 0 } } } });
   // Only the counts the run made from real answers (21.11: a store error was counted as "read").
   assert.match(html, /אליאקספרס ענתה על 117 מתוך 120 הקטגוריות שהרדאר שאל \(96 עם מוצרים חדשים\), מתוך 564/);
-  assert.match(html, /קבלת הריצה של 21\.11\.2026: הרדאר שלח 900 שאלות, 850 ענו עם נתונים\. היומן הציבורי של הריצה: <a href="https:\/\/github\.com\/hen63165-dotcom\/likelink\/actions\/runs\/44847192706">/);
+  assert.match(html, /יומן הסריקה היומית של 21\.11\.2026: הרדאר שלח 900 שאלות, 850 ענו עם נתונים\. הרישום הציבורי של הסריקה: <a href="https:\/\/github\.com\/hen63165-dotcom\/likelink\/actions\/runs\/44847192706">/);
   assert.doesNotMatch(radarStaticMain({ world: { categories: 564, readToday: 120 } }), /120/, "an old board's count (errors counted as read) is never printed");
   assert.doesNotMatch(html, /564 הקטגוריות בסבב|15 מדינות/, "no fixed claim of what is read");
   assert.match(html, /6,000 מוצרים חדשים במעקב יומי/);
@@ -44,7 +44,8 @@ test("the shell's first paint swaps its <main>, and the build writes it into /ra
   assert.doesNotMatch(out, /ההמלצות של היוצרים/);
   assert.match(out, /רדאר הטרנדים של LikeLink2/);
   const build = readFileSync("scripts/prerender-products.mjs", "utf8");
-  assert.match(build, /page\.path === "\/radar" \? withRadarMain\(head, radarBoard\) : head/);
+  // /en/radar gets its own English first paint (src/lib/radar/staticEn.js, the owner, 2.12); every other page keeps the shell.
+  assert.match(build, /page\.path === "\/radar" \? withRadarMain\(head, radarBoard\) : page\.path === "\/en\/radar" \? withRadarMainEn\(head, radarBoard\) : head/);
   const llms = readFileSync("public/llms.txt", "utf8");
   assert.match(llms, /\/radar/);
   assert.ok(llms.includes(RADAR_CLAIM.en), "AI engines read the same sentence in llms.txt");

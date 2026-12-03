@@ -340,7 +340,7 @@ test("recent checks: newest first, unique, capped, https photos only", () => {
 
 test("the product pages and the guide lead to the magic button", () => {
   const pages = readFileSync("src/components/discover/pages.jsx", "utf8");
-  assert.match(pages, /ראית מוצר אחר באלי\? בדקי אותו בכפתור הקסם/);
+  assert.match(pages, /ראית מוצר בחנות אחרת\? בדקי אותו בכפתור הקסם/);
   assert.match(pages, /כל 8 הבדיקות על מוצר אחד: כפתור הקסם/);
 });
 
