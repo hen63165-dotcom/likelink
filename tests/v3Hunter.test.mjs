@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HUNTER, boxReport, familiesOf, gradePick, hunt, indexSignals, nameOf, objectsOf, picksOf, publicLines, quietOf, recordOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -300,4 +300,68 @@ test("look only until the owner says yes: nothing is sealed, nothing reaches the
   assert.equal(mine.sheets[0].trial, true);
   const hit = { key: "a b", role: "call", grade: "HIT" };
   assert.equal(recordOf([{ trial: true, picks: [hit] }, { picks: [hit] }]).call.graded, 1);
+});
+
+test("a kind that returns every winter or summer is refused: by its words, and by the same month in earlier years", () => {
+  assert.ok(isWeatherSeasonal("heated gloves for winter") && isWeatherSeasonal("women beach swimsuit") && !isWeatherSeasonal("cloud humidifier lamp"));
+  const pool = {};
+  const items = {};
+  const vectors = {};
+  [1, 2, 3].forEach((shop, i) => { const k = String(7000 + i); pool[k] = { id: k, title: "touch screen fleece gloves thermal", category: "fashion", first: day(-3), seen: TODAY, orders: 40, shop: String(shop) }; items[k] = [[TODAY, 40]]; vectors[k] = axis(0); });
+  assert.equal(hunt({ pool, items, vectors }, TODAY).tally.refused.weather, 1);
+  // The year-ago reading: December against each earlier full year's median month.
+  const year = (y, dec, rest = 1000) => Array.from({ length: 12 }, (_, m) => [`${y}${String(m + 1).padStart(2, "0")}`, m === 11 ? dec : m === 10 || m === 0 ? rest * 1.3 : rest]);
+  assert.deepEqual(seasonOf([...year(2024, 2100), ...year(2025, 1900), ["202601", 900]], TODAY), { state: "SEASONAL", years: 2, ratio: 1.9 });
+  assert.equal(seasonOf([...year(2024, 1000), ...year(2025, 1050)], TODAY).state, "STEADY");
+  assert.equal(seasonOf([...year(2024, 2100), ...year(2025, 1000)], TODAY).state, "STEADY", "one high December is no season");
+  assert.equal(seasonOf(year(2025, 2100).slice(3), TODAY).state, "UNMEASURED", "a year with missing months says nothing");
+  assert.equal(seasonOf([...year(2025, 30, 10)], TODAY).state, "UNMEASURED", "too few readers");
+  assert.equal(seasonOf(year(2026, 5000), TODAY).state, "UNMEASURED", "this year never judges itself");
+  assert.equal(headOf("cloud humidifier"), "humidifier");
+});
+
+test("the listing-number clock is used only when the pool's own days prove it, and dates the oldest listing that sells", () => {
+  const pool = {};
+  const put = (first, n, top) => { for (let i = 0; i < n; i++) { const id = `1005${String(Math.round((top - i * 1e-9) * 1e12)).padStart(12, "0")}`; pool[id] = { id, first }; } };
+  for (let d = 0; d < 10; d++) put(day(-9 + d), 40, 0.0135 + d * 0.00001); // +0.00001 a day
+  const clock = idClock(pool);
+  assert.equal(clock.ok, true);
+  assert.equal(clock.days, 10);
+  assert.ok(Math.abs(clock.perDay - 0.00001) < 1e-9);
+  assert.equal(ageDaysOf("1005013590000000", clock), 0, "the newest number is today's");
+  assert.equal(ageDaysOf("1005009940000000", clock), 365);
+  assert.equal(ageDaysOf("32991234567", clock), null, "another numbering is not read");
+  // Days out of order prove nothing; few days prove nothing.
+  const mixed = {};
+  const putM = (first, top) => { for (let i = 0; i < 40; i++) { const id = `1005${String(Math.round((top - i * 1e-6) * 1e12)).padStart(12, "0")}`; mixed[id] = { id, first }; } };
+  [0.02, 0.011, 0.019, 0.012, 0.018, 0.013, 0.017, 0.014, 0.016, 0.015].forEach((top, d) => putM(day(-9 + d), top));
+  assert.equal(idClock(mixed).ok, false);
+  assert.equal(ageDaysOf("1005009940000000", idClock(mixed)), null);
+  assert.equal(idClock({ a: { id: "1005013500000000", first: day(-1) } }).ok, false);
+  const got = oldestOf([
+    { product_id: "1005013500000001", product_title: "Cloud Humidifier Lamp new", lastest_volume: 900 },
+    { product_id: "1005008000000001", product_title: "cloud rain humidifier night light", lastest_volume: 120 },
+    { product_id: "1005005000000001", product_title: "cloud humidifier old listing", lastest_volume: 3 },
+    { product_id: "1005004000000001", product_title: "desk lamp", lastest_volume: 5000 },
+  ], "cloud humidifier");
+  assert.deepEqual(got, { matched: 3, oldest: { id: "1005008000000001", orders: 120 } }, "the oldest that still sells, among listings that hold the name");
+});
+
+test("the other doors may call the object by another pair of its words; a late refusal applies to calls and controls alike", () => {
+  const titles = ["cloud humidifier lamp bedroom", "cloud humidifier lamp desk", "cloud humidifier lamp night"];
+  const keys = keysOf(titles, "cloud humidifier");
+  assert.ok(keys.includes("cloud humidifier") && keys.includes("humidifier lamp"), keys.join(", "));
+  const o = { key: "cloud humidifier", keys, stores: 5, before: 5, jumped: false, grew: null };
+  const idx = indexSignals({ hauls: { "humidifier lamps": { [day(-2)]: ["c1", "c2", "c3"] } } }, TODAY);
+  assert.deepEqual(familiesOf(o, idx).map((f) => f.family), ["creators"]);
+  assert.deepEqual(familiesOf({ ...o, keys: undefined }, idx), [], "its first name alone met nobody");
+  const w = world();
+  const h = hunt(w, TODAY);
+  const quiet = (k) => ({ unknown: true, reason: "UNKNOWN", phrase: k, similar: 31, buzz: [] });
+  const [lamp, rack] = [h.candidates[0], h.controlPool[0]];
+  const checks = { [lamp.key]: quiet(lamp.key), [rack.key]: quiet(rack.key) };
+  let p = picksOf(h, checks, TODAY, { extra: { season: { [lamp.key]: { state: "SEASONAL" } }, age: { [rack.key]: 400 } } });
+  assert.deepEqual([p.calls.length, p.controls.length, p.seasonal, p.old], [0, 0, [lamp.key], [rack.key]]);
+  p = picksOf(h, checks, TODAY, { extra: { season: { [lamp.key]: { state: "STEADY" } }, age: { [rack.key]: 200 } } });
+  assert.deepEqual([p.calls.length, p.controls.length], [1, 1]);
 });

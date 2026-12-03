@@ -17,7 +17,9 @@ import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } fro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HUNTER, boxReport, gradePick, hunt, picksOf, publicLines, quietOf, recordOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
+import { HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
+import { KINDS } from "../../src/lib/growth/newKinds.js";
+import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
 import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
 import { OTS_CALENDARS, hexBytes, otsProof, toBase64 } from "../../src/lib/growth/radarSeal.js";
@@ -76,8 +78,82 @@ export function loadState(dir) {
 /** The day of the reading the hunter reads: the newest day a listing was seen. */
 export const readingDay = (pool = {}) => Object.values(pool).map((e) => e?.seen).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""))).sort().pop() || null;
 
-async function marketReads(names, { env, fetchImpl, log }) {
+/**
+ * The listings the radar's sentence model never reached (its morning budget ends first; on 3.12 it
+ * left 1,841 of 6,000 without a vector, so the hunter could not see them): the hunter makes those
+ * vectors itself with the same open model and keeps them in its own state. No model → they stay unseen.
+ */
+async function ownVectors(state, mine, { net, log, budgetMs = 420_000 }) {
+  const cache = mine.vecs?.model === KINDS.model && mine.vecs.vecs ? { ...mine.vecs.vecs } : {};
+  const radars = Object.keys(state.vectors).length;
+  const todo = [];
+  for (const e of Object.values(state.pool)) {
+    if (!e?.id || state.vectors[e.id]) continue;
+    if (cache[e.id]) state.vectors[e.id] = unpackVector(cache[e.id]); else if (e.title) todo.push(e);
+  }
+  let made = 0;
+  if (todo.length && net) {
+    let embed = null;
+    try { embed = await (await import("../catalog/radar-embed.mjs")).loadModel(KINDS.model); } catch { embed = null; }
+    if (embed) {
+      const t0 = Date.now();
+      for (let i = 0; i < todo.length && Date.now() - t0 < budgetMs; i += 64) {
+        const batch = todo.slice(i, i + 64);
+        let vecs = null;
+        try { vecs = await embed(batch.map((e) => e.title)); } catch { vecs = null; }
+        if (!vecs) break;
+        batch.forEach((e, k) => { if (Array.isArray(vecs[k])) { state.vectors[e.id] = vecs[k]; cache[e.id] = packVector(vecs[k]); made++; } });
+      }
+    } else log("title vectors: the open model is not on this runner");
+  }
+  mine.vecs = { model: KINDS.model, vecs: Object.fromEntries(Object.entries(cache).filter(([id]) => state.pool[id])) };
+  const all = Object.keys(state.vectors).length;
+  log(`title vectors: the radar's ${radars} · the hunter's own ${all - radars} (made now ${made}) · still unseen ${Object.keys(state.pool).length - all}`);
+}
+
+/** The kind's year, from the readers of its own Wikipedia article by month (Wikimedia's open Pageviews API). */
+async function seasonReads(names, today, { fetchImpl, log }) {
   const out = {};
+  const stats = { asked: 0, seasonal: 0, steady: 0, unmeasured: 0 };
+  let open = false;
+  try {
+    const r = await fetchImpl(`${WIKI.views.host}/robots.txt`, { headers: { "user-agent": WIKI.ua, accept: "*/*" }, signal: AbortSignal.timeout(12_000) });
+    open = robotsAllows(r.status, r.status === 200 ? await r.text() : "", WIKI.views.path);
+  } catch { open = false; }
+  log(`year-ago reading: Wikimedia's door ${open ? "open" : "closed or unread"}`);
+  if (!open) return { season: out, stats };
+  const from = `${Number(today.slice(0, 4)) - 2}-01-01`;
+  const byHead = new Map();
+  const read = async (head) => {
+    if (byHead.has(head)) return byHead.get(head);
+    let res = { state: "UNMEASURED" };
+    try {
+      const r = await fetchImpl(viewsUrl("en.wikipedia", head[0].toUpperCase() + head.slice(1), { from, to: today, granularity: "monthly" }), { headers: { "user-agent": WIKI.ua, accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
+      if (r.status === 200) res = seasonOf(((await r.json())?.items || []).map((x) => [String(x.timestamp || "").slice(0, 6), Number(x.views)]), today);
+    } catch { /* unmeasured */ }
+    byHead.set(head, res);
+    await pause(150);
+    return res;
+  };
+  // Four kinds everyone knows, read first: the reading itself is checked against them every morning.
+  const known = [];
+  for (const k of ["scarf", "swimsuit", "humidifier", "wig"]) { const r = await read(k); known.push(`${k} ${r.state}${r.ratio ? ` x${r.ratio}` : ""}`); }
+  log(`year-ago self-check (this month in earlier years against that year's median month): ${known.join(" · ")}`);
+  for (const { key } of names) {
+    const head = headOf(key);
+    if (!head) continue;
+    stats.asked++;
+    const res = await read(head);
+    out[key] = res;
+    if (res.state === "SEASONAL") stats.seasonal++; else if (res.state === "STEADY") stats.steady++; else stats.unmeasured++;
+  }
+  return { season: out, stats };
+}
+
+async function marketReads(names, { env, fetchImpl, log, clock = null }) {
+  const out = {};
+  const age = {};
+  const oldest = {};
   const stats = { asked: names.length, read: 0, quiet: 0, known: 0, unread: 0 };
   const e = aeEnv(env);
   const store = Boolean(e.ALIEXPRESS_APP_KEY && e.ALIEXPRESS_APP_SECRET);
@@ -92,10 +168,17 @@ async function marketReads(names, { env, fetchImpl, log }) {
     let suggestions = null;
     if (store) {
       try {
-        const res = await aeCall(SEARCH, { keywords: name, tracking_id: e.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "1" }, { env: e, fetchImpl, now: Date.now() });
+        // One call, as before: the count of listings for the name, and with it the name's 50 best sellers.
+        const res = await aeCall(SEARCH, { keywords: name, tracking_id: e.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "50", sort: "LAST_VOLUME_DESC" }, { env: e, fetchImpl, now: Date.now() });
         const rr = res?.aliexpress_affiliate_product_query_response?.resp_result;
-        if (Number(rr?.resp_code) === 200) similar = Number(rr.result?.total_record_count);
-        else if (Number(rr?.resp_code) === 405) similar = 0;
+        if (Number(rr?.resp_code) === 200) {
+          similar = Number(rr.result?.total_record_count);
+          const raw = rr.result?.products?.product;
+          const o = oldestOf(Array.isArray(raw) ? raw : raw ? [raw] : [], name);
+          oldest[key] = { matched: o.matched, orders: o.oldest?.orders ?? null };
+          const a = o.oldest ? ageDaysOf(o.oldest.id, clock) : null;
+          if (Number.isFinite(a)) age[key] = a;
+        } else if (Number(rr?.resp_code) === 405) similar = 0;
       } catch { /* unread stays unread */ }
     }
     if (suggest) {
@@ -110,7 +193,7 @@ async function marketReads(names, { env, fetchImpl, log }) {
     const q = quietOf(check);
     if (q === "UNMEASURED") stats.unread++; else { stats.read++; if (q === "QUIET") stats.quiet++; else stats.known++; }
   }
-  return { checks: out, stats };
+  return { checks: out, stats, age, oldest };
 }
 
 async function stamp(sha, fetchImpl) {
@@ -148,20 +231,30 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   for (const s of mine.sheets) if ((mode?.trial || []).includes(s.d) && !s.trial) s.trial = true;
   if (mine.sheets.some((s) => s.trial)) log(`hunter: ${mine.sheets.filter((s) => s.trial).length} trial sheet(s) kept, outside the record`);
 
+  await ownVectors(state, mine, { net, log });
   const box = boxReport(state, today);
+  const clock = idClock(state.pool);
   const h = hunt(state, today, { concepts });
 
   // The market's own answer, for the candidates and as many of the control pool as the sheet may need.
   let checks = {};
   let reads = { asked: 0, read: 0, quiet: 0, known: 0, unread: 0 };
+  const extra = { season: {}, age: {}, oldest: {} };
+  let seasonStats = null;
   const due = mine.sheets.flatMap((s) => s.picks.filter((p) => !p.grade && today >= p.due).map((p) => ({ key: p.key, name: p.name })));
   if (net) {
     const want = [...h.candidates.map((o) => ({ key: o.key, name: o.name })), ...h.controlPool.slice(0, HUNTER.maxControls * 2).map((o) => ({ key: o.key, name: o.name }))].slice(0, HUNTER.quietReads);
     const seen = new Set();
     const names = [...due, ...want].filter((x) => x.key && !seen.has(x.key) && seen.add(x.key));
-    const got = await marketReads(names, { env, fetchImpl, log });
+    const got = await marketReads(names, { env, fetchImpl, log, clock });
     checks = got.checks;
     reads = got.stats;
+    extra.age = got.age;
+    extra.oldest = got.oldest;
+    const quiet = names.filter((x) => quietOf(checks[x.key]) === "QUIET");
+    const yr = await seasonReads(quiet, today, { fetchImpl, log });
+    extra.season = yr.season;
+    seasonStats = yr.stats;
   }
 
   // Yesterday's sheets: grade what is due, by the rule sealed with each sheet. Never edited after.
@@ -175,7 +268,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
   // Today's sheet (one a day: a second run the same day keeps the first).
   const already = mine.sheets.find((s) => s.d === today);
-  const picks = picksOf(h, checks, today);
+  const picks = picksOf(h, checks, today, { extra });
   let sha = already?.sha || null;
   let ots = already ? already.ots.length : null;
   if (!sealing) {
@@ -192,7 +285,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   mine.runs = [...(mine.runs || []), { d: today, at: new Date().toISOString(), tally: h.tally, reads, sealed: sealing }].slice(-60);
 
   const record = recordOf(mine.sheets);
-  for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads, sealing })) log(line);
+  for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads, sealing, clock, season: seasonStats })) log(line);
 
   mkdirSync(out, { recursive: true });
   const key = stateKeys(env)[0].key;
@@ -202,8 +295,8 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   writeFileSync(join(out, HUNTER_STATE), sealed);
 
   const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
-  const show = (o) => ({ key: o.key, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
-  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
+  const show = (o) => ({ key: o.key, keys: o.keys, season: extra.season[o.key] || null, ageDays: extra.age[o.key] ?? null, oldest: extra.oldest[o.key] || null, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
+  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
   return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };

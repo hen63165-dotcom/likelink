@@ -43,9 +43,22 @@ export const HUNTER = Object.freeze({
   minControls: 3,
   maxControls: 6,
   quietReads: 20, // market reads a morning, picks and controls together
+  // The same calendar month in earlier full years against that year's median month (readers of the
+  // kind's own Wikipedia article): a kind that comes back every winter or summer is never a find.
+  season: Object.freeze({ ratio: 1.3, topMonths: 3, minViews: 300 }),
+  // The listing-number clock: AliExpress numbers its listings as they are made, so the oldest
+  // well-selling listing of an object dates the object. Used only while the pool's own readings show
+  // the numbers rise day by day (`clockSteps`), and only as an estimate.
+  clock: Object.freeze({ minDays: 8, minPerDay: 30, steps: 0.8, oldDays: 365, minOrders: 50 }),
+  sharedBy: 0.8, // a phrase nearly all of an object's listings share also names it at the other doors
 });
 export const FAMILIES = Object.freeze(["factories", "buyers", "creators", "shops"]);
-export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "unlisted", "seasonal", "watched"]);
+export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "unlisted", "seasonal", "weather", "watched"]);
+
+// Winter and summer come back every year (the owner's rule: "a product that jumps every winter or
+// every summer is refused on the spot"). Words only; the year-ago reading is `seasonOf`.
+const WEATHER = /\b(winter|autumn|fall season|thermal|fleece|heated|heating|heater|snow|ski|skiing|scarf|scarves|gloves?|mittens?|beanie|earmuffs?|wool|woolen|plush|warm|warmer|warmth|down jacket|puffer|parka|hot water bottle|hand warmer|electric blanket|summer|beach|swim|swimwear|swimsuit|bikini|cooling|neck fan|sunscreen|sun hat|sandals?|flip flops?|ice cream|pool float|inflatable pool)\b/i;
+export const isWeatherSeasonal = (title = "") => WEATHER.test(String(title || ""));
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -81,6 +94,23 @@ export function nameOf(titles = [], df = new Map()) {
   return shared[0][0];
 }
 
+/**
+ * Every name the object answers to at the other doors: its own key, and each two-word phrase nearly
+ * all of its listings share that names a thing (the first run, 3.12: no object met a second door,
+ * because creators and shops may call it by another pair of its words).
+ */
+export function keysOf(titles = [], key = null, { rules = HUNTER } = {}) {
+  const count = new Map();
+  for (const t of titles) for (const p of new Set(phrasesOf(t))) count.set(p, (count.get(p) || 0) + 1);
+  const out = new Set(key ? [key] : []);
+  for (const [p, n] of count) {
+    if (titles.length < 2 || n < Math.max(2, Math.ceil(titles.length * rules.sharedBy))) continue;
+    const k = keyOf(p);
+    if (k && namesAThing(k)) out.add(k);
+  }
+  return [...out].sort();
+}
+
 /** Why an object never becomes a candidate, or null. */
 export function refusalOf({ name, key, titles = [] } = {}, { concepts = [] } = {}) {
   if (!name || !key) return "unnamed";
@@ -94,6 +124,7 @@ export function refusalOf({ name, key, titles = [] } = {}, { concepts = [] } = {
   if (id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || titles.some((t) => hasBrandName(t)) || (titles.length > 0 && marked * 2 >= titles.length)) return "brand";
   if (id === "unlisted_kind" || titles.some((t) => isNotListedKind(t))) return "unlisted";
   if (isSeasonal(name) || titles.filter((t) => isSeasonal(t)).length * 2 >= titles.length) return "seasonal";
+  if (isWeatherSeasonal(name) || (titles.length > 0 && titles.filter((t) => isWeatherSeasonal(t)).length * 2 >= titles.length)) return "weather";
   if (covered(name, concepts)) return "watched";
   return null;
 }
@@ -150,6 +181,7 @@ export function objectsOf(pool = {}, items = {}, vectors = {}, today, { rules = 
     for (const m of members) cats.set(m.category, (cats.get(m.category) || 0) + 1);
     out.push({
       key,
+      keys: keysOf(titles, key, { rules }),
       name,
       n: members.length,
       members: members.map((m) => m.id).sort(),
@@ -211,13 +243,20 @@ export function indexSignals({ noise = {}, prelaunch = {}, hauls = {}, shopWords
 /** The independent families that named the object inside the window, each with what it rests on. */
 export function familiesOf(o, idx, { rules = HUNTER } = {}) {
   const out = [];
-  const d = idx?.doors?.get(o.key) || {};
-  const pre = idx?.pre?.get(o.key)?.size || 0;
-  if (o.jumped || pre >= rules.minNewStores || d.prelaunch) out.push({ family: "factories", stores: o.stores, before: o.before, unsold: pre });
+  const keys = Array.isArray(o.keys) && o.keys.length ? o.keys : [o.key];
+  const d = {};
+  const unsold = new Set();
+  const channels = new Set();
+  let dom = 0;
+  for (const k of keys) {
+    Object.assign(d, idx?.doors?.get(k) || {});
+    for (const x of idx?.pre?.get(k) || []) unsold.add(x);
+    for (const x of idx?.creators?.get(k) || []) channels.add(x);
+    dom += idx?.shops?.get(k) || 0;
+  }
+  if (o.jumped || unsold.size >= rules.minNewStores || d.prelaunch) out.push({ family: "factories", stores: o.stores, before: o.before, unsold: unsold.size });
   if ((o.grew && o.grew.p <= rules.buyersP) || d.listings) out.push({ family: "buyers", was: o.grew?.was ?? null, now: o.grew?.now ?? null, lowWeekPct: o.grew?.lowWeekPct ?? null });
-  const ch = idx?.creators?.get(o.key)?.size || 0;
-  if (ch >= rules.minChannels) out.push({ family: "creators", channels: ch });
-  const dom = idx?.shops?.get(o.key) || 0;
+  if (channels.size >= rules.minChannels) out.push({ family: "creators", channels: channels.size });
   if (dom >= rules.minShopDomains || d.shops) out.push({ family: "shops", domains: dom });
   return out;
 }
@@ -255,6 +294,91 @@ export function hunt(state = {}, today, { rules = HUNTER, concepts = [] } = {}) 
   return { tally, candidates: strong.slice(0, rules.show), waiting: Math.max(0, strong.length - rules.show), controlPool };
 }
 
+/**
+ * Does the kind come back every year in this month? `rows` are an article's monthly readers
+ * ([["YYYYMM", views]…]). In every earlier full year, this calendar month is among the year's top
+ * months and well above its median month → SEASONAL; measured and not so → STEADY; else UNMEASURED.
+ */
+export function seasonOf(rows = [], today, { rules = HUNTER } = {}) {
+  if (!DAY.test(String(today || ""))) return { state: "UNMEASURED" };
+  const month = today.slice(5, 7);
+  const years = new Map();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const ym = String(r?.[0] || "");
+    const v = Number(r?.[1]);
+    if (!/^\d{6}$/.test(ym) || !Number.isFinite(v)) continue;
+    if (!years.has(ym.slice(0, 4))) years.set(ym.slice(0, 4), new Map());
+    years.get(ym.slice(0, 4)).set(ym.slice(4, 6), v);
+  }
+  const checks = [];
+  for (const [y, per] of years) {
+    if (y >= today.slice(0, 4) || per.size < 12 || !per.has(month)) continue;
+    const sorted = [...per.values()].sort((a, b) => a - b);
+    const median = (sorted[5] + sorted[6]) / 2;
+    if (!(median >= rules.season.minViews)) continue;
+    const mine = per.get(month);
+    checks.push({ y, ratio: mine / median, rank: [...per.values()].filter((v) => v > mine).length + 1 });
+  }
+  if (!checks.length) return { state: "UNMEASURED" };
+  const seasonal = checks.every((c) => c.ratio >= rules.season.ratio && c.rank <= rules.season.topMonths);
+  return { state: seasonal ? "SEASONAL" : "STEADY", years: checks.length, ratio: Math.round(Math.min(...checks.map((c) => c.ratio)) * 100) / 100 };
+}
+
+/** The name's head (its last word, singular through keyOf): the kind whose year is read. */
+export const headOf = (key = "") => String(key || "").split(" ").pop() || null;
+
+const scaled = (id) => (/^1005\d{12}$/.test(String(id)) ? (Number(String(id).slice(4)) / 1e12) : null);
+
+/**
+ * The listing-number clock, measured from the pool itself: the newest listing number first seen each
+ * day. When it rises day after day the numbers are a clock, and `perDay` is its pace. Counts only.
+ */
+export function idClock(pool = {}, { rules = HUNTER } = {}) {
+  const days = new Map();
+  for (const e of Object.values(pool || {})) {
+    const x = scaled(e?.id);
+    if (x === null || !DAY.test(String(e.first || ""))) continue;
+    if (!days.has(e.first)) days.set(e.first, []);
+    days.get(e.first).push(x);
+  }
+  const rows = [...days.entries()].filter(([, v]) => v.length >= rules.clock.minPerDay).map(([d, v]) => [d, Math.max(...v), v.length]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  if (rows.length < rules.clock.minDays) return { ok: false, days: rows.length, why: "few_days" };
+  let up = 0;
+  let best = rows[0][1];
+  for (let i = 1; i < rows.length; i++) { if (rows[i][1] >= best) up++; best = Math.max(best, rows[i][1]); }
+  const span = gap(rows[0][0], rows[rows.length - 1][0]);
+  const perDay = span > 0 ? (rows[rows.length - 1][1] - rows[0][1]) / span : 0;
+  const steps = up / (rows.length - 1);
+  return { ok: steps >= rules.clock.steps && perDay > 0, days: rows.length, steps: Math.round(steps * 100) / 100, perDay, frontier: best, from: rows[0][0], to: rows[rows.length - 1][0], first: rows[0][1] };
+}
+
+/** About how many days ago a listing was made, by the clock (null while the clock is not proven). */
+export function ageDaysOf(id, clock) {
+  const x = scaled(id);
+  if (x === null || !clock?.ok) return null;
+  return Math.max(0, Math.round((clock.frontier - x) / clock.perDay));
+}
+
+/**
+ * The object's oldest listing that sells, among the store's best sellers for its name (the same
+ * answer that counts its listings): the listing must hold both of the name's words.
+ */
+export function oldestOf(products = [], name = "", { rules = HUNTER } = {}) {
+  const w = String(name || "").toLowerCase().split(" ").filter(Boolean);
+  let best = null;
+  let matched = 0;
+  for (const p of Array.isArray(products) ? products : []) {
+    const t = String(p?.product_title || "").toLowerCase();
+    if (!w.length || !w.every((x) => t.includes(x))) continue;
+    matched++;
+    const orders = Number(p.lastest_volume);
+    const id = String(p.product_id || "");
+    if (!(orders >= rules.clock.minOrders) || scaled(id) === null) continue;
+    if (!best || scaled(id) < scaled(best.id)) best = { id, orders };
+  }
+  return { matched, oldest: best };
+}
+
 /** The market's answer for a name, in the hunter's words. */
 export const quietOf = (check) => (!check || check.reason === "NOT_CHECKED" ? "UNMEASURED" : check.unknown ? "QUIET" : "KNOWN");
 
@@ -263,23 +387,33 @@ export const quietOf = (check) => (!check || check.reason === "NOT_CHECKED" ? "U
  * a candidate the market read quiet is a call; beside the calls, as many controls (at least
  * `minControls`) from the control pool, through the same check. Unread ones wait for tomorrow.
  */
-export function picksOf(h, checks = {}, today, { rules = HUNTER } = {}) {
+export function picksOf(h, checks = {}, today, { rules = HUNTER, extra = null } = {}) {
   const due = addDays(today, rules.gradeDays);
   const row = (o, role) => ({ key: o.key, name: o.name, role, at: today, due, stores: o.stores, before: o.before, orders: o.orders, families: o.families.map((f) => f.family), similar: Number.isFinite(checks[o.key]?.similar) ? checks[o.key].similar : null, members: o.members, centre: o.centre });
   const calls = [];
   const known = [];
   const unmeasured = [];
+  const seasonal = [];
+  const old = [];
+  // After the market's own answer: a kind that returns every year in this month, and an object whose
+  // oldest selling listing is over about a year old by the clock, are never a find (calls and controls alike).
+  const late = (o) => {
+    if (extra?.season?.[o.key]?.state === "SEASONAL") { seasonal.push(o.key); return true; }
+    const age = extra?.age?.[o.key];
+    if (Number.isFinite(age) && age >= rules.clock.oldDays) { old.push(o.key); return true; }
+    return false;
+  };
   for (const o of h.candidates || []) {
     const q = quietOf(checks[o.key]);
-    if (q === "QUIET") calls.push(row(o, "call")); else if (q === "KNOWN") known.push(o.key); else unmeasured.push(o.key);
+    if (q === "KNOWN") known.push(o.key); else if (q !== "QUIET") unmeasured.push(o.key); else if (!late(o)) calls.push(row(o, "call"));
   }
   const want = Math.min(rules.maxControls, Math.max(rules.minControls, calls.length));
   const controls = [];
   for (const o of h.controlPool || []) {
     if (controls.length >= want) break;
-    if (quietOf(checks[o.key]) === "QUIET") controls.push(row(o, "control"));
+    if (quietOf(checks[o.key]) === "QUIET" && !late(o)) controls.push(row(o, "control"));
   }
-  return { calls, controls, known, unmeasured };
+  return { calls, controls, known, unmeasured, seasonal, old };
 }
 
 /** The sheet's sealed text: one line a pick, sorted, under a header that names the rule. */
@@ -373,7 +507,7 @@ export function boxReport({ pool = {}, items = {}, vectors = {}, prelaunch = {},
 }
 
 /** The lines the public log may print: numbers and dates, never a name, a title or an id. */
-export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true } = {}) {
+export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true, clock = null, season = null } = {}) {
   const out = [];
   if (box) {
     out.push(`box: ${box.pool} listings since ${box.since} over ${box.firstDays} days, ${box.areas} areas · first seen this week ${box.seenThisWeek}`);
@@ -389,6 +523,9 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
     out.push(`hunt: inside the band ${tally.inBand} · stores jumped ${tally.jumped} · families 0/1/2/3/4: ${[0, 1, 2, 3, 4].map((k) => tally.families[k]).join("/")}`);
   }
   if (reads) out.push(`market: read ${reads.read} of ${reads.asked} · quiet ${reads.quiet} · known ${reads.known} · unread ${reads.unread}`);
+  if (clock) out.push(clock.days >= 2 && Number.isFinite(clock.steps) ? `listing-number clock: ${clock.ok ? "proven" : "not proven"} · ${clock.days} days ${clock.from} → ${clock.to} · rose on ${Math.round(clock.steps * 100)}% of the steps · pace ${Math.round(clock.perDay * 1e5) / 1e5} a day` : `listing-number clock: not measured (${clock.days} days)`);
+  if (season) out.push(`year-ago reading: asked ${season.asked} · comes back every year ${season.seasonal} · steady ${season.steady} · unmeasured ${season.unmeasured}`);
+  if (picks && (picks.seasonal || picks.old)) out.push(`refused after the market: returns every year ${picks.seasonal.length} · old on the market by the clock ${picks.old.length}`);
   if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
   if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);
   if (record) out.push(`record: calls ${record.call.hits}/${record.call.graded} graded (${record.call.open} open) · controls ${record.control.hits}/${record.control.graded} (${record.control.open} open) · edge ${record.edge ?? "-"}`);

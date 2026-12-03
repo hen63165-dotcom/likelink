@@ -35,6 +35,16 @@ jobs:
           gh release download radar --dir hunter-in --pattern state.enc --clobber
           node scripts/catalog/radar-state.mjs unpack hunter-in
           gh release download radar-v3 --dir hunter-out --pattern hunter.enc --clobber || echo "hunter: no state of its own yet"
+      - name: The open sentence model (the listings the radar's own budget left without a vector)
+        # The same open model the radar uses (all-MiniLM-L6-v2 through transformers.js, on this runner's
+        # CPU; no key, nothing paid). A failed install only leaves those listings unseen.
+        continue-on-error: true
+        run: |
+          for i in 1 2 3; do
+            npm install --no-save --no-audit --no-fund @huggingface/transformers@4.3.1 && exit 0
+            echo "install try $i failed"; sleep 20
+          done
+          exit 1
       - name: The hunt
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
