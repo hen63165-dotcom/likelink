@@ -67,12 +67,14 @@ function loadSnapshot(fetchImpl) {
  * The snapshot value for `key` (parsed JSON), or null when the key is not a
  * public storefront key or the snapshot has no copy of it.
  */
-export async function snapshotGet(key, { fetchImpl } = {}) {
+export async function snapshotGet(key, { fetchImpl, quiet = false } = {}) {
   if (!KEYS.has(key)) return null;
   const doc = await loadSnapshot(fetchImpl);
   if (!doc || !(key in doc.keys)) return null;
   served.add(key);
-  takenAt = doc.takenAt || takenAt;
+  // A quiet read (an automated check reading the copy on purpose) keeps the key read-only but
+  // leaves the "showing a copy" notice to real outages.
+  if (!quiet) takenAt = doc.takenAt || takenAt;
   return withoutCloudMedia(key, doc.keys[key]);
 }
 

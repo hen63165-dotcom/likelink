@@ -40,6 +40,9 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, lo
 // The site skips its own tracking in automated browsers; look like a person so
 // the tracking call is made — then capture and abort it below (nothing is stored).
 await ctx.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
+// This check reads the live cloud on purpose (cloud_reads_on_load): the live path, not the copy
+// automated browsers otherwise read (src/lib/automation.js).
+await ctx.addInitScript(() => { try { sessionStorage.setItem("ll.cloud", "1"); } catch { /* no storage: the copy */ } });
 const writes = [];
 const storeHits = [];
 await ctx.route("**/*", (route) => {

@@ -17,6 +17,7 @@ function useL() {
 }
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { sanitizeBoard } from "../../lib/growth/radarBoard.js";
+import { sparesCloud } from "../../lib/automation.js";
 import { getSessionToken } from "../../lib/auth.js";
 import { BASE } from "../../lib/basePath.js";
 import { trustedPulse } from "../../lib/v2Home.js";
@@ -44,7 +45,8 @@ async function firstJson(urls) {
 
 /** The radar's board as the visitor may see it (the server first, then the public file), with its lock state. */
 async function loadBoard() {
-  try {
+  // Our own automated checks read the public file, not the server (src/lib/automation.js).
+  if (!sparesCloud()) try {
     const token = await getSessionToken().catch(() => null);
     const res = await fetch("/api/store?mode=radar-board", { cache: "no-store", headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (res.ok || res.status === 402) {

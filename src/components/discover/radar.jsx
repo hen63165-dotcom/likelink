@@ -16,6 +16,7 @@ import { BOT_UA } from "../../lib/funnel.js";
 import { landingAttribution } from "../../lib/attribution.js";
 import { storage } from "../../lib/storage.js";
 import { sanitizeBoard } from "../../lib/growth/radarBoard.js";
+import { sparesCloud } from "../../lib/automation.js";
 import { RADAR_CLAIM } from "../../lib/growth/radarStatic.js";
 import { CoverFallback, EditorialCard, RIcon, plain, usePlainL } from "./radarDisplay.jsx";
 import { SectionBoundary as SB } from "../SectionBoundary.jsx";
@@ -125,8 +126,9 @@ function recordExit(concept, link) {
 export let radarAccess = null;
 export async function loadBoard() {
   // The server first (radarGate.js): the full board during the launch trial, her own trial or her
-  // subscription; a 402 brings the teaser and why (sign in for a trial / subscribe).
-  try {
+  // subscription; a 402 brings the teaser and why (sign in for a trial / subscribe). Our own
+  // automated checks read the public file instead (src/lib/automation.js: the cloud's egress).
+  if (!sparesCloud()) try {
     const token = await getSessionToken().catch(() => null);
     const res = await fetch("/api/store?mode=radar-board", { cache: "no-store", headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (res.ok || res.status === 402) {

@@ -27,6 +27,7 @@ import { supabase, supabaseConfigured } from "./supabaseClient.js";
 import { getSessionToken } from "./auth.js";
 import { servedFromSnapshot, snapshotGet } from "./catalogSnapshot.js";
 import { cloudFailureKind, createBreaker, dedupe, READ_TIMEOUT_MS, withTimeout } from "./cloudBreaker.js";
+import { sparesCloud } from "./automation.js";
 
 // While the cloud is known to be down (402 restricted, or unreachable), reads
 // go straight to the shipped copy and writes fail fast (src/lib/cloudBreaker.js).
@@ -40,8 +41,10 @@ export function cloudStatus() {
 
 // A failed live read of a public storefront key falls back to the copy shipped
 // with the build (src/lib/catalogSnapshot.js), so the site never goes empty.
-async function snapshotFallback(key) {
-  const value = await snapshotGet(key).catch(() => null);
+// `quiet`: an automated check reading the copy on purpose (automation.js), never an outage, so no
+// "paused" notice is shown for it.
+async function snapshotFallback(key, { quiet = false } = {}) {
+  const value = await snapshotGet(key, { quiet }).catch(() => null);
   return value == null ? null : { key, value: JSON.stringify(value), shared: true, snapshot: true };
 }
 
@@ -148,6 +151,9 @@ export const storage = {
       console.warn(`[storage] Production-safe mode: refusing browser localStorage fallback for shared key "${key}" because Supabase is not configured.`);
       return snapshotFallback(key);
     }
+
+    // Our own automated checks read the shipped copy, not the cloud (automation.js).
+    if (sparesCloud()) return snapshotFallback(key, { quiet: true });
 
     // Known down: no doomed request per key, the shipped copy answers.
     if (breaker.isOpen()) return snapshotFallback(key);
