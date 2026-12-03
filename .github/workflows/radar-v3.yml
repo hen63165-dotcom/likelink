@@ -5,10 +5,13 @@
 name: Radar V3 hunter
 on:
   workflow_dispatch:
-  # Once this file is on main: right after the radar's own morning run, every day, by itself.
+  # Once this file is on main: every morning by itself, after the radar's own run and after Radar V2
+  # has sealed its day (V2 starts when "Trend radar" ends; the hunter starts when V2 ends, so it never
+  # asks the store or the search suggestions while either radar is still reading).
   # Look only (radar-v3/mode.json): the day's picks are written down and graded, nothing is stamped.
+  # A second run on the same reading changes nothing, so a stale state needs no guard.
   workflow_run:
-    workflows: ["Trend radar"]
+    workflows: ["Radar V2 (shadow)"]
     types: [completed]
     branches: [main]
   push:
@@ -24,7 +27,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   hunt:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

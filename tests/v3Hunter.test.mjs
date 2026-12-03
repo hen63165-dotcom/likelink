@@ -319,11 +319,11 @@ test("zero touch: nothing that exists loads the hunter, and the hunter writes no
   const uploads = [...wf.matchAll(/release upload radar-v3 ([^\n]+)/g)].flatMap((m) => m[1].split(/\s+/).filter((x) => x && !x.startsWith("--")));
   assert.ok(uploads.length > 0);
   for (const f of uploads) assert.match(f, /\.enc$/, `${f} would be uploaded in the clear`);
-  // From main it starts only one way: after the radar's own morning run (the owner, 3.12: "the radar does
+  // From main it starts only one way: after the two radars' morning runs (the owner, 3.12: "the radar does
   // everything by itself"). A push to main never starts it, and it has no clock of its own.
   assert.match(wf, /push:\n\s+branches: \["claude\/\*\*"\]/);
   assert.equal((wf.match(/branches:[^\n]*main/g) || []).length, 1, "main starts the hunter in a second way");
-  assert.match(wf, /workflow_run:\n\s+workflows: \["Trend radar"\]/);
+  assert.match(wf, /workflow_run:\n\s+workflows: \["Radar V2 \(shadow\)"\]/);
 });
 
 test("the gate reads every title: the first real run's drill by maker and model, and 'AAA original brand' watches, are refused (3.12)", () => {
@@ -350,12 +350,13 @@ test("the gate reads every title: the first real run's drill by maker and model,
 
 test("look only until the owner says yes: nothing is sealed, nothing reaches the calendars, a trial sheet stays outside the record", async () => {
   assert.equal(JSON.parse(readFileSync("radar-v3/mode.json", "utf8")).seal, false, "sealing is on before the owner saw the hunter's output");
-  // By itself it runs only right after the radar's own morning run on main, never on a clock of its own,
-  // and only to look: the sheet of such a run is a practice sheet.
+  // By itself it runs only on main, after both radars finished their morning (V2 starts when the radar
+  // ends, the hunter when V2 ends), never on a clock of its own, and only to look: the sheet of such a
+  // run is a practice sheet.
   const flow = readFileSync(".github/workflows/radar-v3.yml", "utf8");
   assert.ok(!/^\s*schedule:/m.test(flow), "the hunter runs on a clock of its own");
-  assert.match(flow, /workflow_run:\n\s+workflows: \["Trend radar"\]\n\s+types: \[completed\]\n\s+branches: \[main\]/);
-  assert.match(flow, /github\.event\.workflow_run\.conclusion == 'success'/);
+  assert.match(flow, /workflow_run:\n\s+workflows: \["Radar V2 \(shadow\)"\]\n\s+types: \[completed\]\n\s+branches: \[main\]/);
+  assert.match(readFileSync(".github/workflows/radar-v2.yml", "utf8"), /workflow_run:\n\s+workflows: \["Trend radar"\]/, "V2 no longer follows the radar's run, so the hunter's place in the morning is gone");
   const dir = mkdtempSync(join(tmpdir(), "hunter-in-"));
   const out = mkdtempSync(join(tmpdir(), "hunter-out-"));
   const w = world();

@@ -45,8 +45,9 @@ owner's explicit yes.
 ## How it runs
 
 Actions → "Radar V3 hunter": by hand, on a push to a `claude/**` branch that touches its files, and,
-once the workflow file is on `main`, by itself right after every successful "Trend radar" morning run
-(look only). It has no clock of its own and a push to `main` never starts it.
+once the workflow file is on `main`, by itself every morning after both radars finished ("Radar V2
+(shadow)" starts when "Trend radar" ends; the hunter starts when V2 ends), look only. It has no clock
+of its own and a push to `main` never starts it.
 
 ## The practice record (from 4.12): graded with nobody looking
 
