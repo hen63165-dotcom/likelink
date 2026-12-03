@@ -1,0 +1,37 @@
+# 🖥️ Display check — the public pages as a visitor sees them (scripts/audit/display-check.mjs): the home, the radar
+# (every tab), /en/radar, /ledger, /magic and /en, in Hebrew and English, phone and desktop. Fails on a page error,
+# an error screen, a bare null / undefined / NaN on the page, or a page wider than the screen. Reads only: every
+# write is aborted, nothing is saved but the log. Once a day, and on demand.
+name: Display check
+on:
+  schedule:
+    - cron: "41 10 * * *"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Another https build on vercel.app to check (empty = the live site)"
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: display-check
+  cancel-in-progress: true
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core >/dev/null
+          npm install --prefix /tmp/pw --no-audit --no-fund playwright@1.56.1 >/dev/null
+      - name: Check the pages
+        env:
+          PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
+          AUDIT_BASE: ${{ github.event.inputs.base }}
+        run: node scripts/audit/display-check.mjs
