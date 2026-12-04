@@ -174,13 +174,22 @@ in the log, and is never written down as a pick.
   picture looks like — may be the same object in three stores or more, or sells much (`LOOKS_SOLD`,
   `LOOKS_SELLING`). "Nothing looks like it" is a count only when nearly every photo was read; an empty
   answer for one name proves nothing (`UNREAD`, `UNCLEAR`).
+- **A question the hunter made itself** (`storyVerdict`). "Not sold yet" is only as good as the question.
+  For a name the hunter made, AHEAD stands only when the name is a product's own (the title's phrase or
+  the title's words its picture agrees with; never a kind alone, never words made from a translation)
+  and the store understood the question: it answered with at least three things of the story's kind,
+  and none of them is it. Otherwise the story is `UNCLEAR`: shown with the nearest photos, for a
+  person's eye; a name a person then writes makes it a question a person vouches for.
 - **Its own names** (`radar-v3/lib/naming.js`). Until 4.12 a person wrote each story's product name.
   Now the hunter makes the questions: the title's words **its picture agrees with** (every content word
   of the title is held against the story's picture; the three it shows best are the question — a
   sentence's grammar does not name a thing, what is in the picture does), the title's own phrase before
   its verb, and the picture's nearest **kinds** among the store's own product phrases. A title in
-  another language is read in English first (the radar's own open translation model, NLLB-200); a
-  maker's trade name is never part of a question; a kind alone is too wide to make a pick. A name a
+  another language is read in English first (the radar's own open translation model, NLLB-200, its
+  input cleaned of bracketed tags and site tails); a translation is a model's, so its words can find a
+  product sold and can never say one is not sold. A maker's trade name is never part of a question; a
+  kind alone is too wide to make a pick. A story whose feed carries no picture has its own page read
+  once for the picture it names as its own (og:image; its site's robots.txt first). A name a
   person wrote in `launch-names.json` stays the first question of its story.
 - **The wow gate.** A picture's margin: how much nearer it is to its three nearest descriptions of a
   thing with a trick (a squish, a pop, a surprise, a small cute novelty) than to its three nearest
@@ -191,8 +200,11 @@ in the log, and is never written down as a pick.
   two groups separate (AUC ≥ 0.8) and at least six in ten of the hits' photos pass; on a week it is
   not, the hunter asks about nothing by itself. A reading of what a picture shows, never a forecast.
 - **The word gate for the press** (`storyRefusal`), before anything is asked: a famous character or
-  brand, a collaboration, a holiday, a rude or adult gag, alcohol, food, an event, tech and things worn
-  by size are never the hunter's find. A list, a deal or a report is not one product.
+  brand, a collaboration, a holiday, a rude or adult gag, alcohol, food, an event, tech, tools and gear,
+  a trade paper's business news, a retailer's notice, and a title that names its own price over the
+  impulse line (round fixed rates: a coarse gate) are never the hunter's find. A list, a deal or a
+  report is not one product. From gate 4 the weather rule's "plush" is a winter thing only with what it
+  lines or covers (plush slippers, a plush blanket): the bare word had refused every plush toy.
 - **The grade.** A pick written by the picture (`via=name+picture` on its sheet line) keeps its
   questions and its picture's readings, and is read again the same way: a store "arrived" when its
   listing holds the name and its photo confirms it, or its photo alone surely shows the object. The
@@ -218,6 +230,24 @@ in the log, and is never written down as a pick.
     key) and that form. Nothing of it is built or running.
   - *Korea and Japan by their official APIs.* Naver's shop search (25,000 calls a day, newest first)
     and Rakuten Ichiba's ranking each ask for a free application key. Not connected.
+- **What the first real readings showed** (4.12, two dry runs, 47344644844 and 47348289598; a dry run
+  keeps nothing). 641 stories from 33 doors; 403 carry a picture in their feed, 51 more were read from
+  the story's own page; the pictures of five doors are closed by their hosts' own rules (Makuake, Core77,
+  New Atlas, This Is Why I'm Broke, yomuno) and are not read. The wow gate on real store photos: AUC
+  0.88, 68 of 95 photos of known hits past the bar, 9 of 100 photos of plain goods. After the word gate
+  and the wow gate 13 stories were asked about, 844 listing photos read. By eye, on contact sheets:
+  - the eye found the same object under other words: a crab-shaped spoon holder that read 2 stores and
+    64 orders by its name is sold with 5,953 orders in 30 days by its picture; a "one wish willow stick"
+    is 24 stores and 5,205 orders; a wooden dragon automaton is sold at ₪560–650. None is a find, and by
+    their names alone two of the three would have looked early;
+  - of the single products the Western press of fun things wrote about that day, most were already
+    selling on the marketplace in thousands: that press comes after the marketplace more often than before it;
+  - seven "not sold yet" answers were wrong questions, not finds (words from a machine's translation;
+    a TV segment about many toys; a retailer's notice; a robot): each is now refused by its words or
+    reads `UNCLEAR`, by rules replayed on those same real rows before anything was kept;
+  - a chess-piece puzzle box drew five chess sets over the `same` line: the eye tells an object and
+    tells a kind with a strong look less well. A picture alone never makes a pick; it can only block one
+    (`LOOKS_SOLD`) or count a store on the grade's day.
 - **Its limits.** The press of fun things is mostly brand merchandise, holiday gags, food and events:
   after the gates few stories a day are asked about, and a quiet day is a quiet day. The eye tells an
   object and tells a design less well. A translation is a model's: the words asked are kept beside

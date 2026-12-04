@@ -758,6 +758,30 @@ export function pictureVerdict(m, a, p, { rules = HUNTER } = {}) {
   return byName === "NOT_ON_THE_MARKET" || byName === "FEW_STORES" ? ahead : byName;
 }
 
+/**
+ * A story's verdict when the hunter made the question itself. "Not sold yet" is only as good as the
+ * question (4.12's first real readings: a machine's translation gave "going use product" for a plush
+ * wrist rest, and a TV segment about many toys gave "hottest holiday toys"; the store returned nothing
+ * for either, which proved nothing). So AHEAD stands only when:
+ *   - the name is a product's own (a person's, the title's phrase, or the title's words its picture
+ *     agrees with), never a kind alone, and never words made from a translation unless a person wrote them;
+ *   - for a name the hunter made itself, the store understood the question: it answered with at least
+ *     `kinMin` things of the story's kind (photos at the `kin` line or nearer), and none of them is it.
+ * Otherwise the story is UNCLEAR: shown with the nearest photos, for a person's eye. EARLY from a kind
+ * alone is UNCLEAR too (its listings hold the kind's words, not the product's).
+ */
+export const STORY = Object.freeze({ kinMin: 3 });
+export function storyVerdict(m, a, p, { named = null, hand = false, translated = false } = {}, { rules = HUNTER } = {}) {
+  const v = pictureVerdict(m, a, p, { rules });
+  if (named === "kind" && (v === "AHEAD" || v === "EARLY")) return "UNCLEAR";
+  if (v !== "AHEAD") return v;
+  // A name a person wrote is a question a person vouches for; the two guards are for the hunter's own.
+  if (hand) return "AHEAD";
+  if (translated) return "UNCLEAR";
+  if ((p?.kin || 0) < STORY.kinMin) return "UNCLEAR";
+  return "AHEAD";
+}
+
 // 📰 A press story before anything is asked about it (4.12, after an eye over the doors' first reading:
 // most of what the press of fun things writes is a famous character's merchandise, a holiday joke,
 // a rude gag, food, an event). By its title's own words alone, why a story is never the hunter's find:
@@ -772,8 +796,8 @@ const RUDE = /\b(?:f+u+c+k\w*|sh[i1]t\w*|shart\w*|fart\w*|poop\w*|penis|cock|dic
 const NOT_A_THING_JA = /おせち|福袋|福箱|ケーキ|スイーツ|菓子|チョコ|フィナンシェ|サブレ|かすてら|デニッシュ|ラーメン|うどん|カレー|つけ麺|カフェ|ランチ|オープン|開催|イベント|予約|セール|ブラックフライデー|レシピ|食べ|飲|酒|ビール|ワイン|香水|スキンケア|コスメ|メイク|POP ?UP|お知らせ|お詫び|発刊|電子版|ランキング|\d+選|4コマ|連載|ホテル|温泉|みやげ|土産|限定メニュー|フラペチーノ|アフタヌーンティー|米|レポ/;
 // Tech, tools and gear the press of gadgets writes about, a trade paper's business news, and a title that
 // names its own price over the impulse line (round fixed rates: a coarse gate, never a measurement).
-const PRESS_TECH = /\b(?:a\.?i\.?|hardware|software|apps?|smartphones?|cameras?|mirrorless|lens(?:es)?|e-?readers?|chronographs?|recorders?|wearables?|coffee makers?|espresso|distillers?|lasers?|3d print(?:ers?|s|ing)?|e-?bikes?|scooters?|turntables?|consoles?|flashlights?|kni(?:fe|ves)|multi-?tools?|pocket tools?|pry bars?|edc|titanium)\b|(?<=\S\s)watch(?:es)?\b/i;
-const TRADE_NEWS = /\b(?:revenue|earnings|partnership|partners with|teams? up|joins? forces|expands?|helpline|supply chain|exclusive:|from the editor|talking shop|insights|appoints?|acquires?|nationwide|gift guide|etsy picks|preorder|discounts?|podcast|interview|on (?:the today show|ktla|ctv|great day live))\b|早报|晚报|周报|日报|快讯|专访|评测|发布会|融资|财报|ニュース|発表会|決算|インタビュー|まとめ/i;
+const PRESS_TECH = /\b(?:a\.?i\.?|hardware|software|apps?|smartphones?|cameras?|mirrorless|lens(?:es)?|e-?readers?|chronographs?|recorders?|wearables?|coffee makers?|espresso|distillers?|lasers?|3d print(?:ers?|s|ing)?|e-?bikes?|scooters?|turntables?|consoles?|flashlights?|kni(?:fe|ves)|multi-?tools?|pocket tools?|pry bars?|edc|titanium|robots?|robotic|grippers?)\b|(?<=\S\s)watch(?:es)?\b/i;
+const TRADE_NEWS = /\b(?:revenue|earnings|partnership|partners with|teams? up|joins? forces|expands?|helpline|supply chain|exclusive:|from the editor|talking shop|insights|appoints?|acquires?|nationwide|gift guide|etsy picks|preorder|discounts?|podcast|interview|shopping|delivery|retailers?|walmart|target|costco|amazon|hottest|hot toys|must-haves?|best-?sell(?:ing|ers?)|top-?rated|of the year|on (?:the today show|ktla|ctv|cbs|nbc|abc|fox|great day live)(?: \d+)?)\b|早报|晚报|周报|日报|快讯|专访|评测|发布会|融资|财报|ニュース|発表会|決算|インタビュー|まとめ/i;
 const RATES = [[/(?:US)?\$\s?([\d,]+(?:\.\d+)?)/g, 3.7], [/([\d,]+(?:\.\d+)?)\s?(?:美元|dollars?|USD)/gi, 3.7], [/€\s?([\d,]+(?:\.\d+)?)/g, 4], [/£\s?([\d,]+(?:\.\d+)?)/g, 4.7], [/[¥￥]\s?([\d,]+)/g, 0.024], [/([\d,]+)\s?円/g, 0.024], [/([\d,]+(?:\.\d+)?)\s?(?:元|RMB)/gi, 0.51]];
 /** The dearest price a title names, in shekels by round fixed rates, or null. */
 export function titlePriceIls(title = "") {
@@ -786,7 +810,7 @@ export function storyRefusal(title = "") {
   const id = identityRefusal(t);
   if (hasBrandName(t) || id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || FAMOUS.test(t) || FAMOUS_JA.test(t) || /\b[\w'’.!-]+\s+[x×]\s+[A-Z]/.test(t)) return "brand";
   if (id === "unlisted_kind" || isNotListedKind(t) || RUDE.test(t)) return "unlisted";
-  if (isSeasonal(t) || isWeatherSeasonal(t) || /クリスマス|お正月|年賀|干支|バレンタイン|ハロウィン|\b(?:stocking stuffer|ugly sweater|advent|xmas|menorah)\b/i.test(t)) return "seasonal";
+  if (isSeasonal(t) || isWeatherSeasonal(t) || /クリスマス|お正月|年賀|干支|バレンタイン|ハロウィン|\b(?:stocking stuffers?|ugly sweater|advent|xmas|menorah|holidays?|secret santa|black friday|cyber monday)\b/i.test(t)) return "seasonal";
   if (NOT_A_THING_JA.test(t) || TRADE_NEWS.test(t)) return "not_a_thing";
   if (impulseRefusal({ name: t, price: 1 }) || PRESS_TECH.test(t) || (titlePriceIls(t) ?? 0) > IMPULSE.maxPrice) return "not_impulse";
   return null;

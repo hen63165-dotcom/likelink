@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EYE, WOW_KNOWN, WOW_LABELS, aucOf, nearness, sameObject, unitVec, wowOf, wowSelfCheck } from "../radar-v3/lib/eye.js";
 import { cleanTitle, contentWords, kindVocab, pictureKinds, pictureWords, questionsOf, titleQueries, withoutTradeNames } from "../radar-v3/lib/naming.js";
-import { GATE, imageOf, isWeatherSeasonal, parseLaunches, pictureBase, pictureRow, pictureVerdict, sheetText, storyRefusal, titlePriceIls } from "../radar-v3/lib/hunter.js";
+import { GATE, imageOf, isWeatherSeasonal, parseLaunches, pictureBase, pictureRow, pictureVerdict, sheetText, STORY, storyRefusal, storyVerdict, titlePriceIls } from "../radar-v3/lib/hunter.js";
 import { controlPass, lookPass, packVec, readingsOf, storyPass, unpackVec } from "../scripts/radar-v3/look.mjs";
 import { isStorePhoto, ogImage, storeThumb } from "../scripts/radar-v3/eye.mjs";
 import { HUNTER_STATE, cleanForeign, run } from "../scripts/radar-v3/run.mjs";
@@ -91,6 +91,21 @@ test("two keys: a story's pick needs its name AND its picture (the owner, 4.12: 
   assert.equal(pictureVerdict(none, none, read({ read: 20, unread: 10 })), "UNREAD", "'nothing looks like it' is a count only when the photos were read");
   assert.equal(pictureVerdict(none, none, { ...read({ asked: 1 }), state: "UNREAD" }), "UNREAD", "an empty answer for one name proves nothing");
   assert.equal(pictureVerdict(none, none, { ...read({ asked: 3 }), state: "UNREAD" }), "UNCLEAR");
+  // A story the hunter asked about by itself: "not sold yet" also needs a product's own name (never a
+  // kind alone, never words made from a translation) and a store that understood the question.
+  const ok = read({ kin: 6 });
+  assert.equal(storyVerdict(none, none, ok, { named: "picture-words" }), "AHEAD");
+  assert.equal(storyVerdict(none, none, ok, { named: "title" }), "AHEAD");
+  assert.equal(storyVerdict(none, none, ok, { named: "kind" }), "UNCLEAR");
+  assert.equal(storyVerdict(none, none, ok, { named: "picture-words", translated: true }), "UNCLEAR", "4.12: 'going use product' for a plush wrist rest");
+  assert.equal(storyVerdict(none, none, read({ kin: 1 }), { named: "picture-words" }), "UNCLEAR", "4.12: 'hottest holiday toys', and nothing of any kind came back");
+  assert.equal(STORY.kinMin, 3);
+  // A name a person wrote is a question a person vouches for.
+  assert.equal(storyVerdict(none, none, read({ kin: 0 }), { named: "hand", hand: true, translated: true }), "AHEAD");
+  // Found sold is found sold, whoever made the question.
+  assert.equal(storyVerdict(early, early, read({ named: { listings: 4, stores: 3, orders: 110, price: 20 } }), { named: "picture-words", translated: true }), "EARLY");
+  assert.equal(storyVerdict(early, early, read({ named: { listings: 4, stores: 3, orders: 110, price: 20 } }), { named: "kind" }), "UNCLEAR");
+  assert.equal(storyVerdict(none, none, read({ maybeListings: 4, maybeStores: 3, maybeOrders: 90 }), { named: "kind" }), "LOOKS_SOLD");
   // The pick says how it was made, on its sheet line too, and carries what its grade will read again.
   const row = pictureRow("squishy stress cube", early, read({ named: { listings: 4, stores: 3, orders: 110, price: 20 } }), "launch", TODAY, { link: "https://x.example/a", door: "odditymall", v: { v: "AA==" }, queries: ["squishy stress cube", "stress cube"] });
   assert.deepEqual([row.via, row.base, row.stores, row.orders, row.gate, row.queries.length], ["picture", { stores: 3, orders: 110 }, 3, 110, GATE, 2]);
@@ -105,6 +120,9 @@ test("the press, before anything is asked: a famous name, a holiday, a rude gag,
   // What 4.12's first real reading let through: tech and gear, a trade paper's news, a morning digest,
   // and a title that names its own price over the impulse line.
   for (const [t, why] of [["This $299 key button could be the most interesting AI hardware next year", "not_impulse"], ["Otacle 2 Mini Pry Bar + Bottle Opener", "not_impulse"], ["Noise ALT Watch 1 Lets You Scroll", "not_impulse"], ["ミニサーマルプリンタ 12,800円", "not_impulse"], ["早报｜防范量子计算破解密码", "not_a_thing"], ["Smyths Toys records €2.75b in revenue", "not_a_thing"], ["Hot Toys for $25 or Less on Great Day Live", "not_a_thing"]]) assert.equal(storyRefusal(t), why, t);
+  // …and what the second reading let through: a robot, a retailer's notice, a TV segment about many toys, a list in words.
+  for (const [t, why] of [["This Cable Robot Moves a Gripper Around Your Room From Above", "not_impulse"], ["Conquer Last-Minute Holiday Shopping with Walmart’s Express Delivery", "seasonal"], ["The Hottest Holiday Toys on CBS 4 Miami", "seasonal"], ["The Hottest Toys of the Year on KTLA Los Angeles", "not_a_thing"]]) assert.equal(storyRefusal(t), why, t);
+  assert.equal(titleQueries("Everyone Wins or Loses Together in These Four Cooperative Board Games").why, "not_one_product");
   assert.deepEqual([titlePriceIls("a toy for $5"), titlePriceIls("299 美元"), titlePriceIls("1,980円"), titlePriceIls("no price here")], [19, 1106, 48, null]);
   // "Plush" is a winter thing only with what it lines or covers; a plush toy is one of the impulse kinds
   // everyone knows (until gate 4 the bare word refused every plush toy as a winter kind).

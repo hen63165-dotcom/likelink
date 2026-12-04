@@ -54,7 +54,7 @@ export const EYE = Object.freeze({
   budgetMs: 480_000, // the pass over the stories' own pictures
   storyBudgetMs: 600_000, // the pass that asks the store about them
   pages: 80, // stories' own pages read in a run for the picture they name (a feed that carries none)
-  keep: 4000, // listing photo readings kept between runs
+  keep: 2500, // listing photo readings kept between runs
   // The wow gate: how much nearer a picture is to its three nearest "wow" descriptions than to its three
   // nearest "plain" ones (the margin). Its bar is no fixed number: once a week the gate reads real store
   // photos of twenty kinds everyone knows as impulse hits and twenty plain goods (WOW_KNOWN), and the bar

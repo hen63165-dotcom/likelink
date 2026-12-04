@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { EYE, WOW_KNOWN, WOW_LABELS, WOW_TEMPLATES, aucOf, nearness, sameObject, wowOf, wowSelfCheck } from "../../radar-v3/lib/eye.js";
 import { contentWords, kindVocab, pictureKinds, pictureWords, questionsOf, titleQueries } from "../../radar-v3/lib/naming.js";
-import { AHEAD, HUNTER, impulseRefusal, pictureBase, pictureVerdict, quietOf, storyRefusal } from "../../radar-v3/lib/hunter.js";
+import { AHEAD, HUNTER, impulseRefusal, pictureBase, quietOf, storyRefusal, storyVerdict } from "../../radar-v3/lib/hunter.js";
 import { phrasesOf } from "../../src/lib/growth/radarDiscovery.js";
 import { keyOf, namesAThing } from "../../src/lib/growth/beforeNoise.js";
 import { isStorePhoto, labelVectors, storeThumb } from "./eye.mjs";
@@ -251,14 +251,9 @@ async function askStore({ st, eye, vocab, s, title, english = null, hand, today,
   const q = questionsOf({ title: text === title ? title : "", hand, words: chosen, kinds });
   if (!q.queries.length) return null;
   const got = await readStory({ st, eye, sv, q, today, measure, counter, rules, left });
-  // A kind alone is too wide a question to call a product absent, and its listings hold the kind's words, not the product's.
-  let verdict = pictureVerdict(got.m, got.a, got.p);
-  if (q.named === "kind" && (verdict === "AHEAD" || verdict === "EARLY")) verdict = "UNCLEAR";
-  // "Not sold yet" is only as good as the question. A name made from a machine's translation may be the
-  // wrong words (4.12's first reading: "going use product" for a plush wrist rest): the store returning
-  // nothing for it proves nothing. Such a story can be found sold (name and picture, or the picture
-  // alone); it is never written down as before the first store until a person names it.
-  if (verdict === "AHEAD" && !hand && text !== title) verdict = "UNCLEAR";
+  // The verdict of a story the hunter asked about itself (hunter.js storyVerdict): "not sold yet" stands
+  // only on a product's own name and a store that understood the question.
+  const verdict = storyVerdict(got.m, got.a, got.p, { named: q.named, hand: Boolean(hand), translated: text !== title });
   const auto = { d: today, hand: hand || null, name: q.name, named: q.named, queries: q.queries, ...(english ? { english } : {}), m: got.m, a: got.a, p: got.p, verdict };
   // For the owner's eyes (the encrypted view only): the nearest photos, small.
   const top = [];
