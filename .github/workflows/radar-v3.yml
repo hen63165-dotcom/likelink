@@ -28,7 +28,7 @@ concurrency:
 jobs:
   hunt:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -74,6 +74,8 @@ jobs:
           ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          # 👁️ The eye: the open picture model on this runner (no key, nothing paid).
+          HUNTER_EYE: "1"
         run: node scripts/radar-v3/run.mjs hunter-in hunter-out
       - name: Keep (encrypted files only)
         if: ${{ !contains(github.event.head_commit.message, '[probe]') }}

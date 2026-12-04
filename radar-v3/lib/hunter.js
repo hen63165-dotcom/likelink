@@ -532,7 +532,9 @@ export function oldestOf(products = [], name = "", { rules = HUNTER } = {}) {
 // robots.txt: the design and gadget press of the West, Japan and China, which writes about a product
 // when it is first shown. A press door is kept 60 days and at most 30 entries a reading (they publish
 // far more than a launch site, and most of it is not a product).
-const door = (id, site, feed, country, kind = "press") => Object.freeze({ id, site, feed, country, kind, ...(kind === "press" ? { keepDays: 60, perRead: 30 } : {}) });
+const door = (id, site, feed, country, kind = "press", match = null) => Object.freeze({ id, site, feed, country, kind, ...(kind === "press" ? { keepDays: 60, perRead: 30 } : {}), ...(match ? { match } : {}) });
+// A press wire carries every industry: only the releases whose own title names a cheap fun thing are kept.
+const WIRE_JA = /ガチャ|カプセルトイ|スクイーズ|ぷにぷに|もちもち|文具|文房具|おもちゃ|玩具|雑貨|ぬいぐるみ|キーホルダー|マスコット|食玩|ストレス解消|知育|100円|100均|ダイソー|セリア|スリーコインズ|3COINS/;
 export const LAUNCHES = Object.freeze({
   keepDays: 180,
   doors: Object.freeze([
@@ -557,12 +559,46 @@ export const LAUNCHES = Object.freeze({
     door("toybook", "https://toybook.com", "/feed/", "US"),
     door("toyinsider", "https://www.thetoyinsider.com", "/feed/", "US"),
     door("toyworldmag", "https://toyworldmag.co.uk", "/feed/", "UK"),
+    // Where a cheap fun thing is shown first in Japan (100-yen shops, capsule toys and their makers,
+    // stationery) and the West's novelty finds (probed 4.12, Actions run 47308150755: each feed open by
+    // its own robots.txt and carrying entries that day).
+    door("iemone", "https://iemone.jp", "/feed", "JP"),
+    door("yomuno", "https://yomuno.jp", "/feed", "JP"),
+    door("rocketnews24", "https://rocketnews24.com", "/feed/", "JP"),
+    door("pouch", "https://youpouch.com", "/feed/", "JP"),
+    door("hobbywatch", "https://hobby.watch.impress.co.jp", "/data/rss/1.0/hbw/feed.rdf", "JP"),
+    door("buntobi", "https://www.buntobi.com", "/rss", "JP"),
+    door("kitan", "https://kitan.jp", "/feed/", "JP"),
+    door("sota", "https://so-ta.com", "/feed/", "JP"),
+    door("grape", "https://grapee.jp", "/feed", "JP"),
+    door("prtimes", "https://prtimes.jp", "/index.rdf", "JP", "press", WIRE_JA),
+    door("greenhead", "https://www.thegreenhead.com", "/rss", "US"),
+    door("incrediblethings", "https://incrediblethings.com", "/feed/", "US"),
+    door("gadgetflow", "https://thegadgetflow.com", "/feed/", "US"),
+    door("popinsider", "https://thepopinsider.com", "/feed/", "US"),
+    door("kawaiikakkoiisugoi", "https://www.kawaiikakkoiisugoi.com", "/feed/", "US"),
   ]),
 });
 // The ampersand is decoded last: "&amp;lt;" is the text "&lt;", never a "<" (decoded once, not twice).
 const unxml = (t) => String(t || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 
-/** A feed's entries: title, link and day (RSS items or Atom entries). A feed without dates gets `today`. */
+/**
+ * The picture a feed entry carries in the feed itself (never from the story's page): its media or
+ * enclosure address, else the first picture inside its text. An https address of a picture file only.
+ */
+export function imageOf(block = "") {
+  const b = String(block || "");
+  const pick = (re) => (b.match(re) || [])[1] || "";
+  const raw = pick(/<media:(?:content|thumbnail)[^>]*\burl="([^"]+)"/i) || pick(/<enclosure[^>]*\burl="([^"]+)"[^>]*\btype="image\//i) || pick(/<enclosure[^>]*\btype="image\/[^"]*"[^>]*\burl="([^"]+)"/i)
+    || pick(/<img[^>]*\bsrc=["']([^"']+)["']/i) || pick(/&lt;img[^&]*?\bsrc=(?:&quot;|["'])(.+?)(?:&quot;|["'])/i);
+  const url = raw.replace(/&amp;/g, "&").replace(/&#0?38;/g, "&").trim();
+  if (!/^https:\/\/[a-z0-9.-]+\/[^\s"'<>]{1,500}$/i.test(url)) return null;
+  // A tracking pixel, an emoji or an avatar is not the product's picture.
+  if (/gravatar|\/emoji\/|feedburner|pixel\.wp|\/avatar|1x1|spacer\.gif|\.svg(?:\?|$)/i.test(url)) return null;
+  return url;
+}
+
+/** A feed's entries: title, link and day (RSS items or Atom entries). A feed without dates gets `today`. An entry that carries a picture in the feed keeps its address (`img`). */
 export function parseLaunches(xml = "", today = null) {
   const out = [];
   for (const b of String(xml || "").match(/<item[\s>][\s\S]*?<\/item>|<entry[\s>][\s\S]*?<\/entry>/g) || []) {
@@ -572,7 +608,8 @@ export function parseLaunches(xml = "", today = null) {
     const when = Date.parse(unxml(tag("pubDate") || tag("published") || tag("updated") || tag("dc:date")));
     const d = Number.isFinite(when) ? new Date(when).toISOString().slice(0, 10) : today;
     if (!title || !/^https:\/\//.test(link) || !DAY.test(String(d || ""))) continue;
-    out.push({ title, link, d });
+    const img = imageOf(b);
+    out.push({ title, link, d, ...(img ? { img } : {}) });
   }
   return out;
 }
@@ -585,8 +622,9 @@ export function mergeLaunches(state = {}, door, entries = [], today, { rules = L
   const perRead = rules.doors?.find((d) => d.id === door)?.perRead || Infinity;
   let fresh = 0;
   for (const e of entries.slice(0, perRead)) {
-    if (items[e.link]) continue;
-    items[e.link] = { t: e.title, d: e.d, seen: today, door };
+    // A story kept before pictures were read (until 4.12) gains its picture while its feed still carries it.
+    if (items[e.link]) { if (e.img && !items[e.link].img) items[e.link] = { ...items[e.link], img: e.img }; continue; }
+    items[e.link] = { t: e.title, d: e.d, seen: today, door, ...(e.img ? { img: e.img } : {}) };
     fresh++;
   }
   const days = [...new Set([...(state?.days || []), today])].filter((d) => d > cut).sort();

@@ -668,7 +668,13 @@ test("launches upstream: a site's own feed is read as title, link and day; each 
   assert.equal(Object.keys(later.state.items).length, 0, "old launches leave");
   // The doors: a launch site and the design and gadget press whose own robots.txt left their feed open
   // (read from a runner on 3.12 and 4.12). Every one is an https site and a feed path, never a store's page.
-  assert.deepEqual(LAUNCHES.doors.map((d) => d.id), ["makuake", "yankodesign", "designboom", "core77", "gadgeteer", "newatlas", "coolthings", "gizmodo-jp", "gigazine", "ifanr", "sspai", "shutupandtakemymoney", "thisiswhyimbroke", "theawesomer", "odditymall", "soranews24", "supercutekawaii", "toybook", "toyinsider", "toyworldmag"]);
+  assert.deepEqual(LAUNCHES.doors.map((d) => d.id), ["makuake", "yankodesign", "designboom", "core77", "gadgeteer", "newatlas", "coolthings", "gizmodo-jp", "gigazine", "ifanr", "sspai", "shutupandtakemymoney", "thisiswhyimbroke", "theawesomer", "odditymall", "soranews24", "supercutekawaii", "toybook", "toyinsider", "toyworldmag",
+    // 4.12, the doors of cheap fun things (probe run 47308150755).
+    "iemone", "yomuno", "rocketnews24", "pouch", "hobbywatch", "buntobi", "kitan", "sota", "grape", "prtimes", "greenhead", "incrediblethings", "gadgetflow", "popinsider", "kawaiikakkoiisugoi"]);
+  // A press wire carries every industry: its door keeps only the titles that name a cheap fun thing.
+  const wire = LAUNCHES.doors.find((d) => d.id === "prtimes");
+  assert.ok(wire.match.test("新作カプセルトイ「もちもちパンダ」12月発売") && !wire.match.test("第3四半期決算短信のお知らせ"));
+  assert.equal(LAUNCHES.doors.filter((d) => d.match).length, 1);
   assert.deepEqual([LAUNCHES.doors[0].kind, LAUNCHES.doors[0].feed, LAUNCHES.doors[0].keepDays], ["launch", "/rss/", undefined]);
   for (const d of LAUNCHES.doors) { assert.match(d.site, /^https:\/\/[a-z0-9.-]+$/); assert.match(d.feed, /^\/[\w./-]*$/); assert.ok(!/amazon|temu|shein|aliexpress|tiktok|ebay|etsy|walmart/.test(d.site), `${d.id} is a store's own page`); }
   for (const d of LAUNCHES.doors.slice(1)) assert.deepEqual([d.kind, d.keepDays, d.perRead], ["press", 60, 30]);
