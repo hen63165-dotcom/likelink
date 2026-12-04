@@ -734,8 +734,14 @@ test("a launch on the marketplace: its replicas are the listings that hold its w
   assert.equal(launchVerdict(m({ orders: 801 })), "MANY_ORDERS");
   assert.equal(launchVerdict(null), "UNREAD");
   const names = JSON.parse(readFileSync("radar-v3/launch-names.json", "utf8")).names;
+  // A name is written only for a story one of the hunter's own doors brought (until 4.12 that was Makuake alone;
+  // the press doors' stories are named by their own links, exactly as the door's feed gave them).
+  const hostOf = (u) => new URL(u).hostname.replace(/^www\./, "");
+  const doorHosts = new Set(LAUNCHES.doors.map((d) => hostOf(d.site)));
   for (const [link, name] of Object.entries(names)) {
-    assert.match(link, /^https:\/\/www\.makuake\.com\/project\/[a-z0-9_-]+\/$/);
+    assert.match(link, /^https:\/\/[a-z0-9.-]+\/\S+$/);
+    assert.ok(doorHosts.has(hostOf(link)), `${hostOf(link)} is one of the hunter's doors`);
+    if (hostOf(link) === "makuake.com") assert.match(link, /^https:\/\/www\.makuake\.com\/project\/[a-z0-9_-]+\/$/);
     assert.match(name, /^[a-z]+( [a-z]+){1,3}$/, `"${name}": two to four plain words`);
   }
 });
