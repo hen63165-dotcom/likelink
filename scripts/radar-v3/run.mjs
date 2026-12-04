@@ -17,7 +17,7 @@ import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } fro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RULE, addToSheet, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
+import { RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
 import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
@@ -344,7 +344,14 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     mine = JSON.parse(files["hunter.json"]);
     log(`hunter: own state opened · ${mine.sheets.length} sheets`);
   } else log("hunter: first morning, no state of its own yet");
-  for (const s of mine.sheets) if ((mode?.trial || []).includes(s.d) && !s.trial) s.trial = true;
+  {
+    const marked = markTrials(mine.sheets, mode?.trial || []);
+    mine.sheets = marked.sheets;
+    if (marked.repaired.unmarked || marked.repaired.dropped) {
+      mine.repairs = [...(mine.repairs || []), { at: new Date().toISOString(), what: "practice sheets marked trial by the day alone (fault of 3.12)", ...marked.repaired }];
+      log(`hunter: repair: ${marked.repaired.unmarked} practice sheet(s) had a trial mark taken off · ${marked.repaired.dropped} copy/copies the fault wrote were dropped (none graded)`);
+    }
+  }
   if (mine.sheets.some((s) => s.trial)) log(`hunter: ${mine.sheets.filter((s) => s.trial).length} trial sheet(s) kept, outside the record`);
 
   await ownVectors(state, mine, { net, log });

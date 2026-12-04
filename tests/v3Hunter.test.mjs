@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RULE, addToSheet, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -396,6 +396,29 @@ test("look only until the owner says yes: nothing is sealed, nothing reaches the
   assert.deepEqual([mine.sheets[1].practice, mine.sheets[1].trial], [true, undefined]);
   const hit = { key: "a b", role: "call", grade: "HIT" };
   assert.equal(recordOf([{ trial: true, picks: [hit] }, { picks: [hit] }]).call.graded, 1);
+  // The fault of 3.12: the day alone marked a sheet a trial, so the day's practice sheet was marked on
+  // the next run and written again, once a run. A practice sheet is never a trial, and a day has one.
+  for (let i = 0; i < 3; i++) await run({ dir, out: out2, env, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [TODAY] } });
+  const after = open(out2);
+  assert.equal(after.sheets.length, 2, "a run wrote the day's practice sheet again");
+  assert.deepEqual([after.sheets[0].trial, after.sheets[1].practice, after.sheets[1].trial], [true, true, undefined]);
+});
+
+test("the repair of 4.12: a day keeps its first practice sheet as written, the wrong trial mark comes off, the fault's copies go", () => {
+  const P = (n, extra = {}) => ({ d: "2026-12-03", practice: true, text: `p${n}`, picks: [{ key: `k${n}`, role: "control" }], ...extra });
+  const sealed = { d: "2026-12-03", text: "sealed", sha: "x", ots: ["a"], picks: [] };
+  const state = [{ ...sealed, trial: true }, P(1, { trial: true }), P(2, { trial: true }), P(3, { trial: true }), { d: "2026-12-04", practice: true, text: "today", picks: [] }];
+  const got = markTrials(state, ["2026-12-03"]);
+  assert.deepEqual(got.repaired, { unmarked: 1, dropped: 2 });
+  assert.deepEqual(got.sheets.map((s) => [s.d, s.text, Boolean(s.trial), Boolean(s.practice)]), [["2026-12-03", "sealed", true, false], ["2026-12-03", "p1", false, true], ["2026-12-04", "today", false, true]]);
+  // Once repaired, nothing more happens; a sealed sheet of a trial day is marked, a practice sheet never.
+  const again = markTrials(got.sheets, ["2026-12-03"]);
+  assert.deepEqual(again.repaired, { unmarked: 0, dropped: 0 });
+  assert.deepEqual(again.sheets, got.sheets);
+  assert.equal(markTrials([sealed], ["2026-12-03"]).sheets[0].trial, true);
+  // A copy that was already graded is never dropped.
+  const graded = markTrials([P(1), P(2, { picks: [{ key: "k", role: "control", grade: "HIT" }] })], []);
+  assert.deepEqual([graded.sheets.length, graded.repaired.dropped], [2, 0]);
 });
 
 test("by itself: a look-only morning writes its picks down, and fourteen days later they are graded with nobody looking", async () => {

@@ -633,6 +633,31 @@ export function launchPicks(rows = [], sheets = [], today, { rules = HUNTER } = 
     .sort((a, b) => (a.key < b.key ? -1 : 1));
 }
 
+/**
+ * Which sheets are trial sheets, and the repair of 4.12. A trial sheet is a SEALED sheet of a day the
+ * owner named (stamped before she saw any output); a practice sheet is never one. Until 4.12 the day
+ * alone decided, so the practice sheet of 3.12 was marked a trial on the next run and written again,
+ * once a run. The repair keeps each day's first practice sheet as it was written, takes the wrong mark
+ * off it, and drops the copies the fault wrote after it (none of them graded). Returns what it did.
+ */
+export function markTrials(sheets = [], trialDays = []) {
+  const days = new Set(trialDays);
+  const firstPractice = new Set();
+  const out = [];
+  const repaired = { unmarked: 0, dropped: 0 };
+  for (const s of sheets) {
+    if (!s.practice) { out.push(days.has(s.d) && !s.trial ? { ...s, trial: true } : s); continue; }
+    if (firstPractice.has(s.d)) {
+      // A second practice sheet of a day exists only through the fault; a graded one is never dropped.
+      if ((s.picks || []).some((p) => p.grade)) out.push(s); else repaired.dropped++;
+      continue;
+    }
+    firstPractice.add(s.d);
+    if (s.trial) { const { trial, ...rest } = s; out.push(rest); repaired.unmarked++; } else out.push(s);
+  }
+  return { sheets: out, repaired };
+}
+
 /** How many controls, measured by name, stand beside a day's launch picks. */
 export const launchControlsWanted = (launches) => (launches > 0 ? Math.min(4, Math.max(2, launches)) : 0);
 
