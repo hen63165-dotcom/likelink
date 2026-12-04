@@ -34,7 +34,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # 🔎 A working branch only, and only for a commit that says [probe]: one question to the store's own
+      # API (does it search by picture?), answered in codes and counts. The hunt itself is skipped then.
+      - name: Probe (a working branch, a [probe] commit)
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[probe]') }}
+        continue-on-error: true
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+        run: node scripts/radar-v3/probe-store.mjs
       - name: The radar's state (read only) and the hunter's own
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -45,6 +56,7 @@ jobs:
           node scripts/catalog/radar-state.mjs unpack hunter-in
           gh release download radar-v3 --dir hunter-out --pattern hunter.enc --clobber || echo "hunter: no state of its own yet"
       - name: The open sentence model (the listings the radar's own budget left without a vector)
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
         # The same open model the radar uses (all-MiniLM-L6-v2 through transformers.js, on this runner's
         # CPU; no key, nothing paid). A failed install only leaves those listings unseen.
         continue-on-error: true
@@ -55,6 +67,7 @@ jobs:
           done
           exit 1
       - name: The hunt
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
@@ -63,6 +76,7 @@ jobs:
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
         run: node scripts/radar-v3/run.mjs hunter-in hunter-out
       - name: Keep (encrypted files only)
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

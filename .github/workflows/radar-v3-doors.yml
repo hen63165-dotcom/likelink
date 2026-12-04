@@ -9,6 +9,7 @@ on:
     branches: ["claude/**"]
     paths:
       - scripts/radar-v3/doors-world.mjs
+      - scripts/radar-v3/doors-impulse.mjs
 permissions:
   contents: read
 jobs:
@@ -23,3 +24,5 @@ jobs:
       - if: github.event_name == 'workflow_dispatch'
         run: node scripts/radar-v3/doors.mjs
       - run: node scripts/radar-v3/doors-world.mjs
+      # 🍬 The doors of cheap fun things (Japan, Korea, the West) and the official doors' own rules, quoted.
+      - run: node scripts/radar-v3/doors-impulse.mjs
