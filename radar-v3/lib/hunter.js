@@ -544,6 +544,16 @@ export const LAUNCHES = Object.freeze({
     door("gigazine", "https://gigazine.net", "/news/rss_2.0/", "JP"),
     door("ifanr", "https://www.ifanr.com", "/feed", "CN"),
     door("sspai", "https://sspai.com", "/feed", "CN"),
+    // The press of cheap fun things, where an impulse hit is written about first (probed 4.12, run 47285407113).
+    door("shutupandtakemymoney", "https://www.shutupandtakemymoney.com", "/feed/", "US"),
+    door("thisiswhyimbroke", "https://www.thisiswhyimbroke.com", "/feed/", "US"),
+    door("theawesomer", "https://theawesomer.com", "/feed/", "US"),
+    door("odditymall", "https://odditymall.com", "/feed", "US"),
+    door("soranews24", "https://soranews24.com", "/feed/", "JP"),
+    door("supercutekawaii", "https://www.supercutekawaii.com", "/feed/", "UK"),
+    door("toybook", "https://toybook.com", "/feed/", "US"),
+    door("toyinsider", "https://www.thetoyinsider.com", "/feed/", "US"),
+    door("toyworldmag", "https://toyworldmag.co.uk", "/feed/", "UK"),
   ]),
 });
 // The ampersand is decoded last: "&amp;lt;" is the text "&lt;", never a "<" (decoded once, not twice).

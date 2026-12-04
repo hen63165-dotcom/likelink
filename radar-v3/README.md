@@ -97,7 +97,11 @@ on their day, and are printed apart ("picks written before the impulse gate").
 **What this says about the doors:** Makuake and the design and gadget press launch mostly dear,
 technical things, so few of their stories will pass the gate. An impulse hit starts elsewhere: with
 the sellers themselves (the stores-jumping measure, the hunter's core), with the first creators, and
-in the press of cheap fun things (novelty finds, toys, Japan's cute goods), probed on 4.12.
+in the press of cheap fun things, probed on 4.12 (run 47285407113) and collected from that day:
+Shut Up And Take My Money, This Is Why I'm Broke, The Awesomer, Odditymall, SoraNews24 (Japan), Super
+Cute Kawaii, The Toy Book, The Toy Insider and Toy World Magazine. Not connected: Laughing Squid,
+Spoon & Tamago and Hypebeast (mostly not products); Dude I Want That, grape and ToyNews had no feed at
+the address tried; Netlab, Fashion Press and Dengeki Hobby are closed by their own rules or unreadable.
 
 ## The doors outside AliExpress, read on 4.12 (Actions run 47283577605)
 
