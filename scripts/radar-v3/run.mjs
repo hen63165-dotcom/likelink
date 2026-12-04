@@ -21,6 +21,7 @@ import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, AHEAD, aheadV
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
 import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
+import { ASIA } from "../../src/lib/growth/asiaSignal.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
 import { OTS_CALENDARS, hexBytes, otsProof, toBase64 } from "../../src/lib/growth/radarSeal.js";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
@@ -195,16 +196,28 @@ async function launchChecks(mine, today, { net, env, fetchImpl, log }) {
   return { named: rows.length, measured: rows.filter((r) => r.m).length, asked, verdicts, ahead, rows };
 }
 
-// A title in another language, in English (the radar's own open translation model, NLLB-200, on this
-// runner; no key, nothing paid). The picture then chooses which of its words name the thing.
+// A title in another language, in English: the same open translation model the radar uses (NLLB-200
+// distilled, on this runner; no key, nothing paid). A press title is cleaned first (its bracketed tags,
+// its site's tail, its marks), and the model may not repeat itself (4.12's first reading gave "a new
+// product, a new product, a new product" for a title that opened with 【新製品】).
 let translatorOnce;
-const getTranslator = () => (translatorOnce ??= (async () => { try { return await (await import("../catalog/radar-embed.mjs")).loadTranslator(); } catch { return null; } })());
+const getTranslator = () => (translatorOnce ??= (async () => {
+  try {
+    const { pipeline, env } = await import("@huggingface/transformers");
+    env.allowLocalModels = false;
+    const t = await pipeline("translation", ASIA.model, { dtype: "q8" });
+    return async (text, src) => { const out = await t(String(text), { src_lang: src, tgt_lang: "eng_Latn", max_new_tokens: 48, no_repeat_ngram_size: 3 }); return String((Array.isArray(out) ? out[0] : out)?.translation_text || ""); };
+  } catch { return null; }
+})());
 const langOf = (t) => (/[\u3040-\u30ff]/.test(t) ? "jpn_Jpan" : /[\uac00-\ud7af]/.test(t) ? "kor_Hang" : /[\u4e00-\u9fff]/.test(t) ? "zho_Hans" : null);
+/** A press title before it is translated: no bracketed tags, no site tail, no marks. */
+export const cleanForeign = (title = "") => String(title || "").replace(/&#0?124;|&#x7c;/gi, "|").replace(/&[a-z]{2,8};|&#\d{1,7};/gi, " ").replace(/【[^】]{0,20}】|\[[^\]]{0,20}\]|＜[^＞]{0,20}＞|（[^）]{0,20}）|\([^)]{0,20}\)/g, " ").replace(/\s*[|｜]\s*[^|｜]{0,30}$/u, "").replace(/[「」『』“”"]/g, " ").replace(/[！!？?☆★♪◎●■□▼▲※〜~]+/gu, " ").replace(/\p{Extended_Pictographic}/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120);
 export async function toEnglish(title) {
   const lang = langOf(String(title || ""));
   if (!lang) return null;
   const t = await getTranslator();
-  return t ? t(String(title).slice(0, 120), "eng_Latn", lang) : null;
+  const text = cleanForeign(title);
+  return t && text ? t(text, lang) : null;
 }
 
 let modelOnce;

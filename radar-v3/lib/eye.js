@@ -49,9 +49,11 @@ export const EYE = Object.freeze({
   kin: 0.62,
   second: 0.55, // a listing whose first photo reads from here up to `same` has its second photo read too
   perName: 40, // listings of one question read in a run (a kind's question: `perKind`)
-  perKind: 30,
-  perRun: 1400, // pictures read in a run, stories' and listings' together
-  budgetMs: 480_000,
+  perKind: 24,
+  perRun: 1600, // pictures read in a run, stories' and listings' together
+  budgetMs: 480_000, // the pass over the stories' own pictures
+  storyBudgetMs: 600_000, // the pass that asks the store about them
+  pages: 80, // stories' own pages read in a run for the picture they name (a feed that carries none)
   keep: 4000, // listing photo readings kept between runs
   // The wow gate: how much nearer a picture is to its three nearest "wow" descriptions than to its three
   // nearest "plain" ones (the margin). Its bar is no fixed number: once a week the gate reads real store
@@ -65,7 +67,7 @@ export const EYE = Object.freeze({
   wowLeak: 0.1,
   wowAuc: 0.8,
   wowHits: 0.6,
-  stories: 14, // stories asked about on the marketplace in one run
+  stories: 16, // stories asked about on the marketplace in one run
   thumb: 160, // the long side of the small copy kept for the owner's eyes (inside the encrypted view only)
 });
 

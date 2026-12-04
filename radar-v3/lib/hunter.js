@@ -148,7 +148,10 @@ export const isForBrand = (title = "") => FOR_BRAND.test(String(title || ""));
 
 // Winter and summer come back every year (the owner's rule: "a product that jumps every winter or
 // every summer is refused on the spot"). Words only; the year-ago reading is `seasonOf`.
-const WEATHER = /\b(winter|autumn|fall season|thermal|fleece|heated|heating|heater|snow|ski|skiing|scarf|scarves|gloves?|mittens?|beanie|earmuffs?|wool|woolen|plush|warm|warmer|warmth|down jacket|puffer|parka|hot water bottle|hand warmer|electric blanket|summer|beach|swim|swimwear|swimsuit|bikini|cooling|neck fan|sunscreen|sun hat|sandals?|flip flops?|ice cream|pool float|inflatable pool)\b/i;
+// (4.12, gate 4: "plush" alone was in this list as a winter fabric, so every plush toy and plush keychain,
+// one of the impulse kinds everyone knows, was refused as a winter thing. From gate 4 it is winter only
+// with what it lines or covers: plush slippers, a plush blanket, plush-lined boots.)
+const WEATHER = /\b(winter|autumn|fall season|thermal|fleece|heated|heating|heater|snow|ski|skiing|scarf|scarves|gloves?|mittens?|beanie|earmuffs?|wool|woolen|plush (?:lined|lining|slippers?|pajamas?|pyjamas?|blankets?|coats?|jackets?|hoodies?|robes?|socks?|gloves?|boots?|leggings|pants|bedding|throws?)|warm|warmer|warmth|down jacket|puffer|parka|hot water bottle|hand warmer|electric blanket|summer|beach|swim|swimwear|swimsuit|bikini|cooling|neck fan|sunscreen|sun hat|sandals?|flip flops?|ice cream|pool float|inflatable pool)\b/i;
 export const isWeatherSeasonal = (title = "") => WEATHER.test(String(title || ""));
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -767,14 +770,25 @@ const FAMOUS = /\b(?:mario|nintendo|pok[eé]mon|pikachu|zelda|kirby|sonic|minecr
 const FAMOUS_JA = /サンリオ|ハローキティ|キティ|ポケモン|ピカチュウ|ディズニー|ミッキー|ジブリ|トトロ|ドラえもん|スヌーピー|ゴジラ|マリオ|任天堂|ちいかわ|すみっコ|リラックマ|ムーミン|ミッフィー|鬼滅|呪術|ワンピース|ガンダム|ウルトラマン|仮面ライダー|プリキュア|たまごっち|シルバニア|レゴ|バービー|ミニオン|スター・?ウォーズ|マーベル|ハリー・?ポッター|モンチッチ|コラボ|アシェット/;
 const RUDE = /\b(?:f+u+c+k\w*|sh[i1]t\w*|shart\w*|fart\w*|poop\w*|penis|cock|dick\w*|boobs?|tits|jugs|nsfw|sexy?|naked|weed|cannabis|bong|vibrator|condoms?|bourbon|whiske?y|vodka|tequila|beer|wine|liquor|booze|decanter|shot glass(?:es)?|cocktail)\b/i;
 const NOT_A_THING_JA = /おせち|福袋|福箱|ケーキ|スイーツ|菓子|チョコ|フィナンシェ|サブレ|かすてら|デニッシュ|ラーメン|うどん|カレー|つけ麺|カフェ|ランチ|オープン|開催|イベント|予約|セール|ブラックフライデー|レシピ|食べ|飲|酒|ビール|ワイン|香水|スキンケア|コスメ|メイク|POP ?UP|お知らせ|お詫び|発刊|電子版|ランキング|\d+選|4コマ|連載|ホテル|温泉|みやげ|土産|限定メニュー|フラペチーノ|アフタヌーンティー|米|レポ/;
+// Tech, tools and gear the press of gadgets writes about, a trade paper's business news, and a title that
+// names its own price over the impulse line (round fixed rates: a coarse gate, never a measurement).
+const PRESS_TECH = /\b(?:a\.?i\.?|hardware|software|apps?|smartphones?|cameras?|mirrorless|lens(?:es)?|e-?readers?|chronographs?|recorders?|wearables?|coffee makers?|espresso|distillers?|lasers?|3d print(?:ers?|s|ing)?|e-?bikes?|scooters?|turntables?|consoles?|flashlights?|kni(?:fe|ves)|multi-?tools?|pocket tools?|pry bars?|edc|titanium)\b|(?<=\S\s)watch(?:es)?\b/i;
+const TRADE_NEWS = /\b(?:revenue|earnings|partnership|partners with|teams? up|joins? forces|expands?|helpline|supply chain|exclusive:|from the editor|talking shop|insights|appoints?|acquires?|nationwide|gift guide|etsy picks|preorder|discounts?|podcast|interview|on (?:the today show|ktla|ctv|great day live))\b|早报|晚报|周报|日报|快讯|专访|评测|发布会|融资|财报|ニュース|発表会|決算|インタビュー|まとめ/i;
+const RATES = [[/(?:US)?\$\s?([\d,]+(?:\.\d+)?)/g, 3.7], [/([\d,]+(?:\.\d+)?)\s?(?:美元|dollars?|USD)/gi, 3.7], [/€\s?([\d,]+(?:\.\d+)?)/g, 4], [/£\s?([\d,]+(?:\.\d+)?)/g, 4.7], [/[¥￥]\s?([\d,]+)/g, 0.024], [/([\d,]+)\s?円/g, 0.024], [/([\d,]+(?:\.\d+)?)\s?(?:元|RMB)/gi, 0.51]];
+/** The dearest price a title names, in shekels by round fixed rates, or null. */
+export function titlePriceIls(title = "") {
+  let top = null;
+  for (const [re, rate] of RATES) for (const m of String(title || "").matchAll(re)) { const x = Number(m[1].replace(/,/g, "")) * rate; if (Number.isFinite(x) && x > 0) top = Math.max(top ?? 0, x); }
+  return top === null ? null : Math.round(top);
+}
 export function storyRefusal(title = "") {
   const t = String(title || "");
   const id = identityRefusal(t);
   if (hasBrandName(t) || id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || FAMOUS.test(t) || FAMOUS_JA.test(t) || /\b[\w'’.!-]+\s+[x×]\s+[A-Z]/.test(t)) return "brand";
   if (id === "unlisted_kind" || isNotListedKind(t) || RUDE.test(t)) return "unlisted";
   if (isSeasonal(t) || isWeatherSeasonal(t) || /クリスマス|お正月|年賀|干支|バレンタイン|ハロウィン|\b(?:stocking stuffer|ugly sweater|advent|xmas|menorah)\b/i.test(t)) return "seasonal";
-  if (NOT_A_THING_JA.test(t)) return "not_a_thing";
-  if (impulseRefusal({ name: t, price: 1 })) return "not_impulse";
+  if (NOT_A_THING_JA.test(t) || TRADE_NEWS.test(t)) return "not_a_thing";
+  if (impulseRefusal({ name: t, price: 1 }) || PRESS_TECH.test(t) || (titlePriceIls(t) ?? 0) > IMPULSE.maxPrice) return "not_impulse";
   return null;
 }
 

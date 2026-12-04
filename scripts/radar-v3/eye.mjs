@@ -17,8 +17,27 @@ export const storeThumb = (url) => {
 export const isStorePhoto = (url) => /^https:\/\/[a-z0-9-]+\.(?:alicdn\.com|aliexpress-media\.com)\//i.test(String(url || ""));
 
 /**
- * The model as three functions, or null when it is not on this runner:
- *   picture(url) → { v, bytes }   (v: a unit vector; bytes: the picture as read)
+ * The picture a page names as its own (og:image, else twitter:image), as an absolute https address, or
+ * null. Only the page's own statement is read; nothing is guessed from its body.
+ */
+export function ogImage(html = "", link = "") {
+  const head = String(html || "").slice(0, 300_000);
+  for (const key of ["og:image:secure_url", "og:image", "twitter:image"]) {
+    const tag = new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]*>`, "i").exec(head)?.[0];
+    const raw = tag ? /\bcontent=["']([^"']+)["']/i.exec(tag)?.[1] : null;
+    if (!raw) continue;
+    try {
+      const u = new URL(raw.replace(/&amp;|&#0?38;/g, "&"), link);
+      if (u.protocol === "https:" && !/gravatar|avatar|logo|favicon|sprite/i.test(u.pathname)) return u.href;
+    } catch { /* not an address */ }
+  }
+  return null;
+}
+
+/**
+ * The model as functions, or null when it is not on this runner:
+ *   picture(url) → { v, vs, bytes }   (v: a unit vector; vs: the whole picture and its centre; bytes: as read)
+ *   pageImage(link) → the picture a story's own page names as its own
  *   texts([..])  → unit vectors
  *   small(bytes) → a small JPEG as base64 (for the encrypted view), or null
  */
@@ -51,7 +70,20 @@ export async function loadEye({ fetchImpl = globalThis.fetch, model = EYE.model,
       robots.set(u.origin, ok);
     }
     const rule = robots.get(u.origin);
-    return typeof rule === "function" ? rule(u.pathname) : false;
+    return typeof rule === "function" ? rule(u.pathname + u.search) : false;
+  };
+
+  // A story's own page, read once for the picture it names as its own: its site's robots.txt first,
+  // one polite request, and nothing of the page is kept but that one address.
+  const pageImage = async (link) => {
+    if (!/^https:\/\//.test(String(link || ""))) throw new Error("not_https");
+    if (!(await allowed(link))) throw new Error("closed_by_its_rules");
+    const res = await fetchImpl(link, { headers: { "user-agent": UA, accept: "text/html" }, signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(`http_${res.status}`);
+    if (!/text\/html|xhtml/.test(res.headers.get("content-type") || "")) throw new Error("not_a_page");
+    const img = ogImage(await res.text(), link);
+    if (!img) throw new Error("no_picture_named");
+    return img;
   };
 
   const picture = async (url) => {
@@ -94,7 +126,7 @@ export async function loadEye({ fetchImpl = globalThis.fetch, model = EYE.model,
     try { return (await sharp(Buffer.from(bytes)).resize(EYE.thumb, EYE.thumb, { fit: "inside" }).flatten({ background: "#ffffff" }).jpeg({ quality: 55 }).toBuffer()).toString("base64"); } catch { return null; }
   };
 
-  return { picture, texts, small, model };
+  return { picture, pageImage, texts, small, model };
 }
 
 /** One description through every template, averaged: the label's vector. */

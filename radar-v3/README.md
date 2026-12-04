@@ -19,6 +19,10 @@ owner's explicit yes.
 7. The market read quiet (the radar's own check: listings for the name, Google's US suggestions).
 8. Launches upstream: Makuake's own feed (Japan's crowdfunding), each launch kept once for 180 days;
    each named launch (`launch-names.json`) measured on the marketplace: stores, orders, quiet.
+9. 👁️ The eye (from 4.12, gate 4): every story's own picture is read; the stories that pass the word
+   gate and the wow gate are asked about on the marketplace by the hunter itself (its own names), the
+   photos of what the store answered are read beside the story's picture, and a pick needs both keys,
+   the name and the picture. Its section below says how, with the measured accuracy.
 
 ## What is measured and shown, and never counted
 
@@ -31,8 +35,13 @@ owner's explicit yes.
 
 ## Where things are
 
-- `radar-v3/lib/hunter.js` — the rules, pure.
-- `scripts/radar-v3/run.mjs` — the run. `scripts/radar-v3/doors.mjs` — each upstream site's own rules.
+- `radar-v3/lib/hunter.js` — the rules, pure. `radar-v3/lib/eye.js` — the same object and the wow gate,
+  pure. `radar-v3/lib/naming.js` — a story's questions, pure.
+- `scripts/radar-v3/run.mjs` — the run. `scripts/radar-v3/eye.mjs` — the picture model on the runner.
+  `scripts/radar-v3/look.mjs` — the eye's passes. `scripts/radar-v3/doors.mjs`, `doors-world.mjs`,
+  `doors-impulse.mjs` — each upstream site's own rules, probed. `scripts/radar-v3/eye-eval.mjs` — the
+  comparison of open picture models on real pairs (a `[probe]` commit on a working branch).
+- `radar-v3/mode.json` also has `dry`: a dry run writes its view and leaves the hunter's state as it was.
 - `radar-v3/mode.json` — `seal: false`. A test fails if it is turned on without the owner's yes.
 - `radar-v3/launch-names.json` — each launch's product in plain store words, written by the session
   that reads the morning's view until a model does it.
@@ -125,9 +134,94 @@ before the stores, otherwise what is it worth". A pick inside the band is early;
   Never edited.
 - **Its limits, said wherever its record is shown.** No control stands beside it yet, so no edge is
   printed: its proof is the timing (under three stores on the written day, three or more on a later one).
-  A name is the sellers' words, never a picture: a thing sold under other words reads as absent, and a
-  later seller using the words reads as an arrival. Most stories never reach the stores; the record says
-  how many did.
+  Until gate 4 a name alone decided: a thing sold under other words read as absent, and a later seller
+  using the words read as an arrival. From gate 4 the picture decides with the name (the eye, below).
+  Most stories never reach the stores; the record says how many did.
+
+## 👁️ The eye: two keys for every story, and a hunter that asks by itself (4.12)
+
+The owner, over the first candidate: "the match to the marketplace was made by the name alone, never by
+the picture, so the 3 stores and 127 orders may be another pen altogether… there is no mechanism that
+looks at a product and says there is a twist here… an automatic hunter". From **gate 4** a story's pick
+needs two keys, its name and its picture. By its name alone a story is shown in the view and counted
+in the log, and is never written down as a pick.
+
+- **The model.** An open picture model on the runner's CPU through transformers.js (no key, nothing
+  paid): CLIP ViT-B/16. Chosen by a reading, not by habit: on 4.12 five open models scored real pairs
+  marked by eye (Actions runs 47310703740 and 47313130825: a story's picture beside the photos of what
+  the store answered for it), and this one told "the same object" from the rest best, and best of all
+  when each picture is read **whole and by its centre** (a caption or a frame around the thing moves the
+  whole picture's reading; the centre keeps the thing) and a listing in the unsure middle also by its
+  **second gallery photo**. The radar's small lens model was the weakest of the five at this (it read
+  the same crab-shaped holder as 0.62 once a caption was printed on the photo, and an unrelated rack 0.61).
+- **The calibration of the eye** (216 pairs marked by eye; the nearness of two pictures is the best
+  cosine of any reading of one with any reading of the other). Four lines, pinned by a test:
+
+  | line | value | pairs showing the same object that reach it | pairs showing different things that reach it | what it decides |
+  |---|---|---|---|---|
+  | `same` | 0.77 | 25 of 28 (89%) | 5 of 188 (2.7%) | the same object, sure enough alone |
+  | `near` | 0.74 | 27 of 28 (96%) | 10 of 188 (5.3%) | may be the same object: counted **against** "not sold yet", never **for** "sold" |
+  | `confirm` | 0.70 | — | 26 of 188 (14%) | confirms a listing that already holds the product's name |
+  | `kin` | 0.62 | — | — | a thing of its kind: the store understood the question |
+
+  A variant (the same idea in another design) reaches `same` in 12% of the pairs, `near` in 24% and
+  `confirm` in 53%: the eye tells an object, and tells a design less well. That is its measured limit.
+- **Two keys** (`pictureVerdict`): **EARLY** only when the name's own reading is inside the band and
+  quiet, AND at least three stores' listings hold the name **and** their photos confirm it (their orders
+  inside the band, an impulse price); a name whose listings show something else is `NAME_ONLY`.
+  **AHEAD** (before the first store) only when the store's whole answer for the name holds under three
+  stores AND nothing the store answered — for the name, for the title's own phrase, for the kinds its
+  picture looks like — may be the same object in three stores or more, or sells much (`LOOKS_SOLD`,
+  `LOOKS_SELLING`). "Nothing looks like it" is a count only when nearly every photo was read; an empty
+  answer for one name proves nothing (`UNREAD`, `UNCLEAR`).
+- **Its own names** (`radar-v3/lib/naming.js`). Until 4.12 a person wrote each story's product name.
+  Now the hunter makes the questions: the title's words **its picture agrees with** (every content word
+  of the title is held against the story's picture; the three it shows best are the question — a
+  sentence's grammar does not name a thing, what is in the picture does), the title's own phrase before
+  its verb, and the picture's nearest **kinds** among the store's own product phrases. A title in
+  another language is read in English first (the radar's own open translation model, NLLB-200); a
+  maker's trade name is never part of a question; a kind alone is too wide to make a pick. A name a
+  person wrote in `launch-names.json` stays the first question of its story.
+- **The wow gate.** A picture's margin: how much nearer it is to its three nearest descriptions of a
+  thing with a trick (a squish, a pop, a surprise, a small cute novelty) than to its three nearest
+  descriptions of plain goods and non-products. The bar is no fixed number: once a week the gate reads
+  the store's own photos of twenty kinds everyone knows as impulse hits and twenty plain goods (the
+  owner's own examples among them: a scarf, socks, an ordinary clip, a laptop), and the bar is the
+  margin nine in ten of the plain goods' photos stay under. The gate is believed that week only when the
+  two groups separate (AUC ≥ 0.8) and at least six in ten of the hits' photos pass; on a week it is
+  not, the hunter asks about nothing by itself. A reading of what a picture shows, never a forecast.
+- **The word gate for the press** (`storyRefusal`), before anything is asked: a famous character or
+  brand, a collaboration, a holiday, a rude or adult gag, alcohol, food, an event, tech and things worn
+  by size are never the hunter's find. A list, a deal or a report is not one product.
+- **The grade.** A pick written by the picture (`via=name+picture` on its sheet line) keeps its
+  questions and its picture's readings, and is read again the same way: a store "arrived" when its
+  listing holds the name and its photo confirms it, or its photo alone surely shows the object. The
+  controls beside the launch picks are measured the same way (an object of the radar's own pool, its
+  best seller's photo standing where a story's picture stands).
+- **What leaves the runner.** The hunter's state keeps vectors and numbers; small copies of pictures
+  live only inside the encrypted view, for the owner's eyes; the log prints counts.
+- **More doors of cheap fun things** (probed open on 4.12, run 47308150755, each site's own robots.txt
+  first): from Japan iemone, yomuno, RocketNews24, Pouch, Hobby Watch, Bun2 (stationery), Kitan, so-ta
+  and PR TIMES (only releases whose own title fits a toy, a capsule, a stationery or a novelty word);
+  from the West The Green Head, Incredible Things, Gadget Flow and The Pop Insider. Dropped after an eye
+  over their content: grape (lifestyle and sales), Kawaii Kakkoii Sugoi (anime news).
+- **What still waits, and for what** (each is the owner's step, free):
+  - *The store's own picture search.* `aliexpress.affiliate.image.search` exists (asked once on 4.12,
+    run 47308323072) and answered "InsufficientPermission: App does not have permission to access this
+    api". With that permission on her Open Platform app the hunter can ask the store by the picture
+    itself, beyond the words.
+  - *Sparks at small creators.* YouTube's own pages (read on 4.12): the Data API gives 100 searches
+    and 10,000 units a day, and its developer policy forbids "new or derived data or metrics" from API
+    data unless the "Analytics & Reporting" amendment was accepted through YouTube's API form; channel
+    statistics may be kept 30 days. A views-over-subscribers spark is such a metric. So it needs a key
+    of its own in a separate Google project (secret `HUNTER_YOUTUBE_KEY`; never the radar's morning
+    key) and that form. Nothing of it is built or running.
+  - *Korea and Japan by their official APIs.* Naver's shop search (25,000 calls a day, newest first)
+    and Rakuten Ichiba's ranking each ask for a free application key. Not connected.
+- **Its limits.** The press of fun things is mostly brand merchandise, holiday gags, food and events:
+  after the gates few stories a day are asked about, and a quiet day is a quiet day. The eye tells an
+  object and tells a design less well. A translation is a model's: the words asked are kept beside
+  every answer. Nothing here is a forecast, and nothing is proven until picks written this way are graded.
 
 ## The doors outside AliExpress, read on 4.12 (Actions run 47283577605)
 

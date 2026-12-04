@@ -107,17 +107,35 @@ export async function lookPass({ mine, today, eye, log = () => {}, measure = nul
       embedded++;
     } catch (e) { st.stories[link] = { img: it.img, d: today, v: null, why: String(e?.message || e).slice(0, 40) }; failed++; }
   }
-  // A story with no picture in its feed is read by its title when the title is English (the model's
+  // A story whose feed carries no picture: its own page is read once for the picture it names as its
+  // own, and only when its words pass the gates (no page is read for a story that can never be a find).
+  let pages = 0;
+  let pageFails = 0;
+  if (typeof eye.pageImage === "function") {
+    for (const [link, it] of stories) {
+      if (it.img || st.stories[link]?.page || pages + pageFails >= rules.pages || left() < rules.budgetMs * 0.25) continue;
+      if (daysBetween(it.seen, today) > 3 || storyRefusal(it.t) || titleQueries(it.t).why === "not_one_product") continue;
+      try {
+        const img = await eye.pageImage(link);
+        const { v, vs, bytes } = await eye.picture(img);
+        st.stories[link] = { img, page: true, d: today, v: packVec(v), ...(vs?.[1] ? { c: packVec(vs[1]) } : {}), wow: wowOf(v, labels) };
+        const small = await eye.small(bytes);
+        if (small) thumbs.set(link, small);
+        pages++;
+      } catch (e) { st.stories[link] = { img: null, page: true, d: today, v: null, why: String(e?.message || e).slice(0, 40) }; pageFails++; }
+    }
+  }
+  // A story still without a picture is read by its title when the title is English (the model's
   // language): shown, and never a pick (a pick needs the picture).
-  const untitled = stories.filter(([link, it]) => !it.img && !st.stories[link] && asciiShare(it.t) > 0.9).slice(0, 200);
+  const untitled = stories.filter(([link, it]) => !it.img && !st.stories[link]?.v && !st.stories[link]?.wow && asciiShare(it.t) > 0.9).slice(0, 200);
   if (untitled.length) {
     const vecs = await eye.texts(untitled.map(([, it]) => WOW_TEMPLATES[0].replace("{}", String(it.t).slice(0, 120))));
-    untitled.forEach(([link], k) => { st.stories[link] = { img: null, d: today, v: null, byTitle: true, wow: wowOf(vecs[k], labels) }; });
+    untitled.forEach(([link], k) => { st.stories[link] = { ...(st.stories[link] || {}), img: null, d: today, v: null, byTitle: true, wow: wowOf(vecs[k], labels) }; });
   }
   for (const link of Object.keys(st.stories)) if (!items[link]) delete st.stories[link];
   // Why a story's picture was not read, by door (a host that closes its pictures to readers stays closed).
   const fails = {};
-  for (const [link, it] of stories) { const s = st.stories[link]; if (s && s.img && !s.v && s.why) (fails[it.door] ||= {})[s.why] = (fails[it.door][s.why] || 0) + 1; }
+  for (const [link, it] of stories) { const s = st.stories[link]; if (s && (s.img || s.page) && !s.v && s.why) (fails[it.door] ||= {})[s.why] = (fails[it.door][s.why] || 0) + 1; }
   const whys = {};
   for (const per of Object.values(fails)) for (const [w, n] of Object.entries(per)) whys[w] = (whys[w] || 0) + n;
 
@@ -128,8 +146,8 @@ export async function lookPass({ mine, today, eye, log = () => {}, measure = nul
   const passes = (w) => w?.state === "SEEN" && w.margin >= bar;
   const seen = Object.values(st.stories).filter((s) => s.wow?.state === "SEEN");
   const byPicture = seen.filter((s) => !s.byTitle);
-  const tally = { stories: stories.length, withPicture: stories.filter(([, v]) => v.img).length, embedded, failed, read: byPicture.length, byTitle: seen.length - byPicture.length, wowPass: byPicture.filter((s) => passes(s.wow)).length };
-  log(`eye (${eye.model}): stories kept 14 days ${tally.stories} · with a picture in the feed ${tally.withPicture} · read now ${embedded} (failed ${failed}) · read so far ${tally.read} by picture, ${tally.byTitle} by title · pictures past the wow bar ${tally.wowPass}`);
+  const tally = { stories: stories.length, withPicture: stories.filter(([, v]) => v.img).length, embedded, failed, pages, pageFails, read: byPicture.length, byTitle: seen.length - byPicture.length, wowPass: byPicture.filter((s) => passes(s.wow)).length };
+  log(`eye (${eye.model}): stories kept 14 days ${tally.stories} · with a picture in the feed ${tally.withPicture} · read now ${embedded} (failed ${failed}) · pictures named by the stories' own pages, read now ${pages} (failed ${pageFails}) · read so far ${tally.read} by picture, ${tally.byTitle} by title · pictures past the wow bar ${tally.wowPass}`);
   if (Object.keys(whys).length) log(`eye: stories' pictures not read, by reason: ${Object.entries(whys).map(([w, n]) => `${w} ${n}`).join(" · ")}`);
   log(`eye: the gate on the labelled names: AUC ${selfNames.auc ?? "-"} · hits past the line ${selfNames.hitsPassed ?? "-"}/${selfNames.hits} · plain past it ${selfNames.plainLeaked ?? "-"}/${selfNames.plain}`);
   if (check) log(`eye: the gate on real photos (${check.d}): ${check.hits} photos of known hits, ${check.plain} of plain goods · AUC ${check.auc} · the bar this week ${check.bar} (the margin ${Math.round((1 - EYE.wowLeak) * 100)}% of the plain goods stay under) · hits passed ${check.hitsPassed} · plain leaked ${check.plainLeaked} · hits' margins at 10/25/50%: ${check.hitsQ.join("/")} · plain's at 50/75/90%: ${check.plainQ.join("/")} · ${trusted ? "believed" : "not believed today: the hunter asks about nothing by itself"}`);
@@ -236,6 +254,11 @@ async function askStore({ st, eye, vocab, s, title, english = null, hand, today,
   // A kind alone is too wide a question to call a product absent, and its listings hold the kind's words, not the product's.
   let verdict = pictureVerdict(got.m, got.a, got.p);
   if (q.named === "kind" && (verdict === "AHEAD" || verdict === "EARLY")) verdict = "UNCLEAR";
+  // "Not sold yet" is only as good as the question. A name made from a machine's translation may be the
+  // wrong words (4.12's first reading: "going use product" for a plush wrist rest): the store returning
+  // nothing for it proves nothing. Such a story can be found sold (name and picture, or the picture
+  // alone); it is never written down as before the first store until a person names it.
+  if (verdict === "AHEAD" && !hand && text !== title) verdict = "UNCLEAR";
   const auto = { d: today, hand: hand || null, name: q.name, named: q.named, queries: q.queries, ...(english ? { english } : {}), m: got.m, a: got.a, p: got.p, verdict };
   // For the owner's eyes (the encrypted view only): the nearest photos, small.
   const top = [];
@@ -257,7 +280,7 @@ async function askStore({ st, eye, vocab, s, title, english = null, hand, today,
 export async function storyPass({ mine, state = {}, names = {}, today, eye, look, measure, translate = null, log = () => {}, rules = EYE } = {}) {
   if (!eye || !look?.on || !measure) return { on: false, rows: [], tally: {}, view: [] };
   const t0 = Date.now();
-  const left = () => rules.budgetMs - (Date.now() - t0);
+  const left = () => (rules.storyBudgetMs || rules.budgetMs) - (Date.now() - t0);
   const st = mine.eye;
   const items = mine.launches?.items || {};
   const vocab = await vocabOf(st, eye, state.pool);
@@ -309,7 +332,7 @@ export async function storyPass({ mine, state = {}, names = {}, today, eye, look
     tally.asked++;
     tally.verdicts[r.auto.verdict] = (tally.verdicts[r.auto.verdict] || 0) + 1;
     let own = look.thumbs?.get(x.link) || null;
-    if (!own && left() > 10_000) { try { own = await eye.small((await eye.picture(x.it.img)).bytes); } catch { own = null; } }
+    if (!own && x.s.img && left() > 10_000) { try { own = await eye.small((await eye.picture(x.s.img)).bytes); } catch { own = null; } }
     view.push({ link: x.link, door: x.it.door, title: x.it.t, wow: x.s.wow, ...r.auto, thumb: own, top: r.top });
   }
   const keep = Object.entries(st.photos).sort((x, y) => String(y[1].d).localeCompare(String(x[1].d))).slice(0, rules.keep);

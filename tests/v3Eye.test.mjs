@@ -12,10 +12,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EYE, WOW_KNOWN, WOW_LABELS, aucOf, nearness, sameObject, unitVec, wowOf, wowSelfCheck } from "../radar-v3/lib/eye.js";
 import { cleanTitle, contentWords, kindVocab, pictureKinds, pictureWords, questionsOf, titleQueries, withoutTradeNames } from "../radar-v3/lib/naming.js";
-import { GATE, imageOf, parseLaunches, pictureBase, pictureRow, pictureVerdict, sheetText, storyRefusal } from "../radar-v3/lib/hunter.js";
-import { lookPass, packVec, readingsOf, storyPass, unpackVec } from "../scripts/radar-v3/look.mjs";
-import { isStorePhoto, storeThumb } from "../scripts/radar-v3/eye.mjs";
-import { HUNTER_STATE, run } from "../scripts/radar-v3/run.mjs";
+import { GATE, imageOf, isWeatherSeasonal, parseLaunches, pictureBase, pictureRow, pictureVerdict, sheetText, storyRefusal, titlePriceIls } from "../radar-v3/lib/hunter.js";
+import { controlPass, lookPass, packVec, readingsOf, storyPass, unpackVec } from "../scripts/radar-v3/look.mjs";
+import { isStorePhoto, ogImage, storeThumb } from "../scripts/radar-v3/eye.mjs";
+import { HUNTER_STATE, cleanForeign, run } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 import { phrasesOf } from "../src/lib/growth/radarDiscovery.js";
 import { keyOf, namesAThing } from "../src/lib/growth/beforeNoise.js";
@@ -101,7 +101,15 @@ test("two keys: a story's pick needs its name AND its picture (the owner, 4.12: 
 
 test("the press, before anything is asked: a famous name, a holiday, a rude gag, food and tech are never the hunter's find", () => {
   for (const [t, why] of [["Pikachu squishy toy", "brand"], ["ハローキティのスクイーズ", "brand"], ["Dumpling Squishy x Sanrio", "brand"], ["Christmas tree squishy", "seasonal"], ["Fart putty in a can", "unlisted"], ["おせち風のスクイーズ", "not_a_thing"], ["Wireless earbuds with noise cancelling", "not_impulse"]]) assert.equal(storyRefusal(t), why, t);
-  for (const t of ["Squishy dumpling stress toy", "A tiny frog soap dish", "雲の形のスクイーズ"]) assert.equal(storyRefusal(t), null, t);
+  for (const t of ["Squishy dumpling stress toy", "A tiny frog soap dish", "雲の形のスクイーズ", "Watch This Squishy Cat Bounce", "Squishy dumpling toy for $5", "ぬいぐるみのリストレスト 1,980円"]) assert.equal(storyRefusal(t), null, t);
+  // What 4.12's first real reading let through: tech and gear, a trade paper's news, a morning digest,
+  // and a title that names its own price over the impulse line.
+  for (const [t, why] of [["This $299 key button could be the most interesting AI hardware next year", "not_impulse"], ["Otacle 2 Mini Pry Bar + Bottle Opener", "not_impulse"], ["Noise ALT Watch 1 Lets You Scroll", "not_impulse"], ["ミニサーマルプリンタ 12,800円", "not_impulse"], ["早报｜防范量子计算破解密码", "not_a_thing"], ["Smyths Toys records €2.75b in revenue", "not_a_thing"], ["Hot Toys for $25 or Less on Great Day Live", "not_a_thing"]]) assert.equal(storyRefusal(t), why, t);
+  assert.deepEqual([titlePriceIls("a toy for $5"), titlePriceIls("299 美元"), titlePriceIls("1,980円"), titlePriceIls("no price here")], [19, 1106, 48, null]);
+  // "Plush" is a winter thing only with what it lines or covers; a plush toy is one of the impulse kinds
+  // everyone knows (until gate 4 the bare word refused every plush toy as a winter kind).
+  for (const t of ["capybara plush keychain", "Plush wrist rest like a stuffed snake cat", "plush toy"]) assert.equal(isWeatherSeasonal(t), false, t);
+  for (const t of ["plush slippers for women", "plush lined boots", "warm plush blanket", "knitted winter scarf"]) assert.equal(isWeatherSeasonal(t), true, t);
 });
 
 test("the wow gate: the share on the impulse family, and a gate that is believed only when it tells known hits from plain goods", () => {
@@ -135,6 +143,10 @@ test("a feed entry keeps the picture its own feed carries, and nothing else pass
   for (const bad of ['<item><enclosure url="https://x.com/f.mp3" type="audio/mpeg"/></item>', '<item><description>&lt;img src=&quot;https://secure.gravatar.com/avatar/1&quot;&gt;</description></item>', '<item><media:content url="http://x.com/plain-http.jpg"/></item>', '<item><media:thumbnail url="javascript:alert(1)"/></item>', "<item><title>no picture</title></item>"]) assert.equal(imageOf(bad), null, bad);
   const got = parseLaunches('<rss><item><title>A squishy cube</title><link>https://www.odditymall.com/a/</link><enclosure url="https://www.odditymall.com/a.jpg" type="image/jpeg"/></item><item><title>No picture</title><link>https://www.odditymall.com/b/</link></item></rss>', TODAY);
   assert.deepEqual(got, [{ title: "A squishy cube", link: "https://www.odditymall.com/a/", d: TODAY, img: "https://www.odditymall.com/a.jpg" }, { title: "No picture", link: "https://www.odditymall.com/b/", d: TODAY }]);
+  // A story whose feed carries no picture: the picture its own page names as its own, and only that.
+  assert.equal(ogImage('<html><head><meta property="og:image" content="https://odditymall.com/img/a.jpg?w=1200&amp;h=630"></head>', "https://odditymall.com/a/"), "https://odditymall.com/img/a.jpg?w=1200&h=630");
+  assert.equal(ogImage('<meta content="/img/b.png" name="twitter:image">', "https://x.example/story/"), "https://x.example/img/b.png");
+  for (const bad of ['<meta property="og:image" content="http://x.example/plain-http.jpg">', '<meta property="og:image" content="https://x.example/logo.png">', '<meta property="og:title" content="https://x.example/a.jpg">', '<img src="https://x.example/body.jpg">', ""]) assert.equal(ogImage(bad, "https://x.example/"), null, bad);
   // A listing photo is asked only from the store's own picture hosts, at its small size.
   assert.equal(storeThumb("//ae01.alicdn.com/kf/S1.jpg"), "https://ae01.alicdn.com/kf/S1.jpg_350x350.jpg");
   assert.ok(isStorePhoto("https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg") && isStorePhoto("https://ae01.alicdn.com/kf/S1.jpg"));
@@ -329,6 +341,72 @@ test("the hunter asks about a story by itself: its gates, its own name, the stor
   assert.ok(sp.view[0].top.length > 0 && sp.view[0].top[0].thumb === "c21hbGw=");
   assert.ok(!JSON.stringify(mine).includes("c21hbGw="));
   for (const l of lines) assert.ok(!/crab|pen\b|pikachu|chair|odditymall|core77|toybook|https?:/i.test(l), `the log names something: ${l}`);
+});
+
+test("a story in another language: its title is read in English, the picture chooses the words, and it is never written down as 'not sold yet'", async () => {
+  const P = "https://ae01.alicdn.com/kf/";
+  const link = "https://www.buntobi.com/articles/entry/news/1/";
+  const items = { [link]: { t: "【新製品】ぬいぐるみのようなリストレスト「へびねこ」", d: TODAY, seen: TODAY, door: "buntobi", img: "https://www.buntobi.com/a.jpg" } };
+  const eye = fakeEye({ "https://www.buntobi.com/a.jpg": axis(0), [`${P}w1.jpg_350x350.jpg`]: axis(0, 1, 0.1), [`${P}w2.jpg_350x350.jpg`]: axis(0, 2, 0.2), [`${P}w3.jpg_350x350.jpg`]: axis(0, 3, 0.2), [`${P}gel.jpg_350x350.jpg`]: axis(9) }, { words: { plush: axis(0), wrist: axis(0, 1, 0.3), rest: axis(0, 1, 0.6) } });
+  assert.equal(cleanForeign(items[link].t), "ぬいぐるみのようなリストレスト へびねこ", "the bracketed tag and the quotes are taken off before the model reads it");
+  const listing = (id, title, shop, img) => ({ id, title, shop: String(shop), orders: 30, price: 21, image: `${P}${img}.jpg`, image2: "" });
+  // The store's answer for the translated words: one gel pad, which neither holds the name nor shows the thing.
+  let store = { "plush wrist rest": [listing("9", "gel wrist rest mouse pad", 899, "gel")] };
+  const measure = async (name, { suggest = false } = {}) => { const rows = store[name] || []; const held = rows.filter((r) => name.split(" ").every((w) => r.title.toLowerCase().includes(w))); return { similar: rows.length, rows, pages: 1, rep: { listings: held.length, stores: new Set(held.map((r) => r.shop)).size, orders: held.length * 30, price: held.length ? 21 : null }, check: suggest ? { unknown: true, reason: "OK" } : { unknown: false, reason: "NOT_CHECKED" } }; };
+  const translate = async () => "Plush wrist rest like a stuffed snake cat";
+  const pass = async (mine) => { const look = await lookPass({ mine, today: TODAY, eye, log: () => {} }); return storyPass({ mine, state: { pool: {} }, names: {}, today: TODAY, eye, look: { ...look, trusted: true, bar: 0 }, measure, translate, log: () => {} }); };
+  // Nothing the store answered holds the name or looks like it. From a person's name that reads "before
+  // the first store"; from a machine's translation it is unclear, never a pick.
+  const a = await pass({ launches: { items: JSON.parse(JSON.stringify(items)) } });
+  assert.deepEqual([a.rows[0].name, a.rows[0].named, a.rows[0].english, a.rows[0].verdict], ["plush wrist rest", "picture-words", "Plush wrist rest like a stuffed snake cat", "UNCLEAR"]);
+  // The same answer for the same words written by a person: before the first store.
+  const byHand = await (async () => { const mine = { launches: { items: JSON.parse(JSON.stringify(items)) } }; const look = await lookPass({ mine, today: TODAY, eye, log: () => {} }); return storyPass({ mine, state: { pool: {} }, names: { [link]: "plush wrist rest" }, today: TODAY, eye, look: { ...look, trusted: true, bar: 0 }, measure, translate, log: () => {} }); })();
+  assert.deepEqual([byHand.rows[0].named, byHand.rows[0].verdict], ["hand", "AHEAD"]);
+  // Three stores hold those words and their photos show it: found by both keys, whatever language the story was in.
+  store = { "plush wrist rest": [listing("1", "plush wrist rest snake cat", 801, "w1"), listing("2", "cute plush wrist rest", 802, "w2"), listing("3", "wrist rest plush toy", 803, "w3")] };
+  const b = await pass({ launches: { items: JSON.parse(JSON.stringify(items)) } });
+  assert.deepEqual([b.rows[0].verdict, b.rows[0].p.named.stores], ["EARLY", 3]);
+  // A translation that names a famous character or a price over the line is refused by its English words.
+  const c = await (async () => { const mine = { launches: { items: JSON.parse(JSON.stringify(items)) } }; const look = await lookPass({ mine, today: TODAY, eye, log: () => {} }); return storyPass({ mine, state: { pool: {} }, names: {}, today: TODAY, eye, look: { ...look, trusted: true, bar: 0 }, measure, translate: async () => "Pikachu plush wrist rest", log: () => {} }); })();
+  assert.deepEqual([c.tally.refused, c.tally.asked], [{ brand: 1 }, 0]);
+});
+
+test("a story whose feed carries no picture: its own page is read once for the picture it names, only when its words pass the gates", async () => {
+  const items = {
+    "https://odditymall.com/dragon/": { t: "This Wooden Dragon Automaton Flaps Its Wings Above Your Desk", d: TODAY, seen: TODAY, door: "odditymall" },
+    "https://odditymall.com/list/": { t: "The 10 Best Desk Toys of 2026", d: TODAY, seen: TODAY, door: "odditymall" },
+    "https://toybook.com/pika/": { t: "Pikachu Squishy Toy Arrives", d: TODAY, seen: TODAY, door: "toybook" },
+    "https://coolthings.com/closed/": { t: "Tiny Frog Soap Dish Sits on Your Sink", d: TODAY, seen: TODAY, door: "coolthings" },
+  };
+  const mine = { launches: { items } };
+  const eye = fakeEye({ "https://odditymall.com/img/dragon.jpg": axis(0) });
+  const pagesAsked = [];
+  eye.pageImage = async (link) => { pagesAsked.push(link); if (/closed/.test(link)) throw new Error("closed_by_its_rules"); return "https://odditymall.com/img/dragon.jpg"; };
+  const lines = [];
+  const look = await lookPass({ mine, today: TODAY, eye, log: (l) => lines.push(l) });
+  assert.deepEqual(pagesAsked.sort(), ["https://coolthings.com/closed/", "https://odditymall.com/dragon/"], "a list and a famous character's page are never read");
+  assert.deepEqual([look.tally.pages, look.tally.pageFails], [1, 1]);
+  assert.ok(mine.eye.stories["https://odditymall.com/dragon/"].v && mine.eye.stories["https://odditymall.com/dragon/"].page);
+  assert.deepEqual(look.fails, { coolthings: { closed_by_its_rules: 1 } });
+  // One try a story: the next morning asks no page again.
+  await lookPass({ mine, today: TODAY, eye, log: () => {} });
+  assert.equal(pagesAsked.length, 2);
+  for (const l of lines) assert.ok(!/dragon|frog|odditymall|coolthings|https?:/i.test(l), `the log names something: ${l}`);
+});
+
+test("the controls beside the story picks are measured the same way: an object's own best seller's photo, its name, both keys", async () => {
+  const P = "https://ae01.alicdn.com/kf/";
+  const eye = fakeEye({ [`${P}rack.jpg_350x350.jpg`]: axis(0), [`${P}r1.jpg_350x350.jpg`]: axis(0, 1, 0.1), [`${P}r2.jpg_350x350.jpg`]: axis(0, 2, 0.2), [`${P}r3.jpg_350x350.jpg`]: axis(0, 3, 0.3), [`${P}mat.jpg_350x350.jpg`]: axis(5), [`${P}m1.jpg_350x350.jpg`]: axis(9) });
+  const row = (id, title, shop, img) => ({ id, title, shop: String(shop), orders: 40, price: 22, image: `${P}${img}.jpg`, image2: "" });
+  const store = { "magnetic spice rack": [row("1", "magnetic spice rack fridge", 511, "r1"), row("2", "spice rack magnetic shelf", 512, "r2"), row("3", "fridge magnetic spice rack", 513, "r3")], "bamboo bath mat": [row("4", "bamboo bath mat", 521, "m1"), row("5", "bath mat bamboo wood", 522, "m1"), row("6", "bamboo mat bath", 523, "m1")] };
+  const measure = async (name, { suggest = false } = {}) => { const rows = store[name] || []; return { similar: rows.length, rows, pages: 1, rep: { listings: rows.length, stores: new Set(rows.map((r) => r.shop)).size, orders: rows.length * 40, price: rows.length ? 22 : null }, check: suggest ? { unknown: true, reason: "OK" } : { unknown: false, reason: "NOT_CHECKED" } }; };
+  const lines = [];
+  const got = await controlPass({ mine: {}, state: { pool: {} }, objects: [{ name: "bamboo bath mat", image: `${P}mat.jpg` }, { name: "magnetic spice rack", image: `${P}rack.jpg` }, { name: "not a store photo", image: "https://example.com/x.jpg" }], want: 2, today: TODAY, eye, measure, log: (l) => lines.push(l) });
+  // The mat's three stores hold its name and show another thing: not a control. The rack's show it.
+  assert.deepEqual(got.map((c) => [c.name, c.verdict, c.p.named.stores, c.named]), [["magnetic spice rack", "EARLY", 3, "hand"]]);
+  assert.ok(!eye.asked.includes("https://example.com/x.jpg"));
+  assert.deepEqual(lines, ["controls for the story picks, measured by name and picture: asked 2 · kept 1"]);
+  assert.deepEqual(await controlPass({ mine: {}, objects: [{ name: "x", image: `${P}rack.jpg` }], want: 0, today: TODAY, eye, measure }), []);
 });
 
 test("before the first store, by name and picture: written down, read again the same way, and graded the day three stores sell the same object", async () => {
