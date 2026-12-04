@@ -75,6 +75,24 @@ rules: Reddit, Xiaohongshu, 1688's product pages, Google News' feed, the EU's de
 feed: Makuake, PR TIMES. Open without a feed (their terms are not read yet, so nothing is asked): Wadiz,
 CAMPFIRE, GREEN FUNDING.
 
+## The doors outside AliExpress, read on 4.12 (Actions run 47283577605)
+
+- **Open, collected from 4.12** (each site's own feed, after its own robots.txt): the design and gadget
+  press of the West (Yanko Design, designboom, Core77, The Gadgeteer, New Atlas, Cool Things), Japan
+  (Gizmodo Japan, Gigazine) and China (ifanr, sspai), beside Makuake. Collected only: a story becomes a
+  pick the same way a launch does (a name in `launch-names.json`, measured on the marketplace).
+- **Open, not connected:** PR TIMES (200 releases a reading, every industry), Dezeen (mostly buildings),
+  Product Hunt and Hacker News (mostly software), Mastodon's trends (tags and links, not products).
+- **An official API that asks for a key** (asked once without one; a free registration is the owner's
+  step): Rakuten Ichiba ranking and Yahoo Shopping (Japan), Naver Shopping (Korea), Etsy, Best Buy.
+  eBay, Walmart and Mercado Libre refused the keyless request without saying what they ask for.
+- **Never read:** the stores' own pages (Amazon, Temu, Shein, TikTok's Creative Center, Etsy, eBay,
+  Walmart, Shopee, Mercari…). Their robots.txt leaves many paths open, and their terms of use still
+  forbid automated reading (Amazon's Conditions of Use say so in words; the others' terms were not
+  read on 4.12, so nothing is asked). Coupang's and JD's rules files could not be read.
+- Closed or unreadable feeds: Trend Hunter (robots 403), 36Kr (a web page where the rules file should
+  be), SMZDM (no feed at that address).
+
 ## What it has not shown
 
 That it finds a hit before the market. The first runs found no two-world object in the pool; the first

@@ -465,9 +465,27 @@ export function oldestOf(products = [], name = "", { rules = HUNTER } = {}) {
 // feed of its new projects and its robots.txt allows it). A feed is what a site offers automated
 // readers. Collected only: nothing here makes a call until a way of tying a launch to an object on
 // the marketplace has been read by eye and proves itself.
+// 4.12 ("why only AliExpress, what about every site in the world?"): a second reading from a runner
+// (scripts/radar-v3/doors-world.mjs, Actions run 47283577605) found the feeds below open by their own
+// robots.txt: the design and gadget press of the West, Japan and China, which writes about a product
+// when it is first shown. A press door is kept 60 days and at most 30 entries a reading (they publish
+// far more than a launch site, and most of it is not a product).
+const door = (id, site, feed, country, kind = "press") => Object.freeze({ id, site, feed, country, kind, ...(kind === "press" ? { keepDays: 60, perRead: 30 } : {}) });
 export const LAUNCHES = Object.freeze({
   keepDays: 180,
-  doors: Object.freeze([Object.freeze({ id: "makuake", site: "https://www.makuake.com", feed: "/rss/", country: "JP" })]),
+  doors: Object.freeze([
+    door("makuake", "https://www.makuake.com", "/rss/", "JP", "launch"),
+    door("yankodesign", "https://www.yankodesign.com", "/feed/", "US"),
+    door("designboom", "https://www.designboom.com", "/feed/", "IT"),
+    door("core77", "https://www.core77.com", "/rss.xml", "US"),
+    door("gadgeteer", "https://the-gadgeteer.com", "/feed/", "US"),
+    door("newatlas", "https://newatlas.com", "/index.rss", "AU"),
+    door("coolthings", "https://www.coolthings.com", "/feed/", "US"),
+    door("gizmodo-jp", "https://www.gizmodo.jp", "/index.xml", "JP"),
+    door("gigazine", "https://gigazine.net", "/news/rss_2.0/", "JP"),
+    door("ifanr", "https://www.ifanr.com", "/feed", "CN"),
+    door("sspai", "https://sspai.com", "/feed", "CN"),
+  ]),
 });
 // The ampersand is decoded last: "&amp;lt;" is the text "&lt;", never a "<" (decoded once, not twice).
 const unxml = (t) => String(t || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -487,12 +505,14 @@ export function parseLaunches(xml = "", today = null) {
   return out;
 }
 
-/** The launches kept: each link once, with the day it was first read; old ones leave. */
+/** The launches kept: each link once, with the day it was first read; old ones leave (a door may keep fewer days, and take fewer entries a reading). */
 export function mergeLaunches(state = {}, door, entries = [], today, { rules = LAUNCHES } = {}) {
+  const keepOf = (id) => rules.doors?.find((d) => d.id === id)?.keepDays || rules.keepDays;
   const cut = addDays(today, -rules.keepDays);
-  const items = Object.fromEntries(Object.entries(state?.items || {}).filter(([, v]) => v?.seen > cut));
+  const items = Object.fromEntries(Object.entries(state?.items || {}).filter(([, v]) => v?.seen > addDays(today, -keepOf(v?.door))));
+  const perRead = rules.doors?.find((d) => d.id === door)?.perRead || Infinity;
   let fresh = 0;
-  for (const e of entries) {
+  for (const e of entries.slice(0, perRead)) {
     if (items[e.link]) continue;
     items[e.link] = { t: e.title, d: e.d, seen: today, door };
     fresh++;

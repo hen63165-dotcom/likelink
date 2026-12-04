@@ -571,7 +571,18 @@ test("launches upstream: a site's own feed is read as title, link and day; each 
   assert.equal(b.state.items[got[0].link].seen, TODAY, "its first day stays");
   const later = mergeLaunches(b.state, "makuake", [], day(181));
   assert.equal(Object.keys(later.state.items).length, 0, "old launches leave");
-  assert.deepEqual(LAUNCHES.doors.map((d) => [d.id, d.feed]), [["makuake", "/rss/"]]);
+  // The doors: a launch site and the design and gadget press whose own robots.txt left their feed open
+  // (read from a runner on 3.12 and 4.12). Every one is an https site and a feed path, never a store's page.
+  assert.deepEqual(LAUNCHES.doors.map((d) => d.id), ["makuake", "yankodesign", "designboom", "core77", "gadgeteer", "newatlas", "coolthings", "gizmodo-jp", "gigazine", "ifanr", "sspai"]);
+  assert.deepEqual([LAUNCHES.doors[0].kind, LAUNCHES.doors[0].feed, LAUNCHES.doors[0].keepDays], ["launch", "/rss/", undefined]);
+  for (const d of LAUNCHES.doors) { assert.match(d.site, /^https:\/\/[a-z0-9.-]+$/); assert.match(d.feed, /^\/[\w./-]*$/); assert.ok(!/amazon|temu|shein|aliexpress|tiktok|ebay|etsy|walmart/.test(d.site), `${d.id} is a store's own page`); }
+  for (const d of LAUNCHES.doors.slice(1)) assert.deepEqual([d.kind, d.keepDays, d.perRead], ["press", 60, 30]);
+  // A press door takes at most 30 entries a reading and keeps them 60 days; a launch stays 180.
+  const many = Array.from({ length: 45 }, (_, k) => ({ title: `thing ${k}`, link: `https://www.yankodesign.com/p/${k}/`, d: TODAY }));
+  const press = mergeLaunches({ items: { "https://www.makuake.com/project/old/": { t: "old launch", d: day(-100), seen: day(-100), door: "makuake" }, "https://www.yankodesign.com/p/old/": { t: "old story", d: day(-100), seen: day(-100), door: "yankodesign" } }, days: [day(-100)] }, "yankodesign", many, TODAY);
+  assert.equal(press.fresh, 30);
+  assert.ok(press.state.items["https://www.makuake.com/project/old/"], "a launch of 100 days ago left");
+  assert.ok(!press.state.items["https://www.yankodesign.com/p/old/"], "a press story of 100 days ago stayed");
 });
 
 test("a launch on the marketplace: its replicas are the listings that hold its whole name; EARLY only inside the band and quiet", () => {

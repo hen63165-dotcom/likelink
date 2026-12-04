@@ -103,7 +103,7 @@ async function launchReads(mine, today, { net, fetchImpl, log }) {
       const before = new Set(Object.keys(st.items || {}));
       const got = mergeLaunches(st, d.id, entries, today);
       st = got.state;
-      for (const e of entries) if (!before.has(e.link)) fresh.push({ door: d.id, ...e });
+      for (const e of entries.slice(0, d.perRead || Infinity)) if (!before.has(e.link)) fresh.push({ door: d.id, ...e });
       doors.push({ id: d.id, state: entries.length ? "OK" : "EMPTY", entries: entries.length, fresh: got.fresh });
     } catch { doors.push({ id: d.id, state: "FAILED" }); }
   }
