@@ -64,7 +64,58 @@ export const HUNTER = Object.freeze({
   customsCounts: false,
 });
 export const FAMILIES = Object.freeze(["factories", "buyers", "creators", "shops"]);
-export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "for_brand", "unlisted", "seasonal", "weather", "watched"]);
+export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "for_brand", "unlisted", "seasonal", "weather", "watched", "not_impulse"]);
+
+// 🍬 The impulse gate (the owner, 4.12: the two launches of 3.12, a power bank and a keyboard with a
+// screen, "are niche gadgets, not an impulse hit like the squishy… only impulse hits, as I defined
+// from the start"). An impulse buy is cheap and needs no thinking: no size to choose, no device it
+// must fit, no specification to compare. Three measured conditions, for calls, controls and launches
+// alike; a price that was not read never passes:
+//   • the price: the median shekel price of its listings is at most 75 (about $20);
+//   • never a kind bought by its specification (electronics, computing, phone and car accessories);
+//   • never a sized garment or shoe, and never a part, a material or a tool.
+// The kind is read from the store's own category name (and its parent's) and from the listings' own
+// words: the name, or at least half of the titles. GATE counts the gates a pick was written under:
+// 1 until 4.12, 2 from the impulse gate. A pick keeps its gate, and each gate has its own record.
+export const GATE = 2;
+export const IMPULSE = Object.freeze({ maxPrice: 75, share: 0.5 });
+const KIND_WORDS = Object.freeze({
+  tech: /\b(?:power ?banks?|chargers?|charging (?:cable|dock|station)s?|adapters?|adaptors?|usb|type-?c|hdmi|docking|ssd|hdd|hard drives?|memory cards?|routers?|wi-?fi|keyboards?|mouse|monitors?|laptops?|tablets?|computers?|motherboards?|gpu|cpu|projectors?|drones?|printers?|scanners?|smart ?watch(?:es)?|earbuds?|earphones?|headphones?|headsets?|microphones?|amplifiers?|carplay|android auto|dash ?cams?|obd2?|walkie|inverters?|solar panels?|generators?|tv box|gimbals?|\d+ ?mah|\d+ ?(?:gb|tb))\b/i,
+  wardrobe: /\b(?:t-?shirts?|shirts?|singlets?|tank tops?|vests?|hoodies?|sweaters?|sweatshirts?|cardigans?|jackets?|coats?|blazers?|suits?|dress(?:es)?|gowns?|skirts?|pants|trousers|jeans|shorts|leggings|bras?|panties|briefs|boxers?|underwear|lingerie|pajamas?|sleepwear|swimsuits?|swimwear|bikinis?|sneakers|shoes|boots|sandals|heels|loafers|plus size)\b/i,
+  parts: /\b(?:fabrics?|yarn|zippers?|rivets?|screws?|bolts?|bearings?|gaskets?|valves?|pumps?|motors?|nozzles?|replacement|spare parts?|repair (?:kit|tool)s?|drills?|saws?|wrench(?:es)?|pliers|screwdrivers?|soldering|multimeters?|welding|grinders?|sanders?|faucets?|pipe fittings?|hoses?)\b/i,
+});
+const KIND_CATEGORIES = Object.freeze({
+  tech: /\b(?:electronics?|computers?|phones?|telecommunications|electronic components|security & protection)\b/i,
+  wardrobe: /\b(?:clothing|apparel|underwear|sleepwear|shoes|outerwear|suits|dresses)\b/i,
+  parts: /\b(?:tools?|home improvement|hardware|automobiles?|motorcycles?|industrial|machinery|business & industrial|furniture)\b/i,
+});
+// The board's own areas (TREND_CATEGORIES and the fashion and wave areas) that are one of those kinds.
+const KIND_AREAS = Object.freeze({ tech: ["tech", "smartwatch", "earbuds"], wardrobe: ["men", "clothing", "mentanks", "shoes"], parts: ["car"] });
+const medianOf = (xs) => { const v = xs.map(Number).filter((x) => Number.isFinite(x) && x > 0).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
+
+/**
+ * Why a thing is not an impulse buy, or null: "unpriced" (no price was read), "price", or the kind it
+ * is bought as ("tech", "wardrobe", "parts"). `categoryNames` are the store's own names for its
+ * category and that category's parent; `area` is the board's own area key when it has one.
+ */
+export function impulseRefusal({ name = "", titles = [], price = null, categoryNames = [], area = "" } = {}, { rules = IMPULSE } = {}) {
+  for (const kind of ["tech", "wardrobe", "parts"]) {
+    const words = KIND_WORDS[kind];
+    if (KIND_AREAS[kind].includes(String(area))) return kind;
+    if (categoryNames.some((c) => KIND_CATEGORIES[kind].test(String(c || "")))) return kind;
+    if (words.test(String(name || "")) || (titles.length > 0 && titles.filter((t) => words.test(String(t || ""))).length >= titles.length * rules.share)) return kind;
+  }
+  if (!(Number.isFinite(price) && price > 0)) return "unpriced";
+  return price > rules.maxPrice ? "price" : null;
+}
+/** The store's own names for a pool category ("world-<id>") and its parent, from its category tree. */
+export function categoryNamesOf(category, tree = []) {
+  const id = /^world-(\d+)$/.exec(String(category || ""))?.[1];
+  if (!id) return [];
+  const byId = new Map((Array.isArray(tree) ? tree : []).map((c) => [String(c.id), c]));
+  const c = byId.get(id);
+  return c ? [c.name, c.parent ? byId.get(String(c.parent))?.name : null].filter(Boolean) : [];
+}
 // A signal from outside the marketplace. Sellers and buyers are two sides of one market (more sellers
 // bring more orders), so by the owner's rule ("two worlds") a call needs at least one of these.
 export const OUTSIDE = Object.freeze(["creators", "shops", "customs"]);
@@ -146,7 +197,7 @@ export function keysOf(titles = [], key = null, { rules = HUNTER } = {}) {
 }
 
 /** Why an object never becomes a candidate, or null. */
-export function refusalOf({ name, key, titles = [] } = {}, { concepts = [] } = {}) {
+export function refusalOf({ name, key, titles = [], price = null, categoryNames = [], area = "" } = {}, { concepts = [], impulse = true } = {}) {
   if (!name || !key) return "unnamed";
   if (!namesAThing(key)) return "not_a_thing";
   const id = identityRefusal(name);
@@ -162,6 +213,7 @@ export function refusalOf({ name, key, titles = [] } = {}, { concepts = [] } = {
   if (isSeasonal(name) || titles.filter((t) => isSeasonal(t)).length * 2 >= titles.length) return "seasonal";
   if (isWeatherSeasonal(name) || (titles.length > 0 && titles.filter((t) => isWeatherSeasonal(t)).length * 2 >= titles.length)) return "weather";
   if (covered(name, concepts)) return "watched";
+  if (impulse && impulseRefusal({ name, titles, price, categoryNames, area })) return "not_impulse";
   return null;
 }
 
@@ -170,7 +222,7 @@ export function refusalOf({ name, key, titles = [] } = {}, { concepts = [] } = {
  * A store is "before" when it sold the object a week ago or at its area's first reading (its age is
  * then unknown), "fresh" when the radar first saw it selling the object this week.
  */
-export function objectsOf(pool = {}, items = {}, vectors = {}, today, { rules = HUNTER, concepts = [], df = null } = {}) {
+export function objectsOf(pool = {}, items = {}, vectors = {}, today, { rules = HUNTER, concepts = [], df = null, tree = [] } = {}) {
   const all = Object.values(pool || {}).filter((e) => e?.id && e.title);
   const start = {};
   for (const e of all) if (DAY.test(String(e.first || "")) && (!start[e.category] || e.first < start[e.category])) start[e.category] = e.first;
@@ -215,6 +267,10 @@ export function objectsOf(pool = {}, items = {}, vectors = {}, today, { rules = 
     for (const m of members) { const v = unit(vectors[m.id]); for (let k = 0; k < sum.length; k++) sum[k] += v[k]; }
     const cats = new Map();
     for (const m of members) cats.set(m.category, (cats.get(m.category) || 0) + 1);
+    const category = [...cats.entries()].sort((a, b) => b[1] - a[1] || (String(a[0]) < String(b[0]) ? -1 : 1))[0]?.[0] ?? "";
+    const price = medianOf(members.map((m) => m.price));
+    const categoryNames = categoryNamesOf(category, tree);
+    const notImpulse = impulseRefusal({ name, titles, price, categoryNames, area: category });
     out.push({
       key,
       keys: keysOf(titles, key, { rules }),
@@ -228,9 +284,12 @@ export function objectsOf(pool = {}, items = {}, vectors = {}, today, { rules = 
       jumped: stores - before >= rules.minNewStores && stores >= rules.jump * Math.max(1, before),
       orders,
       grew: ev ? { was, now, days: Math.round(days * 10) / 10, p: ev.p, lowWeekPct: ev.lowWeekPct } : null,
-      category: [...cats.entries()].sort((a, b) => b[1] - a[1] || (String(a[0]) < String(b[0]) ? -1 : 1))[0]?.[0] ?? "",
+      category,
+      categoryNames,
+      price,
+      notImpulse,
       first: members.map((m) => m.first).filter((d) => DAY.test(String(d || ""))).sort()[0] || null,
-      refusal: refusalOf({ name, key, titles }, { concepts }),
+      refusal: refusalOf({ name, key, titles, price, categoryNames, area: category }, { concepts }),
       samples: [...members].sort((a, b) => (Number(b.orders) || 0) - (Number(a.orders) || 0) || (a.id < b.id ? -1 : 1)).slice(0, 3).map((m) => ({ id: m.id, title: m.title, image: m.image, orders: Number(m.orders) || 0, price: m.price ?? null })),
       centre: unit(sum),
     });
@@ -333,16 +392,16 @@ export function familiesOf(o, idx, { rules = HUNTER } = {}) {
  * none named (the control pool, in an order seeded by the day).
  */
 export function hunt(state = {}, today, { rules = HUNTER, concepts = [] } = {}) {
-  const objects = objectsOf(state.pool, state.items, state.vectors, today, { rules, concepts });
+  const objects = objectsOf(state.pool, state.items, state.vectors, today, { rules, concepts, tree: state.categoryTree || [] });
   const idx = indexSignals(state, today, { rules });
-  const tally = { objects: objects.length, single: 0, refused: Object.fromEntries(REFUSALS.map((r) => [r, 0])), thin: 0, crowded: 0, cold: 0, sold: 0, inBand: 0, twins: 0, families: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 }, jumped: 0, twoWorlds: 0, oneWorld: 0, customs: { 0.3: 0, 0.4: 0, 0.5: 0, 0.6: 0 }, customsLines: state.customs?.lines?.length || 0 };
+  const tally = { objects: objects.length, single: 0, refused: Object.fromEntries(REFUSALS.map((r) => [r, 0])), notImpulse: { price: 0, unpriced: 0, tech: 0, wardrobe: 0, parts: 0 }, thin: 0, crowded: 0, cold: 0, sold: 0, inBand: 0, twins: 0, families: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 }, jumped: 0, twoWorlds: 0, oneWorld: 0, customs: { 0.3: 0, 0.4: 0, 0.5: 0, 0.6: 0 }, customsLines: state.customs?.lines?.length || 0 };
   const rows = [];
   const seen = new Set();
   for (const o of objects) {
     if (o.n < 2) { tally.single++; continue; }
     if (o.stores < rules.band.min) { tally.thin++; continue; }
     if (o.stores > rules.band.max) { tally.crowded++; continue; }
-    if (o.refusal) { tally.refused[o.refusal]++; continue; }
+    if (o.refusal) { tally.refused[o.refusal]++; if (o.refusal === "not_impulse") tally.notImpulse[o.notImpulse] = (tally.notImpulse[o.notImpulse] || 0) + 1; continue; }
     if (!(o.orders >= rules.orders.min)) { tally.cold++; continue; }
     if (o.orders > rules.orders.max) { tally.sold++; continue; }
     if (seen.has(o.key)) { tally.twins++; continue; }
@@ -528,6 +587,7 @@ export function mergeLaunches(state = {}, door, entries = [], today, { rules = L
 export function replicasOf(products = [], name = "") {
   const w = String(name || "").toLowerCase().split(/\s+/).filter((x) => x.length >= 3);
   const stores = new Set();
+  const prices = [];
   let listings = 0;
   let orders = 0;
   for (const p of Array.isArray(products) ? products : []) {
@@ -537,8 +597,9 @@ export function replicasOf(products = [], name = "") {
     if (/^\d{3,20}$/.test(String(p.shop_id ?? ""))) stores.add(String(p.shop_id));
     const o = Number(p.lastest_volume);
     if (Number.isFinite(o)) orders += o;
+    prices.push(Number(p.target_sale_price ?? p.sale_price));
   }
-  return { listings, stores: stores.size, orders };
+  return { listings, stores: stores.size, orders, price: medianOf(prices) };
 }
 
 /**
@@ -556,6 +617,8 @@ export function launchVerdict(m, { rules = HUNTER } = {}) {
   if (m.stores > rules.band.max) return "MANY_STORES";
   if (m.orders < rules.orders.min) return "FEW_ORDERS";
   if (m.orders > rules.orders.max) return "MANY_ORDERS";
+  // The impulse gate, by the name and the price of the listings that hold it.
+  if (impulseRefusal({ name: m.name, price: m.price })) return "NOT_IMPULSE";
   return "EARLY";
 }
 
@@ -577,7 +640,7 @@ export const quietOf = (check) => (!check || check.reason === "NOT_CHECKED" ? "U
  */
 export function picksOf(h, checks = {}, today, { rules = HUNTER, extra = null } = {}) {
   const due = addDays(today, rules.gradeDays);
-  const row = (o, role) => ({ key: o.key, name: o.name, role, rule: RULE, at: today, due, stores: o.stores, before: o.before, orders: o.orders, families: o.families.map((f) => f.family), similar: Number.isFinite(checks[o.key]?.similar) ? checks[o.key].similar : null, members: o.members, centre: o.centre });
+  const row = (o, role) => ({ key: o.key, name: o.name, role, rule: RULE, gate: GATE, at: today, due, stores: o.stores, before: o.before, orders: o.orders, families: o.families.map((f) => f.family), similar: Number.isFinite(checks[o.key]?.similar) ? checks[o.key].similar : null, members: o.members, centre: o.centre });
   const calls = [];
   const known = [];
   const unmeasured = [];
@@ -619,7 +682,7 @@ export function sheetText(day, picks = [], { rule = RULE } = {}) {
 
 /** A pick measured by its name on the marketplace (a launch, or a control measured the same way). */
 export function nameRow(name, m, role, today, { rules = HUNTER, link = null, door = null } = {}) {
-  return { key: name, name, role, rule: RULE, ...(link ? { link } : {}), ...(door ? { door } : {}), at: today, due: addDays(today, rules.gradeDays), stores: m.stores, before: null, orders: m.orders, families: role === "launch" ? ["launch", "factories"] : ["factories"], similar: m.similar, base: { stores: m.stores, orders: m.orders } };
+  return { key: name, name, role, rule: RULE, gate: GATE, ...(link ? { link } : {}), ...(door ? { door } : {}), at: today, due: addDays(today, rules.gradeDays), stores: m.stores, before: null, orders: m.orders, families: role === "launch" ? ["launch", "factories"] : ["factories"], similar: m.similar, base: { stores: m.stores, orders: m.orders } };
 }
 
 /**
@@ -712,11 +775,12 @@ export function gradePick(pick, { stores = null, listings = 0, orders = null, ch
  * launches against their own controls (both measured by name on the marketplace). An edge only once
  * both of its sides have three grades.
  */
-export function recordOf(sheets = [], { practice = false } = {}) {
+export function recordOf(sheets = [], { practice = false, gate = GATE } = {}) {
   // A trial sheet (sealed before the owner saw any output) is kept and graded, and stays outside the record.
+  // A pick counts in the record of the gate it was written under (a pick without one is of gate 1).
   const counted = sheets.filter((s) => !s.trial && Boolean(s.practice) === practice);
   const side = (role) => {
-    const all = counted.flatMap((s) => s.picks || []).filter((p) => p.role === role);
+    const all = counted.flatMap((s) => s.picks || []).filter((p) => p.role === role && (p.gate || 1) === gate);
     const graded = all.filter((p) => p.grade === "HIT" || p.grade === "MISS");
     const hits = graded.filter((p) => p.grade === "HIT").length;
     return { picks: all.length, graded: graded.length, hits, unread: all.filter((p) => p.grade === "UNREAD").length, open: all.filter((p) => !p.grade).length, rate: graded.length ? Math.round((hits / graded.length) * 1000) / 10 : null };
@@ -772,7 +836,7 @@ export function boxReport({ pool = {}, items = {}, vectors = {}, prelaunch = {},
 }
 
 /** The lines the public log may print: numbers and dates, never a name, a title or an id. */
-export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true, clock = null, season = null, launches = null, eyes = null, practiceRecord = null } = {}) {
+export function publicLines({ box, tally, picks, record, sha = null, ots = null, reads = null, sealing = true, clock = null, season = null, launches = null, eyes = null, practiceRecord = null, earlier = null } = {}) {
   const out = [];
   if (box) {
     out.push(`box: ${box.pool} listings since ${box.since} over ${box.firstDays} days, ${box.areas} areas · first seen this week ${box.seenThisWeek}`);
@@ -799,7 +863,9 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
   if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
   if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);
   const rec = (r) => `calls ${r.call.hits}/${r.call.graded} graded (${r.call.open} open) · controls ${r.control.hits}/${r.control.graded} (${r.control.open} open) · edge ${r.edge ?? "-"} · launches ${r.launch.hits}/${r.launch.graded} (${r.launch.open} open) · their controls ${r.launchControl.hits}/${r.launchControl.graded} (${r.launchControl.open} open) · launch edge ${r.launchEdge ?? "-"}`;
+  if (tally?.notImpulse) out.push(`impulse gate (price to ₪${IMPULSE.maxPrice}; never tech, a sized garment, a part): refused ${tally.refused.not_impulse} · price ${tally.notImpulse.price} · no price read ${tally.notImpulse.unpriced} · tech ${tally.notImpulse.tech} · garments and shoes ${tally.notImpulse.wardrobe} · parts and tools ${tally.notImpulse.parts}`);
   if (record) out.push(`sealed record: ${rec(record)}`);
   if (practiceRecord) out.push(`practice record (kept and graded, never stamped): ${rec(practiceRecord)}`);
+  if (earlier) out.push(`picks written before the impulse gate (kept, graded on their day, counted apart): ${rec(earlier)}`);
   return out;
 }

@@ -47,6 +47,26 @@ export const FEEDS = [
   { id: "ifanr (China)", site: "https://www.ifanr.com", path: "/feed" },
   { id: "sspai (China)", site: "https://sspai.com", path: "/feed" },
   { id: "smzdm (China, what is worth buying)", site: "https://www.smzdm.com", path: "/feed" },
+  // 4.12, after the owner's "only impulse hits like the squishy": the press of cheap, fun things
+  // (novelty finds, toys, Japan's cute goods), where an impulse hit is written about first.
+  { id: "shut up and take my money", site: "https://www.shutupandtakemymoney.com", path: "/feed/" },
+  { id: "this is why i'm broke", site: "https://www.thisiswhyimbroke.com", path: "/feed/" },
+  { id: "the awesomer", site: "https://theawesomer.com", path: "/feed/" },
+  { id: "dude i want that", site: "https://www.dudeiwantthat.com", path: "/rss" },
+  { id: "odditymall", site: "https://odditymall.com", path: "/feed" },
+  { id: "laughing squid", site: "https://laughingsquid.com", path: "/feed/" },
+  { id: "soranews24 (Japan)", site: "https://soranews24.com", path: "/feed/" },
+  { id: "grape (Japan)", site: "https://grapee.jp", path: "/en/feed" },
+  { id: "spoon & tamago (Japan)", site: "https://www.spoon-tamago.com", path: "/feed/" },
+  { id: "super cute kawaii", site: "https://www.supercutekawaii.com", path: "/feed/" },
+  { id: "the toy book", site: "https://toybook.com", path: "/feed/" },
+  { id: "the toy insider", site: "https://www.thetoyinsider.com", path: "/feed/" },
+  { id: "toy world magazine", site: "https://toyworldmag.co.uk", path: "/feed/" },
+  { id: "toynews", site: "https://www.toynews-online.biz", path: "/feed/" },
+  { id: "netlab (Japan)", site: "https://rss.itmedia.co.jp", path: "/rss/2.0/netlab.xml" },
+  { id: "fashion press (Japan)", site: "https://www.fashion-press.net", path: "/news/line.rss" },
+  { id: "dengeki hobby (Japan)", site: "https://hobby.dengeki.com", path: "/feed/" },
+  { id: "hypebeast", site: "https://hypebeast.com", path: "/feed" },
 ];
 
 export const STORES = [

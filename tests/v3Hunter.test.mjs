@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { GATE, IMPULSE, impulseRefusal, categoryNamesOf, RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -176,7 +176,7 @@ test("a grade waits for its day, follows the sealed rule, and is never changed a
   assert.equal(gradePick(pick, { stores: 0, listings: 0 }, day(15)).grade, undefined, "unread waits three days");
   assert.equal(gradePick(pick, { stores: 0, listings: 0 }, day(18)).grade, "UNREAD");
   assert.equal(gradePick(hit, { stores: 0, listings: 0 }, day(20)), hit, "a grade is never edited");
-  const rec = recordOf([{ picks: [hit, { ...pick, role: "control", grade: "MISS" }, { ...pick, grade: "UNREAD" }, pick] }]);
+  const rec = recordOf([{ picks: [hit, { ...pick, role: "control", grade: "MISS" }, { ...pick, grade: "UNREAD" }, pick] }], { gate: 1 });
   assert.deepEqual([rec.call.hits, rec.call.graded, rec.call.unread, rec.call.open, rec.control.graded, rec.edge], [1, 1, 1, 1, 1, null]);
 });
 
@@ -196,6 +196,70 @@ test("the second rule (from 4.12): a hit is orders doubled by the same measureme
   assert.equal(gradePick(pick, {}, day(18)).grade, "UNREAD");
   // Without a base on its line (an older sheet) the pick's own numbers are the base.
   assert.equal(gradePick({ ...pick, base: undefined }, { stores: 9, listings: 9, orders: 500 }, day(14)).by, "orders");
+});
+
+test("🍬 the impulse gate: cheap, and never a thing bought by its specification, a sized garment or a part (the owner, 4.12)", () => {
+  assert.deepEqual([IMPULSE.maxPrice, GATE], [75, 2]);
+  const ok = (o) => impulseRefusal({ price: 20, ...o });
+  // What was inside the band on the morning of 4.12, by the listings' own words and prices.
+  assert.equal(ok({ name: "bookshelf cooperative", titles: ["2026 New Bookshelf Cooperative Stacking Game", "Bookshelf Collaborative Stacking Game Family Party"], price: 32.59 }), null);
+  assert.equal(ok({ name: "hanging house", titles: ["Mini Bag Hanging Decoration, Cute House Bag"], price: 22.39 }), null);
+  assert.equal(ok({ name: "zircon scroll", titles: ["925 Sterling Silver Sparkling Zircon Bracelet"], price: 9.69 }), null);
+  assert.equal(ok({ name: "boxer briefs", titles: ["Mens Boxer Briefs with Large Pocket Cotton"], price: 23.29 }), "wardrobe");
+  assert.equal(ok({ name: "cargo knee", titles: ["Cargo Knee Shorts Men Sports Casual Bermuda Shorts Plus Size"], price: 31.26 }), "wardrobe");
+  assert.equal(ok({ name: "upgraded wired", titles: ["Wireless CarPlay Android Auto 2IN1 Wireless Adapter Smart Mini"], price: 55.19 }), "tech");
+  assert.equal(ok({ name: "lace fabric", titles: ["Luxury African Sequins Beaded Lace Fabric"], price: 242.39 }), "parts");
+  assert.equal(ok({ name: "press fountain", titles: ["Retractable Press Fountain Pen Fish Scale Pattern"], price: 83.99 }), "price");
+  assert.equal(ok({ name: "lightweight capacity", titles: ["Japanese lightweight 35L Large Capacity Travel Bag"], price: 136.39 }), "price");
+  // The line itself, and a price that was not read.
+  assert.equal(ok({ name: "butter squishy", price: 75 }), null);
+  assert.equal(ok({ name: "butter squishy", price: 75.01 }), "price");
+  for (const price of [null, undefined, 0, NaN, -3]) assert.equal(impulseRefusal({ name: "butter squishy", price }), "unpriced");
+  // The kind wins over the price, and is read from half the titles, never from one stray word.
+  assert.equal(ok({ name: "magnetic stand", titles: ["Magnetic Phone Stand", "Magnetic Stand With Charger", "Magnetic Desk Stand"] }), null);
+  assert.equal(ok({ name: "magnetic stand", titles: ["Magnetic Stand 10000mAh Power Bank", "Magnetic Stand With Charger"] }), "tech");
+  // The store's own category names, and the board's own areas.
+  const tree = [{ id: "26", name: "Toys & Hobbies", parent: null }, { id: "200003538", name: "Puzzles & Games", parent: "26" }, { id: "200000343", name: "Men's Clothing", parent: null }, { id: "200001865", name: "Underwear", parent: "200000343" }, { id: "44", name: "Consumer Electronics", parent: null }, { id: "100000308", name: "Speakers", parent: "44" }];
+  assert.deepEqual(categoryNamesOf("world-200003538", tree), ["Puzzles & Games", "Toys & Hobbies"]);
+  assert.deepEqual(categoryNamesOf("world-999", tree), []);
+  assert.deepEqual(categoryNamesOf("rings", tree), []);
+  assert.equal(ok({ name: "stacking game", categoryNames: categoryNamesOf("world-200003538", tree) }), null);
+  assert.equal(ok({ name: "cotton pocket", categoryNames: categoryNamesOf("world-200001865", tree) }), "wardrobe");
+  assert.equal(ok({ name: "mini cube", categoryNames: categoryNamesOf("world-100000308", tree) }), "tech");
+  assert.equal(ok({ name: "cotton ribbed", area: "mentanks" }), "wardrobe");
+  assert.equal(ok({ name: "tiny cube", area: "earbuds" }), "tech");
+  assert.equal(ok({ name: "seat hook", area: "car" }), "parts");
+  for (const area of ["rings", "kids", "home", "kitchen", "pets", "beauty", "squishy", "mensocks"]) assert.equal(ok({ name: "cute thing", area }), null, area);
+
+  // In the hunt: the gate refuses before a row is made, so a call and a control are both impulse buys.
+  const pool = {};
+  const items = {};
+  const vectors = {};
+  let id = 7000;
+  const add = (title, vec, shop, price, category = "home") => { const k = String(++id); pool[k] = { id: k, title, price, category, first: day(-3), seen: TODAY, orders: 40, shop: String(shop) }; items[k] = [[TODAY, 40]]; vectors[k] = vec; };
+  for (const sh of [1, 2, 3]) add("squeeze dumpling stress toy", axis(0), sh, 9);
+  for (const sh of [4, 5, 6]) add("wireless charger stand", axis(1), sh, 60);
+  for (const sh of [7, 8, 9]) add("walnut desk organizer tray", axis(2), sh, 140);
+  for (const sh of [10, 11, 12]) add("mens boxer briefs cotton pocket", axis(3), sh, 25);
+  for (const sh of [13, 14, 15]) add("glitter sticker sheet", axis(4), sh, null);
+  const h = hunt({ pool, items, vectors }, TODAY);
+  assert.equal(h.tally.refused.not_impulse, 4);
+  assert.deepEqual(h.tally.notImpulse, { price: 1, unpriced: 1, tech: 1, wardrobe: 1, parts: 0 });
+  const through = [...h.candidates, ...h.near, ...h.controlPool];
+  assert.deepEqual(through.map((o) => o.name).filter((n) => /squeeze|dumpling|stress/.test(n)).length, 1);
+  assert.equal(through.length, 1);
+  assert.equal(through[0].price, 9);
+  const lines = publicLines({ tally: h.tally }).join("\n");
+  assert.match(lines, /impulse gate \(price to ₪75; never tech, a sized garment, a part\): refused 4 · price 1 · no price read 1 · tech 1 · garments and shoes 1 · parts and tools 0/);
+  assert.ok(!/squeeze|dumpling|charger|walnut/.test(lines));
+
+  // A pick keeps the gate it was written under, and each gate has its own record.
+  const old = { key: "semi solid power bank", role: "launch", grade: "HIT" };
+  const now = { key: "squeeze dumpling", role: "launch", gate: 2, grade: "MISS" };
+  const sheets = [{ d: day(-20), practice: true, picks: [old, now] }];
+  assert.deepEqual([recordOf(sheets, { practice: true }).launch.picks, recordOf(sheets, { practice: true }).launch.hits], [1, 0]);
+  assert.deepEqual([recordOf(sheets, { practice: true, gate: 1 }).launch.picks, recordOf(sheets, { practice: true, gate: 1 }).launch.hits], [1, 1]);
+  assert.match(publicLines({ earlier: recordOf(sheets, { practice: true, gate: 1 }) }).join("\n"), /picks written before the impulse gate \(kept, graded on their day, counted apart\): .*launches 1\/1/);
 });
 
 test("a launch becomes a pick only when measured early today, once; its controls are measured the same way; the practice record stays apart", () => {
@@ -331,7 +395,7 @@ test("the gate reads every title: the first real run's drill by maker and model,
   const items = {};
   const vectors = {};
   let id = 5000;
-  const add = (title, vec, shop) => { const k = String(++id); pool[k] = { id: k, title, category: "tools", first: day(-3), seen: TODAY, orders: 40, shop: String(shop) }; items[k] = [[TODAY, 40]]; vectors[k] = vec; };
+  const add = (title, vec, shop) => { const k = String(++id); pool[k] = { id: k, title, price: 18, category: "home", first: day(-3), seen: TODAY, orders: 40, shop: String(shop) }; items[k] = [[TODAY, 40]]; vectors[k] = vec; };
   add("'2026 New!' DEWALT DCD805 Brushless Compact Electric Screwdriver Impact Drill Hand Drill Power", axis(0), 1);
   add("NEW 2026 DEWALT DCD805 20V Lithium Battery Brushless Compact Electric Screwdriver Impact Drill", axis(0), 2);
   add("2026 New! DEWALT DCD805 20V Battery Cordless Brushless Compact Hammer Drill Driver", axis(0), 3);
@@ -394,7 +458,7 @@ test("look only until the owner says yes: nothing is sealed, nothing reaches the
   assert.equal(mine.sheets.length, 2, "the trial sheet and the day's practice sheet");
   assert.equal(mine.sheets[0].trial, true);
   assert.deepEqual([mine.sheets[1].practice, mine.sheets[1].trial], [true, undefined]);
-  const hit = { key: "a b", role: "call", grade: "HIT" };
+  const hit = { key: "a b", role: "call", gate: GATE, grade: "HIT" };
   assert.equal(recordOf([{ trial: true, picks: [hit] }, { picks: [hit] }]).call.graded, 1);
   // The fault of 3.12: the day alone marked a sheet a trial, so the day's practice sheet was marked on
   // the next run and written again, once a run. A practice sheet is never a trial, and a day has one.
@@ -610,14 +674,21 @@ test("launches upstream: a site's own feed is read as title, link and day; each 
 
 test("a launch on the marketplace: its replicas are the listings that hold its whole name; EARLY only inside the band and quiet", () => {
   const products = [
-    { product_title: "Automatic Toilet Air Freshener Touchless", shop_id: "1101", lastest_volume: 40 },
-    { product_title: "toilet freshener automatic spray", shop_id: "1102", lastest_volume: 30 },
-    { product_title: "Automatic toilet freshener gel", shop_id: "1102", lastest_volume: 5 },
-    { product_title: "toilet brush automatic", shop_id: "1103", lastest_volume: 900 },
-    { product_title: "AUTOMATIC TOILET FRESHENER for home", shop_id: "1104", lastest_volume: 10 },
+    { product_title: "Automatic Toilet Air Freshener Touchless", shop_id: "1101", lastest_volume: 40, target_sale_price: "31.50" },
+    { product_title: "toilet freshener automatic spray", shop_id: "1102", lastest_volume: 30, target_sale_price: "28.00" },
+    { product_title: "Automatic toilet freshener gel", shop_id: "1102", lastest_volume: 5, target_sale_price: "12.90" },
+    { product_title: "toilet brush automatic", shop_id: "1103", lastest_volume: 900, target_sale_price: "9.00" },
+    { product_title: "AUTOMATIC TOILET FRESHENER for home", shop_id: "1104", lastest_volume: 10, sale_price: "45" },
   ];
-  assert.deepEqual(replicasOf(products, "automatic toilet freshener"), { listings: 4, stores: 3, orders: 85 });
-  const m = (o) => ({ similar: 60, listings: 4, stores: 3, orders: 85, quiet: "QUIET", ...o });
+  assert.deepEqual(replicasOf(products, "automatic toilet freshener"), { listings: 4, stores: 3, orders: 85, price: 28 });
+  const m = (o) => ({ name: "automatic toilet freshener", price: 28, similar: 60, listings: 4, stores: 3, orders: 85, quiet: "QUIET", ...o });
+  // 🍬 The impulse gate on a launch: the two of 3.12 (a power bank, a keyboard with a screen) are tech
+  // by their own names; a dear thing and a thing whose price was not read are never early either.
+  assert.equal(launchVerdict(m({ name: "semi solid power bank", price: 60 })), "NOT_IMPULSE");
+  assert.equal(launchVerdict(m({ name: "ergonomic keyboard screen", price: 60 })), "NOT_IMPULSE");
+  assert.equal(launchVerdict(m({ price: 76 })), "NOT_IMPULSE");
+  assert.equal(launchVerdict(m({ price: null })), "NOT_IMPULSE");
+  assert.equal(launchVerdict(m({ price: undefined })), "NOT_IMPULSE");
   assert.equal(launchVerdict(m({})), "EARLY");
   assert.equal(launchVerdict(m({ quiet: "KNOWN" })), "KNOWN");
   assert.equal(launchVerdict(m({ quiet: "UNMEASURED" })), "UNREAD");

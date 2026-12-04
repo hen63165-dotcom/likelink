@@ -75,6 +75,30 @@ rules: Reddit, Xiaohongshu, 1688's product pages, Google News' feed, the EU's de
 feed: Makuake, PR TIMES. Open without a feed (their terms are not read yet, so nothing is asked): Wadiz,
 CAMPFIRE, GREEN FUNDING.
 
+## 🍬 The impulse gate (4.12)
+
+The owner, on the two launches of 3.12 (a power bank, a keyboard with a screen): "niche gadgets, not an
+impulse hit like the squishy… only impulse hits, as I defined from the start." From 4.12 a thing is a
+call, a control or an early launch only when it is an impulse buy, by three measured conditions:
+
+- **the price:** the median shekel price of its listings is at most ₪75 (about $20); a price that was
+  not read never passes;
+- **never bought by its specification:** electronics, computing, phone and car accessories;
+- **never a sized garment or shoe, a part, a material or a tool.**
+
+The kind is read from the store's own category name and its parent's (the radar's weekly category
+tree) and from the listings' own words (the name, or at least half the titles). The refusal is
+`not_impulse`, and the log prints how many fell on each condition.
+
+A pick keeps the gate it was written under (`gate`: 1 until 4.12, 2 from the impulse gate), and each
+gate has its own record: the picks of 3.12 and of the morning of 4.12 stay in the book, are graded
+on their day, and are printed apart ("picks written before the impulse gate").
+
+**What this says about the doors:** Makuake and the design and gadget press launch mostly dear,
+technical things, so few of their stories will pass the gate. An impulse hit starts elsewhere: with
+the sellers themselves (the stores-jumping measure, the hunter's core), with the first creators, and
+in the press of cheap fun things (novelty finds, toys, Japan's cute goods), probed on 4.12.
+
 ## The doors outside AliExpress, read on 4.12 (Actions run 47283577605)
 
 - **Open, collected from 4.12** (each site's own feed, after its own robots.txt): the design and gadget
