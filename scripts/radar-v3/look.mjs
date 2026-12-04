@@ -42,7 +42,8 @@ async function labelsOf(mine, eye) {
  */
 async function photoCheck(mine, eye, labels, today, { measure, log, t0 }) {
   const kept = mine.eye?.check;
-  if (kept?.key === LABELS_KEY && kept.rule === EYE.wowLeak && kept.d && daysBetween(kept.d, today) < 7) return kept;
+  const RULE = `${EYE.wowLeak}/${EYE.wowPhotos}`;
+  if (kept?.key === LABELS_KEY && kept.rule === RULE && kept.d && daysBetween(kept.d, today) < 7) return kept;
   if (!measure) return kept || null;
   const sides = { hits: [], plain: [] };
   const byName = [];
@@ -55,18 +56,18 @@ async function photoCheck(mine, eye, labels, today, { measure, log, t0 }) {
       let rows = [];
       try { rows = (await measure(name)).rows || []; } catch { rows = []; }
       const one = { side, name, margins: [] };
-      for (const r of rows.filter((x) => isStorePhoto(storeThumb(x.image))).slice(0, 5)) {
+      for (const r of rows.filter((x) => isStorePhoto(storeThumb(x.image))).slice(0, EYE.wowPhotos)) {
         try { const { v } = await eye.picture(storeThumb(r.image)); const w = wowOf(v, labels); sides[side].push(w.margin); one.margins.push(w.margin); read++; } catch { /* unread */ }
       }
       byName.push(one);
     }
   }
-  if (sides.hits.length < 30 || sides.plain.length < 30) { log(`eye: the gate's check on real photos: too few read (${sides.hits.length} / ${sides.plain.length})`); return kept || null; }
+  if (sides.hits.length < 60 || sides.plain.length < 60) { log(`eye: the gate's check on real photos: too few read (${sides.hits.length} / ${sides.plain.length})`); return kept || null; }
   const q = (xs, f) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * f))]; };
   // The bar is set by the check itself: the margin that at most `wowLeak` of the plain goods' real photos
   // reach (never under the floor). The gate is then judged by how many of the known hits' photos pass it.
   const bar = Math.max(EYE.wowMargin, Math.round((q(sides.plain, 1 - EYE.wowLeak) + 0.001) * 1000) / 1000);
-  const out = { key: LABELS_KEY, rule: EYE.wowLeak, bar, d: today, asked, read, hits: sides.hits.length, plain: sides.plain.length, auc: aucOf(sides.hits, sides.plain), hitsPassed: sides.hits.filter((x) => x >= bar).length, plainLeaked: sides.plain.filter((x) => x >= bar).length, hitsQ: [q(sides.hits, 0.1), q(sides.hits, 0.25), q(sides.hits, 0.5)], plainQ: [q(sides.plain, 0.5), q(sides.plain, 0.75), q(sides.plain, 0.9)], byName };
+  const out = { key: LABELS_KEY, rule: RULE, bar, d: today, asked, read, hits: sides.hits.length, plain: sides.plain.length, auc: aucOf(sides.hits, sides.plain), hitsPassed: sides.hits.filter((x) => x >= bar).length, plainLeaked: sides.plain.filter((x) => x >= bar).length, hitsQ: [q(sides.hits, 0.1), q(sides.hits, 0.25), q(sides.hits, 0.5)], plainQ: [q(sides.plain, 0.5), q(sides.plain, 0.75), q(sides.plain, 0.9)], byName };
   (mine.eye ||= {}).check = out;
   return out;
 }
@@ -139,9 +140,9 @@ export async function lookPass({ mine, today, eye, log = () => {}, measure = nul
   const whys = {};
   for (const per of Object.values(fails)) for (const [w, n] of Object.entries(per)) whys[w] = (whys[w] || 0) + n;
 
-  // The gate is believed today only when it told known hits from plain goods on real photos: they
-  // separate (AUC), and at the bar most of the hits' photos pass while few of the plain goods' do.
-  const trusted = Boolean(check && check.auc >= rules.wowAuc && check.hitsPassed >= rules.wowHits * check.hits && check.plainLeaked <= 2 * rules.wowLeak * check.plain);
+  // The gate is believed today only when it told known hits from plain goods: on the labelled names
+  // (the title's half of the model) and on real photos (the two groups separate, by AUC).
+  const trusted = Boolean(selfNames.trusted && check && check.auc >= rules.wowAuc);
   const bar = check?.bar ?? rules.wowMargin;
   const passes = (w) => w?.state === "SEEN" && w.margin >= bar;
   const seen = Object.values(st.stories).filter((s) => s.wow?.state === "SEEN");

@@ -197,8 +197,11 @@ in the log, and is never written down as a pick.
   the store's own photos of twenty kinds everyone knows as impulse hits and twenty plain goods (the
   owner's own examples among them: a scarf, socks, an ordinary clip, a laptop), and the bar is the
   margin nine in ten of the plain goods' photos stay under. The gate is believed that week only when the
-  two groups separate (AUC ≥ 0.8) and at least six in ten of the hits' photos pass; on a week it is
-  not, the hunter asks about nothing by itself. A reading of what a picture shows, never a forecast.
+  two groups separate (AUC ≥ 0.8) on the photos and on the labelled names; on a week it is not, the
+  hunter asks about nothing by itself. (The first real run, 47352023801, turned itself off this way:
+  three readings of one week gave the same separation, 0.883–0.887, and bars of 0.034, 0.034 and 0.048
+  from five photos a name; a condition on how many hits pass the bar, 59%–72%, failed by the noise of
+  a few photos. The pass share is now printed, not a condition, and eight photos a name steady the bar.) A reading of what a picture shows, never a forecast.
 - **The word gate for the press** (`storyRefusal`), before anything is asked: a famous character or
   brand, a collaboration, a holiday, a rude or adult gag, alcohol, food, an event, tech, tools and gear,
   a trade paper's business news, a retailer's notice, and a title that names its own price over the

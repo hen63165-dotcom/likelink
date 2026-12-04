@@ -59,14 +59,19 @@ export const EYE = Object.freeze({
   // nearest "plain" ones (the margin). Its bar is no fixed number: once a week the gate reads real store
   // photos of twenty kinds everyone knows as impulse hits and twenty plain goods (WOW_KNOWN), and the bar
   // is the margin that `wowLeak` of the plain goods' photos reach (never under the floor `wowMargin`).
-  // The gate is believed that week only when the two groups separate (`wowAuc`) and at least `wowHits`
-  // of the hits' photos pass the bar; on a week it is not, the hunter asks about nothing by itself.
+  // The gate is believed that week only when the two groups separate (`wowAuc`: the share of pairs, one
+  // photo of a hit and one of a plain good, that the margin orders rightly), on the photos and on the
+  // labelled names alike; on a week it is not, the hunter asks about nothing by itself. How many of the
+  // hits' photos pass the bar is printed and is not a condition: on 4.12 three readings of the same week
+  // gave the same separation (0.883–0.887) and bars of 0.034, 0.034 and 0.048 from five photos a name,
+  // so a condition on the pass share (59%–72%) turned the gate off by the noise of a few photos.
+  // Eight photos a name steady the bar.
   temperature: 100,
   wow: 0.6, // the softmax share, shown beside the margin (it saturates at 0 and 1, so it never decides)
   wowMargin: 0, // the floor: a picture nearer the plain descriptions never passes
   wowLeak: 0.1,
   wowAuc: 0.8,
-  wowHits: 0.6,
+  wowPhotos: 8,
   stories: 16, // stories asked about on the marketplace in one run
   thumb: 160, // the long side of the small copy kept for the owner's eyes (inside the encrypted view only)
 });
