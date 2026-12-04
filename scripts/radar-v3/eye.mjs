@@ -1,5 +1,5 @@
 // 👁️ The eye on the runner (radar-v3/lib/eye.js): the open picture model's two halves through
-// transformers.js on the runner's CPU (MobileCLIP-S0: no key, nothing paid), a polite reader of
+// transformers.js on the runner's CPU (CLIP ViT-B/16, OpenAI's open weights: no key, nothing paid), a polite reader of
 // pictures (each host's own robots.txt first, pictures only, a size limit), and small copies for the
 // owner's eyes that live only inside the encrypted view.
 import { EYE, WOW_LABELS, WOW_TEMPLATES, unitVec } from "../../radar-v3/lib/eye.js";
@@ -64,8 +64,19 @@ export async function loadEye({ fetchImpl = globalThis.fetch, model = EYE.model,
     if (!bytes.length || bytes.length > MAX_BYTES) throw new Error("size");
     const image = await RawImage.fromBlob(new Blob([bytes]));
     if (image.width < 64 || image.height < 64) throw new Error("too_small");
-    const { image_embeds } = await vision(await processor(image));
-    return { v: unitVec(Array.from(image_embeds.data)), bytes };
+    const read = async (img) => unitVec(Array.from((await vision(await processor(img))).image_embeds.data));
+    const vs = [await read(image)];
+    // The centre of the picture, read on its own: a caption or a frame around the thing moves the whole
+    // picture's vector; the centre keeps the thing.
+    if (sharp) {
+      try {
+        const w = Math.round(image.width * EYE.crop);
+        const h = Math.round(image.height * EYE.crop);
+        const cut = await sharp(Buffer.from(bytes)).extract({ left: Math.round((image.width - w) / 2), top: Math.round((image.height - h) / 2), width: w, height: h }).jpeg().toBuffer();
+        vs.push(await read(await RawImage.fromBlob(new Blob([cut]))));
+      } catch { /* the whole picture alone */ }
+    }
+    return { v: vs[0], vs, bytes };
   };
 
   const texts = async (list) => {

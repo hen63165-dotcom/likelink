@@ -3,8 +3,8 @@
 // no mechanism that looks at a product and says 'there is a twist here that will work in a video', and
 // no exact match by picture between an outside source and the sellers".
 //
-// Two things an open picture model (MobileCLIP-S0, Apple's, the one the radar's lens already runs; on
-// the runner's CPU, no key, nothing paid) decides here, both from vectors the runner made:
+// Two things an open picture model (CLIP ViT-B/16, OpenAI's open weights, through transformers.js on the
+// runner's CPU; no key, nothing paid) decides here, both from vectors the runner made:
 //   1. the same object — a story's own picture against the photos of the listings the store answers
 //      for its name: only listings whose photo shows the same thing count as its stores, orders and
 //      price. A name is the sellers' words; the picture is the thing.
@@ -26,21 +26,46 @@ export function cosine(a = [], b = []) {
 }
 
 export const EYE = Object.freeze({
-  model: "Xenova/mobileclip_s0",
-  // Two photos at or above `same` show the same object; from `near` up they look alike (a variant, a
-  // lookalike): shown, never counted. Set by eye on real pairs (README, "the calibration of the eye").
-  same: 0.8,
-  near: 0.7,
-  perName: 40, // photos of a name's listings read in one run
-  perRun: 900, // photos embedded a run, stories' and listings' together
-  budgetMs: 420_000,
-  keep: 6000, // listing photo vectors kept between runs
-  // The wow gate: the softmax of the picture's (or the title's) cosine with each description, at the
-  // model's own temperature; the share on the "wow" family must reach the bar.
+  // Chosen by a reading, not by habit (README, "the calibration of the eye", 4.12): five open models
+  // scored real pairs marked by eye; CLIP ViT-B/16 told the same object from the rest best, and best
+  // of all when each picture was read whole and by its centre (a caption or a frame around the thing
+  // moves the whole picture's vector; the centre keeps the thing). The radar's small lens model
+  // (MobileCLIP-S0) was the weakest of the five at this.
+  model: "Xenova/clip-vit-base-patch16",
+  crop: 0.7, // the centre crop: this share of each side
+  // Four lines over the best cosine of two pictures' readings (each picture read whole and by its centre,
+  // a listing also by its second photo; each reading against each). Set from 216 real pairs marked by eye
+  // on 4.12 (README, "the calibration of the eye"): of pairs that show the same object 89% reach `same`
+  // and 96% reach `near`; of pairs that show different things 2.7% reach `same`, 5.3% `near`, 14% `confirm`.
+  //   same    — the same object, sure enough alone to count as a store that sells it;
+  //   near    — may be the same object (another angle, a caption, a variant): counted AGAINST a claim
+  //             that the stores do not sell it, never FOR a claim that they do;
+  //   confirm — enough to confirm a listing that already holds the product's name (two keys: its words
+  //             and its picture);
+  //   kin     — a thing of its kind: the store understood the question.
+  same: 0.77,
+  near: 0.74,
+  confirm: 0.7,
+  kin: 0.62,
+  second: 0.55, // a listing whose first photo reads from here up to `same` has its second photo read too
+  perName: 40, // listings of one question read in a run (a kind's question: `perKind`)
+  perKind: 30,
+  perRun: 1400, // pictures read in a run, stories' and listings' together
+  budgetMs: 480_000,
+  keep: 4000, // listing photo readings kept between runs
+  // The wow gate: how much nearer a picture is to its three nearest "wow" descriptions than to its three
+  // nearest "plain" ones (the margin). Its bar is no fixed number: once a week the gate reads real store
+  // photos of twenty kinds everyone knows as impulse hits and twenty plain goods (WOW_KNOWN), and the bar
+  // is the margin that `wowLeak` of the plain goods' photos reach (never under the floor `wowMargin`).
+  // The gate is believed that week only when the two groups separate (`wowAuc`) and at least `wowHits`
+  // of the hits' photos pass the bar; on a week it is not, the hunter asks about nothing by itself.
   temperature: 100,
-  wow: 0.6,
-  // A story's picture and its title are two readings of one thing: both are shown, and the gate takes
-  // the picture's when there is one (a title says what the writer chose to say).
+  wow: 0.6, // the softmax share, shown beside the margin (it saturates at 0 and 1, so it never decides)
+  wowMargin: 0, // the floor: a picture nearer the plain descriptions never passes
+  wowLeak: 0.1,
+  wowAuc: 0.8,
+  wowHits: 0.6,
+  stories: 14, // stories asked about on the marketplace in one run
   thumb: 160, // the long side of the small copy kept for the owner's eyes (inside the encrypted view only)
 });
 
@@ -57,6 +82,8 @@ export const WOW_LABELS = Object.freeze([
     "a blind box collectible figure", "a cute plush keychain charm", "a glowing or color changing toy", "a magnetic desk toy", "a puzzle toy or brain teaser",
     "a cute novelty stationery item", "a miniature craft kit", "a clever little gadget with a trick", "a novelty kitchen gadget shaped like an animal", "a funny pet toy",
     "a wind up or mechanical toy", "a bath toy or water toy", "a sticky or stretchy toy", "a novelty party toy", "a tiny cute desk decoration",
+    "a squishy toy shaped like food", "a small novelty item shaped like a cute animal", "a tiny toy on a keychain", "a stress relief desk toy", "a toy that clicks or pops in the hand",
+    "a small silicone gadget shaped like an animal", "a novelty eraser or pen shaped like an animal", "a popping or squeezing toy", "a toy that changes shape", "a small novelty gadget for the kitchen or the desk",
   ].map((text, k) => ({ id: `wow-${k}`, kind: "wow", text })),
   ...[
     "a piece of clothing", "a pair of shoes", "a smartphone or a tablet", "a laptop or a computer part", "headphones or a speaker",
@@ -64,6 +91,9 @@ export const WOW_LABELS = Object.freeze([
     "a book or a magazine cover", "a screenshot of an app or a website", "a portrait of a person", "food or a drink", "a wristwatch or jewelry",
     "a bag or a suitcase", "a large kitchen appliance", "a camera or a drone", "a bicycle or sports equipment", "a beauty or medical device",
     "a charger or a cable or a battery", "a lamp or a ceiling light", "a logo or a text banner", "a landscape or a city street", "an industrial machine",
+    // What the first reading of the press let through (4.12): sweets in pretty boxes, event notices, film and anime art.
+    "packaged snacks or sweets", "a cake or a dessert", "a bottle of wine or liquor or perfume", "a movie poster or an anime illustration", "an event flyer or an announcement",
+    "a plate of restaurant food", "a cosmetics or skincare product", "a calendar or a greeting card", "a christmas decoration or a holiday costume", "a group of people at an event",
   ].map((text, k) => ({ id: `plain-${k}`, kind: "plain", text })),
 ]);
 export const WOW_TEMPLATES = Object.freeze(["a photo of {}", "a product photo of {}"]);
@@ -92,36 +122,54 @@ export function wowOf(vec = [], labels = [], { rules = EYE } = {}) {
   // nearest "plain" ones (a softmax share saturates at 0 and 1; the margin keeps its scale).
   const top3 = (kind) => { const s = sims.filter((_, k) => rows[k].kind === kind).sort((a, b) => b - a).slice(0, 3); return s.reduce((t, x) => t + x, 0) / s.length; };
   const margin = r3(top3("wow") - top3("plain"));
-  return { state: "SEEN", share, margin, pass: share >= rules.wow, wow: { text: bestWow.text, sim: r3(bestWow.sim) }, plain: { text: bestPlain.text, sim: r3(bestPlain.sim) } };
+  return { state: "SEEN", share, margin, pass: margin >= rules.wowMargin, wow: { text: bestWow.text, sim: r3(bestWow.sim) }, plain: { text: bestPlain.text, sim: r3(bestPlain.sim) } };
 }
 
 const medianOf = (xs) => { const v = xs.map(Number).filter((x) => Number.isFinite(x) && x > 0).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
 
+/** Two pictures' nearness: the best cosine of any reading of one (whole, centre) with any reading of the other. */
+export function nearness(a = [], b = []) {
+  const as = Array.isArray(a?.[0]) ? a : [a];
+  const bs = Array.isArray(b?.[0]) ? b : [b];
+  let best = 0;
+  for (const x of as) for (const y of bs) { if (x?.length && y?.length) best = Math.max(best, cosine(x, y)); }
+  return best;
+}
+
 /**
- * A story's picture against the photos of the listings the store answered for its name.
- * `rows`: [{ id, shop, orders, price, v }] (v: the listing photo's vector, absent when unread).
- * Returns the listings that show the same object (their stores, orders together and median price),
- * the lookalikes beside them, how many photos were read, and the nearest photo's cosine.
+ * A story's picture against the photos of the listings the store answered for its questions.
+ * `story`: the story picture's readings (one vector, or several: whole and centre).
+ * `rows`: [{ id, shop, orders, price, vs, named }] (vs: the listing photos' readings, absent when unread;
+ * named: its title holds every word of the product's name).
+ * Returns three counts, each with its stores, orders together and median price:
+ *   the listings that surely show the same object (`listings`, `stores`, `orders`, `price`);
+ *   those that may (`maybe*`: from the near line up, the sure ones included);
+ *   those that hold the name AND whose photo confirms it (`named`);
+ * and whether the answer held a thing of its kind, how many photos were read, the nearest photos.
  */
-export function sameObject(storyVec = [], rows = [], { rules = EYE } = {}) {
-  const seen = rows.filter((r) => Array.isArray(r?.v) && r.v.length === storyVec?.length);
-  if (!storyVec?.length) return { state: "NO_PICTURE", read: 0, listings: 0, stores: 0, orders: 0, price: null, near: 0, best: null };
-  const scored = seen.map((r) => ({ ...r, sim: cosine(storyVec, r.v) })).sort((a, b) => b.sim - a.sim || (String(a.id) < String(b.id) ? -1 : 1));
-  const same = scored.filter((r) => r.sim >= rules.same);
-  const stores = new Set(same.map((r) => String(r.shop || "")).filter((s) => /^\d{3,20}$/.test(s)));
-  let orders = 0;
-  for (const r of same) if (Number.isFinite(Number(r.orders))) orders += Number(r.orders);
+export function sameObject(story = [], rows = [], { rules = EYE } = {}) {
+  const has = (v) => (Array.isArray(v?.[0]) ? v.some((x) => x?.length) : Boolean(v?.length));
+  const none = { listings: 0, stores: 0, orders: 0, price: null };
+  if (!has(story)) return { state: "NO_PICTURE", read: 0, unread: rows.length, ...none, maybeListings: 0, maybeStores: 0, maybeOrders: 0, named: none, kin: 0, best: null, top: [] };
+  const seen = rows.filter((r) => has(r?.vs));
+  const scored = seen.map((r) => ({ ...r, sim: nearness(story, r.vs) })).sort((a, b) => b.sim - a.sim || (String(a.id) < String(b.id) ? -1 : 1));
+  const storesOf = (list) => new Set(list.map((r) => String(r.shop || "")).filter((s) => /^\d{3,20}$/.test(s))).size;
+  const ordersOf = (list) => list.reduce((t, r) => t + (Number.isFinite(Number(r.orders)) ? Number(r.orders) : 0), 0);
+  const group = (list) => ({ listings: list.length, stores: storesOf(list), orders: ordersOf(list), price: medianOf(list.map((r) => r.price)) });
+  const sure = group(scored.filter((r) => r.sim >= rules.same));
+  const maybe = group(scored.filter((r) => r.sim >= rules.near));
   return {
     state: seen.length ? "READ" : "UNREAD",
     read: seen.length,
     unread: rows.length - seen.length,
-    listings: same.length,
-    stores: stores.size,
-    orders,
-    price: medianOf(same.map((r) => r.price)),
-    near: scored.filter((r) => r.sim >= rules.near && r.sim < rules.same).length,
+    ...sure,
+    maybeListings: maybe.listings,
+    maybeStores: maybe.stores,
+    maybeOrders: maybe.orders,
+    named: group(scored.filter((r) => r.named && r.sim >= rules.confirm)),
+    kin: scored.filter((r) => r.sim >= rules.kin).length,
     best: scored.length ? Math.round(scored[0].sim * 1000) / 1000 : null,
-    top: scored.slice(0, 5).map((r) => ({ id: r.id, sim: Math.round(r.sim * 1000) / 1000 })),
+    top: scored.slice(0, 6).map((r) => ({ id: r.id, sim: Math.round(r.sim * 1000) / 1000, named: Boolean(r.named) })),
   };
 }
 
@@ -146,12 +194,14 @@ export const WOW_KNOWN = Object.freeze({
 
 /** The gate on the labelled list: the shares of each side, how well they separate, and the bar's two errors. */
 export function wowSelfCheck(vectors = {}, labels = [], { rules = EYE, known = WOW_KNOWN, minAuc = 0.9 } = {}) {
-  const share = (name) => (Array.isArray(vectors[name]) ? wowOf(vectors[name], labels, { rules }).share : null);
-  const hits = known.hits.map(share).filter((x) => x !== null);
-  const plain = known.plain.map(share).filter((x) => x !== null);
+  const margin = (name) => (Array.isArray(vectors[name]) ? wowOf(vectors[name], labels, { rules }).margin ?? null : null);
+  const hits = known.hits.map(margin).filter((x) => x !== null);
+  const plain = known.plain.map(margin).filter((x) => x !== null);
   if (hits.length < known.hits.length * 0.8 || plain.length < known.plain.length * 0.8) return { trusted: false, why: "unread", hits: hits.length, plain: plain.length };
   const auc = aucOf(hits, plain);
-  const passed = hits.filter((x) => x >= rules.wow).length;
-  const leaked = plain.filter((x) => x >= rules.wow).length;
+  // A title's words sit nearer the descriptions than a picture does, so the names' own middle line is used here.
+  const line = rules.wowMarginText ?? 0;
+  const passed = hits.filter((x) => x >= line).length;
+  const leaked = plain.filter((x) => x >= line).length;
   return { trusted: auc >= minAuc && leaked * 10 <= plain.length && passed * 10 >= hits.length * 7, auc, hits: hits.length, plain: plain.length, hitsPassed: passed, plainLeaked: leaked };
 }

@@ -86,10 +86,17 @@ const rules = async (site) => {
   return { label: `${rb.status || rb.err}${page ? " (a web page, not a rules file)" : ""}`, allows: (p) => readable && robotsAllows(rb.status, rb.status === 200 ? rb.text : "", p.split("?")[0]) };
 };
 
-/** A page's readable text, cut into sentences. */
+/**
+ * A page's readable text, cut into sentences, for a log line only (never shown as a page, never trusted
+ * as markup). Tags are dropped whole, whatever they are; an entity is decoded in ONE pass, so a text
+ * like "&amp;lt;" stays the text "&lt;" and is never read a second time as a tag.
+ */
+const ENTITIES = { "&nbsp;": " ", "&amp;": "&", "&#39;": "'", "&rsquo;": "'", "&quot;": '"', "&ldquo;": '"', "&rdquo;": '"', "&lt;": "<", "&gt;": ">" };
 export function sentencesOf(html = "") {
-  const text = String(html || "").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<\/(p|li|h\d|td|tr|div)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;|&ldquo;|&rdquo;/g, '"').replace(/[ \t]+/g, " ");
-  return text.split(/\n+|(?<=[.!?。])\s+(?=[A-Z0-9"(぀-ヿ一-鿿가-힯])/).map((s) => s.trim()).filter((s) => s.length >= 25 && s.length <= 700);
+  // Only what stands outside "<…>" is kept: a script's or a style's own text is cut with its block first.
+  const outside = String(html || "").split(/<script\b[\s\S]*?<\/script[^>]*>|<style\b[\s\S]*?<\/style[^>]*>/gi).join("\n").replace(/<\/(?:p|li|h\d|td|tr|div)[^>]*>/gi, "\n").replace(/<[^>]*>/g, " ");
+  const text = outside.replace(/&(?:nbsp|amp|#39|rsquo|quot|ldquo|rdquo|lt|gt);/g, (e) => ENTITIES[e]).replace(/[ \t]+/g, " ");
+  return text.split(/\n+|(?<=[.!?。])\s+(?=[A-Z0-9"(\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af])/).map((s) => s.trim()).filter((s) => s.length >= 25 && s.length <= 700);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

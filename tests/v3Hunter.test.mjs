@@ -810,69 +810,46 @@ test("before the first store: written while under three stores hold the name, gr
   assert.deepEqual([rec.ahead.picks, rec.ahead.graded, rec.ahead.hits, rec.ahead.open, rec.ahead.rate, rec.ahead.leadDays], [4, 3, 2, 1, 66.7, 9]);
   assert.equal(recordOf([], { practice: true }).ahead.leadDays, null);
   const lines = publicLines({ practiceRecord: rec, launches: { doors: [], kept: 0, days: 0, verdicts: {}, named: 3, measured: 3, ahead: { AHEAD: 1, INCOMPLETE: 1, IN_STORES: 1 } } }).join("\n");
-  assert.match(lines, /before the first store \(the store's whole answer for the name, under 3 stores, quiet, an impulse kind\): AHEAD 1 · INCOMPLETE 1 · IN_STORES 1/);
+  assert.match(lines, /before the first store, by their names alone \(the store's whole answer for the name, under 3 stores, quiet, an impulse kind; shown, a pick also needs the picture's word\): AHEAD 1 · INCOMPLETE 1 · IN_STORES 1/);
   assert.match(lines, /practice record .*before the first store 2\/3 \(1 open, median lead 9 days\)/);
   assert.doesNotMatch(lines, /opera|puzzle|dragon/);
 });
 
-test("before the first store, by itself: the name is read whole, written down, read again, and graded the day three stores sell it", async () => {
+// Gate 4 (the owner, 4.12: "the match to the marketplace was made by the name alone, never by the picture,
+// so the 3 stores and 127 orders may be another pen altogether"): a story's pick needs two keys, its name
+// AND its picture. Until 4.12 this test walked a pick written by the name alone to its grade; that walk now
+// lives in tests/v3Eye.test.mjs, by name and picture. Here: by its name alone a story is shown and counted,
+// and is never written down as a pick.
+test("by its name alone a story is shown and never a pick: without the picture's word nothing is written before the first store", async () => {
   const dir = mkdtempSync(join(tmpdir(), "hunter-in-"));
   const out = mkdtempSync(join(tmpdir(), "hunter-out-"));
   const env = { AUTOPILOT_SECRET: "a-test-secret-of-its-own", ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t" };
-  const put = (w) => {
-    writeFileSync(join(dir, "fresh.json"), JSON.stringify(w.pool));
-    writeFileSync(join(dir, "items.json"), JSON.stringify(w.items));
-    writeFileSync(join(dir, "embeds.json"), JSON.stringify({ model: "test", vecs: Object.fromEntries(Object.entries(w.vectors).map(([k, v]) => [k, packVector(v)])) }));
-  };
+  const w = world();
+  writeFileSync(join(dir, "fresh.json"), JSON.stringify(w.pool));
+  writeFileSync(join(dir, "items.json"), JSON.stringify(w.items));
+  writeFileSync(join(dir, "embeds.json"), JSON.stringify({ model: "test", vecs: Object.fromEntries(Object.entries(w.vectors).map(([k, v]) => [k, packVector(v)])) }));
   const names = JSON.parse(readFileSync("radar-v3/launch-names.json", "utf8")).names;
   const [storyLink, storyName] = Object.entries(names).find(([l]) => /yankodesign/.test(l));
-  // The door's feed carries the story; the store's answer for its name is what `market` says that day.
-  let market = { total: 0, products: [] };
-  const asked = [];
   const feed = `<rss><channel><item><title>A story</title><link>${storyLink.replace(/&/g, "&amp;")}</link></item></channel></rss>`;
   const net = async (url, init) => {
     if (init?.method === "POST") {
       const body = String(init.body || "");
       const mine = body.includes(encodeURIComponent(storyName).replace(/%20/g, "+")) || body.includes(encodeURIComponent(storyName));
-      if (mine) asked.push(/page_no=(\d+)/.exec(body)?.[1] || "1");
-      const r = mine ? market : { total: 12, products: [] };
-      return { ok: true, status: 200, json: async () => ({ aliexpress_affiliate_product_query_response: { resp_result: r.total === 0 ? { resp_code: 405 } : { resp_code: 200, result: { total_record_count: r.total, products: { product: r.products } } } } }) };
+      return { ok: true, status: 200, json: async () => ({ aliexpress_affiliate_product_query_response: { resp_result: mine ? { resp_code: 405 } : { resp_code: 200, result: { total_record_count: 12, products: { product: [] } } } } }) };
     }
     if (/robots\.txt$/.test(url)) return { status: 404, text: async () => "" };
     if (/yankodesign\.com\/feed/.test(url)) return { status: 200, text: async () => feed };
     return { status: 200, text: async () => JSON.stringify(["q", []]), arrayBuffer: async () => new ArrayBuffer(8) };
   };
-  const w = world();
-  put(w);
-  const open = () => JSON.parse(openAny(readFileSync(join(out, HUNTER_STATE)), stateKeys(env)).files["hunter.json"]);
   const logs = [];
-  await run({ dir, out, env, fetchImpl: net, log: (l) => logs.push(l), mode: { seal: false, trial: [] } });
-  const pick = open().sheets[0].picks.find((p) => p.role === "ahead");
-  assert.ok(pick, "the store returns nothing for the name: written down before the first store");
-  assert.deepEqual([pick.key, pick.at, pick.due, pick.base, pick.grade], [storyName, TODAY, day(30), { stores: 0, orders: 0 }, undefined]);
-  assert.ok(open().sheets[0].text.includes(`${storyName}|ahead|`));
-  assert.ok(logs.some((l) => /before the first store \(.*\): .*AHEAD 1/.test(l)));
-  // Two days later: too soon to read again. Four days later: read again, two stores, still open.
-  const at = (n) => { const later = { pool: {}, items: w.items, vectors: w.vectors }; for (const [k, e] of Object.entries(w.pool)) later.pool[k] = { ...e, seen: day(n) }; put(later); };
-  const listing = (shop, price) => ({ product_title: `New ${storyName} toy`, shop_id: String(shop), lastest_volume: 7, target_sale_price: String(price) });
-  asked.length = 0;
-  at(2);
-  await run({ dir, out, env, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [] } });
-  assert.equal(asked.length, 0, "not read again before three days passed");
-  market = { total: 2, products: [listing(1001, 24), listing(1002, 26)] };
-  at(4);
-  await run({ dir, out, env, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [] } });
-  assert.equal(open().sheets[0].picks.find((p) => p.role === "ahead").grade, undefined);
-  assert.deepEqual((({ d, stores }) => [d, stores])(open().aheadReads[storyName]), [day(4), 2]);
-  // Nine days after it was written three stores sell it at an impulse price: a hit, nine days ahead.
-  market = { total: 3, products: [listing(1001, 24), listing(1002, 26), listing(1003, 22)] };
-  at(9);
-  const logs9 = [];
-  await run({ dir, out, env, fetchImpl: net, log: (l) => logs9.push(l), mode: { seal: false, trial: [] } });
-  const hit = open().sheets[0].picks.find((p) => p.role === "ahead");
-  assert.deepEqual([hit.grade, hit.by, hit.storesAt, hit.priceAt, hit.lead, hit.gradedOn], ["HIT", "stores", 3, 24, 9, day(9)]);
-  assert.ok(logs9.some((l) => /practice record .*before the first store 1\/1 \(0 open, median lead 9 days\)/.test(l)));
-  assert.ok(![...logs, ...logs9].join("\n").includes(storyName), "a product in the log");
+  // No picture model on the runner that day (`eye: null`).
+  await run({ dir, out, env, fetchImpl: net, log: (l) => logs.push(l), mode: { seal: false, trial: [] }, eye: null });
+  const mine = JSON.parse(openAny(readFileSync(join(out, HUNTER_STATE)), stateKeys(env)).files["hunter.json"]);
+  assert.equal(mine.sheets[0].picks.filter((p) => p.role === "ahead" || p.role === "launch").length, 0, "a story was written down by its name alone");
+  // By its name the store returns nothing for it: counted and shown as such, and said to be the name's word only.
+  assert.ok(logs.some((l) => /before the first store, by their names alone \(.*a pick also needs the picture's word\): .*AHEAD 1/.test(l)));
+  assert.ok(logs.some((l) => /the picture model is not on this runner/.test(l)));
+  assert.ok(!logs.join("\n").includes(storyName), "a product in the log");
 });
 
 test("the owner's eye test is counted as she marks it, and no product is named in the marks file", () => {

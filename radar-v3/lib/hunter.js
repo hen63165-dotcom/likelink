@@ -592,7 +592,8 @@ export function imageOf(block = "") {
   const pick = (re) => (b.match(re) || [])[1] || "";
   const raw = pick(/<media:(?:content|thumbnail)[^>]*\burl="([^"]+)"/i) || pick(/<enclosure[^>]*\burl="([^"]+)"[^>]*\btype="image\//i) || pick(/<enclosure[^>]*\btype="image\/[^"]*"[^>]*\burl="([^"]+)"/i)
     || pick(/<img[^>]*\bsrc=["']([^"']+)["']/i) || pick(/&lt;img[^&]*?\bsrc=(?:&quot;|["'])(.+?)(?:&quot;|["'])/i);
-  const url = raw.replace(/&amp;/g, "&").replace(/&#0?38;/g, "&").trim();
+  // One pass: "&amp;#38;" is the text "&#38;", never an ampersand read twice.
+  const url = raw.replace(/&amp;|&#0?38;/g, "&").trim();
   if (!/^https:\/\/[a-z0-9.-]+\/[^\s"'<>]{1,500}$/i.test(url)) return null;
   // A tracking pixel, an emoji or an avatar is not the product's picture.
   if (/gravatar|\/emoji\/|feedburner|pixel\.wp|\/avatar|1x1|spacer\.gif|\.svg(?:\?|$)/i.test(url)) return null;
@@ -715,42 +716,81 @@ export function aheadVerdict(m, { rules = HUNTER } = {}) {
 }
 
 // 👁️ The picture's word (the owner, 4.12: "the match was made by the name alone, never by the picture, so
-// the 3 stores and 127 orders may be another pen altogether"). `m` is the by-name reading of the story's
-// own name (how many listings the store counts for it, how many pages were read, the quiet check);
-// `p` is what the eye read: among the photos of the listings the store answered for the story's
-// questions, those that show the same object as the story's picture (their stores, orders, median
-// price), the lookalikes beside them, and how many photos were read.
-//   EARLY — the same object is sold by 3–40 stores, 50–800 orders together, an impulse buy, the market quiet;
-//   AHEAD — fewer than three stores sell the same object, and the question was understood: the store's
-//           answer holds lookalikes (so it knew what was asked), or its whole answer for the name was read;
-//   UNCLEAR — nothing the store answered looks like the picture and the answer was not whole: a wrong
-//           question reads the same as an absent product, so it is never called absent.
-export function pictureVerdict(m, p, { rules = HUNTER } = {}) {
-  if (!m || !Number.isFinite(m.similar)) return "UNREAD";
-  if (m.quiet === "KNOWN") return "KNOWN";
-  if (m.quiet !== "QUIET") return "UNREAD";
+// the 3 stores and 127 orders may be another pen altogether"). From gate 4 a story's pick needs two keys.
+// `m` is the by-name reading of the story's name (first page), `a` its whole reading (launchChecks),
+// `p` what the eye read (radar-v3/lib/eye.js sameObject) over the listings the store answered for all of
+// the story's questions (its name, its title's phrase, its picture's kinds).
+//   EARLY  — by its name the product is inside the band and quiet (launchVerdict), AND the listings that
+//            hold the name show the same object: at least three stores, their orders inside the band,
+//            an impulse price. A name whose listings show something else is NAME_ONLY, never a pick;
+//   AHEAD  — by its name fewer than three stores hold it in the store's whole answer (aheadVerdict), AND
+//            nothing the store answered looks like it: fewer than three stores even "may" show it, and
+//            what may show it sells little. A product sold under other words reads LOOKS_SOLD or
+//            LOOKS_SELLING; listings whose photos could not be read leave it UNREAD.
+// Every other answer is the by-name verdict itself, as before.
+export function pictureVerdict(m, a, p, { rules = HUNTER } = {}) {
+  const byName = launchVerdict(m, { rules });
+  const ahead = aheadVerdict(a, { rules });
+  if (byName === "UNREAD" || byName === "KNOWN") return byName;
   if (!p || p.state === "NO_PICTURE") return "NO_PICTURE";
-  const whole = m.similar <= (m.pages || 1) * AHEAD.pageSize;
-  if (p.state !== "READ" && !(whole && m.similar === 0)) return "UNREAD";
-  const stores = Number(p.stores) || 0;
-  const orders = Number(p.orders) || 0;
-  if (stores >= rules.band.min) {
-    if (stores > rules.band.max) return "MANY_STORES";
-    if (orders < rules.orders.min) return "FEW_ORDERS";
-    if (orders > rules.orders.max) return "MANY_ORDERS";
-    return impulseRefusal({ name: m.name, price: p.price }) ? "NOT_IMPULSE" : "EARLY";
+  if (byName === "EARLY") {
+    if (p.state !== "READ") return "UNREAD";
+    const n = p.named || {};
+    if (!((n.stores || 0) >= rules.band.min)) return "NAME_ONLY";
+    if (n.stores > rules.band.max) return "MANY_STORES";
+    if (n.orders < rules.orders.min) return "FEW_ORDERS";
+    if (n.orders > rules.orders.max) return "MANY_ORDERS";
+    return impulseRefusal({ name: m.name, price: n.price }) ? "NOT_IMPULSE" : "EARLY";
   }
-  if (orders > rules.orders.max) return "SELLING";
-  const understood = whole || (Number(p.listings) || 0) + (Number(p.near) || 0) > 0;
-  if (!understood) return "UNCLEAR";
-  if (impulseRefusal({ name: m.name, price: (Number(p.listings) || 0) > 0 ? p.price : 1 })) return "NOT_IMPULSE";
-  return "AHEAD";
+  if (ahead === "AHEAD") {
+    // With nothing listed for the name there is no photo to read: the name's whole (empty) answer stands
+    // only when the store was also asked by the picture's own kinds and those photos were read.
+    if (p.state !== "READ") return a?.similar === 0 && p.asked > 1 ? "UNCLEAR" : "UNREAD";
+    // "Nothing looks like it" is a count only when nearly every photo the store answered was read.
+    if ((p.unread || 0) > Math.max(2, 0.1 * (p.read || 0))) return "UNREAD";
+    if ((p.maybeStores || 0) >= rules.band.min) return "LOOKS_SOLD";
+    if ((p.maybeOrders || 0) > rules.orders.max) return "LOOKS_SELLING";
+    return "AHEAD";
+  }
+  return byName === "NOT_ON_THE_MARKET" || byName === "FEW_STORES" ? ahead : byName;
 }
 
-/** A pick written by the picture's word: its numbers are the same object's, and it says so (`by`). */
-export function pictureRow(name, m, p, role, today, { rules = HUNTER, link = null, door = null, v = null } = {}) {
-  const base = { stores: Number(p?.stores) || 0, orders: Number(p?.orders) || 0 };
-  return { ...nameRow(name, { stores: base.stores, orders: base.orders, similar: m?.similar ?? null }, role, today, { rules, link, door }), by: "picture", ...(v ? { v } : {}) };
+// 📰 A press story before anything is asked about it (4.12, after an eye over the doors' first reading:
+// most of what the press of fun things writes is a famous character's merchandise, a holiday joke,
+// a rude gag, food, an event). By its title's own words alone, why a story is never the hunter's find:
+//   "brand"    — a brand, a famous character or franchise, a maker's model, a collaboration;
+//   "unlisted" — an unlisted kind (the store gate's own list), a rude or adult joke, alcohol;
+//   "seasonal" — a holiday or a season;
+//   "not_impulse" — bought by its specification, worn by its size, a part or a tool;
+//   "not_a_thing" — food and drink, an event, a place, a notice (the Japanese doors' daily bread).
+const FAMOUS = /\b(?:mario|nintendo|pok[eé]mon|pikachu|zelda|kirby|sonic|minecraft|roblox|fortnite|disney|pixar|marvel|avengers|star wars|darth|harry potter|hogwarts|lego|barbie|hot wheels|mattel|hasbro|monopoly|play-doh|nerf|transformers|voltron|tamagotchi|bandai|sanrio|hello kitty|ghibli|totoro|snoopy|peanuts|shrek|polly pocket|dune|stranger things|squid game|labubu|pop mart|funko|squishmallows?|needoh|kodak|polaroid|ikea|starbucks|kfc|mcdonald'?s|coca-cola|elf on the shelf|dr\.? squatch|hallmark|hatsune miku|godzilla|doraemon|moomin|miffy|gundam|one piece|naruto|demon slayer|jujutsu|chiikawa|sumikko|rilakkuma|monchhichi|angry birds|toad plush|x-men|batman|superman|spider-?man|dc comics|netflix|playstation|xbox)\b/i;
+const FAMOUS_JA = /サンリオ|ハローキティ|キティ|ポケモン|ピカチュウ|ディズニー|ミッキー|ジブリ|トトロ|ドラえもん|スヌーピー|ゴジラ|マリオ|任天堂|ちいかわ|すみっコ|リラックマ|ムーミン|ミッフィー|鬼滅|呪術|ワンピース|ガンダム|ウルトラマン|仮面ライダー|プリキュア|たまごっち|シルバニア|レゴ|バービー|ミニオン|スター・?ウォーズ|マーベル|ハリー・?ポッター|モンチッチ|コラボ|アシェット/;
+const RUDE = /\b(?:f+u+c+k\w*|sh[i1]t\w*|shart\w*|fart\w*|poop\w*|penis|cock|dick\w*|boobs?|tits|jugs|nsfw|sexy?|naked|weed|cannabis|bong|vibrator|condoms?|bourbon|whiske?y|vodka|tequila|beer|wine|liquor|booze|decanter|shot glass(?:es)?|cocktail)\b/i;
+const NOT_A_THING_JA = /おせち|福袋|福箱|ケーキ|スイーツ|菓子|チョコ|フィナンシェ|サブレ|かすてら|デニッシュ|ラーメン|うどん|カレー|つけ麺|カフェ|ランチ|オープン|開催|イベント|予約|セール|ブラックフライデー|レシピ|食べ|飲|酒|ビール|ワイン|香水|スキンケア|コスメ|メイク|POP ?UP|お知らせ|お詫び|発刊|電子版|ランキング|\d+選|4コマ|連載|ホテル|温泉|みやげ|土産|限定メニュー|フラペチーノ|アフタヌーンティー|米|レポ/;
+export function storyRefusal(title = "") {
+  const t = String(title || "");
+  const id = identityRefusal(t);
+  if (hasBrandName(t) || id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || FAMOUS.test(t) || FAMOUS_JA.test(t) || /\b[\w'’.!-]+\s+[x×]\s+[A-Z]/.test(t)) return "brand";
+  if (id === "unlisted_kind" || isNotListedKind(t) || RUDE.test(t)) return "unlisted";
+  if (isSeasonal(t) || isWeatherSeasonal(t) || /クリスマス|お正月|年賀|干支|バレンタイン|ハロウィン|\b(?:stocking stuffer|ugly sweater|advent|xmas|menorah)\b/i.test(t)) return "seasonal";
+  if (NOT_A_THING_JA.test(t)) return "not_a_thing";
+  if (impulseRefusal({ name: t, price: 1 })) return "not_impulse";
+  return null;
+}
+
+/** A pick written by the picture's word: its numbers are the same object's, and it says so (`via`, on its sheet line too). */
+export function pictureRow(name, m, p, role, today, { rules = HUNTER, link = null, door = null, v = null, queries = null } = {}) {
+  // What the grade will measure again: the listings that hold the name and show the object, or (a product
+  // sold under other words) those that surely show it, whichever has more stores.
+  const base = pictureBase(p);
+  return { ...nameRow(name, { stores: base.stores, orders: base.orders, similar: m?.similar ?? null }, role, today, { rules, link, door }), via: "picture", ...(v ? { v } : {}), ...(queries ? { queries } : {}) };
+}
+/** The stores, orders and price a picture reading stands on: name and picture together, or the picture alone. */
+export function pictureBase(p) {
+  const n = p?.named || {};
+  const sure = { stores: Number(p?.stores) || 0, orders: Number(p?.orders) || 0, price: p?.price ?? null, listings: Number(p?.listings) || 0 };
+  const both = { stores: Number(n.stores) || 0, orders: Number(n.orders) || 0, price: n.price ?? null, listings: Number(n.listings) || 0 };
+  return both.stores >= sure.stores ? both : sure;
 }
 
 /** The owner's eye test in numbers: how many of each mark, and the share she called wow. */
@@ -807,7 +847,7 @@ const RULE_TEXT = { 1: `hit=${HUNTER.hitStores}stores-or-noise`, 2: `hit=x2order
 
 /** The sheet's text: one line a pick, sorted, under a header that names the rule. */
 export function sheetText(day, picks = [], { rule = RULE } = {}) {
-  const lines = picks.map((p) => `${p.key}|${p.role}|${p.at}|${p.stores}|${p.before ?? ""}|${p.orders}|${p.families.join("+") || "-"}|${p.similar ?? ""}|${p.due}${p.base ? `|base=${p.base.stores}/${p.base.orders}` : ""}${p.role === "ahead" ? `|hit=${HUNTER.band.min}stores-to-${IMPULSE.maxPrice}ils-by-due` : ""}`).sort();
+  const lines = picks.map((p) => `${p.key}|${p.role}|${p.at}|${p.stores}|${p.before ?? ""}|${p.orders}|${p.families.join("+") || "-"}|${p.similar ?? ""}|${p.due}${p.base ? `|base=${p.base.stores}/${p.base.orders}` : ""}${p.role === "ahead" ? `|hit=${HUNTER.band.min}stores-to-${IMPULSE.maxPrice}ils-by-due` : ""}${p.via === "picture" ? "|via=name+picture" : ""}`).sort();
   return [`hunter|v${HUNTER.v}|${day}|${RULE_TEXT[rule] || RULE_TEXT[RULE]}|days=${HUNTER.gradeDays}`, ...lines].join("\n");
 }
 
@@ -1024,8 +1064,8 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
   if (clock) out.push(clock.days >= 2 && Number.isFinite(clock.steps) ? `listing-number clock: ${clock.ok ? "proven" : "not proven"} · ${clock.days} days ${clock.from} → ${clock.to} · rose on ${Math.round(clock.steps * 100)}% of the steps · pace ${Math.round(clock.perDay * 1e5) / 1e5} a day` : `listing-number clock: not measured (${clock.days} days)`);
   if (season) out.push(season.trusted === false ? "year-ago reading: failed its own self-check today, so it is not used" : `year-ago reading: asked ${season.asked} · comes back every year ${season.seasonal} · steady ${season.steady} · unmeasured ${season.unmeasured}`);
   if (launches) out.push(`launches upstream (collected, not counted): ${launches.doors.map((d) => `${d.id} ${d.state}${d.state === "OK" ? ` · ${d.entries} in the feed, ${d.fresh} new` : ""}`).join(" · ")} · kept ${launches.kept} over ${launches.days} days`);
-  if (launches?.verdicts) out.push(`launches on the marketplace: named ${launches.named} · measured ${launches.measured} · ${Object.entries(launches.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
-  if (launches?.ahead) out.push(`before the first store (the store's whole answer for the name, under ${HUNTER.band.min} stores, quiet, an impulse kind): ${Object.entries(launches.ahead).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
+  if (launches?.verdicts) out.push(`launches on the marketplace, by their names alone (shown; from gate ${GATE} a pick also needs the picture's word): named ${launches.named} · measured ${launches.measured} · ${Object.entries(launches.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
+  if (launches?.ahead) out.push(`before the first store, by their names alone (the store's whole answer for the name, under ${HUNTER.band.min} stores, quiet, an impulse kind; shown, a pick also needs the picture's word): ${Object.entries(launches.ahead).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
   if (eyes) out.push(`the owner's eye test: marked ${eyes.all} · wow ${eyes.wow} · known ${eyes.known} · junk ${eyes.junk} · wow share ${eyes.wowPct ?? "-"}% (her goal ${eyes.goalPct}%)`);
   if (picks && (picks.seasonal || picks.old)) out.push(`refused after the market: returns every year ${picks.seasonal.length} · old on the market by the clock ${picks.old.length}`);
   if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);

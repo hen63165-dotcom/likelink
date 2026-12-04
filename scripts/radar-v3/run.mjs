@@ -17,7 +17,7 @@ import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } fro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, AHEAD, aheadPicks, aheadVerdict, gradeAhead, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
+import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, AHEAD, aheadVerdict, gradeAhead, pictureRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
 import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
@@ -26,7 +26,7 @@ import { OTS_CALENDARS, hexBytes, otsProof, toBase64 } from "../../src/lib/growt
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { loadEye } from "./eye.mjs";
-import { lookPass } from "./look.mjs";
+import { controlPass, lookPass, readAgain, storyPass } from "./look.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
@@ -143,7 +143,9 @@ export async function measureName(name, { e, suggest, fetchImpl, pages = 1 }) {
   }
   if (read > 0) rep = Number.isFinite(similar) ? replicasOf(all, name) : null;
   // Every listing the store answered, for the eye (their photos decide which show the same object).
-  const rows = all.map((p) => ({ id: String(p?.product_id || ""), title: String(p?.product_title || "").slice(0, 160), shop: String(p?.shop_id ?? ""), orders: Number(p?.lastest_volume), price: Number(p?.target_sale_price ?? p?.sale_price), image: String(p?.product_main_image_url || "") })).filter((r) => r.id);
+  // (`image2`: the listing's next gallery photo, read when the first one leaves the eye unsure.)
+  const second = (p) => { const list = p?.product_small_image_urls?.string; const main = String(p?.product_main_image_url || ""); return (Array.isArray(list) ? list : []).map(String).find((u) => u && u !== main) || ""; };
+  const rows = all.map((p) => ({ id: String(p?.product_id || ""), title: String(p?.product_title || "").slice(0, 160), shop: String(p?.shop_id ?? ""), orders: Number(p?.lastest_volume), price: Number(p?.target_sale_price ?? p?.sale_price), image: String(p?.product_main_image_url || ""), image2: second(p) })).filter((r) => r.id);
   if (suggest) {
     try { const r = await fetchImpl(suggestUrl(name, { hl: "en", gl: "us" }), { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); suggestions = r.status === 200 ? parseSuggest(await r.text()) : null; } catch { /* unread */ }
     await pause(700);
@@ -154,9 +156,8 @@ async function suggestDoor(fetchImpl) {
   try { const r = await fetchImpl(`${SUGGEST_HOST}/robots.txt`, { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); return robotsAllows(r.status, r.status === 200 ? await r.text() : "", SUGGEST_PATH); } catch { return false; }
 }
 
-async function launchChecks(mine, today, { net, env, fetchImpl, log, eyeOn = false }) {
+async function launchChecks(mine, today, { net, env, fetchImpl, log }) {
   const names = readJson(join(ROOT, "radar-v3", "launch-names.json"), {})?.names || {};
-  const listed = new Map(); // link → the listings the store answered today (never kept)
   const items = mine.launches?.items || {};
   const rows = [];
   const e = aeEnv(env);
@@ -169,15 +170,12 @@ async function launchChecks(mine, today, { net, env, fetchImpl, log, eyeOn = fal
     if (!it || typeof name !== "string" || !name.trim()) continue;
     // A measurement taken before the impulse gate holds no price, and one taken before the whole reading
     // (4.12) has none: each is taken again, once.
-    // …and a story whose picture the feed carries, measured before the eye (4.12), is measured once more
-    // so the photos of its name's listings are read beside it.
-    const stale = !it.m || it.m.name !== name || it.m.price === undefined || it.a === undefined || (eyeOn && it.img && (it.p === undefined || it.p.name !== name)) || Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${it.m.d}T00:00:00Z`)) / 86_400_000) >= 7;
+    const stale = !it.m || it.m.name !== name || it.m.price === undefined || it.a === undefined || Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${it.m.d}T00:00:00Z`)) / 86_400_000) >= 7;
     if (stale && net && store && asked < 30) {
       asked++;
       if (suggest === null) suggest = await suggestDoor(fetchImpl);
       const got = await measureName(name, { e, suggest, fetchImpl });
       const { similar, rep, check } = got;
-      listed.set(link, got.rows);
       it.m = { d: today, name, similar: Number.isFinite(similar) ? similar : null, ...(rep || { listings: null, stores: null, orders: null, price: null }), quiet: quietOf(check), reason: check.reason, buzz: check.buzz || [] };
       // 🥚 Before the first store: when the first page shows under three stores and the store matched more
       // than one page holds, the whole answer is read (up to AHEAD.pages pages), so "under three" is a count.
@@ -185,7 +183,7 @@ async function launchChecks(mine, today, { net, env, fetchImpl, log, eyeOn = fal
       if (Number.isFinite(it.m.similar) && Number.isFinite(it.m.stores) && it.m.stores < HUNTER.band.min && it.m.similar > AHEAD.pageSize && it.m.similar <= AHEAD.pages * AHEAD.pageSize && it.m.quiet === "QUIET" && whole < AHEAD.perRun) {
         whole++;
         const all = await measureName(name, { e, suggest: false, fetchImpl, pages: AHEAD.pages });
-        if (all.rep && Number.isFinite(all.similar)) { it.a = { ...it.m, similar: all.similar, ...all.rep, pages: all.pages }; listed.set(link, all.rows); }
+        if (all.rep && Number.isFinite(all.similar)) it.a = { ...it.m, similar: all.similar, ...all.rep, pages: all.pages };
       }
     }
     const a = it.a || (it.m ? { ...it.m, pages: 1 } : null);
@@ -194,7 +192,19 @@ async function launchChecks(mine, today, { net, env, fetchImpl, log, eyeOn = fal
   const verdicts = {};
   const ahead = {};
   for (const r of rows) { verdicts[r.verdict] = (verdicts[r.verdict] || 0) + 1; ahead[r.ahead] = (ahead[r.ahead] || 0) + 1; }
-  return { named: rows.length, measured: rows.filter((r) => r.m).length, asked, verdicts, ahead, rows, listed };
+  return { named: rows.length, measured: rows.filter((r) => r.m).length, asked, verdicts, ahead, rows };
+}
+
+// A title in another language, in English (the radar's own open translation model, NLLB-200, on this
+// runner; no key, nothing paid). The picture then chooses which of its words name the thing.
+let translatorOnce;
+const getTranslator = () => (translatorOnce ??= (async () => { try { return await (await import("../catalog/radar-embed.mjs")).loadTranslator(); } catch { return null; } })());
+const langOf = (t) => (/[\u3040-\u30ff]/.test(t) ? "jpn_Jpan" : /[\uac00-\ud7af]/.test(t) ? "kor_Hang" : /[\u4e00-\u9fff]/.test(t) ? "zho_Hans" : null);
+export async function toEnglish(title) {
+  const lang = langOf(String(title || ""));
+  if (!lang) return null;
+  const t = await getTranslator();
+  return t ? t(String(title).slice(0, 120), "eng_Latn", lang) : null;
 }
 
 let modelOnce;
@@ -393,8 +403,22 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const launches = await launchReads(mine, today, { net, fetchImpl, log });
   // 👁️ The eye (the open picture model on this runner; HUNTER_EYE=1 asks for it, a test hands its own).
   const theEye = eye !== undefined ? eye : net && env.HUNTER_EYE === "1" ? await loadEye({ fetchImpl, log }) : null;
-  const lc = await launchChecks(mine, today, { net, env, fetchImpl, log, eyeOn: Boolean(theEye) });
-  const look = await lookPass({ mine, lc, today, eye: theEye, log, measure: net && aeEnv(env).ALIEXPRESS_APP_KEY ? (name) => measureName(name, { e: aeEnv(env), suggest: false, fetchImpl }) : null });
+  const lc = await launchChecks(mine, today, { net, env, fetchImpl, log });
+  // One way to ask the store, for the eye's passes: the name's best sellers (their photos with them),
+  // and the radar's own quiet check when asked for.
+  const e0 = aeEnv(env);
+  let door0 = null;
+  const measure = net && e0.ALIEXPRESS_APP_KEY && e0.ALIEXPRESS_APP_SECRET ? async (name, { suggest = false, pages = 1 } = {}) => {
+    if (suggest && door0 === null) door0 = await suggestDoor(fetchImpl);
+    return measureName(name, { e: e0, suggest: Boolean(suggest && door0), fetchImpl, pages });
+  } : null;
+  const look = await lookPass({ mine, today, eye: theEye, log, measure });
+  const handNames = readJson(join(ROOT, "radar-v3", "launch-names.json"), {})?.names || {};
+  // The translation model is loaded before the stories are asked about (outside their time budget), and
+  // only on a morning a story in another language may be asked about at all.
+  const translating = Boolean(theEye && look.trusted && net && env.HUNTER_TRANSLATE !== "0" && Object.values(mine.launches?.items || {}).some((it) => it?.seen && langOf(String(it.t || "")) && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${it.seen}T00:00:00Z`) <= 3 * 86_400_000));
+  if (translating) log(`translation (the radar's own open model): ${(await getTranslator()) ? "on this runner" : "not on this runner: a story in another language is asked about by its picture's kinds only"}`);
+  const sp = await storyPass({ mine, state, names: handNames, today, eye: theEye, look, measure, translate: translating ? toEnglish : null, log });
   Object.assign(launches, { named: lc.named, measured: lc.measured, verdicts: lc.verdicts, ahead: lc.ahead });
   const box = boxReport(state, today);
   const clock = idClock(state.pool);
@@ -437,14 +461,24 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
           const since = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${last}T00:00:00Z`)) / 86_400_000);
           if (p.grade || today <= p.at || !(dueNow || since >= AHEAD.recheckDays) || !canAsk || aheadAsked >= AHEAD.perRun) { next.push(p.grade || today <= p.at ? p : gradeAhead(p, null, today)); continue; }
           aheadAsked++;
-          const got = await measureName(p.name, { e, suggest: false, fetchImpl, pages: AHEAD.pages });
-          const m = got.rep && Number.isFinite(got.similar) ? { ...got.rep, similar: got.similar, pages: got.pages } : null;
+          let m = null;
+          if (p.via === "picture") {
+            // Written by the picture's word: read again the same way (its questions, the photos beside its picture).
+            const again = await readAgain({ pick: p, mine, eye: theEye, measure, today });
+            m = again ? { stores: again.stores, listings: again.listings, orders: again.orders, price: again.price, similar: again.similar } : null;
+          } else {
+            const got = await measureName(p.name, { e, suggest: false, fetchImpl, pages: AHEAD.pages });
+            m = got.rep && Number.isFinite(got.similar) ? { ...got.rep, similar: got.similar, pages: got.pages } : null;
+          }
           if (m) (mine.aheadReads ||= {})[p.key] = { d: today, stores: m.stores, listings: m.listings, orders: m.orders, price: m.price ?? null, similar: m.similar };
           next.push(gradeAhead(p, m, today));
           continue;
         }
         if (p.grade || today < p.due) { next.push(p); continue; }
-        if (p.role === "launch" || p.role === "launch-control") {
+        if ((p.role === "launch" || p.role === "launch-control") && p.via === "picture") {
+          const again = await readAgain({ pick: p, mine, eye: theEye, measure, today });
+          next.push(gradePick(p, again ? { stores: again.stores, listings: again.listings, orders: again.orders, check: again.check } : {}, today));
+        } else if (p.role === "launch" || p.role === "launch-control") {
           let got = null;
           if (canAsk) { if (door === null) door = await suggestDoor(fetchImpl); got = await measureName(p.name, { e, suggest: door, fetchImpl }); }
           next.push(gradePick(p, got?.rep ? { stores: got.rep.stores, listings: got.rep.listings, orders: got.rep.orders, check: got.check } : {}, today));
@@ -462,30 +496,28 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const picks = picksOf(h, checks, today, { extra });
   let sha = already?.sha || null;
   let ots = already ? already.ots.length : null;
-  const fromLaunches = launchPicks(lc.rows, mine.sheets, today);
-  // 🥚 Before the first store: named from an outside door, under three stores by the store's whole answer.
-  const fromAhead = aheadPicks(lc.rows, mine.sheets, today);
+  // 👁️ From gate 4 a story's pick needs two keys, its name and its picture (the owner, 4.12: "the match
+  // was made by the name alone, never by the picture"). A story measured by its name alone is shown in
+  // the view and is never a pick; without the eye on the runner there are no story picks that day.
+  const hadStory = new Set(mine.sheets.flatMap((s) => s.picks || []).filter((p) => p.role === "launch" || p.role === "ahead").map((p) => p.link));
+  const storyRows = (sp.rows || []).filter((r) => r.d === today && r.p && !hadStory.has(r.link));
+  const storyPick = (r, role) => ({ ...pictureRow(r.name, role === "ahead" ? r.a : r.m, r.p, role, today, { link: r.link, door: r.door, v: r.s, queries: r.queries }), named: r.named });
+  const byKey = (a, b) => (a.key < b.key ? -1 : 1);
+  const fromLaunches = storyRows.filter((r) => r.verdict === "EARLY").map((r) => storyPick(r, "launch")).sort(byKey);
+  // 🥚 Before the first store: nothing the store answered, by its name or by its look, is sold by three stores.
+  const fromAhead = storyRows.filter((r) => r.verdict === "AHEAD").map((r) => storyPick(r, "ahead")).sort(byKey);
   const mineToday = mine.sheets.find((s) => s.d === today && !s.trial);
-  // Beside the launch picks, controls measured the same way (by name, on the marketplace): names
-  // from the day's control pool that the same measurement finds inside the band and quiet.
+  // Beside the launch picks, controls measured the same way (by name and picture, on the marketplace):
+  // objects of the day's control pool, each one's own best seller's photo standing where a story's picture stands.
   const launchControls = [];
   {
     const have = (mineToday?.picks || []).filter((p) => p.role === "launch-control" && (p.gate || 1) === GATE).length;
     const lp = fromLaunches.length + (mineToday?.picks || []).filter((p) => p.role === "launch" && (p.gate || 1) === GATE).length;
     const want = launchControlsWanted(lp) - have;
-    const e = aeEnv(env);
-    if (want > 0 && fromLaunches.length && net && e.ALIEXPRESS_APP_KEY && e.ALIEXPRESS_APP_SECRET) {
-      const door = await suggestDoor(fetchImpl);
-      let tried = 0;
-      for (const o of h.controlPool) {
-        if (launchControls.length >= want || tried >= 12) break;
-        if ((mineToday?.picks || []).some((p) => p.role === "launch-control" && p.key === o.name)) continue;
-        tried++;
-        const got = await measureName(o.name, { e, suggest: door, fetchImpl });
-        const m = { d: today, name: o.name, similar: Number.isFinite(got.similar) ? got.similar : null, ...(got.rep || { listings: null, stores: null, orders: null, price: null }), quiet: quietOf(got.check) };
-        if (launchVerdict(m) === "EARLY") launchControls.push(nameRow(o.name, m, "launch-control", today));
-      }
-      log(`hunter: controls for the launches, measured by name: asked ${tried} · kept ${launchControls.length}`);
+    if (want > 0 && fromLaunches.length && measure && theEye) {
+      const taken = new Set((mineToday?.picks || []).filter((p) => p.role === "launch-control").map((p) => p.key));
+      const objects = h.controlPool.filter((o) => !taken.has(o.name)).map((o) => ({ name: o.name, image: o.samples?.[0]?.image || "" })).filter((o) => o.image);
+      for (const c of await controlPass({ mine, state, objects, want, today, eye: theEye, measure, log })) launchControls.push({ ...pictureRow(c.name, c.m, c.p, "launch-control", today, { v: c.s, queries: c.queries }), named: "pool" });
     }
   }
   // The base every pool pick is graded against: the same measurement the grade will use.
@@ -548,7 +580,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
   const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
   const show = (o) => ({ key: o.key, price: o.price ?? null, categoryNames: o.categoryNames || [], eye: eyeOf(o.key), customs: o.customs || null, keys: o.keys, season: extra.season[o.key] || null, ageDays: extra.age[o.key] ?? null, oldest: extra.oldest[o.key] || null, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
-  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), unnamed: launches.unnamed, checked: lc.rows.map((r) => ({ ...r, p: mine.launches?.items?.[r.link]?.p || null, eye: eyeOf(r.link) })) }, look, eyes, practiceRecord, earlierRecord: earlier, gate: GATE, sheetToday: (mine.sheets.find((s) => s.d === today && !s.trial)?.picks || []).map((p) => ({ key: p.key, role: p.role, gate: p.gate || 1, stores: p.stores, orders: p.orders, due: p.due })), ahead: mine.sheets.filter((s) => !s.trial).flatMap((s) => s.picks.filter((p) => p.role === "ahead").map((p) => ({ key: p.key, door: p.door || null, link: p.link || null, at: p.at, due: p.due, base: p.base, grade: p.grade || null, by: p.by || null, lead: p.lead ?? null, storesAt: p.storesAt ?? null, priceAt: p.priceAt ?? null, last: mine.aheadReads?.[p.key] || null }))), clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
+  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), unnamed: launches.unnamed, checked: lc.rows.map((r) => ({ ...r, auto: mine.launches?.items?.[r.link]?.auto || null, eye: eyeOf(r.link) })) }, look: { ...look, labels: undefined, thumbs: undefined }, stories: { tally: sp.tally || null, asked: (sp.view || []).map((r) => ({ ...r, eye: eyeOf(r.link) })), kept: (sp.rows || []).map((r) => ({ link: r.link, door: r.door, title: r.title, d: r.d, name: r.name, named: r.named, queries: r.queries, verdict: r.verdict, m: r.m, a: r.a, p: r.p })) }, eyes, practiceRecord, earlierRecord: earlier, gate: GATE, sheetToday: (mine.sheets.find((s) => s.d === today && !s.trial)?.picks || []).map((p) => ({ key: p.key, role: p.role, gate: p.gate || 1, stores: p.stores, orders: p.orders, due: p.due })), ahead: mine.sheets.filter((s) => !s.trial).flatMap((s) => s.picks.filter((p) => p.role === "ahead").map((p) => ({ key: p.key, door: p.door || null, link: p.link || null, at: p.at, due: p.due, base: p.base, grade: p.grade || null, by: p.by || null, lead: p.lead ?? null, storesAt: p.storesAt ?? null, priceAt: p.priceAt ?? null, last: mine.aheadReads?.[p.key] || null }))), clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
   return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };
