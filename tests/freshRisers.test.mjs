@@ -92,10 +92,12 @@ test("fresh: one tap from the radar to the Studio — only an AliExpress item pa
   assert.equal(radarPrefill("?u=https%3A%2F%2Fevil.example%2Fx"), "");
 });
 
-test("fresh: the radar card links each riser to the Studio with the item page only", async () => {
+// The radar page is for sellers, brands and importers (the owner, 2.12: "separate the audiences"): its
+// cards carry no Studio button any more; the Studio still takes an item page sent to it.
+test("fresh: the radar's cards carry no Studio button; the Studio still accepts the item page only", async () => {
   const { readFileSync } = await import("node:fs");
   const page = readFileSync(new URL("../src/components/discover/radar.jsx", import.meta.url), "utf8");
-  assert.match(page, /\/studio\/add-product\?from=radar&u=\$\{encodeURIComponent\(`https:\/\/www\.aliexpress\.com\/item\/\$\{r\.id\}\.html`\)\}/);
+  assert.doesNotMatch(page, /\/studio\/add-product/);
   const studio = readFileSync(new URL("../src/components/studio/AddProductLink.jsx", import.meta.url), "utf8");
   assert.match(studio, /aliexpress\\\.com\\\/item\\\/\\d\{6,20\}\\\.html\$/);
 });

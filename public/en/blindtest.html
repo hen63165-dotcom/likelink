@@ -10,6 +10,7 @@
 <link rel="canonical" href="https://likelink2.vercel.app/en/blindtest">
 <link rel="alternate" hreflang="he" href="https://likelink2.vercel.app/blindtest">
 <link rel="alternate" hreflang="en" href="https://likelink2.vercel.app/en/blindtest">
+<link rel="alternate" hreflang="x-default" href="https://likelink2.vercel.app/en/blindtest">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="LikeLink">
@@ -21,6 +22,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A 30-morning blind test: an algorithm against a simple ranking. The result on 29 December.">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://likelink2.vercel.app/#organization","name":"LikeLink","url":"https://likelink2.vercel.app/","logo":"https://likelink2.vercel.app/icons/apple-touch-icon.png","sameAs":["https://www.tiktok.com/@likelink","https://t.me/likelink_deals"]},{"@type":"SoftwareApplication","@id":"https://likelink2.vercel.app/radar#app","name":"LikeLink Radar","url":"https://likelink2.vercel.app/radar","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":["he","en"],"description":"A product-trend radar: every morning it reads AliExpress order counts and public signals, locks its calls in advance and grades them in public.","publisher":{"@id":"https://likelink2.vercel.app/#organization"}},{"@type":"FAQPage","@id":"https://likelink2.vercel.app/en/blindtest#faq","url":"https://likelink2.vercel.app/en/blindtest","name":"Blind test: an algorithm against a simple ranking · LikeLink","inLanguage":"en","datePublished":"2026-12-01","dateModified":"2026-12-02","publisher":{"@id":"https://likelink2.vercel.app/#organization"},"about":{"@id":"https://likelink2.vercel.app/radar#app"},"mainEntity":[{"@type":"Question","name":"What does the LikeLink Radar blind test measure?","acceptedAnswer":{"@type":"Answer","text":"The test compares the radar's pick with a simple ranking over 30 mornings, from 29 November to 28 December 2026. Every morning a sheet is sealed: from one public sample of up to 400 AliExpress listings, each side picks 20. After 3 days and after 7 days, the store's own order counts show which side hit more often."}},{"@type":"Question","name":"How can anyone confirm the rules stayed exactly as sealed?","acceptedAnswer":{"@type":"Answer","text":"The rules were written and sealed on 29 November 2026, before the first morning. Their SHA-256 fingerprint goes into the radar's daily root every morning, and that root is anchored in a Bitcoin block through OpenTimestamps. Anyone can recompute the fingerprint from the published text and compare. Changing a single character produces a completely different fingerprint."}},{"@type":"Question","name":"What is the simple ranking, and why compare against it?","acceptedAnswer":{"@type":"Answer","text":"Every morning the simple ranking picks the 20 listings whose orders grew fastest over the last week, by that pace alone. It is a baseline anyone can compute. A forecasting tool shows its value only by beating such a baseline over time, so the test measures the radar against it, on the same sample and the same days."}},{"@type":"Question","name":"How is a hit measured?","acceptedAnswer":{"@type":"Answer","text":"A hit is measured by the store's own 30-day order count. After 3 days a pick hits when that count grew at least 10%, and after 7 days at least 25%, with at least one more order. A pick unread for over 3 days past its due day leaves the count, and every grade stays fixed."}},{"@type":"Question","name":"When is the result published, and what if the radar loses?","acceptedAnswer":{"@type":"Answer","text":"The result is read once and published on 29 December 2026 as it is, a loss included. The radar wins only with more mornings won than lost at both 3 days and 7 days, and a two-sided sign test giving p ≤ 0.05. The test continues under the same rules, with a second reading on 27 January 2027."}}]}]}</script>
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/blindtest.css">
 <script src="/blindtest.js" defer></script>
@@ -36,6 +38,7 @@
     <p class="eyebrow">LikeLink Radar · Blind test · 29 Nov – 28 Dec 2026</p>
     <h1>Can an algorithm pick products whose orders take off better than a simple ranking?</h1>
     <p class="sub">A 30-morning blind test, locked in advance in Bitcoin.</p>
+    <p class="updated">Last updated: <time datetime="2026-12-02" data-updated>2 December 2026</time></p>
   </section>
 
   <section class="facts" aria-label="The three facts">
@@ -97,6 +100,45 @@
     </div>
     <p class="copied" data-copied aria-live="polite"></p>
   </section>
+
+  <section class="faq" aria-label="Questions and answers about the blind test">
+    <article class="qa">
+      <h2 id="faq-1">What does the LikeLink Radar blind test measure?</h2>
+      <p>The test compares the radar's pick with a simple ranking over 30 mornings, from 29 November to 28 December 2026. Every morning a sheet is sealed: from one public sample of up to 400 AliExpress listings, each side picks 20. After 3 days and after 7 days, the store's own order counts show which side hit more often.</p>
+    </article>
+    <article class="qa">
+      <h2 id="faq-2">How can anyone confirm the rules stayed exactly as sealed?</h2>
+      <p>The rules were written and sealed on 29 November 2026, before the first morning. Their SHA-256 fingerprint goes into the radar's daily root every morning, and that root is anchored in a Bitcoin block through OpenTimestamps. Anyone can recompute the fingerprint from the published text and compare. Changing a single character produces a completely different fingerprint.</p>
+    </article>
+    <article class="qa">
+      <h2 id="faq-3">What is the simple ranking, and why compare against it?</h2>
+      <p>Every morning the simple ranking picks the 20 listings whose orders grew fastest over the last week, by that pace alone. It is a baseline anyone can compute. A forecasting tool shows its value only by beating such a baseline over time, so the test measures the radar against it, on the same sample and the same days.</p>
+    </article>
+    <article class="qa">
+      <h2 id="faq-4">How is a hit measured?</h2>
+      <p>A hit is measured by the store's own 30-day order count. After 3 days a pick hits when that count grew at least 10%, and after 7 days at least 25%, with at least one more order. A pick unread for over 3 days past its due day leaves the count, and every grade stays fixed.</p>
+    </article>
+    <article class="qa">
+      <h2 id="faq-5">When is the result published, and what if the radar loses?</h2>
+      <p>The result is read once and published on 29 December 2026 as it is, a loss included. The radar wins only with more mornings won than lost at both 3 days and 7 days, and a two-sided sign test giving p ≤ 0.05. The test continues under the same rules, with a second reading on 27 January 2027.</p>
+    </article>
+  </section>
+
+  <div class="table-wrap">
+    <table class="facts-table">
+      <caption>The blind test at a glance</caption>
+      <thead><tr><th scope="col">Topic</th><th scope="col">What happens in the test</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Contenders</th><td>The radar's pick against the simple ranking, 20 listings a side every morning</td></tr>
+        <tr><th scope="row">Sample</th><td>One public sample of up to 400 AliExpress listings, chosen by a hash of the day and the item number</td></tr>
+        <tr><th scope="row">Hit</th><td>Orders up 10% within 3 days, or 25% within 7 days, by the store's own numbers</td></tr>
+        <tr><th scope="row">Lock</th><td>The rules' SHA-256 fingerprint in the daily root, anchored in a Bitcoin block</td></tr>
+        <tr><th scope="row">Decision rule</th><td>More mornings won than lost and p ≤ 0.05, at both 3 days and 7 days</td></tr>
+        <tr><th scope="row">Publication</th><td>29 December 2026, the raw result as it is, a loss included</td></tr>
+        <tr><th scope="row">Second reading</th><td>27 January 2027, under the same rules</td></tr>
+      </tbody>
+    </table>
+  </div>
 
   <details class="how">
     <summary>How the bet is settled on 29 December</summary>

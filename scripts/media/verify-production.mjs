@@ -107,6 +107,8 @@ async function main() {
     let page = null;
     try {
       await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+      // The tracking probe needs the live path (automated browsers otherwise read the copy, src/lib/automation.js).
+      await ctx.addInitScript(() => { try { sessionStorage.setItem("ll.cloud", "1"); } catch { /* no storage */ } });
       page = await ctx.newPage();
       const captured = [];
       const funnel = [];

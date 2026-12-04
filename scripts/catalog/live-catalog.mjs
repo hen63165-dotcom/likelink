@@ -12,6 +12,9 @@
 // are the checked ones); the cloud only adds. Whatever is published still goes
 // through buildPublicGraph (approved, attributed, promotable) in the caller.
 // A failed read never fails the build: it answers the copy alone, with why.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CLOUD } from "../../src/constants/cloud.js";
 
 export const LIVE_KEYS = Object.freeze(["marketplace:products", "marketplace:marketers"]);
@@ -22,8 +25,49 @@ function cloudOf(env = process.env) {
   return url && anonKey ? { url, anonKey } : null;
 }
 
-/** The live rows of LIVE_KEYS: { ok, keys } or { ok: false, reason }. Never throws. */
-export async function loadLiveKeys({ fetchImpl = globalThis.fetch, cloud = cloudOf(), timeoutMs = 15000 } = {}) {
+// One read per build (the owner, 3.12: the free plan's 5 GB of egress). A site deploy ran three
+// readers of the same 1 MB rows (product pages, the Pinterest feed, the WhatsApp kit): the first
+// read is kept for the next 20 minutes in node_modules/.cache (never in dist/, never shipped) and
+// the others reuse it. A Vercel preview build publishes from the copy alone (production reads live).
+export const CACHE_MS = 20 * 60_000;
+export const CACHE_FILE = fileURLToPath(new URL("../../node_modules/.cache/likelink/live-catalog.json", import.meta.url));
+
+function readCache(file, now) {
+  try {
+    const doc = JSON.parse(readFileSync(file, "utf8"));
+    const age = now - Number(doc?.at);
+    if (!(age >= 0 && age < CACHE_MS) || !Array.isArray(doc?.keys?.["marketplace:products"])) return null;
+    return { ok: true, keys: doc.keys, cached: true };
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(file, keys, now) {
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ at: now, keys }));
+  } catch { /* a read-only disk: the next reader asks again */ }
+}
+
+/** The live rows of LIVE_KEYS: { ok, keys } or { ok: false, reason }. Never throws.
+ *  Called with no fetchImpl (a real build), it shares one read per 20 minutes (CACHE_FILE). */
+export async function loadLiveKeys(opts = {}) {
+  const real = opts.fetchImpl === undefined;
+  const env = opts.env || process.env;
+  const cacheFile = opts.cacheFile !== undefined ? opts.cacheFile : (real && env.LIVE_CATALOG_CACHE !== "0" ? CACHE_FILE : null);
+  const now = Number.isFinite(opts.now) ? opts.now : Date.now();
+  if ((opts.preview !== undefined ? opts.preview : real) && env.VERCEL_ENV === "preview") return { ok: false, reason: "preview_build" };
+  if (cacheFile) {
+    const hit = readCache(cacheFile, now);
+    if (hit) return hit;
+  }
+  const live = await readLive(opts);
+  if (live.ok && cacheFile) writeCache(cacheFile, live.keys, now);
+  return live;
+}
+
+async function readLive({ fetchImpl = globalThis.fetch, cloud = cloudOf(), timeoutMs = 15000 } = {}) {
   if (!cloud || typeof fetchImpl !== "function") return { ok: false, reason: "no_cloud" };
   const list = LIVE_KEYS.map((k) => `"${k}"`).join(",");
   const url = `${cloud.url}/rest/v1/kv?select=key,value&key=in.(${encodeURIComponent(list)})`;

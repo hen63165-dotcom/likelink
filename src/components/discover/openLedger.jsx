@@ -7,9 +7,17 @@
 // Voice: skill-zero-hype-authority; the owner's rule of 16.11 (what IS, never "לא"/"אין"/"ללא").
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, BookOpenCheck, Copy, Download, ExternalLink, FileCheck2, Hourglass, Link2, ListChecks, Lock, Send, Share2, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
-import { Go, useL } from "./kit";
+import { Go, useL as useKitL } from "./kit";
+import { plainWords } from "../../lib/radar/plainWords.js";
+
+/** The site's language helper, every sentence in plain words (the owner, 3.12: books → lists, a root → a seal). */
+function useL() {
+  const x = useKitL();
+  return useMemo(() => ({ ...x, L: (a, b) => plainWords(x.L(a, b)) }), [x.lang]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { sanitizeBoard } from "../../lib/growth/radarBoard.js";
+import { sparesCloud } from "../../lib/automation.js";
 import { getSessionToken } from "../../lib/auth.js";
 import { BASE } from "../../lib/basePath.js";
 import { trustedPulse } from "../../lib/v2Home.js";
@@ -37,7 +45,8 @@ async function firstJson(urls) {
 
 /** The radar's board as the visitor may see it (the server first, then the public file), with its lock state. */
 async function loadBoard() {
-  try {
+  // Our own automated checks read the public file, not the server (src/lib/automation.js).
+  if (!sparesCloud()) try {
     const token = await getSessionToken().catch(() => null);
     const res = await fetch("/api/store?mode=radar-board", { cache: "no-store", headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (res.ok || res.status === 402) {

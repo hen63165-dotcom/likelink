@@ -9,7 +9,7 @@
     "dev": "vite",
     "test": "node --test tests/*.test.mjs",
     "build": "vite build",
-    "postbuild": "node scripts/prerender-products.mjs && node scripts/rebase-static-pages.mjs && node scripts/write-version.mjs && node scripts/skills/run.mjs",
+    "postbuild": "node scripts/prerender-products.mjs && node scripts/rebase-static-pages.mjs && node scripts/write-version.mjs && node scripts/skills/run.mjs && node scripts/seo/sitemap-pages.mjs",
     "preview": "vite preview",
     "feed:google": "node scripts/generate-google-feed.mjs",
     "cloud:check": "node scripts/cloud-check.mjs",
@@ -17,7 +17,7 @@
     "start": "node server/portable.mjs",
     "portable:check": "node scripts/portable-check.mjs",
     "ops:doctor": "node scripts/ops/doctor.mjs",
-    "skills:run": "node scripts/skills/run.mjs",
+    "skills:run": "node scripts/skills/run.mjs && node scripts/seo/sitemap-pages.mjs",
     "render:reel": "node video-studio/render.mjs"
   },
   "dependencies": {

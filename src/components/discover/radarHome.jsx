@@ -17,6 +17,7 @@ import { CLOUD } from "../../constants/cloud.js";
 import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, lightOf, matchOf, measuredOf, nameStepUrl, nameUrl, nextStepUrl, otherProductLine, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import "./radarHome.css";
+import { SectionBoundary as SB } from "../SectionBoundary.jsx";
 
 const nf = new Intl.NumberFormat("he-IL");
 const ils = (n) => `₪${nf.format(n)}`;
@@ -137,7 +138,7 @@ function SealCard({ pulse, verify, onVerify }) {
         <h2 id="v2h-seal-title">{L("ספר החתימות", "The sealed book")}</h2>
         <span className="v2h-seal-day">{sealed ? <Ltr>{dmy(sealed.d)}</Ltr> : dayLabel}</span>
       </div>
-      <p className="v2h-seal-label">{L("שורש היום", "The day's root")} <Ltr>SHA-256</Ltr></p>
+      <p className="v2h-seal-label">{L("החותם של היום", "The day's seal")} <Ltr>SHA-256</Ltr></p>
       <div className={`v2h-hash${sealed && verify?.root ? " is-set" : ""}`} dir="ltr" aria-label={sealed && verify?.root ? verify.root : L("עוד לא נחתם", "Not sealed yet")}>
         {groups.map((g, i) => <span key={i} style={{ "--i": i }}>{g || "········"}</span>)}
       </div>
@@ -156,7 +157,7 @@ function SealCard({ pulse, verify, onVerify }) {
         ) : stateLine ? (
           <li>{L(stateLine.he, stateLine.en)}</li>
         ) : (
-          <li>{L(`${waitingLine(pulse).he}. ${HOME.runNote} מאותו בוקר כל יום נקשר לקודם לו, וכל שינוי בדיעבד שובר את השרשרת.`, `${waitingLine(pulse).en}. It runs right after the existing radar's morning run (scheduled for 07:37 Israel time; GitHub sometimes starts it late). From then on every day links to the one before, and any later change breaks the chain.`)}</li>
+          <li>{L(`${waitingLine(pulse).he}. ${HOME.runNote} מאותו בוקר כל יום נקשר לקודם לו, וכל שינוי בדיעבד שובר את השרשרת.`, `${waitingLine(pulse).en}. The lock happens every morning after the radar's scan (around 07:37 Israel time, sometimes later). From then on every day links to the one before, and any later change breaks the chain.`)}</li>
         )}
       </ul>
       {sealed && genesisOf(pulse) === "grade" ? (
@@ -259,8 +260,8 @@ function Spec({ pulse, verify }) {
       <summary>{L(HOME.spec, "Technical verification spec")} <span aria-hidden="true">▾</span></summary>
       <div className="v2h-spec-body">
         <ol>
-          <li>{L("כל בוקר נשמרת טביעת אצבע של כל גיליון תחזיות, והטביעות של היום מצטרפות לשורש אחד.", "Every morning each forecast sheet is fingerprinted, and the day's fingerprints join one root.")}</li>
-          <li>{L("השורש נקשר לשורש של אתמול. שינוי ביום קודם שובר את כל השרשרת שאחריו.", "The root links to yesterday's. A change to an earlier day breaks the whole chain after it.")}</li>
+          <li>{L("כל בוקר נשמרת טביעת אצבע של כל גיליון תחזיות, והטביעות של היום מצטרפות לחותם יומי אחד.", "Every morning each forecast sheet is fingerprinted, and the day's fingerprints join one daily seal.")}</li>
+          <li>{L("החותם נקשר לחותם של אתמול. שינוי ביום קודם שובר את כל השרשרת שאחריו.", "The seal links to yesterday's. A change to an earlier day breaks the whole chain after it.")}</li>
           <li>{L("השרשרת נחתמת, וחותמת זמן נשלחת לעיגון בבלוקצ׳יין של ביטקוין.", "The chain is signed, and a timestamp is sent to be anchored in Bitcoin's blockchain.")}</li>
           <li>{L("הטקסט של כל גיליון נחשף אחרי יום הבדיקה שלו, וכל אחד יכול לחשב את הכול מחדש.", "Each sheet's text is revealed after its grading day, and anyone can recompute everything.")}</li>
         </ol>
@@ -622,10 +623,11 @@ export function RadarHome() {
     setHowOpen(true);
     requestAnimationFrame(() => document.getElementById("spec")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
+  const rk = `${board?.at || ""}|${pulse?.latest?.d || ""}|${pulse ? 1 : 0}`;
   return (
     <div className="v2h">
       {/* 1. Above the fold: the headline, one trust line, the live check and its traffic light. */}
-      <StoryStrip board={board} className="v2h-stories" />
+      <SB name="StoryStrip" reset={rk}><StoryStrip board={board} className="v2h-stories" /></SB>
       <section className="v2h-wrap v2h-hero" aria-labelledby="v2h-title">
         {/* The badge opens "how it works" once the server itself recomputed V2's chain; before that it is a plain pill. */}
         <SmartTip text={L(TIPS.verified.he, TIPS.verified.en)} className="v2h-badge-tip" label={L("מה זה אומר?", "What does it mean?")}>
@@ -635,22 +637,22 @@ export function RadarHome() {
         <HeroCheck />
       </section>
       {/* 1b. The frosted envelope: one number, one click. */}
-      <EnvelopeCard board={board} pulse={pulse} />
+      <SB name="EnvelopeCard" reset={rk}><EnvelopeCard board={board} pulse={pulse} /></SB>
       {/* 2. The three paths. */}
       <Router />
       {/* 3. Live today: the gold envelope, what is running, the day's seal. */}
       <section className="v2h-wrap v2h-today" aria-labelledby="v2h-today-title">
         <h2 id="v2h-today-title" className="v2h-h2">{L("חי היום", "Live today")}</h2>
         <div className="v2h-today-grid">
-          <GoldCard pulse={pulse} />
-          <Running board={board} />
-          {pulse && genesisOf(pulse) === "seal" ? <GenesisCard pulse={pulse} onVerify={openVerify} /> : <SealCard pulse={pulse} verify={verify} onVerify={openVerify} />}
+          <SB name="GoldCard" reset={rk}><GoldCard pulse={pulse} /></SB>
+          <SB name="Running" reset={rk}><Running board={board} /></SB>
+          <SB name="SealCard" reset={rk}>{pulse && genesisOf(pulse) === "seal" ? <GenesisCard pulse={pulse} onVerify={openVerify} /> : <SealCard pulse={pulse} verify={verify} onVerify={openVerify} />}</SB>
         </div>
       </section>
       {/* 4. Every long explanation, closed by default. */}
-      <HowItWorks pulse={pulse} verify={verify} board={board} open={howOpen} onToggle={setHowOpen} />
+      <SB name="HowItWorks" reset={rk}><HowItWorks pulse={pulse} verify={verify} board={board} open={howOpen} onToggle={setHowOpen} /></SB>
       <VerifyPanel dialogRef={verifyRef} />
-      <Plans plans={plans} open={plans?.on === true} />
+      <SB name="Plans" reset={rk}><Plans plans={plans} open={plans?.on === true} /></SB>
       <SignIn me={me} />
       <section className="v2h-wrap v2h-more-band" aria-labelledby="v2h-shop">
         <h2 id="v2h-shop" className="v2h-h3">{L("LikeLink ליוצרים ולחנויות", "LikeLink for creators and shops")}</h2>

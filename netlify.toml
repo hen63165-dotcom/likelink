@@ -5,6 +5,10 @@
 [build]
   command = "npm run build"
   publish = "dist"
+  # Since 2026-11-14 the live site is Vercel's build, and every Netlify build read the cloud's
+  # 1 MB product list (the owner, 3.12: the Supabase free plan's 5 GB of egress). Exit 0 here
+  # tells Netlify to skip the build; its last deploy stays as it is. Delete this line to build again.
+  ignore = "exit 0"
   # The older Netlify copies under netlify/ (edge functions on /r and /u/*, a
   # feed function) would run before _redirects and bypass the Supabase API.
   # Point Netlify at directories that do not exist so none of them deploy.

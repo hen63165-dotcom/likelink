@@ -10,15 +10,20 @@ import { scorecard } from "../../lib/growth/radarScorecard.js";
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import { PARTNER_NAMES, bothMarkets } from "../../lib/growth/tradeSignal.js";
-import { Clock, ExternalLink, Radar, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { Clock, Compass, ExternalLink, Radar, Search, ShieldCheck, Sparkles } from "lucide-react";
 import { BASE } from "../../lib/basePath.js";
 import { BOT_UA } from "../../lib/funnel.js";
 import { landingAttribution } from "../../lib/attribution.js";
 import { storage } from "../../lib/storage.js";
 import { sanitizeBoard } from "../../lib/growth/radarBoard.js";
+import { sparesCloud } from "../../lib/automation.js";
 import { RADAR_CLAIM } from "../../lib/growth/radarStatic.js";
 import { CoverFallback, EditorialCard, RIcon, plain, usePlainL } from "./radarDisplay.jsx";
-import { StoryStrip } from "./StoryStrip.jsx";
+import { SectionBoundary as SB } from "../SectionBoundary.jsx";
+import { SignalsExplorer, SignalsHero } from "./RadarSignals.jsx";
+import { displayBoard, marketLine } from "../../lib/radar/signals.js";
+import { LABELS as EN_LABELS, doorEn, englishBoard } from "../../lib/radar/english.js";
+import { enCardTitle } from "../../lib/heName.js";
 import { DealCompass } from "./DealCompass.jsx";
 import { cardTitle } from "../../lib/heName.js";
 import { STATUS_BADGES, statusBadge } from "../../lib/v2Home.js";
@@ -33,20 +38,20 @@ import { PRICES_HOME } from "../../lib/growth/realDeal.js";
 import { CONTACT_EMAIL } from "../../constants/contact.js";
 import { recomputeCases } from "../../lib/growth/radarBacktest.js";
 import { keptOut } from "../../lib/growth/callGate.js";
+import { identityRefusal } from "../../lib/growth/storeGate.js";
 import { EXPORT, exportable, wixCsv } from "../../lib/growth/radarExport.js";
 import { WIX_PRODUCTS_URL } from "../../lib/growth/wixRadar.js";
 import { COUNTRY_NAMES, MEASURES, israelDay, israelTime, receiptTotals, searchCountries } from "../../lib/growth/runReceipt.js";
 import { RADAR_LINE, worldReading } from "../../lib/growth/radarWorld.js";
 import { GAP_STATES } from "../../lib/growth/israelGap.js";
 import { REGIONS, worldGapLine } from "../../lib/growth/worldGap.js";
-import { supplyLine } from "../../lib/growth/supplyGap.js";
 import { WORLD_STATES, nextReadingAt, verdictOf } from "../../lib/growth/worldPulse.js";
 import { accessOf } from "../../lib/growth/radarPlans.js";
 import { getSessionToken } from "../../lib/auth.js";
 import { REFERRAL, REF_CODE, inviteText } from "../../lib/growth/radarReferral.js";
 import { HISTORY, cleanHistory, toolUrl } from "../../lib/growth/radarHistory.js";
 import { useMarketplace } from "../../context/MarketplaceContext";
-import { Go, Img, ShareButton, Spinner, TelegramJoin, useL } from "./kit";
+import { Go, Img, ShareButton, Spinner, useL } from "./kit";
 import { STUDIO_LOGIN, STUDIO_SIGNUP } from "./PublicShell";
 
 export const RADAR_BOARD_HOME = "https://hen63165-dotcom.github.io/likelink/radar/board.json";
@@ -67,11 +72,19 @@ const STAGE_STYLE = {
 };
 
 /** The Israel label by state, from the code: a board written before a wording fix keeps its old text. */
-const gapHe = (gap) => GAP_STATES[gap?.state]?.he || gap?.he || "";
+// The Israel state's label in the page's language (the English page's board already carries gap.he in English).
+const gapHe = (gap, L = (h) => h) => L(GAP_STATES[gap?.state]?.he || gap?.he || "", EN_LABELS[GAP_STATES[gap?.state]?.he] || gap?.he || "");
 /** Opportunities first: not searched in Hebrew yet, then first signs, then the rest. */
 const GAP_ORDER = { GAP: 0, QUIET: 1, ARRIVING: 2, UNCERTAIN: 3, UNKNOWN: 4, ARRIVED: 5 };
-const dm = (d) => (typeof d === "string" && d.length >= 10 ? `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}` : "");
-const dmy = (d) => `${dm(d)}.${String(d).slice(0, 4)}`;
+// Dates in the page's language: 26.11 on /radar, Nov 26 on /en/radar (one language per address, set by
+// RadarPage while it draws, so every section below it follows).
+let DATE_LANG = "he";
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dm = (d) => (typeof d === "string" && d.length >= 10 ? (DATE_LANG === "en" ? `${MONTHS_EN[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}` : `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}`) : "");
+const dmy = (d) => (DATE_LANG === "en" ? `${dm(d)}, ${String(d).slice(0, 4)}` : `${dm(d)}.${String(d).slice(0, 4)}`);
+/** A counted noun: "יום אחד" / "3 ימים", "1 day" / "3 days". */
+const heN = (k, one, many) => (Number(k) === 1 ? one : `${k} ${many}`);
+const enN = (k, one, many) => `${k} ${Number(k) === 1 ? one : many}`;
 /** The first day a direction can be measured: two days after the first reading. */
 const nextDay = (d) => { const t = Date.parse(`${d}T00:00:00Z`); return Number.isFinite(t) ? new Date(t + 2 * 86_400_000).toISOString().slice(0, 10) : ""; };
 
@@ -100,8 +113,10 @@ function recordExit(concept, link) {
   if (automated()) return;
   let attr = {};
   try { attr = landingAttribution() || {}; } catch { attr = {}; }
-  const m = /\/item\/(\d{6,20})/.exec(link || "") || [];
-  const ev = { id: `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, productId: m[1] ? `ae-${m[1]}` : `radar-${concept}`, ts: Date.now(), ...attr, med: "radar", camp: concept };
+  // The exit is counted by its card (`camp`), which is what the radar reads back; the store item it
+  // opened stays in the visitor's own browser, so an open find is never written to a shared record.
+  void link;
+  const ev = { id: `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, productId: `radar-${concept}`, ts: Date.now(), ...attr, med: "radar", camp: concept };
   storage.set("marketplace:clicks", JSON.stringify([ev]), true, { keepalive: true }).catch(() => {});
 }
 
@@ -111,8 +126,9 @@ function recordExit(concept, link) {
 export let radarAccess = null;
 export async function loadBoard() {
   // The server first (radarGate.js): the full board during the launch trial, her own trial or her
-  // subscription; a 402 brings the teaser and why (sign in for a trial / subscribe).
-  try {
+  // subscription; a 402 brings the teaser and why (sign in for a trial / subscribe). Our own
+  // automated checks read the public file instead (src/lib/automation.js: the cloud's egress).
+  if (!sparesCloud()) try {
     const token = await getSessionToken().catch(() => null);
     const res = await fetch("/api/store?mode=radar-board", { cache: "no-store", headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (res.ok || res.status === 402) {
@@ -185,7 +201,7 @@ function WorldLine({ world }) {
   const st = WORLD_STYLE[world.state] || WORLD_STYLE.NONE;
   return (
     <div className="mt-3 rounded-2xl p-3" style={{ background: st.bg, color: st.fg }}>
-      <p className="text-[14px] font-extrabold">🌍 {L("בעולם:", "Worldwide:")} {WORLD_STATES[world.state]?.he || world.he}</p>
+      <p className="text-[14px] font-extrabold">🌍 {L("בעולם:", "Worldwide:")} {L(WORLD_STATES[world.state]?.he || world.he, EN_LABELS[WORLD_STATES[world.state]?.he] || world.he)}</p>
       {(world.evidence || []).map((e, i) => <p key={i} className="mt-1 text-[12px] leading-5">{e}</p>)}
     </div>
   );
@@ -220,7 +236,7 @@ function IsraelLine({ gap }) {
   if (!gap || gap.state === "UNKNOWN") return null;
   return (
     <div className="mt-3 rounded-2xl p-3" style={{ background: st.bg, color: st.fg }}>
-      <p className="text-[14px] font-extrabold">{st.icon} {L("בישראל:", "In Israel:")} {gapHe(gap)}{gap.confidenceHe ? <span className="text-[12px] font-bold" style={{ opacity: 0.8 }}> · {gap.confidenceHe}</span> : null}</p>
+      <p className="text-[14px] font-extrabold">{st.icon} {L("בישראל:", "In Israel:")} {gapHe(gap, L)}{gap.confidenceHe ? <span className="text-[12px] font-bold" style={{ opacity: 0.8 }}> · {gap.confidenceHe}</span> : null}</p>
       {gap.evidence?.length ? (
         <ul className="mt-1 grid gap-0.5 text-[13px] leading-6" style={{ color: "var(--lx-ink, #101828)" }}>
           {gap.evidence.map((e) => <li key={e.k}>• {e.text}</li>)}
@@ -328,7 +344,7 @@ export function ConceptCard({ c }) {
             <StageBadge stage={c.stage} label={c.stageHe} />
             <WindowBadge window={c.window} label={c.windowHe} />
           </div>
-          <h3 className="mt-2 text-[19px] font-extrabold leading-7" dir={c.auto ? "ltr" : undefined} style={c.auto ? { textAlign: "right" } : undefined}>{c.he}</h3>
+          <h3 className="mt-2 text-[19px] font-extrabold leading-7" dir="auto">{c.he}</h3>
           {KINDS[c.kind] || c.auto ? <p className="text-[13px]" style={{ color: "var(--lx-muted)" }}>{[KINDS[c.kind], c.auto ? L(`התגלה אוטומטית ב־${dm(c.found)} · המילים של החנות`, `Found automatically ${dm(c.found)} · the store's words`) : ""].filter(Boolean).join(" · ")}</p> : null}
         </div>
         <div className="text-left" style={{ color: STAGE_STYLE[c.stage]?.dot || "#9ca3af" }}>
@@ -345,7 +361,7 @@ export function ConceptCard({ c }) {
       <WorldGapLine g={c.worldGap} />
       <PathLine p={c.path} />
       <AsiaLine a={c.asia} />
-      {c.supply ? <p className="mt-2 text-[13px] font-bold" style={{ color: c.supply.state === "UNDERSUPPLIED" ? "#067647" : "var(--lx-muted)" }}>{L(supplyLine(c.supply, "he"), supplyLine(c.supply, "en"))}</p> : null}
+      {c.supply ? <p className="mt-2 text-[13px] font-bold" style={{ color: c.supply.state === "UNDERSUPPLIED" ? "#067647" : "var(--lx-muted)" }}>{L(marketLine(c.supply, "he"), marketLine(c.supply, "en"))}</p> : null}
       <Everywhere q={c.en} />
       <AlphaBlock c={c} />
       {c.actionHe ? <p className="mt-3 text-[15px] font-extrabold">👉 {c.actionHe}{c.action === "WAIT" && c.measured ? L(` (${dm(nextDay(c.since))})`, "") : ""}</p> : null}
@@ -355,13 +371,12 @@ export function ConceptCard({ c }) {
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14px] font-bold">{c.pick.title}</p>
             {c.pick.price ? <p className="text-[13px]" style={{ color: "var(--lx-muted)" }}>{L(`מ־₪${c.pick.price} בחנות · נבדק ב־${dm(c.pick.checkedAt)}`, `from ₪${c.pick.price} · checked ${dm(c.pick.checkedAt)}`)}</p> : null}
-            {c.pick.momentum ? <p className="text-[12px] font-bold" style={{ color: c.pick.momentum.state === "HOT" ? "#166534" : "var(--lx-muted)" }}>{c.pick.momentum.state === "HOT" ? "🔥 " : ""}{c.pick.momentum.he}{Number.isFinite(c.pick.momentum.weekPct) ? ` (${c.pick.momentum.weekPct > 0 ? "+" : ""}${c.pick.momentum.weekPct}% בשבוע)` : ""}</p> : null}
+            {c.pick.momentum ? <p className="text-[12px] font-bold" style={{ color: c.pick.momentum.state === "HOT" ? "#166534" : "var(--lx-muted)" }}>{c.pick.momentum.state === "HOT" ? "🔥 " : ""}{c.pick.momentum.he}{Number.isFinite(c.pick.momentum.weekPct) ? ` (${c.pick.momentum.weekPct > 0 ? "+" : ""}${c.pick.momentum.weekPct}%${L(" בשבוע", " a week")})` : ""}</p> : null}
           </div>
           <div className="flex flex-col gap-1.5">
             <a href={c.pick.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit(c.id, c.pick.buy)} className="lx-btn lx-btn-ink" style={{ minHeight: 38, padding: "6px 14px", fontSize: 13 }}>
               {L("לחנות", "Store")} <ExternalLink size={13} aria-hidden="true" />
             </a>
-            {c.pick.check ? <Go to={c.pick.check} className="lx-btn lx-btn-ghost" style={{ minHeight: 34, padding: "4px 12px", fontSize: 12 }}>{L("מה לבדוק", "What to check")}</Go> : null}
           </div>
         </div>
       ) : c.stage !== "UNVERIFIED" ? (
@@ -376,7 +391,8 @@ export function ConceptCard({ c }) {
           {c.pick?.momentum?.line ? <p className="mt-2" style={{ color: "var(--lx-muted)" }}>{c.pick.momentum.line}</p> : null}
         </details>
       ) : null}
-      {c.stage && c.stage !== "UNVERIFIED" ? (
+      {/* The compass is fixed Hebrew guidance for Israeli sellers; the English page leaves it out. */}
+      {c.stage && c.stage !== "UNVERIFIED" && L(true, false) ? (
         <details className="mt-3">
           <summary className="cursor-pointer text-[14px] font-bold">{L("🧭 מצפן העסקה ומכונת התרחישים", "🧭 Deal compass & scenarios")}</summary>
           <DealCompass item={c} kind="concept" />
@@ -388,9 +404,9 @@ export function ConceptCard({ c }) {
 }
 
 const SIZE = {
-  SMALL: { he: "שוק קטן: שווה לעקוב", color: "#166534" },
-  MID: { he: "שוק בינוני", color: "#1e40af" },
-  BIG: { he: "שוק גדול ועמוס: כבר יש לכולם", color: "#9a3412" },
+  SMALL: { he: "שוק קטן: שווה לעקוב", en: "A small market: worth watching", color: "#166534" },
+  MID: { he: "שוק בינוני", en: "A mid-size market", color: "#1e40af" },
+  BIG: { he: "שוק גדול ועמוס: כבר יש לכולם", en: "A big, crowded market: widely sold already", color: "#9a3412" },
 };
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString("he-IL") : "?");
 
@@ -407,18 +423,18 @@ function MarketMap({ list, openId = "" }) {
       <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("הגודל אומר כמה גדול השוק היום. הכיוון (עולה או יורד) יופיע אחרי המדידה הבאה. לחיצה על שורה פותחת את כל הבדיקה: בישראל, הפריט לקנייה, בדיקת ההזדמנות וההמלצה.", "Size is not direction: it says how big the market is today. The direction (up or down) shows after the next reading. Tap a row for the full check.")}</p>
       {groups.map(([k, l]) => (
         <div key={k} className="mt-4">
-          <p className="text-[15px] font-extrabold" style={{ color: SIZE[k].color }}>{SIZE[k].he} · {l.length}</p>
+          <p className="text-[15px] font-extrabold" style={{ color: SIZE[k].color }}>{L(SIZE[k].he, SIZE[k].en)} · {l.length}</p>
           <ul className="mt-2 grid gap-1.5">
             {l.map((c) => (
               <li key={c.id} id={c.id} className="min-w-0" style={{ scrollMarginTop: 90 }}>
                 <details open={openId === c.id} style={{ minWidth: 0, maxWidth: "100%" }}>
                   <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-[14px]" style={{ background: "var(--lx-sky)", listStyle: "none" }}>
-                    <span className="font-bold" dir={c.auto ? "ltr" : undefined}>{c.he}</span>
+                    <span className="font-bold" dir="auto">{c.he}</span>
                     <span className="flex flex-wrap items-baseline gap-2">
                       {c.early && c.early.level !== "NONE" ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: c.early.level === "CALL" ? "#fef3c7" : "#f2f4f7", color: "#0b0b0b" }}>{c.early.level === "CALL" ? "🎯" : "👀"} {c.early.count}/4</span> : null}
                       {c.early?.beforeAll ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: "#dbeafe", color: "#0b0b0b" }}>🚀 {L("כל קווי הסיום שקטים", "every finish line quiet")}</span> : c.early?.aheadOf?.includes("buzz") ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: "#dbeafe", color: "#0b0b0b" }}>🚀 {L("לפני הרשתות", "before the networks")}</span> : null}
-                      {WORLD_SIGNAL.has(c.world?.state) ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: WORLD_STYLE[c.world.state].bg, color: WORLD_STYLE[c.world.state].fg }}>🌍 {WORLD_STATES[c.world.state].he}</span> : null}
-                      {["GAP", "QUIET", "ARRIVING"].includes(c.gap?.state) ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: (GAP_STYLE[c.gap.state] || GAP_STYLE.UNKNOWN).bg, color: (GAP_STYLE[c.gap.state] || GAP_STYLE.UNKNOWN).fg }}>{c.gap.state === "GAP" ? "🔓 " : ""}{gapHe(c.gap)}</span> : null}
+                      {WORLD_SIGNAL.has(c.world?.state) ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: WORLD_STYLE[c.world.state].bg, color: WORLD_STYLE[c.world.state].fg }}>🌍 {L(WORLD_STATES[c.world.state].he, EN_LABELS[WORLD_STATES[c.world.state].he])}</span> : null}
+                      {["GAP", "QUIET", "ARRIVING"].includes(c.gap?.state) ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: (GAP_STYLE[c.gap.state] || GAP_STYLE.UNKNOWN).bg, color: (GAP_STYLE[c.gap.state] || GAP_STYLE.UNKNOWN).fg }}>{c.gap.state === "GAP" ? "🔓 " : ""}{gapHe(c.gap, L)}</span> : null}
                       {c.pick?.momentum?.state === "HOT" ? <span className="rounded-full px-2 text-[12px] font-bold" style={{ background: "#dcfce7", color: "#166534" }}>🔥 {c.pick.momentum.he}</span> : null}
                       <span className="whitespace-nowrap text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`${n(c.today?.orders)} הזמנות בחודש · ${n(c.today?.listings)} מודעות`, `${n(c.today?.orders)} orders a month · ${n(c.today?.listings)} listings`)}</span>
                     </span>
@@ -462,18 +478,20 @@ function SiteHot({ site }) {
   );
 }
 
-/** The trial line the owner's settings call for (accessOf); nothing when the radar is simply open. */
+/**
+ * The launch trial's line (accessOf), only while it runs. After it, each account's own free days speak for
+ * themselves (the access card or "N days left"), so the page never says "ended" beside "N days free"
+ * (the owner, 3.12).
+ */
 export function TrialBanner() {
   const { L } = usePlainL();
   const { settings } = useMarketplace();
   const a = accessOf(settings);
-  if (a.state === "OPEN") return null;
+  if (a.state !== "TRIAL") return null;
   return (
     <p className="lx-card mt-4 p-3 text-[14px] leading-6" role="status" style={{ boxShadow: "none", border: "1px solid var(--lx-line)", background: "var(--lx-sky-soft, var(--lx-sunk))" }}>
-      {a.state === "TRIAL"
-        ? L(`תקופת ניסיון חינם: עוד ${a.daysLeft} ימים (עד ${dm(a.endsAt.slice(0, 10))}). המחירים של Basic ו־Pro ייקבעו בהמשך.`, `Free trial: ${a.daysLeft} days left (until ${dm(a.endsAt.slice(0, 10))}). Basic and Pro prices are not set yet.`)
-        : L("תקופת הניסיון הסתיימה. הרדאר נשאר פתוח עד שייקבעו המסלולים; אפשר להצטרף לרשימת ההמתנה.", "The trial has ended. The radar stays open until the tiers are set; you can join the waitlist.")}{" "}
-      <Go to="/radar-pro" className="font-bold underline">{L("למסלולים", "See the tiers")}</Go>
+      {L(`הרדאר פתוח לכולם בחינם עוד ${heN(a.daysLeft, "יום אחד", "ימים")} (עד ${dm(a.endsAt.slice(0, 10))}).`, `The radar is open to everyone for free for ${enN(a.daysLeft, "more day", "more days")} (until ${dm(a.endsAt.slice(0, 10))}).`)}{" "}
+      <Go to="/radar-pro" className="font-bold underline">{L("למסלולים", "See the plans")}</Go>
     </p>
   );
 }
@@ -578,7 +596,7 @@ function AccessCard({ acc }) {
     return (
       <div className="lx-card p-5" style={{ boxShadow: "none", border: "2px solid #0b0b0b" }}>
         <p className="text-[22px] font-black">{L("⏳ תקופת הניסיון שלך הסתיימה", "⏳ Your trial has ended")}</p>
-        <p className="mt-1 text-[15px] leading-7">{L("הקביעות החיות, \"אולי מחר\" ו\"נולד עכשיו\" פתוחים למנויות. ההוכחה וספר הקביעות נשארים פתוחים לכולם.", "Live calls, 'maybe tomorrow' and 'born now' are for subscribers. The proof and the ledger stay open to everyone.")}</p>
+        <p className="mt-1 text-[15px] leading-7">{L("הקביעות החיות, \"אולי מחר\" ו\"נולד עכשיו\" פתוחים למנויים. ההוכחה וספר הקביעות נשארים פתוחים לכולם.", "Live calls, 'maybe tomorrow' and 'born now' are for subscribers. The proof and the ledger stay open to everyone.")}</p>
         <Go to="/radar-pro#radar-tiers" className="lx-btn lx-btn-ink mt-3" style={{ minHeight: 52, fontSize: 17 }}>{L("👉 למנוי", "👉 Subscribe")}</Go>
       </div>
     );
@@ -637,7 +655,7 @@ function PicksBox({ board }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const load = async (t) => {
-    fetch("/api/store?mode=radar-board&op=leaderboard").then((r) => r.json()).then((b) => { setTable(Array.isArray(b?.table) ? b.table.slice(0, 10) : []); setDuel(cleanDuel(b?.duel)); const s = b?.seal; setPickSeal(s && /^[0-9a-f]{64}$/.test(String(s.sha256 || "")) ? { d: s.d, sha256: s.sha256, text: typeof s.text === "string" && /^[\p{L}\p{N} |._\n-]*$/u.test(s.text) ? s.text : null, ots: (Array.isArray(s.ots) ? s.ots : []).filter((o) => ["a.pool.opentimestamps.org", "b.pool.opentimestamps.org"].includes(o?.cal) && /^[A-Za-z0-9+/]+=*$/.test(String(o?.b64 || ""))).slice(0, 2) } : null); }).catch(() => {});
+    fetch("/api/store?mode=radar-board&op=leaderboard").then((r) => r.json()).then((b) => { setTable(Array.isArray(b?.table) ? b.table.slice(0, 10) : []); setDuel(cleanDuel(b?.duel)); const s = b?.seal; setPickSeal(s && /^[0-9a-f]{64}$/.test(String(s.sha256 || "")) ? { d: s.d, sha256: s.sha256, text: typeof s.text === "string" && /^[\p{L}\p{N} |._\n-]*$/u.test(s.text) ? s.text : null, opens: /^\d{4}-\d{2}-\d{2}$/.test(String(s.opens || "")) ? s.opens : null, ots: (Array.isArray(s.ots) ? s.ots : []).filter((o) => ["a.pool.opentimestamps.org", "b.pool.opentimestamps.org"].includes(o?.cal) && /^[A-Za-z0-9+/]+=*$/.test(String(o?.b64 || ""))).slice(0, 2) } : null); }).catch(() => {});
     if (t) fetch("/api/store?mode=radar-board&op=mine", { headers: { Authorization: `Bearer ${t}` } }).then((r) => r.json()).then((b) => { setMine(Array.isArray(b?.picks) ? b.picks : []); setBeat(b?.beat === true); }).catch(() => {});
   };
   useEffect(() => {
@@ -724,7 +742,7 @@ function PicksBox({ board }) {
       {pickSeal ? (
         <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>
           {L(`⛓️ כל הבחירות נחתמו בביטקוין (${dm(pickSeal.d)}, ${pickSeal.sha256.slice(0, 12)}…). לבדיקה: מורידים את שני הקבצים וגוררים ל־opentimestamps.org. `, `⛓️ Every pick is sealed in Bitcoin (${dm(pickSeal.d)}, ${pickSeal.sha256.slice(0, 12)}…). To check: download both files and drop them on opentimestamps.org. `)}
-          {pickSeal.text ? <a className="underline" download={`radar-picks-${pickSeal.d}.txt`} href={`data:text/plain;charset=utf-8,${encodeURIComponent(pickSeal.text)}`}>{L("הבחירות החתומות", "the sealed picks")}</a> : null}
+          {pickSeal.text ? <a className="underline" download={`radar-picks-${pickSeal.d}.txt`} href={`data:text/plain;charset=utf-8,${encodeURIComponent(pickSeal.text)}`}>{L("הבחירות החתומות", "the sealed picks")}</a> : pickSeal.opens ? <span>{L(`הטקסט החתום נפתח לכולם ב־${dm(pickSeal.opens)}, אחרי הציון.`, `The sealed text opens to everyone on ${dm(pickSeal.opens)}, after the grade.`)}</span> : null}
           {pickSeal.ots.map((o) => <span key={o.cal}> · <a className="underline" download={`radar-picks-${pickSeal.d}.txt.ots`} href={`data:application/octet-stream;base64,${o.b64}`}>{L(`הוכחה (${o.cal.split(".")[0]})`, `proof (${o.cal.split(".")[0]})`)}</a></span>)}
         </p>
       ) : null}
@@ -741,7 +759,7 @@ function Verdict({ board, gated = false }) {
     return (
       <section className="lx-wrap mt-6" id="verdict">
         <div className="lx-card lx-rdr-panel p-5">
-          <p className="text-[18px] font-black">{open ? L(`🔒 יש עכשיו ${open} קביעות פתוחות`, `🔒 ${open} open calls right now`) : L("🔒 הקביעות החיות למנויות", "🔒 Live calls are for subscribers")}</p>
+          <p className="text-[18px] font-black">{open ? L(`🔒 יש עכשיו ${open} קביעות פתוחות`, `🔒 ${open} open calls right now`) : L("🔒 הקביעות החיות למנויים", "🔒 Live calls are for subscribers")}</p>
           <p className="mt-1 text-[14px]">{L("מה הרדאר קבע נשאר חתום עד הציון. כאן למטה: ההוכחה, ספר הקביעות שכבר קיבלו ציון.", "What the radar called stays sealed until graded. Below: the proof and the graded calls.")}</p>
         </div>
       </section>
@@ -749,9 +767,9 @@ function Verdict({ board, gated = false }) {
   }
   // On the brink: three of the four signals today. Tomorrow's reading decides (never a promise).
   // Never a kind the call gate kept out (known, arrived in Israel, saturated or fading: callGate.js).
-  const brink = (board.concepts || []).filter((c) => c.early?.level === "WATCH" && c.early.count === 3 && !keptOut(c)).slice(0, 5);
+  const brink = (board.concepts || []).filter((c) => !c.waits && c.early?.level === "WATCH" && c.early.count === 3 && !keptOut(c)).slice(0, 5);
   // Born now: sellers rush in (listings +25%/week from a small base) before buyers search.
-  const born = (board.concepts || []).filter((c) => c.factory?.born && c.early?.level !== "CALL" && !keptOut(c)).sort((a, b) => b.factory.weekPct - a.factory.weekPct).slice(0, 5);
+  const born = (board.concepts || []).filter((c) => !c.waits && c.factory?.born && c.early?.level !== "CALL" && !keptOut(c)).sort((a, b) => b.factory.weekPct - a.factory.weekPct).slice(0, 5);
   const day = String(board.at || "").slice(0, 10);
   const v = verdictOf({ ledger: board.early.ledger || [], concepts: board.concepts || [], day });
   const ledger = board.early.ledger || [];
@@ -801,12 +819,11 @@ function Verdict({ board, gated = false }) {
           <div className="mt-4">
             <p className="text-[14px] font-extrabold">{L("🐣 נולד עכשיו: המוכרים כבר ממהרים, הקונים עוד לא", "🐣 Born now: sellers rush in, buyers not yet")}</p>
             <ul className="mt-1 grid gap-1 text-[13px]">
-              {born.map((c) => <li key={c.id}><Go to={`/radar#${c.id}`} className="font-bold underline">{c.he}</Go>{L(` · ${c.factory.weekPct > 0 ? "+" : ""}${c.factory.weekPct}% מודעות בשבוע (${c.factory.from.toLocaleString("he-IL")} → ${c.factory.to.toLocaleString("he-IL")} ב־${c.factory.days} ימים)`, ` · ${c.factory.weekPct > 0 ? "+" : ""}${c.factory.weekPct}% listings a week (${c.factory.from} → ${c.factory.to} in ${c.factory.days} days)`)}</li>)}
+              {born.map((c) => <li key={c.id}><Go to={`/radar#${c.id}`} className="font-bold underline">{c.he}</Go>{L(` · ${c.factory.weekPct > 0 ? "+" : ""}${c.factory.weekPct}% מודעות בשבוע (${c.factory.from?.toLocaleString("he-IL")} → ${c.factory.to?.toLocaleString("he-IL")} ב־${c.factory.days} ימים)`, ` · ${c.factory.weekPct > 0 ? "+" : ""}${c.factory.weekPct}% listings a week (${c.factory.from} → ${c.factory.to} in ${c.factory.days} days)`)}</li>)}
             </ul>
             <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("מפעלים ומוכרים מעלים מוצר חדש לפני שמחפשים אותו. זה הסימן הכי מוקדם שהרדאר מודד.", "Factories and sellers list a new product before people search for it: the earliest sign the radar measures.")}</p>
           </div>
         ) : null}
-        <PicksBox board={board} />
         {board.early.calibration ? (
           <details className="mt-4 rounded-2xl p-3 text-[13px] leading-6" style={{ background: "#fff", border: "1px solid var(--lx-line)" }}>
             <summary className="cursor-pointer font-extrabold">{L("📏 ההוכחה: כמה פעמים הרדאר פגע", "📏 The proof: how often the radar hit")}</summary>
@@ -869,25 +886,39 @@ function Factories({ f }) {
 
 /** ✉️ The sealed envelopes (radarGate.envelopesOf): the open calls behind the lock, never what is inside. */
 const ENVELOPE_BOOK = { early: ["🚀 קביעה מוקדמת", "🚀 An early call"], fresh: ["🆕 מוצר חדש", "🆕 A new product"], kinds: ["🧬 סוג חדש", "🧬 A new kind"] };
-// The time left to an envelope's opening: the grading run reads the morning of its due day (05:37 UTC).
+// The time left to an envelope's opening: the grading run reads the morning of its due day (05:37 UTC). Once that
+// time passed the envelope opens with the reading itself, so the line names the reading, never an hour: GitHub can
+// start the morning run late, and on a day it never ran the envelope opens with the next reading (`late`).
 function opensIn(due, now) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(due || ""))) return null;
   const ms = Date.parse(`${due}T05:37:00Z`) - now;
-  if (!Number.isFinite(ms) || ms <= 0) return { d: 0, h: 0, m: 0, today: true };
+  if (Number.isFinite(ms) && ms <= 0) return { d: 0, h: 0, m: 0, today: true, late: now >= Date.parse(`${due}T00:00:00Z`) + 86_400_000 };
+  if (!Number.isFinite(ms)) return null;
   return { d: Math.floor(ms / 86_400_000), h: Math.floor((ms % 86_400_000) / 3_600_000), m: Math.floor((ms % 3_600_000) / 60_000), today: false };
 }
 
 function Envelopes({ list, onOpen, anchored = new Set() }) {
   const { L } = usePlainL();
   const [now, setNow] = useState(() => Date.now());
-  // 🧭 The Deal Compass for one envelope at a time (src/lib/compass/compass.js); the hottest one opens first.
+  // 🧭 The Deal Compass (src/lib/compass/compass.js) opens right under the envelope pressed, one at a time; a second
+  // press closes it (the owner, 3.12: it used to switch a panel ~1,200 px below the list, so a press showed nothing).
   const [picked, setPicked] = useState(null);
+  const compassRef = useRef(null);
+  useEffect(() => {
+    const el = compassRef.current;
+    if (picked === null || !el || typeof window === "undefined") return;
+    // Bring its top into view when it opened low on the screen (under the dock on a phone).
+    if (el.getBoundingClientRect().top > window.innerHeight * 0.6) {
+      const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    }
+  }, [picked]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   const moving = list.filter((e) => Number.isFinite(e.change) && e.change > 0).length;
   // The hottest envelope: the biggest measured change since its seal (a measurement, never a promise).
   const hot = list.reduce((best, e, i) => (Number.isFinite(e.change) && e.change > 0 && (best < 0 || e.change > list[best].change) ? i : best), -1);
   const next = list.map((e) => opensIn(e.due, now)).filter(Boolean).sort((a, b) => a.d * 1440 + a.h * 60 + a.m - (b.d * 1440 + b.h * 60 + b.m))[0];
-  const left = (o) => (o.today ? L("נפתחת הבוקר", "Opens this morning") : L(`נפתחת בעוד ${o.d ? `${o.d} ימים ו־` : ""}${o.h} שעות ו־${o.m} דקות`, `Opens in ${o.d ? `${o.d} days, ` : ""}${o.h} h ${o.m} min`));
+  const left = (o) => (o.late ? L("נפתחת עם הקריאה הבאה של הרדאר", "Opens with the radar's next reading") : o.today ? L("נפתחת עם הקריאה של היום", "Opens with today's reading") : L(`נפתחת בעוד ${o.d ? `${o.d === 1 ? "יום אחד" : o.d === 2 ? "יומיים" : `${o.d} ימים`} ו־` : ""}${o.h} שעות ו־${o.m} דקות`, `Opens in ${o.d ? `${enN(o.d, "day", "days")}, ` : ""}${o.h} h ${o.m} min`));
   const shareText = (e) => {
     const what = L(ENVELOPE_BOOK[e.book][0].replace(/^\S+\s/, ""), ENVELOPE_BOOK[e.book][1].replace(/^\S+\s/, ""));
     const where = e.area && AREA_HE[e.area] ? L(` בתחום ${AREA_HE[e.area]}`, "") : "";
@@ -898,9 +929,9 @@ function Envelopes({ list, onOpen, anchored = new Set() }) {
     <section className="lx-wrap mt-6" id="envelopes">
       <div className="lx-card lx-rdr-panel p-5">
         <h2 className="text-[22px] font-black"><RIcon e="✉️" />{L(`✉️ ${list.length} מעטפות חתומות${moving ? `. ב־${moving} ההזמנות כבר זזות` : ""}`, `✉️ ${list.length} sealed envelopes${moving ? `. ${moving} already moving` : ""}`)}</h2>
-        <p className="mt-1 text-[14px] leading-6">{L("בכל מעטפה קביעה שהרדאר כבר חתם בביטקוין, והיא נשארת בדיוק כמו שנחתמה. מה שרואים מבחוץ הם רק הרמזים שהרדאר מדד ביום החתימה: התחום, הקצב, כמה מעט מוכרים יש בעולם, ובכמה מדינות מחפשים. מה בפנים? המנויות רואות עכשיו. כולם רואים ביום הציון, פגיעה או פספוס.", "Each envelope holds a call the radar already sealed in Bitcoin; it stays exactly as sealed. From outside you see only the clues the radar measured on the day of the seal: the area, the pace, how few sellers the world has, how many countries search it. What's inside? Members see it now. Everyone sees it on grading day, hit or miss.")}</p>
+        <p className="mt-1 text-[14px] leading-6">{L("בכל מעטפה קביעה שהרדאר כבר חתם בביטקוין, והיא נשארת בדיוק כמו שנחתמה. מה שרואים מבחוץ הם רק הרמזים שהרדאר מדד ביום החתימה: התחום, הקצב, כמה מעט מוכרים יש בעולם, ובכמה מדינות מחפשים. מה בפנים? המנויים רואים עכשיו. כולם רואים ביום הציון, פגיעה או פספוס.", "Each envelope holds a call the radar already sealed in Bitcoin; it stays exactly as sealed. From outside you see only the clues the radar measured on the day of the seal: the area, the pace, how few sellers the world has, how many countries search it. What's inside? Members see it now. Everyone sees it on grading day, hit or miss.")}</p>
         {next ? <p className="mt-2 text-[14px] font-extrabold">{L("⏳ המעטפה הבאה: ", "⏳ The next envelope: ")}{left(next)}</p> : null}
-        <ul className="mt-3 grid gap-2 md:grid-cols-2">
+        <ul className="mt-3 grid items-start gap-2 md:grid-cols-2">
           {list.map((e, i) => {
             const o = opensIn(e.due, now);
             return (
@@ -916,13 +947,23 @@ function Envelopes({ list, onOpen, anchored = new Set() }) {
                 <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{o ? `${left(o)} · ${dm(e.due)}` : L("נפתחת ביום הציון", "Opens on grading day")}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <ShareButton path="/radar" title={shareText(e)} variant="button" />
-                  <button type="button" className="lx-btn lx-btn-ghost" style={{ minHeight: 38, padding: "4px 12px", fontSize: 13 }} aria-pressed={(picked ?? (hot >= 0 ? hot : 0)) === i} onClick={() => setPicked(i)}>{L("🧭 מצפן העסקה", "🧭 Deal compass")}</button>
+                  {/* The compass is fixed Hebrew guidance; the English page leaves the button out with it. */}
+                  {L(
+                    <button type="button" className="lx-btn lx-btn-ghost" style={{ minHeight: 38, padding: "4px 12px", fontSize: 13 }} aria-expanded={picked === i} aria-controls={`rdr-env-compass-${i}`} onClick={() => setPicked((p) => (p === i ? null : i))}>
+                      <Compass size={15} aria-hidden="true" /> {picked === i ? "סגירת המצפן" : "מצפן העסקה"}
+                    </button>,
+                    null,
+                  )}
                 </div>
+                {picked === i && L(true, false) ? (
+                  <div id={`rdr-env-compass-${i}`} ref={compassRef} style={{ scrollMarginTop: 136 }}>
+                    <DealCompass item={e} kind="envelope" sealedInBitcoin={anchored.has(e?.sealed)} />
+                  </div>
+                ) : null}
               </li>
             );
           })}
         </ul>
-        {list.length ? (() => { const sel = list[picked ?? (hot >= 0 ? hot : 0)]; return <DealCompass item={sel} kind="envelope" sealedInBitcoin={anchored.has(sel?.sealed)} />; })() : null}
         <button type="button" className="lx-btn lx-btn-ink mt-4" onClick={onOpen}>{L("לפתוח את המעטפות עכשיו", "Open the envelopes now")}</button>
       </div>
     </section>
@@ -981,7 +1022,7 @@ function TrendPath({ path }) {
             </li>
           ))}
         </ul>
-        {path.before ? <p className="mt-2 text-[14px] font-bold" style={{ color: "#067647" }}>{L(`${path.before} סוגים עכשיו עוד לפני המירוץ של המוכרים.`, `${path.before} kinds stand now before the sellers' rush.`)}</p> : null}
+        {path.before ? <p className="mt-2 text-[14px] font-bold" style={{ color: "#067647" }}>{L(`${heN(path.before, "סוג אחד עומד", `סוגים עומדים`)} עכשיו עוד לפני המירוץ של המוכרים.`, `${enN(path.before, "kind stands", "kinds stand")} now before the sellers' rush.`)}</p> : null}
         <p className="mt-3 text-[14px] font-black">{L("מה הרדאר למד מהדרך", "What the radar learned from the path")}</p>
         <ul className="mt-1 grid gap-1 text-[13px]">
           {PATH_STEPS.filter((k) => k !== "mass").map((k) => {
@@ -990,7 +1031,7 @@ function TrendPath({ path }) {
               <li key={k}>
                 <b>{L(PATH_NAMES[k][0], PATH_NAMES[k][1])}:</b>{" "}
                 {s.ready ? L(`מ־${s.started} סוגים שהתחילו את השלב, ${s.reached} הגיעו לכולם, אחרי ${s.medianDays} ימים בחציון.`, `of ${s.started} kinds seen starting this step, ${s.reached} reached everyone, after a median of ${s.medianDays} days.`)
-                  : L(`נמדד: ${s.started || 0} סוגים התחילו את השלב, ${s.reached || 0} הגיעו לכולם. המספר מופיע מ־3 מעברים שנצפו.`, `measured: ${s.started || 0} kinds started this step, ${s.reached || 0} reached everyone. The number shows from 3 observed transitions.`)}
+                  : L(`עד עכשיו: ${heN(s.started || 0, "סוג אחד התחיל", "סוגים התחילו")} את השלב, ${s.reached || 0} הגיעו לכולם. הזמן החציוני מופיע מ־3 מעברים שנצפו.`, `so far: ${enN(s.started || 0, "kind", "kinds")} started this step, ${s.reached || 0} reached everyone. The median time shows from 3 observed transitions.`)}
               </li>
             );
           })}
@@ -1213,41 +1254,6 @@ function ShopWords({ s }) {
   );
 }
 
-function SupplyList({ board }) {
-  const { L } = usePlainL();
-  const top = (board?.supply?.top || []).map((id) => (board.concepts || []).find((c) => c.id === id)).filter((c) => c?.supply);
-  if (!top.length) return null;
-  return (
-    <section className="lx-wrap mt-8" id="supply">
-      <div className="lx-card lx-rdr-panel p-5">
-        <h2 className="text-[22px] font-black"><RIcon e="🏭" />{L("🏭 איפה הביקוש רץ מהר מהמוכרים", "🏭 Where demand outruns the sellers")}</h2>
-        <p className="mt-1 text-[14px] leading-6">{L(`למפעלים ולמוכרים: מתוך ${board.supply.measured} סוגים שנמדדו הבוקר, ב־${board.supply.under} ההזמנות גדלות מהר יותר ממספר המודעות. המספרים של אליאקספרס, עם תאריכים.`, `For factories and sellers: of ${board.supply.measured} kinds measured this morning, in ${board.supply.under} the orders grow faster than the listings. AliExpress's own numbers, dated.`)}</p>
-        {board.supply.record ? (
-          <p className="mt-2 text-[13px] font-bold leading-6">
-            {(() => {
-              const r = board.supply.record;
-              const head = L(`📦 כל "מקום לייצר" נחתם מראש בביטקוין, ואחרי ${r.gradeDays} יום בודקים אם מוכרים ומפעלים חדשים נכנסו בעקבות הרדאר (מודעות +${r.followPct}%).`, `📦 Every "room to make it" is sealed in Bitcoin in advance; after ${r.gradeDays} days we check whether new sellers and factories followed the radar (listings +${r.followPct}%).`);
-              const rec = r.graded
-                ? L(` עד היום: ב־${r.followed} מתוך ${r.graded} נכנסו מוכרים ומפעלים חדשים${r.control.graded ? `, לעומת ${r.control.followed} מתוך ${r.control.graded} בסוגים המאוזנים` : ""}.`, ` So far: new sellers came in ${r.followed} of ${r.graded}${r.control.graded ? `, against ${r.control.followed} of ${r.control.graded} in the balanced kinds` : ""}.`)
-                : r.nextDue ? L(` הבדיקה הראשונה: ${dm(r.nextDue)}.`, ` The first check: ${dm(r.nextDue)}.`) : "";
-              return head + rec;
-            })()}
-          </p>
-        ) : null}
-        <ul className="mt-3 grid gap-2 md:grid-cols-2">
-          {top.map((c) => (
-            <li key={c.id} className="lx-card lx-rdr-item p-3">
-              <p className="text-[15px] font-extrabold">{c.he}</p>
-              <p className="mt-1 text-[13px] font-bold" style={{ color: "#067647" }}>{L(supplyLine(c.supply, "he"), supplyLine(c.supply, "en"))}</p>
-              <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`${c.supply.orders?.toLocaleString("he-IL")} הזמנות ב־30 יום · ${c.supply.listings?.toLocaleString("he-IL")} מודעות · על פני ${c.supply.days} ימים`, `${c.supply.orders?.toLocaleString("en-US")} orders in 30 days · ${c.supply.listings?.toLocaleString("en-US")} listings · over ${c.supply.days} days`)}</p>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
 /**
  * 🚀 The takeoff (src/lib/growth/radarTakeoff.js; the owner, 27.11: "the next hit, nobody has heard of
  * it, live proof"): every morning five small new listings nobody has heard of, sealed in advance with
@@ -1264,7 +1270,7 @@ function Takeoff({ t, gated = false }) {
   return (
     <section className="lx-wrap mt-8" id="takeoff">
       <div className="lx-card lx-rdr-panel p-5">
-        <h2 className="text-[22px] font-black"><RIcon e="🚀" />{L("🚀 ההמראה: הלהיט הבא, חתום מראש", "🚀 The takeoff: the next hit, sealed in advance")}</h2>
+        <h2 className="text-[22px] font-black"><RIcon e="🚀" />{L("🚀 ההמראה: מי יכפיל את ההזמנות, חתום מראש", "🚀 The takeoff: who doubles its orders, sealed in advance")}</h2>
         <p className="mt-1 text-[15px] leading-7">{L("כל בוקר הרדאר בוחר 5 מוצרים חדשים וקטנים, לפני שמישהו שמע עליהם, וחותם אותם בביטקוין. אחרי 7 ימים בודקים בפומבי אם ההזמנות שלהם הוכפלו.", "Every morning the radar picks 5 small new products nobody has heard of yet and seals them in Bitcoin. After 7 days, in public: did their orders double.")}</p>
         <p className="mt-2 rounded-2xl p-3 text-[14px] font-bold leading-6" style={{ background: "#ecfdf3", border: "1px solid #abefc6" }}>{L(`🔁 הבדיקה שבחרה את הכלל, על ההיסטוריה של הרדאר: ב־${dm(lab.day)}, מתוך ${lab.pool.toLocaleString("he-IL")} מוצרים חדשים וקטנים, רק ${lab.doubled} הכפילו את ההזמנות שלהם בשבוע. ה־${lab.k} שהכלל הזה בחר כללו את כל ה־${lab.caught}. בחירה אקראית של ${lab.k} הייתה תופסת בממוצע פחות מאחד. זו בדיקה לאחור של יום אחד, ולכן מהיום כל בוקר נחתם מראש והרקורד יחליט.`, `🔁 The check that chose the rule, on the radar's history: on ${dm(lab.day)}, of ${lab.pool.toLocaleString("en-US")} small new products, only ${lab.doubled} doubled their orders in a week. The ${lab.k} this rule picked held all ${lab.caught}. A random ${lab.k} would catch less than one on average. A look back of one day, so from today every morning is sealed in advance and the record decides.`)}</p>
         <details className="lx-rdr-how mt-1">
@@ -1280,17 +1286,20 @@ function Takeoff({ t, gated = false }) {
               {open.map((x) => (
                 <li key={`${x.called}-${x.id}`} className="lx-card lx-rdr-item p-3">
                   <div className="flex items-start gap-3">
-                    <div style={{ width: 64, height: 64, flex: "0 0 64px", borderRadius: 12, overflow: "hidden", background: "#fff" }}><Img src={x.image} alt={x.title || ""} loading="lazy" style={{ width: 64, height: 64, objectFit: "cover" }} /></div>
-                    <p className="min-w-0 flex-1 text-[13px] font-bold leading-5" dir="ltr" style={{ textAlign: "start" }}>{x.title}</p>
+                    <div style={{ width: 64, height: 64, flex: "0 0 64px", borderRadius: 12, overflow: "hidden", background: "#fff" }}><Img src={x.image} alt={L(cardTitle(x.title), enCardTitle(x.title))} loading="lazy" style={{ width: 64, height: 64, objectFit: "cover" }} /></div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-black leading-6">{L(cardTitle(x.title), enCardTitle(x.title))}</p>
+                      {/* The seller's own words only when they carry no brand, maker or model name (storeGate's identity check). */}
+                      {!x.brand && !identityRefusal(x.title) ? <p className="text-[12px] leading-5" style={{ color: "var(--lx-muted)" }}>{L("השם של המוכר: ", "The seller's name: ")}<span dir="ltr">{String(x.title || "").slice(0, 90)}</span></p> : <p className="text-[12px] leading-5" style={{ color: "var(--lx-muted)" }}>{L(`פריט ${x.id} · בכותרת של המוכר יש שם מותג, ולכן היא מוסתרת`, `Item ${x.id} · the seller's title names a brand, so it stays hidden`)}</p>}
+                    </div>
                   </div>
                   <p className="mt-2 text-[14px] font-black">{x.mult ? L(`פי \u2066${x.mult}\u2069 מאז החתימה`, `×${x.mult} since the seal`) : L("נמדד שוב מחר בבוקר", "Read again tomorrow morning")}</p>
                   <p className="text-[13px] leading-6">{L(`נחתם ב־${dm(x.called)} עם ${x.base} הזמנות · ${x.on ? `ב־${dm(x.on)}: ${x.orders}` : "נקרא שוב מחר"} · יום ${x.dayN} מתוך 7 · הציון ב־${dm(x.due)}`, `Sealed ${dm(x.called)} at ${x.base} orders · ${x.on ? `on ${dm(x.on)}: ${x.orders}` : "not read again yet"} · day ${x.dayN} of 7 · graded ${dm(x.due)}`)}</p>
-                  {x.phrase ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`השם שנבדק: `, `Name checked: `)}<span dir="ltr">{x.phrase}</span>{Number.isFinite(x.similar) ? L(` · ${x.similar} מודעות בעולם`, ` · ${x.similar} listings worldwide`) : ""}</p> : null}
+                  {x.phrase && !x.brand && !identityRefusal(x.title) && !identityRefusal(x.phrase) ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`השם שנבדק: `, `Name checked: `)}<span dir="ltr">{x.phrase}</span>{Number.isFinite(x.similar) ? L(` · ${x.similar} מודעות בעולם`, ` · ${x.similar} listings worldwide`) : ""}</p> : null}
                   {x.brand ? <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("בכותרת שם של מותג: נשאר בספר החתום ומקבל ציון כמו כל בחירה, בלי כפתור לחנות. מהיום שם של מותג נשאר מחוץ לבחירות.", "A brand's name in the title: kept in the sealed book and graded like every pick, with no store button. From today a brand's name stays out of the picks.")}</p> : null}
                   {x.buy ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <a href={x.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit("takeoff", x.buy)} className="lx-btn lx-btn-ink" style={{ minHeight: 34, padding: "4px 12px", fontSize: 12 }}>{L("לחנות", "Store")} <ExternalLink size={12} aria-hidden="true" /></a>
-                      <Go to={`/studio/add-product?from=radar&u=${encodeURIComponent(`https://www.aliexpress.com/item/${x.id}.html`)}`} className="lx-btn lx-btn-ghost" style={{ minHeight: 34, padding: "4px 12px", fontSize: 12 }}>{L("📲 לחנות שלי", "📲 To my store")}</Go>
                     </div>
                   ) : null}
                 </li>
@@ -1299,7 +1308,7 @@ function Takeoff({ t, gated = false }) {
             <p className="mt-2 text-[11px]" style={{ color: "var(--lx-muted)" }}>{L("המספרים הם ההזמנות של 30 יום כפי שאליאקספרס מדווחת, נקראות מחדש כל בוקר. השם הוא המילים של המוכר.", "The numbers are AliExpress's own 30-day orders, read again every morning. The name is the seller's own words.")}</p>
           </>
         ) : null}
-        {done.length ? <p className="mt-2 text-[12px]" style={{ color: "var(--lx-muted)" }} dir="ltr">{done.map((x) => `${x.mult >= 2 ? "✅" : "❌"} ${String(x.title || x.id).slice(0, 36)} (${dm(x.called)}, ×${x.mult ?? "?"})`).join(" · ")}</p> : null}
+        {done.length ? <p className="mt-2 text-[12px]" style={{ color: "var(--lx-muted)" }}>{done.map((x) => `${x.mult >= 2 ? "✅" : "❌"} ${L(cardTitle(x.title), enCardTitle(x.title))} (${dm(x.called)}, ×${x.mult ?? "?"})`).join(" · ")}</p> : null}
         {t.seal?.sha256 ? <p className="mt-2 text-[11px]" style={{ color: "var(--lx-muted)" }}>{L("🧾 הבוקר נחתם: ", "🧾 Sealed this morning: ")}<code dir="ltr">{t.seal.sha256.slice(0, 16)}…</code></p> : null}
       </div>
     </section>
@@ -1332,16 +1341,14 @@ function FreshRisers({ fresh, world = null, gap = null, day = null }) {
                     status={STATUS_BADGES.RUNNING}
                     pct={r.weekPct}
                     pctNote={L("בשבוע", "a week")}
-                    kicker={AREA_HE[r.category] || L("מוצר חדש של השנה", "A new listing this year")}
-                    title={cardTitle(r.title, AREA_HE[r.category])}
+                    kicker={L(AREA_HE[r.category], null) || L("מוצר חדש של השנה", "A new listing this year")}
+                    title={L(cardTitle(r.title, AREA_HE[r.category]), enCardTitle(r.title))}
                     cta={<a href={r.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit(`fresh-${r.category || "new"}`, r.buy)} className="lx-ed-cta">{L("לחנות", "Store")}<span className="lx-ed-ad">{L("פרסומת", "Ad")}</span></a>}
                     drawerLabel={L("המספרים, החתימה ושם המוכר", "The numbers, the seal and the seller's name")}
                   >
                     <p className="lx-ed-seller">{L("השם של המוכר באליאקספרס:", "The seller's name on AliExpress:")}<span dir="ltr">{r.title}</span></p>
                     <FindFacts f={r} kind="fresh" day={day} />
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {r.check ? <Go to={r.check} className="lx-btn lx-btn-ghost" style={{ minHeight: 34, padding: "4px 12px", fontSize: 12 }}>{L("מה לבדוק", "What to check")}</Go> : null}
-                      <Go to={`/studio/add-product?from=radar&u=${encodeURIComponent(`https://www.aliexpress.com/item/${r.id}.html`)}`} className="lx-btn lx-btn-ghost" style={{ minHeight: 34, padding: "4px 12px", fontSize: 12 }} data-tip={L("פותח את הסטודיו עם המוצר, ואת מדביקה את קישור השותפים שלך", "Opens your studio with the item; you paste your own affiliate link")}>{L("📲 לחנות שלי", "📲 To my store")}</Go>
                     </div>
                   </EditorialCard>
                 </li>
@@ -1401,7 +1408,7 @@ function NewKinds({ kinds, day = null }) {
             </ul>
           </>
         ) : (
-          <p className="mt-3 text-[14px] font-bold">{L(`עוד שקט 🤫 הבינה המלאכותית קוראת ${(kinds.tracked || 0).toLocaleString("he-IL")} מודעות חדשות כל בוקר. סוג חדש יופיע כאן ביום ששלוש מודעות שלו יגדלו יחד.`, `Still quiet 🤫 The AI reads ${(kinds.tracked || 0).toLocaleString("en-US")} new listings every morning. A new kind shows here on the day three of its listings grow together.`)}</p>
+          <p className="mt-3 text-[14px] font-bold">{L(`כל בוקר הרדאר מקבץ ${(kinds.tracked || 0).toLocaleString("he-IL")} מודעות חדשות לפי משמעות. סוג מוצר חדש מוצג כאן ביום ששלוש מודעות שלו צומחות יחד.`, `Every morning the radar groups ${(kinds.tracked || 0).toLocaleString("en-US")} new listings by meaning. A new product kind shows here on the day three of its listings grow together.`)}</p>
         )}
       </div>
     </section>
@@ -1435,8 +1442,8 @@ function FindsWatch({ watch = [] }) {
                 pct={w.progress}
                 pctNote={L("מאז שנמצא", "since found")}
                 kicker={L(`יום ${w.dayN} מתוך 14`, `Day ${w.dayN} of 14`)}
-                title={cardTitle(w.title)}
-                cta={/^\d{6,20}$/.test(String(w.id || "")) ? <Go to={`/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${w.id}.html`)}`} className="lx-ed-cta">{L("לבדיקה", "Check")}</Go> : null}
+                title={L(cardTitle(w.title), enCardTitle(w.title))}
+                cta={/^\d{6,20}$/.test(String(w.id || "")) ? <a href={`https://www.aliexpress.com/item/${w.id}.html`} target="_blank" rel="noopener noreferrer" className="lx-ed-cta">{L("למודעה", "Listing")}</a> : null}
                 drawerLabel={L("המספרים ושם המוכר", "The numbers and the seller's name")}
               >
                 <p className="lx-ed-seller">{L("השם של המוכר באליאקספרס:", "The seller's name on AliExpress:")}<span dir="ltr">{w.title}</span></p>
@@ -1518,7 +1525,7 @@ function CapabilityMap({ board }) {
   if (!map.rows.length) return null;
   const why = (r) => {
     if (!r.why) return "";
-    if (typeof r.why === "string") return r.kind === "door" ? r.why : SOURCE_STATES[r.why] ? L(SOURCE_STATES[r.why].he, SOURCE_STATES[r.why].en) : "";
+    if (typeof r.why === "string") return r.kind === "door" ? L(r.why, doorEn(r.why)) : SOURCE_STATES[r.why] ? L(SOURCE_STATES[r.why].he, SOURCE_STATES[r.why].en) : "";
     if (r.why.firstCheck) return L(`הבדיקה הראשונה ב־${dm(r.why.firstCheck)}`, `first check on ${dm(r.why.firstCheck)}`);
     if (r.why.errors !== undefined) return L(`${r.why.errors} שגיאות מתוך ${r.why.of} שאלות`, `${r.why.errors} errors of ${r.why.of} requests`);
     return "";
@@ -1558,7 +1565,7 @@ function NewsRace({ news }) {
       <p className="mt-1 text-[14px] leading-6">{L(`כל קביעה חתומה נבדקת מול מאגר החדשות הפתוח GDELT, שקורא אתרי חדשות ב־65 שפות. נרשם היום הראשון שבו החדשות הזכירו את המוצר לפחות ${news.minPerDay} פעמים ביום, ואחרי שנרשם הוא נשאר כמו שהוא.`, `Every sealed call is checked against GDELT, the open news database that reads news sites in 65 languages. The first day the news named it at least ${news.minPerDay} times a day is stamped and stays as stamped.`)}</p>
       <dl className="lx-rdr-dl mt-3">
         <div><dt>{L("קביעות שנבדקו", "Calls checked")}</dt><dd>{a.read} / {a.calls}</dd></div>
-        <div><dt>{L("הרדאר אמר ראשון", "The radar said it first")}</dt><dd>{a.ahead}{a.medianAheadDays !== null ? L(` · חציון ${a.medianAheadDays} ימים לפני החדשות`, ` · median ${a.medianAheadDays} days before the news`) : ""}</dd></div>
+        <div><dt>{L("הרדאר אמר ראשון", "The radar said it first")}</dt><dd>{a.ahead}{a.ahead > 0 && a.medianAheadDays !== null ? L(` · חציון ${a.medianAheadDays} ימים לפני החדשות`, ` · median ${a.medianAheadDays} days before the news`) : ""}</dd></div>
         <div><dt>{L("עוד שקט בחדשות", "Still quiet in the news")}</dt><dd>{a.quiet}</dd></div>
         <div><dt>{L("החדשות אמרו ראשונות", "The news said it first")}</dt><dd>{a.newsFirst}</dd></div>
       </dl>
@@ -1574,26 +1581,32 @@ function RivalRace({ rivals }) {
   const { L } = usePlainL();
   const a = rivals.all;
   const fed = rivals.rivals.filter((r) => r.door === "OK" || r.posts > 0);
+  // The page names no company (the owner, 28.11: "never compare it to any company by name"); each post
+  // stays one click away, so the comparison can still be checked.
+  const feeds = fed.length || rivals.rivals.length;
+  const posts = rivals.rivals.reduce((t, r) => t + (Number(r.posts) || 0), 0);
+  const since = rivals.rivals.map((r) => r.since).filter(Boolean).sort()[0] || null;
   return (
     <section className="lx-card lx-rdr-panel mt-4 p-5" id="rivals">
-      <h2 className="text-[20px] font-black"><RIcon e="🏁" />{L("🏁 מי אמר ראשון: הרדאר או חברות הטרנדים", "🏁 Who said it first: the radar or the trend companies")}</h2>
-      <p className="mt-1 text-[14px] leading-6">{L(`הנתונים של חברות הטרנדים בתשלום וסגורים, אז הרדאר משווה את עצמו למה שהן מפרסמות לקריאה אוטומטית: הפיד הפתוח של הבלוג שלהן (${fed.map((r) => r.name).join(", ") || "Trendalytics, FastMoss, Jungle Scout"}), אחרי בדיקת robots.txt. נשמרים רק התאריך, הקישור וצמדי המילים של כל פוסט, וכל קביעה חתומה נבדקת מול כל מה שפרסמו. ${rivals.unfed.join(", ")} מפרסמות בלי פיד פתוח בכתובות המקובלות.`, `The trend companies' data is paid and closed, so the radar compares itself with what they publish for automated readers: their blog's open feed (${fed.map((r) => r.name).join(", ") || "Trendalytics, FastMoss, Jungle Scout"}), robots.txt read first. Only each post's date, link and word pairs are kept, and every sealed call is checked against everything they published. ${rivals.unfed.join(", ")} publish no open feed at the usual addresses.`)}</p>
+      <h2 className="text-[20px] font-black"><RIcon e="🏁" />{L("🏁 מי אמר ראשון: הרדאר או בלוגים של תעשיית הטרנדים", "🏁 Who said it first: the radar or trend-industry blogs")}</h2>
+      <p className="mt-1 text-[14px] leading-6">{L(`הנתונים של חברות מחקר הטרנדים בתשלום וסגורים, אז הרדאר משווה את עצמו למה שהן מפרסמות לקריאה אוטומטית: הפיד הפתוח של ${feeds === 1 ? "בלוג אחד" : `${feeds} בלוגים`}, אחרי בדיקת כללי הגישה של כל אתר (robots.txt). נשמרים רק התאריך, הקישור וצמדי המילים של כל פוסט, וכל קביעה חתומה נבדקת מול כל מה שפורסם.`, `Trend-research companies keep their data paid and closed, so the radar compares itself with what they publish for automated readers: the open feed of ${feeds === 1 ? "one blog" : `${feeds} blogs`}, each site's access rules (robots.txt) read first. Only each post's date, link and word pairs are kept, and every sealed call is checked against everything published.`)}</p>
       <dl className="lx-rdr-dl mt-3">
         <div><dt>{L("קביעות שהושוו", "Calls compared")}</dt><dd>{a.compared} / {a.calls}</dd></div>
-        <div><dt>{L("הרדאר אמר ראשון", "The radar said it first")}</dt><dd>{a.ahead}{a.medianAheadDays !== null ? L(` · חציון ${a.medianAheadDays} ימים לפניהן`, ` · median ${a.medianAheadDays} days before them`) : ""}</dd></div>
-        <div><dt>{L("עוד שקט אצלן", "Still quiet there")}</dt><dd>{a.quiet}</dd></div>
-        <div><dt>{L("הן אמרו ראשונות", "They said it first")}</dt><dd>{a.rivalFirst}</dd></div>
+        <div><dt>{L("הרדאר אמר ראשון", "The radar said it first")}</dt><dd>{a.ahead}{a.ahead > 0 && a.medianAheadDays !== null ? L(` · חציון ${a.medianAheadDays} ימים לפני הבלוגים`, ` · median ${a.medianAheadDays} days before the blogs`) : ""}</dd></div>
+        <div><dt>{L("עוד שקט בבלוגים", "Still quiet in the blogs")}</dt><dd>{a.quiet}</dd></div>
+        <div><dt>{L("הבלוגים אמרו ראשונים", "The blogs said it first")}</dt><dd>{a.rivalFirst}</dd></div>
       </dl>
       {a.beforeTracking ? <p className="mt-2 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`${a.beforeTracking} קביעות נחתמו לפני שהפידים נקראו לראשונה, ולכן נשארות מחוץ להשוואה.`, `${a.beforeTracking} calls were sealed before the feeds were first read, so they stay out of the comparison.`)}</p> : null}
       {rivals.named.length ? (
         <ul className="mt-2 grid gap-1 text-[13px]">
-          {rivals.named.map((x) => <li key={`${x.phrase}|${x.called}`}><span dir="ltr" className="font-bold">{x.phrase}</span> · {L(RIVAL_BOOK[x.book]?.[0] || "", RIVAL_BOOK[x.book]?.[1] || "")} · {x.state === "AHEAD" ? L(`הרדאר ${dm(x.called)}, ${rivals.rivals.find((r) => r.id === x.rival)?.name} ${dm(x.d)}`, `the radar ${dm(x.called)}, ${rivals.rivals.find((r) => r.id === x.rival)?.name} ${dm(x.d)}`) : L(`${rivals.rivals.find((r) => r.id === x.rival)?.name} ${dm(x.d)}, הרדאר ${dm(x.called)}`, `${rivals.rivals.find((r) => r.id === x.rival)?.name} ${dm(x.d)}, the radar ${dm(x.called)}`)} · <a className="underline" href={x.u} target="_blank" rel="noopener noreferrer">{L("הפוסט", "the post")}</a></li>)}
+          {rivals.named.map((x) => <li key={`${x.phrase}|${x.called}`}><span dir="ltr" className="font-bold">{x.phrase}</span> · {L(RIVAL_BOOK[x.book]?.[0] || "", RIVAL_BOOK[x.book]?.[1] || "")} · {x.state === "AHEAD" ? L(`הרדאר ${dm(x.called)}, הבלוג ${dm(x.d)}`, `the radar ${dm(x.called)}, the blog ${dm(x.d)}`) : L(`הבלוג ${dm(x.d)}, הרדאר ${dm(x.called)}`, `the blog ${dm(x.d)}, the radar ${dm(x.called)}`)} · <a className="underline" href={x.u} target="_blank" rel="noopener noreferrer">{L("הפוסט", "the post")}</a></li>)}
         </ul>
       ) : null}
-      <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`נבדק ב־${dm(rivals.d)} · ${rivals.rivals.map((r) => `${r.name}: ${r.posts} פוסטים מ־${r.since ? dm(r.since) : "—"}`).join(" · ")}`, `Checked on ${dm(rivals.d)} · ${rivals.rivals.map((r) => `${r.name}: ${r.posts} posts since ${r.since ? dm(r.since) : "—"}`).join(" · ")}`)}</p>
+      <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`נבדק ב־${dm(rivals.d)} · ${feeds === 1 ? "פיד אחד" : `${feeds} פידים`} · ${posts} פוסטים${since ? ` מ־${dm(since)}` : ""}`, `Checked on ${dm(rivals.d)} · ${enN(feeds, "feed", "feeds")} · ${enN(posts, "post", "posts")}${since ? ` since ${dm(since)}` : ""}`)}</p>
     </section>
   );
 }
+
 
 // 🏟️ One by one (radarField.js): every company in its own words with its source; the radar's side from the board.
 // 📋 The 30-day report (radarScorecard.js), built before the test began: ChatGPT's five questions from
@@ -1681,8 +1694,8 @@ function GoogleRace({ race }) {
       <p className="mt-1 text-[14px] leading-6">{L(`גוגל טרנדס מראה מה שאנשים כבר מחפשים: תיבת החיפוש של גוגל משלימה ביטוי רק כשמספיק אנשים מקלידים אותו, והחיפושים החמים היומיים מראים רק מה שכבר גדול. אז הרדאר מתזמן כל קביעה חתומה שלו מול גוגל עצמו, בשלוש דלתות ציבוריות של גוגל: ההשלמות של תיבת החיפוש ב־13 מדינות (גוגל מכיר את הביטוי מ־${race.rules.spreadFrom} מדינות, או בחצי מהן), מילות הבאז שגוגל מוסיף לידו (tiktok, viral, trending, amazon), והחיפושים החמים של גוגל ב־11 מדינות. כל קביעה נקראת שוב בגוגל כל ${race.rules.everyDays} ימים, ${race.rules.watchDays} יום אחרי החתימה. הרדאר נספר ראשון רק כשגוגל נקרא שקט ביום החתימה או אחריו והראה את הביטוי אחר כך, והפער נספר מהקצה הנמוך שלו.`, `Google Trends shows what people already search: Google's search box completes a phrase only once enough people type it, and the daily trending searches show only what is already big. So the radar times every sealed call against Google itself, on three of Google's public doors: the search box's completions in 13 countries (Google knows the phrase from ${race.rules.spreadFrom} countries, or half of them), the buzz words Google adds to it (tiktok, viral, trending, amazon), and Google's trending searches in 11 countries. Every call is read again in Google every ${race.rules.everyDays} days for ${race.rules.watchDays} days after its seal. The radar counts as first only when Google was read quiet on or after the seal day and showed the phrase later, and the lead is counted at its low end.`)}</p>
       <dl className="lx-rdr-dl mt-3">
         <div><dt>{L("קביעות שנקראו בגוגל", "Calls read in Google")}</dt><dd>{a.read} / {a.calls}</dd></div>
-        <div><dt>{L("הרדאר חתם כשגוגל עוד שקט, וגוגל הראה אחר כך", "Sealed while Google was quiet; Google showed it later")}</dt><dd>{a.ahead}{a.medianAheadMinDays !== null ? L(` · לפחות ${a.medianAheadMinDays} ימים לפני גוגל (חציון)`, ` · at least ${a.medianAheadMinDays} days before Google (median)`) : ""}</dd></div>
-        <div><dt>{L("עוד שקט בגוגל", "Still quiet at Google")}</dt><dd>{a.quiet}{a.medianQuietDays !== null ? L(` · חציון ${a.medianQuietDays} ימים אחרי החתימה`, ` · median ${a.medianQuietDays} days after the seal`) : ""}</dd></div>
+        <div><dt>{L("הרדאר חתם כשגוגל עוד שקט, וגוגל הראה אחר כך", "Sealed while Google was quiet; Google showed it later")}</dt><dd>{a.ahead}{a.ahead > 0 && a.medianAheadMinDays !== null ? L(` · לפחות ${a.medianAheadMinDays} ימים לפני גוגל (חציון)`, ` · at least ${a.medianAheadMinDays} days before Google (median)`) : ""}</dd></div>
+        <div><dt>{L("עוד שקט בגוגל", "Still quiet at Google")}</dt><dd>{a.quiet}{a.quiet > 0 && a.medianQuietDays !== null ? L(` · חציון ${a.medianQuietDays} ימים אחרי החתימה`, ` · median ${a.medianQuietDays} days after the seal`) : ""}</dd></div>
         <div><dt>{L("גוגל הראה ביום החתימה או לפניו", "Google showed it on or before the seal day")}</dt><dd>{a.googleFirst}</dd></div>
       </dl>
       <p className="mt-2 text-[13px]" style={{ color: "var(--lx-muted)" }}>{Object.entries(ln).map(([k, x]) => L(`${GRACE_LINE[k][0]}: ${x.ahead} הרדאר ראשון, ${x.quiet} שקט, ${x.googleFirst} גוגל ראשון`, `${GRACE_LINE[k][1]}: ${x.ahead} the radar first, ${x.quiet} quiet, ${x.googleFirst} Google first`)).join(" · ")}</p>
@@ -1740,8 +1753,8 @@ function RecordTable({ board }) {
                       <a href={`#${r.section}`} className="font-extrabold">{L(r.he, r.en)}</a>
                       <span className="block text-[12px] font-normal" style={{ color: "var(--lx-muted)" }}>{L(r.whatHe, r.whatEn)}</span>
                     </th>
-                    <td data-label={L("אמר", "Said")}>{r.given === null ? "·" : r.given.toLocaleString("he-IL")}</td>
-                    <td data-label={L("נבדק", "Checked")}>{r.graded === null ? "·" : r.graded.toLocaleString("he-IL")}</td>
+                    <td data-label={L("אמר", "Said")}>{r.given == null ? "·" : r.given.toLocaleString("he-IL")}</td>
+                    <td data-label={L("נבדק", "Checked")}>{r.graded == null ? "·" : r.graded.toLocaleString("he-IL")}</td>
                     <td className={r.result ? "is-result" : "is-pending"}>{r.sealed ? <span className="lx-rdr-seal" role="img" aria-label={L("חתום היום", "Sealed today")}><RIcon e="🔏" size={14} /></span> : null}{L(t.he, t.en)}</td>
                   </tr>
                 );
@@ -1869,7 +1882,7 @@ function SourcesToday({ sources, receipt, scan = null, health = null }) {
           <div className="mt-2 rounded-2xl p-3 text-[14px] leading-6" style={{ border: "1px solid var(--lx-line)" }}>
             <p className="font-black">{L("🧾 קבלת הריצה", "🧾 The run receipt")} · <span dir="ltr">{when}</span> {L("(שעון ישראל)", "(Israel time)")}</p>
             {!isToday ? <p className="font-bold">{L(`זו הריצה האחרונה שהסתיימה. הריצה של היום מתעדכנת כאן כשהיא מסתיימת.`, `This is the latest finished run. Today's run shows here once it finishes.`)}</p> : null}
-            <p>{L(`הרדאר שלח ${n(t.asked)} שאלות למקורות. ${n(t.answered)} ענו עם נתונים, ${n(t.empty)} ענו ריק, ${n(t.refused)} סירבו, ${n(t.failed)} נשארו בלי תשובה.`, `The radar sent ${n(t.asked)} requests to its sources: ${n(t.answered)} answered with data, ${n(t.empty)} answered empty, ${n(t.refused)} refused, ${n(t.failed)} never arrived.`)}</p>
+            <p>{L(`הרדאר שלח ${n(t.asked)} שאלות למקורות. תשובות עם נתונים: ${n(t.answered)} · תשובות ריקות: ${n(t.empty)} · סירובים: ${n(t.refused)} · בלי תשובה: ${n(t.failed)}.`, `The radar sent ${n(t.asked)} requests to its sources. With data: ${n(t.answered)} · empty: ${n(t.empty)} · refused: ${n(t.refused)} · no answer: ${n(t.failed)}.`)}</p>
             <p className="text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("כל המספרים כאן נספרו מהתשובות שבאמת הגיעו בריצה. מקור שלא ענה מסומן ככה, גם אם התוכנה ציפתה לו.", "Every number here was counted from the answers that really arrived in the run. A source that gave no answer is marked so, whatever the code expected.")}</p>
             <ul className="mt-2 grid gap-1 text-[13px]">
               {run ? <li>{L("היומן הציבורי של הריצה, מ־GitHub:", "The run's public log, by GitHub:")} <a className="underline" href={run.url} target="_blank" rel="noopener noreferrer">{L("ריצה", "run")} <bdi dir="ltr">#{run.id}</bdi></a>{run.sha ? <>{L(" · הקוד שרץ: ", " · the code that ran: ")}<a className="underline" href={`https://github.com/hen63165-dotcom/likelink/commit/${run.sha}`} target="_blank" rel="noopener noreferrer"><bdi dir="ltr">{run.sha.slice(0, 7)}</bdi></a></> : null}</li> : <li>{L("הריצה הזו רצה מחוץ ל־GitHub, ולכן בלי יומן ציבורי.", "This run ran outside GitHub, so it has no public log.")}</li>}
@@ -1900,7 +1913,7 @@ function SourcesToday({ sources, receipt, scan = null, health = null }) {
                   <li key={x.key} className="flex items-center justify-between gap-3 border-b py-1.5 text-[13px]" style={{ borderColor: "var(--lx-line)" }}>
                     <span>
                       <b>{L(x.he, x.en)}</b>
-                      <span className="block text-[11px]" style={{ color: "var(--lx-muted)" }}>{x.door}</span>
+                      <span className="block text-[11px]" style={{ color: "var(--lx-muted)" }}>{L(x.door, doorEn(x.door))}</span>
                       {x.insteadHe ? <span className="block text-[12px] font-bold">{L(x.insteadHe, x.insteadEn)}</span> : null}
                       {x.counts ? <StageCounts c={x.counts} countryNames={countryNames} /> : null}
                       {MEASURES[x.key] || health?.sources?.[x.key] ? <SourceHealth m={MEASURES[x.key]} h={health?.sources?.[x.key] || null} /> : null}
@@ -1915,7 +1928,7 @@ function SourcesToday({ sources, receipt, scan = null, health = null }) {
         {scan ? <ScanTable scan={scan} /> : null}
         <p className="mt-4 text-[14px] font-black">{L("הדלתות הבאות", "The next doors")}</p>
         <ul className="mt-1 grid gap-1 text-[13px]">
-          {NEXT_DOORS.map((d) => <li key={d.key}><b>{L(d.he, d.en)}</b> · <span style={{ color: "var(--lx-muted)" }}>{d.door}</span></li>)}
+          {NEXT_DOORS.map((d) => <li key={d.key}><b>{L(d.he, d.en)}</b> · <span style={{ color: "var(--lx-muted)" }}>{L(d.door, doorEn(d.door))}</span></li>)}
         </ul>
       </div>
     </section>
@@ -2097,8 +2110,8 @@ function Styles({ concepts = [] }) {
               {c.social?.bsky ? <p className="text-[12px] font-bold" style={{ color: "var(--lx-muted)" }}>{L(`🗣️ בלוסקיי: ${c.social.bsky.week}${c.social.bsky.capped ? "+" : ""} פוסטים השבוע (${c.social.bsky.prev} בשבוע הקודם)`, `🗣️ Bluesky: ${c.social.bsky.week}${c.social.bsky.capped ? "+" : ""} posts this week (${c.social.bsky.prev} the week before)`)}</p> : null}
               {c.shops?.week ? <p className="text-[12px] font-bold" style={{ color: c.shops.rising ? "#067647" : "var(--lx-muted)" }}>{L(`🏪 אתרים חדשים שנפתחו בשם הזה: ${c.shops.week} השבוע (${c.shops.prev} בשבוע הקודם)`, `🏪 New sites opened under this name: ${c.shops.week} this week (${c.shops.prev} the week before)`)}</p> : null}
               {c.social?.ads ? <p className="text-[12px] font-bold" style={{ color: "var(--lx-muted)" }}>{L(`📢 מודעות חדשות באירופה השבוע: ${c.social.ads.week}${c.social.ads.more ? "+" : ""} (ספריית הפרסומות של מטא)`, `📢 New EU ads this week: ${c.social.ads.week}${c.social.ads.more ? "+" : ""} (Meta Ad Library)`)}</p> : null}
-              {c.gap?.he ? <p className="text-[12px]" style={{ color: "#1d4ed8" }}>{L(`🇮🇱 ${gapHe(c.gap)}`, `🇮🇱 ${gapHe(c.gap)}`)}</p> : null}
-              {c.supply?.state === "UNDERSUPPLIED" ? <p className="text-[12px] font-bold" style={{ color: "#067647" }}>{L(supplyLine(c.supply, "he"), supplyLine(c.supply, "en"))}</p> : null}
+              {c.gap?.he ? <p className="text-[12px]" style={{ color: "#1d4ed8" }}>{L(`🇮🇱 ${gapHe(c.gap, L)}`, `🇮🇱 ${gapHe(c.gap, L)}`)}</p> : null}
+              {c.supply?.state === "UNDERSUPPLIED" ? <p className="text-[12px] font-bold" style={{ color: "#067647" }}>{L(marketLine(c.supply, "he"), marketLine(c.supply, "en"))}</p> : null}
               {worldGapLine(c.worldGap, "he") ? <p className="text-[12px]" style={{ color: c.worldGap.before ? "#067647" : "var(--lx-muted)" }}>{L(`🌍 ${worldGapLine(c.worldGap, "he")}`, `🌍 ${worldGapLine(c.worldGap, "en")}`)}</p> : null}
             </li>
           ))}
@@ -2142,7 +2155,7 @@ function VerifyYourself({ board }) {
       // ✍️ Who said it: the root against the radar's published key (radarSign.js), when both exist.
       const sig = RADAR_KEY && board.ledger?.sig ? await verifyRootSig(board.ledger, RADAR_KEY).catch(() => null) : null;
       let regrade = null;
-      for (const u of [...new Set([typeof location !== "undefined" ? `${location.origin}${BASE}/radar/evidence.json` : "", RADAR_EVIDENCE_HOME].filter(Boolean))]) {
+      for (const u of [...new Set([RADAR_EVIDENCE_HOME, typeof location !== "undefined" ? `${location.origin}${BASE}/radar/evidence.json` : ""].filter(Boolean))]) {
         try {
           const res = await fetch(u, { cache: "no-cache" });
           if (!res.ok) continue;
@@ -2162,7 +2175,7 @@ function VerifyYourself({ board }) {
   return (
     <section className="lx-wrap mt-6" id="verify">
       <div className="lx-card lx-rdr-panel p-5">
-        <h2 className="text-[20px] font-black"><RIcon e="🔁" />{L("🔁 תבדקי בעצמך", "🔁 Check it yourself")}</h2>
+        <h2 className="text-[20px] font-black"><RIcon e="🔁" />{L("🔁 לבדוק בעצמך", "🔁 Check it yourself")}</h2>
         <p className="mt-1 text-[14px] leading-6">{L("בלחיצה אחת הדפדפן שלך עושה את הבדיקה, בלי לסמוך על הרדאר: הוא מחשב מחדש את טביעת האצבע של כל ספר חתום ומשווה לשורש של היום שנחתם בביטקוין, ואחר כך נותן מחדש ציון לכל קביעה שנבדקה, מתוך ספירות ההזמנות של החנות עצמה, לפי הכלל שכתוב בקובץ.", "In one click your own browser does the check, trusting nothing the radar says: it recomputes every sealed book's fingerprint against the day's root sealed in Bitcoin, then grades every graded call again from the store's own order counts, by the rule written in the file.")}</p>
         {signed ? <p className="mt-1 text-[13px] leading-6">{L(`✍️ כל שורש יומי חתום גם במפתח הפרטי של הרדאר, שקיים רק בריצה שלו. ביטקוין מוכיח מתי השורש נוצר, והחתימה מוכיחה שהרדאר אמר אותו. המפתח הציבורי (מזהה ${RADAR_KEY.kid}) מפורסם בכתובת /radar-key.json.`, `✍️ Every day's root is also signed with the radar's private key, which exists only in its own run. Bitcoin proves when the root existed; the signature proves the radar said it. The public key (id ${RADAR_KEY.kid}) is published at /radar-key.json.`)}</p> : null}
         <button type="button" className="lx-btn mt-3" onClick={run} disabled={state?.busy}>{state?.busy ? L("בודק…", "Checking…") : L("🔁 לבדוק עכשיו", "🔁 Check now")}</button>
@@ -2310,7 +2323,7 @@ function TenYears() {
   useEffect(() => {
     let live = true;
     (async () => {
-      for (const u of [...new Set([typeof location !== "undefined" ? `${location.origin}${BASE}/radar/history.json` : "", RADAR_HISTORY_HOME].filter(Boolean))]) {
+      for (const u of [...new Set([RADAR_HISTORY_HOME, typeof location !== "undefined" ? `${location.origin}${BASE}/radar/history.json` : ""].filter(Boolean))]) {
         try {
           const res = await fetch(u, { cache: "no-cache" });
           if (!res.ok) continue;
@@ -2335,7 +2348,7 @@ function TenYears() {
           <div><dt>{L(`הפכו לפריצה בתוך ${HISTORY.horizonWeeks} שבועות`, `Became a boom within ${HISTORY.horizonWeeks} weeks`)}</dt><dd>{L(`${nf(h.alarms.hits)} (${h.alarms.precisionPct}%)`, `${nf(h.alarms.hits)} (${h.alarms.precisionPct}%)`)}</dd></div>
           <div><dt>{L("שבוע אקראי של אותם ערכים", "A random week of the same articles")}</dt><dd>{h.baseRatePct}%{h.lift ? L(` · פי ${h.lift}`, ` · ×${h.lift}`) : ""}</dd></div>
           <div><dt>{L("פריצות שנמדדו", "Booms measured")}</dt><dd>{L(`${nf(h.booms.total)}: התראה לפני ${nf(h.booms.ahead)}, באותו שבוע ${nf(h.booms.caught - h.booms.ahead)}, זוהו רק בפריצה ${nf(h.booms.total - h.booms.caught)}`, `${nf(h.booms.total)}: alarm before ${nf(h.booms.ahead)}, same week ${nf(h.booms.caught - h.booms.ahead)}, seen only at the boom ${nf(h.booms.total - h.booms.caught)}`)}</dd></div>
-          <div><dt>{L("כמה מוקדם (חציון)", "How early (median)")}</dt><dd>{L(`${h.lead.toBoomWeeks ?? "—"} שבועות לפני שהפריצה נראתה לכולם · ${h.lead.toPeakWeeks ?? "—"} לפני השיא`, `${h.lead.toBoomWeeks ?? "—"} weeks before the boom was plain · ${h.lead.toPeakWeeks ?? "—"} before its peak`)}</dd></div>
+          <div><dt>{L("כמה מוקדם (חציון)", "How early (median)")}</dt><dd>{L(`${h.lead.toBoomWeeks === null || h.lead.toBoomWeeks === undefined ? "—" : heN(h.lead.toBoomWeeks, "שבוע אחד", "שבועות")} לפני שהפריצה נראתה לכולם · ${h.lead.toPeakWeeks === null || h.lead.toPeakWeeks === undefined ? "—" : heN(h.lead.toPeakWeeks, "שבוע אחד", "שבועות")} לפני השיא`, `${h.lead.toBoomWeeks === null || h.lead.toBoomWeeks === undefined ? "—" : enN(h.lead.toBoomWeeks, "week", "weeks")} before the boom was plain · ${h.lead.toPeakWeeks === null || h.lead.toPeakWeeks === undefined ? "—" : enN(h.lead.toPeakWeeks, "week", "weeks")} before its peak`)}</dd></div>
         </dl>
         <details className="lx-rdr-how mt-3">
           <summary className="cursor-pointer text-[14px] font-bold">{L("הכלל, והפריצות אחת אחת", "The rule, and the booms one by one")}</summary>
@@ -2389,7 +2402,7 @@ function HeadToHead({ bt, versus }) {
   const rows = (bt?.horizons || []).filter((h) => h.days > 0);
   const recompute = async () => {
     setAgain({ busy: true });
-    for (const u of [...new Set([typeof location !== "undefined" ? `${location.origin}${BASE}/radar/backtest.json` : "", RADAR_BACKTEST_HOME].filter(Boolean))]) {
+    for (const u of [...new Set([RADAR_BACKTEST_HOME, typeof location !== "undefined" ? `${location.origin}${BASE}/radar/backtest.json` : ""].filter(Boolean))]) {
       try {
         const res = await fetch(u, { cache: "no-cache" });
         if (!res.ok) continue;
@@ -2421,7 +2434,7 @@ function HeadToHead({ bt, versus }) {
           return (
             <div key={h.h} className="lx-card lx-rdr-item mt-3 p-3">
               <p className="text-[16px] font-extrabold">{L(`תוך ${h.h} ימים: צמיחה של ${h.line}% לפחות`, `Within ${h.h} days: growth of at least ${h.line}%`)}</p>
-              <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`${h.days} ימים (${dm(h.from)}–${dm(h.to)}) · ${nf(h.cases)} מקרים`, `${h.days} days (${dm(h.from)}–${dm(h.to)}) · ${nf(h.cases)} cases`)}</p>
+              <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`${heN(h.days, "יום אחד", "ימים")} (${h.from === h.to ? dm(h.from) : `${dm(h.from)}–${dm(h.to)}`}) · ${nf(h.cases)} מקרים`, `${enN(h.days, "day", "days")} (${h.from === h.to ? dm(h.from) : `${dm(h.from)}–${dm(h.to)}`}) · ${nf(h.cases)} cases`)}</p>
               <p className="mt-2 text-[14px] font-bold">{L(`מתוך ה־${h.k} שכל אחד שם ראשונים כל יום, כמה צמחו: ${h.leader?.of ? `הבחירה של הרדאר (בכל בוקר הכלל המוביל ברקורד; עכשיו: ${leadName(h.leader.now)}) ${h.leader.rate}% · ` : ""}מומנטום מאושר ${h.pick?.rate ?? "—"}%${h.noise?.of ? ` · מה שגדל מעבר לרעש ${h.noise.rate}%` : ""}${h.lps?.of ? ` · מודל הקצב והגודל ${h.lps.rate}%` : ""} · המודל הלומד ${h.learn?.rate ?? "—"}% · מודל הסיכוי ${h.model.rate}% · הסדר אחרי בדיקת הרעש ${h.radar.rate}% · הדירוג הפשוט ${h.rank.rate}% · בחירה אקראית ${h.random.rate}%`, `Of the ${h.k} each one put first every day, how many grew: ${h.leader?.of ? `the radar's pick (each morning the rule leading its record; now: ${leadName(h.leader.now)}) ${h.leader.rate}% · ` : ""}confirmed momentum ${h.pick?.rate ?? "—"}%${h.noise?.of ? ` · growth beyond the noise ${h.noise.rate}%` : ""}${h.lps?.of ? ` · the pace-and-size model ${h.lps.rate}%` : ""} · the learning model ${h.learn?.rate ?? "—"}% · the chance model ${h.model.rate}% · the noise-checked order ${h.radar.rate}% · the simple ranking ${h.rank.rate}% · a random pick ${h.random.rate}%`)}</p>
               {h.leaderDuel ? <p className="mt-1 text-[13px] font-bold">{L(`ימים, הבחירה של הרדאר מול הדירוג הפשוט: ניצחה ב־${h.leaderDuel.wins}, הפסידה ב־${h.leaderDuel.losses}, תיקו ב־${h.leaderDuel.ties}${h.leaderDuel.p !== null ? ` (מבחן הסימן: p ${h.leaderDuel.p})` : ""}`, `Days, the radar's pick vs the simple ranking: won ${h.leaderDuel.wins}, lost ${h.leaderDuel.losses}, tied ${h.leaderDuel.ties}${h.leaderDuel.p !== null ? ` (sign test p ${h.leaderDuel.p})` : ""}`)}</p> : null}
               <p className="mt-1 text-[13px]">{L(`ימים: המודל ניצח ב־${h.dayDuel.wins}, הדירוג הפשוט ב־${h.dayDuel.losses}, תיקו ב־${h.dayDuel.ties}${h.dayDuel.p !== null ? ` (מבחן הסימן: p ${h.dayDuel.p})` : ""}`, `Days: the model won ${h.dayDuel.wins}, the simple ranking ${h.dayDuel.losses}, tied ${h.dayDuel.ties}${h.dayDuel.p !== null ? ` (sign test p ${h.dayDuel.p})` : ""}`)}</p>
@@ -2515,7 +2528,7 @@ function Ledger({ ledger, freshBook = null, stagesBook = null, kindsBook = null,
                 </li>
               ))}
             </ul>
-            {anchors.pending ? <p className="mt-1 text-[11px]" style={{ color: "var(--lx-muted)" }}>{L(`עוד ${anchors.pending} ימים בדרך לבלוק (זה לוקח כמה שעות).`, `${anchors.pending} more days on their way into a block (it takes a few hours).`)}</p> : null}
+            {anchors.pending ? <p className="mt-1 text-[11px]" style={{ color: "var(--lx-muted)" }}>{L(`${anchors.pending === 1 ? "עוד יום אחד בדרך" : `עוד ${anchors.pending} ימים בדרך`} לבלוק (זה לוקח כמה שעות).`, `${enN(anchors.pending, "more day", "more days")} on the way into a block (it takes a few hours).`)}</p> : null}
           </div>
         ) : null}
       </div>
@@ -2552,7 +2565,6 @@ function Waves({ waves }) {
                     <p className="text-[12px] leading-5">{w.alt.title}{w.alt.price ? L(` · מ־₪${w.alt.price}`, ` · from ₪${w.alt.price}`) : ""}</p>
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       <a href={w.alt.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit(`wave-${w.token}`, w.alt.buy)} className="lx-btn lx-btn-ink" style={{ minHeight: 30, padding: "2px 10px", fontSize: 12 }}>{L("לחנות", "Store")} <ExternalLink size={12} aria-hidden="true" /></a>
-                      <Go to={w.alt.check} className="lx-btn lx-btn-ghost" style={{ minHeight: 30, padding: "2px 10px", fontSize: 12 }}>{L("מה לבדוק", "What to check")}</Go>
                     </div>
                   </div>
                 </div>
@@ -2763,9 +2775,9 @@ function RadarScope() {
 // The page's four tabs, and the tab each old #section link belongs to.
 const RADAR_TABS = [
   { id: "today", he: "היום", en: "Today" },
-  { id: "proof", he: "ההוכחה", en: "The proof" },
-  { id: "tools", he: "כלי הרדאר", en: "Radar tools" },
-  { id: "research", he: "מחקר עומק", en: "Deep research" },
+  { id: "proof", he: "ההוכחה", en: "The proof", short: "ההוכחה", shortEn: "Proof" },
+  { id: "tools", he: "כלי הרדאר", en: "Radar tools", short: "כלי הרדאר", shortEn: "Tools" },
+  { id: "research", he: "מחקר עומק", en: "Deep research", short: "מחקר עומק", shortEn: "Research" },
   { id: "plans", he: "מסלולים ומחיר", en: "Plans & pricing", short: "מחירים", shortEn: "Pricing" },
 ];
 const TAB_OF = SECTION_TABS;
@@ -2806,9 +2818,28 @@ function RadarTabs({ tab, onPick }) {
   );
 }
 
-export function RadarPage() {
-  const { L } = usePlainL();
-  const [board, setBoard] = useState(undefined);
+export function RadarPage({ routeLang = "he" }) {
+  const { L, lang, setLang } = usePlainL();
+  DATE_LANG = lang === "en" ? "en" : "he";
+  const [rawBoard, setBoard] = useState(undefined);
+  // Every kind under one name in the page's language, kinds without a product name kept off the lists
+  // (src/lib/radar/signals.js displayBoard; the sealed board itself is unchanged).
+  const board = useMemo(() => (rawBoard ? (lang === "en" ? englishBoard(displayBoard(rawBoard, lang)) : displayBoard(rawBoard, lang)) : rawBoard), [rawBoard, lang]);
+  // One language per address (the owner, 2.12): /radar is Hebrew, /en/radar English. Arriving sets the
+  // page's language without changing the visitor's saved choice; the header's switch moves the address.
+  const arriving = useRef(routeLang);
+  useEffect(() => {
+    if (lang !== routeLang) setLang(routeLang, { persist: false });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (arriving.current) { if (lang === arriving.current) arriving.current = null; return; }
+    try {
+      const path = location.pathname;
+      const isEn = /\/en\/radar\/?$/.test(path);
+      if (lang === "en" && !isEn) history.replaceState(null, "", `${path.replace(/\/radar\/?$/, "/en/radar")}${location.search}${location.hash}`);
+      if (lang === "he" && isEn) history.replaceState(null, "", `${path.replace(/\/en\/radar\/?$/, "/radar")}${location.search}${location.hash}`);
+    } catch { /* an old browser keeps the address */ }
+  }, [lang]);
   const [kind, setKind] = useState("");
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(false);
@@ -2853,7 +2884,7 @@ export function RadarPage() {
   const acc = board === undefined ? null : radarAccess;
   const gated = acc?.reason === "sign_in_for_trial" || acc?.reason === "subscription_required";
 
-  const concepts = board?.concepts || [];
+  const concepts = useMemo(() => (board?.concepts || []).filter((c) => !c.waits), [board]);
   const kinds = useMemo(() => [...new Set(concepts.map((c) => c.kind).filter((k) => KINDS[k]))], [concepts]);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hay = (c) => [c.he, c.en, KINDS[c.kind], ...(c.match || [])].join(" ").toLowerCase();
@@ -2881,58 +2912,37 @@ export function RadarPage() {
   const press = () => {
     setShown(true);
     setTab("today");
-    setTimeout(() => (document.getElementById("fresh") || results.current)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    setTimeout(() => (document.getElementById("signals") || results.current)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
 
+  const rk = board?.at || (board === null ? "none" : "loading");
   return (
     <>
-      <StoryStrip board={board} className="lx-st-radar-page" />
-      <section className="lx-profile lx-rdr-hero">
-        <div className="lx-wrap lx-rdr-grid py-10 md:py-14">
-          <RadarScope />
-          <div>
-            <p className="lx-kicker mb-3"><Radar size={14} aria-hidden="true" /> {L("חינם בתקופת הניסיון", "Free during the trial")}</p>
-            <h1 className="lx-profile-name">{L("רדאר הטרנדים", "The trend radar")}</h1>
-            <p className="mt-3 max-w-2xl text-[17px] leading-7">{L(RADAR_LINE.he, RADAR_LINE.en)}</p>
-            {board ? (
-              <dl className="lx-rdr-facts" aria-label={L("הרדאר עכשיו", "The radar now")}>
-                <div><dt>{L(`הקריאה של ${dm(String(board.at).slice(0, 10))}`, `The reading of ${dm(String(board.at).slice(0, 10))}`)}</dt><dd>{callsToday ? L(`${callsToday} קביעות חדשות, חתומות`, `${callsToday} new calls, sealed`) : boardIsToday ? L("עוד שקט היום", "All quiet today") : L("עוד שקט", "All quiet")}</dd></div>
-                {worldRead?.countries ? <div><dt>{L(boardIsToday ? "נקרא הבוקר בעולם" : "נקרא בעולם", boardIsToday ? "Read worldwide this morning" : "Read worldwide")}</dt><dd><a className="underline" href="#sources" onClick={(e) => { e.preventDefault(); pick("proof", { scroll: false }); setTimeout(() => document.getElementById("sources")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}>{L(`${worldRead.countries} מדינות · ${worldRead.searches.toLocaleString("he-IL")} חיפושים${worldRead.shops ? ` · ${worldRead.shops.toLocaleString("he-IL")} דומיינים חדשים` : ""}${worldRead.customs ? ` · מכס ב־${worldRead.customs} שווקים` : ""}`, `${worldRead.countries} countries · ${worldRead.searches.toLocaleString("en-US")} searches${worldRead.shops ? ` · ${worldRead.shops.toLocaleString("en-US")} new domains` : ""}${worldRead.customs ? ` · customs in ${worldRead.customs} markets` : ""}`)}</a></dd></div> : null}
-                {receiptSum?.asked ? <div><dt>{L("קבלת הריצה", "The run receipt")}</dt><dd><a className="underline" href="#sources" onClick={(e) => { e.preventDefault(); pick("proof", { scroll: false }); setTimeout(() => document.getElementById("sources")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}>{L(`${receiptSum.answered.toLocaleString("he-IL")} מתוך ${receiptSum.asked.toLocaleString("he-IL")} ענו`, `${receiptSum.answered.toLocaleString("en-US")} of ${receiptSum.asked.toLocaleString("en-US")} answered`)}</a></dd></div> : null}
-                {proven ? <div><dt>{L("נחתם מראש, נבדק בפומבי", "Sealed in advance, graded in public")}</dt><dd><a className="underline" href="#promise" onClick={(e) => { e.preventDefault(); pick("proof", { scroll: false }); setTimeout(() => document.getElementById("promise")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}>{L(`טווחי ${proven.h} ימים: ${proven.held.toLocaleString("he-IL")} מתוך ${proven.n.toLocaleString("he-IL")} התקיימו (נאמר ${proven.level}%)`, `${proven.h}-day ranges: ${proven.held.toLocaleString("en-US")} of ${proven.n.toLocaleString("en-US")} held (stated ${proven.level}%)`)}</a></dd></div> : null}
-                {board.fresh?.tracking ? <div><dt>{L("מוצרים חדשים במעקב יומי", "New products tracked daily")}</dt><dd>{board.fresh.tracking.toLocaleString("en-US")}</dd></div> : null}
-                {board.fresh?.risers?.length ? <div><dt>{L("מתחילים לרוץ עכשיו", "Starting to run now")}</dt><dd>{board.fresh.risers.length}</dd></div> : null}
-                {board.ledger?.sha256 ? <div><dt>{L("חתום בביטקוין", "Sealed in Bitcoin")}</dt><dd>{board.anchors?.list?.[0] ? L(`בלוק ${board.anchors.list[0].height}${board.anchors.list[0].d && board.anchors.list[0].d !== board.ledger.d ? ` (השורש של ${dm(board.anchors.list[0].d)})` : ""}`, `block ${board.anchors.list[0].height}${board.anchors.list[0].d && board.anchors.list[0].d !== board.ledger.d ? ` (the root of ${dm(board.anchors.list[0].d)})` : ""}`) : dm(board.ledger.d)}</dd></div> : null}
-              </dl>
-            ) : null}
-            <div className="lx-rdr-ctas mt-6">
-              <button type="button" onClick={press} className="lx-btn lx-btn-ink" style={{ minHeight: 52, fontSize: 17, padding: "10px 24px" }}>
-                <Sparkles size={18} aria-hidden="true" /> {L("לקריאה של היום", "Today's reading")}
-              </button>
-              <button type="button" onClick={() => pick("plans")} className="lx-btn lx-btn-ghost" style={{ minHeight: 52, fontSize: 17, padding: "10px 24px" }}>{L("מסלולים ומחיר", "Plans & pricing")}</button>
-            </div>
-            <TrialBanner />
-          </div>
-        </div>
-      </section>
+      <SB name="SignalsHero" reset={rk}>
+        <SignalsHero board={board} line={L(RADAR_LINE.he, RADAR_LINE.en)} onExplore={press} onPlans={() => pick("plans")}>
+          <SB name="TrialBanner" reset={rk}><TrialBanner /></SB>
+        </SignalsHero>
+      </SB>
 
       <RadarTabs tab={tab} onPick={pick} />
 
       <div role="tabpanel" id="rdr-panel-today" aria-labelledby="rdr-tab-today" hidden={tab !== "today"}>
-        {acc?.reason === "trial" ? (
-          <div className="lx-wrap mt-6"><p className="rounded-2xl p-3 text-[15px] font-bold" style={{ background: "#ecfdf3", border: "1px solid #abefc6" }}>{L(`🎁 את בניסיון חינם: נשארו לך ${acc.daysLeft} ימים.`, `🎁 You're on a free trial: ${acc.daysLeft} days left.`)} <button type="button" className="underline" onClick={() => pick("plans")}>{L("למסלולים", "See the plans")}</button></p></div>
+        {acc?.reason === "trial" && Number.isFinite(acc.daysLeft) ? (
+          <div className="lx-wrap mt-6"><p className="rounded-2xl p-3 text-[15px] font-bold" style={{ background: "#ecfdf3", border: "1px solid #abefc6" }}>{L(`🎁 תקופת הניסיון החינמית פעילה: ${acc.daysLeft === 1 ? "נשאר יום אחד" : `נשארו ${acc.daysLeft} ימים`}.`, `🎁 Your free trial is on: ${enN(acc.daysLeft, "day", "days")} left.`)} <button type="button" className="underline" onClick={() => pick("plans")}>{L("למסלולים", "See the plans")}</button></p></div>
         ) : null}
         {gated ? <div className="lx-wrap mt-6"><AccessCard acc={acc} /></div> : null}
-        <InviteBox />
-        {gated && board?.envelopes?.length ? <Envelopes list={board.envelopes} anchored={new Set((board.anchors?.list || []).map((a) => a?.d).filter(Boolean))} onOpen={() => pick("plans")} /> : null}
-        <Verdict board={board} gated={gated} />
-        {board?.takeoff ? <Takeoff t={board.takeoff} gated={gated} /> : null}
-        {board?.noise ? <BeforeNoise noise={board.noise} gated={gated} /> : null}
-        {board?.prelaunch ? <Prelaunch p={board.prelaunch} gated={gated} /> : null}
-        {!gated && board?.fresh ? <FreshRisers fresh={board.fresh} world={board.world} gap={board.worldGap} day={String(board.at || "").slice(0, 10)} /> : null}
-        {board?.path ? <TrendPath path={board.path} /> : null}
-        {!gated && board?.supply ? <SupplyList board={board} /> : null}
-        {!gated && board?.kinds ? <NewKinds kinds={board.kinds} day={String(board.at || "").slice(0, 10)} /> : null}
+        {/* #supply (the "demand ahead of supply" book) lands on the signals that now show it. */}
+        <span id="supply" aria-hidden="true" />
+        <SB name="SignalsExplorer" reset={rk}><SignalsExplorer board={board} gated={gated} openId={hashId} onPlans={() => pick("plans")} onExit={recordExit} /></SB>
+        {gated && board?.envelopes?.length ? <SB name="Envelopes" reset={rk}><Envelopes list={board.envelopes} anchored={new Set((board.anchors?.list || []).map((a) => a?.d).filter(Boolean))} onOpen={() => pick("plans")} /></SB> : null}
+        <SB name="Verdict" reset={rk}><Verdict board={board} gated={gated} /></SB>
+        {board?.takeoff ? <SB name="Takeoff" reset={rk}><Takeoff t={board.takeoff} gated={gated} /></SB> : null}
+        {board?.noise ? <SB name="BeforeNoise" reset={rk}><BeforeNoise noise={board.noise} gated={gated} /></SB> : null}
+        {board?.prelaunch ? <SB name="Prelaunch" reset={rk}><Prelaunch p={board.prelaunch} gated={gated} /></SB> : null}
+        {!gated && board?.fresh ? <SB name="FreshRisers" reset={rk}><FreshRisers fresh={board.fresh} world={board.world} gap={board.worldGap} day={String(board.at || "").slice(0, 10)} /></SB> : null}
+        {board?.path ? <SB name="TrendPath" reset={rk}><TrendPath path={board.path} /></SB> : null}
+        {!gated && board?.kinds ? <SB name="NewKinds" reset={rk}><NewKinds kinds={board.kinds} day={String(board.at || "").slice(0, 10)} /></SB> : null}
+        <SB name="results" reset={rk}>
         <section ref={results} className="lx-wrap mt-8 md:mt-12" style={{ scrollMarginTop: 80 }} aria-labelledby="radar-results">
           {showAll ? <h2 id="radar-results" className="lx-display text-[26px] md:text-[34px]">{L("כל מה שהרדאר מודד", "Everything the radar measures")}</h2> : null}
           {!gated && board === undefined ? <div className="mt-6"><Spinner /></div> : null}
@@ -3003,58 +3013,59 @@ export function RadarPage() {
                   </div>
                 );
               })()}
-              {measuring.length ? <MarketMap list={measuring} openId={hashId} /> : null}
-              <SiteHot site={board.site} />
+              {measuring.length ? <SB name="MarketMap" reset={rk}><MarketMap list={measuring} openId={hashId} /></SB> : null}
+              <SB name="SiteHot" reset={rk}><SiteHot site={board.site} /></SB>
               <p className="mt-6 text-[12px] leading-5" style={{ color: "var(--lx-muted)" }}>
                 {L("#פרסומת · קישורי שותפים: הכפתורים לחנות הם קישורים של LikeLink2, ואם קונים דרכם נקבל עמלה קטנה מהחנות. המחיר שלך נשאר אותו מחיר. המספרים הם של אליאקספרס (הזמנות ב־30 הימים האחרונים ומספר המודעות), נמדדים פעם ביום. ״בישראל״ נמדד בהשלמה האוטומטית הציבורית של גוגל ושל יוטיוב בישראל בעברית (ובגוגל בארה״ב באנגלית), בטרנדים היומיים של Google Trends לישראל ובכניסות של מבקרי LikeLink2 לחנות: זה סימן לחיפושים. ״בעברית עוד שקט״ נקבע רק כששני מקורות החיפוש מסכימים, ובחנויות בארץ ייתכן שכבר יש. הרדאר מראה סימנים מדודים, וההחלטה מה לקנות ומה למכור היא שלכם.", "#ad · affiliate links: the store buttons are LikeLink2's links; if you buy through them we get a small commission from the store. Your price doesn't change. The numbers are AliExpress's (orders in the last 30 days and the number of listings), measured once a day. “In Israel” is measured with Google's and YouTube's public autocomplete in Israel in Hebrew (and Google in the US in English), Google Trends' daily Israel feed and LikeLink2 visitors' exits to the store: a sign of searches, not a count. “Not here yet” needs both search sources to agree. The radar shows measured signs; what to buy or sell is your call.")}
               </p>
             </>
           ) : null}
         </section>
+        </SB>
       </div>
 
       <div role="tabpanel" id="rdr-panel-research" aria-labelledby="rdr-tab-research" hidden={tab !== "research"}>
         <div className="lx-wrap mt-6">
           <p className="text-[15px] leading-7" style={{ color: "var(--lx-muted)" }}>{L("המספרים הגולמיים שהרדאר קורא בדרך: מה המפעלים שולחים למכס באירופה, בבריטניה ובארה״ב, אילו חנויות קופצות, ועל מה נפתחות חנויות חדשות בעולם. הם עדות לצד ההזמנות, וההחלטות של הרדאר נמצאות בלשונית ״היום״.", "The raw numbers the radar reads along the way: what factories ship through customs in Europe, the UK and the US, which stores jump, and what new shops open for. They are evidence beside the orders; the radar's decisions are in the Today tab.")}</p>
         </div>
-        {!gated && board?.factories?.top?.length ? <Factories f={board.factories} /> : null}
-        {board?.trade?.partners?.length ? <Trade t={board.trade} /> : null}
-        {board?.tradeUs?.partners?.length ? <Trade t={board.tradeUs} /> : null}
-        {board?.tradeUk?.partners?.length ? <Trade t={board.tradeUk} eu={board.trade} /> : null}
-        {!gated && board?.shopWords ? <ShopWords s={board.shopWords} /> : null}
+        {!gated && board?.factories?.top?.length ? <SB name="Factories" reset={rk}><Factories f={board.factories} /></SB> : null}
+        {board?.trade?.partners?.length ? <SB name="Trade" reset={rk}><Trade t={board.trade} /></SB> : null}
+        {board?.tradeUs?.partners?.length ? <SB name="Trade" reset={rk}><Trade t={board.tradeUs} /></SB> : null}
+        {board?.tradeUk?.partners?.length ? <SB name="Trade" reset={rk}><Trade t={board.tradeUk} eu={board.trade} /></SB> : null}
+        {!gated && board?.shopWords ? <SB name="ShopWords" reset={rk}><ShopWords s={board.shopWords} /></SB> : null}
         {!(board?.factories?.top?.length || board?.trade?.partners?.length || board?.tradeUs?.partners?.length || board?.tradeUk?.partners?.length || board?.shopWords) ? <div className="lx-wrap mt-4"><p className="text-[14px]">{board === undefined ? L("טוען…", "Loading…") : L("המחקר המלא פתוח למנויים ובניסיון החינמי.", "The full research is open to members and during the free trial.")}</p></div> : null}
       </div>
 
       <div role="tabpanel" id="rdr-panel-proof" aria-labelledby="rdr-tab-proof" hidden={tab !== "proof"}>
-        {board?.callGate ? <GateLine g={board.callGate} /> : null}
+        {board?.callGate ? <SB name="GateLine" reset={rk}><GateLine g={board.callGate} /></SB> : null}
         <div className="lx-wrap mt-4"><Go to="/ledger" className="lx-rdr-ledger-link">{L("ספר ההוכחות הפתוח: אחוז הפגיעה, זמן ההקדמה ותעודה לכל קביעה", "The open proof ledger: the hit rate, the lead time and a certificate for every call")}</Go></div>
-        {board ? <ThirtyDays board={board} /> : null}
-        {board ? <RecordTable board={board} /> : null}
-        {board?.news?.all?.calls ? <NewsRace news={board.news} /> : null}
-        {board?.rivals ? <RivalRace rivals={board.rivals} /> : null}
-        {board ? <RadarStandard board={board} /> : null}
-        {board?.googleRace ? <GoogleRace race={board.googleRace} /> : null}
-        {board ? <CapabilityMap board={board} /> : null}
-        {board?.sourcesToday ? <SourcesToday sources={board.sourcesToday} receipt={board.receipt || null} scan={board.scan || null} health={board.sourceHealth || null} /> : null}
-        {board?.promise ? <ProvenRange promise={board.promise} /> : null}
-        {board?.window ? <WindowClock win={board.window} /> : null}
-        <Proof record={board?.record} hasLedger={Boolean(board?.ledger?.sha256)} />
-        {board?.ledger?.sha256 ? <VerifyYourself board={board} /> : null}
-        {board ? <DataPool board={board} /> : null}
-        {board?.ledger ? <Ledger ledger={board.ledger} freshBook={gated ? null : board.fresh?.seal} stagesBook={gated ? null : board.stagesSeal} kindsBook={gated ? null : board.kinds?.seal} brainBook={gated ? null : board.brain?.seal} promiseBook={gated ? null : board.promise?.seal} windowBook={gated ? null : board.window?.seal} anchors={board.anchors} /> : null}
-        {board?.luck ? <Luck luck={board.luck} concepts={board.concepts || []} /> : null}
-        {board?.backtest || board?.versus ? <HeadToHead bt={board.backtest} versus={board.versus} /> : null}
-        <TenYears />
-        {board?.baseline ? <Baseline baseline={board.baseline} /> : null}
-        {!gated && board?.brain ? <Brain brain={board.brain} /> : null}
-        {board?.challenge ? <Challenge ch={board.challenge} /> : null}
+        {board ? <SB name="ThirtyDays" reset={rk}><ThirtyDays board={board} /></SB> : null}
+        {board ? <SB name="RecordTable" reset={rk}><RecordTable board={board} /></SB> : null}
+        {board?.news?.all?.calls ? <SB name="NewsRace" reset={rk}><NewsRace news={board.news} /></SB> : null}
+        {board?.rivals ? <SB name="RivalRace" reset={rk}><RivalRace rivals={board.rivals} /></SB> : null}
+        {board ? <SB name="RadarStandard" reset={rk}><RadarStandard board={board} /></SB> : null}
+        {board?.googleRace ? <SB name="GoogleRace" reset={rk}><GoogleRace race={board.googleRace} /></SB> : null}
+        {board ? <SB name="CapabilityMap" reset={rk}><CapabilityMap board={board} /></SB> : null}
+        {board?.sourcesToday ? <SB name="SourcesToday" reset={rk}><SourcesToday sources={board.sourcesToday} receipt={board.receipt || null} scan={board.scan || null} health={board.sourceHealth || null} /></SB> : null}
+        {board?.promise ? <SB name="ProvenRange" reset={rk}><ProvenRange promise={board.promise} /></SB> : null}
+        {board?.window ? <SB name="WindowClock" reset={rk}><WindowClock win={board.window} /></SB> : null}
+        <SB name="Proof" reset={rk}><Proof record={board?.record} hasLedger={Boolean(board?.ledger?.sha256)} /></SB>
+        {board?.ledger?.sha256 ? <SB name="VerifyYourself" reset={rk}><VerifyYourself board={board} /></SB> : null}
+        {board ? <SB name="DataPool" reset={rk}><DataPool board={board} /></SB> : null}
+        {board?.ledger ? <SB name="Ledger" reset={rk}><Ledger ledger={board.ledger} freshBook={gated ? null : board.fresh?.seal} stagesBook={gated ? null : board.stagesSeal} kindsBook={gated ? null : board.kinds?.seal} brainBook={gated ? null : board.brain?.seal} promiseBook={gated ? null : board.promise?.seal} windowBook={gated ? null : board.window?.seal} anchors={board.anchors} /></SB> : null}
+        {board?.luck ? <SB name="Luck" reset={rk}><Luck luck={board.luck} concepts={board.concepts || []} /></SB> : null}
+        {board?.backtest || board?.versus ? <SB name="HeadToHead" reset={rk}><HeadToHead bt={board.backtest} versus={board.versus} /></SB> : null}
+        <SB name="TenYears" reset={rk}><TenYears /></SB>
+        {board?.baseline ? <SB name="Baseline" reset={rk}><Baseline baseline={board.baseline} /></SB> : null}
+        {!gated && board?.brain ? <SB name="Brain" reset={rk}><Brain brain={board.brain} /></SB> : null}
+        {board?.challenge ? <SB name="Challenge" reset={rk}><Challenge ch={board.challenge} /></SB> : null}
       </div>
 
       <div role="tabpanel" id="rdr-panel-tools" aria-labelledby="rdr-tab-tools" hidden={tab !== "tools"}>
-        {!gated && board?.concepts?.length ? <Styles concepts={board.concepts} /> : null}
-        {!gated && board?.waves ? <Waves waves={board.waves} /> : null}
-        {!gated && board?.crowd ? <Crowd crowd={board.crowd} /> : null}
-        {!gated && board?.globe ? <Globe globe={board.globe} /> : null}
+        {!gated && board?.concepts?.length ? <SB name="Styles" reset={rk}><Styles concepts={board.concepts} /></SB> : null}
+        {!gated && board?.waves ? <SB name="Waves" reset={rk}><Waves waves={board.waves} /></SB> : null}
+        {!gated && board?.globe ? <SB name="Globe" reset={rk}><Globe globe={board.globe} /></SB> : null}
+        <SB name="how" reset={rk}>
         <section className="lx-wrap mt-6" id="how">
           <details className="lx-card p-4" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
             <summary className="cursor-pointer text-[16px] font-extrabold">{L("❓ איך הרדאר עובד? (4 צעדים, דקה קריאה)", "❓ How does the radar work? (4 steps, one minute)")}</summary>
@@ -3097,28 +3108,14 @@ export function RadarPage() {
           </div>
           </details>
         </section>
+        </SB>
       </div>
 
       <div role="tabpanel" id="rdr-panel-plans" aria-labelledby="rdr-tab-plans" hidden={tab !== "plans"}>
-        {plansSeen ? <Suspense fallback={<div className="lx-wrap mt-8"><Spinner /></div>}><RadarTiers withAccount /></Suspense> : null}
+        {plansSeen ? <SB name="plans" reset={rk}><Suspense fallback={<div className="lx-wrap mt-8"><Spinner /></div>}><RadarTiers withAccount /></Suspense></SB> : null}
       </div>
 
-      <section className="lx-wrap mt-10 mb-12 grid gap-3 md:grid-cols-2">
-        <div className="lx-card p-5" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
-          <p className="font-extrabold">{L("יוצרת או מוכרת?", "A creator or a seller?")}</p>
-          <p className="mt-1 text-[14px] leading-6">{L("תפתחי סטודיו בחינם ותפרסמי טרנד בחנות שלך בזמן.", "Open a free studio and post a trend in your shop in time.")}</p>
-          <Go to="/join" className="lx-btn lx-btn-ink mt-3" style={{ minHeight: 44 }}>{L("פתיחת סטודיו בחינם", "Open a free studio")}</Go>
-        </div>
-        <div className="lx-card p-5" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
-          <p className="font-extrabold">{L("כל יום מציאות חדשות", "New deals every day")}</p>
-          <p className="mt-1 text-[14px] leading-6">{L("מצאת משהו באלי? תבדקי אותו בכפתור הקסם לפני שקונים.", "Found something on AliExpress? Check it with the magic button before you buy.")}</p>
-          <div className="mt-3 grid gap-2">
-            <Go to="/magic" className="lx-btn lx-btn-ghost" style={{ minHeight: 44 }}>{L("✨ לכפתור הקסם", "✨ The magic button")}</Go>
-            <TelegramJoin />
-          </div>
-        </div>
-      </section>
-      <p className="lx-wrap lx-rdr-footnote">{L("#פרסומת · כפתורי ״לחנות״ ברדאר הם קישורי שותפים של LikeLink. ההסברים על כל מספר נמצאים ב״איך הרדאר בוחר״ שבכל חלק.", "#ad · the radar's Store buttons are LikeLink affiliate links. Every number is explained under \"How the radar picks\" in each part.")}</p>
+      <p className="lx-wrap lx-rdr-footnote mt-10 mb-12">{L("#פרסומת · כפתורי ״לחנות״ ברדאר הם קישורי שותפים של LikeLink. ההסברים על כל מספר נמצאים ב״איך הרדאר בוחר״ שבכל חלק.", "#ad · the radar's Store buttons are LikeLink affiliate links. Every number is explained under \"How the radar picks\" in each part.")}</p>
     </>
   );
 }

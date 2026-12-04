@@ -10,6 +10,7 @@
 <link rel="canonical" href="https://likelink2.vercel.app/blindtest">
 <link rel="alternate" hreflang="he" href="https://likelink2.vercel.app/blindtest">
 <link rel="alternate" hreflang="en" href="https://likelink2.vercel.app/en/blindtest">
+<link rel="alternate" hreflang="x-default" href="https://likelink2.vercel.app/en/blindtest">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="he_IL">
 <meta property="og:site_name" content="LikeLink">
@@ -21,6 +22,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="מבחן עיוור של 30 בקרים: אלגוריתם מול דירוג פשוט. התוצאה ב־29.12.">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://likelink2.vercel.app/#organization","name":"LikeLink","url":"https://likelink2.vercel.app/","logo":"https://likelink2.vercel.app/icons/apple-touch-icon.png","sameAs":["https://www.tiktok.com/@likelink","https://t.me/likelink_deals"]},{"@type":"SoftwareApplication","@id":"https://likelink2.vercel.app/radar#app","name":"LikeLink Radar","url":"https://likelink2.vercel.app/radar","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":["he","en"],"description":"רדאר טרנדים למוצרים: קורא כל בוקר את מספרי ההזמנות באליאקספרס ואותות ציבוריים, נועל את הקביעות שלו מראש ונותן להן ציון בפומבי.","publisher":{"@id":"https://likelink2.vercel.app/#organization"}},{"@type":"FAQPage","@id":"https://likelink2.vercel.app/blindtest#faq","url":"https://likelink2.vercel.app/blindtest","name":"מבחן עיוור: אלגוריתם מול דירוג פשוט · LikeLink","inLanguage":"he","datePublished":"2026-12-01","dateModified":"2026-12-02","publisher":{"@id":"https://likelink2.vercel.app/#organization"},"about":{"@id":"https://likelink2.vercel.app/radar#app"},"mainEntity":[{"@type":"Question","name":"מה בודק המבחן העיוור של LikeLink Radar?","acceptedAnswer":{"@type":"Answer","text":"המבחן משווה בין הבחירה של הרדאר לבין דירוג פשוט, במשך 30 בקרים, מ־29.11 עד 28.12.2026. בכל בוקר נחתם גיליון: מתוך מדגם ציבורי אחד של עד 400 מוצרים מאליאקספרס, כל צד בוחר 20 מוצרים. אחרי 3 ימים ואחרי 7 ימים בודקים לפי מספרי ההזמנות של החנות עצמה איזה צד פגע יותר."}},{"@type":"Question","name":"איך אפשר לוודא שהחוקים נשארו כמו שנחתמו?","acceptedAnswer":{"@type":"Answer","text":"החוקים נכתבו ונחתמו ב־29.11.2026, לפני הבוקר הראשון. טביעת האצבע שלהם (SHA-256) נכנסת כל בוקר לשורש היומי של הרדאר, והשורש מעוגן בבלוק ביטקוין דרך OpenTimestamps. כל אחד יכול לחשב את טביעת האצבע מחדש מהטקסט המפורסם ולהשוות. שינוי של תו אחד בחוקים נותן טביעת אצבע אחרת לגמרי."}},{"@type":"Question","name":"מה זה הדירוג הפשוט, ולמה משווים אליו?","acceptedAnswer":{"@type":"Answer","text":"הדירוג הפשוט בוחר כל בוקר את 20 המוצרים שההזמנות שלהם צמחו הכי מהר בשבוע האחרון, רק לפי הקצב הזה. זה קו הבסיס שכל אחד יכול לחשב בעצמו. כלי חיזוי מוכיח ערך רק כשהוא עוקף קו בסיס כזה לאורך זמן, ולכן המבחן משווה את הרדאר דווקא אליו, באותו מדגם ובאותם ימים."}},{"@type":"Question","name":"איך נמדדת פגיעה במבחן?","acceptedAnswer":{"@type":"Answer","text":"פגיעה נמדדת לפי מספר ההזמנות של 30 הימים האחרונים, כפי שהחנות עצמה מדווחת. אחרי 3 ימים מוצר פוגע כשהמספר עלה ב־10% לפחות, ואחרי 7 ימים כשעלה ב־25% לפחות, ובשני המקרים גם בהזמנה אחת לפחות. מוצר שקריאתו חסרה יותר מ־3 ימים אחרי יום הבדיקה יוצא מהספירה, וכל ציון שניתן נשאר קבוע."}},{"@type":"Question","name":"מתי מתפרסמת התוצאה, ומה קורה אם הרדאר מפסיד?","acceptedAnswer":{"@type":"Answer","text":"התוצאה נקראת פעם אחת ומתפרסמת ב־29.12.2026, כמו שהיא, גם אם הרדאר מפסיד. הרדאר נחשב מנצח רק כשבחלון של 3 ימים ובחלון של 7 ימים יש לו יותר בקרים מנצחים ממפסידים, ומבחן סימן דו־צדדי נותן ⁦p ≤ 0.05⁩. אחר כך המבחן ממשיך באותם חוקים, וקריאה שנייה מתפרסמת ב־27.1.2027."}}]}]}</script>
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/blindtest.css">
 <script src="/blindtest.js" defer></script>
@@ -36,6 +38,7 @@
     <p class="eyebrow">LikeLink Radar · מבחן עיוור · 29.11 עד 28.12.2026</p>
     <h1>האם אלגוריתם יבחר מוצרים שההזמנות שלהם יזנקו, טוב יותר מדירוג פשוט?</h1>
     <p class="sub">מבחן עיוור של 30 בקרים, נעול מראש בביטקוין.</p>
+    <p class="updated">עודכן לאחרונה: <time datetime="2026-12-02" data-updated>2.12.2026</time></p>
   </section>
 
   <section class="facts" aria-label="שלוש העובדות">
@@ -98,10 +101,49 @@
     <p class="copied" data-copied aria-live="polite"></p>
   </section>
 
+  <section class="faq" aria-label="שאלות ותשובות על המבחן העיוור">
+    <article class="qa">
+      <h2 id="faq-1">מה בודק המבחן העיוור של LikeLink Radar?</h2>
+      <p>המבחן משווה בין הבחירה של הרדאר לבין דירוג פשוט, במשך 30 בקרים, מ־29.11 עד 28.12.2026. בכל בוקר נחתם גיליון: מתוך מדגם ציבורי אחד של עד 400 מוצרים מאליאקספרס, כל צד בוחר 20 מוצרים. אחרי 3 ימים ואחרי 7 ימים בודקים לפי מספרי ההזמנות של החנות עצמה איזה צד פגע יותר.</p>
+    </article>
+    <article class="qa">
+      <h2 id="faq-2">איך אפשר לוודא שהחוקים נשארו כמו שנחתמו?</h2>
+      <p>החוקים נכתבו ונחתמו ב־29.11.2026, לפני הבוקר הראשון. טביעת האצבע שלהם (SHA-256) נכנסת כל בוקר לשורש היומי של הרדאר, והשורש מעוגן בבלוק ביטקוין דרך OpenTimestamps. כל אחד יכול לחשב את טביעת האצבע מחדש מהטקסט המפורסם ולהשוות. שינוי של תו אחד בחוקים נותן טביעת אצבע אחרת לגמרי.</p>
+    </article>
+    <article class="qa">
+      <h2 id="faq-3">מה זה הדירוג הפשוט, ולמה משווים אליו?</h2>
+      <p>הדירוג הפשוט בוחר כל בוקר את 20 המוצרים שההזמנות שלהם צמחו הכי מהר בשבוע האחרון, רק לפי הקצב הזה. זה קו הבסיס שכל אחד יכול לחשב בעצמו. כלי חיזוי מוכיח ערך רק כשהוא עוקף קו בסיס כזה לאורך זמן, ולכן המבחן משווה את הרדאר דווקא אליו, באותו מדגם ובאותם ימים.</p>
+    </article>
+    <article class="qa">
+      <h2 id="faq-4">איך נמדדת פגיעה במבחן?</h2>
+      <p>פגיעה נמדדת לפי מספר ההזמנות של 30 הימים האחרונים, כפי שהחנות עצמה מדווחת. אחרי 3 ימים מוצר פוגע כשהמספר עלה ב־10% לפחות, ואחרי 7 ימים כשעלה ב־25% לפחות, ובשני המקרים גם בהזמנה אחת לפחות. מוצר שקריאתו חסרה יותר מ־3 ימים אחרי יום הבדיקה יוצא מהספירה, וכל ציון שניתן נשאר קבוע.</p>
+    </article>
+    <article class="qa">
+      <h2 id="faq-5">מתי מתפרסמת התוצאה, ומה קורה אם הרדאר מפסיד?</h2>
+      <p>התוצאה נקראת פעם אחת ומתפרסמת ב־29.12.2026, כמו שהיא, גם אם הרדאר מפסיד. הרדאר נחשב מנצח רק כשבחלון של 3 ימים ובחלון של 7 ימים יש לו יותר בקרים מנצחים ממפסידים, ומבחן סימן דו־צדדי נותן ⁦p ≤ 0.05⁩. אחר כך המבחן ממשיך באותם חוקים, וקריאה שנייה מתפרסמת ב־27.1.2027.</p>
+    </article>
+  </section>
+
+  <div class="table-wrap">
+    <table class="facts-table">
+      <caption>המבחן העיוור בטבלה</caption>
+      <thead><tr><th scope="col">נושא</th><th scope="col">מה קורה במבחן</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">המתמודדים</th><td>הבחירה של הרדאר מול הדירוג הפשוט, 20 מוצרים לכל צד בכל בוקר</td></tr>
+        <tr><th scope="row">המדגם</th><td>מדגם ציבורי אחד של עד 400 מוצרים מאליאקספרס, שנבחר לפי גיבוב של היום ומספר המוצר</td></tr>
+        <tr><th scope="row">פגיעה</th><td>עלייה של 10% בהזמנות תוך 3 ימים, או 25% תוך 7 ימים, לפי נתוני החנות</td></tr>
+        <tr><th scope="row">הנעילה</th><td>טביעת אצבע SHA-256 של החוקים בשורש היומי, מעוגן בבלוק ביטקוין</td></tr>
+        <tr><th scope="row">כלל ההכרעה</th><td>יותר בקרים מנצחים ממפסידים ו־⁦p ≤ 0.05⁩, גם ב־3 ימים וגם ב־7 ימים</td></tr>
+        <tr><th scope="row">הפרסום</th><td>29.12.2026, התוצאה הגולמית כמו שהיא, גם הפסד</td></tr>
+        <tr><th scope="row">קריאה שנייה</th><td>27.1.2027, באותם חוקים</td></tr>
+      </tbody>
+    </table>
+  </div>
+
   <details class="how">
     <summary>איך מכריעים את ההימור ב־29.12</summary>
     <ul>
-      <li><strong>הרדאר מנצח:</strong> גם ב־3 ימים וגם ב־7 ימים יש לו יותר בקרים מנצחים מבקרים מפסידים, ומבחן סימן דו־צדדי נותן p ≤ 0.05 בשניהם. זה הכלל שנחתם ב־29.11.</li>
+      <li><strong>הרדאר מנצח:</strong> גם ב־3 ימים וגם ב־7 ימים יש לו יותר בקרים מנצחים מבקרים מפסידים, ומבחן סימן דו־צדדי נותן ⁦p ≤ 0.05⁩ בשניהם. זה הכלל שנחתם ב־29.11.</li>
       <li><strong>הדירוג הפשוט מנצח:</strong> אותו כלל בדיוק, לטובת הדירוג.</li>
       <li><strong>תיקו:</strong> כל תוצאה אחרת.</li>
       <li><strong>בוקר מנצח:</strong> 20 הבחירות של הרדאר באותו בוקר פגעו יותר מ־20 הבחירות של הדירוג.</li>

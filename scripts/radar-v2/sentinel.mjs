@@ -119,6 +119,74 @@ async function repoBuild() {
   return built;
 }
 
+// 🔴 The existing radar's (V1's) public doors, attacked the same way every hour (the owner, 3.12: "every attack of
+// your own red team becomes a permanent regression probe"). While the board is locked: the locked answer and the
+// public board file carry no open call (no kind on the board, no new product or kind listed, no ungraded call in the
+// ledger, no sealed text of an open book); the picks' sealed text waits while a pick is open; the machine doors
+// refuse an unknown caller; an error is a fixed code, never a stack. Failure codes start with v1_ (never isolate a
+// V2 route). Read only.
+export const PAGES_BOARD = "https://hen63165-dotcom.github.io/likelink/radar/board.json";
+const OPEN_TEXT = ["early", "luck", "baseline", "stagesSeal", "versus", "takeoff", "noise", "prelaunch", "supply"];
+/** The failure codes of a locked board as the public may read it (the server's teaser or the public file). */
+export function lockedBoardFails(name, b) {
+  if (!b || typeof b !== "object") return [`${name}_unreadable`];
+  const fails = [];
+  if (Array.isArray(b.concepts) && b.concepts.length) fails.push(`${name}_kinds`);
+  if (b.fresh?.items?.length || b.kinds?.items?.length) fails.push(`${name}_finds`);
+  if ((b.early?.ledger || []).some((c) => c && !c.result)) fails.push(`${name}_open_call`);
+  for (const k of OPEN_TEXT) {
+    const seal = k === "stagesSeal" ? b.stagesSeal : b[k]?.seal;
+    if (typeof seal?.text === "string" && seal.text) { fails.push(`${name}_seal_text`); break; }
+  }
+  return fails;
+}
+
+export async function v1Checks(fetchImpl = globalThis.fetch, { site = SITE, pages = PAGES_BOARD, now = new Date() } = {}) {
+  const get = async (url, init = {}) => {
+    try {
+      const r = await fetchImpl(url, { redirect: "manual", ...init, headers: { "user-agent": UA, origin: site, ...(init.headers || {}) }, signal: AbortSignal.timeout(20_000) });
+      const body = (await r.text()).slice(0, 2_000_000);
+      let data = null;
+      try { data = JSON.parse(body); } catch { data = null; }
+      return { status: r.status, body, data };
+    } catch { return { status: 0, body: "", data: null }; }
+  };
+  const out = [];
+  const add = (name, status, fails) => out.push({ name, status, fails });
+  const board = await get(`${site}/api/store?mode=radar-board`);
+  const locked = board.status === 402;
+  if (board.status === 0) add("v1_board", 0, ["v1_board_unreachable"]);
+  else if (locked) add("v1_board", 402, lockedBoardFails("v1_board", board.data?.teaser));
+  else add("v1_board", board.status, board.status === 200 ? [] : ["v1_board_status"]);
+  const file = await get(pages, { headers: { origin: "" } });
+  add("v1_pages_board", file.status, file.status === 200 ? (locked ? lockedBoardFails("v1_pages_board", file.data) : []) : file.status === 0 ? ["v1_pages_board_unreachable"] : []);
+  const lb = await get(`${site}/api/store?mode=radar-board&op=leaderboard`);
+  const openPicks = Number(lb.data?.duel?.radar?.open || 0) + Number(lb.data?.duel?.crowd?.open || 0);
+  add("v1_picks", lb.status, lb.status !== 200 ? ["v1_picks_status"] : locked && openPicks > 0 && typeof lb.data?.seal?.text === "string" && lb.data.seal.text ? ["v1_picks_seal_text"] : []);
+  const machine = [
+    ["v1_put_noauth", `${site}/api/store?mode=radar-board&op=put`, { method: "POST", body: "{}", headers: { "content-type": "application/json" } }],
+    ["v1_crowd_noauth", `${site}/api/store?mode=radar-board&op=crowd`, {}],
+  ];
+  for (const [name, url, init] of machine) {
+    const r = await get(url, init);
+    add(name, r.status, r.status >= 200 && r.status < 300 ? [`${name}_open`] : r.status === 401 ? [] : [`${name}_status`]);
+  }
+  // The open evidence file names a call only once it is graded while the board is locked (radarEvidence.js).
+  const ev = await get(pages.replace(/board\.json$/, "evidence.json"), { headers: { origin: "" } });
+  const evOpen = [ev.data?.calls, ev.data?.baseline?.naive, ev.data?.baseline?.random].flat().filter(Boolean).some((c) => c && !c.result);
+  add("v1_evidence", ev.status, ev.status === 200 && locked && evOpen ? ["v1_evidence_open_call"] : ev.status === 0 ? ["v1_evidence_unreachable"] : []);
+  // The second radar's sheets of today and yesterday are still open (every horizon is 3 days or more): none of
+  // their claims may be listed. A finding here is reported and wakes the owner; it never switches a route off.
+  const days = [0, 1].map((n) => new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10));
+  for (const d of days) {
+    const pr = await get(`${site}/api/v2/proofs/${d}`);
+    add(`leak_v2_claims_${d}`, pr.status, pr.status === 200 && Array.isArray(pr.data?.claims) && pr.data.claims.length ? ["leak_v2_open_claims"] : []);
+  }
+  const bad = await get(`${site}/api/store?mode=radar-board&op=receipt&r=${encodeURIComponent("'\"><script>")}`);
+  add("v1_error_shape", bad.status, [...(bad.status === 400 ? [] : ["v1_error_shape_status"]), ...(STACK.test(bad.body) || /<script>/.test(bad.body) ? ["v1_error_shape_leak"] : [])]);
+  return out;
+}
+
 async function ask(probe, fetchImpl) {
   try {
     const r = await fetchImpl(probe.url, { redirect: "manual", ...probe.init, headers: { "user-agent": UA, ...(probe.init.headers || {}) }, signal: AbortSignal.timeout(20_000) });
@@ -148,6 +216,7 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
       results.push({ name: probe.name, status: res.status, fails });
     }
   }
+  results.push(...(await v1Checks(fetchImpl, { now })));
   const failed = results.flatMap((r) => r.fails);
   const isolate = isolateFor(failed);
   const bool = (x) => (x === "1" ? true : x === "0" ? false : null);

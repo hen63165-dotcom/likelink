@@ -47,3 +47,20 @@ export function heName(title) {
 export function cardTitle(title, areaHe = null) {
   return heName(title) || (areaHe ? String(areaHe) : null) || "מוצר חדש";
 }
+
+/** The card's English title for the English page: the same dictionary's English noun, else a plain "New listing". */
+export function enCardTitle(title) {
+  const t = ` ${String(title || "").toLowerCase()} `;
+  let best = null;
+  for (const n of NOUNS) {
+    const re = new RegExp(n.re.source, "gi");
+    let m;
+    while ((m = re.exec(t))) {
+      const before = t.slice(Math.max(0, m.index - 9), m.index);
+      if (/\bfor (?:the |your |a )?$/.test(before)) continue;
+      if (!best || m.index < best.at || (m.index === best.at && n.en.length > best.en.length)) best = { at: m.index, en: n.en, word: m[0].trim() };
+      break;
+    }
+  }
+  return best ? best.word.charAt(0).toUpperCase() + best.word.slice(1).toLowerCase() : "New listing";
+}

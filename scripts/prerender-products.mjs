@@ -26,6 +26,7 @@ import { GUIDE } from "../src/lib/guide.js";
 import { getCreatorSEO } from "../src/lib/seo.js";
 import { INDEX_ROBOTS } from "../src/constants/seo.js";
 import { withRadarMain } from "../src/lib/growth/radarStatic.js";
+import { withRadarAlternates, withRadarMainEn } from "../src/lib/radar/staticEn.js";
 import { withHomeMain } from "../src/lib/v2Home.js";
 import { sanitizeBoard } from "../src/lib/growth/radarBoard.js";
 
@@ -141,7 +142,10 @@ export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "pu
     // /radar's first paint carries the radar's own facts (radarStatic.js), not the home page's line:
     // AI engines and readers without JavaScript judged it from that line alone (2026-11-19).
     const head = pageHead(shell, page);
-    writeFileSync(join(dist, file), page.path === "/radar" ? withRadarMain(head, radarBoard) : head);
+    // /en/radar is an English document with the radar's facts in English (the owner, 2.12); both radar addresses
+    // name each other for search engines.
+    const body = page.path === "/radar" ? withRadarMain(head, radarBoard) : page.path === "/en/radar" ? withRadarMainEn(head, radarBoard) : head;
+    writeFileSync(join(dist, file), page.path === "/radar" || page.path === "/en/radar" ? withRadarAlternates(body, origin) : body);
     rules.push(`${page.path}  /${file}  200`);
   }
   // Creator storefronts (/u/<slug>): the link a creator puts in a bio, and a
@@ -164,7 +168,7 @@ export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "pu
     writeFileSync(redirectsPath, at >= 0 ? text.slice(0, at) + block + text.slice(at) : `${text}\n${block}`);
   }
   const today = now.toISOString().slice(0, 10);
-  const paths = ["/", "/shop", "/discover", "/products", "/creators", "/reels", "/trends", "/collections", "/deals", "/guide", ...GUIDE_CHECK_PATHS, ...SALE_PATHS, "/size", "/magic", "/radar", "/radar-pro", "/join", "/pricing", "/legal",
+  const paths = ["/", "/shop", "/discover", "/products", "/creators", "/reels", "/trends", "/collections", "/deals", "/guide", ...GUIDE_CHECK_PATHS, ...SALE_PATHS, "/size", "/magic", "/radar", "/en/radar", "/ledger", "/radar-pro", "/join", "/pricing", "/legal",
     ...creators.map((c) => `/u/${c.slug}`), ...products.map(({ product }) => `/p/${product.id}`)];
   writeFileSync(join(dist, "sitemap-static.xml"), sitemapXml(origin, paths, today));
   return { pages: products.length, urls: paths.length };

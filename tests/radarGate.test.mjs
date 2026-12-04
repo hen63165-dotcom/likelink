@@ -150,3 +150,13 @@ test("✉️ envelopes carry true clues measured at the seal (area, pace, few se
   assert.ok(!/Secret|Cloud|1005013|US|GB/.test(JSON.stringify(clean.envelopes)), "never the name, the item or the countries");
   assert.equal(clean.trade.partners[0].top[0].code, "33030090", "the customs records are public behind the lock");
 });
+
+// A visitor's exit from a card is counted by the card (`camp`, what the radar reads back); the store
+// item it opened is never written to the shared clicks record.
+test("a radar exit records its card, never the store item", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/components/discover/radar.jsx", import.meta.url), "utf8");
+  const fn = src.slice(src.indexOf("function recordExit("), src.indexOf("\n}\n", src.indexOf("function recordExit(")));
+  assert.match(fn, /productId: `radar-\$\{concept\}`/);
+  assert.doesNotMatch(fn, /ae-\$\{|item\/\(\\d|m\[1\]/);
+});

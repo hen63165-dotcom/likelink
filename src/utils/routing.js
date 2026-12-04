@@ -27,6 +27,8 @@ export function parsePath(pathname) {
   if (parts[0] === "wish") return { type: "wish" };
   if (parts[0] === "magic") return { type: "magic" };
   if (parts[0] === "radar") return { type: "radar" };
+  // The radar in English (the owner, 2.12: one language per page): /en/radar.
+  if (parts[0] === "en" && parts[1] === "radar" && parts.length === 2) return { type: "radar", lang: "en" };
   if (parts[0] === "radar-pro") return { type: "radarPro" };
   if (parts[0] === "ledger") return { type: "ledger" };
   if (parts[0] === "products") {
