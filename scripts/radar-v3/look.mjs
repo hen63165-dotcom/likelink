@@ -49,9 +49,12 @@ async function photoCheck(mine, eye, labels, today, { measure, log, t0 }) {
   const byName = [];
   let asked = 0;
   let read = 0;
-  for (const side of ["hits", "plain"]) {
-    for (const name of WOW_KNOWN[side]) {
-      if (Date.now() - t0 > EYE.budgetMs * 0.4) break;
+  // The two sides in turn, a name of each, so a reading the clock cuts short is still even.
+  const turn = [];
+  for (let k = 0; k < Math.max(WOW_KNOWN.hits.length, WOW_KNOWN.plain.length); k++) for (const side of ["hits", "plain"]) if (WOW_KNOWN[side][k]) turn.push([side, WOW_KNOWN[side][k]]);
+  {
+    for (const [side, name] of turn) {
+      if (Date.now() - t0 > EYE.budgetMs * 0.5) break;
       asked++;
       let rows = [];
       try { rows = (await measure(name)).rows || []; } catch { rows = []; }

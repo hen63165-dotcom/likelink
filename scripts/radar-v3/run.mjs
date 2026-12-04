@@ -212,6 +212,18 @@ const getTranslator = () => (translatorOnce ??= (async () => {
 const langOf = (t) => (/[\u3040-\u30ff]/.test(t) ? "jpn_Jpan" : /[\uac00-\ud7af]/.test(t) ? "kor_Hang" : /[\u4e00-\u9fff]/.test(t) ? "zho_Hans" : null);
 /** A press title before it is translated: no bracketed tags, no site tail, no marks. */
 export const cleanForeign = (title = "") => String(title || "").replace(/&#0?124;|&#x7c;/gi, "|").replace(/&[a-z]{2,8};|&#\d{1,7};/gi, " ").replace(/【[^】]{0,20}】|\[[^\]]{0,20}\]|＜[^＞]{0,20}＞|（[^）]{0,20}）|\([^)]{0,20}\)/g, " ").replace(/\s*[|｜]\s*[^|｜]{0,30}$/u, "").replace(/[「」『』“”"]/g, " ").replace(/[！!？?☆★♪◎●■□▼▲※〜~]+/gu, " ").replace(/\p{Extended_Pictographic}/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+/**
+ * The product's own name inside a press title, when the title carries one: the words a Japanese
+ * headline puts in 【…】 or 「…」 (a short tag such as 【新製品】 "new product" is a tag, not a name).
+ * A name is a noun phrase, and a model reads a noun phrase far more surely than a headline.
+ */
+const TAGS = /^(?:新製品|新商品|新発売|新作|PR|動画|レビュー|速報|予約|限定|再販|お知らせ|プレゼント|キャンペーン|特集|連載|コラム|ニュース)$/i;
+export function productNameIn(title = "") {
+  const t = String(title || "").replace(/&#0?124;|&#x7c;/gi, "|").replace(/&[a-z]{2,8};|&#\d{1,7};/gi, " ");
+  const found = [...t.matchAll(/【([^】]{3,40})】|「([^」]{3,40})」|『([^』]{3,40})』/g)].map((m) => (m[1] || m[2] || m[3] || "").trim()).filter((x) => x && !TAGS.test(x));
+  if (!found.length) return null;
+  return found.sort((a, b) => b.length - a.length)[0].replace(/[！!？?☆★♪♡❤〜~]+/gu, " ").replace(/\p{Extended_Pictographic}/gu, " ").replace(/\s+/g, " ").trim() || null;
+}
 export async function toEnglish(title) {
   const lang = langOf(String(title || ""));
   if (!lang) return null;
