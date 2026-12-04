@@ -220,6 +220,14 @@ in the log, and is never written down as a pick.
   and PR TIMES (only releases whose own title fits a toy, a capsule, a stationery or a novelty word);
   from the West The Green Head, Incredible Things, Gadget Flow and The Pop Insider. Dropped after an eye
   over their content: grape (lifestyle and sales), Kawaii Kakkoii Sugoi (anime news).
+- **Names from Japanese, read by eye (4.12, run 47357440098).** Four open translation models read 64
+  real titles from the hunter's Japanese doors, whole and by the product's own name inside the title's
+  brackets (NLLB-200 600M, OPUS-MT ja-en at two precisions, M2M-100 418M). None names a product surely:
+  "beautiful jellyfish marker charm" came out as "a nice crab", "Beautiful jellyfish, Markham" and "The
+  beautiful Crague Mark Cham"; a plush wrist rest named "snake-cat" came out as "Snake.", "The cat." and
+  an insult. So the rule stands: words from a translation can find a product sold and never say one is
+  not sold, and Japan's stories (capsule toys and stationery, which the wow gate ranks first) read
+  `UNCLEAR` until a person names them or the store can be asked by the picture itself (below).
 - **What still waits, and for what** (each is the owner's step, free):
   - *The store's own picture search.* `aliexpress.affiliate.image.search` exists (asked once on 4.12,
     run 47308323072) and answered "InsufficientPermission: App does not have permission to access this
@@ -233,6 +241,10 @@ in the log, and is never written down as a pick.
     key) and that form. Nothing of it is built or running.
   - *Korea and Japan by their official APIs.* Naver's shop search (25,000 calls a day, newest first)
     and Rakuten Ichiba's ranking each ask for a free application key. Not connected.
+- **The first real run under gate 4** (4.12, 47354255480, look only): the gate believed (149 photos of
+  known hits, 72 of plain goods, AUC 0.89, bar 0.035), 649 stories kept, 381 read by picture, 12 asked
+  about, 780 listing photos read. No pick: 7 `UNCLEAR` (Japan's capsule toys and stationery, unnamed),
+  2 `KNOWN`, 1 `LOOKS_SOLD`, 1 `MANY_STORES`, 1 `FEW_ORDERS`. A quiet day by the rules.
 - **What the first real readings showed** (4.12, two dry runs, 47344644844 and 47348289598; a dry run
   keeps nothing). 641 stories from 33 doors; 403 carry a picture in their feed, 51 more were read from
   the story's own page; the pictures of five doors are closed by their hosts' own rules (Makuake, Core77,
