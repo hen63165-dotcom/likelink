@@ -50,25 +50,29 @@ try {
   }
 } catch (err) { console.log(`product.query: ${code(err)}`); }
 
-console.log("\n=== does a picture-search method exist? (asked without a file first: the answer names what it wants)");
-const METHODS = ["aliexpress.affiliate.image.search", "aliexpress.affiliate.product.image.search", "aliexpress.affiliate.imagesearch", "aliexpress.ds.image.search", "aliexpress.ds.image.searchV2", "aliexpress.affiliate.product.smartmatch"];
-for (const m of METHODS) {
-  try { console.log(`${m}: ${shapeOf(await aeCall(m, { ...base, product_cnt: "20", page_size: "20" }, { env: e, retries: 0 }))}`); }
-  catch (err) { console.log(`${m}: ${code(err)}`); }
+console.log("\n=== the picture search: what does it ask for? (each answer names the next thing it wants)");
+const M = "aliexpress.affiliate.image.search";
+for (const extra of [{ app_signature: "likelink2" }, { app_signature: "likelink2", product_cnt: "20" }, { app_signature: "likelink2", image_file_bytes: "x" }, { app_signature: "likelink2", image_url: "https://ae01.alicdn.com/kf/x.jpg" }]) {
+  try { console.log(`${M} ${Object.keys(extra).join("+")}: ${shapeOf(await aeCall(M, { ...base, ...extra }, { env: e, retries: 0 }))}`); }
+  catch (err) { console.log(`${M} ${Object.keys(extra).join("+")}: ${code(err)}`); }
   await new Promise((r) => setTimeout(r, 600));
 }
 
 if (sample) {
   console.log("\n=== with the sample photo (does the store find the listing it came from?)");
   for (const [m, field, extra] of [
-    ["aliexpress.affiliate.image.search", "image_file_bytes", { product_cnt: "20" }],
-    ["aliexpress.ds.image.search", "image_file_bytes", { product_cnt: "20", shpt_to: "IL", sort: "SALE_PRICE_ASC" }],
-    ["aliexpress.ds.image.searchV2", "image_file_bytes", { param0: JSON.stringify({ ship_to: "IL", currency: "ILS", language: "en", search_type: "similar" }) }],
+    ["aliexpress.affiliate.image.search", "image_file_bytes", { app_signature: "likelink2", product_cnt: "20" }],
+    ["aliexpress.affiliate.image.search", "image_file_bytes", { app_signature: "likelink2", product_cnt: "20", sort: "LAST_VOLUME_DESC", fields: "product_id,product_title,shop_id,lastest_volume,target_sale_price,product_main_image_url" }],
+    ["aliexpress.affiliate.image.search", "image", { app_signature: "likelink2", product_cnt: "20" }],
   ]) {
     try {
       const r = await callWithFile(m, { ...base, ...extra }, field, sample.bytes);
       const text = JSON.stringify(r.json || {});
-      console.log(`${m}: http ${r.status} · ${shapeOf(r.json)} · holds the sample's own listing ${text.includes(sample.id) ? "yes" : "no"}`);
+      const top = r.json && !r.json.error_response ? Object.keys(r.json)[0] : null;
+      const rr = top ? (r.json[top]?.resp_result || r.json[top]) : null;
+      const raw = rr?.result?.products?.product || rr?.result?.products || [];
+      const rows = Array.isArray(raw) ? raw : raw ? [raw] : [];
+      console.log(`${m} (${field}, ${Object.keys(extra).join("+")}): http ${r.status} · ${shapeOf(r.json)} · holds the sample's own listing ${text.includes(sample.id) ? "yes" : "no"}${rows[0] ? ` · row fields: ${Object.keys(rows[0]).sort().join(", ")} · rows with a store id ${rows.filter((x) => x.shop_id).length}` : ""}${rr && !rows.length ? ` · result keys: ${Object.keys(rr.result || rr).join(", ")}` : ""}`);
     } catch (err) { console.log(`${m}: ${code(err)}`); }
     await new Promise((r) => setTimeout(r, 800));
   }
