@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GATE, IMPULSE, impulseRefusal, categoryNamesOf, RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { GATE, IMPULSE, impulseRefusal, categoryNamesOf, RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -678,6 +678,33 @@ test("launches upstream: a site's own feed is read as title, link and day; each 
   assert.equal(press.fresh, 30);
   assert.ok(press.state.items["https://www.makuake.com/project/old/"], "a launch of 100 days ago left");
   assert.ok(!press.state.items["https://www.yankodesign.com/p/old/"], "a press story of 100 days ago stayed");
+});
+
+test("the reading list: a story stays in the view until it gets a name or three days pass, however many runs a morning has", () => {
+  const st = { items: {
+    "https://www.makuake.com/project/cloud-lamp/": { t: "雲の形の加湿器ライト", d: day(-1), seen: TODAY, door: "makuake" },
+    "https://www.odditymall.com/squish/": { t: "A squishy stress cube", d: TODAY, seen: TODAY, door: "odditymall" },
+    "https://www.toybook.com/named/": { t: "A named toy", d: TODAY, seen: TODAY, door: "toybook" },
+    "https://www.gadgeteer.com/two-days/": { t: "Two days ago", d: day(-2), seen: day(-2), door: "gadgeteer" },
+    "https://www.core77.com/old/": { t: "Four days ago", d: day(-4), seen: day(-4), door: "core77" },
+  }, days: [TODAY] };
+  const names = { "https://www.toybook.com/named/": "magnetic fidget toy" };
+  const list = unnamedLaunches(st, names, TODAY);
+  assert.deepEqual(list.map((x) => x.link), ["https://www.odditymall.com/squish/", "https://www.makuake.com/project/cloud-lamp/", "https://www.gadgeteer.com/two-days/"], "newest first; the named one and the old one are out");
+  assert.deepEqual(list[0], { door: "odditymall", title: "A squishy stress cube", link: "https://www.odditymall.com/squish/", d: TODAY, seen: TODAY });
+  // A second run on the same morning reads the same feeds: nothing is "new" any more, and the list still holds them.
+  const again = mergeLaunches(st, "odditymall", [{ title: "A squishy stress cube", link: "https://www.odditymall.com/squish/", d: TODAY }], TODAY);
+  assert.equal(again.fresh, 0);
+  assert.equal(unnamedLaunches(again.state, names, TODAY).length, 3);
+  assert.equal(unnamedLaunches(st, names, TODAY, { max: 2 }).length, 2);
+  assert.deepEqual(unnamedLaunches({}, {}, TODAY), []);
+  // The list is for the encrypted view only: the run puts it there and the public log never prints a title.
+  const runSrc = readFileSync(new URL("../scripts/radar-v3/run.mjs", import.meta.url), "utf8");
+  assert.match(runSrc, /unnamed: unnamedLaunches\(st, names, today\)/);
+  assert.match(runSrc, /fresh: launches\.fresh\.slice\(0, 40\), unnamed: launches\.unnamed, checked:/);
+  const lines = publicLines({ launches: { doors: [{ id: "odditymall", state: "OK", entries: 1, fresh: 1 }], kept: 5, days: 1, fresh: [], unnamed: list } }).join("\n");
+  assert.match(lines, /launches upstream \(collected, not counted\): odditymall OK/);
+  assert.doesNotMatch(lines, /squishy|加湿器|Two days ago/);
 });
 
 test("a launch on the marketplace: its replicas are the listings that hold its whole name; EARLY only inside the band and quiet", () => {

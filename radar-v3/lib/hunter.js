@@ -594,6 +594,20 @@ export function mergeLaunches(state = {}, door, entries = [], today, { rules = L
 }
 
 /**
+ * The reading list: the stories first read in the last `days` days that have no hand-written name yet,
+ * newest first. A story is "new in this run" only once, so a second run on the same morning (or a view
+ * nobody opened that day) would lose it; this list keeps it in the view until it is named or three days pass.
+ */
+export function unnamedLaunches(state = {}, names = {}, today, { days = 3, max = 200 } = {}) {
+  const from = addDays(today, -days);
+  return Object.entries(state?.items || {})
+    .filter(([link, v]) => v?.seen > from && !names?.[link])
+    .map(([link, v]) => ({ door: v.door || null, title: v.t || "", link, d: v.d || null, seen: v.seen }))
+    .sort((x, y) => String(y.seen).localeCompare(String(x.seen)) || String(y.d || "").localeCompare(String(x.d || "")) || x.link.localeCompare(y.link))
+    .slice(0, max);
+}
+
+/**
  * A launch's product on the marketplace: among the store's best sellers for its name, the listings
  * that hold every word of the name, the different stores selling them and their orders together.
  */
