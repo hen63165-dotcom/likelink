@@ -199,7 +199,12 @@ test("the second rule (from 4.12): a hit is orders doubled by the same measureme
 });
 
 test("🍬 the impulse gate: cheap, and never a thing bought by its specification, a sized garment or a part (the owner, 4.12)", () => {
-  assert.deepEqual([IMPULSE.maxPrice, GATE], [75, 2]);
+  assert.deepEqual([IMPULSE.maxPrice, GATE], [75, 3]);
+  // Wigs and hair extensions passed the gate as first written (an eye over the morning's view): out.
+  assert.equal(impulseRefusal({ name: "drawstring upgraded", titles: ["2026 New Short Straight Bob Wig, Glue-Free, Ready-to-Wear Real Hair"], price: 37.59 }), "wardrobe");
+  assert.equal(impulseRefusal({ name: "hair bundles", price: 59.9 }), "wardrobe");
+  assert.equal(impulseRefusal({ name: "piano color", price: 42.39, categoryNames: ["Human Wigs( For Black)", "Hair Extensions & Wigs"] }), "wardrobe");
+  assert.equal(impulseRefusal({ name: "butterfly clip", titles: ["Butterfly Hair Clip Set"], price: 6 }), null, "a hair clip is no wig");
   const ok = (o) => impulseRefusal({ price: 20, ...o });
   // What was inside the band on the morning of 4.12, by the listings' own words and prices.
   assert.equal(ok({ name: "bookshelf cooperative", titles: ["2026 New Bookshelf Cooperative Stacking Game", "Bookshelf Collaborative Stacking Game Family Party"], price: 32.59 }), null);
@@ -250,16 +255,19 @@ test("🍬 the impulse gate: cheap, and never a thing bought by its specificatio
   assert.equal(through.length, 1);
   assert.equal(through[0].price, 9);
   const lines = publicLines({ tally: h.tally }).join("\n");
-  assert.match(lines, /impulse gate \(price to ₪75; never tech, a sized garment, a part\): refused 4 · price 1 · no price read 1 · tech 1 · garments and shoes 1 · parts and tools 0/);
+  assert.match(lines, /impulse gate \(price to ₪75; never tech, a thing worn by size or type, a part\): refused 4 · price 1 · no price read 1 · tech 1 · garments, shoes and wigs 1 · parts and tools 0/);
   assert.ok(!/squeeze|dumpling|charger|walnut/.test(lines));
 
   // A pick keeps the gate it was written under, and each gate has its own record.
   const old = { key: "semi solid power bank", role: "launch", grade: "HIT" };
-  const now = { key: "squeeze dumpling", role: "launch", gate: 2, grade: "MISS" };
-  const sheets = [{ d: day(-20), practice: true, picks: [old, now] }];
-  assert.deepEqual([recordOf(sheets, { practice: true }).launch.picks, recordOf(sheets, { practice: true }).launch.hits], [1, 0]);
+  const wig = { key: "drawstring upgraded", role: "control", gate: 2, grade: "MISS" };
+  const now = { key: "squeeze dumpling", role: "launch", gate: GATE, grade: "MISS" };
+  const sheets = [{ d: day(-20), practice: true, picks: [old, wig, now] }];
+  assert.deepEqual([recordOf(sheets, { practice: true }).launch.picks, recordOf(sheets, { practice: true }).launch.hits, recordOf(sheets, { practice: true }).control.picks], [1, 0, 0]);
   assert.deepEqual([recordOf(sheets, { practice: true, gate: 1 }).launch.picks, recordOf(sheets, { practice: true, gate: 1 }).launch.hits], [1, 1]);
-  assert.match(publicLines({ earlier: recordOf(sheets, { practice: true, gate: 1 }) }).join("\n"), /picks written before the impulse gate \(kept, graded on their day, counted apart\): .*launches 1\/1/);
+  const earlier = recordOf(sheets, { practice: true, before: GATE });
+  assert.deepEqual([earlier.launch.picks, earlier.launch.hits, earlier.control.picks], [1, 1, 1], "every pick of an earlier gate, the wig of gate 2 included");
+  assert.match(publicLines({ earlier }).join("\n"), /picks written before the impulse gate \(kept, graded on their day, counted apart\): .*launches 1\/1/);
 });
 
 test("a launch becomes a pick only when measured early today, once; its controls are measured the same way; the practice record stays apart", () => {

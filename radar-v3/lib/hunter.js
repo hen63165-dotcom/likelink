@@ -73,20 +73,23 @@ export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "for_b
 // alike; a price that was not read never passes:
 //   • the price: the median shekel price of its listings is at most 75 (about $20);
 //   • never a kind bought by its specification (electronics, computing, phone and car accessories);
-//   • never a sized garment or shoe, and never a part, a material or a tool.
+//   • never a thing worn by its size or type (a garment, a shoe, a wig), and never a part, a material or a tool.
 // The kind is read from the store's own category name (and its parent's) and from the listings' own
 // words: the name, or at least half of the titles. GATE counts the gates a pick was written under:
-// 1 until 4.12, 2 from the impulse gate. A pick keeps its gate, and each gate has its own record.
-export const GATE = 2;
+// 1 until 4.12; 2 the impulse gate as first written (one control was written under it, a wig, and an
+// eye over what passed showed wigs and hair extensions still inside: they are chosen by length and
+// type, never on impulse); 3 from the same morning, with them out. A pick keeps its gate; the record
+// counts the current gate, and the earlier picks are graded and counted apart.
+export const GATE = 3;
 export const IMPULSE = Object.freeze({ maxPrice: 75, share: 0.5 });
 const KIND_WORDS = Object.freeze({
   tech: /\b(?:power ?banks?|chargers?|charging (?:cable|dock|station)s?|adapters?|adaptors?|usb|type-?c|hdmi|docking|ssd|hdd|hard drives?|memory cards?|routers?|wi-?fi|keyboards?|mouse|monitors?|laptops?|tablets?|computers?|motherboards?|gpu|cpu|projectors?|drones?|printers?|scanners?|smart ?watch(?:es)?|earbuds?|earphones?|headphones?|headsets?|microphones?|amplifiers?|carplay|android auto|dash ?cams?|obd2?|walkie|inverters?|solar panels?|generators?|tv box|gimbals?|\d+ ?mah|\d+ ?(?:gb|tb))\b/i,
-  wardrobe: /\b(?:t-?shirts?|shirts?|singlets?|tank tops?|vests?|hoodies?|sweaters?|sweatshirts?|cardigans?|jackets?|coats?|blazers?|suits?|dress(?:es)?|gowns?|skirts?|pants|trousers|jeans|shorts|leggings|bras?|panties|briefs|boxers?|underwear|lingerie|pajamas?|sleepwear|swimsuits?|swimwear|bikinis?|sneakers|shoes|boots|sandals|heels|loafers|plus size)\b/i,
+  wardrobe: /\b(?:t-?shirts?|shirts?|singlets?|tank tops?|vests?|hoodies?|sweaters?|sweatshirts?|cardigans?|jackets?|coats?|blazers?|suits?|dress(?:es)?|gowns?|skirts?|pants|trousers|jeans|shorts|leggings|bras?|panties|briefs|boxers?|underwear|lingerie|pajamas?|sleepwear|swimsuits?|swimwear|bikinis?|sneakers|shoes|boots|sandals|heels|loafers|plus size|wigs?|hair (?:bundles?|extensions?|weaves?|closures?)|lace front)\b/i,
   parts: /\b(?:fabrics?|yarn|zippers?|rivets?|screws?|bolts?|bearings?|gaskets?|valves?|pumps?|motors?|nozzles?|replacement|spare parts?|repair (?:kit|tool)s?|drills?|saws?|wrench(?:es)?|pliers|screwdrivers?|soldering|multimeters?|welding|grinders?|sanders?|faucets?|pipe fittings?|hoses?)\b/i,
 });
 const KIND_CATEGORIES = Object.freeze({
   tech: /\b(?:electronics?|computers?|phones?|telecommunications|electronic components|security & protection)\b/i,
-  wardrobe: /\b(?:clothing|apparel|underwear|sleepwear|shoes|outerwear|suits|dresses)\b/i,
+  wardrobe: /\b(?:clothing|apparel|underwear|sleepwear|shoes|outerwear|suits|dresses|wigs?|hair extensions?)\b/i,
   parts: /\b(?:tools?|home improvement|hardware|automobiles?|motorcycles?|industrial|machinery|business & industrial|furniture)\b/i,
 });
 // The board's own areas (TREND_CATEGORIES and the fashion and wave areas) that are one of those kinds.
@@ -785,12 +788,12 @@ export function gradePick(pick, { stores = null, listings = 0, orders = null, ch
  * launches against their own controls (both measured by name on the marketplace). An edge only once
  * both of its sides have three grades.
  */
-export function recordOf(sheets = [], { practice = false, gate = GATE } = {}) {
+export function recordOf(sheets = [], { practice = false, gate = GATE, before = null } = {}) {
   // A trial sheet (sealed before the owner saw any output) is kept and graded, and stays outside the record.
   // A pick counts in the record of the gate it was written under (a pick without one is of gate 1).
   const counted = sheets.filter((s) => !s.trial && Boolean(s.practice) === practice);
   const side = (role) => {
-    const all = counted.flatMap((s) => s.picks || []).filter((p) => p.role === role && (p.gate || 1) === gate);
+    const all = counted.flatMap((s) => s.picks || []).filter((p) => p.role === role && (before ? (p.gate || 1) < before : (p.gate || 1) === gate));
     const graded = all.filter((p) => p.grade === "HIT" || p.grade === "MISS");
     const hits = graded.filter((p) => p.grade === "HIT").length;
     return { picks: all.length, graded: graded.length, hits, unread: all.filter((p) => p.grade === "UNREAD").length, open: all.filter((p) => !p.grade).length, rate: graded.length ? Math.round((hits / graded.length) * 1000) / 10 : null };
@@ -873,7 +876,7 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
   if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
   if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);
   const rec = (r) => `calls ${r.call.hits}/${r.call.graded} graded (${r.call.open} open) · controls ${r.control.hits}/${r.control.graded} (${r.control.open} open) · edge ${r.edge ?? "-"} · launches ${r.launch.hits}/${r.launch.graded} (${r.launch.open} open) · their controls ${r.launchControl.hits}/${r.launchControl.graded} (${r.launchControl.open} open) · launch edge ${r.launchEdge ?? "-"}`;
-  if (tally?.notImpulse) out.push(`impulse gate (price to ₪${IMPULSE.maxPrice}; never tech, a sized garment, a part): refused ${tally.refused.not_impulse} · price ${tally.notImpulse.price} · no price read ${tally.notImpulse.unpriced} · tech ${tally.notImpulse.tech} · garments and shoes ${tally.notImpulse.wardrobe} · parts and tools ${tally.notImpulse.parts}`);
+  if (tally?.notImpulse) out.push(`impulse gate (price to ₪${IMPULSE.maxPrice}; never tech, a thing worn by size or type, a part): refused ${tally.refused.not_impulse} · price ${tally.notImpulse.price} · no price read ${tally.notImpulse.unpriced} · tech ${tally.notImpulse.tech} · garments, shoes and wigs ${tally.notImpulse.wardrobe} · parts and tools ${tally.notImpulse.parts}`);
   if (record) out.push(`sealed record: ${rec(record)}`);
   if (practiceRecord) out.push(`practice record (kept and graded, never stamped): ${rec(practiceRecord)}`);
   if (earlier) out.push(`picks written before the impulse gate (kept, graded on their day, counted apart): ${rec(earlier)}`);

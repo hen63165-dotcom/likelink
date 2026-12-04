@@ -84,15 +84,17 @@ call, a control or an early launch only when it is an impulse buy, by three meas
 - **the price:** the median shekel price of its listings is at most ₪75 (about $20); a price that was
   not read never passes;
 - **never bought by its specification:** electronics, computing, phone and car accessories;
-- **never a sized garment or shoe, a part, a material or a tool.**
+- **never a thing worn by its size or type** (a garment, a shoe, a wig or hair extensions), **a part,
+  a material or a tool.**
 
 The kind is read from the store's own category name and its parent's (the radar's weekly category
 tree) and from the listings' own words (the name, or at least half the titles). The refusal is
 `not_impulse`, and the log prints how many fell on each condition.
 
-A pick keeps the gate it was written under (`gate`: 1 until 4.12, 2 from the impulse gate), and each
-gate has its own record: the picks of 3.12 and of the morning of 4.12 stay in the book, are graded
-on their day, and are printed apart ("picks written before the impulse gate").
+A pick keeps the gate it was written under (`gate`: 1 until 4.12; 2 the gate as first written, under
+which one control, a wig, was written before an eye over the view showed wigs still passing; 3 from
+the same morning). The record counts the current gate; the earlier picks stay in the book, are
+graded on their day, and are printed apart ("picks written before the impulse gate").
 
 **What this says about the doors:** Makuake and the design and gadget press launch mostly dear,
 technical things, so few of their stories will pass the gate. An impulse hit starts elsewhere: with

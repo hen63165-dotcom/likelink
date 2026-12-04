@@ -482,7 +482,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const eyes = eyesTally(marks);
   const practiceRecord = recordOf(mine.sheets, { practice: true });
   // Picks written under an earlier gate stay in the book and are graded on their day, counted apart.
-  const earlierRecord = GATE > 1 ? recordOf(mine.sheets, { practice: true, gate: GATE - 1 }) : null;
+  const earlierRecord = GATE > 1 ? recordOf(mine.sheets, { practice: true, before: GATE }) : null;
   const earlier = earlierRecord && ["call", "launch", "control", "launchControl"].some((k) => earlierRecord[k].picks > 0) ? earlierRecord : null;
   for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads, sealing, clock, season: seasonStats, launches, eyes, practiceRecord, earlier })) log(line);
 
