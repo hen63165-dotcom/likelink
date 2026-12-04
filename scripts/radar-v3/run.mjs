@@ -17,7 +17,7 @@ import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } fro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
+import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, AHEAD, aheadPicks, aheadVerdict, gradeAhead, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
 import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
@@ -120,21 +120,30 @@ async function launchReads(mine, today, { net, fetchImpl, log }) {
  * orders, and the radar's own quiet check. Measured again after a week; at most 30 names a run.
  */
 /** One name on the marketplace: the listings counted for it, its replicas among the 50 best sellers, the quiet check. */
-async function measureName(name, { e, suggest, fetchImpl }) {
+async function measureName(name, { e, suggest, fetchImpl, pages = 1 }) {
   let similar = null;
   let rep = null;
   let suggestions = null;
-  try {
-    const res = await aeCall(SEARCH, { keywords: name, tracking_id: e.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "50", sort: "LAST_VOLUME_DESC" }, { env: e, fetchImpl, now: Date.now() });
-    const rr = res?.aliexpress_affiliate_product_query_response?.resp_result;
-    if (Number(rr?.resp_code) === 200) { similar = Number(rr.result?.total_record_count); const raw = rr.result?.products?.product; rep = replicasOf(Array.isArray(raw) ? raw : raw ? [raw] : [], name); }
-    else if (Number(rr?.resp_code) === 405) { similar = 0; rep = { listings: 0, stores: 0, orders: 0 }; }
-  } catch { /* unread */ }
+  let read = 0;
+  const all = [];
+  for (let page = 1; page <= pages; page++) {
+    try {
+      const res = await aeCall(SEARCH, { keywords: name, tracking_id: e.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "50", ...(page > 1 ? { page_no: String(page) } : {}), sort: "LAST_VOLUME_DESC" }, { env: e, fetchImpl, now: Date.now() });
+      const rr = res?.aliexpress_affiliate_product_query_response?.resp_result;
+      if (Number(rr?.resp_code) === 200) { if (page === 1) similar = Number(rr.result?.total_record_count); const raw = rr.result?.products?.product; all.push(...(Array.isArray(raw) ? raw : raw ? [raw] : [])); read = page; }
+      else if (Number(rr?.resp_code) === 405) { if (page === 1) similar = 0; read = page; break; }
+      else break;
+    } catch { break; }
+    // A further page is asked only while the store matched more than the pages already read hold.
+    if (!Number.isFinite(similar) || similar <= page * AHEAD.pageSize) break;
+    await pause(400);
+  }
+  if (read > 0) rep = Number.isFinite(similar) ? replicasOf(all, name) : null;
   if (suggest) {
-    try { const r = await fetchImpl(suggestUrl(name, { hl: "en", gl: "us" }), { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); suggestions = r.status === 200 ? parseSuggest(await r.text()) : null; } catch { suggestions = null; }
+    try { const r = await fetchImpl(suggestUrl(name, { hl: "en", gl: "us" }), { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); suggestions = r.status === 200 ? parseSuggest(await r.text()) : null; } catch { /* unread */ }
     await pause(700);
   }
-  return { similar, rep, check: unknownCheck({ phrase: name, similar: Number.isFinite(similar) ? similar : null, suggestions }) };
+  return { similar, rep, pages: read, check: unknownCheck({ phrase: name, similar: Number.isFinite(similar) ? similar : null, suggestions }) };
 }
 async function suggestDoor(fetchImpl) {
   try { const r = await fetchImpl(`${SUGGEST_HOST}/robots.txt`, { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); return robotsAllows(r.status, r.status === 200 ? await r.text() : "", SUGGEST_PATH); } catch { return false; }
@@ -147,24 +156,36 @@ async function launchChecks(mine, today, { net, env, fetchImpl, log }) {
   const e = aeEnv(env);
   const store = Boolean(e.ALIEXPRESS_APP_KEY && e.ALIEXPRESS_APP_SECRET);
   let asked = 0;
+  let whole = 0;
   let suggest = null;
   for (const [link, name] of Object.entries(names)) {
     const it = items[link];
     if (!it || typeof name !== "string" || !name.trim()) continue;
-    // A measurement taken before the impulse gate holds no price: it is taken again.
-    const stale = !it.m || it.m.name !== name || it.m.price === undefined || Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${it.m.d}T00:00:00Z`)) / 86_400_000) >= 7;
+    // A measurement taken before the impulse gate holds no price, and one taken before the whole reading
+    // (4.12) has none: each is taken again, once.
+    const stale = !it.m || it.m.name !== name || it.m.price === undefined || it.a === undefined || Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${it.m.d}T00:00:00Z`)) / 86_400_000) >= 7;
     if (stale && net && store && asked < 30) {
       asked++;
       if (suggest === null) suggest = await suggestDoor(fetchImpl);
       const got = await measureName(name, { e, suggest, fetchImpl });
       const { similar, rep, check } = got;
       it.m = { d: today, name, similar: Number.isFinite(similar) ? similar : null, ...(rep || { listings: null, stores: null, orders: null, price: null }), quiet: quietOf(check), reason: check.reason, buzz: check.buzz || [] };
+      // 🥚 Before the first store: when the first page shows under three stores and the store matched more
+      // than one page holds, the whole answer is read (up to AHEAD.pages pages), so "under three" is a count.
+      it.a = { ...it.m, pages: 1 };
+      if (Number.isFinite(it.m.similar) && Number.isFinite(it.m.stores) && it.m.stores < HUNTER.band.min && it.m.similar > AHEAD.pageSize && it.m.similar <= AHEAD.pages * AHEAD.pageSize && it.m.quiet === "QUIET" && whole < AHEAD.perRun) {
+        whole++;
+        const all = await measureName(name, { e, suggest: false, fetchImpl, pages: AHEAD.pages });
+        if (all.rep && Number.isFinite(all.similar)) it.a = { ...it.m, similar: all.similar, ...all.rep, pages: all.pages };
+      }
     }
-    rows.push({ link, title: it.t, door: it.door, seen: it.seen, name, m: it.m || null, verdict: launchVerdict(it.m) });
+    const a = it.a || (it.m ? { ...it.m, pages: 1 } : null);
+    rows.push({ link, title: it.t, door: it.door, seen: it.seen, name, m: it.m || null, verdict: launchVerdict(it.m), a, ahead: aheadVerdict(a) });
   }
   const verdicts = {};
-  for (const r of rows) verdicts[r.verdict] = (verdicts[r.verdict] || 0) + 1;
-  return { named: rows.length, measured: rows.filter((r) => r.m).length, asked, verdicts, rows };
+  const ahead = {};
+  for (const r of rows) { verdicts[r.verdict] = (verdicts[r.verdict] || 0) + 1; ahead[r.ahead] = (ahead[r.ahead] || 0) + 1; }
+  return { named: rows.length, measured: rows.filter((r) => r.m).length, asked, verdicts, ahead, rows };
 }
 
 let modelOnce;
@@ -362,7 +383,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   await customsVectors(state, mine, { net, log });
   const launches = await launchReads(mine, today, { net, fetchImpl, log });
   const lc = await launchChecks(mine, today, { net, env, fetchImpl, log });
-  Object.assign(launches, { named: lc.named, measured: lc.measured, verdicts: lc.verdicts });
+  Object.assign(launches, { named: lc.named, measured: lc.measured, verdicts: lc.verdicts, ahead: lc.ahead });
   const box = boxReport(state, today);
   const clock = idClock(state.pool);
   const h = hunt(state, today, { concepts });
@@ -393,9 +414,23 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     const e = aeEnv(env);
     const canAsk = net && Boolean(e.ALIEXPRESS_APP_KEY && e.ALIEXPRESS_APP_SECRET);
     let door = null;
+    let aheadAsked = 0;
     for (const s of mine.sheets) {
       const next = [];
       for (const p of s.picks) {
+        if (p.role === "ahead") {
+          // Before the first store: read again every few days, so the day the stores arrive is seen (the lead).
+          const last = mine.aheadReads?.[p.key]?.d || p.at;
+          const dueNow = today >= p.due;
+          const since = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${last}T00:00:00Z`)) / 86_400_000);
+          if (p.grade || today <= p.at || !(dueNow || since >= AHEAD.recheckDays) || !canAsk || aheadAsked >= AHEAD.perRun) { next.push(p.grade || today <= p.at ? p : gradeAhead(p, null, today)); continue; }
+          aheadAsked++;
+          const got = await measureName(p.name, { e, suggest: false, fetchImpl, pages: AHEAD.pages });
+          const m = got.rep && Number.isFinite(got.similar) ? { ...got.rep, similar: got.similar, pages: got.pages } : null;
+          if (m) (mine.aheadReads ||= {})[p.key] = { d: today, stores: m.stores, listings: m.listings, orders: m.orders, price: m.price ?? null, similar: m.similar };
+          next.push(gradeAhead(p, m, today));
+          continue;
+        }
         if (p.grade || today < p.due) { next.push(p); continue; }
         if (p.role === "launch" || p.role === "launch-control") {
           let got = null;
@@ -416,6 +451,8 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   let sha = already?.sha || null;
   let ots = already ? already.ots.length : null;
   const fromLaunches = launchPicks(lc.rows, mine.sheets, today);
+  // 🥚 Before the first store: named from an outside door, under three stores by the store's whole answer.
+  const fromAhead = aheadPicks(lc.rows, mine.sheets, today);
   const mineToday = mine.sheets.find((s) => s.d === today && !s.trial);
   // Beside the launch picks, controls measured the same way (by name, on the marketplace): names
   // from the day's control pool that the same measurement finds inside the band and quiet.
@@ -447,7 +484,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     const want = Math.min(HUNTER.maxControls, Math.max(HUNTER.minControls, mineToday.picks.filter((p) => p.role === "call" && ofGate(p)).length + picks.calls.length));
     const room = Math.max(0, want - mineToday.picks.filter((p) => p.role === "control" && ofGate(p)).length);
     const onSheet = new Set(mineToday.picks.map((p) => `${p.role}|${p.key}`));
-    const more = [...picks.calls, ...fromLaunches, ...launchControls, ...picks.controls.filter((p) => !onSheet.has(`control|${p.key}`)).slice(0, room)].map(based).map(pack);
+    const more = [...picks.calls, ...fromLaunches, ...fromAhead, ...launchControls, ...picks.controls.filter((p) => !onSheet.has(`control|${p.key}`)).slice(0, room)].map(based).map(pack);
     const next = addToSheet(mineToday, more);
     if (next !== mineToday) {
       next.sha = sha256(next.text);
@@ -459,7 +496,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   } else if (mineToday) {
     log("hunter: today's sheet was sealed by an earlier run and stays as it is");
   } else {
-    const all = [...picks.calls, ...fromLaunches, ...launchControls, ...picks.controls].map(based);
+    const all = [...picks.calls, ...fromLaunches, ...fromAhead, ...launchControls, ...picks.controls].map(based);
     const text = sheetText(today, all);
     if (sealing) {
       sha = sha256(text);
@@ -484,7 +521,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const practiceRecord = recordOf(mine.sheets, { practice: true });
   // Picks written under an earlier gate stay in the book and are graded on their day, counted apart.
   const earlierRecord = GATE > 1 ? recordOf(mine.sheets, { practice: true, before: GATE }) : null;
-  const earlier = earlierRecord && ["call", "launch", "control", "launchControl"].some((k) => earlierRecord[k].picks > 0) ? earlierRecord : null;
+  const earlier = earlierRecord && ["call", "launch", "control", "launchControl", "ahead"].some((k) => earlierRecord[k].picks > 0) ? earlierRecord : null;
   for (const line of publicLines({ box, tally: h.tally, picks, record, sha, ots, reads, sealing, clock, season: seasonStats, launches, eyes, practiceRecord, earlier })) log(line);
 
   mkdirSync(out, { recursive: true });
@@ -496,7 +533,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
   const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
   const show = (o) => ({ key: o.key, price: o.price ?? null, categoryNames: o.categoryNames || [], eye: eyeOf(o.key), customs: o.customs || null, keys: o.keys, season: extra.season[o.key] || null, ageDays: extra.age[o.key] ?? null, oldest: extra.oldest[o.key] || null, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
-  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), unnamed: launches.unnamed, checked: lc.rows.map((r) => ({ ...r, eye: eyeOf(r.link) })) }, eyes, practiceRecord, earlierRecord: earlier, gate: GATE, sheetToday: (mine.sheets.find((s) => s.d === today && !s.trial)?.picks || []).map((p) => ({ key: p.key, role: p.role, gate: p.gate || 1, stores: p.stores, orders: p.orders, due: p.due })), clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
+  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), unnamed: launches.unnamed, checked: lc.rows.map((r) => ({ ...r, eye: eyeOf(r.link) })) }, eyes, practiceRecord, earlierRecord: earlier, gate: GATE, sheetToday: (mine.sheets.find((s) => s.d === today && !s.trial)?.picks || []).map((p) => ({ key: p.key, role: p.role, gate: p.gate || 1, stores: p.stores, orders: p.orders, due: p.due })), ahead: mine.sheets.filter((s) => !s.trial).flatMap((s) => s.picks.filter((p) => p.role === "ahead").map((p) => ({ key: p.key, door: p.door || null, link: p.link || null, at: p.at, due: p.due, base: p.base, grade: p.grade || null, by: p.by || null, lead: p.lead ?? null, storesAt: p.storesAt ?? null, priceAt: p.priceAt ?? null, last: mine.aheadReads?.[p.key] || null }))), clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
   return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };

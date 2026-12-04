@@ -649,6 +649,32 @@ export function launchVerdict(m, { rules = HUNTER } = {}) {
   return "EARLY";
 }
 
+// 🥚 Before the first store (the owner, 4.12, over a pick that three stores already sold: "we need it long
+// before the stores, otherwise what is it worth"). A launch or a story from a door outside the marketplace
+// whose name the marketplace does not sell yet: the store's WHOLE answer for the name was read (at most
+// `pages` pages of 50, its best sellers first) and fewer than three different stores hold the name, the
+// market reads quiet, and the thing is an impulse kind by its name (a price is asked only when a listing
+// has one). It is written down that day with what was read; its grade is the day the stores arrive:
+// three or more different stores holding the name at an impulse price, by its day (30 days). Read again
+// every `recheckDays` days, so the lead is measured in days. No control stands beside it yet: its proof is
+// the timing itself (under three stores on the written day, three or more on a later one), and a name is
+// only the sellers' words, never a picture — both said wherever the record is shown.
+export const AHEAD = Object.freeze({ days: 30, recheckDays: 3, pages: 3, pageSize: 50, perRun: 20 });
+
+/** Why a named launch or story is ahead of the stores ("AHEAD"), or why not. */
+export function aheadVerdict(m, { rules = HUNTER } = {}) {
+  if (!m || !Number.isFinite(m.stores) || !Number.isFinite(m.similar)) return "UNREAD";
+  if (m.quiet === "KNOWN") return "KNOWN";
+  if (m.quiet !== "QUIET") return "UNREAD";
+  // The count is whole only when everything the store matched was on the pages that were read.
+  if (m.similar > (m.pages || 1) * AHEAD.pageSize) return "INCOMPLETE";
+  if (m.stores >= rules.band.min) return "IN_STORES";
+  if (m.orders > rules.orders.max) return "SELLING";
+  // With nothing listed there is no price to read: the kind alone decides, and the price is asked on the grade's day.
+  if (impulseRefusal({ name: m.name, price: m.listings > 0 ? m.price : 1 })) return "NOT_IMPULSE";
+  return "AHEAD";
+}
+
 /** The owner's eye test in numbers: how many of each mark, and the share she called wow. */
 export function eyesTally(marks = []) {
   const t = { wow: 0, known: 0, junk: 0 };
@@ -703,13 +729,14 @@ const RULE_TEXT = { 1: `hit=${HUNTER.hitStores}stores-or-noise`, 2: `hit=x2order
 
 /** The sheet's text: one line a pick, sorted, under a header that names the rule. */
 export function sheetText(day, picks = [], { rule = RULE } = {}) {
-  const lines = picks.map((p) => `${p.key}|${p.role}|${p.at}|${p.stores}|${p.before ?? ""}|${p.orders}|${p.families.join("+") || "-"}|${p.similar ?? ""}|${p.due}${p.base ? `|base=${p.base.stores}/${p.base.orders}` : ""}`).sort();
+  const lines = picks.map((p) => `${p.key}|${p.role}|${p.at}|${p.stores}|${p.before ?? ""}|${p.orders}|${p.families.join("+") || "-"}|${p.similar ?? ""}|${p.due}${p.base ? `|base=${p.base.stores}/${p.base.orders}` : ""}${p.role === "ahead" ? `|hit=${HUNTER.band.min}stores-to-${IMPULSE.maxPrice}ils-by-due` : ""}`).sort();
   return [`hunter|v${HUNTER.v}|${day}|${RULE_TEXT[rule] || RULE_TEXT[RULE]}|days=${HUNTER.gradeDays}`, ...lines].join("\n");
 }
 
 /** A pick measured by its name on the marketplace (a launch, or a control measured the same way). */
 export function nameRow(name, m, role, today, { rules = HUNTER, link = null, door = null } = {}) {
-  return { key: name, name, role, rule: RULE, gate: GATE, ...(link ? { link } : {}), ...(door ? { door } : {}), at: today, due: addDays(today, rules.gradeDays), stores: m.stores, before: null, orders: m.orders, families: role === "launch" ? ["launch", "factories"] : ["factories"], similar: m.similar, base: { stores: m.stores, orders: m.orders } };
+  const families = role === "launch" ? ["launch", "factories"] : role === "ahead" ? ["launch"] : ["factories"];
+  return { key: name, name, role, rule: RULE, gate: GATE, ...(link ? { link } : {}), ...(door ? { door } : {}), at: today, due: addDays(today, role === "ahead" ? AHEAD.days : rules.gradeDays), stores: m.stores, before: null, orders: m.orders, families, similar: m.similar, base: { stores: m.stores, orders: m.orders } };
 }
 
 /**
@@ -717,10 +744,41 @@ export function nameRow(name, m, role, today, { rules = HUNTER, link = null, doo
  * quiet (launchVerdict EARLY). One pick a launch, never again while it is open or was picked before.
  */
 export function launchPicks(rows = [], sheets = [], today, { rules = HUNTER } = {}) {
-  const had = new Set(sheets.flatMap((s) => s.picks || []).filter((p) => p.role === "launch").map((p) => p.link));
+  // A story written down before the stores is never picked a second time once they arrive: one claim a story.
+  const had = new Set(sheets.flatMap((s) => s.picks || []).filter((p) => p.role === "launch" || p.role === "ahead").map((p) => p.link));
   return rows.filter((r) => r.verdict === "EARLY" && r.m && r.m.d === today && !had.has(r.link))
     .map((r) => nameRow(r.name, r.m, "launch", today, { rules, link: r.link, door: r.door }))
     .sort((a, b) => (a.key < b.key ? -1 : 1));
+}
+
+/**
+ * The stories that become "before the first store" picks: named from an outside door and, by the whole
+ * reading of the marketplace today, ahead of the stores (aheadVerdict AHEAD). One pick a story, ever.
+ */
+export function aheadPicks(rows = [], sheets = [], today, { rules = HUNTER } = {}) {
+  const had = new Set(sheets.flatMap((s) => s.picks || []).filter((p) => p.role === "ahead" || p.role === "launch").map((p) => p.link));
+  return rows.filter((r) => r.ahead === "AHEAD" && r.a && r.a.d === today && !had.has(r.link))
+    .map((r) => nameRow(r.name, r.a, "ahead", today, { rules, link: r.link, door: r.door }))
+    .sort((a, b) => (a.key < b.key ? -1 : 1));
+}
+
+/**
+ * An ahead pick's grade, never edited after. HIT the first day the same reading finds three or more
+ * different stores holding its name at an impulse price (`lead`: the days since it was written). MISS
+ * when the stores came at a price over the line, or when its day came and they had not. Open while its
+ * day has not come; UNREAD when nothing could be read three days past it.
+ */
+export function gradeAhead(pick, m = null, today, { rules = HUNTER } = {}) {
+  if (!pick || pick.grade || pick.role !== "ahead" || !DAY.test(String(today || "")) || today <= pick.at) return pick;
+  const read = m && Number.isFinite(m.stores);
+  const lead = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${pick.at}T00:00:00Z`)) / 86_400_000);
+  if (read && m.stores >= rules.band.min) {
+    if (Number.isFinite(m.price) && m.price > 0 && m.price <= IMPULSE.maxPrice) return { ...pick, grade: "HIT", by: "stores", storesAt: m.stores, ordersAt: Number.isFinite(m.orders) ? m.orders : null, priceAt: m.price, lead, gradedOn: today };
+    if (Number.isFinite(m.price) && m.price > IMPULSE.maxPrice) return { ...pick, grade: "MISS", by: "price", storesAt: m.stores, priceAt: m.price, gradedOn: today };
+  }
+  if (today < pick.due) return pick;
+  if (read) return { ...pick, grade: "MISS", storesAt: m.stores, gradedOn: today };
+  return today > addDays(pick.due, rules.unreadDays) ? { ...pick, grade: "UNREAD", gradedOn: today } : pick;
 }
 
 /**
@@ -816,8 +874,12 @@ export function recordOf(sheets = [], { practice = false, gate = GATE, before = 
   const control = side("control");
   const launch = side("launch");
   const launchControl = side("launch-control");
+  // Before the first store: no control yet, so no edge; the median lead of its hits, in days.
+  const ahead = side("ahead");
+  const leads = counted.flatMap((s) => s.picks || []).filter((p) => p.role === "ahead" && p.grade === "HIT" && Number.isFinite(p.lead) && (before ? (p.gate || 1) < before : (p.gate || 1) === gate)).map((p) => p.lead).sort((x, y) => x - y);
+  ahead.leadDays = leads.length ? leads[Math.floor((leads.length - 1) / 2)] : null;
   const edgeOf = (a, b) => (a.graded >= 3 && b.graded >= 3 ? Math.round((a.rate - b.rate) * 10) / 10 : null);
-  return { call, launch, control, launchControl, edge: edgeOf(call, control), launchEdge: edgeOf(launch, launchControl) };
+  return { call, launch, control, launchControl, ahead, edge: edgeOf(call, control), launchEdge: edgeOf(launch, launchControl) };
 }
 
 /**
@@ -885,11 +947,12 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
   if (season) out.push(season.trusted === false ? "year-ago reading: failed its own self-check today, so it is not used" : `year-ago reading: asked ${season.asked} · comes back every year ${season.seasonal} · steady ${season.steady} · unmeasured ${season.unmeasured}`);
   if (launches) out.push(`launches upstream (collected, not counted): ${launches.doors.map((d) => `${d.id} ${d.state}${d.state === "OK" ? ` · ${d.entries} in the feed, ${d.fresh} new` : ""}`).join(" · ")} · kept ${launches.kept} over ${launches.days} days`);
   if (launches?.verdicts) out.push(`launches on the marketplace: named ${launches.named} · measured ${launches.measured} · ${Object.entries(launches.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
+  if (launches?.ahead) out.push(`before the first store (the store's whole answer for the name, under ${HUNTER.band.min} stores, quiet, an impulse kind): ${Object.entries(launches.ahead).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
   if (eyes) out.push(`the owner's eye test: marked ${eyes.all} · wow ${eyes.wow} · known ${eyes.known} · junk ${eyes.junk} · wow share ${eyes.wowPct ?? "-"}% (her goal ${eyes.goalPct}%)`);
   if (picks && (picks.seasonal || picks.old)) out.push(`refused after the market: returns every year ${picks.seasonal.length} · old on the market by the clock ${picks.old.length}`);
   if (picks) out.push(`${sealing ? "sheet" : "look only, nothing sealed"}: calls ${picks.calls.length} · controls ${picks.controls.length} · known to the market ${picks.known.length} · waiting for a reading ${picks.unmeasured.length}`);
   if (sha) out.push(`sheet sha256: ${sha}${ots === null ? "" : ` · calendars ${ots}`}`);
-  const rec = (r) => `calls ${r.call.hits}/${r.call.graded} graded (${r.call.open} open) · controls ${r.control.hits}/${r.control.graded} (${r.control.open} open) · edge ${r.edge ?? "-"} · launches ${r.launch.hits}/${r.launch.graded} (${r.launch.open} open) · their controls ${r.launchControl.hits}/${r.launchControl.graded} (${r.launchControl.open} open) · launch edge ${r.launchEdge ?? "-"}`;
+  const rec = (r) => `calls ${r.call.hits}/${r.call.graded} graded (${r.call.open} open) · controls ${r.control.hits}/${r.control.graded} (${r.control.open} open) · edge ${r.edge ?? "-"} · launches ${r.launch.hits}/${r.launch.graded} (${r.launch.open} open) · their controls ${r.launchControl.hits}/${r.launchControl.graded} (${r.launchControl.open} open) · launch edge ${r.launchEdge ?? "-"}${r.ahead ? ` · before the first store ${r.ahead.hits}/${r.ahead.graded} (${r.ahead.open} open${r.ahead.leadDays === null ? "" : `, median lead ${r.ahead.leadDays} days`})` : ""}`;
   if (tally?.notImpulse) out.push(`impulse gate (price to ₪${IMPULSE.maxPrice}; never tech, a thing worn by size or type, a part): refused ${tally.refused.not_impulse} · price ${tally.notImpulse.price} · no price read ${tally.notImpulse.unpriced} · tech ${tally.notImpulse.tech} · garments, shoes and wigs ${tally.notImpulse.wardrobe} · parts and tools ${tally.notImpulse.parts}`);
   if (record) out.push(`sealed record: ${rec(record)}`);
   if (practiceRecord) out.push(`practice record (kept and graded, never stamped): ${rec(practiceRecord)}`);

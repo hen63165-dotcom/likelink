@@ -7,7 +7,7 @@ import { constants, createDecipheriv, generateKeyPairSync, privateDecrypt } from
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GATE, IMPULSE, impulseRefusal, categoryNamesOf, RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
+import { GATE, IMPULSE, impulseRefusal, categoryNamesOf, RULE, addToSheet, markTrials, launchControlsWanted, launchPicks, nameRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, AHEAD, aheadPicks, aheadVerdict, gradeAhead, parseLaunches, customsLines, customsOf, OUTSIDE, isForBrand, makerMarks, HUNTER, ageDaysOf, boxReport, familiesOf, gradePick, headOf, hunt, idClock, indexSignals, isWeatherSeasonal, keysOf, nameOf, objectsOf, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../radar-v3/lib/hunter.js";
 import { HUNTER_STATE, VIEW_FILE, packVector, run, sealView, unpackVector } from "../scripts/radar-v3/run.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
 
@@ -744,6 +744,124 @@ test("a launch on the marketplace: its replicas are the listings that hold its w
     if (hostOf(link) === "makuake.com") assert.match(link, /^https:\/\/www\.makuake\.com\/project\/[a-z0-9_-]+\/$/);
     assert.match(name, /^[a-z]+( [a-z]+){1,3}$/, `"${name}": two to four plain words`);
   }
+});
+
+// 🥚 The owner, 4.12, over a pick three stores already sold: "we need it long before the stores, otherwise
+// what is it worth". A story named from an outside door that the marketplace does not sell yet is written
+// down that day; its grade is the day the stores arrive. The numbers are the real readings of 4.12.
+test("before the first store: written while under three stores hold the name, graded the day they arrive", () => {
+  const read = (over) => ({ d: TODAY, name: "opera mask sliding puzzle", similar: 0, listings: 0, stores: 0, orders: 0, price: null, quiet: "QUIET", pages: 1, ...over });
+  assert.equal(aheadVerdict(read()), "AHEAD", "the store's search returns nothing for the name");
+  assert.equal(aheadVerdict(read({ similar: 63, pages: 1 })), "INCOMPLETE", "63 matched and one page of 50 was read: under three is no count yet");
+  assert.equal(aheadVerdict(read({ similar: 63, pages: 2 })), "AHEAD", "the whole answer was read");
+  assert.equal(aheadVerdict(read({ similar: 892, pages: 3, listings: 2, stores: 2, orders: 47, price: 11.99 })), "INCOMPLETE", "a name the store matches 892 times is never counted from 150");
+  assert.equal(aheadVerdict(read({ similar: 6, listings: 3, stores: 3, orders: 127, price: 11.19 })), "IN_STORES", "three stores already sell it: the pen of 4.12");
+  assert.equal(aheadVerdict(read({ similar: 20, listings: 1, stores: 1, orders: 900, price: 20 })), "SELLING");
+  assert.equal(aheadVerdict(read({ quiet: "KNOWN" })), "KNOWN");
+  assert.equal(aheadVerdict(read({ quiet: "UNMEASURED" })), "UNREAD");
+  assert.equal(aheadVerdict(read({ stores: null })), "UNREAD");
+  assert.equal(aheadVerdict(read({ name: "semi solid power bank" })), "NOT_IMPULSE", "the kind decides when nothing is listed");
+  assert.equal(aheadVerdict(read({ similar: 4, listings: 2, stores: 2, orders: 5, price: 180 })), "NOT_IMPULSE", "a listed price over the line");
+  assert.equal(aheadVerdict(read({ similar: 4, listings: 2, stores: 2, orders: 5, price: 19 })), "AHEAD");
+  assert.deepEqual([AHEAD.days, AHEAD.recheckDays, AHEAD.pages, AHEAD.pageSize], [30, 3, 3, 50]);
+
+  const link = "https://www.yankodesign.com/2026/12/03/opera-masks/";
+  const rows = [
+    { link, door: "yankodesign", name: "opera mask sliding puzzle", a: read(), ahead: "AHEAD" },
+    { link: "https://odditymall.com/x/", door: "odditymall", name: "wooden dragon automaton", a: read({ name: "wooden dragon automaton", similar: 63 }), ahead: "INCOMPLETE" },
+    { link: "https://odditymall.com/y/", door: "odditymall", name: "old reading", a: read({ d: day(-2) }), ahead: "AHEAD" },
+  ];
+  const picks = aheadPicks(rows, [], TODAY);
+  assert.equal(picks.length, 1, "only a name read today and ahead of the stores");
+  const p = picks[0];
+  assert.deepEqual([p.key, p.role, p.at, p.due, p.base, p.families, p.gate, p.link, p.door], ["opera mask sliding puzzle", "ahead", TODAY, day(30), { stores: 0, orders: 0 }, ["launch"], GATE, link, "yankodesign"]);
+  assert.match(sheetText(TODAY, [p]), /\nopera mask sliding puzzle\|ahead\|.*\|base=0\/0\|hit=3stores-to-75ils-by-due$/, "the line names its own rule");
+  assert.equal(aheadPicks(rows, [{ d: TODAY, practice: true, picks: [p] }], TODAY).length, 0, "one claim a story, ever");
+  assert.equal(launchPicks([{ link, name: p.key, door: "yankodesign", verdict: "EARLY", m: read({ similar: 9, listings: 4, stores: 4, orders: 120, price: 20 }) }], [{ d: TODAY, practice: true, picks: [p] }], TODAY).length, 0, "and never a second claim once the stores came");
+
+  // The grade: the first day three stores hold the name at an impulse price, with the lead in days.
+  assert.equal(gradeAhead(p, { stores: 0, listings: 0, orders: 0, price: null }, TODAY), p, "never on its own day");
+  assert.equal(gradeAhead(p, { stores: 2, listings: 2, orders: 9, price: 18 }, day(6)), p, "two stores: still open");
+  const hit = gradeAhead(p, { stores: 4, listings: 5, orders: 60, price: 23.5 }, day(9));
+  assert.deepEqual([hit.grade, hit.by, hit.storesAt, hit.ordersAt, hit.priceAt, hit.lead, hit.gradedOn], ["HIT", "stores", 4, 60, 23.5, 9, day(9)]);
+  assert.equal(gradeAhead(hit, { stores: 0 }, day(30)), hit, "a grade is never edited");
+  const dear = gradeAhead(p, { stores: 5, listings: 5, orders: 10, price: 240 }, day(12));
+  assert.deepEqual([dear.grade, dear.by, dear.priceAt], ["MISS", "price", 240], "the stores came, and it is no impulse buy");
+  assert.equal(gradeAhead(p, { stores: 3, listings: 3, orders: 2, price: null }, day(12)), p, "an unread price never passes; it waits");
+  assert.deepEqual((({ grade, storesAt, gradedOn }) => [grade, storesAt, gradedOn])(gradeAhead(p, { stores: 1, listings: 1, orders: 0, price: 9 }, day(30))), ["MISS", 1, day(30)]);
+  assert.equal(gradeAhead(p, null, day(31)), p, "unread on its day: it waits three days");
+  assert.equal(gradeAhead(p, null, day(34)).grade, "UNREAD");
+  assert.equal(gradeAhead({ ...p, role: "launch" }, { stores: 9, price: 10 }, day(9)).grade, undefined, "only an ahead pick is graded this way");
+
+  // The record: its own side, no edge (no control stands beside it yet), the median lead of its hits.
+  const miss = gradeAhead({ ...p, key: "b" }, { stores: 0, listings: 0, orders: 0, price: null }, day(30));
+  const rec = recordOf([{ d: TODAY, practice: true, picks: [hit, miss, { ...p, key: "c" }, { ...hit, key: "d", lead: 21 }] }], { practice: true });
+  assert.deepEqual([rec.ahead.picks, rec.ahead.graded, rec.ahead.hits, rec.ahead.open, rec.ahead.rate, rec.ahead.leadDays], [4, 3, 2, 1, 66.7, 9]);
+  assert.equal(recordOf([], { practice: true }).ahead.leadDays, null);
+  const lines = publicLines({ practiceRecord: rec, launches: { doors: [], kept: 0, days: 0, verdicts: {}, named: 3, measured: 3, ahead: { AHEAD: 1, INCOMPLETE: 1, IN_STORES: 1 } } }).join("\n");
+  assert.match(lines, /before the first store \(the store's whole answer for the name, under 3 stores, quiet, an impulse kind\): AHEAD 1 · INCOMPLETE 1 · IN_STORES 1/);
+  assert.match(lines, /practice record .*before the first store 2\/3 \(1 open, median lead 9 days\)/);
+  assert.doesNotMatch(lines, /opera|puzzle|dragon/);
+});
+
+test("before the first store, by itself: the name is read whole, written down, read again, and graded the day three stores sell it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "hunter-in-"));
+  const out = mkdtempSync(join(tmpdir(), "hunter-out-"));
+  const env = { AUTOPILOT_SECRET: "a-test-secret-of-its-own", ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t" };
+  const put = (w) => {
+    writeFileSync(join(dir, "fresh.json"), JSON.stringify(w.pool));
+    writeFileSync(join(dir, "items.json"), JSON.stringify(w.items));
+    writeFileSync(join(dir, "embeds.json"), JSON.stringify({ model: "test", vecs: Object.fromEntries(Object.entries(w.vectors).map(([k, v]) => [k, packVector(v)])) }));
+  };
+  const names = JSON.parse(readFileSync("radar-v3/launch-names.json", "utf8")).names;
+  const [storyLink, storyName] = Object.entries(names).find(([l]) => /yankodesign/.test(l));
+  // The door's feed carries the story; the store's answer for its name is what `market` says that day.
+  let market = { total: 0, products: [] };
+  const asked = [];
+  const feed = `<rss><channel><item><title>A story</title><link>${storyLink.replace(/&/g, "&amp;")}</link></item></channel></rss>`;
+  const net = async (url, init) => {
+    if (init?.method === "POST") {
+      const body = String(init.body || "");
+      const mine = body.includes(encodeURIComponent(storyName).replace(/%20/g, "+")) || body.includes(encodeURIComponent(storyName));
+      if (mine) asked.push(/page_no=(\d+)/.exec(body)?.[1] || "1");
+      const r = mine ? market : { total: 12, products: [] };
+      return { ok: true, status: 200, json: async () => ({ aliexpress_affiliate_product_query_response: { resp_result: r.total === 0 ? { resp_code: 405 } : { resp_code: 200, result: { total_record_count: r.total, products: { product: r.products } } } } }) };
+    }
+    if (/robots\.txt$/.test(url)) return { status: 404, text: async () => "" };
+    if (/yankodesign\.com\/feed/.test(url)) return { status: 200, text: async () => feed };
+    return { status: 200, text: async () => JSON.stringify(["q", []]), arrayBuffer: async () => new ArrayBuffer(8) };
+  };
+  const w = world();
+  put(w);
+  const open = () => JSON.parse(openAny(readFileSync(join(out, HUNTER_STATE)), stateKeys(env)).files["hunter.json"]);
+  const logs = [];
+  await run({ dir, out, env, fetchImpl: net, log: (l) => logs.push(l), mode: { seal: false, trial: [] } });
+  const pick = open().sheets[0].picks.find((p) => p.role === "ahead");
+  assert.ok(pick, "the store returns nothing for the name: written down before the first store");
+  assert.deepEqual([pick.key, pick.at, pick.due, pick.base, pick.grade], [storyName, TODAY, day(30), { stores: 0, orders: 0 }, undefined]);
+  assert.ok(open().sheets[0].text.includes(`${storyName}|ahead|`));
+  assert.ok(logs.some((l) => /before the first store \(.*\): .*AHEAD 1/.test(l)));
+  // Two days later: too soon to read again. Four days later: read again, two stores, still open.
+  const at = (n) => { const later = { pool: {}, items: w.items, vectors: w.vectors }; for (const [k, e] of Object.entries(w.pool)) later.pool[k] = { ...e, seen: day(n) }; put(later); };
+  const listing = (shop, price) => ({ product_title: `New ${storyName} toy`, shop_id: String(shop), lastest_volume: 7, target_sale_price: String(price) });
+  asked.length = 0;
+  at(2);
+  await run({ dir, out, env, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [] } });
+  assert.equal(asked.length, 0, "not read again before three days passed");
+  market = { total: 2, products: [listing(1001, 24), listing(1002, 26)] };
+  at(4);
+  await run({ dir, out, env, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [] } });
+  assert.equal(open().sheets[0].picks.find((p) => p.role === "ahead").grade, undefined);
+  assert.deepEqual((({ d, stores }) => [d, stores])(open().aheadReads[storyName]), [day(4), 2]);
+  // Nine days after it was written three stores sell it at an impulse price: a hit, nine days ahead.
+  market = { total: 3, products: [listing(1001, 24), listing(1002, 26), listing(1003, 22)] };
+  at(9);
+  const logs9 = [];
+  await run({ dir, out, env, fetchImpl: net, log: (l) => logs9.push(l), mode: { seal: false, trial: [] } });
+  const hit = open().sheets[0].picks.find((p) => p.role === "ahead");
+  assert.deepEqual([hit.grade, hit.by, hit.storesAt, hit.priceAt, hit.lead, hit.gradedOn], ["HIT", "stores", 3, 24, 9, day(9)]);
+  assert.ok(logs9.some((l) => /practice record .*before the first store 1\/1 \(0 open, median lead 9 days\)/.test(l)));
+  assert.ok(![...logs, ...logs9].join("\n").includes(storyName), "a product in the log");
 });
 
 test("the owner's eye test is counted as she marks it, and no product is named in the marks file", () => {

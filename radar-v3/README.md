@@ -105,6 +105,30 @@ Cute Kawaii, The Toy Book, The Toy Insider and Toy World Magazine. Not connected
 Spoon & Tamago and Hypebeast (mostly not products); Dude I Want That, grape and ToyNews had no feed at
 the address tried; Netlab, Fashion Press and Dengeki Hobby are closed by their own rules or unreadable.
 
+## 🥚 Before the first store (4.12)
+
+The owner, over the first pick after the impulse gate (a pen three stores already sold): "we need it long
+before the stores, otherwise what is it worth". A pick inside the band is early; this one is earlier.
+
+- **What it is.** A launch or a story from a door outside the marketplace, named by hand in
+  `launch-names.json`, that the marketplace does not sell yet: the store's **whole** answer for the name
+  was read (its best sellers first, up to 3 pages of 50) and fewer than three different stores hold the
+  name; the market reads quiet; the thing is an impulse kind by its name (a price is asked only when a
+  listing has one). `aheadVerdict`: AHEAD, or why not (INCOMPLETE when the store matched more than was
+  read, IN_STORES, SELLING, KNOWN, NOT_IMPULSE, UNREAD).
+- **What is written.** Role `ahead` on the day's sheet, with what was read that day (`base`) and its own
+  rule on its line (`hit=3stores-to-75ils-by-due`). One claim a story, ever; a story written down before
+  the stores is never picked again as a launch once they come.
+- **The grade.** Read again every 3 days. HIT the first day three or more different stores hold the name
+  at an impulse price (to ₪75), with the lead in days since it was written. MISS when the stores came at
+  a price over the line, or when its day (30 days) came and they had not. UNREAD three days past it.
+  Never edited.
+- **Its limits, said wherever its record is shown.** No control stands beside it yet, so no edge is
+  printed: its proof is the timing (under three stores on the written day, three or more on a later one).
+  A name is the sellers' words, never a picture: a thing sold under other words reads as absent, and a
+  later seller using the words reads as an arrival. Most stories never reach the stores; the record says
+  how many did.
+
 ## The doors outside AliExpress, read on 4.12 (Actions run 47283577605)
 
 - **Open, collected from 4.12** (each site's own feed, after its own robots.txt): the design and gadget
