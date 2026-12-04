@@ -80,7 +80,10 @@ export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "for_b
 // eye over what passed showed wigs and hair extensions still inside: they are chosen by length and
 // type, never on impulse); 3 from the same morning, with them out. A pick keeps its gate; the record
 // counts the current gate, and the earlier picks are graded and counted apart.
-export const GATE = 3;
+// 4 (4.12, the eye): a story's pick needs the picture's word. Its stores, orders and price are those
+// of the listings whose photo shows the same object as the story's own picture (radar-v3/lib/eye.js);
+// a story with no picture, or a question the store answered with nothing alike, is never a pick.
+export const GATE = 4;
 export const IMPULSE = Object.freeze({ maxPrice: 75, share: 0.5 });
 const KIND_WORDS = Object.freeze({
   tech: /\b(?:power ?banks?|chargers?|charging (?:cable|dock|station)s?|adapters?|adaptors?|usb|type-?c|hdmi|docking|ssd|hdd|hard drives?|memory cards?|routers?|wi-?fi|keyboards?|mouse|monitors?|laptops?|tablets?|computers?|motherboards?|gpu|cpu|projectors?|drones?|printers?|scanners?|smart ?watch(?:es)?|earbuds?|earphones?|headphones?|headsets?|microphones?|amplifiers?|carplay|android auto|dash ?cams?|obd2?|walkie|inverters?|solar panels?|generators?|tv box|gimbals?|\d+ ?mah|\d+ ?(?:gb|tb))\b/i,
@@ -570,13 +573,11 @@ export const LAUNCHES = Object.freeze({
     door("buntobi", "https://www.buntobi.com", "/rss", "JP"),
     door("kitan", "https://kitan.jp", "/feed/", "JP"),
     door("sota", "https://so-ta.com", "/feed/", "JP"),
-    door("grape", "https://grapee.jp", "/feed", "JP"),
     door("prtimes", "https://prtimes.jp", "/index.rdf", "JP", "press", WIRE_JA),
     door("greenhead", "https://www.thegreenhead.com", "/rss", "US"),
     door("incrediblethings", "https://incrediblethings.com", "/feed/", "US"),
     door("gadgetflow", "https://thegadgetflow.com", "/feed/", "US"),
     door("popinsider", "https://thepopinsider.com", "/feed/", "US"),
-    door("kawaiikakkoiisugoi", "https://www.kawaiikakkoiisugoi.com", "/feed/", "US"),
   ]),
 });
 // The ampersand is decoded last: "&amp;lt;" is the text "&lt;", never a "<" (decoded once, not twice).
@@ -711,6 +712,45 @@ export function aheadVerdict(m, { rules = HUNTER } = {}) {
   // With nothing listed there is no price to read: the kind alone decides, and the price is asked on the grade's day.
   if (impulseRefusal({ name: m.name, price: m.listings > 0 ? m.price : 1 })) return "NOT_IMPULSE";
   return "AHEAD";
+}
+
+// 👁️ The picture's word (the owner, 4.12: "the match was made by the name alone, never by the picture, so
+// the 3 stores and 127 orders may be another pen altogether"). `m` is the by-name reading of the story's
+// own name (how many listings the store counts for it, how many pages were read, the quiet check);
+// `p` is what the eye read: among the photos of the listings the store answered for the story's
+// questions, those that show the same object as the story's picture (their stores, orders, median
+// price), the lookalikes beside them, and how many photos were read.
+//   EARLY — the same object is sold by 3–40 stores, 50–800 orders together, an impulse buy, the market quiet;
+//   AHEAD — fewer than three stores sell the same object, and the question was understood: the store's
+//           answer holds lookalikes (so it knew what was asked), or its whole answer for the name was read;
+//   UNCLEAR — nothing the store answered looks like the picture and the answer was not whole: a wrong
+//           question reads the same as an absent product, so it is never called absent.
+export function pictureVerdict(m, p, { rules = HUNTER } = {}) {
+  if (!m || !Number.isFinite(m.similar)) return "UNREAD";
+  if (m.quiet === "KNOWN") return "KNOWN";
+  if (m.quiet !== "QUIET") return "UNREAD";
+  if (!p || p.state === "NO_PICTURE") return "NO_PICTURE";
+  const whole = m.similar <= (m.pages || 1) * AHEAD.pageSize;
+  if (p.state !== "READ" && !(whole && m.similar === 0)) return "UNREAD";
+  const stores = Number(p.stores) || 0;
+  const orders = Number(p.orders) || 0;
+  if (stores >= rules.band.min) {
+    if (stores > rules.band.max) return "MANY_STORES";
+    if (orders < rules.orders.min) return "FEW_ORDERS";
+    if (orders > rules.orders.max) return "MANY_ORDERS";
+    return impulseRefusal({ name: m.name, price: p.price }) ? "NOT_IMPULSE" : "EARLY";
+  }
+  if (orders > rules.orders.max) return "SELLING";
+  const understood = whole || (Number(p.listings) || 0) + (Number(p.near) || 0) > 0;
+  if (!understood) return "UNCLEAR";
+  if (impulseRefusal({ name: m.name, price: (Number(p.listings) || 0) > 0 ? p.price : 1 })) return "NOT_IMPULSE";
+  return "AHEAD";
+}
+
+/** A pick written by the picture's word: its numbers are the same object's, and it says so (`by`). */
+export function pictureRow(name, m, p, role, today, { rules = HUNTER, link = null, door = null, v = null } = {}) {
+  const base = { stores: Number(p?.stores) || 0, orders: Number(p?.orders) || 0 };
+  return { ...nameRow(name, { stores: base.stores, orders: base.orders, similar: m?.similar ?? null }, role, today, { rules, link, door }), by: "picture", ...(v ? { v } : {}) };
 }
 
 /** The owner's eye test in numbers: how many of each mark, and the share she called wow. */
@@ -994,6 +1034,6 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
   if (tally?.notImpulse) out.push(`impulse gate (price to ₪${IMPULSE.maxPrice}; never tech, a thing worn by size or type, a part): refused ${tally.refused.not_impulse} · price ${tally.notImpulse.price} · no price read ${tally.notImpulse.unpriced} · tech ${tally.notImpulse.tech} · garments, shoes and wigs ${tally.notImpulse.wardrobe} · parts and tools ${tally.notImpulse.parts}`);
   if (record) out.push(`sealed record: ${rec(record)}`);
   if (practiceRecord) out.push(`practice record (kept and graded, never stamped): ${rec(practiceRecord)}`);
-  if (earlier) out.push(`picks written before the impulse gate (kept, graded on their day, counted apart): ${rec(earlier)}`);
+  if (earlier) out.push(`picks written under an earlier gate (before the impulse gate of 4.12 or before the eye; kept, graded on their day, counted apart): ${rec(earlier)}`);
   return out;
 }

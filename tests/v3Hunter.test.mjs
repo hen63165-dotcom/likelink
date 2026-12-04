@@ -199,7 +199,9 @@ test("the second rule (from 4.12): a hit is orders doubled by the same measureme
 });
 
 test("🍬 the impulse gate: cheap, and never a thing bought by its specification, a sized garment or a part (the owner, 4.12)", () => {
-  assert.deepEqual([IMPULSE.maxPrice, GATE], [75, 3]);
+  // The gates so far: 1 the first, 2 and 3 the impulse gate (4.12 morning), 4 the eye (4.12: a pick needs
+  // the picture's word; tests/v3Eye.test.mjs). The impulse gate itself is unchanged under gate 4.
+  assert.deepEqual([IMPULSE.maxPrice, GATE], [75, 4]);
   // Wigs and hair extensions passed the gate as first written (an eye over the morning's view): out.
   assert.equal(impulseRefusal({ name: "drawstring upgraded", titles: ["2026 New Short Straight Bob Wig, Glue-Free, Ready-to-Wear Real Hair"], price: 37.59 }), "wardrobe");
   assert.equal(impulseRefusal({ name: "hair bundles", price: 59.9 }), "wardrobe");
@@ -267,7 +269,7 @@ test("🍬 the impulse gate: cheap, and never a thing bought by its specificatio
   assert.deepEqual([recordOf(sheets, { practice: true, gate: 1 }).launch.picks, recordOf(sheets, { practice: true, gate: 1 }).launch.hits], [1, 1]);
   const earlier = recordOf(sheets, { practice: true, before: GATE });
   assert.deepEqual([earlier.launch.picks, earlier.launch.hits, earlier.control.picks], [1, 1, 1], "every pick of an earlier gate, the wig of gate 2 included");
-  assert.match(publicLines({ earlier }).join("\n"), /picks written before the impulse gate \(kept, graded on their day, counted apart\): .*launches 1\/1/);
+  assert.match(publicLines({ earlier }).join("\n"), /picks written under an earlier gate \(before the impulse gate of 4\.12 or before the eye; kept, graded on their day, counted apart\): .*launches 1\/1/);
 });
 
 test("a launch becomes a pick only when measured early today, once; its controls are measured the same way; the practice record stays apart", () => {
@@ -670,7 +672,10 @@ test("launches upstream: a site's own feed is read as title, link and day; each 
   // (read from a runner on 3.12 and 4.12). Every one is an https site and a feed path, never a store's page.
   assert.deepEqual(LAUNCHES.doors.map((d) => d.id), ["makuake", "yankodesign", "designboom", "core77", "gadgeteer", "newatlas", "coolthings", "gizmodo-jp", "gigazine", "ifanr", "sspai", "shutupandtakemymoney", "thisiswhyimbroke", "theawesomer", "odditymall", "soranews24", "supercutekawaii", "toybook", "toyinsider", "toyworldmag",
     // 4.12, the doors of cheap fun things (probe run 47308150755).
-    "iemone", "yomuno", "rocketnews24", "pouch", "hobbywatch", "buntobi", "kitan", "sota", "grape", "prtimes", "greenhead", "incrediblethings", "gadgetflow", "popinsider", "kawaiikakkoiisugoi"]);
+    "iemone", "yomuno", "rocketnews24", "pouch", "hobbywatch", "buntobi", "kitan", "sota", "prtimes", "greenhead", "incrediblethings", "gadgetflow", "popinsider"]);
+  // Open and left out after an eye over their first reading (4.12): grape's feed is lifestyle articles and
+  // sale round-ups, Kawaii Kakkoii Sugoi's is anime and music news. Neither shows products.
+  for (const id of ["grape", "kawaiikakkoiisugoi"]) assert.ok(!LAUNCHES.doors.some((d) => d.id === id));
   // A press wire carries every industry: its door keeps only the titles that name a cheap fun thing.
   const wire = LAUNCHES.doors.find((d) => d.id === "prtimes");
   assert.ok(wire.match.test("新作カプセルトイ「もちもちパンダ」12月発売") && !wire.match.test("第3四半期決算短信のお知らせ"));

@@ -88,7 +88,11 @@ export function wowOf(vec = [], labels = [], { rules = EYE } = {}) {
   });
   const share = Math.round((wow / all) * 1000) / 1000;
   const r3 = (x) => Math.round(x * 1000) / 1000;
-  return { state: "SEEN", share, pass: share >= rules.wow, wow: { text: bestWow.text, sim: r3(bestWow.sim) }, plain: { text: bestPlain.text, sim: r3(bestPlain.sim) } };
+  // The margin: how much nearer the vector is to its three nearest "wow" descriptions than to its three
+  // nearest "plain" ones (a softmax share saturates at 0 and 1; the margin keeps its scale).
+  const top3 = (kind) => { const s = sims.filter((_, k) => rows[k].kind === kind).sort((a, b) => b - a).slice(0, 3); return s.reduce((t, x) => t + x, 0) / s.length; };
+  const margin = r3(top3("wow") - top3("plain"));
+  return { state: "SEEN", share, margin, pass: share >= rules.wow, wow: { text: bestWow.text, sim: r3(bestWow.sim) }, plain: { text: bestPlain.text, sim: r3(bestPlain.sim) } };
 }
 
 const medianOf = (xs) => { const v = xs.map(Number).filter((x) => Number.isFinite(x) && x > 0).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };

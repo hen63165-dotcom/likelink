@@ -33,6 +33,7 @@ async function photoCheck(mine, eye, labels, today, { measure, log, t0 }) {
   if (kept?.key === LABELS_KEY && kept.d && daysBetween(kept.d, today) < 7) return kept;
   if (!measure) return kept || null;
   const sides = { hits: [], plain: [] };
+  const byName = [];
   let asked = 0;
   let read = 0;
   for (const side of ["hits", "plain"]) {
@@ -41,14 +42,16 @@ async function photoCheck(mine, eye, labels, today, { measure, log, t0 }) {
       asked++;
       let rows = [];
       try { rows = (await measure(name)).rows || []; } catch { rows = []; }
+      const mine = { side, name, shares: [], margins: [] };
       for (const r of rows.filter((x) => isStorePhoto(storeThumb(x.image))).slice(0, 5)) {
-        try { const { v } = await eye.picture(storeThumb(r.image)); sides[side].push(wowOf(v, labels).share); read++; } catch { /* unread */ }
+        try { const { v } = await eye.picture(storeThumb(r.image)); const w = wowOf(v, labels); sides[side].push(w.share); mine.shares.push(w.share); mine.margins.push(w.margin); read++; } catch { /* unread */ }
       }
+      byName.push(mine);
     }
   }
   if (sides.hits.length < 30 || sides.plain.length < 30) { log(`eye: the gate's check on real photos: too few read (${sides.hits.length} / ${sides.plain.length})`); return kept || null; }
   const q = (xs, f) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * f))]; };
-  const out = { key: LABELS_KEY, d: today, asked, read, hits: sides.hits.length, plain: sides.plain.length, auc: aucOf(sides.hits, sides.plain), hitsPassed: sides.hits.filter((x) => x >= EYE.wow).length, plainLeaked: sides.plain.filter((x) => x >= EYE.wow).length, hitsQ: [q(sides.hits, 0.1), q(sides.hits, 0.25), q(sides.hits, 0.5)], plainQ: [q(sides.plain, 0.5), q(sides.plain, 0.75), q(sides.plain, 0.9)] };
+  const out = { key: LABELS_KEY, d: today, asked, read, hits: sides.hits.length, plain: sides.plain.length, auc: aucOf(sides.hits, sides.plain), hitsPassed: sides.hits.filter((x) => x >= EYE.wow).length, plainLeaked: sides.plain.filter((x) => x >= EYE.wow).length, hitsQ: [q(sides.hits, 0.1), q(sides.hits, 0.25), q(sides.hits, 0.5)], plainQ: [q(sides.plain, 0.5), q(sides.plain, 0.75), q(sides.plain, 0.9)], byName };
   (mine.eye ||= {}).check = out;
   return out;
 }
@@ -93,6 +96,9 @@ export async function lookPass({ mine, lc, today, eye, log = () => {}, measure =
       embedded++;
     } catch (e) { st.stories[link] = { img: it.img, d: today, v: null, why: String(e?.message || e).slice(0, 40) }; failed++; }
   }
+  // Why a story's picture was not read, by door (a host that closes its pictures to readers stays closed).
+  const fails = {};
+  for (const [link, it] of stories) { const s = st.stories[link]; if (s && s.img && !s.v && s.why) { (fails[it.door] ||= {})[s.why] = (fails[it.door][s.why] || 0) + 1; } }
   // A story with no picture in its feed is read by its title when the title is English (the model's language).
   const untitled = stories.filter(([link, it]) => !it.img && !st.stories[link] && asciiShare(it.t) > 0.9).slice(0, 200);
   if (untitled.length) {
@@ -147,5 +153,8 @@ export async function lookPass({ mine, lc, today, eye, log = () => {}, measure =
   if (check) log(`eye: the gate on real photos (${check.d}): ${check.hits} photos of known hits, ${check.plain} of plain goods · AUC ${check.auc} · hits passed ${check.hitsPassed} · plain leaked ${check.plainLeaked} · hits' shares at 10/25/50%: ${check.hitsQ.join("/")} · plain's at 50/75/90%: ${check.plainQ.join("/")}`);
   log(`eye: named stories measured by picture today ${tally.pairs} · listing photos read ${photos} (failed ${photoFails}) · stories with a listing that shows the same object ${tally.same}`);
   const show = stories.filter(([link]) => st.stories[link]?.wow?.state === "SEEN").map(([link, it]) => ({ link, door: it.door, title: it.t, seen: it.seen, byTitle: Boolean(st.stories[link].byTitle), wow: st.stories[link].wow, thumb: thumbs.get(link) || null }));
-  return { on: true, model: eye.model, tally, selfNames, check, stories: show, pairs };
+  const whys = {};
+  for (const per of Object.values(fails)) for (const [w, n] of Object.entries(per)) whys[w] = (whys[w] || 0) + n;
+  if (Object.keys(whys).length) log(`eye: stories' pictures not read, by reason: ${Object.entries(whys).map(([w, n]) => `${w} ${n}`).join(" · ")}`);
+  return { on: true, model: eye.model, tally, selfNames, check, fails, stories: show, pairs };
 }

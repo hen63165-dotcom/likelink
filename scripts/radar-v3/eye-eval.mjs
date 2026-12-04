@@ -22,15 +22,28 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
 const out = process.argv[2] || "hunter-out";
 const e = aeEnv(process.env);
-const DOORS = ["shutupandtakemymoney", "gadgetflow", "toybook", "yankodesign", "theawesomer", "kawaiikakkoiisugoi", "greenhead", "popinsider", "soranews24", "gadgeteer"];
+const DOORS = ["shutupandtakemymoney", "gadgetflow", "yankodesign", "theawesomer", "soranews24", "buntobi", "iemone"];
 const STORIES = Number(process.env.EVAL_STORIES || 30);
-const PER = Number(process.env.EVAL_PER || 12);
+const PER = Number(process.env.EVAL_PER || 16);
+// The second reading (4.12): stories a person named by hand after seeing the first one, so the pairs hold
+// more products the store really sells (the first reading had one such story). A calibration input only:
+// a piece of a story's title → the question asked of the store.
+const NAMED = [
+  ["Red the Crab", "crab spoon holder"], ["Rubber Chicken", "giant rubber chicken"], ["One Wish Willow", "one wish willow stick"], ["Otacle 2", "mini pry bar bottle opener"],
+  ["Tiny Retro Camera", "mini retro camera keychain"], ["PLIAVO", "folding piano keyboard"], ["Rootique", "scalp oil applicator comb"], ["Menorasaurus", "dinosaur menorah"],
+  ["See-Through Camera", "transparent toy camera"], ["MIDI Piano folds", "folding midi keyboard"], ["wreath pouch", "round wreath pouch"], ["MetraTi", "folding titanium ruler"],
+  ["Kodak SlideTag", "photo keychain"], ["Wine Glass", "giant wine glass"], ["Car Tray", "car seat tray table"], ["へびねこ", "snake plush wrist rest"],
+  ["テープカッター", "clip tape cutter"], ["ピンズ専用バインダー", "pin badge binder"], ["ぬいぐるみチャーム", "plush charm eco bag"], ["Opera Masks", "opera mask sliding puzzle"],
+  ["Jar of", "jar novelty gift"], ["Scented Candle", "funny scented candle"], ["Tamagotchi", "virtual pet keychain"], ["Phin", "vietnamese coffee phin filter"],
+];
+const namedFor = (title) => (NAMED.find(([piece]) => String(title).includes(piece)) || [])[1] || null;
 // Each candidate: how transformers.js loads it and where its picture vector is.
+// The first reading (run 47310703740, 140 marked pairs): CLIP ViT-B/16 with crops told the pairs apart best
+// (AUC 0.989), the small MobileCLIP worst (0.81), DINOv2 and SigLIP between. The second reading keeps
+// the best and two others for comparison.
 const MODELS = [
-  { id: "mobileclip_s0", repo: "Xenova/mobileclip_s0", kind: "clip" },
   { id: "clip_b16", repo: "Xenova/clip-vit-base-patch16", kind: "clip" },
-  { id: "dinov2_small", repo: "Xenova/dinov2-small", kind: "features" },
-  { id: "dinov2_base", repo: "Xenova/dinov2-base", kind: "features" },
+  { id: "clip_b32", repo: "Xenova/clip-vit-base-patch32", kind: "clip" },
   { id: "siglip_b16", repo: "Xenova/siglip-base-patch16-224", kind: "siglip" },
 ];
 
@@ -65,9 +78,9 @@ for (const id of DOORS) {
     const entries = r.status === 200 ? parseLaunches(await r.text(), new Date().toISOString().slice(0, 10)) : [];
     let took = 0;
     for (const x of entries) {
-      const q = titleQueries(x.title);
-      if (!x.img || !q.queries.length || took >= 4 || stories.length >= STORIES) continue;
-      stories.push({ door: id, title: x.title, link: x.link, img: x.img, name: q.queries[0], kind: q.queries[1] || null });
+      const name = namedFor(x.title);
+      if (!x.img || !name || stories.length >= STORIES) continue;
+      stories.push({ door: id, title: x.title, link: x.link, img: x.img, name, kind: titleQueries(x.title).queries[1] || null });
       took++;
     }
     console.log(`eval: ${id} · ${entries.length} entries · taken ${took}`);
