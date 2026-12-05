@@ -359,6 +359,14 @@ new product, and asks the marketplace by name and picture whether the copies are
     products the marketplace already sells is asked last, never dropped.
   - A shop's feed is newest first, with the same day's products in alphabetical order (Flying Tiger
     released 25 planners and pens in one day).
+  - With those fixes in, the next dry run (47463194958) would have written one story, and it was wrong:
+    a butterfly-topped pen was asked as "topper ballpoint pen" (the picture's choice of three words
+    dropped the word that makes the product), forty listings held that name, and twelve of them looked
+    a little like it. They were other pens with toppers. Two rules, each replayed on that run's real
+    numbers (`tests/v3Makers.test.mjs`): a maker's own title is the product's name, asked first and
+    whole (`questionsOf`, `product`); and of the read listings that hold a name, at least half must
+    look like the story before the name counts as this product's own (`sameObject` `namedRead`,
+    `STORY.nameShare`). A name most of whose listings show something else is a kind's name.
 - **Its limit.** A shop's "published" day is the shop's own word. And a new design is not a hit: most
   are never copied. The record says how many were.
 

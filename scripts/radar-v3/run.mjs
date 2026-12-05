@@ -455,7 +455,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const foreignStory = Object.values(mine.launches?.items || {}).some((it) => it?.seen && langOf(String(it.t || "")) && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${it.seen}T00:00:00Z`) <= 3 * 86_400_000);
   const naming = Boolean(theEye && look.trusted && net && env.HUNTER_TRANSLATE !== "0" && (foreignStory || sk.sparks.some((x) => x.hl !== "en")));
   const namer = naming ? await loadNamer({ log }) : null;
-  if (naming) log(`names for stories in another language (an open instruction model on this runner, no key): ${namer ? "on this runner" : "not on this runner: such a story is asked about by its picture's kinds only"}`);
+  if (naming) log(`names for stories written in Japanese (an open translation model on this runner, no key): ${namer ? "on this runner" : "not on this runner: such a story is asked about by its picture's kinds only"}`);
   const sp = await storyPass({ mine, state, names: handNames, today, eye: theEye, look, measure, translate: namer ? (title) => namer({ own: productNameIn(title), title }) : null, log });
   Object.assign(launches, { named: lc.named, measured: lc.measured, verdicts: lc.verdicts, ahead: lc.ahead });
   // A spark in another language needs its English name from the open naming model; without one it is counted and waits.

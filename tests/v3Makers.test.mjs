@@ -125,6 +125,9 @@ test("a door's own record: a shop most of whose new products the marketplace alr
   // Too few stories asked to say anything; a story a person named says nothing about the door's own choice.
   assert.deepEqual(r.youngC, { asked: 4, sold: 4, resold: false });
   assert.equal(r.handD, undefined);
+  // The eye alone counts too: a product found in three stores by its picture, whatever its name's verdict.
+  const byEye = doorRecord({ items: { ...asked("shopE", "NAME_ONLY", 8, { p: { stores: 7 } }) } });
+  assert.deepEqual(byEye.shopE, { asked: 8, sold: 8, resold: true });
   assert.ok(SOLD_VERDICTS.includes("LOOKS_SOLD") && !SOLD_VERDICTS.includes("EARLY") && !SOLD_VERDICTS.includes("UNCLEAR"));
   // The story pass uses it for the order of asking only.
   const src = readFileSync("scripts/radar-v3/look.mjs", "utf8");

@@ -729,7 +729,8 @@ export function doorRecord(state = {}, { min = 8, share = 0.75 } = {}) {
     if (!it?.door || !v || !it.auto.m || it.auto.hand) continue;
     const r = (by[it.door] ||= { asked: 0, sold: 0 });
     r.asked++;
-    if (SOLD_VERDICTS.includes(v)) r.sold++;
+    // Sold by the verdict, or by the eye alone: three stores and more whose photos surely show the product.
+    if (SOLD_VERDICTS.includes(v) || (Number(it.auto.p?.stores) || 0) >= HUNTER.band.min) r.sold++;
   }
   for (const r of Object.values(by)) r.resold = r.asked >= min && r.sold / r.asked >= share;
   return by;
