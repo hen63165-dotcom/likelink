@@ -731,8 +731,10 @@ exactly that, forward, every morning, for all three sides alike:
   read 60 names for the council and 55 were saturated, so the council now asks the radar's own market memory first
   (`saturation.json` by item and the window clock's `window.json` by phrase, read only, 7 days): a name the radar
   measured saturated or buzzing is skipped (counted in the log), one measured with ≤ 500 similar listings gets the
-  `open` vote before today's reading, which replaces it. The line is the radar's own 2,000. Every other side reads
-  what it read before.
+  `open` vote before today's reading, which replaces it. The line is the radar's own 2,000. The radar's memory
+  covered 3 of those 60 names, so the hunter also remembers every name its race read (`rememberReads`: the market
+  as read, 7 days, ≤ 4,000 names, never an unread market, never today's own readings, nothing from a practice sheet);
+  from the next morning the council skips those too. Every other side reads what it read before.
 
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 

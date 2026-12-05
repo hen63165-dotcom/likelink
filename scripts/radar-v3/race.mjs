@@ -6,7 +6,7 @@
 import { GAP_CORE } from "../../src/lib/growth/worldGap.js";
 import { worldReading, worldVerdict } from "../../radar-v3/lib/world.js";
 import { RACE, addSheet, doorPool, dueIds, lensRecord, raceLines, racePools, raceSheet, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
-import { lensLines, lensWeights } from "../../radar-v3/lib/lenses.js";
+import { LENS, lensLines, lensWeights, rememberReads } from "../../radar-v3/lib/lenses.js";
 import { keyOf } from "../../src/lib/growth/beforeNoise.js";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { askBox, boxDoor } from "./world.mjs";
@@ -109,13 +109,24 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
       // 🔭 The lenses' weights from their graded record so far (1 until each has enough grades).
       const weights = lensWeights(lensRecord(book, today, { race }));
       const doorKeys = (Array.isArray(doorNames) ? doorNames : []).map((x) => keyOf(String(x?.name || ""))).filter(Boolean);
-      const pools = racePools(state, today, { race, weights, doorKeys });
+      const pools = racePools(state, today, { race, weights, doorKeys, memory: book.memory || {} });
       if (Array.isArray(doorNames)) pools.doors = doorPool(doorNames, today, { race });
-      const made = await raceSheet(pools, today, read, { race, stop: () => Date.now() > deadline, stopGated, stopCouncil });
+      // 🧠 Every name any side reads this morning is remembered with its market (the council skips the saturated
+      // ones on the next mornings); a practice sheet remembers nothing.
+      const reads = {};
+      const readKept = async (r) => { const g = await read(r); if (r.key && g?.market) reads[r.key] = g.market; return g; };
+      const made = await raceSheet(pools, today, readKept, { race, stop: () => Date.now() > deadline, stopGated, stopCouncil });
       if (!has) {
         sheet = made;
         book = addSheet(book, sheet, { race });
-      } else for (const line of sheetLines(made, { race })) log(`practice, kept nowhere: ${line}`);
+        book = { ...book, memory: rememberReads(book.memory, reads, today) };
+        const mem = Object.values(book.memory);
+        log(`race memory: ${mem.length} names read in ${LENS.memDays} days, ${mem.filter((v) => v.reason !== "UNKNOWN").length} of them saturated or buzzing (the council skips those)`);
+      } else {
+        for (const line of sheetLines(made, { race })) log(`practice, kept nowhere: ${line}`);
+        const would = rememberReads(book.memory, reads, today);
+        log(`practice, kept nowhere: race memory would hold ${Object.keys(would).length} names, ${Object.values(would).filter((v) => v.reason !== "UNKNOWN").length} saturated or buzzing`);
+      }
     }
   } else if (!has) log(`race: no sheet today (${!net ? "network off" : "the store's keys are missing"})`);
   mine.race = book;

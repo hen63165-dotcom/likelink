@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { LENS, LENSES, UNREAD_LENSES, lensContext, lensLines, lensScore, lensWeights, localVotes, memoryOf, netVotes } from "../radar-v3/lib/lenses.js";
+import { LENS, LENSES, UNREAD_LENSES, lensContext, lensLines, lensScore, lensWeights, localVotes, memoryOf, netVotes, rememberReads } from "../radar-v3/lib/lenses.js";
 import { SATURATION } from "../src/lib/growth/saturation.js";
 import { RACE, SIDES, STRICT_SIDES, addSheet, lensRecord, racePools, raceSheet, raceTables, sheetLines, worldTables } from "../radar-v3/lib/race.js";
 import { racePass } from "../scripts/radar-v3/race.mjs";
@@ -226,4 +226,43 @@ test("the sheet and the log say how many names the memory saved the council (cou
   const text = sheetLines(sheet).join("\n");
   assert.match(text, /skipped 1 the radar itself measured saturated or buzzing this week/);
   assert.doesNotMatch(text, new RegExp(a));
+});
+
+test("the hunter's own memory: every name its race read, kept a week, never today's, never an unread market", () => {
+  let mem = rememberReads({}, { "capybara squishy": { reason: "SATURATED", similar: 4100 }, "mochi keychain": { reason: "UNKNOWN", similar: 300 }, "frog planter": { reason: "NOT_CHECKED", similar: null }, "tulip lamp": { reason: "BUZZ", similar: 900 } }, day(12));
+  assert.deepEqual(Object.keys(mem).sort(), ["capybara squishy", "mochi keychain", "tulip lamp"], "an unread market is never remembered");
+  mem = rememberReads(mem, { "jellyfish lamp": { reason: "SATURATED", similar: 3000 } }, day(18));
+  assert.ok("capybara squishy" in mem, "six days old: still remembered");
+  assert.ok(!("capybara squishy" in rememberReads(mem, {}, day(20))), "older than a week leaves");
+  const ctx = lensContext({}, TODAY, { paces: [0.1], memory: mem });
+  assert.equal(memoryOf({ key: "jellyfish lamp" }, ctx).notEarly, true);
+  assert.equal(memoryOf({ key: "tulip lamp" }, ctx).notEarly, true);
+  assert.equal(memoryOf({ key: "mochi keychain" }, ctx).notEarly, false);
+  assert.equal(localVotes({ key: "mochi keychain", pace: 0.1, pace3: 0.1, isNew: true }, ctx).open, 1);
+  const same = lensContext({}, day(18), { paces: [0.1], memory: mem });
+  assert.equal(memoryOf({ key: "jellyfish lamp" }, same), null, "a morning never reads its own readings as memory");
+  const big = Object.fromEntries(Array.from({ length: LENS.memMax + 50 }, (_, i) => [`thing${i} widget`, { reason: "SATURATED", similar: 3000 }]));
+  assert.equal(Object.keys(rememberReads({}, big, TODAY)).length, LENS.memMax, "bounded");
+});
+
+test("the race pass remembers what every side read on a real sheet, and nothing on a practice sheet", async () => {
+  const w = world();
+  const logs = [];
+  const fetchImpl = async (url) => {
+    const u = String(url);
+    if (u.includes("robots.txt")) return new Response("User-agent: *\nAllow: /", { status: 200 });
+    if (u.includes(SUGGEST_HOST)) return new Response(JSON.stringify(["x", []]), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const measure = async (name) => ({ check: { unknown: false, reason: "SATURATED", phrase: name, similar: 5000, buzz: [] } });
+  const mine = {};
+  await racePass({ mine, state: { pool: w.pool, items: w.items }, today: TODAY, net: true, env: {}, fetchImpl, log: (l) => logs.push(l), measure });
+  const mem = mine.race.memory || {};
+  assert.ok(Object.keys(mem).length > 0, "the names read are remembered");
+  assert.ok(Object.values(mem).every((v) => v.d === TODAY && v.reason === "SATURATED"));
+  assert.ok(logs.some((l) => /^race memory: \d+ names read in 7 days/.test(l)));
+  const before = JSON.stringify(mine.race.memory);
+  await racePass({ mine, state: { pool: w.pool, items: w.items }, today: TODAY, net: true, env: {}, fetchImpl, log: (l) => logs.push(l), measure, practice: true });
+  assert.equal(JSON.stringify(mine.race.memory), before, "a practice sheet changes no memory");
+  for (const l of logs.filter((x) => /memory/.test(x))) assert.doesNotMatch(l, /capybara|mochi|earbuds/i, "counts only");
 });

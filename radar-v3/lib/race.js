@@ -113,7 +113,7 @@ const mix = (s) => { let h = fnv(s); h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b)
 const clean = (s) => (Array.isArray(s) ? s : []).filter((r) => Array.isArray(r) && DAY.test(String(r[0])) && Number.isFinite(r[1])).sort((a, b) => (a[0] < b[0] ? -1 : 1));
 
 /** The morning's pools from the radar's state: the ranking's order, the radar's order of new listings, chance's order. */
-export function racePools(state = {}, today, { race = RACE, weights = {}, doorKeys = [], lens = LENS } = {}) {
+export function racePools(state = {}, today, { race = RACE, weights = {}, doorKeys = [], memory = {}, lens = LENS } = {}) {
   const rows = [];
   // Every pick is named the way the radar names a listing for its market check: the title's most specific
   // two-word phrase among the pool's titles (freshRisers.js distinctPhrase), the same for every side.
@@ -128,7 +128,7 @@ export function racePools(state = {}, today, { race = RACE, weights = {}, doorKe
   }
   const byPace = (a, b) => b.pace - a.pace || (a.id < b.id ? -1 : 1);
   // 🔭 The lenses read from the radar's own state, on every row; the council's order is the weighted votes.
-  const ctx = lensContext(state, today, { paces: rows.map((r) => r.pace), doorKeys, lens });
+  const ctx = lensContext(state, today, { paces: rows.map((r) => r.pace), doorKeys, memory, lens });
   for (const r of rows) { r.lens = localVotes(r, ctx, { lens }); r.lscore = lensScore(r.lens, weights); r.known = memoryOf(r, ctx)?.notEarly === true; }
   // 🧠 The council spends no reading on a name the radar itself measured saturated or buzzing this week.
   const councilRows = rows.filter((r) => r.key && r.lscore > 0);
