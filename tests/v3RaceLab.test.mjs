@@ -5,7 +5,7 @@
 // on the later half only, and that the log prints totals only.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LAB_RULES, RACE_LAB, labLines, labRun, labTotals, labVerdict, morningRows, sellersByName } from "../radar-v3/lib/raceLab.js";
+import { LAB_RULES, RACE_LAB, labLines, labRun, labTotals, labVerdict, morningRows, priceAt, sellersByName } from "../radar-v3/lib/raceLab.js";
 
 const D0 = Date.parse("2026-11-01T00:00:00Z");
 const day = (i) => new Date(D0 + i * 86_400_000).toISOString().slice(0, 10);
@@ -88,4 +88,25 @@ test("the log prints totals only, the proxy said as one", () => {
   assert.doesNotMatch(text, /capybara|mochi|velvet|marble|sock|earbud/i);
   for (const id of Object.keys(w.pool)) assert.doesNotMatch(text, new RegExp(id));
   assert.deepEqual(labLines("x", [], labVerdict([])), ["race lab x: no morning with enough early names yet"]);
+});
+
+test("the four rules of 5.12: a price from the radar's own record that morning, never a later one; categories learned only from known outcomes", () => {
+  assert.equal(priceAt({ 7: [[day(1), 30], [day(5), 20], [day(9), 10]] }, "7", day(6)), 20);
+  assert.equal(priceAt({}, "7", day(6)), null);
+  const w = world();
+  // A price record: the takeoffs cheap, the plain ones dear (each its own price every morning).
+  w.prices = {};
+  for (const id of w.ids.takeoff) w.prices[id] = Array.from({ length: 40 }, (_, i) => [day(i), 9]);
+  for (const id of w.ids.plain) w.prices[id] = Array.from({ length: 40 }, (_, i) => [day(i), 90]);
+  const rows = labRun(w, day(39), { h: 7, line: 100 }, { learn: () => null });
+  for (const r of rows) for (const id of ["cheap", "rated", "young", "kind-rate"]) assert.ok(r.v[id].k <= RACE_LAB.k, id);
+  const v = labVerdict(rows);
+  assert.ok(["cheap", "rated", "young", "kind-rate"].every((id) => LAB_RULES.includes(id)));
+  assert.ok(v.late.per.cheap.hits >= v.late.per.pace.hits, "the cheap takeoffs come first when the price record says so");
+  // No future price: changing the record after a morning leaves that morning's picks as they were.
+  const later = structuredClone(w);
+  for (const id of Object.keys(later.prices)) later.prices[id] = later.prices[id].map(([d, p]) => [d, d > day(25) ? 1 : p]);
+  const a = labRun(w, day(39), { h: 7, line: 100 }, { learn: () => null }).filter((r) => r.d <= day(18)).map((r) => r.v.cheap);
+  const b = labRun(later, day(39), { h: 7, line: 100 }, { learn: () => null }).filter((r) => r.d <= day(18)).map((r) => r.v.cheap);
+  assert.deepEqual(a, b);
 });

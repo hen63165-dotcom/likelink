@@ -53,7 +53,16 @@ export const RACE_LAB = Object.freeze({
   lines: Object.freeze([Object.freeze({ h: 7, line: 100 }), Object.freeze({ h: 14, line: 50 })]),
 });
 
-export const LAB_RULES = Object.freeze(["pace", "z", "confirmed", "speeding", "low", "learned"]);
+// Four more rules, written 5.12 before their first reading (the owner: "check, strengthen and upgrade so the radar
+// really hits"), each the race's own order with one fact known that morning put first:
+//   • cheap — the price that morning (the radar's own price record) at or under the early names' median that
+//     morning (an impulse buy is cheap: the squishy was under ₪75);
+//   • rated — the store's satisfaction share 95% or more (the share as the pool last read it: said as such);
+//   • young — first seen by the radar within the 7 days before the morning;
+//   • kind-rate — the pace times one plus its category's takeoff share among early names, learned only from
+//     mornings whose outcome was known by then (smoothed toward the base).
+export const LAB_RULES = Object.freeze(["pace", "z", "confirmed", "speeding", "low", "learned", "cheap", "rated", "young", "kind-rate"]);
+const PUT_FIRST = 10; // a listing that has the fact is ordered before every listing that has not, by its pace
 const SCORE = {
   pace: (x) => x.f.pace,
   z: (x) => x.f.z,
@@ -61,7 +70,17 @@ const SCORE = {
   speeding: (x) => x.f.pace3,
   low: (x) => x.f.low,
   learned: (x) => x.learned,
+  cheap: (x) => (x.cheap ? x.f.pace + PUT_FIRST : x.f.pace),
+  rated: (x) => (Number(x.sat) >= 95 ? x.f.pace + PUT_FIRST : x.f.pace),
+  young: (x) => (x.age !== null && x.age <= 7 ? x.f.pace + PUT_FIRST : x.f.pace),
+  "kind-rate": (x) => x.f.pace * (1 + (x.kindRate ?? 0)),
 };
+
+/** The price a listing had on morning d by the radar's own price record (the last reading on or before d). */
+export function priceAt(prices = {}, id, d) {
+  const rs = clean(prices?.[id]).filter((r) => r[0] <= d);
+  return rs.length ? rs.at(-1)[1] : null;
+}
 
 /** The names of the pool and, per name, the day each different store first listed it (the pool's own stores). */
 export function sellersByName(pool = {}) {
@@ -94,7 +113,8 @@ export function morningRows(state, d, { h, line }, names, { lab = RACE_LAB, prom
     const key = names.nameOf.get(id) || null;
     const isNew = Boolean(first && first[1] < lab.newBelow);
     const early = isNew && Boolean(key) && names.sellersAt(key, d) <= lab.maxSellers;
-    rows.push({ id, f, early, hit: reached(f.o, y.v, line) });
+    rows.push({ id, f, early, hit: reached(f.o, y.v, line), price: priceAt(state.prices, id, d), sat: Number.isFinite(Number(e.sat)) ? Number(e.sat) : null,
+      age: DAY.test(String(e.first || "")) ? dayNum(d) - dayNum(e.first) : null, category: String(e.category || "") || null });
   }
   return rows;
 }
@@ -131,6 +151,7 @@ export function labRun(state = {}, today, { h, line }, { lab = RACE_LAB, promise
   const allDays = [...new Set(Object.values(state.items || {}).flatMap((s) => (Array.isArray(s) ? s.map((r) => r?.[0]) : [])))]
     .filter((d) => DAY.test(String(d)) && dayNum(d) >= dayNum(today) - lab.maxDays && d <= today).sort();
   const ranked = rankingMornings(state, allDays, { lab, promise });
+  const past = []; // early names of earlier mornings with their outcome: { d, category, hit }
   for (const d of days) {
     const rows = morningRows(state, d, { h, line }, names, { lab, promise });
     const early = rows.filter((r) => r.early);
@@ -138,6 +159,17 @@ export function labRun(state = {}, today, { h, line }, { lab = RACE_LAB, promise
     // The learner sees only outcomes known on morning d (richExamples keeps t + h ≤ d).
     const model = learn(state.items || {}, h, d, line);
     for (const x of early) x.learned = model ? predictCols(model, x.f, h) : Number.NaN;
+    // cheap: at or under the early names' median price that morning (a listing with no price that morning is not cheap).
+    const prices = early.map((x) => x.price).filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+    const med = prices.length ? prices[prices.length >> 1] : null;
+    for (const x of early) x.cheap = med !== null && Number.isFinite(x.price) && x.price > 0 && x.price <= med;
+    // kind-rate: the category's takeoff share among early names whose outcome was known by morning d.
+    const known = past.filter((r) => dayNum(r.d) + h <= dayNum(d));
+    const base = known.length ? known.filter((r) => r.hit).length / known.length : 0;
+    const byCat = new Map();
+    for (const r of known) { const c = byCat.get(r.category) || { n: 0, hits: 0 }; c.n++; if (r.hit) c.hits++; byCat.set(r.category, c); }
+    for (const x of early) { const c = byCat.get(x.category); x.kindRate = c ? (c.hits + 20 * base) / (c.n + 20) : base; }
+    for (const x of early) past.push({ d, category: x.category, hit: x.hit });
     const rank = topBy(rows, SCORE.pace, lab.k);
     const v = {};
     for (const id of LAB_RULES) {
