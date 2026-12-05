@@ -583,6 +583,30 @@ holds is unread, never zero. Look only, in the hunter's encrypted state; the log
   whether it draws stores earlier than the rest gets its first answer only from enough mornings, read
   forward.
 
+## 🧭 The edge lab: a listing's neighbours against the simple ranking (5.12, run 47519338064)
+
+The question (the owner, 5.12: "find the way, check it a million times, and only then connect"): the lab of
+26–28.11 reordered each listing by its own order counts in about twenty ways and none beat the simple
+ranking; the sealed duel shows the same. Reordering the same numbers cannot add what they do not hold, so
+this asked whether information the simple ranking never reads does: the pace of the listing's neighbours —
+the other listings of the same store, and the other listings sold under the same two-word name — read from
+the radar's own pool and readings (`radar-v3/lib/edgeLab.js`, `scripts/radar-v3/edge-eval.mjs`,
+`tests/v3EdgeLab.test.mjs`, a step of "Radar V3 probe"). Ten rules, each chosen on the earlier half of the
+mornings and checked on the later half against the simple ranking, morning by morning. A look back.
+
+- **3 days, +10% (13 mornings 19.11–1.12, about 1,500 listings a morning, base rate 2.8%).** The simple
+  ranking's 20 a morning: 55% on the later half. The rule chosen on the earlier half (the ranking plus the
+  store's pace) 54.3%, mornings 1 won, 2 lost, 4 tied. Every other rule lost on most mornings (the store's
+  or the name's pace alone 17% and 8%; the ranking plus the name's pace 40.7%, 0 won, 7 lost).
+- **7 days, +25% (9 mornings, base rate 2%).** The ranking 49%, the ranking plus the store's pace 49% (1–2–2);
+  the rest lower.
+- **The takeoff (10–300 orders doubling in 5 or 7 days).** About one listing in a thousand; no rule, the
+  ranking included, picked more than one in a hundred.
+- **So.** The neighbours add nothing the simple ranking does not already have: within days, what keeps
+  growing is what is growing now, and the ranking reads that best. The radar's claim is the other one —
+  naming a thing before its orders move — and only a lead measured in days (the cohort book, the Google
+  race, the hunter's own picks) can show it; none has shown one yet.
+
 ## 🔤 A name for a product written about in Japanese (5.12)
 
 A story from Japan (capsule toys, stationery, small goods) needs English store words before the
@@ -631,5 +655,6 @@ That it finds a hit before the market. The first runs found no two-world object 
 launches from Japan measured on the marketplace gave two inside the band. The history test of 5.12 gave
 no grade either: read by eye, the picture model's "same object" was right for one product in ten. The
 replay of the radar's six past mornings gave none: the box named nothing, and the three plain objects
-inside the band grew for no one. Only a
+inside the band grew for no one. The edge lab gave none: a listing's store and kind, read beside its own
+pace, tied the simple ranking at best. Only a
 record of marked candidates that later took off can show it; the first grades are due on 18.12.
