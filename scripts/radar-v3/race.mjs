@@ -34,14 +34,19 @@ export async function readOrders(ids, { env, fetchImpl }) {
   return out;
 }
 
-/** The world for a name from the 13 core countries (Google's search box), or null when too few answered. */
-export async function readCore(fetchImpl, key, today, { polite = 300 } = {}) {
+/**
+ * The world for a name from the 13 core countries — Google's search box and, from v2 (5.12), Google's shopping
+ * box (a store or a buying word beside the name anywhere, or shoppers completing it in three countries, is the
+ * world selling it: hunter world.js SHOP) — or null when too few countries answered the search box.
+ */
+export async function readCore(fetchImpl, key, today, { polite = 300, shop = true } = {}) {
   const answers = [];
-  const ids = [...CORE_IDS];
+  const jobs = [...CORE_IDS.map((id) => ({ id, sh: false })), ...(shop ? CORE_IDS.map((id) => ({ id, sh: true })) : [])];
   const worker = async () => {
-    while (ids.length) {
-      const id = ids.shift();
-      answers.push({ id, yt: false, suggestions: await askBox(fetchImpl, key, { hl: "en", gl: id }) });
+    while (jobs.length) {
+      const j = jobs.shift();
+      const suggestions = await askBox(fetchImpl, key, { hl: "en", gl: j.id, shop: j.sh });
+      answers.push(j.sh ? { id: j.id, sh: true, suggestions } : { id: j.id, yt: false, suggestions });
       if (polite) await pause(polite);
     }
   };
@@ -72,7 +77,7 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
     if (due.length && (await boxOpen())) {
       const readings = {};
       for (const x of due) {
-        const w = await readCore(fetchImpl, x.key, today, { polite });
+        const w = await readCore(fetchImpl, x.key, today, { polite, shop: false });
         if (w) readings[x.key] = { searched: w.searched, measured: w.measured, state: w.state };
       }
       book = recordWorld(book, readings, today, { race });

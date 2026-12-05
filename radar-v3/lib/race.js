@@ -38,7 +38,9 @@
 // before any grade was read; the rules above unchanged: the first sheet read 15 names to keep ONE early pick,
 // so a morning rarely decides. The radar's way and the doors now read up to 60 names each a morning (within a
 // time budget, never past it), and the world is read only for a name whose market reads open (a name the
-// market already knows is not early whatever the world says, so its 13 countries are not asked). Beside the
+// market already knows is not early whatever the world says, so its 13 countries are not asked); the world's
+// reading also asks Google's shopping box in the same 13 countries (a name the world's stores already sell is
+// not early: hunter world.js SHOP; the world's grade still reads the search box only). Beside the
 // rule, never instead of it, a pooled reading: all the radar's way's early hits over its graded picks against
 // the ranking's (Fisher's exact test, one-sided), and the timing: each early hit of the radar's way, and the
 // first sheet whose ranking five held the same listing (the same morning, so many days later, or never).

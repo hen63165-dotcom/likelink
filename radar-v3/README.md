@@ -680,8 +680,12 @@ exactly that, forward, every morning, for all three sides alike:
   so a morning would rarely decide. The radar's way and the doors now read up to 60 names each a morning,
   within a 15-minute budget (a sheet that runs out says so and keeps what it read); the world's 13 countries
   are asked only for a name whose market reads open (a name the market already knows is not early whatever
-  the world says); and beside the rule, never instead of it, a pooled reading: all the radar's way's early
-  hits over its graded picks against the ranking's (Fisher's exact test, one-sided).
+  the world says), and the world's reading asks Google's shopping box in the same 13 countries too (a name
+  the world's stores already sell is not early, the hunter's own SHOP rule; the world's grade reads the
+  search box only); and beside the rule, never instead of it, a pooled reading: all the radar's way's early
+  hits over its graded picks against the ranking's (Fisher's exact test, one-sided), and the timing: each
+  early hit of the radar's way and the first sheet whose ranking five held the same listing (the same
+  morning, so many days later, or never). The race lab prints the same timing for the past mornings.
 
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
@@ -703,6 +707,11 @@ and against the race's rule (sign test), at the race's lines.
 - **14 days +50%, 2 mornings (19–20.11).** The race's rule 2 of 5 on each (40%, against the early base
   3.6% and 2.6%); "confirmed" and "speeding" 3 of 5 on the one later morning; the simple ranking 2 of 5 and
   3 of 5. Two mornings decide nothing.
+- **The timing (run 47530640303, the same mornings).** Of the race's rule's 3 hits at 7 days, the simple
+  ranking's five held 1 the same morning and 2 a day or two later (median 1–2 days), none never; of its 4
+  hits at 14 days, all 4 the same morning. So in the store's own orders, picking only the names nobody knows
+  yet gains at most a day or two over the simple ranking on the same hits: the radar's way is the ranking
+  with a filter, and its value is which products it names (unknown ones), not an earlier day.
 - **So.** Among the names nobody knows yet, the fastest pace finds the ones that take off far more often
   than chance, and no rule tested sharpens it: the race keeps its rule. It is not shown ahead of the simple
   ranking: one hit against none on five later mornings, and the ranking ahead at 14 days. The proxy is

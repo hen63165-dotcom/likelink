@@ -354,3 +354,30 @@ test("v2: the pooled reading beside the rule, Fisher's exact test one-sided", ()
   const timed = [...sheets, { d: day(3), v: 2, picks: [pick("rank", "1", 20, false)] }];
   assert.deepEqual(raceTables({ sheets: timed }, day(20))[7].vsRanking, { same: 0, later: 1, medianDays: 3, never: 0 });
 });
+
+test("v2: the world's reading asks the shopping box too; a name the world's stores sell is not early", async () => {
+  const w = world();
+  const env = { ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t" };
+  const pools = racePools(w, TODAY);
+  const sold = pools.radar[0].key;
+  // The search box is quiet everywhere; the shopping box names a store beside one name in every country.
+  const shops = [];
+  const f = async (url, init = {}) => {
+    const u = String(url);
+    if (u === `${SUGGEST_HOST}/robots.txt`) return new Response("", { status: 404 });
+    if (u.startsWith(`${SUGGEST_HOST}/complete/search`)) {
+      const q = new URL(u).searchParams.get("q");
+      const sh = new URL(u).searchParams.get("ds") === "sh";
+      if (sh) shops.push(q);
+      return new Response(JSON.stringify([q, sh && q === sold ? [`${q} walmart`, `${q} target`] : []]), { status: 200 });
+    }
+    return new Response("{}", { status: 200 });
+  };
+  const measure = async (name) => ({ check: { unknown: true, reason: "UNKNOWN", phrase: name, similar: 50 } });
+  const mine = {};
+  await racePass({ mine, state: w, today: TODAY, net: true, env, fetchImpl: f, log: () => {}, measure });
+  const radar = mine.race.sheets[0].picks.filter((p) => p.side === "radar");
+  assert.ok(shops.length >= 13, "the shopping box asked from the 13 countries");
+  assert.ok(!radar.some((p) => p.key === sold), "sold in the world's stores: not early");
+  assert.equal(mine.race.sheets[0].read.SOLD_IN_WORLD, 1);
+});
