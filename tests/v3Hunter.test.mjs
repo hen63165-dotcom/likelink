@@ -443,6 +443,8 @@ test("look only until the owner says yes: nothing is sealed, nothing reaches the
   writeFileSync(join(dir, "fresh.json"), JSON.stringify(w.pool));
   writeFileSync(join(dir, "items.json"), JSON.stringify(w.items));
   writeFileSync(join(dir, "embeds.json"), JSON.stringify({ model: "test", vecs: Object.fromEntries(Object.entries(w.vectors).map(([k, v]) => [k, packVector(v)])) }));
+  // The radar's unsold listings, read this morning: one name three stores list (the cohort book's).
+  writeFileSync(join(dir, "prelaunch.json"), JSON.stringify({ days: [day(-1), TODAY], ps: { "jelly charm": { 1: day(-1), 2: day(-1), 3: TODAY } } }));
   const env = { AUTOPILOT_SECRET: "a-test-secret-of-its-own" };
   const asked = [];
   const net = async (url) => {
@@ -460,9 +462,15 @@ test("look only until the owner says yes: nothing is sealed, nothing reaches the
   // The day is written down as a practice sheet: kept, graded on its day, never stamped, outside the sealed record.
   const first = open();
   assert.equal(first.sheets.length, 1);
+  // The cohort book wrote the morning's unsold names once, and its log names none of them.
+  assert.equal(first.cohort.sheets.length, 1);
+  assert.deepEqual(first.cohort.sheets[0].rows.map((r) => r[0]), ["jelly charm"]);
+  assert.ok(logs.some((l) => /^cohort book: today 1 unsold names inside the band/.test(l)));
+  assert.ok(!logs.some((l) => /cohort/.test(l) && /jelly/.test(l)));
   assert.deepEqual([first.sheets[0].practice, first.sheets[0].ots, first.sheets[0].rule], [true, [], 2]);
   await run({ dir, out, env, fetchImpl: net, log: () => {}, mode: { seal: false, trial: [] } });
   assert.equal(open().sheets.length, 1, "one practice sheet a day");
+  assert.equal(open().cohort.sheets.length, 1, "one cohort sheet a day");
   assert.ok(!asked.some((u) => /opentimestamps/.test(u)));
   // With the owner's yes a sheet is sealed and stamped; a day named a trial stays outside the record.
   const out2 = mkdtempSync(join(tmpdir(), "hunter-out-"));

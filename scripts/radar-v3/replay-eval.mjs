@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { REPLAY, lastReading, replayDay, replayDays, replayTables } from "../../radar-v3/lib/replay.js";
 import { loadState, sealView } from "./run.mjs";
+import { cohortLines, cohortReplay, cohortTables } from "../../radar-v3/lib/cohort.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const readJson = (p, fallback) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return fallback; } };
@@ -37,8 +38,14 @@ async function main() {
   const t = replayTables(runs);
   for (const line of tableLines(t)) console.log(`replay: ${line}`);
   console.log("replay: what it cannot replay: the market's quiet check and the world's reading (asked live, never kept per day), listings the pool dropped after 21 days unseen, and the hunter's own title vectors (only the radar's are read)");
+  // 📒 The cohort book written backwards: every unsold name inside the band on each past morning the radar
+  // read its unsold listings, graded by the stores that came after it (radar-v3/lib/cohort.js).
+  const cs = cohortReplay(state);
+  const ct = cohortTables(cs);
+  console.log(`replay, the cohort book: mornings ${cs.map((s) => `${s.d} (${s.rows.length} names)`).join(", ") || "-"}`);
+  for (const line of cohortLines(null, ct).slice(1)) console.log(`replay, ${line}`);
   mkdirSync(out, { recursive: true });
-  const doc = { v: 1, kind: "replay", at: new Date().toISOString(), rules: REPLAY, days: runs, tables: t };
+  const doc = { v: 1, kind: "replay", at: new Date().toISOString(), rules: REPLAY, days: runs, tables: t, cohort: { tables: ct, sheets: cs.map((s) => ({ d: s.d, n: s.rows.length })) } };
   writeFileSync(join(out, "replay.enc"), sealView(doc, readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8")));
   console.log("replay: kept replay.enc (encrypted)");
 }
