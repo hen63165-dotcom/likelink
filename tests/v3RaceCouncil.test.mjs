@@ -264,5 +264,8 @@ test("the race pass remembers what every side read on a real sheet, and nothing 
   const before = JSON.stringify(mine.race.memory);
   await racePass({ mine, state: { pool: w.pool, items: w.items }, today: TODAY, net: true, env: {}, fetchImpl, log: (l) => logs.push(l), measure, practice: true });
   assert.equal(JSON.stringify(mine.race.memory), before, "a practice sheet changes no memory");
+  const look = logs.find((l) => /with this morning's readings as memory the council skips/.test(l));
+  assert.ok(look, "the practice shows the next morning's council");
+  assert.match(look, /skips [1-9]\d* names/, "this morning's saturated names are skipped the next morning");
   for (const l of logs.filter((x) => /memory/.test(x))) assert.doesNotMatch(l, /capybara|mochi|earbuds/i, "counts only");
 });

@@ -126,6 +126,15 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
         for (const line of sheetLines(made, { race })) log(`practice, kept nowhere: ${line}`);
         const would = rememberReads(book.memory, reads, today);
         log(`practice, kept nowhere: race memory would hold ${Object.keys(would).length} names, ${Object.values(would).filter((v) => v.reason !== "UNKNOWN").length} saturated or buzzing`);
+        // The next morning's council, looked at today: this morning's readings as if they were yesterday's memory,
+        // the council's side alone read again (its own clock). Counts only, kept nowhere.
+        const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+        const asIfYesterday = rememberReads(book.memory, reads, yesterday);
+        const next = racePools(state, today, { race, weights, doorKeys, memory: asIfYesterday });
+        let nextEnd = null;
+        const nextSheet = await raceSheet({ ...next, rank: [], chance: [], radar: [], doors: undefined, gated: undefined }, today, read, { race, stop: () => false, stopCouncil: () => { nextEnd ??= Date.now() + race.councilBudgetMs; return Date.now() > nextEnd; } });
+        const fresh = nextSheet.picks.filter((p) => p.side === "council");
+        log(`practice, kept nowhere: with this morning's readings as memory the council skips ${next.councilSkipped} names, reads ${nextSheet.triedCouncil} others, ${nextSheet.councilEarly ?? 0} early, kept ${fresh.length} · why ${Object.entries(nextSheet.readCouncil || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}`);
       }
     }
   } else if (!has) log(`race: no sheet today (${!net ? "network off" : "the store's keys are missing"})`);
