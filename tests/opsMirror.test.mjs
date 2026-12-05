@@ -75,4 +75,8 @@ test("the SQL lives outside migrations, holds no secret, closes everything to vi
   assert.match(fn, /storage\/v1\/object\/\$\{MIRROR\.bucket\}/);
   assert.match(fn, /return notFound\(\);/);
   assert.doesNotMatch(fn, /api\.github\.com|releases\/assets|contents\//, "it never writes to GitHub");
+  // A failure answers a fixed code; an error's own text goes only to the private log (CodeQL, 5.12).
+  assert.doesNotMatch(fn, /return json\(\{ ok: false, why \}/);
+  assert.match(fn, /why: "copy_failed" \}, 502\)/);
+  assert.match(fn, /why: "drill_failed" \}, 502\)/);
 });

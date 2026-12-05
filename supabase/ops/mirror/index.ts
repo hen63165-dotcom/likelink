@@ -84,7 +84,8 @@ async function copy(body: Record<string, unknown>) {
   } catch (e) {
     const why = String((e as Error)?.message || e).slice(0, 80);
     await log({ ...base, ok: false, detail: { why } });
-    return json({ ok: false, why }, 502);
+    // The caller gets a fixed code; the reason stays only in the private log (never an error's text in an answer).
+    return json({ ok: false, why: "copy_failed" }, 502);
   }
 }
 
@@ -113,7 +114,7 @@ async function drill(body: Record<string, unknown>) {
   } catch (e) {
     const why = String((e as Error)?.message || e).slice(0, 80);
     await log({ ...base, ok: false, detail: { why } });
-    return json({ ok: false, why }, 502);
+    return json({ ok: false, why: "drill_failed" }, 502);
   }
 }
 
