@@ -17,7 +17,7 @@ import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } fro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, AHEAD, aheadVerdict, gradeAhead, pictureRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear } from "../../radar-v3/lib/hunter.js";
+import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, AHEAD, aheadVerdict, gradeAhead, pictureRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear, marketPasses, worldMark } from "../../radar-v3/lib/hunter.js";
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
 import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
@@ -28,6 +28,7 @@ import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { loadEye } from "./eye.mjs";
 import { controlPass, lookPass, readAgain, storyPass } from "./look.mjs";
+import { worldReader } from "./world.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
@@ -470,6 +471,10 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     seasonStats = yr.stats;
   }
 
+  // 🌍 Gate 5 (the owner, 5.12: "worldwide, not only AliExpress"): the world's reader. Nothing is written
+  // down today before the world was read for its name (radar-v3/lib/world.js).
+  const worldDoor = net ? worldReader({ mine, today, fetchImpl, log }) : null;
+
   // Yesterday's sheets: grade what is due, by the rule sealed with each sheet. Never edited after.
   {
     const e = aeEnv(env);
@@ -516,8 +521,23 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     }
   }
 
+  // The world on the day of a grade, beside the pick's own grade (shown, never counted): did the world come after it?
+  if (worldDoor) for (const s of mine.sheets) for (const p of s.picks) if (p.gradedOn === today && p.world && !p.worldAt) { const w = await worldDoor.read(p.name); if (w) p.worldAt = worldMark(w); }
+
   // Today's sheet (one a day: a second run the same day keeps the first).
   const already = mine.sheets.find((s) => s.d === today && !s.trial && !s.practice);
+  // 🌍 The world, read for every name the market's own answer would let through: the calls first, then
+  // as many of the control pool as the sheet may need. A name without a reading waits for tomorrow.
+  if (worldDoor) {
+    extra.world = {};
+    extra.worldRead = {};
+    const readFor = async (o) => { const got = await worldDoor.why(o.name); extra.world[o.key] = got.why; if (got.world) extra.worldRead[o.key] = got.world; return !got.why; };
+    let calls = 0;
+    for (const o of h.candidates) if (marketPasses(o, checks, extra) && (await readFor(o))) calls++;
+    const want = Math.min(HUNTER.maxControls, Math.max(HUNTER.minControls, calls));
+    let ok = 0;
+    for (const o of h.controlPool) { if (ok >= want) break; if (marketPasses(o, checks, extra) && (await readFor(o))) ok++; }
+  }
   const picks = picksOf(h, checks, today, { extra });
   let sha = already?.sha || null;
   let ots = already ? already.ots.length : null;
@@ -526,11 +546,19 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   // the view and is never a pick; without the eye on the runner there are no story picks that day.
   const hadStory = new Set(mine.sheets.flatMap((s) => s.picks || []).filter((p) => p.role === "launch" || p.role === "ahead").map((p) => p.link));
   const storyRows = (sp.rows || []).filter((r) => r.d === today && r.p && !hadStory.has(r.link));
-  const storyPick = (r, role) => ({ ...pictureRow(r.name, role === "ahead" ? r.a : r.m, r.p, role, today, { link: r.link, door: r.door, v: r.s, queries: r.queries }), named: r.named });
+  const storyPick = (r, role, world) => ({ ...pictureRow(r.name, role === "ahead" ? r.a : r.m, r.p, role, today, { link: r.link, door: r.door, v: r.s, queries: r.queries, world }), named: r.named });
   const byKey = (a, b) => (a.key < b.key ? -1 : 1);
-  const fromLaunches = storyRows.filter((r) => r.verdict === "EARLY").map((r) => storyPick(r, "launch")).sort(byKey);
+  // 🌍 Each story the two keys would write is read in the world first: by its name from every country,
+  // and by its own name in its own language from the country of its door (the place it was born).
+  const countryOf = (id) => LAUNCHES.doors.find((d) => d.id === id)?.country || null;
+  const storyWorld = [];
+  for (const r of storyRows.filter((x) => x.verdict === "EARLY" || x.verdict === "AHEAD")) {
+    const got = worldDoor ? await worldDoor.why(r.name, { country: countryOf(r.door), own: productNameIn(r.title) }) : { why: "WORLD_UNREAD", world: null };
+    storyWorld.push({ r, why: got.why, world: got.world });
+  }
+  const fromLaunches = storyWorld.filter((g) => !g.why && g.r.verdict === "EARLY").map((g) => storyPick(g.r, "launch", g.world)).sort(byKey);
   // 🥚 Before the first store: nothing the store answered, by its name or by its look, is sold by three stores.
-  const fromAhead = storyRows.filter((r) => r.verdict === "AHEAD").map((r) => storyPick(r, "ahead")).sort(byKey);
+  const fromAhead = storyWorld.filter((g) => !g.why && g.r.verdict === "AHEAD").map((g) => storyPick(g.r, "ahead", g.world)).sort(byKey);
   const mineToday = mine.sheets.find((s) => s.d === today && !s.trial);
   // Beside the launch picks, controls measured the same way (by name and picture, on the marketplace):
   // objects of the day's control pool, each one's own best seller's photo standing where a story's picture stands.
@@ -542,7 +570,11 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     if (want > 0 && fromLaunches.length && measure && theEye) {
       const taken = new Set((mineToday?.picks || []).filter((p) => p.role === "launch-control").map((p) => p.key));
       const objects = h.controlPool.filter((o) => !taken.has(o.name)).map((o) => ({ name: o.name, image: o.samples?.[0]?.image || "" })).filter((o) => o.image);
-      for (const c of await controlPass({ mine, state, objects, want, today, eye: theEye, measure, log })) launchControls.push({ ...pictureRow(c.name, c.m, c.p, "launch-control", today, { v: c.s, queries: c.queries }), named: "pool" });
+      for (const c of await controlPass({ mine, state, objects, want, today, eye: theEye, measure, log })) {
+        // A control stands beside a pick only when it passed the same world reading.
+        const got = worldDoor ? await worldDoor.why(c.name) : { why: "WORLD_UNREAD", world: null };
+        if (!got.why) launchControls.push({ ...pictureRow(c.name, c.m, c.p, "launch-control", today, { v: c.s, queries: c.queries, world: got.world }), named: "pool" });
+      }
     }
   }
   // The base every pool pick is graded against: the same measurement the grade will use.
@@ -581,6 +613,12 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     }
   }
   mine.runs = [...(mine.runs || []), { d: today, at: new Date().toISOString(), tally: h.tally, reads, sealed: sealing }].slice(-60);
+  if (worldDoor) {
+    worldDoor.report();
+    const held = Object.values(picks.world || {});
+    const tallyOf = (list) => Object.entries(list.reduce((t, w) => ({ ...t, [w]: (t[w] || 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(" · ") || "-";
+    log(`gate 5, the world: objects of the pool the market read quiet and the world held back: ${tallyOf(held)} · stories the two keys would write and the world held back: ${tallyOf(storyWorld.filter((g) => g.why).map((g) => g.why))} · written before the world: ${picks.calls.length} call(s), ${picks.controls.length} control(s), ${fromLaunches.length + fromAhead.length} story pick(s)`);
+  }
 
   const record = recordOf(mine.sheets);
   // The owner's marks (radar-v3/eyes.json), each under the SHA-256 of a candidate's key or a launch's link.
@@ -605,7 +643,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
   const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
   const show = (o) => ({ key: o.key, price: o.price ?? null, categoryNames: o.categoryNames || [], eye: eyeOf(o.key), customs: o.customs || null, keys: o.keys, season: extra.season[o.key] || null, ageDays: extra.age[o.key] ?? null, oldest: extra.oldest[o.key] || null, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
-  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), unnamed: launches.unnamed, checked: lc.rows.map((r) => ({ ...r, auto: mine.launches?.items?.[r.link]?.auto || null, eye: eyeOf(r.link) })) }, look: { ...look, labels: undefined, thumbs: undefined }, stories: { tally: sp.tally || null, asked: (sp.view || []).map((r) => ({ ...r, eye: eyeOf(r.link) })), kept: (sp.rows || []).map((r) => ({ link: r.link, door: r.door, title: r.title, d: r.d, name: r.name, named: r.named, queries: r.queries, verdict: r.verdict, m: r.m, a: r.a, p: r.p })) }, eyes, practiceRecord, earlierRecord: earlier, gate: GATE, sheetToday: (mine.sheets.find((s) => s.d === today && !s.trial)?.picks || []).map((p) => ({ key: p.key, role: p.role, gate: p.gate || 1, stores: p.stores, orders: p.orders, due: p.due })), ahead: mine.sheets.filter((s) => !s.trial).flatMap((s) => s.picks.filter((p) => p.role === "ahead").map((p) => ({ key: p.key, door: p.door || null, link: p.link || null, at: p.at, due: p.due, base: p.base, grade: p.grade || null, by: p.by || null, lead: p.lead ?? null, storesAt: p.storesAt ?? null, priceAt: p.priceAt ?? null, last: mine.aheadReads?.[p.key] || null }))), clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
+  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), unnamed: launches.unnamed, checked: lc.rows.map((r) => ({ ...r, auto: mine.launches?.items?.[r.link]?.auto || null, eye: eyeOf(r.link) })) }, look: { ...look, labels: undefined, thumbs: undefined }, stories: { tally: sp.tally || null, asked: (sp.view || []).map((r) => ({ ...r, eye: eyeOf(r.link) })), kept: (sp.rows || []).map((r) => ({ link: r.link, door: r.door, title: r.title, d: r.d, name: r.name, named: r.named, queries: r.queries, verdict: r.verdict, m: r.m, a: r.a, p: r.p })) }, eyes, practiceRecord, earlierRecord: earlier, gate: GATE, world: { held: picks.world || {}, readings: extra.worldRead || {}, stories: storyWorld.map((g) => ({ link: g.r.link, name: g.r.name, verdict: g.r.verdict, why: g.why, world: g.world })), run: worldDoor?.run || null }, sheetToday: (mine.sheets.find((s) => s.d === today && !s.trial)?.picks || []).map((p) => ({ key: p.key, role: p.role, gate: p.gate || 1, stores: p.stores, orders: p.orders, due: p.due })), ahead: mine.sheets.filter((s) => !s.trial).flatMap((s) => s.picks.filter((p) => p.role === "ahead").map((p) => ({ key: p.key, door: p.door || null, link: p.link || null, at: p.at, due: p.due, base: p.base, grade: p.grade || null, by: p.by || null, lead: p.lead ?? null, storesAt: p.storesAt ?? null, priceAt: p.priceAt ?? null, last: mine.aheadReads?.[p.key] || null }))), clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
   return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };

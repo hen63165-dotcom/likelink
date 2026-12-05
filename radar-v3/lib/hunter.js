@@ -83,7 +83,12 @@ export const REFUSALS = Object.freeze(["unnamed", "not_a_thing", "brand", "for_b
 // 4 (4.12, the eye): a story's pick needs the picture's word. Its stores, orders and price are those
 // of the listings whose photo shows the same object as the story's own picture (radar-v3/lib/eye.js);
 // a story with no picture, or a question the store answered with nothing alike, is never a pick.
-export const GATE = 4;
+// 5 (5.12, the world; the owner: "worldwide, not only AliExpress"): nothing is written down before the
+// world was read for its name (radar-v3/lib/world.js): Google's and YouTube's suggestions from every
+// country of the main radar's world gap, and in them the world's stores by name and the words of
+// someone looking to buy it. A name the world already searches, or already looks for in a store, is
+// never a pick; a world that could not be read is unread, never quiet. Calls and controls alike.
+export const GATE = 5;
 export const IMPULSE = Object.freeze({ maxPrice: 75, share: 0.5 });
 const KIND_WORDS = Object.freeze({
   tech: /\b(?:power ?banks?|chargers?|charging (?:cable|dock|station)s?|adapters?|adaptors?|usb|type-?c|hdmi|docking|ssd|hdd|hard drives?|memory cards?|routers?|wi-?fi|keyboards?|mouse|monitors?|laptops?|tablets?|computers?|motherboards?|gpu|cpu|projectors?|drones?|printers?|scanners?|smart ?watch(?:es)?|earbuds?|earphones?|headphones?|headsets?|microphones?|amplifiers?|carplay|android auto|dash ?cams?|obd2?|walkie|inverters?|solar panels?|generators?|tv box|gimbals?|\d+ ?mah|\d+ ?(?:gb|tb))\b/i,
@@ -817,11 +822,11 @@ export function storyRefusal(title = "") {
 }
 
 /** A pick written by the picture's word: its numbers are the same object's, and it says so (`via`, on its sheet line too). */
-export function pictureRow(name, m, p, role, today, { rules = HUNTER, link = null, door = null, v = null, queries = null } = {}) {
+export function pictureRow(name, m, p, role, today, { rules = HUNTER, link = null, door = null, v = null, queries = null, world = null } = {}) {
   // What the grade will measure again: the listings that hold the name and show the object, or (a product
   // sold under other words) those that surely show it, whichever has more stores.
   const base = pictureBase(p);
-  return { ...nameRow(name, { stores: base.stores, orders: base.orders, similar: m?.similar ?? null }, role, today, { rules, link, door }), via: "picture", ...(v ? { v } : {}), ...(queries ? { queries } : {}) };
+  return { ...nameRow(name, { stores: base.stores, orders: base.orders, similar: m?.similar ?? null }, role, today, { rules, link, door, world }), via: "picture", ...(v ? { v } : {}), ...(queries ? { queries } : {}) };
 }
 /** The stores, orders and price a picture reading stands on: name and picture together, or the picture alone. */
 export function pictureBase(p) {
@@ -849,7 +854,11 @@ export const quietOf = (check) => (!check || check.reason === "NOT_CHECKED" ? "U
  */
 export function picksOf(h, checks = {}, today, { rules = HUNTER, extra = null } = {}) {
   const due = addDays(today, rules.gradeDays);
-  const row = (o, role) => ({ key: o.key, name: o.name, role, rule: RULE, gate: GATE, at: today, due, stores: o.stores, before: o.before, orders: o.orders, families: o.families.map((f) => f.family), similar: Number.isFinite(checks[o.key]?.similar) ? checks[o.key].similar : null, members: o.members, centre: o.centre });
+  // 🌍 Gate 5: `extra.world` (key → why it is not before the world, or null when it is) and
+  // `extra.worldRead` (key → the reading). When the runner read the world, a name without a reading
+  // waits (unread) and a name the world knows is never a pick, a call and a control alike.
+  const worldOn = Boolean(extra?.world && typeof extra.world === "object");
+  const row = (o, role) => ({ ...(worldOn && extra.worldRead?.[o.key] ? { world: worldMark(extra.worldRead[o.key]) } : {}), key: o.key, name: o.name, role, rule: RULE, gate: GATE, at: today, due, stores: o.stores, before: o.before, orders: o.orders, families: o.families.map((f) => f.family), similar: Number.isFinite(checks[o.key]?.similar) ? checks[o.key].similar : null, members: o.members, centre: o.centre });
   const calls = [];
   const known = [];
   const unmeasured = [];
@@ -863,17 +872,35 @@ export function picksOf(h, checks = {}, today, { rules = HUNTER, extra = null } 
     if (Number.isFinite(age) && age >= rules.clock.oldDays) { old.push(o.key); return true; }
     return false;
   };
+  const world = {};
+  // Before the world (gate 5)? Unread waits; known, spreading or sold in the world is never a pick.
+  const beforeWorld = (o) => {
+    if (!worldOn) return true;
+    const why = Object.hasOwn(extra.world, o.key) ? extra.world[o.key] : "WORLD_UNREAD";
+    if (why) { world[o.key] = why; return false; }
+    return true;
+  };
   for (const o of h.candidates || []) {
     const q = quietOf(checks[o.key]);
-    if (q === "KNOWN") known.push(o.key); else if (q !== "QUIET") unmeasured.push(o.key); else if (!late(o)) calls.push(row(o, "call"));
+    if (q === "KNOWN") known.push(o.key); else if (q !== "QUIET") unmeasured.push(o.key); else if (!late(o) && beforeWorld(o)) calls.push(row(o, "call"));
   }
   const want = Math.min(rules.maxControls, Math.max(rules.minControls, calls.length));
   const controls = [];
   for (const o of h.controlPool || []) {
     if (controls.length >= want) break;
-    if (quietOf(checks[o.key]) === "QUIET" && !late(o)) controls.push(row(o, "control"));
+    if (quietOf(checks[o.key]) === "QUIET" && !late(o) && beforeWorld(o)) controls.push(row(o, "control"));
   }
-  return { calls, controls, known, unmeasured, seasonal, old };
+  return { calls, controls, known, unmeasured, seasonal, old, world };
+}
+
+/** The world a pick was written in, as it is kept on the pick: its state and how many countries searched it of those read. */
+export const worldMark = (w) => (w && w.state ? { state: String(w.state), searched: Number(w.searched) || 0, measured: Number(w.measured) || 0 } : null);
+/** Would this object be a pick by the market's own answer (quiet, not a yearly kind, not an old listing)? The world is read only for these. */
+export function marketPasses(o, checks = {}, extra = null, { rules = HUNTER } = {}) {
+  if (quietOf(checks[o.key]) !== "QUIET") return false;
+  if (extra?.season?.[o.key]?.state === "SEASONAL") return false;
+  const age = extra?.age?.[o.key];
+  return !(Number.isFinite(age) && age >= rules.clock.oldDays);
 }
 
 // The grading rule every pick of a sheet is graded by, written into the sheet before its first day.
@@ -885,14 +912,14 @@ const RULE_TEXT = { 1: `hit=${HUNTER.hitStores}stores-or-noise`, 2: `hit=x2order
 
 /** The sheet's text: one line a pick, sorted, under a header that names the rule. */
 export function sheetText(day, picks = [], { rule = RULE } = {}) {
-  const lines = picks.map((p) => `${p.key}|${p.role}|${p.at}|${p.stores}|${p.before ?? ""}|${p.orders}|${p.families.join("+") || "-"}|${p.similar ?? ""}|${p.due}${p.base ? `|base=${p.base.stores}/${p.base.orders}` : ""}${p.role === "ahead" ? `|hit=${HUNTER.band.min}stores-to-${IMPULSE.maxPrice}ils-by-due` : ""}${p.via === "picture" ? "|via=name+picture" : ""}`).sort();
+  const lines = picks.map((p) => `${p.key}|${p.role}|${p.at}|${p.stores}|${p.before ?? ""}|${p.orders}|${p.families.join("+") || "-"}|${p.similar ?? ""}|${p.due}${p.base ? `|base=${p.base.stores}/${p.base.orders}` : ""}${p.role === "ahead" ? `|hit=${HUNTER.band.min}stores-to-${IMPULSE.maxPrice}ils-by-due` : ""}${p.via === "picture" ? "|via=name+picture" : ""}${p.world ? `|world=${p.world.state}/${p.world.searched}of${p.world.measured}` : ""}`).sort();
   return [`hunter|v${HUNTER.v}|${day}|${RULE_TEXT[rule] || RULE_TEXT[RULE]}|days=${HUNTER.gradeDays}`, ...lines].join("\n");
 }
 
 /** A pick measured by its name on the marketplace (a launch, or a control measured the same way). */
-export function nameRow(name, m, role, today, { rules = HUNTER, link = null, door = null } = {}) {
+export function nameRow(name, m, role, today, { rules = HUNTER, link = null, door = null, world = null } = {}) {
   const families = role === "launch" ? ["launch", "factories"] : role === "ahead" ? ["launch"] : ["factories"];
-  return { key: name, name, role, rule: RULE, gate: GATE, ...(link ? { link } : {}), ...(door ? { door } : {}), at: today, due: addDays(today, role === "ahead" ? AHEAD.days : rules.gradeDays), stores: m.stores, before: null, orders: m.orders, families, similar: m.similar, base: { stores: m.stores, orders: m.orders } };
+  return { ...(worldMark(world) ? { world: worldMark(world) } : {}), key: name, name, role, rule: RULE, gate: GATE, ...(link ? { link } : {}), ...(door ? { door } : {}), at: today, due: addDays(today, role === "ahead" ? AHEAD.days : rules.gradeDays), stores: m.stores, before: null, orders: m.orders, families, similar: m.similar, base: { stores: m.stores, orders: m.orders } };
 }
 
 /**

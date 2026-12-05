@@ -200,8 +200,9 @@ test("the second rule (from 4.12): a hit is orders doubled by the same measureme
 
 test("🍬 the impulse gate: cheap, and never a thing bought by its specification, a sized garment or a part (the owner, 4.12)", () => {
   // The gates so far: 1 the first, 2 and 3 the impulse gate (4.12 morning), 4 the eye (4.12: a pick needs
-  // the picture's word; tests/v3Eye.test.mjs). The impulse gate itself is unchanged under gate 4.
-  assert.deepEqual([IMPULSE.maxPrice, GATE], [75, 4]);
+  // the picture's word; tests/v3Eye.test.mjs), 5 the world (5.12: nothing is written before the world was
+  // read for its name; tests/v3World.test.mjs). The impulse gate itself is unchanged under gates 4 and 5.
+  assert.deepEqual([IMPULSE.maxPrice, GATE], [75, 5]);
   // Wigs and hair extensions passed the gate as first written (an eye over the morning's view): out.
   assert.equal(impulseRefusal({ name: "drawstring upgraded", titles: ["2026 New Short Straight Bob Wig, Glue-Free, Ready-to-Wear Real Hair"], price: 37.59 }), "wardrobe");
   assert.equal(impulseRefusal({ name: "hair bundles", price: 59.9 }), "wardrobe");
@@ -386,7 +387,12 @@ test("zero touch: nothing that exists loads the hunter, and the hunter writes no
   for (const p of others) assert.ok(!/radar-v3/.test(readFileSync(p, "utf8")), `${p} loads the hunter`);
   const runner = readFileSync("scripts/radar-v3/run.mjs", "utf8");
   assert.ok(!/\bpack\(|radar-state\.mjs["'] pack|writeFileSync\(join\(dir/.test(runner), "the runner writes into the radar's state");
-  assert.ok(!/YOUTUBE/i.test(runner + readFileSync("radar-v3/lib/hunter.js", "utf8")), "the hunter asks YouTube");
+  // The hunter never spends the radar's YouTube quota (the owner, 3.12): no file of its run names the
+  // API's key, the API's host or any page of youtube.com. From gate 5 it asks the public suggestion host
+  // for YouTube's own search box (no key, no quota, the host's robots.txt first): that is not the API.
+  for (const p of [...walk("radar-v3/lib"), ...walk("scripts/radar-v3").filter((f) => /\/(?:run|look|eye|world|namer|sparks)\.mjs$/.test(f))]) {
+    assert.ok(!/YOUTUBE_API_KEY|googleapis\.com|youtube\.com/i.test(readFileSync(p, "utf8")), `${p} could spend the radar's YouTube quota or read YouTube's pages`);
+  }
   const wf = readFileSync(".github/workflows/radar-v3.yml", "utf8");
   assert.ok(!/YOUTUBE_API_KEY|SUPABASE|PAYPAL|TELEGRAM/.test(wf), "a key the hunter has no use for");
   assert.ok(!/release upload radar(?!-v3)/.test(wf) && !/radar-state\.mjs pack/.test(wf), "the workflow writes the radar's release");

@@ -268,6 +268,43 @@ in the log, and is never written down as a pick.
   object and tells a design less well. A translation is a model's: the words asked are kept beside
   every answer. Nothing here is a forecast, and nothing is proven until picks written this way are graded.
 
+## 🌍 The whole world, not one marketplace (gate 5, 5.12)
+
+The owner, over the report of gate 4: "I asked that it be worldwide and not only AliExpress." Until gate 5
+"not known yet" was one store's own answer and Google's suggestions from the US. From **gate 5** nothing
+is written down as a pick, a call, a control, a launch or "before the first store", before the world was
+read for its name (`radar-v3/lib/world.js`, `scripts/radar-v3/world.mjs`, `tests/v3World.test.mjs`).
+
+- **What is read.** Google's and YouTube's public suggestions for the name from each of the 51 countries
+  of the main radar's world gap (its own countries and its own rule, `src/lib/growth/worldGap.js`, read
+  only; Israel is left out: a new thing has no Hebrew words yet). The suggestion host's own robots.txt
+  is read first, once a run. No key, no account, nothing paid, and it is not YouTube's API: the radar's
+  morning quota is never touched (a test pins that no file of the hunter's run names the API, its key
+  or a page of youtube.com).
+- **The world's stores, through the search box.** In those same completions: a store's name beside the
+  name (Amazon, Temu, Shein, AliExpress, eBay, Etsy, Walmart, TikTok Shop, Rakuten, Mercari, Coupang,
+  Daiso and the 100-yen shops, Mercado Libre, Shopee, Lazada, Flipkart, Allegro, Taobao, Costco…; only
+  names that are no ordinary word) or the words of someone looking to buy it ("where to buy", "kaufen",
+  "où acheter", "どこで売ってる", "파는곳"). When one country's box completes the name with one of them,
+  people there already look for it in a store, whatever one marketplace's own search says. Those stores'
+  own pages are never read (their terms forbid it); what people type about them is public.
+- **The place it was born.** A story from another country is also asked by its own name in its own
+  language from the country of its door. A birthplace that searches it is one country more, the first
+  sign; its own stores there are where it is sold first, never "the world".
+- **The verdict** (`worldVerdict`): before the world only when at least twelve countries answered, at
+  most two search it, and no country's box names a store or a buying word beside it. Otherwise
+  `SOLD_IN_WORLD`, `KNOWN_WORLD` (half the countries, or the main radar's own echo words: TikTok, viral,
+  trending, Amazon), `SPREADING_WORLD` (three countries or more) or `WORLD_UNREAD`. **Unread is never
+  quiet:** a name whose world could not be read waits for the next morning. Calls and controls alike.
+- **On the sheet and at the grade.** A pick's line says the world it was written in
+  (`|world=WORLD_QUIET/0of51`). On the day of its grade the world is read again and kept beside the
+  grade (`worldAt`), shown and never counted: did the world come after it.
+- **What is kept.** Counts and country ids only, never a completion's text; 21 days.
+- **Its limits.** The name is asked in English from every country (and in the birthplace's language from
+  the birthplace): a country that knows the thing only under its own word reads quiet. A search box
+  shows what people already type, so a store that lists a thing nobody searches yet is not seen by it;
+  the marketplace's own answer and the eye still stand beside it. Up to 16 names a run.
+
 ## The doors outside AliExpress, read on 4.12 (Actions run 47283577605)
 
 - **Open, collected from 4.12** (each site's own feed, after its own robots.txt): the design and gadget
