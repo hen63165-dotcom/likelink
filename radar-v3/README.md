@@ -676,6 +676,32 @@ exactly that, forward, every morning, for all three sides alike:
   its zero; chance printed beside. First world grades about 12.12 (7 days), 19.12 (14) and 2.1.2027 (28).
   `HUNTER_RACE=0` turns the race off; the hunter's other passes are unchanged by it.
 
+## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
+
+`radar-v3/lib/raceLab.js` (`tests/v3RaceLab.test.mjs`, a step of the probe beside the edge and lead labs)
+asks the race's question of the past, read only: among the names nobody has heard of yet, which rule finds
+the ones that take off? Everything was written in the file before the run and none of it moved after: an
+early name is a new listing (first read under 100 orders, 10+ now, a pace, no holiday) whose name at most 3
+different stores of the radar's pool list by that morning — a **proxy** for the market check, which was not
+read for the past and cannot be replayed; six rules (pace, the race's own; z; confirmed; speeding; low; a
+learner trained each morning only on outcomes known then) pick five a morning; each is chosen on the earlier
+half of the mornings and graded on the later half only, against the early names' own base rate (binomial)
+and against the race's rule (sign test), at the race's lines.
+
+- **7 days doubled, 9 mornings (19–27.11).** Of 330–580 early names a morning, 2 of 1,976 took off on the
+  earlier half and 3 of 2,871 on the later (0.1%). The race's rule (the fastest pace among them) had 2 of
+  20 on the earlier half and **1 of 25 on the later half (4%, against the early base 0.1%, p 0.026)**: it
+  aims, far above a random early name. Every other rule picked the same listings or fewer hits; the
+  learner had too little history to say anything (0 of 10). The simple ranking had 2 of 20 and then 0 of 25.
+- **14 days +50%, 2 mornings (19–20.11).** The race's rule 2 of 5 on each (40%, against the early base
+  3.6% and 2.6%); "confirmed" and "speeding" 3 of 5 on the one later morning; the simple ranking 2 of 5 and
+  3 of 5. Two mornings decide nothing.
+- **So.** Among the names nobody knows yet, the fastest pace finds the ones that take off far more often
+  than chance, and no rule tested sharpens it: the race keeps its rule. It is not shown ahead of the simple
+  ranking: one hit against none on five later mornings, and the ranking ahead at 14 days. The proxy is
+  weak (by it most of the ranking's picks were "early", where the real check on 5.12 read none of them so),
+  and nine mornings with five takeoffs are too few; the race read forward with the real check decides.
+
 ## 🔤 A name for a product written about in Japanese (5.12)
 
 A story from Japan (capsule toys, stationery, small goods) needs English store words before the
