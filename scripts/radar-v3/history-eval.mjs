@@ -9,6 +9,11 @@
 //   • the wow gate — do the pictures it passes get copied more than the ones it leaves;
 //   • each door — how much of what it lists as new is already sold on the marketplace that week
 //     (a shop that resells the factories' goods, not a place a thing is born).
+// The noise floor is measured in the same run: the eye's lines are per pair (of pairs that show different
+// things 2.7% reach "the same object"), and a product is held against forty listings and more, so a
+// chance match is common. Every product's listings are therefore read a second time against ANOTHER
+// product's picture (a control that cannot be a copy): what the real picture finds above its control is
+// the copies; the control alone is how often the eye says "sold" of a thing nobody sells.
 // A LOOK BACK on today's readings, never a sealed result: it cannot say on which day a copy appeared
 // (only that it is there at that age), and a shop's "published" day is the shop's own word.
 // Beside it, three small readings this file's run answers once:
@@ -20,14 +25,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EYE, aucOf } from "../../radar-v3/lib/eye.js";
-import { HUNTER, IMPULSE, LAUNCHES, MAKER, SOLD_VERDICTS, makerTitle, parseLaunches, pictureBase, storyRefusal } from "../../radar-v3/lib/hunter.js";
+import { EYE, aucOf, nearness } from "../../radar-v3/lib/eye.js";
+import { LAUNCHES, MAKER, SOLD_VERDICTS, makerTitle, parseLaunches, pictureBase, storyRefusal } from "../../radar-v3/lib/hunter.js";
 import { titleQueries } from "../../radar-v3/lib/naming.js";
 import { WORLD_IDS } from "../../radar-v3/lib/world.js";
 import { parseSuggest, robotsAllows } from "../../src/lib/growth/israelGap.js";
 import { aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { loadEye } from "./eye.mjs";
-import { askStore, lookPass, vocabOf } from "./look.mjs";
+import { askStore, lookPass, readingsOf, vocabOf } from "./look.mjs";
 import { loadState, measureName, sealView } from "./run.mjs";
 import { boxUrl } from "./world.mjs";
 
@@ -62,19 +67,29 @@ export function askingOrder(items = []) {
   return out;
 }
 
-/** The tables of the reading, from the rows asked. A row: { door, age, band, pass, margin, verdict, stores, named, sure }. */
+/**
+ * The tables of the reading, from the rows asked. A row: { door, age, band, pass, margin, verdict,
+ * sureL (listings that surely show the product), ctrlL (the same listings held against another
+ * product's picture: the eye's chance matches), nearL / ctrlNearL (the looser "may be it" line) }.
+ * `real` and `ctrl` are counted the same way, so their difference is what the picture itself found.
+ */
 export function historyTables(rows = []) {
-  const share = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : null);
-  const cell = (list) => ({ asked: list.length, inOne: list.filter((r) => r.stores >= 1).length, inThree: list.filter((r) => r.stores >= HUNTER.band.min).length, sold: list.filter((r) => SOLD_VERDICTS.includes(r.verdict)).length, unclear: list.filter((r) => r.verdict === "UNCLEAR").length });
-  const withShare = (c) => ({ ...c, inOnePct: share(c.inOne, c.asked), inThreePct: share(c.inThree, c.asked) });
-  const byBand = BANDS.map((_, k) => ({ band: bandName(k), ...withShare(cell(rows.filter((r) => r.band === k))) }));
-  const byGate = { passed: withShare(cell(rows.filter((r) => r.pass))), left: withShare(cell(rows.filter((r) => !r.pass))) };
+  const pct = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : null);
+  const cell = (list) => {
+    const n = list.length;
+    const c = { asked: n, real1: list.filter((r) => r.sureL >= 1).length, ctrl1: list.filter((r) => r.ctrlL >= 1).length, real3: list.filter((r) => r.sureL >= 3).length, ctrl3: list.filter((r) => r.ctrlL >= 3).length, sold: list.filter((r) => SOLD_VERDICTS.includes(r.verdict)).length, unclear: list.filter((r) => r.verdict === "UNCLEAR").length };
+    return { ...c, real1Pct: pct(c.real1, n), ctrl1Pct: pct(c.ctrl1, n), real3Pct: pct(c.real3, n), ctrl3Pct: pct(c.ctrl3, n) };
+  };
+  const byBand = BANDS.map((_, k) => ({ band: bandName(k), ...cell(rows.filter((r) => r.band === k)) }));
+  const byGate = { passed: cell(rows.filter((r) => r.pass)), left: cell(rows.filter((r) => !r.pass)) };
   // Does the gate's margin tell the copied from the rest? Among the products old enough to have been copied (61 days and more).
   const old = rows.filter((r) => r.age > 60 && Number.isFinite(r.margin));
-  const auc = aucOf(old.filter((r) => r.stores >= 1).map((r) => r.margin), old.filter((r) => r.stores < 1).map((r) => r.margin));
+  const auc = aucOf(old.filter((r) => r.sureL >= 3).map((r) => r.margin), old.filter((r) => r.sureL < 3).map((r) => r.margin));
   const doors = [...new Set(rows.map((r) => r.door))].sort();
-  const byDoor = doors.map((d) => { const mine = rows.filter((r) => r.door === d); return { door: d, ...withShare(cell(mine)), young: withShare(cell(mine.filter((r) => r.age <= 14))) }; });
-  return { asked: rows.length, byBand, byGate, auc: { value: auc, of: old.length }, byDoor };
+  const byDoor = doors.map((d) => { const mine = rows.filter((r) => r.door === d); return { door: d, ...cell(mine), young: cell(mine.filter((r) => r.age <= 14)) }; });
+  // The eye's own chance of saying "sold" of a thing nobody sells: the control picture against real listings.
+  const noise = { asked: rows.length, sure1: pct(rows.filter((r) => r.ctrlL >= 1).length, rows.length), sure3: pct(rows.filter((r) => r.ctrlL >= 3).length, rows.length), near3: pct(rows.filter((r) => r.ctrlNearL >= 3).length, rows.length) };
+  return { asked: rows.length, all: cell(rows), byBand, byGate, auc: { value: auc, of: old.length }, byDoor, noise };
 }
 
 async function main() {
@@ -158,24 +173,40 @@ async function main() {
   const byLink = new Map(meta.map((m) => [m.link, m]));
   const counter = { read: 0, failed: 0, bytes: new Map() };
   const askRules = { ...EYE, perRun: 100_000 };
-  for (const link of askingOrder(meta)) {
+  const order = askingOrder(meta);
+  // The control picture of a product: another product's, of another door (so it cannot be the same thing).
+  const controlOf = (link) => { const me = byLink.get(link); const k = order.indexOf(link); for (let j = 1; j < order.length; j++) { const other = byLink.get(order[(k + j * 7) % order.length]); if (other && other.door !== me.door && other.link !== link) return other.link; } return null; };
+  const countAt = (story, ids, line) => ids.filter((id) => { const ph = st.photos?.[id]; return ph?.v && nearness(story, readingsOf(ph)) >= line; }).length;
+  for (const link of order) {
     if (left() < 4 * 60_000) break;
     const m = byLink.get(link);
     const it = eligible[link];
     let r = null;
-    try { r = await askStore({ st, eye, vocab, s: st.stories[link], title: it.t, hand: null, today, measure, counter, rules: askRules, left: () => left() - 3 * 60_000 }); } catch { r = null; }
+    try { r = await askStore({ st, eye, vocab, s: st.stories[link], title: it.t, hand: null, product: true, today, measure, counter, rules: askRules, left: () => left() - 3 * 60_000 }); } catch { r = null; }
     if (!r?.auto?.m) continue;
-    const base = pictureBase(r.auto.p);
-    result.rows.push({ ...m, title: it.t, link, d: it.d, price: it.p ?? null, name: r.auto.name, named: r.auto.named, queries: r.auto.queries, verdict: r.auto.verdict, stores: base.stores, orders: base.orders, storePrice: base.price, sure: { stores: r.auto.p?.stores ?? 0, orders: r.auto.p?.orders ?? 0 }, byName: { stores: r.auto.m.stores, orders: r.auto.m.orders, similar: r.auto.m.similar, quiet: r.auto.m.quiet }, kin: r.auto.p?.kin ?? 0, kinOwn: r.auto.p?.kinOwn ?? 0, best: r.auto.p?.best ?? null, thumb: look.thumbs?.get(link) || null, top: (r.top || []).slice(0, 3) });
+    const p = r.auto.p || {};
+    const ids = r.ids || [];
+    const mineVecs = readingsOf(st.stories[link]);
+    const other = controlOf(link);
+    const ctrlVecs = other ? readingsOf(st.stories[other]) : null;
+    const base = pictureBase(p);
+    result.rows.push({ ...m, title: it.t, link, d: it.d, price: it.p ?? null, name: r.auto.name, named: r.auto.named, queries: r.auto.queries, verdict: r.auto.verdict,
+      listingsRead: ids.filter((id) => st.photos?.[id]?.v).length, sureL: countAt(mineVecs, ids, EYE.same), nearL: countAt(mineVecs, ids, EYE.near), ctrlL: ctrlVecs ? countAt(ctrlVecs, ids, EYE.same) : null, ctrlNearL: ctrlVecs ? countAt(ctrlVecs, ids, EYE.near) : null,
+      sure: { listings: p.listings ?? 0, stores: p.stores ?? 0, orders: p.orders ?? 0, price: p.price ?? null }, byNameAndPicture: { ...(p.named || {}), of: p.namedRead ?? null }, stores: base.stores, orders: base.orders,
+      byName: { stores: r.auto.m.stores, orders: r.auto.m.orders, similar: r.auto.m.similar, quiet: r.auto.m.quiet }, kin: p.kin ?? 0, kinOwn: p.kinOwn ?? 0, best: p.best ?? null, thumb: look.thumbs?.get(link) || null, top: (r.top || []).slice(0, 3) });
     if (result.rows.length % 20 === 0) { keep(); console.log(`history: asked ${result.rows.length} · listing photos read ${counter.read}`); }
   }
-  const t = historyTables(result.rows);
+  // Only the rows that have a control are tabled (the two sides are counted the same way).
+  const tabled = result.rows.filter((x) => Number.isFinite(x.ctrlL));
+  const t = historyTables(tabled);
   result.tables = t;
+  const side = (c, k) => `${c[`real${k}`]} (${c[`real${k}Pct`] ?? "-"}%) against the control's ${c[`ctrl${k}`]} (${c[`ctrl${k}Pct`] ?? "-"}%)`;
   say(`history: asked about ${t.asked} products of the makers' past · listing photos read ${counter.read} (failed ${counter.failed})`);
-  say(`the copy clock (by the product's age in days; the marketplace sells the same object today, by its picture): ${t.byBand.map((b) => `${b.band}: asked ${b.asked}, in a store ${b.inOne} (${b.inOnePct ?? "-"}%), in ${HUNTER.band.min}+ stores ${b.inThree} (${b.inThreePct ?? "-"}%)`).join(" · ")}`);
-  say(`the wow gate against the copies: pictures it passes: asked ${t.byGate.passed.asked}, in a store ${t.byGate.passed.inOne} (${t.byGate.passed.inOnePct ?? "-"}%), in ${HUNTER.band.min}+ ${t.byGate.passed.inThree} (${t.byGate.passed.inThreePct ?? "-"}%) · pictures it leaves: asked ${t.byGate.left.asked}, in a store ${t.byGate.left.inOne} (${t.byGate.left.inOnePct ?? "-"}%), in ${HUNTER.band.min}+ ${t.byGate.left.inThree} (${t.byGate.left.inThreePct ?? "-"}%) · the margin tells the copied from the rest among products over 60 days old: AUC ${t.auc.value ?? "-"} of ${t.auc.of}`);
-  say(`each door, everything asked (and its products of the last 14 days): ${t.byDoor.map((d) => `${d.door}: ${d.inOne}/${d.asked} in a store (young ${d.young.inOne}/${d.young.asked})`).join(" · ")}`);
-  say(`the price line: a copy counts at ₪${IMPULSE.maxPrice} or less on the hunter's own sheet; here every store that shows the object is counted, and each row keeps the stores' median price`);
+  say(`the eye's own noise (another product's picture held against the same listings): it "finds" a listing that surely shows it for ${t.noise.sure1 ?? "-"}% of the products, three and more for ${t.noise.sure3 ?? "-"}%; three and more that "may" show it for ${t.noise.near3 ?? "-"}%`);
+  say(`the copy clock (by the product's age in days; listings on the marketplace today that surely show the same object, the product's own picture against its control): ${t.byBand.map((b) => `${b.band}: asked ${b.asked}, one and more ${side(b, 1)}, three and more ${side(b, 3)}`).join(" · ")}`);
+  say(`the wow gate against the copies (three listings and more): pictures it passes: asked ${t.byGate.passed.asked}, ${side(t.byGate.passed, 3)} · pictures it leaves: asked ${t.byGate.left.asked}, ${side(t.byGate.left, 3)} · the margin tells the copied from the rest among products over 60 days old: AUC ${t.auc.value ?? "-"} of ${t.auc.of}`);
+  say(`each door, three listings and more (and its products of the last 14 days): ${t.byDoor.map((d) => `${d.door}: ${d.real3}/${d.asked}, control ${d.ctrl3} (young ${d.young.real3}/${d.young.asked}, control ${d.young.ctrl3})`).join(" · ")}`);
+  say(`the hunter's own verdicts on these products: the marketplace already sells it ${t.all.sold} of ${t.all.asked} · unclear ${t.all.unclear}`);
   keep();
 
   // 4. Side readings (asked once): the shopping box, and how alike the countries' answers are.

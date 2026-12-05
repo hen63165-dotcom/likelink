@@ -158,7 +158,7 @@ export function nearness(a = [], b = []) {
 export function sameObject(story = [], rows = [], { rules = EYE } = {}) {
   const has = (v) => (Array.isArray(v?.[0]) ? v.some((x) => x?.length) : Boolean(v?.length));
   const none = { listings: 0, stores: 0, orders: 0, price: null };
-  if (!has(story)) return { state: "NO_PICTURE", read: 0, unread: rows.length, ...none, maybeListings: 0, maybeStores: 0, maybeOrders: 0, named: none, kin: 0, kinOwn: 0, ownRead: 0, best: null, top: [] };
+  if (!has(story)) return { state: "NO_PICTURE", read: 0, unread: rows.length, ...none, maybeListings: 0, maybeStores: 0, maybeOrders: 0, named: none, namedRead: 0, kin: 0, kinOwn: 0, ownRead: 0, best: null, top: [] };
   const seen = rows.filter((r) => has(r?.vs));
   const scored = seen.map((r) => ({ ...r, sim: nearness(story, r.vs) })).sort((a, b) => b.sim - a.sim || (String(a.id) < String(b.id) ? -1 : 1));
   const storesOf = (list) => new Set(list.map((r) => String(r.shop || "")).filter((s) => /^\d{3,20}$/.test(s))).size;
@@ -175,6 +175,9 @@ export function sameObject(story = [], rows = [], { rules = EYE } = {}) {
     maybeStores: maybe.stores,
     maybeOrders: maybe.orders,
     named: group(scored.filter((r) => r.named && r.sim >= rules.confirm)),
+    // …out of how many read listings that hold the name: a name most of whose listings show something else
+    // is a kind's name, not this product's (hunter.js pictureVerdict, STORY.nameShare).
+    namedRead: scored.filter((r) => r.named).length,
     kin: scored.filter((r) => r.sim >= rules.kin).length,
     // …and how many of them the store answered for the name itself (`own` rows): a name the store answers
     // with nothing of the story's kind is not a question the store understood.

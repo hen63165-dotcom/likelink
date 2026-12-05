@@ -30,21 +30,26 @@ test("the order of asking: every age and every door get their turn, the gate's p
   assert.ok(order.indexOf("b1") < order.indexOf("a2"));
 });
 
-test("the tables: the copy clock by age, the gate against the copies, each door's own share", () => {
-  const row = (door, age, pass, margin, stores, verdict = stores >= 3 ? "KNOWN" : "UNCLEAR") => ({ door, age, band: bandOf(age), pass, margin, stores, verdict });
-  const rows = [row("A", 5, true, 0.06, 0), row("A", 8, false, 0.01, 0), row("A", 100, true, 0.07, 4), row("A", 200, true, 0.05, 1), row("B", 3, true, 0.04, 5), row("B", 10, false, 0.0, 2), row("B", 300, false, 0.01, 0), row("B", 400, false, 0.02, 0)];
+test("the tables: the copy clock by age beside its control, the gate against the copies, each door's own share", () => {
+  // sureL: listings that surely show the product; ctrlL: the same listings held against another product's picture.
+  const row = (door, age, pass, margin, sureL, ctrlL, verdict = sureL >= 3 ? "KNOWN" : "UNCLEAR") => ({ door, age, band: bandOf(age), pass, margin, sureL, ctrlL, ctrlNearL: ctrlL + 2, verdict });
+  const rows = [row("A", 5, true, 0.06, 0, 0), row("A", 8, false, 0.01, 1, 1), row("A", 100, true, 0.07, 4, 0), row("A", 200, true, 0.05, 1, 0), row("B", 3, true, 0.04, 5, 1), row("B", 10, false, 0.0, 3, 0), row("B", 300, false, 0.01, 0, 3), row("B", 400, false, 0.02, 0, 0)];
   const t = historyTables(rows);
   assert.equal(t.asked, 8);
-  assert.deepEqual(t.byBand.map((b) => [b.band, b.asked, b.inOne, b.inThree]), [["0-14", 4, 2, 1], ["15-60", 0, 0, 0], ["61-180", 1, 1, 1], ["181-365", 2, 1, 0], ["366+", 1, 0, 0]]);
-  assert.equal(t.byBand[0].inOnePct, 50);
-  assert.equal(t.byBand[1].inOnePct, null, "an empty band says nothing");
-  assert.deepEqual([t.byGate.passed.asked, t.byGate.passed.inOne, t.byGate.left.asked, t.byGate.left.inOne], [4, 3, 4, 1]);
-  // The margin against the copies, among products old enough to have been copied (over 60 days): 2 copied, 2 not.
+  // The product's own picture and its control are counted the same way, side by side.
+  assert.deepEqual(t.byBand.map((b) => [b.band, b.asked, b.real1, b.ctrl1, b.real3, b.ctrl3]), [["0-14", 4, 3, 2, 2, 0], ["15-60", 0, 0, 0, 0, 0], ["61-180", 1, 1, 0, 1, 0], ["181-365", 2, 1, 1, 0, 1], ["366+", 1, 0, 0, 0, 0]]);
+  assert.equal(t.byBand[0].real3Pct, 50);
+  assert.equal(t.byBand[1].real3Pct, null, "an empty band says nothing");
+  assert.deepEqual([t.byGate.passed.asked, t.byGate.passed.real3, t.byGate.left.asked, t.byGate.left.real3], [4, 2, 4, 1]);
+  // The margin against the copies, among products old enough to have been copied (over 60 days): one copied, three not.
   assert.deepEqual(t.auc, { value: 1, of: 4 });
+  // The eye's own noise: how often another product's picture "finds" a listing among these.
+  assert.deepEqual(t.noise, { asked: 8, sure1: 37.5, sure3: 12.5, near3: 37.5 });
   // A door whose products of this fortnight are already in the stores is a shop that resells.
   const b = t.byDoor.find((d) => d.door === "B");
-  assert.deepEqual([b.young.asked, b.young.inOne], [2, 2]);
-  assert.deepEqual([t.byDoor.find((d) => d.door === "A").young.inOne], [0]);
+  assert.deepEqual([b.young.asked, b.young.real3, b.young.ctrl3], [2, 2, 0]);
+  assert.equal(t.byDoor.find((d) => d.door === "A").young.real3, 0);
+  assert.deepEqual([t.all.sold, t.all.unclear], [3, 5]);
 });
 
 test("a look back, said as one; the log holds counts and doors only, the rows go to the sealed file", () => {
@@ -53,6 +58,9 @@ test("a look back, said as one; the log holds counts and doors only, the rows go
   assert.match(src, /sealView\(result, pem\)/);
   // No line that is said (logged) carries a product's title, name or link.
   for (const line of src.split("\n").filter((l) => /\bsay\(|console\.log\(/.test(l))) assert.ok(!/\.title|\bit\.t\b|\.link\b|\.name\b|queries/.test(line), line.slice(0, 120));
+  // The noise floor is measured in the same run, against another product's picture of another door.
+  assert.match(src, /other\.door !== me\.door/);
+  assert.match(src, /historyTables\(tabled\)/);
   // It never holds a key of its own and never asks YouTube itself.
   assert.ok(!/API_KEY|googleapis|youtube\.com/i.test(src));
 });

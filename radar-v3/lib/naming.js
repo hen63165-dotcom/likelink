@@ -118,17 +118,23 @@ export function kindVocab(titles = [], { phrasesOf, namesAThing, keyOf, min = 5,
 
 /**
  * The questions for one story, in the order they are asked: a name written by hand (when a person
- * wrote one), the title's words the picture agrees with, the title's own phrase, the picture's kinds.
+ * wrote one), a maker's own product name whole (`product`), the title's words the picture agrees with,
+ * the title's own phrase, the picture's kinds.
  * `name` is what the pick is called; `named` says where it came from ("hand", "model", "picture-words",
  * "title", "kind"): a kind alone is too wide a question to call a product absent.
  */
-export function questionsOf({ title = "", hand = null, model = null, words: chosen = [], kinds = [] } = {}, { max = 3 } = {}) {
+export function questionsOf({ title = "", hand = null, model = null, product = false, words: chosen = [], kinds = [] } = {}, { max = 3 } = {}) {
   const t = titleQueries(title);
   const list = [];
   const add = (q, from) => { const s = String(q || "").trim().toLowerCase(); if (s && s.split(" ").length >= 2 && !list.some((x) => x.q === s)) list.push({ q: s, from }); };
   if (hand) add(hand, "hand");
   // A name the open naming model made from the product's own name in another language (`NAMER`).
   if (model) add(model, "model");
+  // 🐣 A maker's own title IS the product's name (`product`): it is asked first, whole (its first five
+  // words that can name a thing). The picture's choice of three words is for a headline; of a name it
+  // drops the word that makes the product ("butterfly topper ballpoint pen" was asked as "topper
+  // ballpoint pen", a kind, 5.12).
+  if (product) add(contentWords(title).slice(0, 5).join(" "), "title");
   if (chosen.length >= 2) add(chosen.join(" "), "picture-words");
   if (t.queries[0]) add(t.queries[0], "title");
   for (const k of kinds) add(k.phrase, "kind");

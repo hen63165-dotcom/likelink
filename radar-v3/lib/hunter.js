@@ -839,6 +839,10 @@ export function pictureVerdict(m, a, p, { rules = HUNTER } = {}) {
     if (p.state !== "READ") return "UNREAD";
     const n = p.named || {};
     if (!((n.stores || 0) >= rules.band.min)) return "NAME_ONLY";
+    // 5.12 (dry run 47463194958, read by eye): "topper ballpoint pen" read early on twelve listings that held the
+    // name and looked a little like a butterfly-topped pen; they were other pens with toppers. A name most of
+    // whose listings show something else is a kind's name: the product's own listings look like the product.
+    if (Number.isFinite(p.namedRead) && p.namedRead > 0 && (n.listings || 0) / p.namedRead < STORY.nameShare) return "NAME_ONLY";
     if (n.stores > rules.band.max) return "MANY_STORES";
     if (n.orders < rules.orders.min) return "FEW_ORDERS";
     if (n.orders > rules.orders.max) return "MANY_ORDERS";
@@ -870,7 +874,10 @@ export function pictureVerdict(m, a, p, { rules = HUNTER } = {}) {
  * Otherwise the story is UNCLEAR: shown with the nearest photos, for a person's eye. EARLY from a kind
  * alone is UNCLEAR too (its listings hold the kind's words, not the product's).
  */
-export const STORY = Object.freeze({ kinMin: 3 });
+// `nameShare`: of the read listings that hold a name, the share whose photos must agree with the story's picture
+// before the name counts as this product's own (the calibration of 4.12: a pair that shows the same object
+// reaches the `confirm` line 96 times in 100, a pair that shows different things 14 times in 100).
+export const STORY = Object.freeze({ kinMin: 3, nameShare: 0.5 });
 export function storyVerdict(m, a, p, { named = null, hand = false, translated = false } = {}, { rules = HUNTER } = {}) {
   const v = pictureVerdict(m, a, p, { rules });
   if (named === "kind" && (v === "AHEAD" || v === "EARLY")) return "UNCLEAR";

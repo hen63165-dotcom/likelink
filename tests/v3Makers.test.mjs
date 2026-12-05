@@ -8,8 +8,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LAUNCHES, MAKER, SOLD_VERDICTS, doorRecord, feedPriceIls, makerTitle, mergeLaunches, parseLaunches, storyRefusal, storyVerdict } from "../radar-v3/lib/hunter.js";
+import { LAUNCHES, MAKER, SOLD_VERDICTS, STORY, doorRecord, feedPriceIls, makerTitle, mergeLaunches, parseLaunches, storyRefusal, storyVerdict } from "../radar-v3/lib/hunter.js";
 import { sameObject } from "../radar-v3/lib/eye.js";
+import { questionsOf } from "../radar-v3/lib/naming.js";
 import { BORN } from "../scripts/radar-v3/doors-born.mjs";
 
 const TODAY = "2026-12-05";
@@ -128,4 +129,34 @@ test("a door's own record: a shop most of whose new products the marketplace alr
   // The story pass uses it for the order of asking only.
   const src = readFileSync("scripts/radar-v3/look.mjs", "utf8");
   assert.match(src, /resold\(x\) - resold\(y\) \|\| byMargin\(x, y\)/);
+});
+
+test("a maker's product is asked by its whole name, and a name most of whose listings show something else is a kind's name (5.12, dry run 47463194958)", () => {
+  // The picture's choice of three words dropped the word that makes the product: a butterfly-topped pen was
+  // asked as "topper ballpoint pen", and twelve other pens with toppers made it read "early".
+  const q = questionsOf({ title: "Butterfly topper Ballpoint pen", product: true, words: ["topper", "ballpoint", "pen"], kinds: [{ phrase: "signature pen" }] });
+  assert.deepEqual([q.name, q.named, q.queries], ["butterfly topper ballpoint pen", "title", ["butterfly topper ballpoint pen", "topper ballpoint pen", "signature pen"]]);
+  assert.equal(questionsOf({ title: "Spiral notebook with sticky tabs and pen", product: true }).name, "spiral notebook sticky tabs pen");
+  // A press headline is still read the old way (the picture chooses its words).
+  assert.equal(questionsOf({ title: "This butterfly pen folds flat for travel", words: ["butterfly", "pen", "travel"] }).named, "picture-words");
+  // The story pass and the history test ask a maker's door that way.
+  assert.match(readFileSync("scripts/radar-v3/look.mjs", "utf8"), /product: MAKER_DOORS\.has\(x\.it\.door\)/);
+
+  // The eye counts, of the read listings that hold the name, how many look like the story.
+  const v = (x) => [x, Math.sqrt(1 - x * x), 0];
+  const rows = [...Array.from({ length: 3 }, (_, k) => ({ id: `a${k}`, shop: String(500 + k), orders: 9, price: 9, vs: [v(0.72)], named: true, own: true })), ...Array.from({ length: 7 }, (_, k) => ({ id: `b${k}`, shop: String(600 + k), orders: 9, price: 9, vs: [v(0.5)], named: true, own: true }))];
+  const p = sameObject([[1, 0, 0]], rows);
+  assert.deepEqual([p.named.listings, p.named.stores, p.namedRead], [3, 3, 10]);
+
+  // The morning's real numbers, replayed: 12 of the 40 listings that held the name looked a little like it.
+  assert.equal(STORY.nameShare, 0.5);
+  const m1 = { d: TODAY, name: "topper ballpoint pen", similar: 82, listings: 40, stores: 40, orders: 161, price: 14.9, quiet: "QUIET", pages: 1 };
+  const p1 = { state: "READ", asked: 3, read: 55, unread: 0, listings: 0, stores: 0, orders: 0, price: null, maybeListings: 1, maybeStores: 1, maybeOrders: 13, named: { listings: 12, stores: 12, orders: 81, price: 10.79 }, namedRead: 40, kin: 51, kinOwn: 30, ownRead: 40, best: 0.749 };
+  assert.equal(storyVerdict(m1, m1, p1, { named: "picture-words" }), "NAME_ONLY");
+  // A name whose own listings look like the product stays early (29 of 30, the same morning).
+  const m2 = { d: TODAY, name: "acrylic bear keychain", similar: 32, listings: 30, stores: 6, orders: 291, price: 7.19, quiet: "QUIET", pages: 1 };
+  const p2 = { state: "READ", asked: 3, read: 55, unread: 0, listings: 15, stores: 4, orders: 179, price: 5.59, maybeListings: 21, maybeStores: 5, maybeOrders: 181, named: { listings: 29, stores: 6, orders: 267, price: 7.29 }, namedRead: 30, kin: 38, kinOwn: 31, ownRead: 31, best: 0.809 };
+  assert.equal(storyVerdict(m2, m2, p2, { named: "picture-words" }), "EARLY");
+  // A reading kept before the count existed is judged as it was then.
+  assert.equal(storyVerdict(m1, m1, { ...p1, namedRead: undefined }, { named: "picture-words" }), "EARLY");
 });

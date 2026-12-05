@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { EYE, WOW_KNOWN, WOW_LABELS, WOW_TEMPLATES, aucOf, nearness, sameObject, wowOf, wowSelfCheck } from "../../radar-v3/lib/eye.js";
 import { contentWords, kindVocab, pictureKinds, pictureWords, questionsOf, titleQueries } from "../../radar-v3/lib/naming.js";
-import { AHEAD, HUNTER, MAKER, doorRecord, impulseRefusal, pictureBase, quietOf, storyRefusal, storyVerdict } from "../../radar-v3/lib/hunter.js";
+import { AHEAD, HUNTER, LAUNCHES, MAKER, doorRecord, impulseRefusal, pictureBase, quietOf, storyRefusal, storyVerdict } from "../../radar-v3/lib/hunter.js";
 import { phrasesOf } from "../../src/lib/growth/radarDiscovery.js";
 import { keyOf, namesAThing } from "../../src/lib/growth/beforeNoise.js";
 import { isStorePhoto, labelVectors, storeThumb } from "./eye.mjs";
@@ -234,12 +234,15 @@ export async function vocabOf(st, eye, pool) {
   return phrases.map((p) => ({ phrase: p, v: unpackVec(kept[p]) }));
 }
 
+// 🐣 The doors whose titles are a maker's own product names (asked whole, first).
+const MAKER_DOORS = new Set(LAUNCHES.doors.filter((d) => d.kind === "maker").map((d) => d.id));
+
 /**
  * One thing asked about on the marketplace: its questions (the name a person wrote, the title's words
  * its picture agrees with, the title's phrase, the picture's kinds), the store's answers, the photos,
  * the two-key verdict. `s`: the thing's kept picture readings. Returns { auto, top } or null.
  */
-export async function askStore({ st, eye, vocab, s, title, english = null, hand, today, measure, counter, rules, left }) {
+export async function askStore({ st, eye, vocab, s, title, english = null, hand, product = false, today, measure, counter, rules, left }) {
   const sv = readingsOf(s);
   // The title's words the picture agrees with (an English title, or its translation), and the picture's kinds.
   const text = asciiShare(title) > 0.9 ? title : english || "";
@@ -253,7 +256,7 @@ export async function askStore({ st, eye, vocab, s, title, english = null, hand,
   const kinds = pictureKinds(sv[0], vocab);
   // A translated title gives its words (the picture chooses them), never its grammar: a machine's sentence is not cut by its verb.
   // (From 5.12 a title in another language comes with a NAME from the open naming model: it is asked first, as it is.)
-  const q = questionsOf({ title: text === title ? title : "", hand, model: text !== title ? english : null, words: chosen, kinds });
+  const q = questionsOf({ title: text === title ? title : "", hand, model: text !== title ? english : null, product: Boolean(product && text === title), words: chosen, kinds });
   if (!q.queries.length) return null;
   const got = await readStory({ st, eye, sv, q, today, measure, counter, rules, left });
   // The verdict of a story the hunter asked about itself (hunter.js storyVerdict): "not sold yet" stands
@@ -269,7 +272,8 @@ export async function askStore({ st, eye, vocab, s, title, english = null, hand,
     top.push({ id: t.id, sim: t.sim, named: t.named, title: x?.title || "", orders: x?.orders ?? null, price: x?.price ?? null, shop: x?.shop || "", thumb: small });
   }
   counter.bytes.clear();
-  return { auto, top };
+  // `ids`: the listings the store answered (for a reading that holds another picture against the same listings).
+  return { auto, top, ids: (got.rows || []).map((r) => r.id) };
 }
 
 /**
@@ -332,7 +336,7 @@ export async function storyPass({ mine, state = {}, names = {}, today, eye, look
         if (why) { tally.refused[why] = (tally.refused[why] || 0) + 1; x.it.auto = { d: today, hand: null, english, verdict: "REFUSED", why }; continue; }
       }
     }
-    const r = await askStore({ st, eye, vocab, s: x.s, title: x.it.t, english, hand: x.hand, today, measure, counter, rules, left });
+    const r = await askStore({ st, eye, vocab, s: x.s, title: x.it.t, english, hand: x.hand, product: MAKER_DOORS.has(x.it.door), today, measure, counter, rules, left });
     if (!r) { tally.noQuestion++; continue; }
     x.it.auto = r.auto;
     tally.asked++;
