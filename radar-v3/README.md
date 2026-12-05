@@ -790,6 +790,12 @@ A promise drawn from the past broke when the market moved. So it is not used in 
 
 Its products already sell or carry brands, so it is never a find. It asks only whether the platform's plan predicts growth beyond the pace. First grades: 10.12 and 14.12.
 
+**🔥 The ignition lab** (5.12 night, `radar-v3/lib/ignitionLab.js`, a step of "Radar V3 probe", run 47579430293, `tests/v3IgnitionLab.test.mjs`). It tests the claim "a small product that jumps from 10 to 300 orders in 48–72 hours at few stores was just cracked by a marketer".
+
+- **The rule, written before the run:** a listing at ≤ 30 orders three days before that reaches ×3 and +20, with ≤ 3 stores for its name, measured against the ranking's same-count picks.
+- **Result:** over 15 mornings, 10,456 small readings and not one such jump. The best was ×7, from a tiny base.
+- **So:** the store's counts rise gradually. The jump is not a signal the radar can stand on.
+
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
 `radar-v3/lib/raceLab.js` (`tests/v3RaceLab.test.mjs`, a step of the probe beside the edge and lead labs)
