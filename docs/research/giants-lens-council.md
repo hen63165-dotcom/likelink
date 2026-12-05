@@ -168,6 +168,29 @@ So the guarantee is NOT used anywhere in the radar and nothing is said about it 
 
 **The lesson, the one real finding.** An accuracy computed on a tool's own past can break as soon as the market moves. This is why every self-measured accuracy a trend company publishes says little, and why the radar seals its calls in advance and lets the forward record grade them.
 
+### The platform's own plan: the campaign study (5.12 night, probe run 47575443697, hunter run 47576230007)
+
+The owner asked for a door that knows before Meta.
+
+**What the probe found.** Before a seller pays for an ad, AliExpress itself decides which products to push in its campaigns. Its official affiliate API lists them (`featuredpromo.get` / `featuredpromo.products.get`, the owner's own keys):
+- 135 lists are open.
+- The dated campaign "1207-1213 Gift Season" (about 8,400 products) was already listed on 5.12, two days before it starts.
+- Its "Bestsellers" and "Big Save" lists hold products that already sell (a median of 1,190–1,932 orders in 30 days on the first pages).
+- Its "Top Brands" lists hold brand goods.
+- The radar measured almost none of them.
+
+**What this study is not.** It is never a find and never "before everyone". It asks one question: does the platform's own plan predict growth beyond the pace?
+
+**How the study runs** (`radar-v3/lib/campaign.js`, `scripts/radar-v3/campaign.mjs`, a step of every hunter morning, `tests/v3Campaign.test.mjs`). All of it was written before the first reading:
+- **What it follows:** each dated Bestsellers/Big Save campaign starting within a week, its first 10 pages.
+- **Readings:** the store's 30-day orders, read by item number once a morning.
+- **Base days:** the first two mornings.
+- **Twins:** every product is paired with one item the radar measures that is in no campaign list. The twin's orders are within half to twice the product's, and it has the closest pace over the same days.
+- **Grading:** the duel's own lines, +10% in 3 days and +25% in 7.
+- **The rule:** the plan predicts growth only when the pairs it wins outnumber the pairs it loses, sign test p ≤ 0.05.
+
+The branch run followed 336 + 257 products. The first morning read is 6.12, the start is 7.12, the 3-day grade is 10.12 and the 7-day grade 14.12. It is look only and encrypted, and nothing of it is public.
+
 ## Sources
 
 - Shein: [Sacra, Shein's rapid experimentation](https://sacra.com/chat/h/94036632-61a1-4e92-8fa8-fac11596eb3c/), [Shein Group, on-demand model](https://www.sheingroup.com/?p=4322), [Fortune 2022](https://fortune.com/2022/05/31/shein-zara-dupes-china-usa-fast-fashion-startup-genz), [Modaes, 5-day restock](https://www.modaes.com/global/companies/shein-7500-suppliers-and-four-letters-to-create-ultra-fast-fashion)

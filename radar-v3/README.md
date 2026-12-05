@@ -780,6 +780,16 @@ It held on the early names on 7 picks only. A blind list of the same size did be
 
 A promise drawn from the past broke when the market moved. So it is not used in the radar; the forward sealed record decides.
 
+**🎪 The campaign study** (5.12 night, `radar-v3/lib/campaign.js`, `scripts/radar-v3/campaign.mjs`, a step of every hunter morning, `tests/v3Campaign.test.mjs`; the owner: "a door that knows before Meta"). AliExpress's official affiliate API lists its own campaigns (`featuredpromo.get`). The dated "1207-1213 Gift Season" was listed on 5.12, two days before its start (probe run 47575443697).
+
+- **What it follows:** each dated Bestsellers/Big Save campaign starting within a week, its first 10 pages. Top Brands is never followed (the brand rule).
+- **Readings:** the store's 30-day orders by item number, once a morning, taken only by the morning run. A push reads and keeps nothing.
+- **Twins:** each product is paired with an item the radar measures that is in no campaign list. The twin's size is within half to twice the product's, and it has the closest pace over the same two base mornings.
+- **Grading:** the duel's lines, +10% in 3 days and +25% in 7.
+- **Verdict:** pairs won against pairs lost, sign test p ≤ 0.05.
+
+Its products already sell or carry brands, so it is never a find. It asks only whether the platform's plan predicts growth beyond the pace. First grades: 10.12 and 14.12.
+
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
 `radar-v3/lib/raceLab.js` (`tests/v3RaceLab.test.mjs`, a step of the probe beside the edge and lead labs)

@@ -69,8 +69,10 @@ async function main() {
         if (!prods.length || String(r?.result?.is_finished) === "true") break;
       } catch { break; }
     }
-    study = addReadings(study, c, today, orders);
-    console.log(`campaign: following ${c.name.slice(0, 48)} (${c.start}…${c.end}): ${Object.keys(orders).length} products`);
+    // Every reading, the first included, is the same call by item number, so the days compare like with like.
+    const byId = await readOrders(Object.keys(orders), call);
+    study = addReadings(study, c, today, byId);
+    console.log(`campaign: following ${c.name.slice(0, 48)} (${c.start}…${c.end}): ${Object.keys(orders).length} products listed, ${Object.keys(byId).length} read by item number`);
   }
 
   // 2. Every followed campaign read once this morning, by item number, until its last due day.
