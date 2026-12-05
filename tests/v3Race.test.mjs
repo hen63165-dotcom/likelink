@@ -1,0 +1,213 @@
+// 🏁 The early race (radar-v3/lib/race.js, scripts/radar-v3/race.mjs; the owner, 5.12: "why again and again…
+// bring it to a real, verified gap at every stage, without lying"): who finds products that take off while the
+// world is still quiet — the radar's way, the simple ranking, or chance? These tests pin how each side picks,
+// that every pick of every side is read the same way on its day, how a pick is graded by the store later, the
+// rule written before the first sheet (the radar leads only when its early hits beat the ranking's early hits on
+// more mornings, sign test p ≤ 0.05, a quiet morning counted as its zero), and that the log prints counts only.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { RACE, addSheet, dueIds, earlyOf, gradeOf, raceLines, racePools, raceSheet, raceTables, recordReadings } from "../radar-v3/lib/race.js";
+import { CORE_IDS, racePass } from "../scripts/radar-v3/race.mjs";
+import { SUGGEST_HOST } from "../src/lib/growth/israelGap.js";
+
+const D0 = Date.parse("2026-11-01T00:00:00Z");
+const day = (i) => new Date(D0 + i * 86_400_000).toISOString().slice(0, 10);
+const series = (n, f) => Array.from({ length: n }, (_, i) => [day(i), Math.round(f(i))]);
+const TODAY = day(19);
+
+function world() {
+  const pool = {};
+  const items = {};
+  let n = 0;
+  const add = (title, f) => { const id = String(4_100_000_000 + n++); pool[id] = { id, title, first: day(0) }; items[id] = series(20, f); return id; };
+  const old = ["Wireless Earbuds Bluetooth", "Phone Holder Magnetic", "Ring Light Tripod", "Laptop Stand Aluminum", "Car Charger Fast", "Desk Organizer Wooden"]
+    .map((t, s) => add(t, (i) => 400 * (1.25 - s * 0.005) ** i));
+  const fresh = ["Capybara Squishy Toy", "Mochi Keychain Charm", "Jellyfish Lamp Night", "Cloud Humidifier Desk", "Frog Planter Pot", "Bunny Slippers Fluffy", "Tulip Lamp Glass", "Mushroom Lamp Mini"]
+    .map((t, s) => add(t, (i) => 20 * (1.17 - s * 0.006) ** i));
+  for (let s = 0; s < 10; s++) add(`Plain Cable Organizer ${s}`, (i) => 200 + i);
+  add("Christmas Tree Ornament Ball", (i) => 20 * 1.2 ** i); // a holiday listing is never in the pool
+  return { pool, items, old, fresh };
+}
+
+test("the pools: the ranking's fastest five, the radar's order of new listings, chance in the day's hash order", () => {
+  const w = world();
+  const p = racePools(w, TODAY);
+  assert.equal(p.n, 24, "the holiday listing is left out");
+  assert.equal(p.nNew, 8);
+  assert.deepEqual(p.rank.map((r) => r.id), w.old.slice(0, 5), "the fastest weekly pace, no checks");
+  assert.deepEqual(p.radar.map((r) => r.id), w.fresh, "new listings only, fastest first");
+  assert.ok(p.radar.every((r) => r.isNew && r.key));
+  assert.equal(p.chance.length, RACE.k);
+  assert.deepEqual(racePools(w, TODAY).chance, p.chance, "the same morning draws the same five");
+  assert.notDeepEqual(racePools(w, TODAY).chance.map((r) => r.id), racePools(w, day(18)).chance.map((r) => r.id));
+  // A listing first read after the morning is not in that morning's pool.
+  const later = { ...w, pool: { ...w.pool, 9999999999: { id: "9999999999", title: "Future Thing Gadget", first: day(25) } }, items: { ...w.items, 9999999999: series(20, () => 999) } };
+  assert.equal(racePools(later, TODAY).n, 24);
+});
+
+test("early at the seal: the market open and the world quiet; unread is never early", () => {
+  assert.equal(earlyOf({ unknown: true, reason: "UNKNOWN" }, null), true);
+  assert.equal(earlyOf({ unknown: false, reason: "SATURATED" }, null), false);
+  assert.equal(earlyOf({ unknown: true, reason: "UNKNOWN" }, "KNOWN_WORLD"), false);
+  assert.equal(earlyOf({ unknown: false, reason: "NOT_CHECKED" }, null), null);
+  assert.equal(earlyOf(null, null), null);
+  assert.equal(earlyOf({ unknown: true, reason: "UNKNOWN" }, "WORLD_UNREAD"), null);
+});
+
+test("the sheet: every side read the same way; the radar's way keeps only names read early, up to five", async () => {
+  const w = world();
+  const pools = racePools(w, TODAY);
+  const saturated = pools.radar[0].key;
+  const calls = [];
+  const read = async (r) => {
+    calls.push(r.key);
+    if (r.key === saturated) return { market: { unknown: false, reason: "SATURATED", similar: 5400 }, worldWhy: null };
+    if (pools.rank.some((x) => x.key === r.key)) return { market: { unknown: false, reason: "SATURATED", similar: 9000 }, worldWhy: "KNOWN_WORLD" };
+    return { market: { unknown: true, reason: "UNKNOWN", similar: 300 }, worldWhy: null };
+  };
+  const s = await raceSheet(pools, TODAY, read);
+  const radar = s.picks.filter((p) => p.side === "radar");
+  assert.equal(radar.length, RACE.k);
+  assert.ok(radar.every((p) => p.early === true));
+  assert.ok(!radar.some((p) => p.id === pools.radar[0].id), "the saturated name is read and left out");
+  assert.equal(s.tried, 6);
+  const rank = s.picks.filter((p) => p.side === "rank");
+  assert.equal(rank.length, RACE.k);
+  assert.ok(rank.every((p) => p.early === false && p.market === "SATURATED" && p.world === "KNOWN_WORLD"));
+  assert.equal(s.picks.filter((p) => p.side === "chance").length, RACE.k);
+  assert.equal(new Set(calls).size, calls.length, "a name is read once a morning, whichever side picked it");
+  assert.ok(s.picks.every((p) => Number.isFinite(p.base) && p.base >= RACE.minOrders && JSON.stringify(p.at) === "{}"));
+});
+
+const pick = (side, id, base, early, at = {}) => ({ side, id, name: null, base, pace: 0.1, early, market: "UNKNOWN", similar: 100, world: "BEFORE_THE_WORLD", at });
+
+test("the book: once a morning, due picks read within their slack, a grade by the store's own orders", () => {
+  const s1 = { d: "2026-11-01", v: 1, n: 10, nNew: 3, tried: 3, picks: [pick("radar", "11", 10, true), pick("rank", "12", 50, false)] };
+  let book = addSheet({}, s1);
+  book = addSheet(book, { ...s1, picks: [] });
+  assert.equal(book.sheets.length, 1, "one sheet a morning");
+  assert.deepEqual(dueIds(book, "2026-11-07"), []);
+  assert.deepEqual(dueIds(book, "2026-11-08").sort(), ["11", "12"]);
+  book = recordReadings(book, { 11: 21 }, "2026-11-08");
+  assert.deepEqual(dueIds(book, "2026-11-09"), ["12"], "a pick read once is not asked again");
+  assert.deepEqual(dueIds(book, "2026-11-12"), [], "past its slack a pick is left out");
+  book = recordReadings(book, { 11: 999 }, "2026-11-09");
+  assert.equal(book.sheets[0].picks[0].at[7].orders, 21, "a reading is never written over");
+  assert.equal(gradeOf(book.sheets[0].picks[0], "2026-11-01", 7, "2026-11-09"), "HIT", "doubled at 7 days");
+  assert.equal(gradeOf({ base: 10, at: { 7: { d: "2026-11-08", orders: 19 } } }, "2026-11-01", 7, "2026-11-20"), "MISS");
+  assert.equal(gradeOf({ base: 10, at: { 7: { d: "2026-11-05", orders: 99 } } }, "2026-11-01", 7, "2026-11-20"), "UNREAD", "a reading before the due day never grades");
+  assert.equal(gradeOf({ base: 10, at: {} }, "2026-11-01", 7, "2026-11-10"), "OPEN", "still within its slack");
+  assert.equal(gradeOf({ base: 10, at: {} }, "2026-11-01", 7, "2026-11-12"), "UNREAD");
+  assert.equal(gradeOf({ base: 10, at: { 14: { d: "2026-11-15", orders: 15 } } }, "2026-11-01", 14, "2026-11-20"), "HIT", "+50% at 14 days");
+  const old = addSheet(book, { ...s1, d: "2027-01-15" });
+  assert.deepEqual(old.sheets.map((s) => s.d), ["2027-01-15"], "sheets past their days are dropped");
+});
+
+test("the rule: early hits against the ranking's early hits per morning, a quiet morning is the radar's zero", () => {
+  const sheets = [];
+  for (let i = 0; i < 6; i++) {
+    const d = day(i + 7);
+    // The radar's way: one early hit and one early miss. The ranking: two hits on names already known (not early).
+    sheets.push({ d: day(i), v: 1, n: 40, nNew: 8, tried: 4, picks: [
+      pick("radar", `${i}01`, 10, true, { 7: { d, orders: 25 } }), pick("radar", `${i}02`, 10, true, { 7: { d, orders: 11 } }),
+      pick("rank", `${i}03`, 100, false, { 7: { d, orders: 300 } }), pick("rank", `${i}04`, 100, false, { 7: { d, orders: 250 } }),
+      pick("chance", `${i}05`, 30, null, { 7: { d, orders: 30 } }),
+    ] });
+  }
+  const t = raceTables({ sheets }, day(30))[7];
+  assert.equal(t.mornings, 6);
+  assert.deepEqual([t.early.wins, t.early.losses, t.early.ties], [6, 0, 0]);
+  assert.equal(t.early.p, 0.0313, "two-sided: 2 × (1/2)^6");
+  assert.equal(t.leads, true);
+  assert.deepEqual([t.raw.wins, t.raw.losses], [0, 6], "its raw hits lost every morning, and that is printed too");
+  assert.equal(t.side.radar.earlyHits, 6);
+  assert.equal(t.side.rank.earlyHits, 0);
+  assert.equal(t.side.rank.hits, 12);
+  // Mornings the radar's way kept nothing while the ranking caught an early hit: each is a loss.
+  const quiet = [...sheets, ...[6, 7, 8, 9, 10, 11, 12].map((i) => ({ d: day(i), v: 1, n: 40, nNew: 8, tried: 15, picks: [pick("rank", `${i}03`, 100, true, { 7: { d: day(i + 7), orders: 300 } })] }))];
+  const q = raceTables({ sheets: quiet }, day(40))[7];
+  assert.equal(q.mornings, 13);
+  assert.deepEqual([q.early.wins, q.early.losses], [6, 7]);
+  assert.equal(q.leads, false);
+  // Before its due day a morning waits; an unread pick is left out and never counted as a miss.
+  const open = raceTables({ sheets }, day(6))[7];
+  assert.equal(open.mornings, 0);
+  assert.ok(open.side.radar.open > 0);
+  const unread = raceTables({ sheets: [{ ...sheets[0], picks: sheets[0].picks.map((p) => ({ ...p, at: {} })) }] }, day(20))[7];
+  assert.equal(unread.side.radar.unread, 2);
+  assert.equal(unread.side.radar.graded, 0);
+  assert.equal(unread.mornings, 0);
+});
+
+// A network that answers the suggestion host (quiet everywhere, except the names it is told are searched) and the
+// store's item reading.
+function fakeNet({ searched = [], orders = {} } = {}) {
+  const seen = { box: 0, store: 0 };
+  const f = async (url, init = {}) => {
+    const u = String(url);
+    if (u === `${SUGGEST_HOST}/robots.txt`) return new Response("", { status: 404 });
+    if (u.startsWith(`${SUGGEST_HOST}/complete/search`)) {
+      seen.box++;
+      const q = new URL(u).searchParams.get("q");
+      const list = searched.includes(q) ? [`${q} tiktok`, `${q} amazon`, `${q} for kids`, `${q} set`] : [];
+      return new Response(JSON.stringify([q, list]), { status: 200 });
+    }
+    if (init.method === "POST") {
+      seen.store++;
+      const ids = String(new URLSearchParams(String(init.body)).get("product_ids") || "").split(",");
+      const product = ids.filter((id) => id in orders).map((id) => ({ product_id: id, lastest_volume: orders[id] }));
+      return new Response(JSON.stringify({ aliexpress_affiliate_productdetail_get_response: { resp_result: { resp_code: 200, result: { products: { product } } } } }), { status: 200 });
+    }
+    return new Response("", { status: 404 });
+  };
+  return { f, seen };
+}
+
+test("the morning's pass: one sheet a day, read in the market and the world; later the due picks by item number; counts only in the log", async () => {
+  const w = world();
+  const env = { ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t" };
+  const pools = racePools(w, TODAY);
+  const known = pools.radar[1].key;
+  const net1 = fakeNet({ searched: [known] });
+  const measure = async (name) => ({ check: { unknown: true, reason: "UNKNOWN", phrase: name, similar: 120 } });
+  const logs = [];
+  const mine = {};
+  const t1 = await racePass({ mine, state: w, today: TODAY, net: true, env, fetchImpl: net1.f, log: (l) => logs.push(l), measure });
+  assert.equal(mine.race.sheets.length, 1);
+  const sheet = mine.race.sheets[0];
+  const radar = sheet.picks.filter((p) => p.side === "radar");
+  assert.equal(radar.length, RACE.k);
+  assert.ok(!radar.some((p) => p.id === pools.radar[1].id), "a name the world searches is not the radar's pick");
+  for (const p of sheet.picks.filter((x) => x.id === pools.radar[1].id)) assert.equal(p.early, false, "another side may hold it, never as early");
+  assert.ok(net1.seen.box >= CORE_IDS.length, "the world is read from the main radar's core countries");
+  assert.equal(t1[7].mornings, 0);
+  await racePass({ mine, state: w, today: TODAY, net: true, env, fetchImpl: net1.f, log: () => {}, measure });
+  assert.equal(mine.race.sheets.length, 1, "one sheet a morning");
+
+  // Seven days on: the due picks are read by their item number (no new sheet without the store's measure).
+  const orders = Object.fromEntries(sheet.picks.map((p) => [p.id, p.side === "radar" ? p.base * 3 : p.base]));
+  const net2 = fakeNet({ orders });
+  const t2 = await racePass({ mine, state: w, today: day(26), net: true, env, fetchImpl: net2.f, log: (l) => logs.push(l), measure: null });
+  assert.equal(net2.seen.store, 1, "fifteen item numbers or fewer: one store call");
+  assert.equal(t2[7].mornings, 1);
+  assert.equal(t2[7].side.radar.earlyHits, RACE.k);
+  assert.deepEqual([t2[7].early.wins, t2[7].early.losses], [1, 0]);
+  assert.equal(t2[7].leads, false, "one morning is no lead");
+
+  const text = logs.join("\n");
+  assert.match(text, /race 2026-11-20: pool 24 listings \(8 new\)/);
+  assert.match(text, /no lead shown/);
+  assert.doesNotMatch(text, /capybara|squishy|mochi|jellyfish|earbuds|organizer|lamp|slipper/i);
+  for (const id of Object.keys(w.pool)) assert.doesNotMatch(text, new RegExp(id));
+});
+
+test("without the network or the store's keys nothing is asked and no sheet is written", async () => {
+  const w = world();
+  const mine = {};
+  const logs = [];
+  await racePass({ mine, state: w, today: TODAY, net: false, env: {}, fetchImpl: async () => { throw new Error("no network"); }, log: (l) => logs.push(l), measure: null });
+  assert.deepEqual(mine.race.sheets, []);
+  assert.match(logs.join("\n"), /no sheet today \(network off\)/);
+  const lines = raceLines(null, raceTables(mine.race, TODAY));
+  assert.equal(lines.length, RACE.horizons.length);
+});

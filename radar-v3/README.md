@@ -629,6 +629,36 @@ read beside it, all three printed. A look back.
   five winners cannot settle it, so the cohort book keeps the question open forward; nothing here shows the
   radar ahead of anyone.
 
+## 🏁 The early race: early AND right, against the simple ranking and chance, forward (from 5.12)
+
+The labs above answered what keeps growing (the simple ranking, which reads the orders as they move) and
+found no lead for the radar looking back. But a hit on a product the whole world already searches, or that
+thousands of sellers already list, is worth little to someone who wants to be early. The radar's promise is
+the other thing: early AND right. `radar-v3/lib/race.js` (pure) and `scripts/radar-v3/race.mjs` (the
+runner's network), a step of every hunter morning after the cohort book (`tests/v3Race.test.mjs`), measure
+exactly that, forward, every morning, for all three sides alike:
+
+- **Three sides, five picks each, from the radar's own pool** (listings with 10+ orders in 30 days and a
+  measured pace; holiday listings left out): the **simple ranking** (the fastest weekly pace, no checks),
+  **the radar's way** (the same order among NEW listings only, first read under 100 orders, each kept only
+  when it reads early; at most 15 names read a morning to find five; a morning it keeps none is a quiet
+  morning), and **chance** (five of the pool in the day's hash order).
+- **Every pick of every side is read the same way on the day it is written**, by the same name (the title's
+  most specific two-word phrase among the pool's titles, `distinctPhrase`): the market (the store's listings
+  for that name and Google's US suggestions: the radar's own unknown check, ≤ 2,000 listings, no buzz) and
+  the world (Google's search box from the main radar's 13 countries, `worldVerdict`). A pick is **early** at
+  the seal when the market read open and the world before the world; unread is never early.
+- **Graded by the store's own 30-day orders, read by the item number** (`productdetail.get`, 20 a call): at
+  7 days a takeoff (doubled), at 14 days the new products' own line (+50%). Only a reading on or after the due
+  day grades; a pick unread 3 days past due is left out, never counted as a miss.
+- **The rule, written here before the first sheet:** the radar's way leads only when, over the graded
+  mornings, its early hits beat the simple ranking's early hits on more mornings than they lose, with a
+  two-sided sign test p ≤ 0.05; a quiet morning counts as its zero, never skipped in its favour. Its raw hits
+  against the ranking's raw hits are printed beside it, and every loss with them.
+- **Look only.** Kept in the hunter's own encrypted state (`race` in `hunter.json`, sheets 60 days) and the
+  sealed view; the log prints counts only, never a name or an item number. Nothing is sealed, posted or
+  shown on the site. First grades at 7 days (about 12.12) and 14 days (about 19.12).
+
 ## 🔤 A name for a product written about in Japanese (5.12)
 
 A story from Japan (capsule toys, stationery, small goods) needs English store words before the
@@ -680,4 +710,5 @@ replay of the radar's six past mornings gave none: the box named nothing, and th
 inside the band grew for no one. The edge lab gave none: a listing's store and kind, read beside its own
 pace, tied the simple ranking at best. The lead lab gave none: of the 2–5 listings that took off from
 small, the doors named none, and the simple ranking saw most of them days ahead. Only a
-record of marked candidates that later took off can show it; the first grades are due on 18.12.
+record of marked candidates that later took off can show it; the first grades are due on 18.12, and the
+early race's first grades (early and right, against the simple ranking and chance) about 12.12.
