@@ -147,7 +147,7 @@ test("the practice sheet: made again on the real pool when today's sheet exists,
   const text = logs.join("\n");
   assert.match(text, /practice, kept nowhere: race 2026-11-20 gated: the ranking's order over the whole pool read \d+ names and kept 5 early/);
   assert.doesNotMatch(text, /capybara|squishy|mochi|earbuds|organizer|napkin/i);
-  for (const id of Object.keys(w.pool)) assert.doesNotMatch(text, new RegExp(id));
+  for (const id of Object.keys(w.pool)) assert.ok(!text.includes(id), "no item number in the log");
   // Without practice a second pass on the same day makes nothing at all.
   const quiet = [];
   await racePass({ mine, state: w, today: TODAY, net: true, env, fetchImpl: fakeNet(), log: (l) => quiet.push(l), measure });

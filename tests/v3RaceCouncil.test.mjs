@@ -37,7 +37,7 @@ test("every giant's lens is named with who works that way, and the one unread le
   assert.match(UNREAD_LENSES[0].why, /token/);
   assert.ok(SIDES.includes("council") && STRICT_SIDES.includes("council"));
   const doc = readFileSync(new URL("../docs/research/giants-lens-council.md", import.meta.url), "utf8");
-  for (const name of ["Shein", "Zara", "Amazon Movers & Shakers", "Jungle Scout", "Heuritech", "Black Swan", "Spate", "WGSN", "Good Judgment", "Minea", "Temu", "Tmall Innovation Center"]) assert.match(doc, new RegExp(name.replace(/[&]/g, "\\&")));
+  for (const name of ["Shein", "Zara", "Amazon Movers & Shakers", "Jungle Scout", "Heuritech", "Black Swan", "Spate", "WGSN", "Good Judgment", "Minea", "Temu", "Tmall Innovation Center"]) assert.ok(doc.includes(name), `the research names ${name}`);
   assert.match(doc, /checked 2026-12-05/);
 });
 
@@ -175,7 +175,7 @@ test("the morning's pass writes the council and the lenses' record into the log,
   assert.match(text, /race lenses at 7 days \(graded picks of every side\): momentum 0\/0 with/);
   assert.match(text, /unread: ads \(Meta's Ad Library needs the owner's own token\)/);
   assert.doesNotMatch(text, /capybara|squishy|mochi|earbuds|organizer|jellyfish/i);
-  for (const id of Object.keys(w.pool)) assert.doesNotMatch(text, new RegExp(id));
+  for (const id of Object.keys(w.pool)) assert.ok(!text.includes(id), "no item number in the log");
   assert.equal(lensLines({}, {}).length, 1);
   assert.ok(existsSync(new URL("../radar-v3/lib/lenses.js", import.meta.url)));
   assert.equal(addSheet({}, sheet).sheets.length, 1);
