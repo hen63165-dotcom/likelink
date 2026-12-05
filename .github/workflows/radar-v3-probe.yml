@@ -6,6 +6,9 @@
 #                                       copy from a look-alike (the pairs are marked by a person's eye
 #                                       afterwards; open models on the runner's CPU, the store asked
 #                                       with the owner's own affiliate keys as the hunt does).
+#   scripts/radar-v3/replay-eval.mjs  — 🔁 the replay: the hunter's own box run again on every past
+#                                       morning the radar's state holds, graded by the readings after it,
+#                                       against the simple ranking and chance (no network, read only).
 #   scripts/radar-v3/history-eval.mjs — 🕰️ the history test: the hunter's own reading made of what the
 #                                       makers released in the past, graded by the marketplace today.
 #                                       It asks the store (the owner's own affiliate keys, as the hunt
@@ -20,6 +23,8 @@ on:
       - scripts/radar-v3/names-eval.mjs
       - scripts/radar-v3/history-eval.mjs
       - scripts/radar-v3/eye-eval.mjs
+      - scripts/radar-v3/replay-eval.mjs
+      - radar-v3/lib/replay.js
 permissions:
   contents: write
 concurrency:
@@ -42,6 +47,7 @@ jobs:
           echo "names=$(echo "$files" | grep -c 'scripts/radar-v3/names-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "history=$(echo "$files" | grep -c 'scripts/radar-v3/history-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "eye=$(echo "$files" | grep -c 'scripts/radar-v3/eye-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "replay=$(echo "$files" | grep -c -e 'scripts/radar-v3/replay-eval.mjs' -e 'radar-v3/lib/replay.js' || true)" >> "$GITHUB_OUTPUT"
       - name: The open models' library
         run: |
           for i in 1 2 3; do
@@ -75,7 +81,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -84,6 +90,13 @@ jobs:
           mkdir -p hunter-in hunter-out
           gh release download radar --dir hunter-in --pattern state.enc --clobber
           node scripts/catalog/radar-state.mjs unpack hunter-in
+      - name: The replay
+        if: ${{ steps.changed.outputs.replay != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/radar-v3/replay-eval.mjs hunter-in hunter-out
+          test -s hunter-out/replay.enc && gh release upload radar-v3 hunter-out/replay.enc --clobber
       - name: The history test
         if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' }}
         env:

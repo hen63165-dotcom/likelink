@@ -515,6 +515,25 @@ against its nearest look-alike among the makers' own products, and each pair's t
   is wrong, took four shops out, and found one real case of the thing the hunter is for, long after the
   fact (the product is 476 days old; when its copies first appeared was not measured).
 
+### A second picture model, agreeing (5.12, run 47477814094, `eval-3.enc`)
+
+The eye's mistakes are between things of one kind, so the question was whether a model that sees
+differently tells a true copy from a look-alike (`scripts/radar-v3/eye-eval.mjs`, third reading).
+
+- **What was read.** 48 stories: 30 makers' products (three a shop, each held against a wide answer of
+  the store: its name's and its kind's best sellers, 30 listings) and 18 named by hand. 1,045 pairs read
+  by the eye's own model (CLIP ViT-B/16); the 8 nearest of each wide answer also by DINOv2 (small and
+  base, trained on pictures alone) and SigLIP. 173 pairs marked by a person's eye: 15 the same object,
+  25 a variant of it, 133 other things (5 left out as unsure).
+- **What it showed.** Of the 28 pairs the eye calls "surely the same" (0.77), 15 are (54%). DINOv2-small
+  agreeing (the whole pictures at 0.435 or more) kept 14 of the 15 and 2 of the 13 others (88%); the
+  eye's own centre-against-centre reading alone (0.779) kept 14 and 5 (74%). The makers' 30 products
+  held one true copy (the pasta spoon rest of the history test) and the eye called hair clips, key tags
+  and plush dog toys "the same" as a fidget toy and a flamingo at 0.77–0.79, which DINOv2 read at 0.3–0.4.
+- **What it does not show yet.** The 15 true pairs are two products only (the spoon rest and a wish
+  stick), and the line was chosen on the same pairs. It is a lead, not a rule: nothing in the hunter
+  changes by it until a fresh sample with more truly copied products, read the same way, confirms it.
+
 ## 🔤 A name for a product written about in Japanese (5.12)
 
 A story from Japan (capsule toys, stationery, small goods) needs English store words before the
