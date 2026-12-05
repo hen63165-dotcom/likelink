@@ -153,3 +153,31 @@ test("the practice sheet: made again on the real pool when today's sheet exists,
   await racePass({ mine, state: w, today: TODAY, net: true, env, fetchImpl: fakeNet(), log: (l) => quiet.push(l), measure });
   assert.doesNotMatch(quiet.join("\n"), /practice/);
 });
+
+test("the 3-day line (the existing radar's duel line, +10%): read and graded three days after a sheet, printed beside the rules, never read as a lead", async () => {
+  assert.deepEqual(RACE.horizons, [3, 7, 14]);
+  assert.deepEqual(RACE.ruled, [7, 14], "the rules stay at 7 and 14 days, as written before the first sheet");
+  assert.equal(RACE.line[3], 10);
+  const { addSheet, dueIds, gradeOf, recordReadings } = await import("../radar-v3/lib/race.js");
+  const s1 = { d: "2026-11-01", v: 2, n: 10, nNew: 3, tried: 3, triedGated: 2, picks: [pick("gated", "21", 100, true), pick("rank", "22", 100, false)] };
+  let book = addSheet({}, s1);
+  assert.deepEqual(dueIds(book, "2026-11-03"), []);
+  assert.deepEqual(dueIds(book, "2026-11-04").sort(), ["21", "22"], "three days on, both are read by item number");
+  book = recordReadings(book, { 21: 111, 22: 105 }, "2026-11-04");
+  assert.equal(gradeOf(book.sheets[0].picks[0], s1.d, 3, "2026-11-04"), "HIT", "+10% in 3 days");
+  assert.equal(gradeOf(book.sheets[0].picks[1], s1.d, 3, "2026-11-04"), "MISS");
+  // Six mornings the gated side wins at 3 days: printed, never a lead.
+  const sheets = [];
+  for (let i = 0; i < 6; i++) {
+    const d = day(i + 3);
+    sheets.push({ d: day(i), v: 2, n: 40, nNew: 8, tried: 4, triedGated: 6, picks: [
+      pick("gated", `${i}31`, 100, true, { 3: { d, orders: 120 } }), pick("rank", `${i}32`, 100, false, { 3: { d, orders: 101 } }),
+    ] });
+  }
+  const t = raceTables({ sheets }, day(20))[3];
+  assert.equal(t.ruled, false);
+  assert.deepEqual([t.gated.wins, t.gated.losses], [6, 0]);
+  assert.equal(t.gated.leads, false);
+  assert.equal(t.leads, false);
+  assert.match(raceLines(null, raceTables({ sheets }, day(20)))[0], /^race 3 days \(\+10%\) \[beside the rules: no lead is read from this line\]/);
+});

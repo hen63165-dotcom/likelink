@@ -704,6 +704,11 @@ exactly that, forward, every morning, for all three sides alike:
   A sheet written before the side existed never counts for or against it. A working-branch commit that says
   `[race-practice]` makes today's whole sheet again on the real pool and logs only its counts, kept nowhere
   (`HUNTER_RACE_PRACTICE`). Tests: `tests/v3RaceGated.test.mjs`.
+- **⏱️ The 3-day line, beside the rules (added 5.12 evening, before any grade).** The existing radar's own
+  duel line (+10% of the 30-day orders in 3 days), where the simple ranking is strongest, is now read and
+  graded for every side three days after a sheet, so the first evidence comes on the third day (the first
+  gated sheet, 6.12, on 9.12). It is printed beside the rules and never read as a lead: the race's rules stay
+  at 7 and 14 days as written before the first sheet (`RACE.ruled`).
 
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
