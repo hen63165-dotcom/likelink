@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RULES, edgeRun, edgeVerdict } from "../../radar-v3/lib/edgeLab.js";
 import { DOORS, LEAD, leadRun } from "../../radar-v3/lib/leadLab.js";
+import { RACE_LAB, labLines, labRun, labVerdict } from "../../radar-v3/lib/raceLab.js";
 
 const readJson = (p, fallback) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return fallback; } };
 
@@ -55,6 +56,15 @@ function main() {
     for (const line of leadLines(leadRun(state, { lead }), { lead })) console.log(line);
   }
   console.log(`lead: took ${Math.round((Date.now() - t1) / 1000)} s · a look back, never a sealed result`);
+  // 🎯 The race lab (radar-v3/lib/raceLab.js): among the early names, which rule finds the ones that take
+  // off; chosen on the earlier half, graded on the later half. The race's own lines, fixed before the run.
+  const t2 = Date.now();
+  for (const ln of RACE_LAB.lines) {
+    const label = ln.h === 7 ? "7 days doubled" : `${ln.h} days +${ln.line}%`;
+    const rows = labRun(state, today, ln);
+    for (const line of labLines(label, rows, labVerdict(rows))) console.log(line);
+  }
+  console.log(`race lab: took ${Math.round((Date.now() - t2) / 1000)} s · a look back, never a sealed result`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();
