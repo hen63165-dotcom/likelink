@@ -22,6 +22,7 @@ import { CoverFallback, EditorialCard, RIcon, plain, usePlainL } from "./radarDi
 import { SectionBoundary as SB } from "../SectionBoundary.jsx";
 import { SignalsExplorer, SignalsHero } from "./RadarSignals.jsx";
 import { displayBoard, marketLine } from "../../lib/radar/signals.js";
+import { provenFacts } from "../../lib/radar/proven.js";
 import { LABELS as EN_LABELS, doorEn, englishBoard } from "../../lib/radar/english.js";
 import { enCardTitle } from "../../lib/heName.js";
 import { DealCompass } from "./DealCompass.jsx";
@@ -1612,6 +1613,34 @@ function RivalRace({ rivals }) {
 // 📋 The 30-day report (radarScorecard.js), built before the test began: ChatGPT's five questions from
 // the owner's plan, answered from today's board only; published as it stands on the report day.
 const SC_STATE = { MEASURING: ["נמדד", "Measuring"], MEASURED: ["נמדד עד עכשיו", "Measured so far"], LEADS: ["הרדאר מוביל", "The radar leads"], BEHIND: ["הרדאר מאחור", "The radar is behind"], EVEN: ["שווים", "Even"], NOT_YET_SIGNIFICANT: ["עוד צריך בקרים כדי שיהיה מובהק", "More mornings needed to be significant"] };
+// 🛡️ What you can rely on today (the owner, 5.12: "everything reliable and without lies, someone to really lean
+// on, one tool"): only the statements today's sealed and graded records prove, each with its numbers, then what is
+// still in test, each with its result as it is. The bars live in src/lib/radar/proven.js and never move.
+function RelyToday({ board }) {
+  const { L } = usePlainL();
+  const { proven, testing } = provenFacts(board);
+  if (!proven.length && !testing.length) return null;
+  return (
+    <section className="lx-card lx-rdr-panel mt-6 p-5" id="rely">
+      <h2 className="text-[20px] font-black"><RIcon e="🛡️" />{L("🛡️ על מה אפשר לסמוך היום", "🛡️ What you can rely on today")}</h2>
+      <p className="mt-1 text-[14px] leading-6">{L("רק מה שהרשומות החתומות כבר מוכיחות, עם המספרים. כל קביעה נחתמה מראש בביטקוין וקיבלה ציון ביום שלה, כולל הפספוסים.", "Only what the sealed records already prove, with the numbers. Every call was sealed in Bitcoin in advance and graded on its day, misses included.")}</p>
+      {proven.length ? (
+        <ul className="mt-3 grid gap-2">
+          {proven.map((x) => <li key={x.id} className="lx-card lx-rdr-item flex items-start gap-2 p-3 text-[15px] font-bold leading-7"><ShieldCheck size={18} aria-hidden="true" className="mt-1 shrink-0" style={{ color: "var(--lx-mint)" }} /><span>{L(x.he, x.en)}</span></li>)}
+        </ul>
+      ) : null}
+      {testing.length ? (
+        <>
+          <h3 className="mt-4 text-[16px] font-extrabold">{L("בבדיקה: התוצאה כמו שהיא, עד שתעמוד ברף", "In test: the result as it is, until it meets its bar")}</h3>
+          <ul className="mt-2 grid gap-2">
+            {testing.map((x) => <li key={x.id} className="lx-card lx-rdr-item flex items-start gap-2 p-3 text-[14px] leading-6" style={{ color: "var(--lx-muted)" }}><Clock size={16} aria-hidden="true" className="mt-1 shrink-0" /><span>{L(x.he, x.en)}</span></li>)}
+          </ul>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 function ThirtyDays({ board }) {
   const { L } = usePlainL();
   const s = scorecard(board, israelDay(new Date().toISOString()));
@@ -2931,6 +2960,7 @@ export function RadarPage({ routeLang = "he" }) {
           <div className="lx-wrap mt-6"><p className="rounded-2xl p-3 text-[15px] font-bold" style={{ background: "#ecfdf3", border: "1px solid #abefc6" }}>{L(`🎁 תקופת הניסיון החינמית פעילה: ${acc.daysLeft === 1 ? "נשאר יום אחד" : `נשארו ${acc.daysLeft} ימים`}.`, `🎁 Your free trial is on: ${enN(acc.daysLeft, "day", "days")} left.`)} <button type="button" className="underline" onClick={() => pick("plans")}>{L("למסלולים", "See the plans")}</button></p></div>
         ) : null}
         {gated ? <div className="lx-wrap mt-6"><AccessCard acc={acc} /></div> : null}
+        {board ? <div className="lx-wrap"><SB name="RelyToday" reset={rk}><RelyToday board={board} /></SB></div> : null}
         {/* #supply (the "demand ahead of supply" book) lands on the signals that now show it. */}
         <span id="supply" aria-hidden="true" />
         <SB name="SignalsExplorer" reset={rk}><SignalsExplorer board={board} gated={gated} openId={hashId} onPlans={() => pick("plans")} onExit={recordExit} /></SB>
