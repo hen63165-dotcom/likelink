@@ -9,7 +9,7 @@
 // rules (src/lib/growth/deals.js: price and brand), adds it to her studio and
 // reads the write back (api/_utils/aliexpressAffiliate.mjs importChosenItems).
 // --dry-run prints the payload and sends nothing.
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseItems } from "../../src/lib/growth/trendBoard.js";
 import { aliItemId, resolveFromLink } from "./sync-aliexpress.mjs";
@@ -30,6 +30,19 @@ export async function pickItems(input, fetchImpl = globalThis.fetch) {
   return out;
 }
 
+/**
+ * The picks the cloud refused that the catalog copy lists all the same (pure). The copy step runs
+ * first and commits; a pick the cloud then refuses stays on the site from the copy alone, where the
+ * guardian (which checks the cloud's products) never sees it. 30.11: three picks answered
+ * UNKNOWN_CATEGORY, the run stayed green, and the daily price sync went red from 1.12.
+ */
+export function aheadOfCloud(report = [], kv = null) {
+  const listed = new Set((kv?.keys?.["marketplace:products"] || []).filter((p) => p && p.status === "approved").map((p) => String(p.id)));
+  return (Array.isArray(report) ? report : [])
+    .filter((r) => r && r.status !== "ADDED" && r.status !== "ALREADY_ON_SITE" && listed.has(`ae-${r.id}`))
+    .map((r) => ({ id: String(r.id), status: String(r.status || "NO_STATUS") }));
+}
+
 async function main() {
   const items = await pickItems(process.env.TREND_IDS ?? process.argv[2] ?? "");
   summary(`## Picks → cloud (${items.length})`);
@@ -47,6 +60,12 @@ async function main() {
   for (const r of json?.report || []) summary(`- ${r.id}: ${r.status}${r.title ? ` · ${r.title} · ₪${r.price}` : ""}`);
   summary(`HTTP ${res.status} · ${json?.ok ? `added ${json.added}` : json?.error || "no answer"}`);
   if (!res.ok || !json?.ok) process.exitCode = 1;
+  // The copy must never be ahead of the cloud: such a product is on the site outside the guardian's reach.
+  let kv = null;
+  try { kv = JSON.parse(readFileSync(new URL("../../public/snapshot/kv.json", import.meta.url), "utf8")); } catch { kv = null; }
+  const ahead = aheadOfCloud(json?.report, kv);
+  for (const a of ahead) summary(`- COPY_AHEAD_OF_CLOUD ${a.id} (${a.status}): the copy lists it and the cloud refused it. Send it again with its category (<item>@<category>) so the guardian checks it.`);
+  if (ahead.length) process.exitCode = 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

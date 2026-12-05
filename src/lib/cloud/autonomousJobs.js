@@ -13,6 +13,7 @@
 
 import { imageProvenance, isRealProductPhoto } from "../discovery/catalogIntegrity.js";
 import { registerJob, executeJob, runDueJobs, JOB_STATE } from "./growthScheduler.js";
+import { quietNow } from "../growth/quietHours.js";
 import { noteKvReadFailed, readKvResponse, assertKvWritable } from "./kvReadGuard.js";
 
 // Marker set on products added by the affiliate-product-import job.
@@ -826,6 +827,8 @@ registerJob("distribution-autorun", {
   intervalMs: 15 * 60 * 1000,
   maxDurationMs: 60000,
   async fn({ kvGet, kvSet, now }) {
+    // 🕯️ Nothing is posted by itself on Saturday or on Friday from 15:00 (Israel): a due post waits for the next beat.
+    if (quietNow(Number(now) || Date.now())) return { ok: true, cycle: "distribution-autorun", timestamp: now, outcome: "QUIET_HOURS", results: [] };
     const { AUTORUN_INDEX_KEY, autorunKey, plansKey, publishPlanPost, postDueAt } = await import("../discovery/distributionStore.js");
     const { channelCredentials } = await import("../discovery/publishers/index.js");
     const t = Number(now) || Date.now();
@@ -887,6 +890,8 @@ registerJob("marketing-engine", {
   intervalMs: 8 * 60 * 60 * 1000,
   maxDurationMs: 60000,
   async fn({ kvGet, kvSet, now }) {
+    // 🕯️ Nothing is posted by itself on Saturday or on Friday from 15:00 (Israel): the cycle waits for the next beat.
+    if (quietNow(Number(now) || Date.now())) return { ok: true, cycle: "marketing-engine", timestamp: now, outcome: "QUIET_HOURS", results: [] };
     const [{ engineSweep }, { requestRender }, publishers] = await Promise.all([
       import("./marketingEngineRunner.js"), import("./reelPublisher.js"), import("../discovery/publishers/index.js"),
     ]);

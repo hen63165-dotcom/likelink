@@ -2,9 +2,10 @@ import { noteKvReadFailed, readKvResponse, assertKvWritable } from "../src/lib/c
 import { createPrivateKv } from "../src/lib/cloud/marketerPrivacy.js";
 import { isPromotable, sharedAffiliateLinks, isRealProductPhoto } from "../src/lib/discovery/catalogIntegrity.js";
 import { freshForChannel, hotOnlyPool, lookPool } from "../src/lib/growth/hotGate.js";
-import { ENGINE, claimOf, hebrewName, planChannels, selectNext, settleClaim, withClaim } from "../src/lib/growth/channelEngine.js";
+import { ENGINE, claimOf, hebrewName, instagramPackage, planChannels, selectNext, settleClaim, withClaim } from "../src/lib/growth/channelEngine.js";
 import { CARD, channelCard, cleanPhotoOf } from "../src/lib/growth/channelCard.js";
 import { identityRefusal } from "../src/lib/growth/storeGate.js";
+import { DAYLIGHT, QUIET_NOTE, nextOpenSlot, quietNow } from "../src/lib/growth/quietHours.js";
 import { aliexpressItemFacts, aliexpressShortLink } from "./_utils/aliexpressAffiliate.mjs";
 import { pitchFor } from "../src/lib/growth/postPitches.js";
 import { publicationGate } from "../src/lib/publishing/adapters.js";
@@ -458,24 +459,21 @@ function trackLink(base, channel, productId) {
 }
 
 // Next run that respects the interval but never lands at night (23:00–09:00
-// Israel time) — posts go out when the audience is actually awake.
-function nextSmartRun(intervalMinutes) {
+// Israel time) — posts go out when the audience is actually awake — and never
+// in the quiet hours (Saturday, Friday from 15:00: src/lib/growth/quietHours.js).
+function nextSmartRun(intervalMinutes, now = Date.now()) {
   const iv = Math.max(30, Number(intervalMinutes) || 180) * 60000;
-  let t = Date.now() + iv;
-  const ilHour = (ts) =>
-    Number(
-      new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Jerusalem",
-        hour: "2-digit",
-        hour12: false,
-      }).format(new Date(ts))
-    );
-  for (let i = 0; i < 48; i++) {
-    const h = ilHour(t);
-    if (h >= 9 && h <= 22) return t;
-    t += 30 * 60000; // scan forward until a daylight slot
-  }
-  return Date.now() + iv; // safety net
+  return nextOpenSlot(now + iv, { daylight: DAYLIGHT });
+}
+
+// The owner's channel: one door (the channel engine), quiet on Saturday and on Friday from 15:00.
+const isOwnerChannel = (marketerId) => marketerId === (process.env.MARKETPLACE_SINGLE_OWNER_ID || "msd6go4kff49s5");
+
+/** 🕯️ A run that fell in the quiet hours: nothing is sent, the slot moves to the next open hour, one log line. */
+function quietRun(cfg, now = Date.now()) {
+  cfg.nextRunAt = nextOpenSlot(now, { daylight: DAYLIGHT });
+  cfg.logs = [{ ts: now, ok: false, channel: "telegram", detail: QUIET_NOTE, text: "", productId: null }, ...(cfg.logs || [])].slice(0, MAX_LOGS_PER_CREATOR);
+  return { ok: false, error: "quiet_hours" };
 }
 
 // The smart caption engine — angle + price + short description + link + tags
@@ -1158,6 +1156,9 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   const note = (ok, detail, extra = {}) => {
     cfg.logs = [{ ts: Date.now(), ok, channel: "telegram", detail: `engine: ${detail}`.slice(0, 400), text: extra.text || "", productId: extra.productId || null }, ...(cfg.logs || [])].slice(0, MAX_LOGS_PER_CREATOR);
   };
+  // 🕯️ Nothing on Saturday or on Friday from 15:00, Israel time, whoever started the run (quietHours.js). Asked
+  // before anything is read: on Saturday 21.11 at 18:44 this engine posted, and no rule here said otherwise.
+  if (quietNow(now)) return quietRun(cfg, now);
   const channels = (cfg.channels || []).filter((ch) => ch.type === "telegram");
   if (!channels.length) { note(false, "no_telegram_channel"); return { ok: false, error: "no_telegram_channel" }; }
   if (!board || !Array.isArray(board.concepts)) { note(false, "radar_board_missing: nothing sent"); return { ok: false, error: "radar_board_missing" }; }
@@ -1183,10 +1184,15 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   const photos = await kvGet("channel:photos").catch(() => null);
   for (const c of plan.ranked) if (!gateOf(c) && !blocked.has(String(c.itemId)) && !cleanPhotoOf(photos, c.itemId, { now })) tried.push({ itemId: c.itemId, reason: "photo_unchecked" });
   let ranked = plan.ranked.filter((c) => !gateOf(c) && !blocked.has(String(c.itemId)) && cleanPhotoOf(photos, c.itemId, { now }));
+  // 📦 The Instagram package is prepared from the SAME gated list. planChannels picks before the store's gate, so
+  // the package kept in the plan named a maker's brand and model ("Magcubic HY300 Pro", found 3.12). Still
+  // PREPARED only: nothing is sent to Instagram from here.
+  const ig = selectNext(ranked, [], { channel: "instagram", now });
+  const gated = { ...plan, instagram: { ...ig, pkg: ig.pick ? instagramPackage(ig.pick) : null } };
   for (let attempt = 0; attempt < 3; attempt++) {
     const sel = selectNext(ranked, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
     if (!sel.pick) {
-      await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(plan, { tried, sent: null })).catch(() => {});
+      await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(gated, { tried, sent: null })).catch(() => {});
       note(false, `${sel.reason}${sel.lastAt ? ` (last ${sel.lastAt})` : ""} · ${plan.counts.ranked} strong of ${plan.counts.candidates} from the board of ${String(board.at || "").slice(0, 16)}`);
       return { ok: false, error: sel.reason };
     }
@@ -1218,7 +1224,7 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
       await recordCreatorAttempt({ contentType: "creator_autopilot", marketerId, productId: media.id, channel: ch.type, providerId, error: providerId ? null : error, text: post.text, link });
     }
     await updateChannelHistory(historyKey, (list) => settleClaim(list, claim.id, { providerId, error, now: Date.now() }));
-    await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(plan, { tried, sent: { claim: claim.id, providerId, error, link, text: post.text } })).catch(() => {});
+    await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(gated, { tried, sent: { claim: claim.id, providerId, error, link, text: post.text } })).catch(() => {});
     if (providerId) {
       cfg.lastRunAt = Date.now();
       cfg.nextRunAt = Math.max(nextSmartRun(cfg.intervalMinutes), Date.now() + ENGINE.minGapMinutes * 60_000);
@@ -1230,7 +1236,7 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
     note(Boolean(providerId), providerId ? `sent ${pick.source} ${pick.trend.key} · heat ${pick.heat.score} · buy ${pick.buy.score} · rank 1 of ${pick.of}${pick.returnReason ? ` · back: ${pick.returnReason.code}` : ""}` : `failed: ${error}`, { text: post.text, productId: media.id });
     return { ok: Boolean(providerId), text: post.text, results: [{ channel: "telegram", ok: Boolean(providerId), providerId, status: publicationGate(providerId ? "PUBLISHED" : "FAILED", providerId) }] };
   }
-  await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(plan, { tried, sent: null })).catch(() => {});
+  await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(gated, { tried, sent: null })).catch(() => {});
   note(false, `the store check failed for the top candidates: ${tried.map((t) => `${t.itemId} ${t.reason}`).join(", ")}`);
   return { ok: false, error: "store_check_failed" };
 }
@@ -1245,7 +1251,9 @@ export async function runOne(store, marketerId, cfg, origin) {
   // Hot-only (src/lib/growth/hotGate.js): the owner's channel posts only products the radar keeps today
   // (all 8 criteria: hot now, rising, not saturated in Israel …); none → nothing is posted.
   let hotReason = null;
-  const ownerChannel = marketerId === (process.env.MARKETPLACE_SINGLE_OWNER_ID || "msd6go4kff49s5");
+  const ownerChannel = isOwnerChannel(marketerId);
+  // 🕯️ The owner's channel is quiet on Saturday and on Friday from 15:00 (Israel), in every channel mode.
+  if (ownerChannel && quietNow()) return quietRun(cfg);
   if (cfg.hotOnly === true || ownerChannel) {
     const board = await kvGet("radar:board", null).catch(() => null);
     // The owner's channel (21.11): the one engine over the latest radar board (runChannelEngine);
@@ -1392,6 +1400,10 @@ export async function announcePriceDrop(marketerId, product, listed, live, origi
     return { ok: false, error: "bad_prices" };
   }
   const pct = Math.max(1, Math.round(((listedN - liveN) / listedN) * 100));
+  // 🚪 The owner's channel has one door, the channel engine (the store's gate, the checked photo, the card): a
+  // price flash never reaches it. 🕯️ And no flash goes out by itself in the quiet hours.
+  if (isOwnerChannel(marketerId)) return { ok: false, skipped: "owner_channel_engine_only" };
+  if (quietNow()) return { ok: false, skipped: "quiet_hours" };
 
   const [store, marketersRow] = await Promise.all([
     kvGet(KV_KEY),
@@ -1686,7 +1698,9 @@ export async function publishBrandPulse(origin, opts = {}) {
   // webOnly=true → self-publish to the site's own feed only, on a faster 6h
   // rhythm (visitor Cloud-Passport self-heal). Full run keeps the daily
   // cadence for the optional external channels.
-  const isWebOnly = Boolean(opts.webOnly);
+  // 🕯️ In the quiet hours (Saturday, Friday from 15:00, Israel) every run is web-only: the site's own feed
+  // keeps its rhythm and nothing goes to an outside channel, whichever job asked.
+  const isWebOnly = Boolean(opts.webOnly) || quietNow();
   const lastTs = isWebOnly ? (meta.webTs || 0) : (meta.ts || 0);
   const cooldownMs = isWebOnly ? BRAND_WEB_COOLDOWN_MS : BRAND_PULSE_COOLDOWN_MS;
   if (Date.now() - lastTs < cooldownMs) return { ok: false, skipped: "cooldown" };
@@ -1878,12 +1892,16 @@ async function runDue(origin, opts = {}) {
   const maxCreators = Number(opts?.maxCreators) || Infinity;
 
   const ran = [];
+  const held = [];
   let budgetHit = false;
+  // 🕯️ No scheduled post on Saturday or on Friday from 15:00 (Israel): a due slot moves to the next open hour.
+  const quiet = quietNow();
   for (const [marketerId, cfg] of Object.entries(store)) {
     if (ran.length >= maxCreators) break;
     if (marketerId.startsWith("__")) continue;
     if (!cfg?.enabled) continue;
     if ((cfg.nextRunAt || 0) > Date.now()) continue;
+    if (quiet) { cfg.nextRunAt = nextOpenSlot(Date.now(), { daylight: DAYLIGHT }); held.push(marketerId); continue; }
     if (Date.now() - startTime > MAX_RUN_MS) { budgetHit = true; break; }
 
     // ── Crash-safe claim ──
@@ -1915,7 +1933,7 @@ async function runDue(origin, opts = {}) {
     } catch { /* never let brand pulse break the main run */ }
   }
 
-  return { ok: true, ran, budgetHit };
+  return { ok: true, ran, budgetHit, quiet, held: held.length };
 }
 
 // ─── 🌱 CLOUD GROWTH CYCLE — LikeLink self-promotion (FREE core capability) ──
@@ -2616,6 +2634,8 @@ export default async function handler(req, res) {
     const product = productsList.find((p) => p && p.id === productId);
     if (!product) { json(res, { ok: false, error: "product_not_found" }, 404, req); return; }
     if (product.status !== "approved") { json(res, { ok: true, skipped: "not_approved" }, 200, req); return; }
+    // 🚪 The owner's channel has one door, the channel engine: a launch post never reaches it.
+    if (isOwnerChannel(product.marketerId)) { json(res, { ok: true, skipped: "owner_channel_engine_only" }, 200, req); return; }
     const cfg = store2[product.marketerId];
     if (!cfg?.enabled || !Array.isArray(cfg.channels) || !cfg.channels.length) {
       json(res, { ok: true, skipped: "no_autopilot_channels" }, 200, req);

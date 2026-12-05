@@ -80,11 +80,17 @@ test("trends need recorded events inside the window", () => {
   assert.equal(g.attention[0].id, "a");
 });
 
-test("deals exist only with a real higher previous price", () => {
+// 5.12 (the owner: "never offer people deals for nothing"): a deal exists only by the radar's own price record
+// (src/lib/growth/dealTruth.js), never by the seller's "before" price.
+test("deals exist only by the radar's own price record, never by a seller's list price", () => {
   assert.equal(dealOf({ price: 50 }), null);
   assert.equal(dealOf({ price: 50, originalPrice: 40 }), null);
   assert.equal(dealOf({ price: 0, originalPrice: 40 }), null);
-  assert.deepEqual(dealOf({ price: 75, originalPrice: 100 }), { price: 75, was: 100, discountPct: 25, saved: 25 });
+  assert.equal(dealOf({ price: 75, originalPrice: 100 }), null, "the seller's list price alone is never a deal");
+  assert.equal(dealOf({ price: 75, compareAtPrice: 100, oldPrice: 120 }), null);
+  const truth = { state: "LOWER", now: 75, usual: 100, low: 70, since: "2026-11-20", readings: 12 };
+  assert.deepEqual(dealOf({ price: 75, priceTruth: truth }), { price: 75, was: 100, discountPct: 25, saved: 25, since: "2026-11-20", state: "LOWER", readings: 12, basis: "radar_history" });
+  for (const state of ["RAISED", "DROPPED", "SAME", "HIGHER", "SHORT", "UNTRACKED"]) assert.equal(dealOf({ price: 75, originalPrice: 200, priceTruth: { ...truth, state } }), null, state);
   const g = buildPublicGraph({ products, marketers: [creator], now: NOW });
   assert.deepEqual(g.deals, []);
 });

@@ -1,6 +1,7 @@
 // LikeLink2 public pages. All data comes from the public graph
 // (src/lib/publicDiscovery.js); every section that lacks real evidence shows
 // an honest state instead of a filler.
+import { dealLine } from "../../lib/growth/dealTruth.js";
 import { CATEGORY_GROUPS, groupOf } from "../../lib/v2/editorial.js";
 import { rankTrending, seasonOf, wavesOn } from "../../lib/v2/trendRank.js";
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -663,7 +664,7 @@ export function ProductPage({ graph, id, navigate }) {
                 {heroVideo ? null : (
                   <div className="absolute start-3 top-3 flex flex-wrap gap-1.5">
                     {look ? <span className="lx-badge lx-badge-glass">{lookLabel(look.source, lang)}</span> : <MediaBadge state={product.media.state} showImage />}
-                    {product.deal ? <span className="lx-badge lx-badge-rose">−{product.deal.discountPct}%</span> : null}
+                    {product.deal ? <span className="lx-badge lx-badge-rose" data-tip={dealLine(product.deal, lang)}>−{product.deal.discountPct}%</span> : null}
                   </div>
                 )}
               </Media>
@@ -1014,12 +1015,12 @@ export function DealsPage({ graph }) {
   const { L, lang } = useL();
   return (
     <>
-      <PageHero kicker={<><Tag size={14} /> {L("דילים", "Deals")}</>} title={L("דילים אמיתיים בלבד", "Real deals only")} sub={L("הנחה מוצגת רק כשיש מחיר קודם אמיתי, והאחוז מחושב משני המחירים. בלי טיימרים מזויפים ובלי „נשארו 2”.", "A discount shows only with a real previous price, computed from both prices. No fake timers, no “only 2 left”.")} />
+      <PageHero kicker={<><Tag size={14} /> {L("דילים", "Deals")}</>} title={L("דילים אמיתיים בלבד", "Real deals only")} sub={L("מבצע מוצג רק כשהמחיר היום נמוך לפחות ב־5% מהמחיר הרגיל שהראדאר רושם בעצמו כל בוקר, או הנמוך ביותר שרשם. ההשוואה היא תמיד לרישום של הראדאר, והאחוז מחושב משני המחירים.", "A deal shows only when today's price is at least 5% under the usual price the radar records itself every morning, or the lowest it recorded. The comparison is always with the radar's own record, and the percentage comes from both prices.")} />
       <section className="lx-wrap mt-8">
         {graph.deals.length ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4">{graph.deals.map((p) => <DealCard key={p.id} product={p} creator={graph.creatorById.get(p.marketerId)} />)}</div>
         ) : (
-          <EmptyState icon={Tag} title={L("אין כרגע ירידות מחיר מאומתות", "No verified price drops right now")} body={hasStorePrices(graph.products) ? L("ברגע שמחיר של מוצר בקטלוג יירד ממחיר קודם רשום — הוא יופיע כאן. בינתיים, לפי תקציב:", "When a catalog price drops from a recorded previous price, it shows here. Meanwhile, by budget:") : L("ברגע שמחיר של מוצר בקטלוג יירד ממחיר קודם רשום — הוא יופיע כאן.", "When a catalog price drops from a recorded previous price, it shows here.")}>
+          <EmptyState icon={Tag} title={L("עוד שקט במחירים", "Prices are steady right now")} body={hasStorePrices(graph.products) ? L("המחירים בקטלוג ברמה הרגילה שהראדאר רשם. ברגע שמחיר יירד באמת מתחת לרגיל, הוא יופיע כאן. בינתיים, לפי תקציב:", "Catalog prices sit at the usual level the radar recorded. When a price truly drops under its usual, it shows here. Meanwhile, by budget:") : L("ברגע שמחיר יירד באמת מתחת למחיר הרגיל שהראדאר רשם, הוא יופיע כאן.", "When a price truly drops under the usual price the radar recorded, it shows here.")}>
             <Go to="/products" className="lx-btn lx-btn-primary lx-btn-sm">{L("לכל המוצרים", "All products")}</Go>
           </EmptyState>
         )}

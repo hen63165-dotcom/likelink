@@ -147,7 +147,11 @@ test("the schedule's beat: one post per event, Telegram's own id, nothing twice,
   clock = Date.now();
   const res = await req("/api/v2/feed/run", { method: "POST", headers: { "x-v2-cron": TOKEN } });
   assert.equal(res.status, 200);
-  if (!(await res.json()).quiet) { // the beat runs on the real clock: on Shabbat it rightly does nothing
+  // The beat runs on the real clock: on Shabbat it rightly does nothing (and then the public list below
+  // holds one post, not two: until 4.12 that count was asserted as two at every hour, so this test failed
+  // on every run between Friday 15:00 and Saturday night, Israel time; the feed itself was right).
+  const beatWasQuiet = Boolean((await res.json()).quiet);
+  if (!beatWasQuiet) {
     const post = T.v2_growth_posts.find((p) => p.id === "seal-20261207");
     assert.ok(post, "the newest sealed day is posted");
     assert.equal(post.sent.telegram, undefined, "a refused send is never counted as published");
@@ -163,7 +167,7 @@ test("the schedule's beat: one post per event, Telegram's own id, nothing twice,
 
   // The public side: the list, the Atom file, the counted link (a preview bot is not a click).
   const list = await (await req("/api/v2/feed")).json();
-  assert.ok(list.posts.length >= 2);
+  assert.ok(list.posts.length >= (beatWasQuiet ? 1 : 2));
   assert.ok(!FORBIDDEN.test(JSON.stringify(list)), "no engine word in the public list");
   const xml = await req("/api/v2/feed.xml");
   assert.match(xml.headers.get("content-type"), /application\/atom\+xml/);

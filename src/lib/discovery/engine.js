@@ -9,6 +9,7 @@
 // publication status. Missing evidence is reported as missing. The score
 // measures discovery COVERAGE/READINESS — it never predicts sales or traffic.
 // No I/O: the orchestrator injects data and persists results.
+import { trustedDeal } from "../growth/dealTruth.js";
 import {
   canonicalProduct, productPageUrl, creatorPageUrl, trackingLink, buildProductSeo, auditSeo,
   merchantStatus, buildContentDrafts, buildShareAsset, buildChannelPayloads, isPublicProduct, ORIGIN,
@@ -207,8 +208,9 @@ export function buildPassport({
   const signals = productSignals(c.id, { clicks, sales, publications, publicFeedIds });
   const link = trackingLink(c);
   const inCollection = (collections || []).some((col) => Array.isArray(col?.productIds) && col.productIds.includes(c.id));
-  const compare = Number(product?.originalPrice || product?.compareAtPrice || 0);
-  const hasDeal = compare > 0 && c.price && compare > c.price;
+  // A deal only by the radar's own price record (dealTruth.js, 5.12), never a seller's list price.
+  const trusted = trustedDeal(product || {});
+  const hasDeal = Boolean(trusted);
   // A version the owner restored by hand stays "fresh" until the product changes (LAW 13).
   const sharePinned = Boolean(storedAssets?.share && storedAssets.pinnedFor === c.fingerprint);
   // Fresh = built from this product data AND in the current share format
@@ -222,7 +224,7 @@ export function buildPassport({
     { id: "sitemap", he: "מפת האתר (sitemap)", status: isPublic ? SURFACE_STATUS.LIVE : SURFACE_STATUS.BLOCKED, url: isPublic ? `${c.origin}/sitemap.xml` : "", evidence: isPublic ? "נכלל אוטומטית" : "רק מוצרים ציבוריים נכללים" },
     { id: "internal_search", he: "חיפוש וגילוי באתר", status: isPublic ? SURFACE_STATUS.LIVE : SURFACE_STATUS.BLOCKED, url: isPublic ? `${c.origin}/feed` : "", evidence: isPublic ? "מופיע בפיד ובחיפוש" : "מוסתר מהפיד" },
     { id: "collection", he: "קולקציה", status: inCollection ? SURFACE_STATUS.LIVE : SURFACE_STATUS.MISSING, url: "", evidence: inCollection ? "משויך לקולקציה" : "לא נמצא בשום קולקציה" },
-    { id: "deal", he: "מבצע", status: hasDeal ? SURFACE_STATUS.LIVE : SURFACE_STATUS.NOT_APPLICABLE, url: "", evidence: hasDeal ? `מחיר מקורי ₪${compare}` : "אין מחיר מקורי במוצר — אין מבצע אמיתי להציג" },
+    { id: "deal", he: "מבצע", status: hasDeal ? SURFACE_STATUS.LIVE : SURFACE_STATUS.NOT_APPLICABLE, url: "", evidence: hasDeal ? `${trusted.discountPct}% מתחת למחיר הרגיל שהראדאר רשם (₪${trusted.was})` : "רישום המחירים של הראדאר לא מראה מבצע אמיתי — מוצג המחיר כמו שהוא" },
     { id: "seo", he: "SEO לעמוד המוצר", status: seoAudit.passed === seoAudit.total ? SURFACE_STATUS.LIVE : SURFACE_STATUS.MISSING, url: productPageUrl(c), evidence: `${seoAudit.passed}/${seoAudit.total} בדיקות עברו` },
     { id: "merchant", he: "Google Merchant", status: merchant.eligible ? SURFACE_STATUS.READY : SURFACE_STATUS.BLOCKED, url: merchant.eligible ? `${c.origin}/google-feed.xml` : "", evidence: merchant.eligible ? "זכאי לפיד" : merchant.reasons[0]?.he || "לא זכאי" },
     { id: "media", he: "מדיה", status: media.state === MEDIA_TRUTH.MISSING_MEDIA ? SURFACE_STATUS.MISSING : SURFACE_STATUS.LIVE, url: media.url, evidence: `${MEDIA_TRUTH_LABEL[media.state].he}${media.synthetic ? " · סינתטית" : ""}` },
