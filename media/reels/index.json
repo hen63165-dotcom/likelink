@@ -1,0 +1,229 @@
+{
+ "generatedAt": "2026-12-05T18:13:21.219Z",
+ "reels": [
+  {
+   "id": "luna-gift-earrings-a",
+   "productId": "p-live-05",
+   "video": "gift-earrings-a.mp4",
+   "poster": "gift-earrings-a-cover.jpg",
+   "title": "3 דברים שבודקים לפני שמזמינים מתנה מאלי",
+   "seconds": 37.08,
+   "look": "talking",
+   "labels": [
+    "דמות וקול שנוצרו בבינה מלאכותית",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1796329238000
+  },
+  {
+   "id": "luna-wrist-size-a",
+   "productId": "p-live-04",
+   "video": "wrist-size-a.mp4",
+   "poster": "wrist-size-a-cover.jpg",
+   "title": "איך בוחרים אורך לצמיד או לשרשרת יד",
+   "seconds": 36.34,
+   "look": "talking",
+   "labels": [
+    "דמות וקול שנוצרו בבינה מלאכותית",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1796297726000
+  },
+  {
+   "id": "luna-story-wedding-wrist-a",
+   "productId": "p-live-03",
+   "video": "story-wedding-wrist-a.mp4",
+   "poster": "story-wedding-wrist-a-cover.jpg",
+   "title": "החתונה הערב והיד ריקה: איך בוחרים אורך של צמיד טניס",
+   "seconds": 29.4,
+   "look": "story",
+   "labels": [
+    "דמות וקול שנוצרו בבינה מלאכותית",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1796222555000
+  },
+  {
+   "id": "luna-story-ring-size-a",
+   "productId": "p-live-01",
+   "video": "story-ring-size-a.mp4",
+   "poster": "story-ring-size-a-cover.jpg",
+   "title": "הטבעת הגיעה ולא עולה: איך יודעים מידה לפני שמזמינים",
+   "seconds": 28.1,
+   "look": "story",
+   "labels": [
+    "דמות וקול שנוצרו בבינה מלאכותית",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1796188964000
+  },
+  {
+   "id": "luna-story-moissanite-a",
+   "productId": "p-live-02",
+   "video": "story-moissanite-a.mp4",
+   "poster": "story-moissanite-a-cover.jpg",
+   "title": "מואסניט: מה זה, ומה בודקים לפני שמזמינים",
+   "seconds": 31.27,
+   "look": "story",
+   "labels": [
+    "דמות וקול שנוצרו בבינה מלאכותית",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1795770533000
+  },
+  {
+   "id": "lookbook-p-live-01",
+   "productId": "p-live-01",
+   "video": "lookbook-p-live-01.mp4",
+   "poster": "lookbook-p-live-01-cover.jpg",
+   "title": "",
+   "seconds": 11.2,
+   "look": "lookbook_photos",
+   "labels": [
+    "#פרסומת · קישור שותפים",
+    "תמונות: המוכר"
+   ],
+   "createdAt": 1792226535000
+  },
+  {
+   "id": "lookbook-p-live-02",
+   "productId": "p-live-02",
+   "video": "lookbook-p-live-02.mp4",
+   "poster": "lookbook-p-live-02-cover.jpg",
+   "title": "",
+   "seconds": 11.2,
+   "look": "lookbook_photos",
+   "labels": [
+    "#פרסומת · קישור שותפים",
+    "תמונות: המוכר"
+   ],
+   "createdAt": 1792226535000
+  },
+  {
+   "id": "lookbook-p-live-04",
+   "productId": "p-live-04",
+   "video": "lookbook-p-live-04.mp4",
+   "poster": "lookbook-p-live-04-cover.jpg",
+   "title": "",
+   "seconds": 13.15,
+   "look": "lookbook",
+   "labels": [
+    "#פרסומת · קישור שותפים",
+    "תמונות וסרטון: המוכר"
+   ],
+   "createdAt": 1792226535000
+  },
+  {
+   "id": "lookbook-p-live-05",
+   "productId": "p-live-05",
+   "video": "lookbook-p-live-05.mp4",
+   "poster": "lookbook-p-live-05-cover.jpg",
+   "title": "",
+   "seconds": 13.15,
+   "look": "lookbook",
+   "labels": [
+    "#פרסומת · קישור שותפים",
+    "תמונות וסרטון: המוכר"
+   ],
+   "createdAt": 1792232820000
+  },
+  {
+   "id": "seller-ae-1005005522818667",
+   "productId": "ae-1005005522818667",
+   "video": "seller-ae-1005005522818667.mp4",
+   "poster": "seller-ae-1005005522818667-cover.jpg",
+   "title": "",
+   "seconds": 0,
+   "look": "seller",
+   "labels": [
+    "צילום המוצר: המוכר",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1795179858000
+  },
+  {
+   "id": "seller-ae-1005006261739045",
+   "productId": "ae-1005006261739045",
+   "video": "seller-ae-1005006261739045.mp4",
+   "poster": "seller-ae-1005006261739045-cover.jpg",
+   "title": "",
+   "seconds": 0,
+   "look": "seller",
+   "labels": [
+    "צילום המוצר: המוכר",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1796142122000
+  },
+  {
+   "id": "seller-ae-1005007011405828",
+   "productId": "ae-1005007011405828",
+   "video": "seller-ae-1005007011405828.mp4",
+   "poster": "seller-ae-1005007011405828-cover.jpg",
+   "title": "",
+   "seconds": 0,
+   "look": "seller",
+   "labels": [
+    "צילום המוצר: המוכר",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1795085197000
+  },
+  {
+   "id": "seller-ae-1005007822533405",
+   "productId": "ae-1005007822533405",
+   "video": "seller-ae-1005007822533405.mp4",
+   "poster": "seller-ae-1005007822533405-cover.jpg",
+   "title": "",
+   "seconds": 0,
+   "look": "seller",
+   "labels": [
+    "צילום המוצר: המוכר",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1794735290000
+  },
+  {
+   "id": "seller-p-live-03",
+   "productId": "p-live-03",
+   "video": "seller-p-live-03.mp4",
+   "poster": "seller-p-live-03-cover.jpg",
+   "title": "",
+   "seconds": 0,
+   "look": "seller",
+   "labels": [
+    "צילום המוצר: המוכר",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1795728582000
+  },
+  {
+   "id": "seller-p-live-04",
+   "productId": "p-live-04",
+   "video": "seller-p-live-04.mp4",
+   "poster": "seller-p-live-04-cover.jpg",
+   "title": "",
+   "seconds": 0,
+   "look": "seller",
+   "labels": [
+    "צילום המוצר: המוכר",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1795728581000
+  },
+  {
+   "id": "seller-p-live-05",
+   "productId": "p-live-05",
+   "video": "seller-p-live-05.mp4",
+   "poster": "seller-p-live-05-cover.jpg",
+   "title": "",
+   "seconds": 0,
+   "look": "seller",
+   "labels": [
+    "צילום המוצר: המוכר",
+    "#פרסומת · קישור שותפים"
+   ],
+   "createdAt": 1795728583000
+  }
+ ]
+}

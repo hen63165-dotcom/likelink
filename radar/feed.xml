@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>tag:likelink2.vercel.app,2026:radar</id>
+  <title>LikeLink2 Trend Radar: sealed calls</title>
+  <subtitle>Every product-trend call, sealed in Bitcoin the day it is made, graded in public, misses included.</subtitle>
+  <link rel="self" href="https://likelink2.vercel.app/radar/feed.xml"/>
+  <link href="https://likelink2.vercel.app/radar"/>
+  <updated>2026-12-05T05:37:00Z</updated>
+  <author><name>LikeLink2 Trend Radar</name></author>
+  <entry>
+    <id>tag:likelink2.vercel.app,2026:radar/ledger/2026-12-05</id>
+    <title>The day's sealed ledger, 2026-12-05</title>
+    <updated>2026-12-05T05:37:00Z</updated>
+    <link href="https://likelink2.vercel.app/radar?utm_source=feed&amp;utm_medium=atom#ledger"/>
+    <summary>Every book of 2026-12-05 under one SHA-256 root, 1a7c7bcd8e687e6bb82899b8a9a8a976b277fccd3b60516e1530aca4d287dd1a, timestamped in Bitcoin through OpenTimestamps; misses included. Ledger root 1a7c7bcd8e687e6bb82899b8a9a8a976b277fccd3b60516e1530aca4d287dd1a.</summary>
+  </entry>
+  <entry>
+    <id>tag:likelink2.vercel.app,2026:radar/envelope/fresh/2026-11-26/0</id>
+    <title>Sealed envelope: a new product, sealed on 2026-11-26</title>
+    <updated>2026-11-26T05:37:00Z</updated>
+    <link href="https://likelink2.vercel.app/radar?utm_source=feed&amp;utm_medium=atom#verdict"/>
+    <summary>Sealed in Bitcoin on 2026-11-26; day 9 of 14; orders +59.7% since the seal. Members see what is inside now; it opens to everyone on 2026-12-10.</summary>
+  </entry>
+  <entry>
+    <id>tag:likelink2.vercel.app,2026:radar/envelope/fresh/2026-11-25/1</id>
+    <title>Sealed envelope: a new product, sealed on 2026-11-25</title>
+    <updated>2026-11-25T05:37:00Z</updated>
+    <link href="https://likelink2.vercel.app/radar?utm_source=feed&amp;utm_medium=atom#verdict"/>
+    <summary>Sealed in Bitcoin on 2026-11-25; day 10 of 14; orders +125.3% since the seal. Members see what is inside now; it opens to everyone on 2026-12-09.</summary>
+  </entry>
+  <entry>
+    <id>tag:likelink2.vercel.app,2026:radar/envelope/fresh/2026-11-22/2</id>
+    <title>Sealed envelope: a new product, sealed on 2026-11-22</title>
+    <updated>2026-11-22T05:37:00Z</updated>
+    <link href="https://likelink2.vercel.app/radar?utm_source=feed&amp;utm_medium=atom#verdict"/>
+    <summary>Sealed in Bitcoin on 2026-11-22; day 13 of 14; orders -53.5% since the seal. Members see what is inside now; it opens to everyone on 2026-12-06.</summary>
+  </entry>
+</feed>

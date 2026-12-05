@@ -1,0 +1,83 @@
+# ============================================================
+# Likelink — Netlify redirects / SPA fallback
+# ------------------------------------------------------------
+# Static files (robots.txt, sitemap.xml, manifest.json, icons/*, /.well-known/*)
+# take precedence over the SPA fallback on Netlify, so they are always served
+# literally. The rules below are defensive fallbacks only.
+# ============================================================
+
+# Site-verification / security metadata must never be rewritten to the SPA shell.
+/.well-known/*   /.well-known/:splat   200
+
+# The API (Supabase Edge Function "api", which runs the api/*.mjs handlers).
+# Proxied so the site stays first-party: same origin, same /r tracking links.
+/api/*           https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/:splat   200
+# /r is a static, server-free forwarder (public/r.html + r.js): it reads the
+# catalog copy the site ships and forwards only to a catalog product link, so a
+# shared link reaches the store even while the cloud is unavailable.
+/r               /r.html            200
+/google-feed.xml https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/google-feed.xml  200!
+/discover.xml    https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/discover.xml     200!
+
+# The sitemap is written at build time from the catalog copy
+# (scripts/prerender-products.mjs). Netlify only: on Vercel /sitemap.xml is the
+# dynamic feed (vercel.json).
+/sitemap.xml     /sitemap-static.xml    200
+
+# The reels feed lives on GitHub Pages (scripts/reels-feed.mjs). Proxied so the
+# site reads it from its own address: no cross-site request to fail
+# (src/lib/reelsFeed.js tries this first, then GitHub Pages itself).
+/media/reels/*   https://hen63165-dotcom.github.io/likelink/media/reels/:splat   200
+# The creators' Studio videos (scripts/media/product-video/studio-videos.mjs), the same way.
+/media/studio/*  https://hen63165-dotcom.github.io/likelink/media/studio/:splat  200
+/media/studio3d/*  https://hen63165-dotcom.github.io/likelink/media/studio3d/:splat  200
+/radar/board.json  https://hen63165-dotcom.github.io/likelink/radar/board.json  200
+
+# Classic SPA fallback: every other route returns the app shell (index.html).
+# Product, section and creator pages with their own head (scripts/prerender-products.mjs)
+/p/ae-1005010332272837  /p/ae-1005010332272837.html  200
+/p/ae-1005010718373063  /p/ae-1005010718373063.html  200
+/p/ae-1005008547477161  /p/ae-1005008547477161.html  200
+/p/mwndlsqqket9t7  /p/mwndlsqqket9t7.html  200
+/p/mwm7xsd8iz99le  /p/mwm7xsd8iz99le.html  200
+/p/mwm53l1ey92bmo  /p/mwm53l1ey92bmo.html  200
+/p/ae-1005010487472044  /p/ae-1005010487472044.html  200
+/p/mw7zgt3p9s6rs0  /p/mw7zgt3p9s6rs0.html  200
+/p/mw7ze2kz6kfbyu  /p/mw7ze2kz6kfbyu.html  200
+/p/mw7ywzcywzlfk7  /p/mw7ywzcywzlfk7.html  200
+/p/mw7yvyti0ai68b  /p/mw7yvyti0ai68b.html  200
+/p/mw7yvbflpnsz3a  /p/mw7yvbflpnsz3a.html  200
+/p/mw7yue0xu25z0q  /p/mw7yue0xu25z0q.html  200
+/p/ae-1005007010289305  /p/ae-1005007010289305.html  200
+/p/mvcja2f25dk016  /p/mvcja2f25dk016.html  200
+/p/p-live-05  /p/p-live-05.html  200
+/discover  /discover.html  200
+/products  /products.html  200
+/creators  /creators.html  200
+/reels  /reels.html  200
+/trends  /trends.html  200
+/collections  /collections.html  200
+/shop  /shop.html  200
+/deals  /deals.html  200
+/guide  /guide.html  200
+/size  /size.html  200
+/radar-pro  /radar-pro.html  200
+/radar  /radar.html  200
+/en/radar  /en/radar.html  200
+/ledger  /ledger.html  200
+/magic  /magic.html  200
+/join  /join.html  200
+/guide/silver  /guide/silver.html  200
+/guide/ring-size  /guide/ring-size.html  200
+/guide/wrist  /guide/wrist.html  200
+/guide/moissanite  /guide/moissanite.html  200
+/guide/gift  /guide/gift.html  200
+/guide/real-sale  /guide/real-sale.html  200
+/guide/link-check  /guide/link-check.html  200
+/guide/protection  /guide/protection.html  200
+/11-11  /11-11.html  200
+/black-friday  /black-friday.html  200
+/hanukkah-gifts  /hanukkah-gifts.html  200
+/u/alyostyle  /u/alyostyle.html  200
+
+/*               /index.html            200
