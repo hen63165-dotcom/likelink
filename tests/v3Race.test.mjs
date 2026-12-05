@@ -6,7 +6,7 @@
 // more mornings, sign test p ≤ 0.05, a quiet morning counted as its zero), and that the log prints counts only.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RACE, addSheet, doorPool, dueIds, earlyOf, gradeOf, raceLines, racePools, raceSheet, raceTables, reasonOf, recordReadings, recordWorld, worldDue, worldGradeOf, worldTables } from "../radar-v3/lib/race.js";
+import { RACE, addSheet, doorPool, fisherGreater, dueIds, earlyOf, gradeOf, raceLines, racePools, raceSheet, raceTables, reasonOf, recordReadings, recordWorld, worldDue, worldGradeOf, worldTables } from "../radar-v3/lib/race.js";
 import { CORE_IDS, racePass } from "../scripts/radar-v3/race.mjs";
 import { SUGGEST_HOST } from "../src/lib/growth/israelGap.js";
 
@@ -221,7 +221,7 @@ test("without the network or the store's keys nothing is asked and no sheet is w
 
 // 🌍 Worldwide, not only AliExpress (the owner, 5.12): the doors outside the marketplace race too, and every early
 // pick is graded by the world's own search box, without any marketplace.
-test("the doors' pool: names seen in the last 7 days, one per name, newest first, at most fifteen", () => {
+test("the doors' pool: names seen in the last 7 days, one per name, newest first, at most sixty", () => {
   const names = [
     { name: "Tide Pool Lamp", door: "maker:shop-a", seen: day(18) },
     { name: "tide pool lamp", door: "story:press", seen: day(19) },
@@ -234,8 +234,9 @@ test("the doors' pool: names seen in the last 7 days, one per name, newest first
   assert.deepEqual(p.map((r) => r.key), ["moss ball planter", "tide pool lamp"]);
   assert.equal(p.find((r) => r.key === "tide pool lamp").door, "story", "the newest sighting, by its kind of door only");
   assert.ok(p.every((r) => r.id === null && r.o === null));
-  const many = Array.from({ length: 40 }, (_, i) => ({ name: `Thing Number ${i}`, door: "maker", seen: TODAY }));
+  const many = Array.from({ length: 90 }, (_, i) => ({ name: `Thing Number ${i}`, door: "maker", seen: TODAY }));
   assert.equal(doorPool(many, TODAY).length, RACE.tries);
+  assert.equal(RACE.tries, 60);
 });
 
 test("the doors' side: read the same way, kept only early, graded by the world only (no item number)", async () => {
@@ -311,4 +312,41 @@ test("the morning's pass, worldwide: the doors race, and seven days on the early
   assert.match(text, /race 2026-11-20 doors: names seen in 7 days 2 · read 2 and kept 2 early \(maker 1, spark 1\)/);
   assert.match(text, /race world 7 days \(searched in 3\+ of the 13 countries\)/);
   assert.doesNotMatch(text, /moss|planter|tide|lamp/i);
+});
+
+// 🔭 Version 2 (from 6.12, before any grade): more names a morning, the world only for an open market, a time
+// budget, and a pooled reading beside the rule (never instead of it).
+test("v2: the world's 13 countries are asked only for a name the market reads open", async () => {
+  const w = world();
+  const env = { ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t" };
+  const net = fakeNet();
+  const measure = async (name) => ({ check: { unknown: false, reason: "SATURATED", phrase: name, similar: 9000 } });
+  const mine = {};
+  await racePass({ mine, state: w, today: TODAY, net: true, env, fetchImpl: net.f, log: () => {}, measure });
+  assert.equal(net.seen.box, 0, "every market closed: no country asked");
+  const s = mine.race.sheets[0];
+  assert.ok(s.picks.every((p) => p.early === false && p.world === "MARKET_CLOSED"));
+  assert.deepEqual(s.read, { SATURATED: 8 }, "the radar's way read its whole order and kept none");
+  assert.equal(s.picks.filter((p) => p.side === "radar").length, 0);
+});
+
+test("v2: the sheet stops at its time budget and keeps what was read", async () => {
+  const w = world();
+  const pools = racePools(w, TODAY);
+  let n = 0;
+  const s = await raceSheet(pools, TODAY, async () => ({ market: { unknown: true, reason: "UNKNOWN" }, worldWhy: null }), { stop: () => ++n > 2 });
+  assert.equal(s.stopped, true);
+  assert.equal(s.tried, 2);
+  assert.match(raceLines(s, raceTables({ sheets: [s] }, TODAY)).join("\n"), /time budget ran out/);
+});
+
+test("v2: the pooled reading beside the rule, Fisher's exact test one-sided", () => {
+  assert.equal(fisherGreater(0, 10, 0, 10), 1);
+  assert.ok(Math.abs(fisherGreater(3, 3, 0, 3) - 0.05) < 1e-9, "3 of 3 against 0 of 3: 1/20");
+  assert.ok(fisherGreater(5, 20, 0, 20) < 0.03);
+  assert.equal(fisherGreater(1, 0, 0, 5), null);
+  const sheets = [{ d: day(0), v: 2, picks: [pick("radar", "1", 10, true, { 7: { d: day(7), orders: 30 } }), pick("rank", "2", 100, false, { 7: { d: day(7), orders: 300 } })] }];
+  const t = raceTables({ sheets }, day(20))[7];
+  assert.deepEqual([t.pooled.radar, t.pooled.of, t.pooled.rank, t.pooled.rankOf], [1, 1, 0, 1]);
+  assert.equal(t.leads, false, "the pooled reading never decides the lead");
 });

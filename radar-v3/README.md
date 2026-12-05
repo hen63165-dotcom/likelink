@@ -675,6 +675,13 @@ exactly that, forward, every morning, for all three sides alike:
   ranking's on more graded mornings than they lose, two-sided sign test p ≤ 0.05, a quiet morning counted as
   its zero; chance printed beside. First world grades about 12.12 (7 days), 19.12 (14) and 2.1.2027 (28).
   `HUNTER_RACE=0` turns the race off; the hunter's other passes are unchanged by it.
+- **🔭 Version 2, from the sheet of 6.12 (before any grade was read; the rules above unchanged; the owner:
+  "think and upgrade it to number one in the world").** The first sheet read 15 names to keep one early pick,
+  so a morning would rarely decide. The radar's way and the doors now read up to 60 names each a morning,
+  within a 15-minute budget (a sheet that runs out says so and keeps what it read); the world's 13 countries
+  are asked only for a name whose market reads open (a name the market already knows is not early whatever
+  the world says); and beside the rule, never instead of it, a pooled reading: all the radar's way's early
+  hits over its graded picks against the ranking's (Fisher's exact test, one-sided).
 
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 

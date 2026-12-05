@@ -83,14 +83,17 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
   if (net && measure && !book.sheets.some((s) => s.d === today)) {
     if (!(await boxOpen())) log("race: the suggestion host's own rules are closed or unread: no sheet today");
     else {
+      // The market first; the world's 13 countries only for a name the market reads open (v2).
       const read = async (r) => {
         const m = await measure(r.name, { suggest: true });
+        if (m?.check?.unknown !== true) return { market: m?.check ?? null, worldWhy: m?.check && m.check.reason !== "NOT_CHECKED" ? "MARKET_CLOSED" : "WORLD_UNREAD" };
         const w = await readCore(fetchImpl, r.key, today, { polite });
-        return { market: m?.check ?? null, worldWhy: w ? worldVerdict(w) : "WORLD_UNREAD" };
+        return { market: m.check, worldWhy: w ? worldVerdict(w) : "WORLD_UNREAD" };
       };
+      const deadline = Date.now() + race.budgetMs;
       const pools = racePools(state, today, { race });
       if (Array.isArray(doorNames)) pools.doors = doorPool(doorNames, today, { race });
-      sheet = await raceSheet(pools, today, read, { race });
+      sheet = await raceSheet(pools, today, read, { race, stop: () => Date.now() > deadline });
       book = addSheet(book, sheet, { race });
     }
   } else if (!book.sheets.some((s) => s.d === today)) log(`race: no sheet today (${!net ? "network off" : "the store's keys are missing"})`);
