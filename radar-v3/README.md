@@ -334,10 +334,15 @@ new product, and asks the marketplace by name and picture whether the copies are
   `scripts/radar-v3/doors-born.mjs`: 82 sites, each by what it publishes for robots and by its own
   terms of use, every sentence about automated reading quoted in the run's log).
 - **Connected** (the feed open, the terms read, no sentence against automated reading): Monkey Business
-  and Animi Causa (Israel), Fred, Luckies, DOIY, Balvi, Archie McPhee, Fun in Motion, Flying Tiger, and
-  (their terms read at a shop's standard address, run 47459445354) Mustard, Tangle and Kaiko Fidgets.
-  Twelve shops. (BigMouth's feed answered the probe and then refused the hunter's own run twice, HTTP
-  403: a shop that refuses is not asked again.)
+  (Israel), Fred, Luckies, DOIY, Balvi, Archie McPhee, Fun in Motion, Flying Tiger, and (their terms
+  read at a shop's standard address, run 47459445354) Mustard, Tangle and Kaiko Fidgets. Eleven shops.
+  (BigMouth's feed answered the probe and then refused the hunter's own run twice, HTTP 403: a shop
+  that refuses is not asked again.)
+- **Taken out after the history test: the shop that prints names on plain goods** (Animi Causa, 5.12).
+  All eleven of its products the two readings asked about were made-to-order gifts (candles, notebooks,
+  cards, gift sets with the buyer's name), none passed the wow bar, and a plain lined notebook of its
+  read "early". It is not a place a thing is born; a made-to-order thing from any door is refused by its
+  words (`MADE_TO_ORDER`).
 - **Taken out the day they were connected: the shops that resell** (Kawaii Pen Shop, Blippo, Stationery
   Pal). The owner, 5.12, over a keychain of a famous bear that one of them listed as new: "what is this,
   isn't the market saturated already?" It is. Those shops sell other makers' goods: their new products
@@ -453,7 +458,8 @@ and the marketplace's answer today was to be their grade (`scripts/radar-v3/hist
   `LOOKS_SELLING`, the "nothing looks like it" of a pick before the first store) and it never makes
   one; a pick by name and picture needs the name's own listings to look like the product
   (`STORY.nameShare`). A door's record no longer counts a picture-only match (`NAME_SOLD`).
-- **What it did show.** Of 69 products of ten design houses, from this week's to over a year old, the
+- **What it did show.** Of 68 products of eleven design houses (the shops that resell and the print
+  shop left out; an earlier count here said 69 of ten), from this week's to over a year old, the
   marketplace's top answers for their names and kinds held **no true copy** that a person could see. A
   maker's new product is a candidate, not a signal: most designs are never copied, and the hunter's
   pick is the morning the first copies appear, not the morning the design does.
@@ -468,6 +474,46 @@ and the marketplace's answer today was to be their grade (`scripts/radar-v3/hist
   box's own, a store's name and "nearby" among them): an open door for what people type when they shop,
   read by gate 5 from the same day, as a hold-back only (above). And sixteen countries' answers for one name are not one answer asked
   sixteen times (16, 5, 7 and 5 different lists for four names), though they are far from independent.
+
+### The second reading, with the harder control (5.12, run 47471983631)
+
+The next 55 products of the same order (`EVAL_SKIP=78`), 2,793 listing photos, each product also held
+against its nearest look-alike among the makers' own products, and each pair's two readings kept apart.
+
+- **What the eye said.** At least one listing that "surely shows the same object" for 9 of the 55 (three
+  and more for 3). The look-alike held against the same listings: 3 of 55 (three and more: 1). Another
+  door's product: 0.
+- **What a person's eye said of those nine.** **One is a true copy**: a design house's spoon rest shaped
+  like a piece of pasta, released 476 days ago, sold today under other words by eight stores the eye
+  counted (the three nearest photos are the object; the best-selling copy 1,151 orders in 30 days, at
+  about a seventh of the maker's price). The name alone found it in one store; the picture found it.
+  One more may be the product (a reseller's correction tape; not sure by eye). Seven are other things:
+  a bottle opener against carabiners, a branch-shaped cork board against cork tiles, a grey block kitten
+  against a black-and-white block cat, a plain notebook, a planner pad, a jar candle and a tree ornament
+  against other notebooks, planners, candles and ornaments.
+- **The four products the eye called "may be the same" and no more:** none is the product.
+- **Two readings together: 133 products, 19 the eye was sure of, 2 true by a person's eye** (and one
+  not sure). Among 113 products of eleven design houses: one true copy.
+- **No line over this model's own readings separates them.** The true pairs read 0.80–0.83 whole and
+  0.82–0.84 by the centre; pairs of different things reach 0.83 and 0.85. A higher line would lose the
+  true copy and keep the bottle opener's carabiners. A stricter rule needs a second, different model to
+  agree, and that is not measured yet. Until it is, the rule above stands: a picture alone holds back
+  and never makes a pick.
+- **The hunter's own verdicts on the 55:** no product past the wow bar read as a pick (25 past the bar:
+  14 unclear, 4 known, 3 few orders, and one each "looks sold", "looks selling", many stores, incomplete).
+  Two products UNDER the bar, which a real morning never asks about, read as picks: a plain lined
+  notebook "early" and a jar candle with a name printed on it "before the first store". Both came from
+  one shop that prints names on plain goods. All eleven of its products in the two readings were of that
+  kind and none passed the wow bar, so the shop is no longer a door, and a made-to-order thing
+  (`MADE_TO_ORDER`: personalized, custom name, monogrammed, engraved) is refused by its words.
+- **The store did not understand most questions.** For 73 of the 133 products the marketplace answered
+  nothing for the maker's own name of the thing ("unclear"): a maker names a product the way it sells
+  it, not the way a store lists it. That is the hunter's weakest step on the makers' doors today.
+- **The wow gate against the copies:** still nothing to say (two true copies in 133; AUC 0.647 of 31
+  products over 60 days old, by the eye's own count, which is mostly wrong).
+- **So, honestly:** the history test gave **no grade** for the hunter, twice. It showed where the eye
+  is wrong, took four shops out, and found one real case of the thing the hunter is for, long after the
+  fact (the product is 476 days old; when its copies first appeared was not measured).
 
 ## 🔤 A name for a product written about in Japanese (5.12)
 

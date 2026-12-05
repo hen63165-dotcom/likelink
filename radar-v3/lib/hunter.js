@@ -621,8 +621,11 @@ export const LAUNCHES = Object.freeze({
     // already?"). They resell other makers' goods: their new products that morning were licensed
     // characters, makers' brands and the factories' own goods (the one true match of the history test was
     // theirs). A shop that resells is not a place a thing is born, so it is not a door.
+    // Animi Causa was connected the same morning and taken out after the history test's two readings
+    // (5.12): every one of its eleven products the test asked about was a made-to-order gift with a name
+    // printed on it (candles, notebooks, cards, gift sets), none passed the wow gate, and a plain lined
+    // notebook of its read "early". A shop that prints names on plain goods is not a place a thing is born.
     maker("monkeybusiness", "https://www.monkeybusiness.co.il", "IL", /\bmonkey business\b/gi),
-    maker("animicausa", "https://www.animicausa.com", "IL", /\banimi causa\b/gi),
     maker("fred", "https://www.genuinefred.com", "US", /\b(?:genuine )?fred(?: (?:&|and) friends)?\b/gi),
     maker("luckies", "https://luckies.co.uk", "GB", /\bluckies(?: of london)?\b/gi),
     maker("doiy", "https://doiydesign.com", "ES", /\bdoiy\b/gi),
@@ -931,12 +934,15 @@ export function titlePriceIls(title = "") {
   for (const [re, rate] of RATES) for (const m of String(title || "").matchAll(re)) { const x = Number(m[1].replace(/,/g, "")) * rate; if (Number.isFinite(x) && x > 0) top = Math.max(top ?? 0, x); }
   return top === null ? null : Math.round(top);
 }
+const MADE_TO_ORDER = /\b(?:personali[sz]ed?|personali[sz]able|customi[sz]ed|customi[sz]able|custom[- ](?:name|photo|text|made|engraved|printed)|monogram(?:med)?|engraved|made[- ]to[- ]order|(?:your|add a|with) (?:own )?(?:name|photo|text|initials?))\b|名入れ|オーダーメイド/i;
 export function storyRefusal(title = "") {
   const t = String(title || "");
   const id = identityRefusal(t);
   if (hasBrandName(t) || id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || FAMOUS.test(t) || FAMOUS_MORE.test(t) || FAMOUS_JA.test(t) || /\b[\w'’.!-]+\s+[x×]\s+[A-Z]/.test(t)) return "brand";
   if (id === "unlisted_kind" || isNotListedKind(t) || RUDE.test(t)) return "unlisted";
-  if (isSeasonal(t) || isWeatherSeasonal(t) || /クリスマス|お正月|年賀|干支|バレンタイン|ハロウィン|\b(?:stocking stuffers?|ugly sweater|advent|xmas|menorah|holidays?|secret santa|black friday|cyber monday)\b/i.test(t)) return "seasonal";
+  if (isSeasonal(t) || isWeatherSeasonal(t) || /クリスマス|お正月|年賀|干支|バレンタイン|ハロウィン|\b(?:stocking stuffers?|ugly sweater|advent|xmas|menorah|holidays?|secret santa|black friday|cyber monday|snowflakes?|snowm[ae]n|reindeers?|nutcrackers?|gingerbread|tree ornaments?)\b/i.test(t)) return "seasonal";
+  // A thing made to order with the buyer's own name or photo on it is a print shop's service, never a new object.
+  if (MADE_TO_ORDER.test(t)) return "made_to_order";
   // A review of a product is about a product someone already sells; "by <a person's name>" is a person's own line.
   if (/\b(?:expert|hands-on|full|video|our|the) review\b|\breview:|^review\b/i.test(t)) return "not_a_thing";
   if (/\bby [A-Z][a-z]+ [A-Z][a-z]+\b/.test(t)) return "brand";

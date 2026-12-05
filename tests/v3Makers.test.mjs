@@ -20,7 +20,7 @@ const feedOf = (...entries) => `<?xml version="1.0"?><feed xmlns="http://www.w3.
 
 test("the makers' doors: a shop's own products' feed, and never a shop whose own terms forbid automated reading", () => {
   const makers = LAUNCHES.doors.filter((d) => d.kind === "maker");
-  assert.equal(makers.length, 12);
+  assert.equal(makers.length, 11);
   for (const d of makers) {
     assert.equal(d.feed, "/collections/all.atom");
     assert.match(d.site, /^https:\/\/[a-z0-9.-]+$/);
@@ -34,6 +34,13 @@ test("the makers' doors: a shop's own products' feed, and never a shop whose own
   // A shop that resells other makers' goods is not a place a thing is born (the owner, 5.12, over a keychain
   // of a famous bear: "isn't the market saturated already?"): connected for one morning, taken out the same day.
   for (const reseller of ["kawaiipenshop.com", "blippo.com", "stationerypal.com"]) assert.ok(!LAUNCHES.doors.some((d) => d.site.includes(reseller)), reseller);
+  // A shop that prints the buyer's name on plain goods is not one either (5.12, the history test's two
+  // readings: eleven of its eleven products asked about were made-to-order gifts, none past the wow gate).
+  assert.ok(!LAUNCHES.doors.some((d) => d.site.includes("animicausa.com")));
+  for (const t of ["Personalized Scented Soy Wax Candle Thank You Candle", "Personalised King of Clubs Notebook", "Custom Name Necklace", "Monogrammed Tote", "Engraved Wooden Spoon", "Mug With Your Photo", "名入れ ボールペン"]) assert.equal(storyRefusal(t), "made_to_order", t);
+  for (const t of ["Personalized Snowflake Ornament", "Gingerbread Man Spoon Rest", "Reindeer Tape Dispenser"]) assert.equal(storyRefusal(t), "seasonal", t);
+  // …and ordinary words stay ordinary: a custom of a place, a person, a name tag for luggage.
+  for (const t of ["Ravioli Pasta Shaped Spoon Rest", "Donkey Memo Holder", "Gummy Bear Pen Pot", "Luggage Name Tag Frog", "Customs Stamp Sticker Set"]) assert.equal(storyRefusal(t), null, t);
   // …and what such a door left in the memory leaves with it.
   const left = mergeLaunches({ items: { "https://kawaiipenshop.com/products/x": { t: "A bear keychain", d: TODAY, seen: TODAY, door: "kawaiipenshop" }, "https://www.genuinefred.com/products/y": { t: "Crab Spoon Rest", d: TODAY, seen: TODAY, door: "fred" } }, days: [TODAY] }, "fred", [], TODAY).state;
   assert.deepEqual(Object.keys(left.items), ["https://www.genuinefred.com/products/y"]);

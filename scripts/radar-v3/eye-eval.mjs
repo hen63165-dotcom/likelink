@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
-import { LAUNCHES, parseLaunches } from "../../radar-v3/lib/hunter.js";
+import { LAUNCHES, makerTitle, parseLaunches, storyRefusal } from "../../radar-v3/lib/hunter.js";
 import { titleQueries } from "../../radar-v3/lib/naming.js";
 import { cosine, unitVec } from "../../radar-v3/lib/eye.js";
 import { robotsAllows } from "../../src/lib/growth/israelGap.js";
@@ -23,6 +23,18 @@ const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
 const out = process.argv[2] || "hunter-out";
 const e = aeEnv(process.env);
 const DOORS = ["shutupandtakemymoney", "gadgetflow", "yankodesign", "theawesomer", "soranews24", "buntobi", "iemone"];
+// The third reading (5.12): the history test showed the eye wrong on things of one kind (of 19 products
+// it was sure of, a person's eye found two). No line over one model's own readings separates them, so
+// the question here is whether a SECOND, different model agreeing tells a true copy from a look-alike.
+// The makers' own products join as the hard pairs (a product beside what the store answers for its
+// name and kind: mostly look-alikes), up to MAKER_PER a shop.
+const MAKERS = process.env.EVAL_MAKERS === "1" ? LAUNCHES.doors.filter((d) => d.kind === "maker").map((d) => d.id) : [];
+const MAKER_PER = Number(process.env.EVAL_MAKER_PER || 4);
+// A maker's product is held against a wide answer (its name's and its kind's best sellers), the eye's own
+// model reads all of it, and the other models read the KEEP listings the eye found nearest: the question
+// is asked where the eye is most likely wrong.
+const WIDE = Number(process.env.EVAL_WIDE || 30);
+const KEEP = Number(process.env.EVAL_KEEP || 8);
 const STORIES = Number(process.env.EVAL_STORIES || 30);
 const PER = Number(process.env.EVAL_PER || 16);
 // The second reading (4.12): stories a person named by hand after seeing the first one, so the pairs hold
@@ -35,15 +47,20 @@ const NAMED = [
   ["Kodak SlideTag", "photo keychain"], ["Wine Glass", "giant wine glass"], ["Car Tray", "car seat tray table"], ["へびねこ", "snake plush wrist rest"],
   ["テープカッター", "clip tape cutter"], ["ピンズ専用バインダー", "pin badge binder"], ["ぬいぐるみチャーム", "plush charm eco bag"], ["Opera Masks", "opera mask sliding puzzle"],
   ["Jar of", "jar novelty gift"], ["Scented Candle", "funny scented candle"], ["Tamagotchi", "virtual pet keychain"], ["Phin", "vietnamese coffee phin filter"],
+  // A true copy the history test found by its picture, sold under other words than its maker's (5.12).
+  ["Spoon Rest | Ravioli", "biscuit shaped spoon rest"],
 ];
 const namedFor = (title) => (NAMED.find(([piece]) => String(title).includes(piece)) || [])[1] || null;
 // Each candidate: how transformers.js loads it and where its picture vector is.
 // The first reading (run 47310703740, 140 marked pairs): CLIP ViT-B/16 with crops told the pairs apart best
 // (AUC 0.989), the small MobileCLIP worst (0.81), DINOv2 and SigLIP between. The second reading keeps
 // the best and two others for comparison.
+// The third reading: the eye's own model, and three that see differently (DINOv2 was trained on pictures
+// alone, with no words: it reads the shape and surface of a thing more than what kind of thing it is).
 const MODELS = [
   { id: "clip_b16", repo: "Xenova/clip-vit-base-patch16", kind: "clip" },
-  { id: "clip_b32", repo: "Xenova/clip-vit-base-patch32", kind: "clip" },
+  { id: "dinov2_small", repo: "Xenova/dinov2-small", kind: "features" },
+  { id: "dinov2_base", repo: "Xenova/dinov2-base", kind: "features" },
   { id: "siglip_b16", repo: "Xenova/siglip-base-patch16-224", kind: "siglip" },
 ];
 
@@ -69,18 +86,23 @@ async function bytesOf(url) {
 
 // 1. Stories: the doors' own feeds (robots first), entries with a picture and a title that names one product.
 const stories = [];
-for (const id of DOORS) {
+for (const id of [...MAKERS, ...DOORS]) {
   const d = LAUNCHES.doors.find((x) => x.id === id);
   if (!d || stories.length >= STORIES) continue;
+  const isMaker = MAKERS.includes(id);
   try {
     if (!(await allowed(`${d.site}${d.feed}`))) { console.log(`eval: ${id} closed by its rules`); continue; }
     const r = await get(`${d.site}${d.feed}`, "application/rss+xml, application/atom+xml, application/xml, text/xml");
     const entries = r.status === 200 ? parseLaunches(await r.text(), new Date().toISOString().slice(0, 10)) : [];
     let took = 0;
     for (const x of entries) {
-      const name = namedFor(x.title);
+      const hand = namedFor(x.title);
+      // A maker's product by its own name (the maker's "Kind - Variant" read variant first), the hard pairs.
+      const bare = d.trade ? String(x.title).replace(d.trade, " ").replace(/\s+/g, " ").trim() : x.title;
+      const own = isMaker && !hand && took < MAKER_PER && !storyRefusal(bare) ? titleQueries(makerTitle(bare)) : null;
+      const name = hand || own?.queries?.[0] || null;
       if (!x.img || !name || stories.length >= STORIES) continue;
-      stories.push({ door: id, title: x.title, link: x.link, img: x.img, name, kind: titleQueries(x.title).queries[1] || null });
+      stories.push({ door: id, title: x.title, link: x.link, img: x.img, name, hand: Boolean(hand), kind: (own || titleQueries(x.title)).queries[1] || null });
       took++;
     }
     console.log(`eval: ${id} · ${entries.length} entries · taken ${took}`);
@@ -104,9 +126,15 @@ for (const s of stories) {
   const a = await ask(s.name);
   let rows = a.rows;
   s.similar = a.similar;
-  if (rows.length < PER && s.kind) { const b = await ask(s.kind); rows = [...rows, ...b.rows.filter((x) => !rows.some((y) => y.product_id === x.product_id))]; s.kindAsked = true; }
+  const wide = s.hand === false;
+  const want = wide ? WIDE : PER;
+  if ((wide || rows.length < want) && s.kind) { const b = await ask(s.kind); rows = [...rows, ...b.rows.filter((x) => !rows.some((y) => y.product_id === x.product_id))]; s.kindAsked = true; }
   s.rows = [];
-  for (const p of rows.slice(0, PER)) {
+  // A wide answer: the name's best sellers and the kind's, half and half.
+  const half = Math.ceil(want / 2);
+  const ofKind = rows.filter((x) => !a.rows.includes(x));
+  const answer = wide ? [...a.rows.slice(0, half), ...ofKind.slice(0, want - Math.min(half, a.rows.length)), ...a.rows.slice(half)] : rows;
+  for (const p of answer.slice(0, want)) {
     const url = storeThumb(p.product_main_image_url);
     if (!isStorePhoto(url)) continue;
     try {
@@ -115,7 +143,7 @@ for (const s of stories) {
       let second = null;
       const gallery = p.product_small_image_urls?.string;
       const g = storeThumb((Array.isArray(gallery) ? gallery : [])[1] || "");
-      if (isStorePhoto(g)) { try { second = await bytesOf(g); } catch { second = null; } }
+      if (!wide && isStorePhoto(g)) { try { second = await bytesOf(g); } catch { second = null; } }
       s.rows.push({ id: String(p.product_id), title: String(p.product_title || "").slice(0, 140), orders: Number(p.lastest_volume), price: Number(p.target_sale_price ?? p.sale_price), shop: String(p.shop_id ?? ""), bytes, second, thumb: await small(bytes), sims: {} });
     } catch { /* unread */ }
   }
@@ -159,14 +187,25 @@ for (const m of MODELS) {
       const whole = cosine(sv, lv);
       const crops = Math.max(whole, sc ? cosine(sc, lv) : 0, lc ? cosine(sv, lc) : 0, sc && lc ? cosine(sc, lc) : 0);
       const gallery = Math.max(whole, l2 ? cosine(sv, l2) : 0);
-      r.sims[m.id] = { whole: Math.round(whole * 1000) / 1000, crops: Math.round(crops * 1000) / 1000, gallery: Math.round(Math.max(gallery, l2 && sc ? cosine(sc, l2) : 0) * 1000) / 1000 };
+      r.sims[m.id] = { whole: Math.round(whole * 1000) / 1000, crops: Math.round(crops * 1000) / 1000, gallery: Math.round(Math.max(gallery, l2 && sc ? cosine(sc, l2) : 0) * 1000) / 1000, ...(sc && lc ? { centre: Math.round(cosine(sc, lc) * 1000) / 1000 } : {}) };
       n++;
     }
   }
   console.log(`eval: ${m.id} scored ${n} pairs in ${Math.round((Date.now() - t0) / 1000)} s`);
+  // After the eye's own model: of a wide answer only the listings it found nearest go on to the others.
+  if (m === MODELS[0]) {
+    let cut = 0;
+    for (const s of kept) {
+      if (s.hand !== false || s.rows.length <= KEEP) continue;
+      s.read = s.rows.length;
+      s.rows = [...s.rows].sort((x, y) => (y.sims[m.id]?.crops ?? 0) - (x.sims[m.id]?.crops ?? 0)).slice(0, KEEP);
+      cut++;
+    }
+    console.log(`eval: wide answers cut to the eye's nearest ${KEEP}: ${cut} · pairs left ${kept.reduce((t, s) => t + s.rows.length, 0)}`);
+  }
 }
 
 mkdirSync(out, { recursive: true });
-const doc = { v: 1, at: new Date().toISOString(), models: MODELS.map((m) => m.id), stories: kept.map((s) => ({ door: s.door, title: s.title, link: s.link, name: s.name, kind: s.kind, kindAsked: Boolean(s.kindAsked), similar: s.similar, thumb: s.thumb, rows: s.rows.map((r) => ({ id: r.id, title: r.title, orders: r.orders, price: r.price, shop: r.shop, thumb: r.thumb, sims: r.sims })) })) };
+const doc = { v: 1, at: new Date().toISOString(), models: MODELS.map((m) => m.id), stories: kept.map((s) => ({ door: s.door, title: s.title, link: s.link, name: s.name, hand: Boolean(s.hand), read: s.read ?? s.rows.length, kind: s.kind, kindAsked: Boolean(s.kindAsked), similar: s.similar, thumb: s.thumb, rows: s.rows.map((r) => ({ id: r.id, title: r.title, orders: r.orders, price: r.price, shop: r.shop, thumb: r.thumb, sims: r.sims })) })) };
 writeFileSync(join(out, "eval.enc"), sealView(doc, readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8")));
 console.log("eval: kept eval.enc (encrypted)");
