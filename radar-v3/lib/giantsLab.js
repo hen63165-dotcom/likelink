@@ -68,7 +68,15 @@ export const GIANTS_LAB = Object.freeze({
   ]),
 });
 export const GIANT_LENSES = Object.freeze(["momentum", "microtest", "creators", "sellers", "open"]);
-export const CONTENDERS = Object.freeze(["rank", "council", "fusion", "eb"]);
+export const CONTENDERS = Object.freeze(["rank", "council", "fusion", "eb", "stack", "blend", "agree"]);
+// 🔗 The fusion and the summed votes together (added 5.12 night, before their first run; the owner: "combine the
+// fusion and the summed votes together, smartly, above everyone"), three ways, each reading only what was known:
+//   • stack — stacked generalization: a logistic model learned every morning only from the outcomes known by then,
+//     on the pace, the three days' pace, the size and every lens's vote (the votes' weights learned, never set);
+//   • blend — the two orders averaged: each name's place in the fusion's order and in the summed votes' order;
+//   • agree — consensus first: the names both orders put in their top 2k, in the fusion's order, then the rest.
+// Choosing the best of many on the same mornings would flatter it, so the verdict chooses ONE contender on the
+// earlier half and grades only that one on the later half (the race lab's rule).
 
 /** The radar's dated memory, read as of morning d: creators' names, sellers' names and the newest listing count per name. */
 export function memoryAt(state = {}, d, { lab = GIANTS_LAB } = {}) {
@@ -141,12 +149,67 @@ export function liftsOf(known = [], { lab = GIANTS_LAB } = {}) {
   return out;
 }
 
+/** A row's features for the stacked model: the pace, the three days' pace, the size and every lens's vote. */
+export function stackFeatures(r) {
+  const v = r.lens || {};
+  return [1, r.f.pace * 7, r.f.pace3 * 3, Math.log1p(Math.max(0, r.f.o)) / 5, v.momentum === 1 ? 1 : 0, v.microtest === 1 ? 1 : 0, v.creators === 1 ? 1 : 0, v.sellers === 1 ? 1 : 0, v.open === 1 ? 1 : 0, v.open === null || v.open === undefined ? 0 : 1];
+}
+
+/**
+ * A logistic model by Newton's method with an L2 penalty (no intercept penalty), on rows { x, hit }. Null below
+ * `minRows` rows or `minHits` hits: then the pace alone orders.
+ */
+export function fitStack(rows = [], { l2 = 1, iters = 8, minRows = 200, minHits = 10 } = {}) {
+  const hits = rows.filter((r) => r.hit).length;
+  if (rows.length < minRows || hits < minHits || hits === rows.length) return null;
+  const k = rows[0].x.length;
+  let b = new Array(k).fill(0);
+  for (let it = 0; it < iters; it++) {
+    const g = new Array(k).fill(0);
+    const H = Array.from({ length: k }, () => new Array(k).fill(0));
+    for (const r of rows) {
+      let z = 0;
+      for (let j = 0; j < k; j++) z += b[j] * r.x[j];
+      const p = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
+      const e = (r.hit ? 1 : 0) - p;
+      const w = Math.max(p * (1 - p), 1e-6);
+      for (let j = 0; j < k; j++) { g[j] += e * r.x[j]; for (let m = j; m < k; m++) H[j][m] += w * r.x[j] * r.x[m]; }
+    }
+    for (let j = 0; j < k; j++) { for (let m = 0; m < j; m++) H[j][m] = H[m][j]; if (j > 0) { g[j] -= l2 * b[j]; H[j][j] += l2; } }
+    const step = solve(H, g);
+    if (!step) break;
+    b = b.map((x, j) => x + step[j]);
+    if (step.every((x) => Math.abs(x) < 1e-6)) break;
+  }
+  return b.every(Number.isFinite) ? b : null;
+}
+function solve(A, y) {
+  const n = y.length;
+  const M = A.map((row, i) => [...row, y[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = M[r][c] / M[c][c];
+      for (let j = c; j <= n; j++) M[r][j] -= f * M[c][j];
+    }
+  }
+  return M.map((row, i) => row[n] / row[i]);
+}
+
 const SCORES = {
   rank: (r) => r.f.pace,
   council: (r, w) => GIANT_LENSES.reduce((s, l) => s + (r.lens[l] === 1 ? w[l] : 0), 0) * 10 + r.f.pace,
   fusion: (r, w) => { const m = GIANT_LENSES.reduce((p, l) => p * (r.lens[l] === 1 ? w[l] : 1), 1); return r.f.pace > 0 ? r.f.pace * m : r.f.pace; },
   eb: (r) => r.eb,
+  stack: (r, w, ctx) => { if (!ctx?.model) return r.f.pace; let z = 0; const x = stackFeatures(r); for (let j = 0; j < x.length; j++) z += ctx.model[j] * x[j]; return z; },
+  blend: (r, w, ctx) => -((ctx?.fusionAt?.get(r.id) ?? Infinity) + (ctx?.councilAt?.get(r.id) ?? Infinity)) / 2,
+  agree: (r, w, ctx) => (ctx?.both?.has(r.id) ? 1e6 : 0) + SCORES.fusion(r, w),
 };
+const placeOf = (rows, score) => new Map([...rows].map((x) => ({ x, s: score(x) })).sort((a, b) => b.s - a.s || b.x.f.pace - a.x.f.pace || (a.x.id < b.x.id ? -1 : 1)).map((t, i) => [t.x.id, i]));
 const topBy = (rows, score, k) => [...rows].map((x) => ({ x, s: score(x) })).filter((t) => Number.isFinite(t.s))
   .sort((a, b) => b.s - a.s || b.x.f.pace - a.x.f.pace || (a.x.id < b.x.id ? -1 : 1)).slice(0, k).map((t) => t.x);
 
@@ -168,11 +231,17 @@ export function giantsRun(state = {}, today, q, { h, line }, { lab = GIANTS_LAB,
       rows.push({ ...r, hit: reached(r.f.o, y.v, line), d });
     }
     if (rows.length < q.k * 3) continue;
-    const w = liftsOf(known.filter((x) => dayNum(x.d) + h <= dayNum(d)), { lab });
+    const seen = known.filter((x) => dayNum(x.d) + h <= dayNum(d));
+    const w = liftsOf(seen, { lab });
+    const model = fitStack(seen);
+    const fusionAt = placeOf(rows, (r) => SCORES.fusion(r, w));
+    const councilAt = placeOf(rows, (r) => SCORES.council(r, w));
+    const both = new Set(rows.filter((r) => fusionAt.get(r.id) < q.k * 2 && councilAt.get(r.id) < q.k * 2).map((r) => r.id));
+    const ctx = { model, fusionAt, councilAt, both };
     const v = {};
-    for (const c of CONTENDERS) { const top = topBy(rows, (r) => SCORES[c](r, w), q.k); v[c] = { k: top.length, hits: top.filter((x) => x.hit).length }; }
-    out.push({ d, n: rows.length, hits: rows.filter((x) => x.hit).length, w, v });
-    for (const r of rows) known.push({ d, lens: r.lens, hit: r.hit });
+    for (const c of CONTENDERS) { const top = topBy(rows, (r) => SCORES[c](r, w, ctx), q.k); v[c] = { k: top.length, hits: top.filter((x) => x.hit).length }; }
+    out.push({ d, n: rows.length, hits: rows.filter((x) => x.hit).length, w, stacked: Boolean(model), v });
+    for (const r of rows) known.push({ d, lens: r.lens, hit: r.hit, x: stackFeatures(r) });
   }
   return out;
 }
@@ -196,8 +265,11 @@ export function giantsVerdict(rows = [], { lab = GIANTS_LAB } = {}) {
   const half = Math.floor(rows.length / 2);
   const early = giantsTotals(rows.slice(0, half));
   const late = giantsTotals(rows.slice(half));
-  const leads = CONTENDERS.filter((c) => c !== "rank").filter((c) => { const x = late.per[c]; return x.wins > x.losses && (x.p ?? 1) <= lab.p && x.hits > late.per.rank.hits; });
-  return { mornings: rows.length, from: rows[0]?.d || null, to: rows.at(-1)?.d || null, splitAt: rows[half]?.d || null, early, late, leads, lifts: rows.at(-1)?.w || null };
+  const leadsAt = (c) => { const x = late.per[c]; return x.wins > x.losses && (x.p ?? 1) <= lab.p && x.hits > late.per.rank.hits; };
+  const leads = CONTENDERS.filter((c) => c !== "rank").filter(leadsAt);
+  // ONE contender chosen on the earlier half (most hits; a tie to the one written first), graded on the later half.
+  const chosen = half ? CONTENDERS.filter((c) => c !== "rank").sort((a, b) => early.per[b].hits - early.per[a].hits || CONTENDERS.indexOf(a) - CONTENDERS.indexOf(b))[0] : null;
+  return { mornings: rows.length, from: rows[0]?.d || null, to: rows.at(-1)?.d || null, splitAt: rows[half]?.d || null, early, late, leads, chosen, chosenLeads: chosen ? leadsAt(chosen) : false, lifts: rows.at(-1)?.w || null, stackedMornings: rows.filter((r) => r.stacked).length };
 }
 
 /** The log's lines: totals only, never a name or an item number. */
@@ -212,6 +284,9 @@ export function giantsLines(label, rows, v) {
     }
   }
   out.push(`giants lab ${label}: the lenses' lifts on the last morning ${v.lifts ? GIANT_LENSES.map((l) => `${l} ${v.lifts[l]}`).join(", ") : "-"}`);
-  out.push(`giants lab ${label}: ${v.leads.length ? `LEADS the simple ranking on the later half: ${v.leads.join(", ")}` : "on the later half no contender leads the simple ranking (more mornings won than lost, p ≤ 0.05, more hits)"}`);
+  out.push(`giants lab ${label}: the stacked model learned on ${v.stackedMornings ?? 0} of ${v.mornings} mornings (before that the pace alone)`);
+  const c = v.chosen ? v.late.per[v.chosen] : null;
+  out.push(`giants lab ${label}: chosen on the earlier half: ${v.chosen ?? "-"} · on the later half ${c ? `${c.hits}/${c.of} (${c.ratePct ?? "-"}%) against the ranking ${v.late.per.rank.hits}/${v.late.per.rank.of} (${v.late.per.rank.ratePct ?? "-"}%), mornings ${c.wins}-${c.losses}-${c.ties}` : "-"} · ${v.chosenLeads ? "LEADS the simple ranking (more mornings won than lost, p ≤ 0.05, more hits)" : "does not lead the simple ranking"}`);
+  out.push(`giants lab ${label}: ${v.leads.length ? `beside the verdict, leading on the later half: ${v.leads.join(", ")} (several were tried: only the chosen one is the verdict)` : "beside the verdict: no contender leads the simple ranking on the later half"}`);
   return out;
 }
