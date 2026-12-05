@@ -100,3 +100,24 @@ jobs:
           gh release view radar-v3 >/dev/null 2>&1 || gh release create radar-v3 --prerelease --target "${{ github.sha }}" --title "Radar V3 hunter (encrypted)" --notes "The hunter's own state and the morning's view, both encrypted. Nothing here is readable without its key."
           test -s hunter-out/view.enc || { echo "hunter: nothing new to keep"; exit 0; }
           gh release upload radar-v3 hunter-out/hunter.enc hunter-out/view.enc --clobber
+      # 🎪 The campaign study (radar-v3/lib/campaign.js, scripts/radar-v3/campaign.mjs): AliExpress's own dated
+      # campaigns (its official affiliate API, the owner's keys) followed once a morning and graded against
+      # pace-matched twins from the radar's readings. Look only, encrypted; only a morning run keeps it, a push
+      # reads and logs counts. A failure here changes nothing of the hunt.
+      - name: The campaign study
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          CAMPAIGN_WRITE: ${{ github.event_name != 'push' && '1' || '' }}
+        run: |
+          gh release download radar-v3 --dir hunter-out --pattern campaign.enc --clobber || echo "campaign: no file of its own yet"
+          node scripts/radar-v3/campaign.mjs hunter-in hunter-out
+          if [ "$CAMPAIGN_WRITE" = "1" ] && [ -s hunter-out/campaign.enc ]; then
+            gh release upload radar-v3 hunter-out/campaign.enc --clobber
+          fi
