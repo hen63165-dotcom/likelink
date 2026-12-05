@@ -734,7 +734,9 @@ exactly that, forward, every morning, for all three sides alike:
   `open` vote before today's reading, which replaces it. The line is the radar's own 2,000. The radar's memory
   covered 3 of those 60 names, so the hunter also remembers every name its race read (`rememberReads`: the market
   as read, 7 days, ≤ 4,000 names, never an unread market, never today's own readings, nothing from a practice sheet);
-  from the next morning the council skips those too. Every other side reads what it read before.
+  from the next morning the council skips those too. On 5.12's real pool (practice run 47559563815, kept nowhere) the
+  council read 60 names and found 2 early; with that morning's readings as memory it skips 78, reads 60 others and
+  finds 7 early (kept 5). That counts early names reached, never hits. Every other side reads what it read before.
 
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
