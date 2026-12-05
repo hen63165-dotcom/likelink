@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEAL_TRUST, aeItemId, dealLine, priceTruthFor, siteTruth, trustedDeal, verdictOf } from "../src/lib/growth/dealTruth.js";
+import { DEAL_TRUST, aeItemId, dealLine, priceTruthFor, radarPriced, siteTruth, trustedDeal, verdictOf } from "../src/lib/growth/dealTruth.js";
 import { buildPublicGraph } from "../src/lib/publicDiscovery.js";
 import { writeSiteTruth } from "../scripts/catalog/price-ledger.mjs";
 
@@ -55,6 +55,32 @@ test("a verdict is carried only for the price the visitor sees: the store's pric
   assert.equal(priceTruthFor(good, site, { now: Date.parse(`${day(14)}T12:00:00Z`) }), null, "a verdict older than two days");
   assert.equal(priceTruthFor({ ...good, aliexpressId: "222222222" }, site, { now }), null, "an item the radar has no record of");
   assert.equal(priceTruthFor(good, null, { now }), null, "the file unread: no deal");
+});
+
+test("the newest store price: the radar's morning reading replaces an older stored price, dated by its day; never an older one", () => {
+  const site = { items: { 111111111: { state: "REAL_LOW", now: 36.99, usual: 42.59, low: 40.9, since: day(0), vsUsual: -13, readings: 19, day: day(10), held: 1 } } };
+  const now = Date.parse(`${day(10)}T15:00:00Z`);
+  // The live case of 5.12: the stored price was read a month earlier; the radar read the store this morning.
+  const stale = { id: "ae-111111111", price: 40.79, priceSource: "aliexpress_api", priceCheckedAt: "2026-11-06T16:43:04.520Z" };
+  const shown = radarPriced(stale, site, { now });
+  assert.equal(shown.price, 36.99);
+  assert.equal(shown.priceSource, "aliexpress_api");
+  assert.equal(shown.priceCheckedAt, day(10));
+  assert.equal(shown.priceReadBy, "radar");
+  assert.deepEqual(shown.priceStored, { price: 40.79, priceSource: "aliexpress_api", priceCheckedAt: "2026-11-06T16:43:04.520Z" });
+  assert.equal(stale.price, 40.79, "the product itself is never changed");
+  const t = priceTruthFor(shown, site, { now });
+  assert.equal(trustedDeal({ ...shown, priceTruth: t }).discountPct, 13, "the deal the stale price hid");
+  // A price the store answered on the radar's day or later stays as it is (the verdict's 1% check then decides).
+  const fresh = { ...stale, price: 38, priceCheckedAt: `${day(10)}T09:00:00Z` };
+  assert.equal(radarPriced(fresh, site, { now }), fresh);
+  // A reading older than two days, a future one, no reading, no item number: unchanged.
+  assert.equal(radarPriced(stale, site, { now: Date.parse(`${day(14)}T12:00:00Z`) }), stale);
+  assert.equal(radarPriced(stale, site, { now: Date.parse(`${day(7)}T12:00:00Z`) }), stale);
+  assert.equal(radarPriced(stale, null, { now }), stale);
+  assert.equal(radarPriced({ id: "p-live-05", price: 56.72 }, site, { now }).price, 56.72);
+  // A hand-entered price on an AliExpress item gives way to the store's own price.
+  assert.equal(radarPriced({ id: "ae-111111111", price: 25 }, site, { now }).price, 36.99);
 });
 
 test("a deal only for REAL_LOW or LOWER, under the usual price the radar recorded", () => {
@@ -105,7 +131,7 @@ test("the deploy's file: the site's items' verdicts from the ledger, written bes
 
 test("the site reads the verdicts before it draws a deal (kit.jsx useGraph)", () => {
   const kit = readFileSync("src/components/discover/kit.jsx", "utf8");
-  assert.match(kit, /priceTruthFor\(p, site, \{ now \}\)/);
+  assert.match(kit, /const q = radarPriced\(p, site, \{ now \}\); const t = priceTruthFor\(q, site, \{ now \}\)/);
   assert.match(kit, /\$\{PRICES_HOME\}\/site\.json/);
   const pd = readFileSync("src/lib/publicDiscovery.js", "utf8");
   assert.doesNotMatch(pd.slice(pd.indexOf("export function dealOf"), pd.indexOf("export function dealOf") + 400), /originalPrice/);

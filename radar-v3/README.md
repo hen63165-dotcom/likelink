@@ -717,6 +717,13 @@ and against the race's rule (sign test), at the race's lines.
   ranking: one hit against none on five later mornings, and the ranking ahead at 14 days. The proxy is
   weak (by it most of the ranking's picks were "early", where the real check on 5.12 read none of them so),
   and nine mornings with five takeoffs are too few; the race read forward with the real check decides.
+- **Four more rules, written before their first reading (run 47535329426).** cheap (under the morning's
+  median price in the radar's own sealed price record, never a later price), rated (the store's satisfaction
+  share), young (the newest first reading) and kind-rate (the category's past takeoff share, learned only from
+  outcomes known that morning). At 7 days every one of them named the same hits as pace (2 of 20, then 1 of
+  25). At 14 days none beat pace on the earlier half, so pace stays; on the one later morning "confirmed" and
+  "speeding" had 3 of 5 and one of those hits never reached the simple ranking's five — one morning, said as
+  one, never a result.
 
 ## 🔤 A name for a product written about in Japanese (5.12)
 

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { applyStorePrices, syncStorePrices, validatePriceUpdate } from "../src/lib/cloud/catalogPrices.js";
 import { _resetKvReadGuard } from "../src/lib/cloud/kvReadGuard.js";
-import { priceUpdates } from "../scripts/catalog/push-prices.mjs";
+import { batchFailed, priceUpdates } from "../scripts/catalog/push-prices.mjs";
 
 const NOW = Date.parse("2026-10-17T12:00:00Z");
 const STORED = [
@@ -135,4 +135,17 @@ test("wiring: machine auth only, the sync calls it after the copy is committed, 
   const rows = priceUpdates(kv);
   assert.deepEqual(rows.map((r) => r.id), ["p1"]);
   assert.deepEqual(Object.keys(rows[0]).sort(), ["currency", "id", "images", "originalPrice", "price", "priceCheckedAt", "priceFrom", "priceSource"]);
+});
+
+test("the daily push fails only on a real fault: a copy-only product or a check the cloud already has is named, never red", () => {
+  const ok = { ok: true, applied: [{ id: "a" }], refused: [], proof: { status: "VERIFIED" } };
+  assert.equal(batchFailed(200, ok), false);
+  assert.equal(batchFailed(200, { ...ok, refused: [{ id: "b", error: "not_newer" }, { id: "c", error: "unknown_product" }] }), false);
+  assert.equal(batchFailed(200, { ...ok, refused: [{ id: "d", error: "bad_price" }] }), true);
+  assert.equal(batchFailed(200, { ...ok, refused: [{ id: "e", error: "price_source_not_store_api" }] }), true);
+  assert.equal(batchFailed(500, ok), true);
+  assert.equal(batchFailed(200, { ok: false }), true);
+  assert.equal(batchFailed(200, null), true);
+  const src = readFileSync("scripts/catalog/push-prices.mjs", "utf8");
+  assert.match(src, /have no row in the cloud \(unknown_product\)/, "the copy-only products are still printed");
 });

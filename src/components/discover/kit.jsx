@@ -48,7 +48,7 @@ import { trackSiteEvent } from "../../lib/acquisitionTrack.js";
 import { trackEngagement } from "../../lib/engagement.js";
 import { telegramChannelUrl } from "../../lib/growth/socialAccounts.js";
 import { PRICES_HOME } from "../../lib/growth/realDeal.js";
-import { dealLine, priceTruthFor } from "../../lib/growth/dealTruth.js";
+import { dealLine, priceTruthFor, radarPriced } from "../../lib/growth/dealTruth.js";
 
 /* ---------------------------------------------------------------- context */
 
@@ -110,7 +110,8 @@ export function useGraph() {
   const site = useSiteTruth();
   return useMemo(() => {
     const now = Date.now();
-    const withTruth = site && Array.isArray(products) ? products.map((p) => { const t = priceTruthFor(p, site, { now }); return t ? { ...p, priceTruth: t } : p; }) : products;
+    // The newest store price first (the radar's morning reading when it is newer than the stored one), then the verdict.
+    const withTruth = site && Array.isArray(products) ? products.map((p) => { const q = radarPriced(p, site, { now }); const t = priceTruthFor(q, site, { now }); return t ? { ...q, priceTruth: t } : q; }) : products;
     return buildPublicGraph({ products: withTruth, marketers, collections, clicks, videos: feed.length ? [...videos, ...feed] : videos });
   }, [products, marketers, collections, clicks, videos, feed, site]);
 }
@@ -878,7 +879,9 @@ export function PriceLine({ product, large = false }) {
   const checked = priceCheckedAt(product);
   const when = checked ? new Date(checked).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric" }) : "";
   const tip = checked
-    ? L(`המחיר בחנות נבדק ב־${when} מול AliExpress · הוא משתנה לפי האפשרות שבוחרים (מידה, צבע)`, `Store price checked with AliExpress on ${when} · it depends on the option you pick`)
+    ? product.priceReadBy === "radar"
+      ? L(`המחיר בחנות נקרא מ־AliExpress בקריאת הבוקר של הראדאר ב־${when} · הוא משתנה לפי האפשרות שבוחרים (מידה, צבע)`, `Store price read from AliExpress in the radar's morning reading on ${when} · it depends on the option you pick`)
+      : L(`המחיר בחנות נבדק ב־${when} מול AliExpress · הוא משתנה לפי האפשרות שבוחרים (מידה, צבע)`, `Store price checked with AliExpress on ${when} · it depends on the option you pick`)
     : L("מחיר מהקטלוג · המחיר הסופי מופיע בחנות", "Catalog price · the final price is at the store");
   return (
     <span className="inline-flex items-baseline gap-2" data-tip={tip}>
