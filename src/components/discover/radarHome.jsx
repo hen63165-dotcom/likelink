@@ -5,7 +5,7 @@
 // day the page says when the book opens, never a badge it has not earned. Voice: skill-zero-hype-authority.
 import React, { useEffect, useRef, useState } from "react";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, KeyRound, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
-import { Go, useL } from "./kit";
+import { Go, useGraph, useL } from "./kit";
 import { StoryStrip } from "./StoryStrip.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
@@ -16,6 +16,7 @@ import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { CLOUD } from "../../constants/cloud.js";
 import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, lightOf, matchOf, measuredOf, nameStepUrl, nameUrl, nextStepUrl, otherProductLine, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
+import { homeShelf } from "../../lib/v2/homeShelf.js";
 import "./radarHome.css";
 import { SectionBoundary as SB } from "../SectionBoundary.jsx";
 
@@ -488,6 +489,40 @@ function Router() {
   );
 }
 
+/**
+ * From the videos to the shop (the owner, 4.12: "everything connected"): the products the reels show, one tap
+ * each to its own page, where the disclosure, the store's dated price and the store link are. Only what the
+ * public graph lists (src/lib/v2/homeShelf.js); nothing at all until a product with a clean picture is there.
+ */
+function Shelf() {
+  const { L } = useL();
+  const graph = useGraph();
+  const items = homeShelf({ products: graph?.products, reels: graph?.reels });
+  if (!items.length) return null;
+  return (
+    <section className="v2h-wrap v2h-shelf" aria-labelledby="v2h-shelf-title">
+      <div className="v2h-shelf-head">
+        <h2 id="v2h-shelf-title" className="v2h-h2">{L("מהסרטונים לחנות", "From the videos to the shop")}</h2>
+        <Go to="/shop" className="v2h-text-link">{L("לכל המוצרים", "All the products")}</Go>
+      </div>
+      <p className="v2h-sub">{L("המוצרים מהסרטונים, כל אחד בדף משלו עם המחיר בחנות והקישור אליה.", "The products from the videos, each on its own page with the store's price and link.")}</p>
+      <ul className="v2h-shelf-row">
+        {items.map((x) => (
+          <li key={x.id}>
+            <Go to={x.to} className="v2h-shelf-item" data-product={x.id}>
+              <EditorialProductImage candidates={x.images} ratio="1 / 1" minWidth={200} cover="plain" className="v2h-shelf-pic" />
+              <span className="v2h-shelf-name">{x.he}</span>
+              {/* The price and its check day, each kept whole on its own line. */}
+              {x.status ? <span className="v2h-shelf-status">{L(x.status.he, x.status.en).split(" · ").map((part, i) => <span key={i}>{part}</span>)}</span> : null}
+            </Go>
+          </li>
+        ))}
+      </ul>
+      <p className="v2h-fine">{L("#פרסומת · קישורי שותפים בדף של כל מוצר", "#ad · affiliate links on each product's page")}</p>
+    </section>
+  );
+}
+
 // The gold envelope of the newest sealed day: its shop area, its window and its seal, never the product.
 function GoldCard({ pulse }) {
   const { L } = useL();
@@ -640,6 +675,8 @@ export function RadarHome() {
       <SB name="EnvelopeCard" reset={rk}><EnvelopeCard board={board} pulse={pulse} /></SB>
       {/* 2. The three paths. */}
       <Router />
+      {/* 2b. From the videos to the shop: the products the reels show, one tap each to its own page. */}
+      <SB name="Shelf" reset={rk}><Shelf /></SB>
       {/* 3. Live today: the gold envelope, what is running, the day's seal. */}
       <section className="v2h-wrap v2h-today" aria-labelledby="v2h-today-title">
         <h2 id="v2h-today-title" className="v2h-h2">{L("חי היום", "Live today")}</h2>

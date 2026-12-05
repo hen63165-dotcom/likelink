@@ -58,7 +58,7 @@ function recordExit(itemId, via) {
   let attr = {};
   try { attr = landingAttribution() || {}; } catch { attr = {}; }
   const ev = { id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, productId: `ae-${itemId}`, ts: Date.now(), ...attr, med: "magic", camp: via };
-  return storage.set("marketplace:clicks", JSON.stringify([ev]), true, { keepalive: true }).catch(() => {});
+  return storage.set("marketplace:clicks", JSON.stringify([ev]), true, { keepalive: true, anonymous: true }).catch(() => {});
 }
 
 const inApp = () => {

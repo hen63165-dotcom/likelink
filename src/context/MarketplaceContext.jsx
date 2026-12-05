@@ -401,6 +401,14 @@ export function MarketplaceProvider({ children }) {
     await setJSON(K.clicks, next, true, { keepalive: true });
   }, []);
 
+  // A visitor's own event is appended, never sent with the whole list (the owner, 4.12: "connected, no
+  // failures"). Until 4.12 a product view sent all 183 stored clicks back (38 KB) and a tap on "to the store"
+  // also sent the whole products list (1 MB) to raise one counter. Now: the new event only, without identity
+  // (storage.js opts.anonymous), which the server appends under the visitor's policy
+  // (api/_utils/storeWritePolicy.mjs: clicks append-only, a product's clicks counter +1, a "click"
+  // notification for its creator; a record a visitor does not send is kept as stored).
+  const appendShared = useCallback((key, items, opts = {}) => setJSON(key, items, true, { ...opts, anonymous: true }), []);
+
   const persistSales = useCallback(async (next) => {
     setSales(next);
     await setJSON(K.sales, next, true);
@@ -488,31 +496,29 @@ export function MarketplaceProvider({ children }) {
         ts: Date.now(),
         ...attr,
       };
-      const nextClicks = [...clicks, c];
-      const nextProducts = (list) => list.map((p) =>
-        p.id === product.id ? { ...p, clicks: (p.clicks || 0) + 1 } : p
-      );
+      const note = { id: uid(), marketerId: product.marketerId, kind: "click", productId: product.id, ts: Date.now() };
+      setClicks((prev) => [...prev, c]);
+      setProducts((list) => list.map((p) => (p.id === product.id ? { ...p, clicks: (p.clicks || 0) + 1 } : p)));
+      setNotifications((prev) => [note, ...(prev || [])].slice(0, 60));
       // Tracking is best-effort and must NEVER block the buyer: callers await
       // this before opening the deal, so a failed write is logged, not thrown.
-      try {
-        await persistClicks(nextClicks);
-        await persistProducts(nextProducts);
+      // The exit is sent first (keepalive): it is the one that matters if the page is left.
+      // Each write stands alone: one refused write never drops the others.
+      const current = (productsRef.current || []).find((p) => p.id === product.id);
+      const writes = [
+        appendShared(K.clicks, [c], { keepalive: true }),
+        // The product's counter: its id and the next count only (a visitor's other fields are ignored by the
+        // server anyway). Only for a product the cloud lists: one the shipped copy alone lists has no cloud
+        // record to count on, and sending it would read as creating a product.
+        current ? appendShared(K.products, [{ id: current.id, marketerId: current.marketerId, clicks: (Number(current.clicks) || 0) + 1 }]) : null,
         // Real-time buyer activity → seller notification (click = someone tapped their deal)
-        await persistNotifications([
-          {
-            id: uid(),
-            marketerId: product.marketerId,
-            kind: "click",
-            productId: product.id,
-            ts: Date.now(),
-          },
-          ...(notifications || []),
-        ].slice(0, 60));
-      } catch (e) {
-        console.warn("[Likelink] click tracking not saved", e?.message || e);
+        appendShared(K.notifications, [note]),
+      ].filter(Boolean);
+      for (const w of writes) {
+        try { await w; } catch (e) { console.warn("[Likelink] click tracking not saved", e?.message || e); }
       }
     },
-    [clicks, products, notifications, persistClicks, persistProducts, persistNotifications]
+    [appendShared, pushActivity]
   );
 
   // Product-view tracking (first-party, no guessing). A view event is stored in
@@ -538,9 +544,10 @@ export function MarketplaceProvider({ children }) {
         ts: Date.now(),
         ...attr,
       };
-      try { await persistClicks([...clicks, v]); } catch (e) { console.warn("[Likelink] view tracking not saved", e?.message || e); }
+      setClicks((prev) => [...prev, v]);
+      try { await appendShared(K.clicks, [v], { keepalive: true }); } catch (e) { console.warn("[Likelink] view tracking not saved", e?.message || e); }
     },
-    [clicks, persistClicks]
+    [appendShared, pushActivity]
   );
 
   // After a VERIFIED Supabase sign-in: open the user's studio, creating it when
