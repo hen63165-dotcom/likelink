@@ -88,16 +88,19 @@ test("the sheet: every side read the same way; the radar's way keeps only names 
 const pick = (side, id, base, early, at = {}) => ({ side, id, name: null, base, pace: 0.1, early, market: "UNKNOWN", similar: 100, world: "BEFORE_THE_WORLD", at });
 
 test("the book: once a morning, due picks read within their slack, a grade by the store's own orders", () => {
+  // The 7- and 14-day schedule as written before the first sheet; the 3-day line added on 5.12 evening (beside the
+  // rules) is pinned on its own in tests/v3RaceGated.test.mjs.
+  const race = { ...RACE, horizons: [7, 14] };
   const s1 = { d: "2026-11-01", v: 1, n: 10, nNew: 3, tried: 3, picks: [pick("radar", "11", 10, true), pick("rank", "12", 50, false)] };
-  let book = addSheet({}, s1);
-  book = addSheet(book, { ...s1, picks: [] });
+  let book = addSheet({}, s1, { race });
+  book = addSheet(book, { ...s1, picks: [] }, { race });
   assert.equal(book.sheets.length, 1, "one sheet a morning");
-  assert.deepEqual(dueIds(book, "2026-11-07"), []);
-  assert.deepEqual(dueIds(book, "2026-11-08").sort(), ["11", "12"]);
-  book = recordReadings(book, { 11: 21 }, "2026-11-08");
-  assert.deepEqual(dueIds(book, "2026-11-09"), ["12"], "a pick read once is not asked again");
-  assert.deepEqual(dueIds(book, "2026-11-12"), [], "past its slack a pick is left out");
-  book = recordReadings(book, { 11: 999 }, "2026-11-09");
+  assert.deepEqual(dueIds(book, "2026-11-07", { race }), []);
+  assert.deepEqual(dueIds(book, "2026-11-08", { race }).sort(), ["11", "12"]);
+  book = recordReadings(book, { 11: 21 }, "2026-11-08", { race });
+  assert.deepEqual(dueIds(book, "2026-11-09", { race }), ["12"], "a pick read once is not asked again");
+  assert.deepEqual(dueIds(book, "2026-11-12", { race }), [], "past its slack a pick is left out");
+  book = recordReadings(book, { 11: 999 }, "2026-11-09", { race });
   assert.equal(book.sheets[0].picks[0].at[7].orders, 21, "a reading is never written over");
   assert.equal(gradeOf(book.sheets[0].picks[0], "2026-11-01", 7, "2026-11-09"), "HIT", "doubled at 7 days");
   assert.equal(gradeOf({ base: 10, at: { 7: { d: "2026-11-08", orders: 19 } } }, "2026-11-01", 7, "2026-11-20"), "MISS");

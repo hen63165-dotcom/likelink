@@ -88,6 +88,9 @@ jobs:
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
           # 👁️ The eye: the open picture model on this runner (no key, nothing paid).
           HUNTER_EYE: "1"
+          # 🏁 A working branch only, and only for a commit that says [race-practice]: today's race sheet is made
+          # again on the real pool and only its counts are logged (kept nowhere; radar-v3/lib/race.js).
+          HUNTER_RACE_PRACTICE: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[race-practice]') && '1' || '' }}
         run: node scripts/radar-v3/run.mjs hunter-in hunter-out
       - name: Keep (encrypted files only)
         if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
