@@ -28,6 +28,7 @@ import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { loadEye } from "./eye.mjs";
 import { controlPass, lookPass, namePass, readAgain, storyPass } from "./look.mjs";
+import { loadNamer } from "./namer.mjs";
 import { sparkPass } from "./sparks.mjs";
 import { worldReader } from "./world.mjs";
 import { SPARKS } from "../../radar-v3/lib/sparks.js";
@@ -443,20 +444,23 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   } : null;
   const look = await lookPass({ mine, today, eye: theEye, log, measure });
   const handNames = readJson(join(ROOT, "radar-v3", "launch-names.json"), {})?.names || {};
-  // The translation model is loaded before the stories are asked about (outside their time budget), and
-  // only on a morning a story in another language may be asked about at all.
-  const translating = Boolean(theEye && look.trusted && net && env.HUNTER_TRANSLATE !== "0" && Object.values(mine.launches?.items || {}).some((it) => it?.seen && langOf(String(it.t || "")) && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${it.seen}T00:00:00Z`) <= 3 * 86_400_000));
-  if (translating) log(`translation (the radar's own open model): ${(await getTranslator()) ? "on this runner" : "not on this runner: a story in another language is asked about by its picture's kinds only"}`);
-  const sp = await storyPass({ mine, state, names: handNames, today, eye: theEye, look, measure, translate: translating ? toEnglish : null, log });
-  Object.assign(launches, { named: lc.named, measured: lc.measured, verdicts: lc.verdicts, ahead: lc.ahead });
   // ✨ Sparks at the first makers and unboxers, read from the search box (radar-v3/lib/sparks.js): what
   // the box completes after their opening words in the US, Korea and Japan, remembered every morning. A
   // thing the box did not offer on any earlier morning is a spark, and is asked about on the marketplace
-  // by its name and by the stores' own pictures. A spark in another language needs its English name
-  // from the open naming model (`nameSpark`); without one it is counted and waits.
+  // by its name and by the stores' own pictures.
   const sk = net ? await sparkPass({ mine, today, fetchImpl, log }) : { sparks: [], tally: null };
+  // 🔤 The open naming model (radar-v3/lib/naming.js NAMER; until 5.12 a translation model that could not
+  // name a product). Loaded before the stories are asked about (outside their time budget), and only on
+  // a morning a story or a spark in another language may be asked about at all.
+  const foreignStory = Object.values(mine.launches?.items || {}).some((it) => it?.seen && langOf(String(it.t || "")) && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${it.seen}T00:00:00Z`) <= 3 * 86_400_000);
+  const naming = Boolean(theEye && look.trusted && net && env.HUNTER_TRANSLATE !== "0" && (foreignStory || sk.sparks.some((x) => x.hl !== "en")));
+  const namer = naming ? await loadNamer({ log }) : null;
+  if (naming) log(`names for stories in another language (an open instruction model on this runner, no key): ${namer ? "on this runner" : "not on this runner: such a story is asked about by its picture's kinds only"}`);
+  const sp = await storyPass({ mine, state, names: handNames, today, eye: theEye, look, measure, translate: namer ? (title) => namer({ own: productNameIn(title), title }) : null, log });
+  Object.assign(launches, { named: lc.named, measured: lc.measured, verdicts: lc.verdicts, ahead: lc.ahead });
+  // A spark in another language needs its English name from the open naming model; without one it is counted and waits.
   const sparkRows = [];
-  const nameSpark = null; // the open naming model, once a reading has chosen one (scripts/radar-v3/names-eval.mjs)
+  const nameSpark = namer ? (term) => namer({ own: term, title: term }) : null;
   if (sk.sparks.length) {
     const asked = (mine.sparks.asked ||= {});
     for (const [k, v] of Object.entries(asked)) if (!v?.d || Date.parse(`${today}T00:00:00Z`) - Date.parse(`${v.d}T00:00:00Z`) > 60 * 86_400_000) delete asked[k];

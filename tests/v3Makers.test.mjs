@@ -19,14 +19,15 @@ const feedOf = (...entries) => `<?xml version="1.0"?><feed xmlns="http://www.w3.
 
 test("the makers' doors: a shop's own products' feed, and never a shop whose own terms forbid automated reading", () => {
   const makers = LAUNCHES.doors.filter((d) => d.kind === "maker");
-  assert.equal(makers.length, 13);
+  assert.equal(makers.length, 16);
   for (const d of makers) {
     assert.equal(d.feed, "/collections/all.atom");
     assert.match(d.site, /^https:\/\/[a-z0-9.-]+$/);
     assert.ok(BORN.some(([, site]) => site === d.site), `${d.id} was probed (its robots.txt and its terms) before it was connected`);
   }
   // Their own terms of use forbid robots, spiders and automated collection (quoted in the run's log): never a door.
-  for (const closed of ["ototodesign.com", "peleg-design.com", "daisous.com"]) assert.ok(!LAUNCHES.doors.some((d) => d.site.includes(closed)), closed);
+  // (Kikkerland's terms were not found at all: unread terms are not a yes.)
+  for (const closed of ["ototodesign.com", "peleg-design.com", "daisous.com", "notebooktherapy.com", "kikkerland.com"]) assert.ok(!LAUNCHES.doors.some((d) => d.site.includes(closed)), closed);
   assert.deepEqual([MAKER.freshDays, MAKER.maxOriginalIls], [3, 300]);
   // The README says which shops are closed by their own words.
   assert.match(readFileSync("radar-v3/README.md", "utf8"), /OTOTO[\s\S]{0,200}terms/);

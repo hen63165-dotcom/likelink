@@ -252,7 +252,8 @@ async function askStore({ st, eye, vocab, s, title, english = null, hand, today,
   }
   const kinds = pictureKinds(sv[0], vocab);
   // A translated title gives its words (the picture chooses them), never its grammar: a machine's sentence is not cut by its verb.
-  const q = questionsOf({ title: text === title ? title : "", hand, words: chosen, kinds });
+  // (From 5.12 a title in another language comes with a NAME from the open naming model: it is asked first, as it is.)
+  const q = questionsOf({ title: text === title ? title : "", hand, model: text !== title ? english : null, words: chosen, kinds });
   if (!q.queries.length) return null;
   const got = await readStory({ st, eye, sv, q, today, measure, counter, rules, left });
   // The verdict of a story the hunter asked about itself (hunter.js storyVerdict): "not sold yet" stands
@@ -273,8 +274,8 @@ async function askStore({ st, eye, vocab, s, title, english = null, hand, today,
 
 /**
  * The stories the hunter asks about by itself today. `names`: the names a person wrote by hand (they
- * stay the first question of their stories). `translate`: a title in another language → English (the
- * open translation model, when it is on the runner). Returns the rows the picks are made from.
+ * stay the first question of their stories). `translate`: a title in another language → its product's
+ * English store words (the open naming model, when it is on the runner). Returns the rows the picks are made from.
  */
 export async function storyPass({ mine, state = {}, names = {}, today, eye, look, measure, translate = null, log = () => {}, rules = EYE } = {}) {
   if (!eye || !look?.on || !measure) return { on: false, rows: [], tally: {}, view: [] };
@@ -340,7 +341,7 @@ export async function storyPass({ mine, state = {}, names = {}, today, eye, look
   tally.photos = counter.read;
   tally.photoFails = counter.failed;
   const rows = list.filter((x) => x.it.auto && x.it.auto.m).map((x) => ({ link: x.link, door: x.it.door, title: x.it.t, seen: x.it.seen, s: { v: x.s.v, ...(x.s.c ? { c: x.s.c } : {}) }, ...x.it.auto }));
-  log(`stories asked about by the hunter itself: seen in three days or named by hand ${tally.stories} · no picture read ${tally.noPicture} · refused by their words: ${Object.entries(tally.refused).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"} · not one product ${tally.notOneProduct} · under the wow bar ${tally.underTheBar}${tally.gateNotTrusted ? ` · the gate is not believed today ${tally.gateNotTrusted}` : ""} · no question could be made ${tally.noQuestion} · asked now ${tally.asked} (titles read in English first ${tally.translated}) · waiting for tomorrow ${tally.waiting}`);
+  log(`stories asked about by the hunter itself: seen in three days or named by hand ${tally.stories} · no picture read ${tally.noPicture} · refused by their words: ${Object.entries(tally.refused).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"} · not one product ${tally.notOneProduct} · under the wow bar ${tally.underTheBar}${tally.gateNotTrusted ? ` · the gate is not believed today ${tally.gateNotTrusted}` : ""} · no question could be made ${tally.noQuestion} · asked now ${tally.asked} (named first by the hunter's naming model ${tally.translated}) · waiting for tomorrow ${tally.waiting}`);
   log(`stories by name and picture: ${Object.entries(tally.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"} · listing photos read ${counter.read} (failed ${counter.failed}) · the store's own kinds known to the eye ${vocab.length}`);
   return { on: true, rows, tally, view };
 }

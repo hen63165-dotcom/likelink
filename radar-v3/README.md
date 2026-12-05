@@ -300,6 +300,11 @@ read for its name (`radar-v3/lib/world.js`, `scripts/radar-v3/world.mjs`, `tests
   (`|world=WORLD_QUIET/0of51`). On the day of its grade the world is read again and kept beside the
   grade (`worldAt`), shown and never counted: did the world come after it.
 - **What is kept.** Counts and country ids only, never a completion's text; 21 days.
+- **It can only hold a pick back, never make one.** The first dry run (5.12, 47456978191: 204 questions,
+  all answered, 18 seconds) read "quiet everywhere" for a name that was no name at all ("expert toys
+  mark", three words out of a review's headline): nobody types nonsense, so nonsense is always quiet.
+  A quiet world means something only for a name the store itself answered with things of its kind;
+  that guard was added the same day (`storyVerdict`, `kinOwn`).
 - **Its limits.** The name is asked in English from every country (and in the birthplace's language from
   the birthplace): a country that knows the thing only under its own word reads quiet. A search box
   shows what people already type, so a store that lists a thing nobody searches yet is not seen by it;
@@ -319,12 +324,12 @@ new product, and asks the marketplace by name and picture whether the copies are
   terms of use, every sentence about automated reading quoted in the run's log).
 - **Connected** (the feed open, the terms read, no sentence against automated reading): Monkey Business
   and Animi Causa (Israel), Fred, Luckies, DOIY, Balvi, BigMouth, Archie McPhee, Fun in Motion, Flying
-  Tiger, Kawaii Pen Shop, Blippo, Stationery Pal.
-- **Never read, by their own words:** OTOTO, Peleg Design and Daiso US publish the same feed, and their
-  terms of use forbid robots, spiders and automated collection. A site whose terms forbid it is not a
-  door, whatever its robots.txt says.
-- **Open, their terms not found from their front page** (so nothing is asked until they are read):
-  Kikkerland, Mustard, Tangle, Kaiko Fidgets, Notebook Therapy.
+  Tiger, Kawaii Pen Shop, Blippo, Stationery Pal, and (their terms read at a shop's standard address,
+  run 47459445354) Mustard, Tangle and Kaiko Fidgets. Sixteen shops.
+- **Never read, by their own words:** OTOTO, Peleg Design, Daiso US and Notebook Therapy publish the same
+  feed, and their terms of use forbid robots, spiders, automated collection or "automated systems to
+  extract data". A site whose terms forbid it is not a door, whatever its robots.txt says.
+- **Open, its terms not found** (so nothing is asked): Kikkerland.
 - **A maker's door is not a press door** (`kind: "maker"`, `mergeLaunches`). A shop lists everything it
   sells, so its **first reading only fills the memory**: a product is new that morning only when the
   shop's own feed says it was published in the last three days. From then on a product is new the
@@ -339,6 +344,40 @@ new product, and asks the marketplace by name and picture whether the copies are
   (stationery), HEMA, Søstrene Grene, Daiso Korea, Uncommon Goods.
 - **Its limit.** A shop's "published" day is the shop's own word. And a new design is not a hit: most
   are never copied. The record says how many were.
+
+## ✨ Sparks at the first makers and unboxers, read from the search box (5.12)
+
+The owner, 4.12: "early sparks at micro-creators… a video that suddenly jumps to five or ten times its
+followers"; 5.12: "why are you looking for keys from me again… for every closed door find another way".
+
+- **What is closed, by its owner's own rules** (read from a runner on 5.12, run 47454214900): YouTube's
+  robots.txt closes its channels' feeds (`/feeds/videos.xml`) and its search pages; its terms allow
+  automated reading to search engines only; its official API takes a key, and the radar's own key is
+  never the hunter's (the owner, 3.12; a test). So the number itself, views over followers, is not read.
+- **What is open and shows the same event.** A few days after makers and unboxers begin to show a thing,
+  viewers begin to type it, and YouTube's own search box begins to complete it. The public suggestion
+  host (its robots.txt: 404, no rule; no key, no quota) answers what the box completes after a maker's or
+  an unboxer's opening words: "how to make a …", "diy …", "squishy …", "말랑이 …", "ガチャガチャ …",
+  each first letter in turn, from the US, Korea and Japan (`radar-v3/lib/sparks.js` `SEEDS`). The first
+  reading, by eye: 260 completions for "how to make a", among them a butter squishy, a dumpling squishy,
+  a crunchy squishy, a paper dragon puppet, a fidget trading board; Korea's box completes "말랑이" with
+  "the next trend after it"; Japan's "手作り" with a paper squeeze. It is the makers' own craze list.
+  Asking the box to fill a blank before a word ("… asmr") does not work (tried three ways).
+- **A spark** (`sparksOf`): a thing the box did not offer under a seed on any earlier morning, offered on
+  two different mornings, after the seed itself had three mornings of memory. The memory keeps the things
+  named and the days, never a completion's own text. A seed most of whose questions went unanswered is
+  not remembered that morning. **So the reader says nothing on its first three mornings.**
+- **What happens to a spark.** Its name is asked on the marketplace; the picture's key is the stores'
+  own agreement (`namePass`: the best seller whose title holds the name stands where a story's picture
+  stands). Inside the band, quiet, the photos agreeing, and before the world (gate 5): a launch pick,
+  graded like every launch. A name no listing holds is shown and is never a pick. A spark in Korean or
+  Japanese waits for its English name from the open naming model.
+- **Read and not connected: Bluesky.** Its open search answered (709 posts of a week for twelve seed
+  words, 317 with a picture, every writer's follower count read): 58 posts by small writers had 30
+  likes or more, 2 had as many likes as their writer has followers, **none had five times**. The jump
+  the owner described does not happen there for these things, so it is not a door.
+- **Its limits.** The box shows what people already type: a spark here is days after the first video,
+  not before it. It has been read for one morning; no spark exists yet, and none has been graded.
 
 ## The doors outside AliExpress, read on 4.12 (Actions run 47283577605)
 

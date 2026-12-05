@@ -594,7 +594,8 @@ export const LAUNCHES = Object.freeze({
     door("popinsider", "https://thepopinsider.com", "/feed/", "US"),
     // 🐣 Where a cheap fun thing is designed (probed 5.12, Actions run 47456978209): each shop's own
     // products' feed, open by its own robots.txt, and its own terms of use read on the runner with no
-    // sentence against automated reading. Never read, by their own terms: OTOTO, Peleg Design, Daiso US.
+    // sentence against automated reading. Never read, by their own terms: OTOTO, Peleg Design, Daiso US,
+    // Notebook Therapy. Not read while its terms are not found: Kikkerland.
     maker("monkeybusiness", "https://www.monkeybusiness.co.il", "IL", /\bmonkey business\b/gi),
     maker("animicausa", "https://www.animicausa.com", "IL", /\banimi causa\b/gi),
     maker("fred", "https://www.genuinefred.com", "US", /\b(?:genuine )?fred(?: (?:&|and) friends)?\b/gi),
@@ -608,6 +609,10 @@ export const LAUNCHES = Object.freeze({
     maker("kawaiipenshop", "https://kawaiipenshop.com", "US", /\bkawaii pen shop\b/gi),
     maker("blippo", "https://www.blippo.com", "HK", /\bblippo\b/gi),
     maker("stationerypal", "https://stationerypal.com", "CN", /\bstationery ?pal\b/gi),
+    // Their terms were read at a shop's standard address (run 47459445354): no sentence against automated reading.
+    maker("mustard", "https://www.justmustard.com", "GB", /\bmustard\b/gi),
+    maker("tangle", "https://www.tanglecreations.com", "US", /\btangle(?: creations)?\b/gi),
+    maker("kaiko", "https://kaikofidgets.com", "AU", /\bkaiko(?: fidgets)?\b/gi),
   ]),
 });
 // The ampersand is decoded last: "&amp;lt;" is the text "&lt;", never a "<" (decoded once, not twice).

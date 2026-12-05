@@ -369,29 +369,39 @@ test("the hunter asks about a story by itself: its gates, its own name, the stor
   for (const l of lines) assert.ok(!/crab|pen\b|pikachu|chair|odditymall|core77|toybook|https?:/i.test(l), `the log names something: ${l}`);
 });
 
-test("a story in another language: its title is read in English, the picture chooses the words, and it is never written down as 'not sold yet'", async () => {
+test("a story in another language: the naming model's words are the question, and they count only when the store's own answer holds things of its kind", async () => {
   const P = "https://ae01.alicdn.com/kf/";
   const link = "https://www.buntobi.com/articles/entry/news/1/";
   const items = { [link]: { t: "【新製品】ぬいぐるみのようなリストレスト「へびねこ」", d: TODAY, seen: TODAY, door: "buntobi", img: "https://www.buntobi.com/a.jpg" } };
-  const eye = fakeEye({ "https://www.buntobi.com/a.jpg": axis(0), [`${P}w1.jpg_350x350.jpg`]: axis(0, 1, 0.1), [`${P}w2.jpg_350x350.jpg`]: axis(0, 2, 0.2), [`${P}w3.jpg_350x350.jpg`]: axis(0, 3, 0.2), [`${P}gel.jpg_350x350.jpg`]: axis(9) }, { words: { plush: axis(0), wrist: axis(0, 1, 0.3), rest: axis(0, 1, 0.6) } });
+  // k1..k3: things of the story's kind (nearer than the `kin` line, under the `near` line), never the same object.
+  const eye = fakeEye({ "https://www.buntobi.com/a.jpg": axis(0), [`${P}w1.jpg_350x350.jpg`]: axis(0, 1, 0.1), [`${P}w2.jpg_350x350.jpg`]: axis(0, 2, 0.2), [`${P}w3.jpg_350x350.jpg`]: axis(0, 3, 0.2), [`${P}gel.jpg_350x350.jpg`]: axis(9), [`${P}k1.jpg_350x350.jpg`]: axis(0, 4, 1.1), [`${P}k2.jpg_350x350.jpg`]: axis(0, 5, 1.1), [`${P}k3.jpg_350x350.jpg`]: axis(0, 6, 1.1) }, { words: { plush: axis(0), wrist: axis(0, 1, 0.3), rest: axis(0, 1, 0.6), snake: axis(0, 1, 0.5) } });
   assert.equal(cleanForeign(items[link].t), "ぬいぐるみのようなリストレスト へびねこ", "the bracketed tag and the quotes are taken off before the model reads it");
   const listing = (id, title, shop, img) => ({ id, title, shop: String(shop), orders: 30, price: 21, image: `${P}${img}.jpg`, image2: "" });
-  // The store's answer for the translated words: one gel pad, which neither holds the name nor shows the thing.
-  let store = { "plush wrist rest": [listing("9", "gel wrist rest mouse pad", 899, "gel")] };
+  // The store's answer for the model's words (and for the same words a person wrote): one gel pad, which
+  // neither holds the name nor shows the thing.
+  let store = { "plush snake wrist rest": [listing("9", "gel wrist rest mouse pad", 899, "gel")], "plush wrist rest": [listing("9", "gel wrist rest mouse pad", 899, "gel")] };
   const measure = async (name, { suggest = false } = {}) => { const rows = store[name] || []; const held = rows.filter((r) => name.split(" ").every((w) => r.title.toLowerCase().includes(w))); return { similar: rows.length, rows, pages: 1, rep: { listings: held.length, stores: new Set(held.map((r) => r.shop)).size, orders: held.length * 30, price: held.length ? 21 : null }, check: suggest ? { unknown: true, reason: "OK" } : { unknown: false, reason: "NOT_CHECKED" } }; };
-  const translate = async () => "Plush wrist rest like a stuffed snake cat";
+  // The naming model's answer: store words, not a sentence (radar-v3/lib/naming.js NAMER).
+  const translate = async () => "plush snake wrist rest";
   const pass = async (mine) => { const look = await lookPass({ mine, today: TODAY, eye, log: () => {} }); return storyPass({ mine, state: { pool: {} }, names: {}, today: TODAY, eye, look: { ...look, trusted: true, bar: 0 }, measure, translate, log: () => {} }); };
   // Nothing the store answered holds the name or looks like it. From a person's name that reads "before
-  // the first store"; from a machine's translation it is unclear, never a pick.
+  // the first store"; from a model's words it is unclear: the store did not answer the name with
+  // anything of the story's kind, so the name may simply be wrong.
   const a = await pass({ launches: { items: JSON.parse(JSON.stringify(items)) } });
-  assert.deepEqual([a.rows[0].name, a.rows[0].named, a.rows[0].english, a.rows[0].verdict], ["plush wrist rest", "picture-words", "Plush wrist rest like a stuffed snake cat", "UNCLEAR"]);
+  assert.deepEqual([a.rows[0].name, a.rows[0].named, a.rows[0].english, a.rows[0].verdict, a.rows[0].p.kinOwn], ["plush snake wrist rest", "model", "plush snake wrist rest", "UNCLEAR", 0]);
   // The same answer for the same words written by a person: before the first store.
   const byHand = await (async () => { const mine = { launches: { items: JSON.parse(JSON.stringify(items)) } }; const look = await lookPass({ mine, today: TODAY, eye, log: () => {} }); return storyPass({ mine, state: { pool: {} }, names: { [link]: "plush wrist rest" }, today: TODAY, eye, look: { ...look, trusted: true, bar: 0 }, measure, translate, log: () => {} }); })();
   assert.deepEqual([byHand.rows[0].named, byHand.rows[0].verdict], ["hand", "AHEAD"]);
   // Three stores hold those words and their photos show it: found by both keys, whatever language the story was in.
-  store = { "plush wrist rest": [listing("1", "plush wrist rest snake cat", 801, "w1"), listing("2", "cute plush wrist rest", 802, "w2"), listing("3", "wrist rest plush toy", 803, "w3")] };
+  store = { "plush snake wrist rest": [listing("1", "plush wrist rest snake cat", 801, "w1"), listing("2", "cute snake plush wrist rest", 802, "w2"), listing("3", "wrist rest plush snake toy", 803, "w3")] };
   const b = await pass({ launches: { items: JSON.parse(JSON.stringify(items)) } });
   assert.deepEqual([b.rows[0].verdict, b.rows[0].p.named.stores], ["EARLY", 3]);
+  // 5.12: the store answers the model's words with three things of the story's kind (other wrist rests, by
+  // their photos), no listing holds the name and none shows this object: the question was understood,
+  // and the thing itself is not sold yet. A model's name may say so, on the store's own answer.
+  store = { "plush snake wrist rest": [listing("11", "bear wrist rest pad", 811, "k1"), listing("12", "cat paw wrist rest", 812, "k2"), listing("13", "cloud wrist support", 813, "k3")] };
+  const d = await pass({ launches: { items: JSON.parse(JSON.stringify(items)) } });
+  assert.deepEqual([d.rows[0].named, d.rows[0].verdict, d.rows[0].p.kinOwn, d.rows[0].p.maybeStores], ["model", "AHEAD", 3, 0]);
   // A translation that names a famous character or a price over the line is refused by its English words.
   const c = await (async () => { const mine = { launches: { items: JSON.parse(JSON.stringify(items)) } }; const look = await lookPass({ mine, today: TODAY, eye, log: () => {} }); return storyPass({ mine, state: { pool: {} }, names: {}, today: TODAY, eye, look: { ...look, trusted: true, bar: 0 }, measure, translate: async () => "Pikachu plush wrist rest", log: () => {} }); })();
   assert.deepEqual([c.tally.refused, c.tally.asked], [{ brand: 1 }, 0]);

@@ -680,7 +680,7 @@ test("launches upstream: a site's own feed is read as title, link and day; each 
     // 4.12, the doors of cheap fun things (probe run 47308150755).
     "iemone", "yomuno", "rocketnews24", "pouch", "hobbywatch", "buntobi", "kitan", "sota", "prtimes", "greenhead", "incrediblethings", "gadgetflow", "popinsider",
     // 🐣 Makers' own shops (5.12; tests/v3Makers.test.mjs).
-    "monkeybusiness", "animicausa", "fred", "luckies", "doiy", "balvi", "bigmouth", "mcphee", "funinmotion", "flyingtiger", "kawaiipenshop", "blippo", "stationerypal"]);
+    "monkeybusiness", "animicausa", "fred", "luckies", "doiy", "balvi", "bigmouth", "mcphee", "funinmotion", "flyingtiger", "kawaiipenshop", "blippo", "stationerypal", "mustard", "tangle", "kaiko"]);
   // Open and left out after an eye over their first reading (4.12): grape's feed is lifestyle articles and
   // sale round-ups, Kawaii Kakkoii Sugoi's is anime and music news. Neither shows products.
   for (const id of ["grape", "kawaiikakkoiisugoi"]) assert.ok(!LAUNCHES.doors.some((d) => d.id === id));
