@@ -84,6 +84,9 @@ export function ignitionRun(state = {}, today, { h, line }, { rules = IGNITION, 
     const band = [];
     const jumps = [];
     const strict = [];
+    // The sieve, counted step by step (a zero is checked, never assumed): read three days before, small then,
+    // jumped (any store count), and the best three-day ratio of a small listing that morning.
+    const sieve = { read: 0, small: 0, jumped: 0, named: 0, bestRatio: null };
     for (const [id, e] of Object.entries(state.pool || {})) {
       if (!e || !DAY.test(String(e.first || "")) || e.first > d || isSeasonal(e.title)) continue;
       const series = state.items?.[id];
@@ -95,8 +98,14 @@ export function ignitionRun(state = {}, today, { h, line }, { rules = IGNITION, 
       if (!Number.isFinite(o)) continue;
       const hit = reached(o, y.v, line);
       if (f && Number.isFinite(f.pace) && o >= rules.band[0] && o <= rules.band[1]) band.push({ id, pace: f.pace, hit });
+      if (j) {
+        sieve.read++;
+        if (j.o3 <= rules.smallMax) { sieve.small++; const ratio = (j.o + 1) / (j.o3 + 1); if (sieve.bestRatio === null || ratio > sieve.bestRatio) sieve.bestRatio = ratio; }
+      }
       if (!j || !j.ign) continue;
+      sieve.jumped++;
       const key = names.nameOf.get(id);
+      if (key) sieve.named++;
       if (!key || names.sellersAt(key, d) > rules.maxSellers) continue;
       jumps.push({ id, kind: j.kind, hit });
       if (j.strict) strict.push({ id, kind: j.kind, hit });
@@ -112,6 +121,7 @@ export function ignitionRun(state = {}, today, { h, line }, { rules = IGNITION, 
       strict: strict.length, strictHits: strict.filter((x) => x.hit).length,
       rank: rank.length, rankHits: rank.filter((x) => x.hit).length,
       overlap: jumps.filter((x) => inRank.has(x.id)).length,
+      sieve,
     });
   }
   return out;
@@ -155,6 +165,8 @@ export function ignitionLines(label, rows, v) {
   for (const [part, t] of [["earlier", v.early], ["later", v.late]]) {
     out.push(`ignition lab ${label} ${part}: ${t.mornings} mornings, ${t.withJumps} with a jump · jumps at few stores ${t.jumpHits}/${t.jumps} (${t.jumpPct ?? "-"}%) [new ${t.kinds.new.hits}/${t.kinds.new.n}, dormant ${t.kinds.dormant.hits}/${t.kinds.dormant.n}, other ${t.kinds.other.hits}/${t.kinds.other.n}] · the ranking's same-count picks ${t.rankHits}/${t.rankN} (${t.rankPct ?? "-"}%), shared ${t.overlap} · base rate (10–300 orders) ${t.basePct ?? "-"}% (jumps vs base, Fisher p ${t.pVsBase ?? "-"}) · strict ×10 +100: ${t.strictHits}/${t.strict} · mornings against the ranking ${t.wins}-${t.losses}-${t.ties} (p ${t.p ?? "-"})`);
   }
+  const sv = rows.reduce((a, r) => ({ read: a.read + (r.sieve?.read || 0), small: a.small + (r.sieve?.small || 0), jumped: a.jumped + (r.sieve?.jumped || 0), named: a.named + (r.sieve?.named || 0), best: Math.max(a.best, r.sieve?.bestRatio || 0) }), { read: 0, small: 0, jumped: 0, named: 0, best: 0 });
+  out.push(`ignition lab ${label}: the sieve over all mornings — listings read three days before ${sv.read}, small then (≤ ${IGNITION.smallMax}) ${sv.small}, jumped ×${IGNITION.times} and +${IGNITION.plus} ${sv.jumped}, of them named ${sv.named} · the best three-day ratio of a small listing ×${Math.round(sv.best * 10) / 10}`);
   out.push(`ignition lab ${label}: ${v.leads ? "the jump LEADS the simple ranking on the later half (more mornings won, p ≤ 0.05, more hits)" : "the jump does not lead the simple ranking on the later half"}`);
   return out;
 }
