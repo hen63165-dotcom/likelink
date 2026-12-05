@@ -72,6 +72,8 @@ test("the walk-forward: chosen on the earlier half, graded on the later half aga
   const late = v.late.per[v.chosen];
   assert.equal(late.of, labTotals(rows.slice(Math.floor(rows.length / 2))).per[v.chosen].of);
   assert.equal(v.aims, late.p !== null && late.p <= 0.05);
+  // Every hit is timed against the simple ranking: the same morning, later, or never.
+  for (const part of [v.early, v.late]) for (const id of LAB_RULES) { const x = part.per[id]; assert.equal(x.vsRanking.same + x.vsRanking.later + x.vsRanking.never, x.hits); }
   // The simple ranking writes its five every morning from the whole pool, early or not.
   assert.equal(v.late.rank.of, RACE_LAB.k * (rows.length - Math.floor(rows.length / 2)));
   assert.ok(v.late.rank.early <= v.late.rank.of);

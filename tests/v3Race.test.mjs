@@ -349,4 +349,8 @@ test("v2: the pooled reading beside the rule, Fisher's exact test one-sided", ()
   const t = raceTables({ sheets }, day(20))[7];
   assert.deepEqual([t.pooled.radar, t.pooled.of, t.pooled.rank, t.pooled.rankOf], [1, 1, 0, 1]);
   assert.equal(t.leads, false, "the pooled reading never decides the lead");
+  assert.deepEqual(t.vsRanking, { same: 0, later: 0, medianDays: null, never: 1 });
+  // Timing: the radar's early hit of day 0 enters the ranking's five on day 3.
+  const timed = [...sheets, { d: day(3), v: 2, picks: [pick("rank", "1", 20, false)] }];
+  assert.deepEqual(raceTables({ sheets: timed }, day(20))[7].vsRanking, { same: 0, later: 1, medianDays: 3, never: 0 });
 });

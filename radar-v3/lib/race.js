@@ -40,7 +40,8 @@
 // time budget, never past it), and the world is read only for a name whose market reads open (a name the
 // market already knows is not early whatever the world says, so its 13 countries are not asked). Beside the
 // rule, never instead of it, a pooled reading: all the radar's way's early hits over its graded picks against
-// the ranking's (Fisher's exact test, one-sided).
+// the ranking's (Fisher's exact test, one-sided), and the timing: each early hit of the radar's way, and the
+// first sheet whose ranking five held the same listing (the same morning, so many days later, or never).
 // Look only (the hunter's own state, never sealed or posted): a practice record until the owner says otherwise.
 // Pure: no network, no file.
 import { richFeatures } from "../../src/lib/growth/radarModels.js";
@@ -335,9 +336,21 @@ export function raceTables(book = {}, today, { race = RACE } = {}) {
     }
     const p = signTest(wins, losses);
     const r4 = (x) => (x === null ? null : Math.round(x * 10_000) / 10_000);
+    // Timing against the ranking: each early hit of the radar's way, and the first sheet whose ranking five
+    // held the same listing (the same morning, so many days later, or never among the sheets kept).
+    const rankDays = new Map();
+    for (const s of book.sheets || []) for (const p of s.picks || []) if (p.side === "rank" && p.id) { const l = rankDays.get(p.id) || []; l.push(s.d); rankDays.set(p.id, l); }
+    const lead = [];
+    for (const s of book.sheets || []) for (const p of s.picks || []) {
+      if (p.side !== "radar" || !p.id || p.early !== true || gradeOf(p, s.d, h, today, { race }) !== "HIT") continue;
+      const r = (rankDays.get(p.id) || []).filter((x) => x >= s.d).sort()[0];
+      lead.push(r ? Math.round((Date.parse(`${r}T00:00:00Z`) - Date.parse(`${s.d}T00:00:00Z`)) / 86_400_000) : null);
+    }
+    const later = lead.filter((x) => x !== null && x > 0).sort((a, b) => a - b);
+    const vsRanking = { same: lead.filter((x) => x === 0).length, later: later.length, medianDays: later.length ? later[later.length >> 1] : null, never: lead.filter((x) => x === null).length };
     const pooledP = fisherGreater(side.radar.earlyHits, side.radar.graded, side.rank.earlyHits, side.rank.graded);
     out[h] = { h, line: race.line[h], side, mornings, early: { wins, losses, ties, p: r4(p) }, raw: { wins: rawWins, losses: rawLosses, ties: rawTies, p: r4(signTest(rawWins, rawLosses)) },
-      pooled: { radar: side.radar.earlyHits, of: side.radar.graded, rank: side.rank.earlyHits, rankOf: side.rank.graded, p: r4(pooledP) },
+      pooled: { radar: side.radar.earlyHits, of: side.radar.graded, rank: side.rank.earlyHits, rankOf: side.rank.graded, p: r4(pooledP) }, vsRanking,
       leads: mornings > 0 && wins > losses && p !== null && p <= 0.05 };
   }
   return out;
@@ -363,7 +376,7 @@ export function raceLines(sheet, tables, { race = RACE, world = null } = {}) {
   }
   for (const h of race.horizons) {
     const t = tables[h];
-    out.push(`race ${h} days (${h === 7 ? "doubled" : `+${race.line[h]}%`}): ${SIDES.filter((s) => s !== "doors").map((s) => `${name[s]} ${t.side[s].hits}/${t.side[s].graded} hits, early hits ${t.side[s].earlyHits} (open ${t.side[s].open}, unread ${t.side[s].unread})`).join(" · ")} · mornings the radar's early hits beat the ranking's ${t.early.wins}-${t.early.losses}-${t.early.ties} (p ${t.early.p ?? "-"}) · raw hits ${t.raw.wins}-${t.raw.losses}-${t.raw.ties} · pooled beside the rule: early hits ${t.pooled.radar}/${t.pooled.of} against the ranking's ${t.pooled.rank}/${t.pooled.rankOf} (Fisher p ${t.pooled.p ?? "-"}) · ${t.leads ? "THE RADAR LEADS" : "no lead shown"}`);
+    out.push(`race ${h} days (${h === 7 ? "doubled" : `+${race.line[h]}%`}): ${SIDES.filter((s) => s !== "doors").map((s) => `${name[s]} ${t.side[s].hits}/${t.side[s].graded} hits, early hits ${t.side[s].earlyHits} (open ${t.side[s].open}, unread ${t.side[s].unread})`).join(" · ")} · mornings the radar's early hits beat the ranking's ${t.early.wins}-${t.early.losses}-${t.early.ties} (p ${t.early.p ?? "-"}) · raw hits ${t.raw.wins}-${t.raw.losses}-${t.raw.ties} · pooled beside the rule: early hits ${t.pooled.radar}/${t.pooled.of} against the ranking's ${t.pooled.rank}/${t.pooled.rankOf} (Fisher p ${t.pooled.p ?? "-"}) · the radar's early hits in the ranking's five: the same morning ${t.vsRanking.same}, later ${t.vsRanking.later} (median ${t.vsRanking.medianDays ?? "-"} days), never ${t.vsRanking.never} · ${t.leads ? "THE RADAR LEADS" : "no lead shown"}`);
   }
   for (const h of world ? race.worldHorizons : []) {
     const t = world[h];

@@ -22,6 +22,9 @@
 //     then: radarModels.learnOnCols).
 //   • the yardsticks: the early names' own base rate (what a random early pick hits), and the simple ranking's
 //     five (the fastest pace of the whole pool, no checks), its hits and how many of them were early names.
+//   • the timing (added 5.12 before this reading, the owner: "compare"): for every hit of every rule, the first
+//     morning the simple ranking's five held the same listing — the same morning, so many days later, or never
+//     within the mornings read.
 //   • the verdict: the rule with the most hits on the earlier half; on the later half it AIMS when its hits
 //     beat the early base rate at a one-sided binomial p ≤ 0.05; it SHARPENS the race only when it also beats
 //     the race's own rule (pace) on more later mornings than it loses.
@@ -99,12 +102,35 @@ export function morningRows(state, d, { h, line }, names, { lab = RACE_LAB, prom
 const topBy = (rows, score, k) => [...rows].map((x) => ({ x, s: score(x) })).filter((r) => Number.isFinite(r.s))
   .sort((a, b) => b.s - a.s || b.x.f.pace - a.x.f.pace || (a.x.id < b.x.id ? -1 : 1)).slice(0, k).map((r) => r.x);
 
+/**
+ * The simple ranking's five on every morning (the fastest pace of the whole pool, no checks): id → the
+ * mornings it stood among them. Used to time the radar's way against it (added 5.12, the owner: "compare").
+ */
+export function rankingMornings(state = {}, days = [], { lab = RACE_LAB, promise = PROMISE } = {}) {
+  const at = new Map();
+  for (const d of days) {
+    const rows = [];
+    for (const [id, e] of Object.entries(state.pool || {})) {
+      if (!e || !DAY.test(String(e.first || "")) || e.first > d || isSeasonal(e.title)) continue;
+      const f = richFeatures(state.items?.[id], d, { promise });
+      if (f && f.o >= lab.minOrders && Number.isFinite(f.pace)) rows.push({ id, pace: f.pace });
+    }
+    rows.sort((a, b) => b.pace - a.pace || (a.id < b.id ? -1 : 1));
+    for (const r of rows.slice(0, lab.k)) { const l = at.get(r.id) || []; l.push(d); at.set(r.id, l); }
+  }
+  return at;
+}
+
 /** Every morning of one line: the early names' base rate, each rule's picks among them, the simple ranking's five. */
 export function labRun(state = {}, today, { h, line }, { lab = RACE_LAB, promise = PROMISE, learn = learnOnCols } = {}) {
   const names = sellersByName(state.pool || {});
   const days = [...new Set(Object.values(state.items || {}).flatMap((s) => (Array.isArray(s) ? s.map((r) => r?.[0]) : [])))]
     .filter((d) => DAY.test(String(d)) && dayNum(d) >= dayNum(today) - lab.maxDays && dayNum(d) + h + 1 <= dayNum(today)).sort();
   const out = [];
+  // The ranking's five on every morning read, up to the newest (it may pick a listing after the morning's line closes).
+  const allDays = [...new Set(Object.values(state.items || {}).flatMap((s) => (Array.isArray(s) ? s.map((r) => r?.[0]) : [])))]
+    .filter((d) => DAY.test(String(d)) && dayNum(d) >= dayNum(today) - lab.maxDays && d <= today).sort();
+  const ranked = rankingMornings(state, allDays, { lab, promise });
   for (const d of days) {
     const rows = morningRows(state, d, { h, line }, names, { lab, promise });
     const early = rows.filter((r) => r.early);
@@ -114,7 +140,12 @@ export function labRun(state = {}, today, { h, line }, { lab = RACE_LAB, promise
     for (const x of early) x.learned = model ? predictCols(model, x.f, h) : Number.NaN;
     const rank = topBy(rows, SCORE.pace, lab.k);
     const v = {};
-    for (const id of LAB_RULES) { const top = topBy(early, SCORE[id], lab.k); v[id] = { k: top.length, hits: top.filter((x) => x.hit).length }; }
+    for (const id of LAB_RULES) {
+      const top = topBy(early, SCORE[id], lab.k);
+      // For each hit: the simple ranking's first morning with it, on or after this one (null: never in the window).
+      const lead = top.filter((x) => x.hit).map((x) => { const r = (ranked.get(x.id) || []).find((m) => m >= d); return r ? dayNum(r) - dayNum(d) : null; });
+      v[id] = { k: top.length, hits: top.filter((x) => x.hit).length, lead };
+    }
     out.push({ d, n: rows.length, nEarly: early.length, earlyHits: early.filter((x) => x.hit).length, allHits: rows.filter((x) => x.hit).length,
       rank: { k: rank.length, hits: rank.filter((x) => x.hit).length, early: rank.filter((x) => x.early).length, earlyHits: rank.filter((x) => x.early && x.hit).length }, v });
   }
@@ -130,7 +161,10 @@ export function labTotals(rows = []) {
     const hits = rows.reduce((s, r) => s + r.v[id].hits, 0);
     let wins = 0, losses = 0, ties = 0;
     for (const r of rows) { const a = r.v[id].hits, b = r.v.pace.hits; if (a > b) wins++; else if (a < b) losses++; else ties++; }
-    per[id] = { hits, of, ratePct: of ? r1((hits / of) * 100) : null, p: of ? binomTail(hits, of, base) : null, wins, losses, ties, pVsPace: signTest(wins, losses) };
+    const lead = rows.flatMap((r) => r.v[id].lead || []);
+    const later = lead.filter((x) => x !== null && x > 0).sort((a, b) => a - b);
+    per[id] = { hits, of, ratePct: of ? r1((hits / of) * 100) : null, p: of ? binomTail(hits, of, base) : null, wins, losses, ties, pVsPace: signTest(wins, losses),
+      vsRanking: { same: lead.filter((x) => x === 0).length, later: later.length, medianDays: later.length ? later[later.length >> 1] : null, never: lead.filter((x) => x === null).length } };
   }
   const rk = rows.reduce((s, r) => s + r.rank.k, 0);
   return { mornings: rows.length, nEarly: rows.reduce((s, r) => s + r.nEarly, 0), earlyHits: rows.reduce((s, r) => s + r.earlyHits, 0), basePct: r1(base * 100),
@@ -159,7 +193,7 @@ export function labLines(label, rows, v) {
     out.push(`race lab ${label} ${part}: early names ${t.nEarly}, of them took off ${t.earlyHits} (base ${t.basePct}%) · the whole pool ${t.n}, took off ${t.allHits} · the simple ranking ${t.rank.hits}/${t.rank.of} (${t.rank.ratePct ?? "-"}%), of its picks early ${t.rank.early}, early hits ${t.rank.earlyHits}`);
     for (const id of LAB_RULES) {
       const x = t.per[id];
-      out.push(`race lab ${label} ${part} ${id.padEnd(9)} ${x.hits}/${x.of} (${x.ratePct ?? "-"}%) · against the early base p ${x.p === null ? "-" : Math.round(x.p * 10000) / 10000} · mornings against pace ${x.wins}-${x.losses}-${x.ties}`);
+      out.push(`race lab ${label} ${part} ${id.padEnd(9)} ${x.hits}/${x.of} (${x.ratePct ?? "-"}%) · against the early base p ${x.p === null ? "-" : Math.round(x.p * 10000) / 10000} · mornings against pace ${x.wins}-${x.losses}-${x.ties} · its hits in the simple ranking's five: the same morning ${x.vsRanking.same}, later ${x.vsRanking.later} (median ${x.vsRanking.medianDays ?? "-"} days), never ${x.vsRanking.never}`);
     }
   }
   const c = v.chosen ? v.late.per[v.chosen] : null;
