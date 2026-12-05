@@ -31,6 +31,7 @@ on:
       - radar-v3/lib/leadLab.js
       - radar-v3/lib/raceLab.js
       - radar-v3/lib/giantsLab.js
+      - radar-v3/lib/guaranteeLab.js
 permissions:
   contents: write
 concurrency:
@@ -53,7 +54,7 @@ jobs:
           echo "names=$(echo "$files" | grep -c 'scripts/radar-v3/names-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "history=$(echo "$files" | grep -c 'scripts/radar-v3/history-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "eye=$(echo "$files" | grep -c 'scripts/radar-v3/eye-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
-          echo "edge=$(echo "$files" | grep -cE 'scripts/radar-v3/edge-eval.mjs|radar-v3/lib/edgeLab.js|radar-v3/lib/leadLab.js|radar-v3/lib/raceLab.js|radar-v3/lib/giantsLab.js' || true)" >> "$GITHUB_OUTPUT"
+          echo "edge=$(echo "$files" | grep -cE 'scripts/radar-v3/edge-eval.mjs|radar-v3/lib/edgeLab.js|radar-v3/lib/leadLab.js|radar-v3/lib/raceLab.js|radar-v3/lib/giantsLab.js|radar-v3/lib/guaranteeLab.js' || true)" >> "$GITHUB_OUTPUT"
           echo "replay=$(echo "$files" | grep -c -e 'scripts/radar-v3/replay-eval.mjs' -e 'radar-v3/lib/replay.js' -e 'radar-v3/lib/cohort.js' || true)" >> "$GITHUB_OUTPUT"
       - name: The open models' library
         run: |

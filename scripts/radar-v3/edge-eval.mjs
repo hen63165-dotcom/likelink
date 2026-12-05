@@ -8,6 +8,7 @@ import { RULES, edgeRun, edgeVerdict } from "../../radar-v3/lib/edgeLab.js";
 import { DOORS, LEAD, leadRun } from "../../radar-v3/lib/leadLab.js";
 import { RACE_LAB, labLines, labRun, labVerdict } from "../../radar-v3/lib/raceLab.js";
 import { GIANTS_LAB, giantsLines, giantsRun, giantsVerdict } from "../../radar-v3/lib/giantsLab.js";
+import { GUARANTEE, guaranteeLines, guaranteeRun, guaranteeVerdict } from "../../radar-v3/lib/guaranteeLab.js";
 
 const readJson = (p, fallback) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return fallback; } };
 
@@ -80,6 +81,17 @@ function main() {
     }
   }
   console.log(`giants lab: took ${Math.round((Date.now() - t3) / 1000)} s · a look back, never a sealed result`);
+  // 📜 The guarantee lab (radar-v3/lib/guaranteeLab.js): conformal selection, the picks the radar can stand behind
+  // with a share of misses at most α, quiet on a weak morning; the same rows as the giants lab; totals only.
+  const t4 = Date.now();
+  for (const q of GUARANTEE.questions) {
+    for (const ln of q.lines) {
+      const label = `${q.id} ${ln.h} days ${ln.line === 100 ? "doubled" : `+${ln.line}%`}`;
+      const rows = guaranteeRun(gstate, today, q, ln, { rowsCache: cache });
+      for (const line of guaranteeLines(label, rows, guaranteeVerdict(rows))) console.log(line);
+    }
+  }
+  console.log(`guarantee lab: took ${Math.round((Date.now() - t4) / 1000)} s · a look back, never a sealed result`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();
