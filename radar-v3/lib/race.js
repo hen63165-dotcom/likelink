@@ -80,6 +80,14 @@ export function earlyOf(market, worldWhy) {
   return market.unknown === true && worldWhy === null;
 }
 
+/** Why a read name is or is not early: UNREAD, the market's reason (SATURATED / BUZZ), the world's (KNOWN_WORLD…), or EARLY. */
+export function reasonOf(g = {}) {
+  const e = earlyOf(g.market, g.worldWhy);
+  if (e === null) return !g.market || g.market.reason === "NOT_CHECKED" ? "MARKET_UNREAD" : "WORLD_UNREAD";
+  if (e) return "EARLY";
+  return g.market.unknown !== true ? String(g.market.reason || "MARKET") : String(g.worldWhy || "WORLD");
+}
+
 /**
  * The morning's sheet. `read(row)` → { market, worldWhy } for a name (the runner's network; a row without a
  * name reads as unread). The radar's way walks its order and keeps the first `k` read early.
@@ -99,13 +107,16 @@ export async function raceSheet(pools, today, read, { race = RACE } = {}) {
   for (const r of pools.rank) picks.push(await pick("rank", r));
   for (const r of pools.chance) picks.push(await pick("chance", r));
   let tried = 0;
+  const whys = {};
   for (const r of pools.radar) {
     if (picks.filter((p) => p.side === "radar").length >= race.k) break;
     tried++;
     const p = await pick("radar", r);
+    const why = reasonOf(await readOnce(r));
+    whys[why] = (whys[why] || 0) + 1;
     if (p.early === true) picks.push(p);
   }
-  return { d: today, v: race.v, n: pools.n, nNew: pools.nNew, tried, picks };
+  return { d: today, v: race.v, n: pools.n, nNew: pools.nNew, tried, read: whys, picks };
 }
 
 /** Today's book: a new sheet once per reading day, readings for due picks kept, sheets past keepDays dropped. */
@@ -192,6 +203,10 @@ export function raceLines(sheet, tables, { race = RACE } = {}) {
   if (sheet) {
     const by = (s) => sheet.picks.filter((p) => p.side === s);
     out.push(`race ${sheet.d}: pool ${sheet.n} listings (${sheet.nNew} new) · the radar's way read ${sheet.tried} names and kept ${by("radar").length} · early at the seal: the ranking ${by("rank").filter((p) => p.early === true).length} of ${by("rank").length} (unread ${by("rank").filter((p) => p.early === null).length}), chance ${by("chance").filter((p) => p.early === true).length} of ${by("chance").length}`);
+    // Why each name read was or was not early (counts only): a reading fault shows here as unread, never as a refusal.
+    const tally = (o) => Object.entries(o).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
+    const whyOf = (s) => { const o = {}; for (const p of by(s)) { const k = p.early === true ? "EARLY" : p.early === null ? (p.market === "NOT_CHECKED" ? "MARKET_UNREAD" : "WORLD_UNREAD") : p.market !== "UNKNOWN" ? p.market : p.world; o[k] = (o[k] || 0) + 1; } return o; };
+    out.push(`race ${sheet.d} why: the radar's way's names ${tally(sheet.read || {})} · the ranking's picks ${tally(whyOf("rank"))} · chance's picks ${tally(whyOf("chance"))}`);
   }
   for (const h of race.horizons) {
     const t = tables[h];

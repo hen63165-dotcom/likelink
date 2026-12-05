@@ -6,7 +6,7 @@
 // more mornings, sign test p ≤ 0.05, a quiet morning counted as its zero), and that the log prints counts only.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RACE, addSheet, dueIds, earlyOf, gradeOf, raceLines, racePools, raceSheet, raceTables, recordReadings } from "../radar-v3/lib/race.js";
+import { RACE, addSheet, dueIds, earlyOf, gradeOf, raceLines, racePools, raceSheet, raceTables, reasonOf, recordReadings } from "../radar-v3/lib/race.js";
 import { CORE_IDS, racePass } from "../scripts/radar-v3/race.mjs";
 import { SUGGEST_HOST } from "../src/lib/growth/israelGap.js";
 
@@ -52,6 +52,11 @@ test("early at the seal: the market open and the world quiet; unread is never ea
   assert.equal(earlyOf({ unknown: false, reason: "NOT_CHECKED" }, null), null);
   assert.equal(earlyOf(null, null), null);
   assert.equal(earlyOf({ unknown: true, reason: "UNKNOWN" }, "WORLD_UNREAD"), null);
+  assert.equal(reasonOf({ market: { unknown: true, reason: "UNKNOWN" }, worldWhy: null }), "EARLY");
+  assert.equal(reasonOf({ market: { unknown: false, reason: "SATURATED" }, worldWhy: null }), "SATURATED");
+  assert.equal(reasonOf({ market: { unknown: true, reason: "UNKNOWN" }, worldWhy: "SOLD_IN_WORLD" }), "SOLD_IN_WORLD");
+  assert.equal(reasonOf({ market: { unknown: false, reason: "NOT_CHECKED" }, worldWhy: null }), "MARKET_UNREAD", "a fault is never a refusal");
+  assert.equal(reasonOf({ market: { unknown: true, reason: "UNKNOWN" }, worldWhy: "WORLD_UNREAD" }), "WORLD_UNREAD");
 });
 
 test("the sheet: every side read the same way; the radar's way keeps only names read early, up to five", async () => {
@@ -71,6 +76,7 @@ test("the sheet: every side read the same way; the radar's way keeps only names 
   assert.ok(radar.every((p) => p.early === true));
   assert.ok(!radar.some((p) => p.id === pools.radar[0].id), "the saturated name is read and left out");
   assert.equal(s.tried, 6);
+  assert.deepEqual(s.read, { SATURATED: 1, EARLY: 5 }, "why each name read was or was not early");
   const rank = s.picks.filter((p) => p.side === "rank");
   assert.equal(rank.length, RACE.k);
   assert.ok(rank.every((p) => p.early === false && p.market === "SATURATED" && p.world === "KNOWN_WORLD"));
@@ -197,6 +203,7 @@ test("the morning's pass: one sheet a day, read in the market and the world; lat
   const text = logs.join("\n");
   assert.match(text, /race 2026-11-20: pool 24 listings \(8 new\)/);
   assert.match(text, /no lead shown/);
+  assert.match(text, /race 2026-11-20 why: the radar's way's names EARLY 5, SOLD_IN_WORLD 1 · the ranking's picks/);
   assert.doesNotMatch(text, /capybara|squishy|mochi|jellyfish|earbuds|organizer|lamp|slipper/i);
   for (const id of Object.keys(w.pool)) assert.doesNotMatch(text, new RegExp(id));
 });
