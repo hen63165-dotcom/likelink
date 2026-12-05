@@ -1,0 +1,122 @@
+# 🔬 A reading for the hunter, on its own runner. The log prints counts only; the result is sealed to the
+# viewing key and kept on the hunter's own pre-release.
+#   scripts/radar-v3/names-eval.mjs   — which open model names a product from a Japanese title best
+#                                       (open models on the runner's CPU: no key, no secret).
+#   scripts/radar-v3/eye-eval.mjs     — 👁️ does a second, different picture model agreeing tell a true
+#                                       copy from a look-alike (the pairs are marked by a person's eye
+#                                       afterwards; open models on the runner's CPU, the store asked
+#                                       with the owner's own affiliate keys as the hunt does).
+#   scripts/radar-v3/replay-eval.mjs  — 🔁 the replay: the hunter's own box run again on every past
+#                                       morning the radar's state holds, graded by the readings after it,
+#                                       against the simple ranking and chance (no network, read only).
+#   scripts/radar-v3/history-eval.mjs — 🕰️ the history test: the hunter's own reading made of what the
+#                                       makers released in the past, graded by the marketplace today.
+#                                       It asks the store (the owner's own affiliate keys, as the hunt
+#                                       does) and opens the radar's state read only, so it waits its turn
+#                                       behind a hunt (the same group) and never asks beside one.
+name: Radar V3 probe
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - scripts/radar-v3/names-eval.mjs
+      - scripts/radar-v3/history-eval.mjs
+      - scripts/radar-v3/eye-eval.mjs
+      - scripts/radar-v3/replay-eval.mjs
+      - radar-v3/lib/replay.js
+      - radar-v3/lib/cohort.js
+      - scripts/radar-v3/edge-eval.mjs
+      - radar-v3/lib/edgeLab.js
+      - radar-v3/lib/leadLab.js
+      - radar-v3/lib/raceLab.js
+permissions:
+  contents: write
+concurrency:
+  group: radar-v3-hunter
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: changed
+        run: |
+          files="$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)"
+          echo "names=$(echo "$files" | grep -c 'scripts/radar-v3/names-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "history=$(echo "$files" | grep -c 'scripts/radar-v3/history-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "eye=$(echo "$files" | grep -c 'scripts/radar-v3/eye-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "edge=$(echo "$files" | grep -cE 'scripts/radar-v3/edge-eval.mjs|radar-v3/lib/edgeLab.js|radar-v3/lib/leadLab.js|radar-v3/lib/raceLab.js' || true)" >> "$GITHUB_OUTPUT"
+          echo "replay=$(echo "$files" | grep -c -e 'scripts/radar-v3/replay-eval.mjs' -e 'radar-v3/lib/replay.js' -e 'radar-v3/lib/cohort.js' || true)" >> "$GITHUB_OUTPUT"
+      - name: The open models' library
+        run: |
+          for i in 1 2 3; do
+            npm install --no-save --no-audit --no-fund @huggingface/transformers@4.3.1 && exit 0
+            echo "install try $i failed"; sleep 20
+          done
+          exit 1
+      - name: Which open model names a product
+        if: ${{ steps.changed.outputs.names != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p hunter-out
+          node scripts/radar-v3/names-eval.mjs hunter-out
+          gh release upload radar-v3 hunter-out/names.enc --clobber
+      - name: Does a second picture model agree
+        if: ${{ steps.changed.outputs.eye != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          EVAL_MAKERS: "1"
+          EVAL_MAKER_PER: "3"
+          EVAL_STORIES: "60"
+          EVAL_PER: "12"
+          EVAL_WIDE: "30"
+          EVAL_KEEP: "8"
+        run: |
+          mkdir -p hunter-out
+          node scripts/radar-v3/eye-eval.mjs hunter-out
+          test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
+      - name: The radar's state (read only)
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          mkdir -p hunter-in hunter-out
+          gh release download radar --dir hunter-in --pattern state.enc --clobber
+          node scripts/catalog/radar-state.mjs unpack hunter-in
+      # 🧭 The edge lab (radar-v3/lib/edgeLab.js): does a listing's store or kind, starting to run, pick the
+      # products that take off better than the simple ranking? A look back, read only, totals only.
+      - name: The edge lab
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.edge != '0' }}
+        run: node scripts/radar-v3/edge-eval.mjs hunter-in
+      - name: The replay
+        if: ${{ steps.changed.outputs.replay != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/radar-v3/replay-eval.mjs hunter-in hunter-out
+          test -s hunter-out/replay.enc && gh release upload radar-v3 hunter-out/replay.enc --clobber
+      - name: The history test
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          # The first reading (run 47465213904) asked about the first 78 products of the order: this one takes the next.
+          EVAL_SKIP: "78"
+        run: |
+          node scripts/radar-v3/history-eval.mjs hunter-in hunter-out
+          test -s hunter-out/history.enc && cp hunter-out/history.enc hunter-out/history-2.enc && gh release upload radar-v3 hunter-out/history-2.enc --clobber

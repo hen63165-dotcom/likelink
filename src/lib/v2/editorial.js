@@ -1,6 +1,7 @@
 // The site-wide editorial layer (the owner, 30.11: "every image on the site cohesive and magazine-grade; clean,
 // trademark-safe Hebrew titles; five clear categories"). Pure and display-only: it chooses how a product that is
 // already on the shelf is named, grouped and pictured. It never changes what is stored, sealed, imported or graded.
+import { trustedDeal } from "../growth/dealTruth.js";
 import { PHOTO_PICKS } from "./photoPicks.js";
 import { circleOf } from "../homeShowcase.js";
 import { cleanImage, STORE_GALLERY_PICKS } from "../looks.js";
@@ -134,12 +135,10 @@ export function imageCandidates(product) {
 }
 
 /** "מבצע פעיל" only from the store's own previous price, checked by the store sync; never a guessed discount. */
+// A sale badge only by the radar's own price record (src/lib/growth/dealTruth.js, 5.12): never the seller's list price.
 export function dealBadge(product) {
-  const now = Number(product?.price);
-  const before = Number(product?.originalPrice);
-  if (product?.priceSource !== "aliexpress_api" || !(now > 0) || !(before > now)) return null;
-  const pct = Math.round((1 - now / before) * 100);
-  return pct >= 5 ? { he: "מבצע פעיל", en: "On sale", pct } : null;
+  const d = trustedDeal(product);
+  return d && d.discountPct >= 5 ? { he: "מבצע אמיתי", en: "Real deal", pct: d.discountPct } : null;
 }
 
 // Story covers a person checked by eye (30.11): the seller's photos as LikeLink2 edited them, on a person, in light.

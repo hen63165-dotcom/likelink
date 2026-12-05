@@ -1,0 +1,44 @@
+# 🚪 Which doors upstream of TikTok are open (scripts/radar-v3/doors.mjs): each site's own robots.txt,
+# feeds and terms, read once from a runner. Nothing is kept; no secret is used.
+name: Radar V3 doors
+# The first list was read once on 3.12 (by hand only since). The world list (doors-world.mjs) is read
+# when that file changes on a working branch, or by hand.
+# Where a cheap fun thing is designed (doors-born.mjs, 5.12: design houses, makers and small chains, by
+# what each publishes for robots and by its own terms) is read when that file changes, alone: a change
+# to it does not ask the other lists' sites again.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - scripts/radar-v3/doors-world.mjs
+      - scripts/radar-v3/doors-impulse.mjs
+      - scripts/radar-v3/doors-born.mjs
+permissions:
+  contents: read
+jobs:
+  doors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: changed
+        run: |
+          files="$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)"
+          echo "born=$(echo "$files" | grep -c 'scripts/radar-v3/doors-born.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "lists=$(echo "$files" | grep -c -E 'scripts/radar-v3/doors-(world|impulse).mjs' || true)" >> "$GITHUB_OUTPUT"
+      - if: github.event_name == 'workflow_dispatch'
+        run: node scripts/radar-v3/doors.mjs
+      - if: github.event_name == 'workflow_dispatch' || steps.changed.outputs.lists != '0'
+        run: node scripts/radar-v3/doors-world.mjs
+      # 🍬 The doors of cheap fun things (Japan, Korea, the West) and the official doors' own rules, quoted.
+      - if: github.event_name == 'workflow_dispatch' || steps.changed.outputs.lists != '0'
+        run: node scripts/radar-v3/doors-impulse.mjs
+      # 🐣 Where a cheap fun thing is designed: design houses, makers, small chains.
+      - if: github.event_name == 'workflow_dispatch' || steps.changed.outputs.born != '0'
+        run: node scripts/radar-v3/doors-born.mjs

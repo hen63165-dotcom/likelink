@@ -457,14 +457,16 @@ test("clean trademark-safe Hebrew titles: no brand, no Latin word, no number, no
   assert.match(read("src/components/discover/kit.jsx"), /const title = editorialTitle\(product\);/, "every product card uses the clean title");
 });
 
-test("the store's five places and its words: one row of pills, the store's own sale only, ratings never shown", async () => {
+test("the store's five places and its words: one row of pills, a real deal only by the radar's record, ratings never shown", async () => {
   const { CATEGORY_GROUPS, groupOf, dealBadge } = await import("../src/lib/v2/editorial.js");
   assert.deepEqual(CATEGORY_GROUPS.map((g) => g.he), ["הכל", "אופנה ונעליים", "תיקים ואקססוריז", "ביוטי וטיפוח", "בית וגאדג'טים"]);
   assert.equal(groupOf({ title: "צמיד טניס מואסניט" }), "accessories");
   assert.equal(groupOf({ title: "סוודר נשים סרוג" }), "fashion");
   assert.equal(groupOf({ title: "x", category: "Kitchen" }), "home");
-  assert.deepEqual(dealBadge({ price: 80, originalPrice: 100, priceSource: "aliexpress_api" }), { he: "מבצע פעיל", en: "On sale", pct: 20 });
-  assert.equal(dealBadge({ price: 80, originalPrice: 100, priceSource: "hand" }), null, "a sale only from the store's own previous price");
+  // 5.12: a sale badge only by the radar's own price record (dealTruth.js), never the seller's list price.
+  assert.equal(dealBadge({ price: 80, originalPrice: 100, priceSource: "aliexpress_api" }), null, "the seller's list price alone is never a sale");
+  assert.deepEqual(dealBadge({ price: 80, priceSource: "aliexpress_api", priceTruth: { state: "LOWER", now: 80, usual: 100, since: "2026-11-20" } }), { he: "מבצע אמיתי", en: "Real deal", pct: 20 });
+  assert.equal(dealBadge({ price: 80, priceTruth: { state: "RAISED", now: 80, usual: 100 } }), null, "a sale that only undoes a raise is never a sale");
   const pages = read("src/components/discover/pages.jsx");
   const store = pages.slice(pages.indexOf("export function ProductsPage("), pages.indexOf("\nexport function ", pages.indexOf("export function ProductsPage(") + 20));
   assert.match(store, /className="ll-groups"/);
@@ -485,7 +487,7 @@ test("the quick-tap products are the sellers' own photos as LikeLink2 edited the
 });
 
 // The store fixes and the evergreen engine (the owner, 30.11, two commands merged). Pure; no network.
-test("the evergreen store order: fresh finds rise, what lingers rotates down, real attention and the store's sale count", async () => {
+test("the evergreen store order: fresh finds rise, what lingers rotates down, real attention and a real deal count", async () => {
   const { trendScore, rankTrending } = await import("../src/lib/v2/trendRank.js");
   const now = Date.parse("2027-03-10T12:00:00+02:00");
   const day = 86_400_000;
@@ -498,8 +500,11 @@ test("the evergreen store order: fresh finds rise, what lingers rotates down, re
   const seen = trendScore({ ...base, id: "d", createdAt: now - 60 * day, attention: { views: 20, clicks: 5 } }, { now });
   assert.equal(seen.parts.linger, 0, "attention keeps an older product in play");
   assert.ok(seen.score > stale.score);
-  const onSale = trendScore({ ...base, id: "e", createdAt: now - 30 * day, originalPrice: 100 }, { now }).score;
-  assert.ok(onSale > older, "the store's own sale lifts a product");
+  // 5.12: only a real deal by the radar's own price record lifts a product; the seller's list price does not.
+  const listed = trendScore({ ...base, id: "e", createdAt: now - 30 * day, originalPrice: 100 }, { now }).score;
+  assert.equal(listed, older, "the seller's list price alone lifts nothing");
+  const onSale = trendScore({ ...base, id: "e", createdAt: now - 30 * day, priceTruth: { state: "LOWER", now: 50, usual: 60, since: "2027-02-20" } }, { now }).score;
+  assert.ok(onSale > older, "a real deal on the radar's record lifts a product");
 });
 
 test("variety: no two neighbours of the same kind when another is waiting, at most two of a kind in the first six", async () => {
