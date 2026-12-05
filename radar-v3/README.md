@@ -559,6 +559,30 @@ reading is open, never graded early.
   unseen for 21 days, a listing's price and title are its latest, and only the radar's own title vectors
   are used.
 
+## 📒 The cohort book: every unsold name, every morning, graded by the stores that came (5.12)
+
+The hunter's own picks are one or none a morning, so their record would take months to say anything.
+The radar's unsold listings hold the stage before the market every morning: names that 3–40 different
+stores started to list while nobody had bought them. The book (`radar-v3/lib/cohort.js`,
+`tests/v3Cohort.test.mjs`, a step of every morning run) writes down every such name with the doors outside
+the marketplace that named it that morning (creators in haul videos, new shop domains), the simple
+ranking's 20 (the most new stores in the last week) and chance's 20, and grades each at 7 and 14 days by
+the stores the radar first saw list it after the morning: the hunter's line (25 stores, from under 25) and
+stores doubled. A window whose due day the radar has not read stays open; a name the radar no longer
+holds is unread, never zero. Look only, in the hunter's encrypted state; the log prints counts.
+
+- **The first morning (5.12, run 47500976961).** 767 names inside the band; 9 of them named by a door
+  outside the marketplace (creators 4, new shop domains 6).
+- **Written backwards over the two past mornings the history allows (27–28.11, 912 names, run
+  47500976913; a look back).** 7 days later: stores doubled for 73 (8%); the simple ranking's 40 reached
+  25 stores 15 times against chance's 1 (they started with the most stores), and doubled 2 times against
+  chance's 5. Only 3 of the 912 names were named by a door outside (shop domains; creators none), so the
+  hunter's idea had nothing to be graded on.
+- **So.** The doors outside the marketplace and the marketplace's own first listings almost never name
+  the same thing (about one name in a hundred). The book keeps writing that overlap every morning, so
+  whether it draws stores earlier than the rest gets its first answer only from enough mornings, read
+  forward.
+
 ## 🔤 A name for a product written about in Japanese (5.12)
 
 A story from Japan (capsule toys, stationery, small goods) needs English store words before the
