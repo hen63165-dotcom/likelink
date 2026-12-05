@@ -72,6 +72,33 @@ export function siteTruth(ledger = {}, ids = [], { rules = PRICE } = {}) {
 }
 
 /**
+ * The newest store price the site knows for a product (5.12, after the merge: the live site's one real deal, 13% under
+ * the usual price the radar recorded, was hidden because the price stored with the product was read on 6.11).
+ * The radar reads the store's own price for every item it tracks each morning (AliExpress's API, ILS, the same field
+ * the catalog sync stores: on 5.12, 85 of the 85 catalog prices read on a day the radar also read them agreed within
+ * 1%, the one gap a UTC/Israel day boundary). So when the radar's reading is from a newer day than the product's own
+ * check (or the product has none from the store), the site shows the radar's reading, dated by its day and marked
+ * `priceReadBy: "radar"`; the stored price stays in `priceStored`. Same rules as the verdict: at most two days old.
+ * Nothing is written anywhere: the shown copy only.
+ */
+export function radarPriced(product = {}, site = null, { now = Date.now(), trust = DEAL_TRUST } = {}) {
+  const id = aeItemId(product);
+  const v = id ? site?.items?.[id] : null;
+  if (!v || !DAY.test(String(v.day || "")) || !(Number(v.now) > 0)) return product;
+  if (now - Date.parse(`${v.day}T00:00:00Z`) > (trust.maxVerdictAgeDays + 1) * DAYMS || Date.parse(`${v.day}T00:00:00Z`) - now > DAYMS) return product;
+  const own = product?.priceSource === "aliexpress_api" ? Date.parse(String(product?.priceCheckedAt || "")) : NaN;
+  if (Number.isFinite(own) && new Date(own).toISOString().slice(0, 10) >= v.day) return product;
+  return {
+    ...product,
+    price: Number(v.now),
+    priceSource: "aliexpress_api",
+    priceCheckedAt: v.day,
+    priceReadBy: "radar",
+    priceStored: { price: product?.price ?? null, priceSource: product?.priceSource ?? null, priceCheckedAt: product?.priceCheckedAt ?? null },
+  };
+}
+
+/**
  * The verdict a product may carry: only when it is about the price the visitor sees (the store's API price, checked
  * within 48 hours, within 1% of the judged price) and was made at most two days ago. Otherwise null.
  */
