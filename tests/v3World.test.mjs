@@ -9,9 +9,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BUYING, ORIGINS, STORES, WORLD, WORLD_IDS, cleanWorld, marketFacts, worldReading, worldVerdict } from "../radar-v3/lib/world.js";
+import { BUYING, ORIGINS, SHOP, STORES, WORLD, WORLD_IDS, cleanWorld, marketFacts, shopFacts, worldReading, worldVerdict, worldVerdictBare } from "../radar-v3/lib/world.js";
 import { GATE, HUNTER, hunt, marketPasses, nameRow, picksOf, sheetText, worldMark } from "../radar-v3/lib/hunter.js";
-import { GAP_COUNTRIES } from "../src/lib/growth/worldGap.js";
+import { GAP_CORE, GAP_COUNTRIES } from "../src/lib/growth/worldGap.js";
 import { HUNTER_STATE, packVector, run } from "../scripts/radar-v3/run.mjs";
 import { boxUrl, worldReader } from "../scripts/radar-v3/world.mjs";
 import { openAny, stateKeys } from "../scripts/catalog/radar-state.mjs";
@@ -32,6 +32,47 @@ test("the countries are the main radar's own world gap, without Israel; the rule
   const u = new URL(boxUrl("frog pen holder", { gl: "de", video: true }));
   assert.deepEqual([u.host, u.pathname, u.searchParams.get("ds"), u.searchParams.get("gl"), u.searchParams.get("oe"), u.searchParams.get("q")], ["suggestqueries.google.com", "/complete/search", "yt", "de", "utf-8", "frog pen holder"]);
   assert.equal(new URL(boxUrl("x y")).searchParams.get("ds"), null);
+  // 🛒 The shopping box is the same host and path, asked from the main radar's own thirteen countries.
+  const sh = new URL(boxUrl("frog pen holder", { gl: "jp", shop: true }));
+  assert.deepEqual([sh.host, sh.pathname, sh.searchParams.get("ds"), sh.searchParams.get("gl")], ["suggestqueries.google.com", "/complete/search", "sh", "jp"]);
+  assert.deepEqual([SHOP.ids, SHOP.spreadFrom], [GAP_CORE.map((c) => c.id), 3]);
+  assert.ok(SHOP.ids.every((id) => WORLD_IDS.includes(id)));
+});
+
+test("🛒 the shopping box can only hold a name back: a store beside it, or shoppers in three countries", () => {
+  // In the shopping box "target" is the store and "nearby" a shop that stocks it; in the search box they are ordinary words.
+  assert.deepEqual(shopFacts("frog pen holder", ["frog pen holder target", "frog pen holder nearby"]), { stores: ["target"], buy: true });
+  assert.deepEqual(marketFacts("frog pen holder", ["frog pen holder target", "frog pen holder nearby"]), { stores: [], buy: false });
+  const shopQuiet = () => SHOP.ids.map((id) => ({ id, sh: true, suggestions: [] }));
+  const shopWith = (m) => SHOP.ids.map((id) => ({ id, sh: true, suggestions: m[id] ?? [] }));
+  // Read and quiet everywhere, the shopping box too: before the world. Its answers never count as the world's.
+  let w = worldReading({ phrase: "frog pen holder", answers: [...quiet(), ...shopQuiet()], d: TODAY });
+  assert.deepEqual([w.state, w.asked, w.answered, w.shop, worldVerdict(w)], ["WORLD_QUIET", 102, 102, { asked: 13, answered: 13, where: [], stores: {}, buy: [] }, null]);
+  // The US shopping box names a store beside it: sold in the world, though the search box and YouTube are quiet.
+  w = worldReading({ phrase: "frog pen holder", answers: [...quiet(), ...shopWith({ us: ["frog pen holder target"] })], d: TODAY });
+  assert.deepEqual([w.state, w.shop.stores, w.shop.where, worldVerdict(w), worldVerdictBare(w)], ["WORLD_QUIET", { target: ["us"] }, ["us"], "SOLD_IN_WORLD", null]);
+  w = worldReading({ phrase: "frog pen holder", answers: [...quiet(), ...shopWith({ au: ["frog pen holder nearby"] })], d: TODAY });
+  assert.deepEqual([w.shop.buy, worldVerdict(w)], [["au"], "SOLD_IN_WORLD"]);
+  // Shoppers complete it in two countries: first signs, still before the world. In three: held back.
+  w = worldReading({ phrase: "frog pen holder", answers: [...quiet(), ...shopWith({ us: ["frog pen holder set"], gb: ["cute frog pen holder"] })], d: TODAY });
+  assert.deepEqual([w.shop.where, worldVerdict(w)], [["gb", "us"], null]);
+  w = worldReading({ phrase: "frog pen holder", answers: [...quiet(), ...shopWith({ us: ["frog pen holder set"], gb: ["cute frog pen holder"], de: ["frog pen holder kawaii"] })], d: TODAY });
+  assert.deepEqual([w.state, w.shop.where, worldVerdict(w), worldVerdictBare(w)], ["WORLD_QUIET", ["de", "gb", "us"], "SPREADING_WORLD", null]);
+  // The name alone, or another thing, is no completion of it.
+  w = worldReading({ phrase: "frog pen holder", answers: [...quiet(), ...shopWith({ us: ["frog pen holder", "pen holder target"], gb: ["frog pen holder"], de: ["frog pen holder"] })], d: TODAY });
+  assert.deepEqual([w.shop.where, w.shop.stores, worldVerdict(w)], [[], {}, null]);
+  // A shopping box that did not answer changes nothing; and it never makes an unread world read.
+  w = worldReading({ phrase: "frog pen holder", answers: [...quiet(), ...SHOP.ids.map((id) => ({ id, sh: true, suggestions: null }))], d: TODAY });
+  assert.deepEqual([w.shop.asked, w.shop.answered, worldVerdict(w)], [13, 0, null]);
+  w = worldReading({ phrase: "frog pen holder", answers: [...quiet().map((a) => ({ ...a, suggestions: null })), ...shopQuiet()], d: TODAY });
+  assert.deepEqual([w.state, w.answered, worldVerdict(w)], ["UNMEASURED", 0, "WORLD_UNREAD"]);
+  // A country outside the thirteen is not a shopping answer; without the shopping box the reading is as before.
+  w = worldReading({ phrase: "frog pen holder", answers: [...quiet(), { id: "nl", sh: true, suggestions: ["frog pen holder target"] }], d: TODAY });
+  assert.deepEqual([w.shop, worldVerdict(w)], [undefined, null]);
+  // What is kept holds numbers and country ids, never a completion's text.
+  const kept = cleanWorld(worldReading({ phrase: "frog pen holder", answers: [...quiet(), ...shopWith({ us: ["frog pen holder target secretword"] })], d: TODAY }));
+  assert.deepEqual([kept.shop, kept.why], [{ asked: 13, answered: 13, where: ["us"], stores: { target: ["us"] }, buy: [] }, "SOLD_IN_WORLD"]);
+  assert.ok(!JSON.stringify(kept).includes("secretword"));
 });
 
 test("a store's name or a buying word beside the name: people there already look for it in a store", () => {
@@ -155,8 +196,10 @@ test("a morning's run: the control is written only before the world, and says so
   assert.deepEqual([pick.key, pick.gate, pick.world], [control.key, 5, { state: "WORLD_QUIET", searched: 0, measured: 51 }]);
   assert.ok(a.mine.sheets[0].text.includes("|world=WORLD_QUIET/0of51"));
   const forControl = a.asked.filter((u) => u.searchParams.get("q") === control.name.toLowerCase());
-  assert.deepEqual([forControl.length, new Set(forControl.map((u) => u.searchParams.get("gl"))).size, forControl.filter((u) => u.searchParams.get("ds") === "yt").length], [102, 51, 51]);
+  assert.deepEqual([forControl.length, new Set(forControl.map((u) => u.searchParams.get("gl"))).size, forControl.filter((u) => u.searchParams.get("ds") === "yt").length, forControl.filter((u) => u.searchParams.get("ds") === "sh").length], [115, 51, 51, 13]);
   assert.ok(a.logs.some((l) => /^the world, read for the names about to be written \(gate 5: 51 countries/.test(l)));
+  assert.ok(a.logs.some((l) => /^the shopping box \(Google's own shopping search, the same public host, 13 countries; it can only hold a name back\): questions 13, answered 13 · names it was read for 1 · names it alone held back today .* 0$/.test(l)));
+  assert.deepEqual(a.mine.world[control.name.toLowerCase()].shop, { asked: 13, answered: 13, where: [], stores: {}, buy: [] });
   assert.ok(a.logs.some((l) => /^gate 5, the world: .*written before the world: 0 call\(s\), 1 control\(s\)/.test(l)));
 
   // Brazil's box completes the name with a store: never written, and the reason is kept without a word of the box.
@@ -164,6 +207,12 @@ test("a morning's run: the control is written only before the world, and says so
   assert.equal(b.mine.sheets[0].picks.filter((p) => p.key === control.key).length, 0);
   assert.deepEqual([b.mine.world[control.name.toLowerCase()].why, b.mine.world[control.name.toLowerCase()].stores], ["SOLD_IN_WORLD", { "mercado libre": ["br"] }]);
   assert.ok(b.logs.some((l) => /the world held back: .*SOLD_IN_WORLD 1/.test(l)));
+
+  // 🛒 Only the US shopping box names a store beside it: never written, and the log says the shopping box alone held it.
+  const s = await go((u) => answer(u.searchParams.get("gl") === "us" && u.searchParams.get("ds") === "sh" ? [`${u.searchParams.get("q")} target`] : []));
+  assert.equal(s.mine.sheets[0].picks.filter((p) => p.key === control.key).length, 0);
+  assert.deepEqual([s.mine.world[control.name.toLowerCase()].why, s.mine.world[control.name.toLowerCase()].state, s.mine.world[control.name.toLowerCase()].shop.stores], ["SOLD_IN_WORLD", "WORLD_QUIET", { target: ["us"] }]);
+  assert.ok(s.logs.some((l) => /^the shopping box .* names it alone held back today .* 1$/.test(l)));
 
   // The box does not answer: unread. Nothing is written, nothing is called quiet, and the reader stops asking.
   const c = await go(() => ({ status: 429, text: async () => "" }));
@@ -174,7 +223,7 @@ test("a morning's run: the control is written only before the world, and says so
   assert.ok(worldAsked.length > 0 && worldAsked.length <= WORLD.maxFailures + WORLD.concurrency, "it went on asking a host that refuses");
   assert.ok(c.logs.some((l) => /stopped after too many unusable answers in a row/.test(l)));
   // No log of any of the three names a product.
-  for (const r of [a, b, c]) assert.ok(!r.logs.join("\n").includes("spice"), "a product in the log");
+  for (const r of [a, b, s, c]) assert.ok(!r.logs.join("\n").includes("spice"), "a product in the log");
 });
 
 test("the reader keeps a name's reading for the day and reads the place it was born by its own name", async () => {
@@ -190,11 +239,11 @@ test("the reader keeps a name's reading for the day and reads the place it was b
   const door = worldReader({ mine, today: TODAY, fetchImpl: net });
   const first = await door.why("Cat Pen Rest", { country: "JP", own: "ねこのペンおき" });
   assert.deepEqual([first.why, first.world.state, first.world.where, first.world.origin], [null, "FIRST_SIGNS", ["jp"], { id: "jp", n: 1, stores: [], buy: false }]);
-  assert.equal(asked.length, 104);
+  assert.equal(asked.length, 117); // 51 countries twice, the shopping box from thirteen, its own name twice
   assert.deepEqual(asked.filter((u) => u.searchParams.get("hl") === "ja").map((u) => [u.searchParams.get("gl"), u.searchParams.get("q")]), [["jp", "ねこのペンおき"], ["jp", "ねこのペンおき"]]);
   // The same name again the same day: the kept reading, nothing asked.
   await door.why("cat pen rest");
-  assert.equal(asked.length, 104);
+  assert.equal(asked.length, 117);
   // Past the run's count the world is unread: the name waits.
   const small = worldReader({ mine: {}, today: TODAY, fetchImpl: net, rules: { ...WORLD, perRun: 1 } });
   await small.why("one thing");

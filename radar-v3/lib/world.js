@@ -10,9 +10,14 @@
 //     country's search box completes the name with one of them, people there already look for it in a
 //     store, whatever one marketplace's own search says;
 //   • a story from another country also by its own name in its own language from its own country (the
-//     place a thing is born may know it; that is the first sign, never the world).
+//     place a thing is born may know it; that is the first sign, never the world);
+//   • 🛒 the shopping box (5.12): the same public host's completions of Google's own shopping search
+//     (`ds=sh`), from the thirteen countries the main radar reads every morning. It is what shoppers
+//     type when they already look for the thing in a store, and it names the stores that stock it
+//     ("… target", "… nearby"). It can only hold a pick back, never make one; a shopping box that did
+//     not answer changes nothing (the search box and YouTube still decide whether the world was read).
 // Pure: no network here. A reading that could not be made is "unread", never "quiet".
-import { GAP, GAP_COUNTRIES, suggestFacts, worldGapOf } from "../../src/lib/growth/worldGap.js";
+import { GAP, GAP_CORE, GAP_COUNTRIES, suggestFacts, worldGapOf } from "../../src/lib/growth/worldGap.js";
 
 export const WORLD = Object.freeze({
   perRun: 16, // names read a run (each: every country, Google and YouTube)
@@ -57,6 +62,16 @@ export const STORES = Object.freeze([
 /** Someone looking to buy it. */
 export const BUYING = /\b(?:near me|where to buy|where can i buy|buy online|for sale|price|kaufen|acheter|comprar|comprare|kopen|köpa|kupi[ćt]|satın al|onde comprar|d[oó]nde comprar|où acheter)\b|買う|買える|購入|通販|販売|売ってる|売り場|どこで|値段|구매|파는\s?곳|판매|가격|哪裡買|哪里买|購買/i;
 
+/**
+ * 🛒 The shopping box: the countries it is asked from (the main radar's own thirteen), and from how many
+ * countries completing the name there shoppers already look for it (the world gap's own "spreading" line).
+ */
+export const SHOP = Object.freeze({ ids: Object.freeze(GAP_CORE.map((c) => c.id)), spreadFrom: GAP.spreadFrom });
+/** A store whose name is an ordinary word in the search box and a store in the shopping box. */
+const SHOP_STORES = Object.freeze([["target", /\btarget\b/i]].map(Object.freeze));
+/** The shopping box's own way of saying a shop near the shopper stocks it. */
+const SHOP_BUYING = /\b(?:nearby|in store|in stores|in stock)\b/i;
+
 const norm = (s) => String(s || "").toLowerCase().normalize("NFKC").replace(/\s+/g, " ").trim();
 const wordsOf = (s) => norm(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
@@ -65,7 +80,7 @@ const wordsOf = (s) => norm(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
  * buying word stands beside it. Only a completion that holds every word of the name counts (the box
  * also offers other things). null when the answer is not a valid list.
  */
-export function marketFacts(phrase, suggestions) {
+export function marketFacts(phrase, suggestions, { moreStores = [], moreBuying = null } = {}) {
   if (!Array.isArray(suggestions)) return null;
   const q = wordsOf(phrase);
   if (!q.length) return null;
@@ -82,14 +97,20 @@ export function marketFacts(phrase, suggestions) {
     for (const w of q) rest = rest.replace(w, " ");
     rest = rest.replace(compact, " ");
     for (const [id, re] of STORES) if (re.test(rest)) stores.add(id);
-    if (BUYING.test(rest)) buy = true;
+    for (const [id, re] of moreStores) if (re.test(rest)) stores.add(id);
+    if (BUYING.test(rest) || (moreBuying && moreBuying.test(rest))) buy = true;
   }
   return { stores: [...stores].sort(), buy };
 }
 
+/** The same, for one country's shopping box: there "target" is the store and "nearby" a shop that stocks it. */
+export const shopFacts = (phrase, suggestions) => marketFacts(phrase, suggestions, { moreStores: SHOP_STORES, moreBuying: SHOP_BUYING });
+
 /**
  * One name's reading of the world from the answers of every country.
- * `answers`: [{ id, yt, suggestions }] (suggestions: a list, or null when the country did not answer).
+ * `answers`: [{ id, yt, suggestions }] (suggestions: a list, or null when the country did not answer);
+ *   an answer of the shopping box is { id, sh: true, suggestions } and is kept apart (`shop`): it never
+ *   counts toward whether the world was read, and can only hold a name back.
  * `origin`: { id, phrase, suggestions, yt } — the story's own name from its own country, when it has one.
  */
 export function worldReading({ phrase, answers = [], origin = null, d = null } = {}, { rules = GAP } = {}) {
@@ -100,8 +121,21 @@ export function worldReading({ phrase, answers = [], origin = null, d = null } =
   const buy = [];
   let asked = 0;
   let answered = 0;
+  const shop = { asked: 0, answered: 0, where: [], stores: {}, buy: [] };
   for (const a of Array.isArray(answers) ? answers : []) {
     if (!a || !WORLD_IDS.includes(a.id)) continue;
+    if (a.sh) {
+      if (!SHOP.ids.includes(a.id)) continue;
+      shop.asked++;
+      const f = suggestFacts(phrase, a.suggestions);
+      if (!f) continue;
+      shop.answered++;
+      if (f.n >= rules.faint && !shop.where.includes(a.id)) shop.where.push(a.id);
+      const sm = shopFacts(phrase, a.suggestions);
+      for (const s of sm?.stores || []) (shop.stores[s] ||= []).includes(a.id) || shop.stores[s].push(a.id);
+      if (sm?.buy && !shop.buy.includes(a.id)) shop.buy.push(a.id);
+      continue;
+    }
     asked++;
     const facts = suggestFacts(phrase, a.suggestions);
     if (!facts) continue;
@@ -126,21 +160,30 @@ export function worldReading({ phrase, answers = [], origin = null, d = null } =
   }
   const g = worldGapOf({ counts, yt, echo, d }, { rules });
   for (const k of Object.keys(stores)) stores[k].sort();
-  return { ...g, phrase: norm(phrase), asked, answered, stores, buy: buy.sort(), ...(born ? { origin: born } : {}) };
+  for (const k of Object.keys(shop.stores)) shop.stores[k].sort();
+  shop.where.sort();
+  shop.buy.sort();
+  return { ...g, phrase: norm(phrase), asked, answered, stores, buy: buy.sort(), ...(shop.asked ? { shop } : {}), ...(born ? { origin: born } : {}) };
 }
 
 /**
  * Why a name is not "before the world" today, or null when it is: the world was read, at most two
- * countries search it, no country's box names a store or a buying word beside it.
+ * countries search it, no country's box names a store or a buying word beside it, and the shopping box
+ * names no store beside it and completes it in fewer than three countries.
  * (The place it was born naming its own stores is where it is sold first, never the world.)
  */
 export function worldVerdict(w) {
   if (!w || w.state === "UNMEASURED" || !w.state) return "WORLD_UNREAD";
   if (Object.keys(w.stores || {}).length || (w.buy || []).length) return "SOLD_IN_WORLD";
+  if (Object.keys(w.shop?.stores || {}).length || (w.shop?.buy || []).length) return "SOLD_IN_WORLD";
   if (w.state === "KNOWN") return "KNOWN_WORLD";
   if (w.state === "SPREADING") return "SPREADING_WORLD";
+  if ((w.shop?.where || []).length >= SHOP.spreadFrom) return "SPREADING_WORLD";
   return null;
 }
+
+/** What the reading says with the shopping box left out (to count what the shopping box alone held back). */
+export const worldVerdictBare = (w) => worldVerdict(w ? { ...w, shop: null } : w);
 
 /** A reading as it is kept and shown: numbers and country ids only, never a completion's text. */
 export function cleanWorld(w) {
@@ -148,7 +191,9 @@ export function cleanWorld(w) {
   return {
     d: w.d || null, phrase: String(w.phrase || "").slice(0, 80), state: w.state, measured: w.measured, searched: w.searched, where: (w.where || []).slice(0, 60),
     echo: (w.echo || []).slice(0, 60), stores: Object.fromEntries(Object.entries(w.stores || {}).slice(0, 30).map(([k, v]) => [k, v.slice(0, 60)])), buy: (w.buy || []).slice(0, 60),
-    asked: w.asked, answered: w.answered, confidence: w.confidence, ...(w.yt ? { yt: w.yt } : {}), ...(w.origin ? { origin: w.origin } : {}), why: worldVerdict(w),
+    asked: w.asked, answered: w.answered, confidence: w.confidence, ...(w.yt ? { yt: w.yt } : {}), ...(w.origin ? { origin: w.origin } : {}),
+    ...(w.shop ? { shop: { asked: w.shop.asked, answered: w.shop.answered, where: (w.shop.where || []).slice(0, 20), stores: Object.fromEntries(Object.entries(w.shop.stores || {}).slice(0, 30).map(([k, v]) => [k, v.slice(0, 20)])), buy: (w.shop.buy || []).slice(0, 20) } } : {}),
+    why: worldVerdict(w),
   };
 }
 

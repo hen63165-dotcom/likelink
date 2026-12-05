@@ -288,11 +288,22 @@ read for its name (`radar-v3/lib/world.js`, `scripts/radar-v3/world.mjs`, `tests
   "où acheter", "どこで売ってる", "파는곳"). When one country's box completes the name with one of them,
   people there already look for it in a store, whatever one marketplace's own search says. Those stores'
   own pages are never read (their terms forbid it); what people type about them is public.
+- **🛒 The shopping box (5.12).** The same public host also completes Google's own shopping search
+  (`ds=sh`): what people type when they already look for a thing in a store. It is asked for the name
+  from the thirteen countries the main radar reads every morning (`SHOP.ids`, 13 questions a name). A
+  store beside the name there (the list above, and "target", which is a store in the shopping box and
+  an ordinary word in the search box) or "nearby" / "in store" (a shop near the shopper stocks it) is
+  `SOLD_IN_WORLD`; shoppers completing the name in three countries and more is `SPREADING_WORLD`.
+  **It can only hold a pick back, never make one:** its answers never count toward whether the world
+  was read, and a shopping box that did not answer changes nothing. Each morning's log counts the names
+  it alone held back (`worldVerdictBare`), so its own effect is measured, never assumed. It is what
+  shoppers type, not sales: the hunter still has no sales or ads data of any company.
 - **The place it was born.** A story from another country is also asked by its own name in its own
   language from the country of its door. A birthplace that searches it is one country more, the first
   sign; its own stores there are where it is sold first, never "the world".
 - **The verdict** (`worldVerdict`): before the world only when at least twelve countries answered, at
-  most two search it, and no country's box names a store or a buying word beside it. Otherwise
+  most two search it, no country's box names a store or a buying word beside it, and the shopping box
+  names no store beside it and completes it in fewer than three countries. Otherwise
   `SOLD_IN_WORLD`, `KNOWN_WORLD` (half the countries, or the main radar's own echo words: TikTok, viral,
   trending, Amazon), `SPREADING_WORLD` (three countries or more) or `WORLD_UNREAD`. **Unread is never
   quiet:** a name whose world could not be read waits for the next morning. Calls and controls alike.
@@ -455,7 +466,7 @@ and the marketplace's answer today was to be their grade (`scripts/radar-v3/hist
 - **Two small readings of the same run.** Google's own shopping box answers on the same public host
   (`ds=sh`: 7 of 8 names completed, and for a known squishy half of its completions are the shopping
   box's own, a store's name and "nearby" among them): an open door for what people type when they shop,
-  not read by the hunter yet. And sixteen countries' answers for one name are not one answer asked
+  read by gate 5 from the same day, as a hold-back only (above). And sixteen countries' answers for one name are not one answer asked
   sixteen times (16, 5, 7 and 5 different lists for four names), though they are far from independent.
 
 ## 🔤 A name for a product written about in Japanese (5.12)

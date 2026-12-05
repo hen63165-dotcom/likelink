@@ -1,9 +1,9 @@
 // 🌍 The world's reading on the runner (radar-v3/lib/world.js): Google's and YouTube's public
-// suggestions for one name from every country of the world gap, asked by the hunter itself after both
-// radars finished. The suggestion host's own robots.txt is read first, once a run; no key, no account.
+// suggestions for one name from every country of the world gap, and the shopping box's (the same host,
+// `ds=sh`) from the main radar's thirteen, asked by the hunter itself after both radars finished. The suggestion host's own robots.txt is read first, once a run; no key, no account.
 // What is kept is counts and country ids, never a completion's text.
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows } from "../../src/lib/growth/israelGap.js";
-import { ORIGINS, WORLD, WORLD_IDS, cleanWorld, worldReading, worldVerdict } from "../../radar-v3/lib/world.js";
+import { ORIGINS, SHOP, WORLD, WORLD_IDS, cleanWorld, worldReading, worldVerdict, worldVerdictBare } from "../../radar-v3/lib/world.js";
 
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -11,8 +11,8 @@ const keyOf = (name) => String(name || "").toLowerCase().replace(/\s+/g, " ").tr
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 /** The address of one question to the box (the answer always asked for in UTF-8). */
-export function boxUrl(q, { hl = "en", gl = "us", video = false } = {}) {
-  const p = new URLSearchParams({ client: "firefox", ...(video ? { ds: "yt" } : {}), hl, gl, ie: "utf-8", oe: "utf-8", q: String(q || "").slice(0, 80) });
+export function boxUrl(q, { hl = "en", gl = "us", video = false, shop = false } = {}) {
+  const p = new URLSearchParams({ client: "firefox", ...(video ? { ds: "yt" } : shop ? { ds: "sh" } : {}), hl, gl, ie: "utf-8", oe: "utf-8", q: String(q || "").slice(0, 80) });
   return `${SUGGEST_HOST}${SUGGEST_PATH}?${p}`;
 }
 
@@ -47,7 +47,7 @@ export function worldReader({ mine, today, fetchImpl = globalThis.fetch, log = (
   const st = (mine.world ||= {});
   for (const [k, v] of Object.entries(st)) if (!v?.d || daysBetween(v.d, today) > rules.keepDays) delete st[k];
   const polite = fetchImpl === globalThis.fetch ? rules.pauseMs : 0; // a test's stand-in needs no pause
-  const run = { names: 0, asked: 0, answered: 0, spent: 0, failRun: 0, stopped: false, door: null, why: {} };
+  const run = { names: 0, asked: 0, answered: 0, spent: 0, failRun: 0, stopped: false, door: null, why: {}, shop: { asked: 0, answered: 0, names: 0, alone: 0 } };
   const read = async (name, { country = null, own = null } = {}) => {
     const key = keyOf(name);
     if (!key) return null;
@@ -65,7 +65,17 @@ export function worldReader({ mine, today, fetchImpl = globalThis.fetch, log = (
       answers.push({ id, yt: video, suggestions: got });
       if (polite) await pause(polite);
     }));
-    await pool(jobs, rules.concurrency);
+    // 🛒 The shopping box, from the main radar's own thirteen countries. An answer it did not give is
+    // not a failure of the world's reading (it can only hold a name back).
+    const shopJobs = SHOP.ids.map((id) => async () => {
+      if (run.stopped) return;
+      run.shop.asked++;
+      const got = await askBox(fetchImpl, key, { hl: "en", gl: id, shop: true });
+      if (got) run.shop.answered++;
+      answers.push({ id, sh: true, suggestions: got });
+      if (polite) await pause(polite);
+    });
+    await pool([...jobs, ...shopJobs], rules.concurrency);
     // The place it was born, by its own name in its own language.
     let origin = null;
     const o = ORIGINS[String(country || "").toUpperCase()];
@@ -78,6 +88,7 @@ export function worldReader({ mine, today, fetchImpl = globalThis.fetch, log = (
     const w = worldReading({ phrase: key, answers, origin, d: today });
     if (w.state === "UNMEASURED") return null;
     st[key] = cleanWorld(w);
+    if (st[key].shop?.answered) { run.shop.names++; if (st[key].why && !worldVerdictBare(st[key])) run.shop.alone++; }
     return st[key];
   };
   /** Why a name is not before the world today (counted for the log), or null when it is. */
@@ -90,6 +101,7 @@ export function worldReader({ mine, today, fetchImpl = globalThis.fetch, log = (
   const report = () => {
     if (!run.names && run.door === null) return;
     log(`the world, read for the names about to be written (gate 5: ${WORLD_IDS.length} countries, Google's search box and YouTube's): the door ${run.door ? "open" : "closed by its own rules or unreadable"} · names read ${run.names} · questions ${run.asked}, answered ${run.answered}${run.stopped ? " · stopped after too many unusable answers in a row" : ""} · ${Object.entries(run.why).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
+    if (run.shop.asked) log(`the shopping box (Google's own shopping search, the same public host, ${SHOP.ids.length} countries; it can only hold a name back): questions ${run.shop.asked}, answered ${run.shop.answered} · names it was read for ${run.shop.names} · names it alone held back today (the search box and YouTube read them before the world) ${run.shop.alone}`);
   };
   return { read, why, report, run };
 }
