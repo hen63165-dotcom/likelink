@@ -5,8 +5,20 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RULES, edgeRun, edgeVerdict } from "../../radar-v3/lib/edgeLab.js";
+import { DOORS, LEAD, leadRun } from "../../radar-v3/lib/leadLab.js";
 
 const readJson = (p, fallback) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return fallback; } };
+
+export function leadLines(r, { lead = LEAD } = {}) {
+  const name = { stores: `stores (${lead.stores}+ different stores listing the name unsold)`, creators: "creators (haul videos naming it)", shops: "new web shops (a shop's name holding it)" };
+  const out = [`lead: winners (first read under ${lead.from} orders in 30 days, later ${lead.to}+) ${r.winners}, with a name ${r.withName} · names in the pool ${r.poolNames}, of them winners' ${r.winnerNames}`];
+  out.push(`lead: the simple ranking (top ${lead.k} by weekly pace) had ${r.ranking.caught} of the winners in its top at some morning; before their takeoff ${r.ranking.beforeT} (median ${r.ranking.leadT ?? "-"} days before)`);
+  for (const d of DOORS) {
+    const x = r.doors[d];
+    out.push(`lead: ${name[d]}: named ${x.named} winners · before the takeoff ${x.beforeT} (median ${x.leadT ?? "-"} days) · before the simple ranking ${x.beforeR} (median ${x.leadR ?? "-"} days) · of the ${x.namesNamed} pool names it named, ${x.namesWon} were winners' (${x.precisionPct ?? "-"}% against ${x.basePct ?? "-"}% of all names, p ${x.p === null ? "-" : Math.round(x.p * 10000) / 10000})`);
+  }
+  return out;
+}
 
 export function verdictLines(label, rows, v) {
   if (!rows.length) return [`edge ${label}: no tested morning yet`];
@@ -33,6 +45,11 @@ function main() {
     for (const line of verdictLines(label, rows, edgeVerdict(rows))) console.log(line);
   }
   console.log(`edge: took ${Math.round((Date.now() - t0) / 1000)} s`);
+  // 🏁 The lead lab (radar-v3/lib/leadLab.js): who named the winners first, the doors or the simple ranking.
+  const t1 = Date.now();
+  const state = { pool, items, prelaunch: readJson(join(dir, "prelaunch.json"), {}), hauls: readJson(join(dir, "hauls.json"), {}), shopWords: readJson(join(dir, "shop-words.json"), {}) };
+  for (const line of leadLines(leadRun(state))) console.log(line);
+  console.log(`lead: took ${Math.round((Date.now() - t1) / 1000)} s · a look back, never a sealed result`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();
