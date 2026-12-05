@@ -143,6 +143,31 @@ Trying several contenders and picking the best one on the same mornings would fl
 
 **The one firm reading on history:** among the early names (new, at most three stores of the pool listing the name), the fastest pace grew +10% within 3 days in 71.4% of picks, against a base rate of 5.1%. That is about fourteen times what a random early name does. The early race measures that forward with the real market and world check, from 6.12.
 
+### The guarantee lab: picks with a mathematical promise (5.12 night, run 47571775691)
+
+The owner asked for a breakthrough that is real. So instead of another order, this tested a different promise: name only the products the radar can stand behind, with a share of misses that a theorem bounds.
+
+**The method.** Conformal selection (Jin & Candès, JMLR 2023) with Benjamini–Hochberg. From the radar's graded past (the last 21 days, only outcomes known that morning), each listing gets a conformal p-value. The selected set's share of misses is at most α in expectation, provided the market behaves like its past. On a weak morning it names nothing.
+
+**Novelty.** One web search that night found the method only in research papers; no product-trend or e-commerce tool used it. The levels 0.1, 0.2 and 0.3 were fixed before the run.
+
+**Results on the later half (25.11–1.12):**
+
+| Question | α 0.1 (90% promised) | α 0.2 (80%) | α 0.3 (70%) | The same number of picks without the guarantee |
+|---|---|---|---|---|
+| Whole pool, 3 days +10% | 7 of 13, 53.8% · **broken** (p 0.001) | 7 of 15, 46.7% · **broken** (p 0.004) | 15 of 27, 55.6% · mean miss share 47.3%, above the promise | 9 of 14 (64.3%), 17 of 28 (60.7%) |
+| Early names, 3 days +10% | 3 of 3 · kept | 5 of 7 (71.4%) · mean miss share 17.9% a morning, kept | the same 7 · kept | 6 of 7 (85.7%) |
+| 7 days (both questions) | quiet: the calibration was never ready, or named nothing | | | |
+
+**What it shows:**
+- **The promise broke where it had enough picks to be judged.** The market of late November did not behave like its past three weeks. The top of the ranking hit less than the calibration expected, so a promise drawn from the past broke.
+- **Where it held, it held on 7 picks.** That is too few to stand on, and a blind list of the same size did better there.
+- **Knowing when to stay quiet did not beat speaking every morning.** At every level the blind list of the same size scored higher.
+
+So the guarantee is NOT used anywhere in the radar and nothing is said about it in public.
+
+**The lesson, the one real finding.** An accuracy computed on a tool's own past can break as soon as the market moves. This is why every self-measured accuracy a trend company publishes says little, and why the radar seals its calls in advance and lets the forward record grade them.
+
 ## Sources
 
 - Shein: [Sacra, Shein's rapid experimentation](https://sacra.com/chat/h/94036632-61a1-4e92-8fa8-fac11596eb3c/), [Shein Group, on-demand model](https://www.sheingroup.com/?p=4322), [Fortune 2022](https://fortune.com/2022/05/31/shein-zara-dupes-china-usa-fast-fashion-startup-genz), [Modaes, 5-day restock](https://www.modaes.com/global/companies/shein-7500-suppliers-and-four-letters-to-create-ultra-fast-fashion)

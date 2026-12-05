@@ -767,6 +767,19 @@ the whole pool. A look back, never a proof.
 
 The verdict chooses one contender on the earlier half and grades only it on the later half. No combination leads the ranking. The stack did worse: 48.6% against 58.6% on the whole pool at 3 days, 0-6-1, p 0.031; three weeks are too few to learn the weights without fitting noise. The fusion stays the council's order. On history, the fastest pace among early names grew +10% in 3 days in 71.4% of picks against a 5.1% base rate. That is a look back, never a proof.
 
+**📜 The guarantee lab** (5.12 night, `radar-v3/lib/guaranteeLab.js`, `tests/v3GuaranteeLab.test.mjs`, a step of "Radar V3 probe", run 47571775691). It tests conformal selection (Jin & Candès 2023):
+- From the last 21 days of graded outcomes known that morning, Benjamini–Hochberg names only the listings whose share of misses is at most α in expectation. On a weak morning it names nothing.
+- The levels 0.1, 0.2 and 0.3 were fixed before the run.
+
+On the later half the promise broke on the whole pool at 3 days:
+- α 0.1: 53.8% hits against 90% promised, p 0.001.
+- α 0.2: 46.7% against 80%, p 0.004.
+- α 0.3: a mean miss share of 47.3% against 30%.
+
+It held on the early names on 7 picks only. A blind list of the same size did better everywhere. At 7 days the calibration was never ready.
+
+A promise drawn from the past broke when the market moved. So it is not used in the radar; the forward sealed record decides.
+
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
 `radar-v3/lib/raceLab.js` (`tests/v3RaceLab.test.mjs`, a step of the probe beside the edge and lead labs)
