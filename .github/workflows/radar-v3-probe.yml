@@ -26,6 +26,8 @@ on:
       - scripts/radar-v3/replay-eval.mjs
       - radar-v3/lib/replay.js
       - radar-v3/lib/cohort.js
+      - scripts/radar-v3/edge-eval.mjs
+      - radar-v3/lib/edgeLab.js
 permissions:
   contents: write
 concurrency:
@@ -48,6 +50,7 @@ jobs:
           echo "names=$(echo "$files" | grep -c 'scripts/radar-v3/names-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "history=$(echo "$files" | grep -c 'scripts/radar-v3/history-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "eye=$(echo "$files" | grep -c 'scripts/radar-v3/eye-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "edge=$(echo "$files" | grep -cE 'scripts/radar-v3/edge-eval.mjs|radar-v3/lib/edgeLab.js' || true)" >> "$GITHUB_OUTPUT"
           echo "replay=$(echo "$files" | grep -c -e 'scripts/radar-v3/replay-eval.mjs' -e 'radar-v3/lib/replay.js' -e 'radar-v3/lib/cohort.js' || true)" >> "$GITHUB_OUTPUT"
       - name: The open models' library
         run: |
@@ -82,7 +85,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -91,6 +94,11 @@ jobs:
           mkdir -p hunter-in hunter-out
           gh release download radar --dir hunter-in --pattern state.enc --clobber
           node scripts/catalog/radar-state.mjs unpack hunter-in
+      # 🧭 The edge lab (radar-v3/lib/edgeLab.js): does a listing's store or kind, starting to run, pick the
+      # products that take off better than the simple ranking? A look back, read only, totals only.
+      - name: The edge lab
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.edge != '0' }}
+        run: node scripts/radar-v3/edge-eval.mjs hunter-in
       - name: The replay
         if: ${{ steps.changed.outputs.replay != '0' }}
         env:
