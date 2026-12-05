@@ -534,6 +534,31 @@ differently tells a true copy from a look-alike (`scripts/radar-v3/eye-eval.mjs`
   stick), and the line was chosen on the same pairs. It is a lead, not a rule: nothing in the hunter
   changes by it until a fresh sample with more truly copied products, read the same way, confirms it.
 
+## 🔁 The replay: the hunter's box on the radar's own past mornings (5.12, run 47500164200)
+
+A pick is graded only on its day, so the question was asked of history (`radar-v3/lib/replay.js`,
+`scripts/radar-v3/replay-eval.mjs`, `tests/v3Replay.test.mjs`): on every past morning the radar's state
+still holds, which objects would the box have named, and did they take off by the hunter's rule 2 within
+7 and 14 days, against the simple ranking (the fastest-growing objects of the same band) and chance? A
+morning sees only the listings first seen by then and their readings up to then; a window past the newest
+reading is open, never graded early.
+
+- **What the history holds.** The pool keeps a listing 21 days after it was last seen, so its oldest
+  listings start on 16.11: six mornings can be replayed (23–28.11) and only the 7-day window has its
+  readings (every 14-day window ends after 5.12, so it is open).
+- **What it showed.** Of about 1,600 objects a morning, two or three were inside the hunter's band
+  (3–40 stores, 50–800 orders, every refusal passed): a casual shoulder bag, a zircon ring and a water-drop
+  pendant, plain goods. The box named nothing on any morning (no object had two families, one from
+  outside the marketplace). The simple ranking and chance therefore chose the same three objects; none
+  took off (the bag 795 → 889 orders, the ring 590 → 582, the pendant 468 → 476): 0 of 3 for both.
+- **So.** The replay gives no grade to the box and no lead to anyone. The radar's pool is the
+  marketplace's best-selling new listings, so the small object several new stores start to sell is
+  almost never in it: the hunter's evidence has to come from its own doors (the makers, the stories,
+  the sparks), read forward and graded on their day. What a replay cannot read is said with it: the
+  market's quiet check and the world's reading were never kept per day, the pool lost every listing
+  unseen for 21 days, a listing's price and title are its latest, and only the radar's own title vectors
+  are used.
+
 ## 🔤 A name for a product written about in Japanese (5.12)
 
 A story from Japan (capsule toys, stationery, small goods) needs English store words before the
@@ -580,5 +605,7 @@ of them carrying the product's own name in brackets, the name handed to every mo
 
 That it finds a hit before the market. The first runs found no two-world object in the pool; the first
 launches from Japan measured on the marketplace gave two inside the band. The history test of 5.12 gave
-no grade either: read by eye, the picture model's "same object" was right for one product in ten. Only a
+no grade either: read by eye, the picture model's "same object" was right for one product in ten. The
+replay of the radar's six past mornings gave none: the box named nothing, and the three plain objects
+inside the band grew for no one. Only a
 record of marked candidates that later took off can show it; the first grades are due on 18.12.
