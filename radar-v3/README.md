@@ -323,10 +323,17 @@ new product, and asks the marketplace by name and picture whether the copies are
   `scripts/radar-v3/doors-born.mjs`: 82 sites, each by what it publishes for robots and by its own
   terms of use, every sentence about automated reading quoted in the run's log).
 - **Connected** (the feed open, the terms read, no sentence against automated reading): Monkey Business
-  and Animi Causa (Israel), Fred, Luckies, DOIY, Balvi, Archie McPhee, Fun in Motion, Flying Tiger,
-  Kawaii Pen Shop, Blippo, Stationery Pal, and (their terms read at a shop's standard address, run
-  47459445354) Mustard, Tangle and Kaiko Fidgets. Fifteen shops. (BigMouth's feed answered the probe and
-  then refused the hunter's own run twice, HTTP 403: a shop that refuses is not asked again.)
+  and Animi Causa (Israel), Fred, Luckies, DOIY, Balvi, Archie McPhee, Fun in Motion, Flying Tiger, and
+  (their terms read at a shop's standard address, run 47459445354) Mustard, Tangle and Kaiko Fidgets.
+  Twelve shops. (BigMouth's feed answered the probe and then refused the hunter's own run twice, HTTP
+  403: a shop that refuses is not asked again.)
+- **Taken out the day they were connected: the shops that resell** (Kawaii Pen Shop, Blippo, Stationery
+  Pal). The owner, 5.12, over a keychain of a famous bear that one of them listed as new: "what is this,
+  isn't the market saturated already?" It is. Those shops sell other makers' goods: their new products
+  that morning were licensed characters, makers' brands and the factories' own goods (the one true match
+  of the history test was theirs). A shop that resells is not a place a thing is born, so it is not a
+  door, and what it left in the memory left with it. The keychain itself was never written: it was read
+  on a dry run, and the world's reading (gate 5) held it back.
 - **Never read, by their own words:** OTOTO, Peleg Design, Daiso US and Notebook Therapy publish the same
   feed, and their terms of use forbid robots, spiders, automated collection or "automated systems to
   extract data". A site whose terms forbid it is not a door, whatever its robots.txt says.
@@ -354,9 +361,9 @@ new product, and asks the marketplace by name and picture whether the copies are
     maker's title is now read variant first, and a note about a pack, a size or a language is no part
     of the name (`makerTitle`).
   - The shops that resell (Kawaii Pen Shop, Blippo, Stationery Pal) listed 36 new products that morning,
-    most of them licensed characters or goods the marketplace already knows by name. Each door now
-    carries its own record (`doorRecord`, by the name's own answers only): a door most of whose new
-    products the marketplace already knows is asked last, never dropped. (This file first said one of
+    most of them licensed characters or goods the marketplace already knows by name. They were taken
+    out the same day (above). Every door that stays carries its own record (`doorRecord`, by the name's
+    own answers only): a door most of whose new products the marketplace already knows is asked last. (This file first said one of
     them was "already sold in 3,475 orders, by its picture, under other words". Read by eye the same
     day, that match was wrong: a white cat pen holder against a cat squishy. See the history test.)
   - A shop's feed is newest first on every shop read (15 of 15), with the same day's products in
@@ -418,7 +425,7 @@ day (the first: 18.12). A maker's shop dates every product it ever released, so 
 and the marketplace's answer today was to be their grade (`scripts/radar-v3/history-eval.mjs`, Actions →
 "Radar V3 probe", run 47465213904; `tests/v3History.test.mjs`). A look back, never a sealed result.
 
-- **What was read.** 15 shops, 375 products with their release day; 83 refused by the hunter's own gates
+- **What was read.** 15 shops (the three that resell among them, before they were taken out), 375 products with their release day; 83 refused by the hunter's own gates
   of words and price; 292 pictures read; 78 products asked about on the marketplace (16 or 15 of every
   age band from "this fortnight" to "over a year"), 3,734 listing photos read.
 - **What the eye said.** For 10 of the 78 it found at least one listing that "surely shows the same

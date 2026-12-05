@@ -616,6 +616,11 @@ export const LAUNCHES = Object.freeze({
     // Notebook Therapy. Not read while its terms are not found: Kikkerland.
     // BigMouth's feed answered the probe and then refused the hunter's own run twice (HTTP 403, runs
     // 47459445343 and 47460797332): a shop that refuses is not asked again.
+    // Kawaii Pen Shop, Blippo and Stationery Pal were connected for one morning (5.12) and taken out the
+    // same day (the owner, over a keychain of a famous bear: "what is this, isn't the market saturated
+    // already?"). They resell other makers' goods: their new products that morning were licensed
+    // characters, makers' brands and the factories' own goods (the one true match of the history test was
+    // theirs). A shop that resells is not a place a thing is born, so it is not a door.
     maker("monkeybusiness", "https://www.monkeybusiness.co.il", "IL", /\bmonkey business\b/gi),
     maker("animicausa", "https://www.animicausa.com", "IL", /\banimi causa\b/gi),
     maker("fred", "https://www.genuinefred.com", "US", /\b(?:genuine )?fred(?: (?:&|and) friends)?\b/gi),
@@ -625,9 +630,6 @@ export const LAUNCHES = Object.freeze({
     maker("mcphee", "https://mcphee.com", "US", /\b(?:archie )?mcphee\b/gi),
     maker("funinmotion", "https://funinmotiontoys.com", "US", /\bfun in motion\b/gi),
     maker("flyingtiger", "https://flyingtiger.com", "DK", /\bflying tiger(?: copenhagen)?\b/gi),
-    maker("kawaiipenshop", "https://kawaiipenshop.com", "US", /\bkawaii pen shop\b/gi),
-    maker("blippo", "https://www.blippo.com", "HK", /\bblippo\b/gi),
-    maker("stationerypal", "https://stationerypal.com", "CN", /\bstationery ?pal\b/gi),
     // Their terms were read at a shop's standard address (run 47459445354): no sentence against automated reading.
     maker("mustard", "https://www.justmustard.com", "GB", /\bmustard\b/gi),
     maker("tangle", "https://www.tanglecreations.com", "US", /\btangle(?: creations)?\b/gi),
@@ -685,7 +687,9 @@ export function feedPriceIls(block = "") {
 export function mergeLaunches(state = {}, door, entries = [], today, { rules = LAUNCHES } = {}) {
   const keepOf = (id) => rules.doors?.find((d) => d.id === id)?.keepDays || rules.keepDays;
   const cut = addDays(today, -rules.keepDays);
-  const items = Object.fromEntries(Object.entries(state?.items || {}).filter(([, v]) => v?.seen > addDays(today, -keepOf(v?.door))));
+  // A story of a door that is no longer a door leaves the memory with it (it is never asked about again).
+  const isDoor = new Set((rules.doors || []).map((d) => d.id));
+  const items = Object.fromEntries(Object.entries(state?.items || {}).filter(([, v]) => v?.seen > addDays(today, -keepOf(v?.door)) && (!v?.door || !isDoor.size || isDoor.has(v.door))));
   const def = rules.doors?.find((d) => d.id === door);
   const perRead = def?.perRead || Infinity;
   // 🐣 A maker's shop lists everything it sells. Its first reading only fills the memory: a product is new

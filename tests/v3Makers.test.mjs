@@ -20,7 +20,7 @@ const feedOf = (...entries) => `<?xml version="1.0"?><feed xmlns="http://www.w3.
 
 test("the makers' doors: a shop's own products' feed, and never a shop whose own terms forbid automated reading", () => {
   const makers = LAUNCHES.doors.filter((d) => d.kind === "maker");
-  assert.equal(makers.length, 15);
+  assert.equal(makers.length, 12);
   for (const d of makers) {
     assert.equal(d.feed, "/collections/all.atom");
     assert.match(d.site, /^https:\/\/[a-z0-9.-]+$/);
@@ -31,6 +31,12 @@ test("the makers' doors: a shop's own products' feed, and never a shop whose own
   // (BigMouth answered the probe and then refused the hunter's own run twice, HTTP 403: not asked again.)
   for (const closed of ["ototodesign.com", "peleg-design.com", "daisous.com", "notebooktherapy.com", "kikkerland.com", "bigmouthinc.com"]) assert.ok(!LAUNCHES.doors.some((d) => d.site.includes(closed)), closed);
   assert.deepEqual([MAKER.freshDays, MAKER.maxOriginalIls], [3, 300]);
+  // A shop that resells other makers' goods is not a place a thing is born (the owner, 5.12, over a keychain
+  // of a famous bear: "isn't the market saturated already?"): connected for one morning, taken out the same day.
+  for (const reseller of ["kawaiipenshop.com", "blippo.com", "stationerypal.com"]) assert.ok(!LAUNCHES.doors.some((d) => d.site.includes(reseller)), reseller);
+  // …and what such a door left in the memory leaves with it.
+  const left = mergeLaunches({ items: { "https://kawaiipenshop.com/products/x": { t: "A bear keychain", d: TODAY, seen: TODAY, door: "kawaiipenshop" }, "https://www.genuinefred.com/products/y": { t: "Crab Spoon Rest", d: TODAY, seen: TODAY, door: "fred" } }, days: [TODAY] }, "fred", [], TODAY).state;
+  assert.deepEqual(Object.keys(left.items), ["https://www.genuinefred.com/products/y"]);
   // The README says which shops are closed by their own words.
   assert.match(readFileSync("radar-v3/README.md", "utf8"), /OTOTO[\s\S]{0,200}terms/);
 });
