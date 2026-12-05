@@ -607,6 +607,28 @@ mornings and checked on the later half against the simple ranking, morning by mo
   naming a thing before its orders move — and only a lead measured in days (the cohort book, the Google
   race, the hunter's own picks) can show it; none has shown one yet.
 
+## 🏁 The lead lab: who named the products that took off first (5.12, runs 47520497513 and 47520621784)
+
+The edge lab answered which rule picks what keeps growing; the radar's claim is naming a thing before its
+orders move. `radar-v3/lib/leadLab.js` (`tests/v3LeadLab.test.mjs`, run beside the edge lab) reads the radar's
+own state, read only: a winner is a listing first read under a line of orders in 30 days that later crossed a
+higher one; the simple ranking noticed it the first morning it stood in its top 20; each door upstream of the
+orders named it the first day it named its name (3+ different stores listing it unsold, haul videos, new web
+shops' names). The line set first was 100 → 300; because it found two winners, 100 → 200 and 30 → 100 were
+read beside it, all three printed. A look back.
+
+- **100 → 300.** 2 winners of 6,000 listings (about three weeks). The simple ranking had one of them in its
+  top 11 days before it crossed. The doors named neither.
+- **100 → 200.** 5 winners. The ranking had 4 in its top, 3 of them before they crossed (median 6 days
+  before). The doors named none.
+- **30 → 100.** No winner.
+- **The doors' reach.** Of the pool's 4,333 names the stores door named 167, the creators 93, the new shops
+  42, and no name a door named belonged to a winner.
+- **So.** In the radar's own history the products that took off from small were seen first by their own
+  orders (the simple ranking, days ahead), and the doors upstream of the orders named none of them. Two to
+  five winners cannot settle it, so the cohort book keeps the question open forward; nothing here shows the
+  radar ahead of anyone.
+
 ## 🔤 A name for a product written about in Japanese (5.12)
 
 A story from Japan (capsule toys, stationery, small goods) needs English store words before the
@@ -656,5 +678,6 @@ launches from Japan measured on the marketplace gave two inside the band. The hi
 no grade either: read by eye, the picture model's "same object" was right for one product in ten. The
 replay of the radar's six past mornings gave none: the box named nothing, and the three plain objects
 inside the band grew for no one. The edge lab gave none: a listing's store and kind, read beside its own
-pace, tied the simple ranking at best. Only a
+pace, tied the simple ranking at best. The lead lab gave none: of the 2–5 listings that took off from
+small, the doors named none, and the simple ranking saw most of them days ahead. Only a
 record of marked candidates that later took off can show it; the first grades are due on 18.12.
