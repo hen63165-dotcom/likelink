@@ -543,7 +543,13 @@ export function oldestOf(products = [], name = "", { rules = HUNTER } = {}) {
 // robots.txt: the design and gadget press of the West, Japan and China, which writes about a product
 // when it is first shown. A press door is kept 60 days and at most 30 entries a reading (they publish
 // far more than a launch site, and most of it is not a product).
-const door = (id, site, feed, country, kind = "press", match = null) => Object.freeze({ id, site, feed, country, kind, ...(kind === "press" ? { keepDays: 60, perRead: 30 } : {}), ...(match ? { match } : {}) });
+const door = (id, site, feed, country, kind = "press", match = null) => Object.freeze({ id, site, feed, country, kind, ...(kind === "press" ? { keepDays: 60, perRead: 30 } : {}), ...(kind === "maker" ? { keepDays: 400, perRead: 30 } : {}), ...(match ? { match } : {}) });
+// 🐣 A maker's own shop (5.12): a design house, a maker of small fun things or a small chain that lists
+// its own new products in its shop's public feed (/collections/all.atom, after its own robots.txt).
+// `trade`: the maker's own name, never part of a product's name or of a question.
+const maker = (id, site, country, trade = null) => Object.freeze({ ...door(id, site, "/collections/all.atom", country, "maker"), ...(trade ? { trade } : {}) });
+/** A maker's door: what counts as new, and the dearest original still worth a look (the copy is what is cheap). */
+export const MAKER = Object.freeze({ freshDays: 3, maxOriginalIls: 300 });
 // A press wire carries every industry: only the releases whose own title names a cheap fun thing are kept.
 const WIRE_JA = /ガチャ|カプセルトイ|スクイーズ|ぷにぷに|もちもち|文具|文房具|おもちゃ|玩具|雑貨|ぬいぐるみ|キーホルダー|マスコット|食玩|ストレス解消|知育|100円|100均|ダイソー|セリア|スリーコインズ|3COINS/;
 export const LAUNCHES = Object.freeze({
@@ -586,6 +592,22 @@ export const LAUNCHES = Object.freeze({
     door("incrediblethings", "https://incrediblethings.com", "/feed/", "US"),
     door("gadgetflow", "https://thegadgetflow.com", "/feed/", "US"),
     door("popinsider", "https://thepopinsider.com", "/feed/", "US"),
+    // 🐣 Where a cheap fun thing is designed (probed 5.12, Actions run 47456978209): each shop's own
+    // products' feed, open by its own robots.txt, and its own terms of use read on the runner with no
+    // sentence against automated reading. Never read, by their own terms: OTOTO, Peleg Design, Daiso US.
+    maker("monkeybusiness", "https://www.monkeybusiness.co.il", "IL", /\bmonkey business\b/gi),
+    maker("animicausa", "https://www.animicausa.com", "IL", /\banimi causa\b/gi),
+    maker("fred", "https://www.genuinefred.com", "US", /\b(?:genuine )?fred(?: (?:&|and) friends)?\b/gi),
+    maker("luckies", "https://luckies.co.uk", "GB", /\bluckies(?: of london)?\b/gi),
+    maker("doiy", "https://doiydesign.com", "ES", /\bdoiy\b/gi),
+    maker("balvi", "https://balvi.com", "ES", /\bbalvi\b/gi),
+    maker("bigmouth", "https://bigmouthinc.com", "US", /\bbig ?mouth(?: inc\.?)?\b/gi),
+    maker("mcphee", "https://mcphee.com", "US", /\b(?:archie )?mcphee\b/gi),
+    maker("funinmotion", "https://funinmotiontoys.com", "US", /\bfun in motion\b/gi),
+    maker("flyingtiger", "https://flyingtiger.com", "DK", /\bflying tiger(?: copenhagen)?\b/gi),
+    maker("kawaiipenshop", "https://kawaiipenshop.com", "US", /\bkawaii pen shop\b/gi),
+    maker("blippo", "https://www.blippo.com", "HK", /\bblippo\b/gi),
+    maker("stationerypal", "https://stationerypal.com", "CN", /\bstationery ?pal\b/gi),
   ]),
 });
 // The ampersand is decoded last: "&amp;lt;" is the text "&lt;", never a "<" (decoded once, not twice).
@@ -619,9 +641,20 @@ export function parseLaunches(xml = "", today = null) {
     const d = Number.isFinite(when) ? new Date(when).toISOString().slice(0, 10) : today;
     if (!title || !/^https:\/\//.test(link) || !DAY.test(String(d || ""))) continue;
     const img = imageOf(b);
-    out.push({ title, link, d, ...(img ? { img } : {}) });
+    const p = feedPriceIls(b);
+    out.push({ title, link, d, ...(img ? { img } : {}), ...(p !== null ? { p } : {}) });
   }
   return out;
+}
+
+// A shop's feed names each product's own price and currency; in shekels by round fixed rates (a coarse gate).
+const CURRENCY = { USD: 3.7, EUR: 4, GBP: 4.7, ILS: 1, CAD: 2.7, AUD: 2.4, JPY: 0.024, DKK: 0.54, SEK: 0.35, NOK: 0.34, CHF: 4.2, HKD: 0.47, CNY: 0.51, KRW: 0.0027 };
+/** The price a shop's feed entry names for its product (its first variant), in shekels, or null. */
+export function feedPriceIls(block = "") {
+  const m = /<s:price\b[^>]*\bcurrency="([A-Z]{3})"[^>]*>\s*([\d.,]+)\s*<\/s:price>/.exec(String(block || ""));
+  if (!m || !CURRENCY[m[1]]) return null;
+  const x = Number(m[2].replace(/,/g, ""));
+  return Number.isFinite(x) && x > 0 ? Math.round(x * CURRENCY[m[1]]) : null;
 }
 
 /** The launches kept: each link once, with the day it was first read; old ones leave (a door may keep fewer days, and take fewer entries a reading). */
@@ -629,16 +662,31 @@ export function mergeLaunches(state = {}, door, entries = [], today, { rules = L
   const keepOf = (id) => rules.doors?.find((d) => d.id === id)?.keepDays || rules.keepDays;
   const cut = addDays(today, -rules.keepDays);
   const items = Object.fromEntries(Object.entries(state?.items || {}).filter(([, v]) => v?.seen > addDays(today, -keepOf(v?.door))));
-  const perRead = rules.doors?.find((d) => d.id === door)?.perRead || Infinity;
+  const def = rules.doors?.find((d) => d.id === door);
+  const perRead = def?.perRead || Infinity;
+  // 🐣 A maker's shop lists everything it sells. Its first reading only fills the memory: a product is new
+  // that morning only when the shop's own feed says it was published in the last days; from then on a
+  // product is new the morning the hunter first sees it. (A press door's entries are news by their nature.)
+  const isMaker = def?.kind === "maker";
+  const seeded = { ...(state?.seeded || {}) };
+  const first = isMaker && !seeded[door];
+  const freshFrom = addDays(today, -MAKER.freshDays);
   let fresh = 0;
   for (const e of entries.slice(0, perRead)) {
     // A story kept before pictures were read (until 4.12) gains its picture while its feed still carries it.
     if (items[e.link]) { if (e.img && !items[e.link].img) items[e.link] = { ...items[e.link], img: e.img }; continue; }
-    items[e.link] = { t: e.title, d: e.d, seen: today, door, ...(e.img ? { img: e.img } : {}) };
-    fresh++;
+    const title = def?.trade ? String(e.title).replace(def.trade, " ").replace(/\s+/g, " ").replace(/^[\s|:–—-]+|[\s|:–—-]+$/g, "").trim() : e.title;
+    if (!title) continue;
+    const old = first && !(e.d >= freshFrom && e.d <= today);
+    // An old product of a first reading is remembered as seen long ago (its own day, never later than the fresh window).
+    const seen = old ? (e.d < freshFrom ? e.d : addDays(freshFrom, -1)) : today;
+    if (old && seen <= addDays(today, -keepOf(door))) continue; // too old to remember at all
+    items[e.link] = { t: title, d: e.d, seen, door, ...(e.img ? { img: e.img } : {}), ...(Number.isFinite(e.p) ? { p: e.p } : {}) };
+    if (!old) fresh++;
   }
+  if (isMaker && entries.length) seeded[door] ||= today;
   const days = [...new Set([...(state?.days || []), today])].filter((d) => d > cut).sort();
-  return { state: { items, days }, fresh };
+  return { state: { items, days, ...(Object.keys(seeded).length ? { seeded } : {}) }, fresh };
 }
 
 /**
@@ -770,8 +818,9 @@ export function pictureVerdict(m, a, p, { rules = HUNTER } = {}) {
  * for either, which proved nothing). So AHEAD stands only when:
  *   - the name is a product's own (a person's, the title's phrase, or the title's words its picture
  *     agrees with), never a kind alone, and never words made from a translation unless a person wrote them;
- *   - for a name the hunter made itself, the store understood the question: it answered with at least
- *     `kinMin` things of the story's kind (photos at the `kin` line or nearer), and none of them is it.
+ *   - for a name the hunter made itself, the store understood the question: its own answer for that
+ *     name holds at least `kinMin` things of the story's kind (photos at the `kin` line or nearer), and
+ *     none of them is it.
  * Otherwise the story is UNCLEAR: shown with the nearest photos, for a person's eye. EARLY from a kind
  * alone is UNCLEAR too (its listings hold the kind's words, not the product's).
  */
@@ -780,10 +829,17 @@ export function storyVerdict(m, a, p, { named = null, hand = false, translated =
   const v = pictureVerdict(m, a, p, { rules });
   if (named === "kind" && (v === "AHEAD" || v === "EARLY")) return "UNCLEAR";
   if (v !== "AHEAD") return v;
-  // A name a person wrote is a question a person vouches for; the two guards are for the hunter's own.
+  // A name a person wrote is a question a person vouches for; the guards are for the hunter's own.
   if (hand) return "AHEAD";
-  if (translated) return "UNCLEAR";
-  if ((p?.kin || 0) < STORY.kinMin) return "UNCLEAR";
+  // 5.12 (a dry run's false "not sold yet": a review's headline gave the name "expert toys mark", the
+  // store answered nothing for it, and four toys it answered for a kind made it look understood): the
+  // store understood a name only when ITS OWN answer for that name holds things of the story's kind.
+  // A name the store answers with nothing, or with other kinds of things, is no question at all.
+  // (A reading kept before 5.12 has no `kinOwn` and reads UNCLEAR until it is taken again.)
+  if ((p?.kinOwn || 0) < STORY.kinMin) return "UNCLEAR";
+  // Words a translation model made: only a name's model (`named: "model"`, the open instruction model
+  // that reads the product's own name) may stand, and only on the store's own answer above.
+  if (translated && named !== "model") return "UNCLEAR";
   return "AHEAD";
 }
 
@@ -816,6 +872,9 @@ export function storyRefusal(title = "") {
   if (hasBrandName(t) || id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || FAMOUS.test(t) || FAMOUS_JA.test(t) || /\b[\w'’.!-]+\s+[x×]\s+[A-Z]/.test(t)) return "brand";
   if (id === "unlisted_kind" || isNotListedKind(t) || RUDE.test(t)) return "unlisted";
   if (isSeasonal(t) || isWeatherSeasonal(t) || /クリスマス|お正月|年賀|干支|バレンタイン|ハロウィン|\b(?:stocking stuffers?|ugly sweater|advent|xmas|menorah|holidays?|secret santa|black friday|cyber monday)\b/i.test(t)) return "seasonal";
+  // A review of a product is about a product someone already sells; "by <a person's name>" is a person's own line.
+  if (/\b(?:expert|hands-on|full|video|our|the) review\b|\breview:|^review\b/i.test(t)) return "not_a_thing";
+  if (/\bby [A-Z][a-z]+ [A-Z][a-z]+\b/.test(t)) return "brand";
   if (NOT_A_THING_JA.test(t) || TRADE_NEWS.test(t)) return "not_a_thing";
   if (impulseRefusal({ name: t, price: 1 }) || PRESS_TECH.test(t) || (titlePriceIls(t) ?? 0) > IMPULSE.maxPrice) return "not_impulse";
   return null;
@@ -1129,7 +1188,7 @@ export function publicLines({ box, tally, picks, record, sha = null, ots = null,
   if (clock) out.push(clock.days >= 2 && Number.isFinite(clock.steps) ? `listing-number clock: ${clock.ok ? "proven" : "not proven"} · ${clock.days} days ${clock.from} → ${clock.to} · rose on ${Math.round(clock.steps * 100)}% of the steps · pace ${Math.round(clock.perDay * 1e5) / 1e5} a day` : `listing-number clock: not measured (${clock.days} days)`);
   if (season) out.push(season.trusted === false ? "year-ago reading: failed its own self-check today, so it is not used" : `year-ago reading: asked ${season.asked} · comes back every year ${season.seasonal} · steady ${season.steady} · unmeasured ${season.unmeasured}`);
   if (launches) out.push(`launches upstream (collected, not counted): ${launches.doors.map((d) => `${d.id} ${d.state}${d.state === "OK" ? ` · ${d.entries} in the feed, ${d.fresh} new` : ""}`).join(" · ")} · kept ${launches.kept} over ${launches.days} days`);
-  if (launches?.verdicts) out.push(`launches on the marketplace, by their names alone (shown; from gate ${GATE} a pick also needs the picture's word): named ${launches.named} · measured ${launches.measured} · ${Object.entries(launches.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
+  if (launches?.verdicts) out.push(`launches on the marketplace, by their names alone (shown; from gate 4 a pick also needs the picture's word): named ${launches.named} · measured ${launches.measured} · ${Object.entries(launches.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
   if (launches?.ahead) out.push(`before the first store, by their names alone (the store's whole answer for the name, under ${HUNTER.band.min} stores, quiet, an impulse kind; shown, a pick also needs the picture's word): ${Object.entries(launches.ahead).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
   if (eyes) out.push(`the owner's eye test: marked ${eyes.all} · wow ${eyes.wow} · known ${eyes.known} · junk ${eyes.junk} · wow share ${eyes.wowPct ?? "-"}% (her goal ${eyes.goalPct}%)`);
   if (picks && (picks.seasonal || picks.old)) out.push(`refused after the market: returns every year ${picks.seasonal.length} · old on the market by the clock ${picks.old.length}`);

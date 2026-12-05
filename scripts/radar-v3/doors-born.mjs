@@ -34,6 +34,12 @@ export const BORN = [
   ["firebox", "https://firebox.com"], ["menkind", "https://www.menkind.co.uk"], ["uncommon goods", "https://www.uncommongoods.com"], ["perpetual kid", "https://www.perpetualkid.com"], ["stationery pal", "https://stationerypal.com"], ["kawaii pen shop", "https://kawaiipenshop.com"], ["notebook therapy", "https://notebooktherapy.com"], ["blippo", "https://www.blippo.com"], ["japan trend shop", "https://www.japantrendshop.com"],
 ];
 
+// Asked on this change only (the rest of the list was read on 5.12, Actions run 47456978209): the shops
+// whose products' feed is open and whose terms were not found from their front page. A shop's standard
+// terms address is tried when its front page links none.
+export const ASK = new Set(["kikkerland", "mustard", "tangle", "kaiko fidgets", "notebook therapy"]);
+const TERMS_PATHS = ["/policies/terms-of-service", "/pages/terms-of-service", "/pages/terms-and-conditions", "/pages/terms-conditions", "/terms"];
+
 const AUTO = /robot|spider|scrap|crawl|automat|data.?min|harvest|systematic|bulk|スクレイピング|クローリング|クローラ|自動|ロボット|機械的|크롤링|스크래핑|자동화|로봇|매크로/i;
 const TERMS_LINK = /terms|conditions|legal|site-?policy|sitepolicy|policy|利用規約|サイトポリシー|ご利用|規約|이용약관|약관/i;
 
@@ -107,7 +113,15 @@ async function one([id, site]) {
     const seen = new Set();
     const pages = [];
     for (const l of links) { try { const u = new URL(l.href, home.url || site); if (u.origin === new URL(home.url || site).origin && /terms|conditions|legal|policy|kiyaku|規約|약관|agreement/i.test(u.pathname + l.text) && !/privacy|cookie|shipping|refund|return/i.test(u.pathname) && !seen.has(u.pathname)) { seen.add(u.pathname); pages.push(u); } } catch { /* not an address */ } }
-    if (!pages.length) out.push(`   terms: no link to its terms found on its front page (${home.status || home.err})`);
+    if (!pages.length) {
+      // No link on its front page: a shop's standard terms addresses, each after its own rules.
+      for (const tp of TERMS_PATHS) {
+        if (!rb.allows(tp)) continue;
+        const r = await get(`${site}${tp}`, { accept: "text/html" });
+        if (r.status === 200 && sentencesOf(r.text).length >= 20) { pages.push(new URL(`${site}${tp}`)); break; }
+      }
+      if (!pages.length) out.push(`   terms: none found on its front page (${home.status || home.err}) or at a shop's standard addresses`);
+    }
     for (const u of pages.slice(0, 2)) {
       if (!rb.allows(u.pathname)) { out.push(`   terms ${u.pathname}: closed by its rules`); continue; }
       const r = await get(u.href, { accept: "text/html" });
@@ -121,9 +135,10 @@ async function one([id, site]) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  console.log(`=== where a cheap fun thing is designed: ${BORN.length} sites, each by what it publishes for robots and by its own terms`);
+  const list = ASK.size ? BORN.filter(([id]) => ASK.has(id)) : BORN;
+  console.log(`=== where a cheap fun thing is designed: ${list.length} of ${BORN.length} sites asked now, each by what it publishes for robots and by its own terms`);
   let k = 0;
-  const results = new Array(BORN.length);
-  await Promise.all(Array.from({ length: 6 }, async () => { while (k < BORN.length) { const i = k++; try { results[i] = await one(BORN[i]); } catch (e) { results[i] = [`${BORN[i][0]} · failed (${String(e?.message || e).slice(0, 60)})`]; } } }));
+  const results = new Array(list.length);
+  await Promise.all(Array.from({ length: 6 }, async () => { while (k < list.length) { const i = k++; try { results[i] = await one(list[i]); } catch (e) { results[i] = [`${list[i][0]} · failed (${String(e?.message || e).slice(0, 60)})`]; } } }));
   for (const lines of results) for (const l of lines || []) console.log(l);
 }

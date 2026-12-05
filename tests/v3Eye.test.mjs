@@ -93,12 +93,20 @@ test("two keys: a story's pick needs its name AND its picture (the owner, 4.12: 
   assert.equal(pictureVerdict(none, none, { ...read({ asked: 3 }), state: "UNREAD" }), "UNCLEAR");
   // A story the hunter asked about by itself: "not sold yet" also needs a product's own name (never a
   // kind alone, never words made from a translation) and a store that understood the question.
-  const ok = read({ kin: 6 });
+  // (5.12: the things of its kind must be in the store's own answer for the NAME, `kinOwn`.)
+  const ok = read({ kin: 6, kinOwn: 4 });
   assert.equal(storyVerdict(none, none, ok, { named: "picture-words" }), "AHEAD");
   assert.equal(storyVerdict(none, none, ok, { named: "title" }), "AHEAD");
   assert.equal(storyVerdict(none, none, ok, { named: "kind" }), "UNCLEAR");
   assert.equal(storyVerdict(none, none, ok, { named: "picture-words", translated: true }), "UNCLEAR", "4.12: 'going use product' for a plush wrist rest");
   assert.equal(storyVerdict(none, none, read({ kin: 1 }), { named: "picture-words" }), "UNCLEAR", "4.12: 'hottest holiday toys', and nothing of any kind came back");
+  // 5.12, a dry run's false "not sold yet": a review's headline gave the name "expert toys mark"; the store
+  // answered NOTHING for it, and four toys it answered for a kind ("stacking game") made it look understood.
+  assert.equal(storyVerdict(none, none, read({ kin: 4, kinOwn: 0 }), { named: "picture-words" }), "UNCLEAR", "the name's own answer held nothing of its kind");
+  assert.equal(storyVerdict(none, none, read({ kin: 6 }), { named: "title" }), "UNCLEAR", "a reading kept before 5.12 has no kinOwn: unclear until taken again");
+  // A name the open instruction model made from the product's own name may stand, on the store's own answer only.
+  assert.equal(storyVerdict(none, none, ok, { named: "model", translated: true }), "AHEAD");
+  assert.equal(storyVerdict(none, none, read({ kin: 6, kinOwn: 2 }), { named: "model", translated: true }), "UNCLEAR");
   assert.equal(STORY.kinMin, 3);
   // A name a person wrote is a question a person vouches for.
   assert.equal(storyVerdict(none, none, read({ kin: 0 }), { named: "hand", hand: true, translated: true }), "AHEAD");

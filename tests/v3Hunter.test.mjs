@@ -678,7 +678,9 @@ test("launches upstream: a site's own feed is read as title, link and day; each 
   // (read from a runner on 3.12 and 4.12). Every one is an https site and a feed path, never a store's page.
   assert.deepEqual(LAUNCHES.doors.map((d) => d.id), ["makuake", "yankodesign", "designboom", "core77", "gadgeteer", "newatlas", "coolthings", "gizmodo-jp", "gigazine", "ifanr", "sspai", "shutupandtakemymoney", "thisiswhyimbroke", "theawesomer", "odditymall", "soranews24", "supercutekawaii", "toybook", "toyinsider", "toyworldmag",
     // 4.12, the doors of cheap fun things (probe run 47308150755).
-    "iemone", "yomuno", "rocketnews24", "pouch", "hobbywatch", "buntobi", "kitan", "sota", "prtimes", "greenhead", "incrediblethings", "gadgetflow", "popinsider"]);
+    "iemone", "yomuno", "rocketnews24", "pouch", "hobbywatch", "buntobi", "kitan", "sota", "prtimes", "greenhead", "incrediblethings", "gadgetflow", "popinsider",
+    // 🐣 Makers' own shops (5.12; tests/v3Makers.test.mjs).
+    "monkeybusiness", "animicausa", "fred", "luckies", "doiy", "balvi", "bigmouth", "mcphee", "funinmotion", "flyingtiger", "kawaiipenshop", "blippo", "stationerypal"]);
   // Open and left out after an eye over their first reading (4.12): grape's feed is lifestyle articles and
   // sale round-ups, Kawaii Kakkoii Sugoi's is anime and music news. Neither shows products.
   for (const id of ["grape", "kawaiikakkoiisugoi"]) assert.ok(!LAUNCHES.doors.some((d) => d.id === id));
@@ -688,7 +690,9 @@ test("launches upstream: a site's own feed is read as title, link and day; each 
   assert.equal(LAUNCHES.doors.filter((d) => d.match).length, 1);
   assert.deepEqual([LAUNCHES.doors[0].kind, LAUNCHES.doors[0].feed, LAUNCHES.doors[0].keepDays], ["launch", "/rss/", undefined]);
   for (const d of LAUNCHES.doors) { assert.match(d.site, /^https:\/\/[a-z0-9.-]+$/); assert.match(d.feed, /^\/[\w./-]*$/); assert.ok(!/amazon|temu|shein|aliexpress|tiktok|ebay|etsy|walmart/.test(d.site), `${d.id} is a store's own page`); }
-  for (const d of LAUNCHES.doors.slice(1)) assert.deepEqual([d.kind, d.keepDays, d.perRead], ["press", 60, 30]);
+  for (const d of LAUNCHES.doors.slice(1).filter((x) => x.kind !== "maker")) assert.deepEqual([d.kind, d.keepDays, d.perRead], ["press", 60, 30]);
+  // 🐣 A maker's own shop: its products' feed, kept long (a shop lists what it sells for months).
+  for (const d of LAUNCHES.doors.filter((x) => x.kind === "maker")) assert.deepEqual([d.feed, d.keepDays, d.perRead, d.trade instanceof RegExp], ["/collections/all.atom", 400, 30, true]);
   // A press door takes at most 30 entries a reading and keeps them 60 days; a launch stays 180.
   const many = Array.from({ length: 45 }, (_, k) => ({ title: `thing ${k}`, link: `https://www.yankodesign.com/p/${k}/`, d: TODAY }));
   const press = mergeLaunches({ items: { "https://www.makuake.com/project/old/": { t: "old launch", d: day(-100), seen: day(-100), door: "makuake" }, "https://www.yankodesign.com/p/old/": { t: "old story", d: day(-100), seen: day(-100), door: "yankodesign" } }, days: [day(-100)] }, "yankodesign", many, TODAY);

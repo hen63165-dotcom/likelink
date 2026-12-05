@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { EYE, WOW_KNOWN, WOW_LABELS, WOW_TEMPLATES, aucOf, nearness, sameObject, wowOf, wowSelfCheck } from "../../radar-v3/lib/eye.js";
 import { contentWords, kindVocab, pictureKinds, pictureWords, questionsOf, titleQueries } from "../../radar-v3/lib/naming.js";
-import { AHEAD, HUNTER, impulseRefusal, pictureBase, quietOf, storyRefusal, storyVerdict } from "../../radar-v3/lib/hunter.js";
+import { AHEAD, HUNTER, MAKER, impulseRefusal, pictureBase, quietOf, storyRefusal, storyVerdict } from "../../radar-v3/lib/hunter.js";
 import { phrasesOf } from "../../src/lib/growth/radarDiscovery.js";
 import { keyOf, namesAThing } from "../../src/lib/growth/beforeNoise.js";
 import { isStorePhoto, labelVectors, storeThumb } from "./eye.mjs";
@@ -192,7 +192,7 @@ async function readStory({ st, eye, sv, q, today, measure, counter, rules, left 
     if (all.rep && Number.isFinite(all.similar)) { a = { ...m, similar: all.similar, ...all.rep, pages: all.pages }; rowsOfName = all.rows || rowsOfName; }
   }
   const byId = new Map();
-  for (const r of rowsOfName.slice(0, a.pages > 1 ? 150 : rules.perName)) byId.set(r.id, { ...r, named: holds(q.queries[0], r.title) });
+  for (const r of rowsOfName.slice(0, a.pages > 1 ? 150 : rules.perName)) byId.set(r.id, { ...r, named: holds(q.queries[0], r.title), own: true });
   let asked = 1;
   for (const extra of q.queries.slice(1)) {
     if (left() < 30_000) break;
@@ -221,7 +221,7 @@ async function readStory({ st, eye, sv, q, today, measure, counter, rules, left 
     try { const { v } = await eye.picture(url); st.photos[r.id].g = packVec(v); r.vs = readingsOf(st.photos[r.id]); counter.read++; seconds++; } catch { counter.failed++; }
   }
   if (seconds) p = sameObject(sv, withVec, { rules });
-  return { m, a, p: { d: today, state: p.state, asked, read: p.read, unread: p.unread, listings: p.listings, stores: p.stores, orders: p.orders, price: p.price, maybeListings: p.maybeListings, maybeStores: p.maybeStores, maybeOrders: p.maybeOrders, named: p.named, kin: p.kin, best: p.best }, top: p.top, rows: withVec };
+  return { m, a, p: { d: today, state: p.state, asked, read: p.read, unread: p.unread, listings: p.listings, stores: p.stores, orders: p.orders, price: p.price, maybeListings: p.maybeListings, maybeStores: p.maybeStores, maybeOrders: p.maybeOrders, named: p.named, kin: p.kin, kinOwn: p.kinOwn, ownRead: p.ownRead, best: p.best }, top: p.top, rows: withVec };
 }
 
 /** The store's own product phrases as vectors (made once a phrase; the newest list each run). */
@@ -294,7 +294,8 @@ export async function storyPass({ mine, state = {}, names = {}, today, eye, look
     const s = st.stories?.[link];
     if (!s?.v) { tally.noPicture++; continue; }
     if (!hand) {
-      const why = storyRefusal(it.t);
+      // 🐣 A maker's original far over the impulse line is not the kind of thing whose copy is an impulse buy.
+      const why = storyRefusal(it.t) || (Number.isFinite(it.p) && it.p > MAKER.maxOriginalIls ? "not_impulse" : null);
       if (why) { tally.refused[why] = (tally.refused[why] || 0) + 1; continue; }
       if (titleQueries(it.t).why === "not_one_product") { tally.notOneProduct++; continue; }
       if (!look.trusted) { tally.gateNotTrusted++; continue; }
@@ -371,6 +372,37 @@ export async function controlPass({ mine, state = {}, objects = [], want = 0, to
     if (r?.auto?.verdict === "EARLY") out.push({ name: o.name, s, ...r.auto });
   }
   log(`controls for the story picks, measured by name and picture: asked ${tried} · kept ${out.length}`);
+  return out;
+}
+
+/**
+ * Things that come with a name and no picture of their own (a spark from the search box): each is asked
+ * about by its name, and the picture's key is the stores' own agreement: the best seller whose title
+ * holds the name stands where a story's picture stands, and the other listings' photos are read beside
+ * it. `things`: [{ key, name }]. Returns each with its verdict; a name no listing holds is shown as that
+ * and can never be a pick (there is no picture to hold anything against).
+ */
+export async function namePass({ mine, state = {}, things = [], today, eye, measure, rules = EYE, budgetMs = 180_000 } = {}) {
+  if (!eye || !measure || !things.length) return [];
+  const t0 = Date.now();
+  const left = () => budgetMs - (Date.now() - t0);
+  const st = (mine.eye ||= {});
+  st.photos ||= {};
+  st.words ||= {};
+  const vocab = await vocabOf(st, eye, state.pool);
+  const counter = { read: 0, failed: 0, bytes: new Map() };
+  const out = [];
+  for (const t of things) {
+    if (left() < 30_000) { out.push({ ...t, verdict: "UNREAD" }); continue; }
+    let first = null;
+    try { first = await measure(t.name, { suggest: false, pages: 1 }); } catch { first = null; }
+    const top = (first?.rows || []).find((r) => holds(t.name, r.title) && isStorePhoto(storeThumb(r.image)));
+    if (!top) { out.push({ ...t, verdict: first ? "NO_LISTING_HOLDS_THE_NAME" : "UNREAD", similar: Number.isFinite(first?.similar) ? first.similar : null }); continue; }
+    let s = null;
+    try { const { v, vs } = await eye.picture(storeThumb(top.image)); s = { v: packVec(v), ...(vs?.[1] ? { c: packVec(vs[1]) } : {}) }; } catch { out.push({ ...t, verdict: "UNREAD" }); continue; }
+    const r = await askStore({ st, eye, vocab, s, title: t.name, hand: t.name, today, measure, counter, rules, left });
+    out.push(r ? { ...t, s, ...r.auto } : { ...t, verdict: "UNCLEAR" });
+  }
   return out;
 }
 

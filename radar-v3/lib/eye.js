@@ -146,8 +146,9 @@ export function nearness(a = [], b = []) {
 /**
  * A story's picture against the photos of the listings the store answered for its questions.
  * `story`: the story picture's readings (one vector, or several: whole and centre).
- * `rows`: [{ id, shop, orders, price, vs, named }] (vs: the listing photos' readings, absent when unread;
- * named: its title holds every word of the product's name).
+ * `rows`: [{ id, shop, orders, price, vs, named, own }] (vs: the listing photos' readings, absent when unread;
+ * named: its title holds every word of the product's name; own: the store answered it for the name itself,
+ * not for a kind or another phrasing).
  * Returns three counts, each with its stores, orders together and median price:
  *   the listings that surely show the same object (`listings`, `stores`, `orders`, `price`);
  *   those that may (`maybe*`: from the near line up, the sure ones included);
@@ -157,7 +158,7 @@ export function nearness(a = [], b = []) {
 export function sameObject(story = [], rows = [], { rules = EYE } = {}) {
   const has = (v) => (Array.isArray(v?.[0]) ? v.some((x) => x?.length) : Boolean(v?.length));
   const none = { listings: 0, stores: 0, orders: 0, price: null };
-  if (!has(story)) return { state: "NO_PICTURE", read: 0, unread: rows.length, ...none, maybeListings: 0, maybeStores: 0, maybeOrders: 0, named: none, kin: 0, best: null, top: [] };
+  if (!has(story)) return { state: "NO_PICTURE", read: 0, unread: rows.length, ...none, maybeListings: 0, maybeStores: 0, maybeOrders: 0, named: none, kin: 0, kinOwn: 0, ownRead: 0, best: null, top: [] };
   const seen = rows.filter((r) => has(r?.vs));
   const scored = seen.map((r) => ({ ...r, sim: nearness(story, r.vs) })).sort((a, b) => b.sim - a.sim || (String(a.id) < String(b.id) ? -1 : 1));
   const storesOf = (list) => new Set(list.map((r) => String(r.shop || "")).filter((s) => /^\d{3,20}$/.test(s))).size;
@@ -175,6 +176,10 @@ export function sameObject(story = [], rows = [], { rules = EYE } = {}) {
     maybeOrders: maybe.orders,
     named: group(scored.filter((r) => r.named && r.sim >= rules.confirm)),
     kin: scored.filter((r) => r.sim >= rules.kin).length,
+    // …and how many of them the store answered for the name itself (`own` rows): a name the store answers
+    // with nothing of the story's kind is not a question the store understood.
+    kinOwn: scored.filter((r) => r.own && r.sim >= rules.kin).length,
+    ownRead: scored.filter((r) => r.own).length,
     best: scored.length ? Math.round(scored[0].sim * 1000) / 1000 : null,
     top: scored.slice(0, 6).map((r) => ({ id: r.id, sim: Math.round(r.sim * 1000) / 1000, named: Boolean(r.named) })),
   };

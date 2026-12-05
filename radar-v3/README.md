@@ -305,6 +305,41 @@ read for its name (`radar-v3/lib/world.js`, `scripts/radar-v3/world.mjs`, `tests
   shows what people already type, so a store that lists a thing nobody searches yet is not seen by it;
   the marketplace's own answer and the eye still stand beside it. Up to 16 names a run.
 
+## 🐣 Where a cheap fun thing is designed: the makers' doors (5.12)
+
+The owner, 5.12: "for every door that is closed there is another way… worldwide". The eye's first runs
+showed where an impulse hit is born: the crab-shaped spoon holder the press called new was already sold
+in thousands on the marketplace under other words, a copy of a design house's own product. So the
+hunter reads the design houses, the makers and the small chains themselves, the morning they list a
+new product, and asks the marketplace by name and picture whether the copies are there yet.
+
+- **The door.** A shop's own products' feed (`/collections/all.atom`: each product's name, picture, day
+  and price), after its own robots.txt. Probed from a runner on 5.12 (Actions run 47456978209,
+  `scripts/radar-v3/doors-born.mjs`: 82 sites, each by what it publishes for robots and by its own
+  terms of use, every sentence about automated reading quoted in the run's log).
+- **Connected** (the feed open, the terms read, no sentence against automated reading): Monkey Business
+  and Animi Causa (Israel), Fred, Luckies, DOIY, Balvi, BigMouth, Archie McPhee, Fun in Motion, Flying
+  Tiger, Kawaii Pen Shop, Blippo, Stationery Pal.
+- **Never read, by their own words:** OTOTO, Peleg Design and Daiso US publish the same feed, and their
+  terms of use forbid robots, spiders and automated collection. A site whose terms forbid it is not a
+  door, whatever its robots.txt says.
+- **Open, their terms not found from their front page** (so nothing is asked until they are read):
+  Kikkerland, Mustard, Tangle, Kaiko Fidgets, Notebook Therapy.
+- **A maker's door is not a press door** (`kind: "maker"`, `mergeLaunches`). A shop lists everything it
+  sells, so its **first reading only fills the memory**: a product is new that morning only when the
+  shop's own feed says it was published in the last three days. From then on a product is new the
+  morning the hunter first sees it, whatever date the shop gives it. The maker's own name is taken out
+  of the product's name and is never part of a question. An original priced over ₪300 by the feed is
+  not the kind of thing whose copy is an impulse buy.
+- **What the hunter then says.** The same two keys and the same world reading as every story. A design
+  nobody copies yet reads "before the first store" and is graded the same way: the day three stores
+  sell it at an impulse price.
+- **Also probed open, not connected yet** (a sitemap of product pages, no feed: each new page would be
+  read once for its own picture and name): Qualia and Ken Elephant (capsule toys), Sonic and Kutsuwa
+  (stationery), HEMA, Søstrene Grene, Daiso Korea, Uncommon Goods.
+- **Its limit.** A shop's "published" day is the shop's own word. And a new design is not a hit: most
+  are never copied. The record says how many were.
+
 ## The doors outside AliExpress, read on 4.12 (Actions run 47283577605)
 
 - **Open, collected from 4.12** (each site's own feed, after its own robots.txt): the design and gadget

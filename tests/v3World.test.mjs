@@ -169,7 +169,9 @@ test("a morning's run: the control is written only before the world, and says so
   const c = await go(() => ({ status: 429, text: async () => "" }));
   assert.equal(c.mine.sheets[0].picks.length, 0);
   assert.equal(c.mine.world[control.name.toLowerCase()], undefined);
-  assert.ok(c.asked.length <= WORLD.maxFailures + WORLD.concurrency, "it went on asking a host that refuses");
+  // (The spark reader asks the same host for its own questions and stops the same way; these are the world's.)
+  const worldAsked = c.asked.filter((u) => u.searchParams.get("q") === control.name.toLowerCase());
+  assert.ok(worldAsked.length > 0 && worldAsked.length <= WORLD.maxFailures + WORLD.concurrency, "it went on asking a host that refuses");
   assert.ok(c.logs.some((l) => /stopped after too many unusable answers in a row/.test(l)));
   // No log of any of the three names a product.
   for (const r of [a, b, c]) assert.ok(!r.logs.join("\n").includes("spice"), "a product in the log");

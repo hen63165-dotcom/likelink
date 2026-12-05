@@ -17,7 +17,7 @@ import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } fro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, AHEAD, aheadVerdict, gradeAhead, pictureRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear, marketPasses, worldMark } from "../../radar-v3/lib/hunter.js";
+import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, AHEAD, aheadVerdict, gradeAhead, pictureRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear, marketPasses, worldMark, storyRefusal } from "../../radar-v3/lib/hunter.js";
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
 import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
@@ -27,8 +27,10 @@ import { OTS_CALENDARS, hexBytes, otsProof, toBase64 } from "../../src/lib/growt
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { loadEye } from "./eye.mjs";
-import { controlPass, lookPass, readAgain, storyPass } from "./look.mjs";
+import { controlPass, lookPass, namePass, readAgain, storyPass } from "./look.mjs";
+import { sparkPass } from "./sparks.mjs";
 import { worldReader } from "./world.mjs";
+import { SPARKS } from "../../radar-v3/lib/sparks.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
@@ -110,7 +112,8 @@ async function launchReads(mine, today, { net, fetchImpl, log }) {
       const before = new Set(Object.keys(st.items || {}));
       const got = mergeLaunches(st, d.id, entries, today);
       st = got.state;
-      for (const e of entries.slice(0, d.perRead || Infinity)) if (!before.has(e.link)) fresh.push({ door: d.id, ...e });
+      // New in this run: first seen this morning (a maker's first reading only fills the memory with its older products).
+      for (const e of entries.slice(0, d.perRead || Infinity)) if (!before.has(e.link) && st.items[e.link]?.seen === today) fresh.push({ door: d.id, ...e, title: st.items[e.link].t });
       doors.push({ id: d.id, state: entries.length ? "OK" : "EMPTY", entries: entries.length, fresh: got.fresh });
     } catch { doors.push({ id: d.id, state: "FAILED" }); }
   }
@@ -446,6 +449,35 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   if (translating) log(`translation (the radar's own open model): ${(await getTranslator()) ? "on this runner" : "not on this runner: a story in another language is asked about by its picture's kinds only"}`);
   const sp = await storyPass({ mine, state, names: handNames, today, eye: theEye, look, measure, translate: translating ? toEnglish : null, log });
   Object.assign(launches, { named: lc.named, measured: lc.measured, verdicts: lc.verdicts, ahead: lc.ahead });
+  // ✨ Sparks at the first makers and unboxers, read from the search box (radar-v3/lib/sparks.js): what
+  // the box completes after their opening words in the US, Korea and Japan, remembered every morning. A
+  // thing the box did not offer on any earlier morning is a spark, and is asked about on the marketplace
+  // by its name and by the stores' own pictures. A spark in another language needs its English name
+  // from the open naming model (`nameSpark`); without one it is counted and waits.
+  const sk = net ? await sparkPass({ mine, today, fetchImpl, log }) : { sparks: [], tally: null };
+  const sparkRows = [];
+  const nameSpark = null; // the open naming model, once a reading has chosen one (scripts/radar-v3/names-eval.mjs)
+  if (sk.sparks.length) {
+    const asked = (mine.sparks.asked ||= {});
+    for (const [k, v] of Object.entries(asked)) if (!v?.d || Date.parse(`${today}T00:00:00Z`) - Date.parse(`${v.d}T00:00:00Z`) > 60 * 86_400_000) delete asked[k];
+    const things = [];
+    const tally = { sparks: sk.sparks.length, refused: 0, unnamed: 0, already: 0, asked: 0, verdicts: {} };
+    for (const sp of sk.sparks) {
+      const key = `box:${sp.seed}:${sp.term}`;
+      if (asked[key]) { tally.already++; continue; }
+      const english = sp.hl === "en" ? sp.term : (nameSpark ? await nameSpark(sp.term).catch(() => null) : null);
+      if (!english) { tally.unnamed++; continue; }
+      if (storyRefusal(english) || english.split(" ").length < 2) { tally.refused++; asked[key] = { d: today, english, verdict: "REFUSED" }; continue; }
+      if (things.length < SPARKS.perRun) things.push({ key, name: english, seed: sp.seed, term: sp.term, first: sp.first });
+    }
+    for (const r of await namePass({ mine, state, things, today, eye: theEye, measure })) {
+      if (r.verdict !== "UNREAD") asked[r.key] = { d: today, english: r.name, verdict: r.verdict };
+      tally.asked++;
+      tally.verdicts[r.verdict] = (tally.verdicts[r.verdict] || 0) + 1;
+      sparkRows.push(r);
+    }
+    log(`sparks asked about on the marketplace (by name, and by the stores' own pictures): new today ${tally.sparks} · asked earlier ${tally.already} · waiting for an English name ${tally.unnamed} · refused by their words ${tally.refused} · asked now ${tally.asked}: ${Object.entries(tally.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
+  }
   const box = boxReport(state, today);
   const clock = idClock(state.pool);
   const h = hunt(state, today, { concepts });
@@ -556,6 +588,11 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     const got = worldDoor ? await worldDoor.why(r.name, { country: countryOf(r.door), own: productNameIn(r.title) }) : { why: "WORLD_UNREAD", world: null };
     storyWorld.push({ r, why: got.why, world: got.world });
   }
+  // ✨ A spark the two keys find inside the band joins the same way, under the same world reading.
+  for (const r of sparkRows.filter((x) => x.verdict === "EARLY" && x.p && !hadStory.has(x.key))) {
+    const got = worldDoor ? await worldDoor.why(r.name) : { why: "WORLD_UNREAD", world: null };
+    storyWorld.push({ r: { ...r, link: r.key, door: `box-${r.seed}`, title: r.name }, why: got.why, world: got.world });
+  }
   const fromLaunches = storyWorld.filter((g) => !g.why && g.r.verdict === "EARLY").map((g) => storyPick(g.r, "launch", g.world)).sort(byKey);
   // 🥚 Before the first store: nothing the store answered, by its name or by its look, is sold by three stores.
   const fromAhead = storyWorld.filter((g) => !g.why && g.r.verdict === "AHEAD").map((g) => storyPick(g.r, "ahead", g.world)).sort(byKey);
@@ -643,7 +680,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
   const pem = readFileSync(join(ROOT, "radar-v3", "view-key.pem"), "utf8");
   const show = (o) => ({ key: o.key, price: o.price ?? null, categoryNames: o.categoryNames || [], eye: eyeOf(o.key), customs: o.customs || null, keys: o.keys, season: extra.season[o.key] || null, ageDays: extra.age[o.key] ?? null, oldest: extra.oldest[o.key] || null, name: o.name, stores: o.stores, before: o.before, fresh: o.fresh, orders: o.orders, grew: o.grew, category: o.category, first: o.first, listings: o.n, families: o.families, market: checks[o.key] || null, quiet: quietOf(checks[o.key]), samples: o.samples });
-  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), unnamed: launches.unnamed, checked: lc.rows.map((r) => ({ ...r, auto: mine.launches?.items?.[r.link]?.auto || null, eye: eyeOf(r.link) })) }, look: { ...look, labels: undefined, thumbs: undefined }, stories: { tally: sp.tally || null, asked: (sp.view || []).map((r) => ({ ...r, eye: eyeOf(r.link) })), kept: (sp.rows || []).map((r) => ({ link: r.link, door: r.door, title: r.title, d: r.d, name: r.name, named: r.named, queries: r.queries, verdict: r.verdict, m: r.m, a: r.a, p: r.p })) }, eyes, practiceRecord, earlierRecord: earlier, gate: GATE, world: { held: picks.world || {}, readings: extra.worldRead || {}, stories: storyWorld.map((g) => ({ link: g.r.link, name: g.r.name, verdict: g.r.verdict, why: g.why, world: g.world })), run: worldDoor?.run || null }, sheetToday: (mine.sheets.find((s) => s.d === today && !s.trial)?.picks || []).map((p) => ({ key: p.key, role: p.role, gate: p.gate || 1, stores: p.stores, orders: p.orders, due: p.due })), ahead: mine.sheets.filter((s) => !s.trial).flatMap((s) => s.picks.filter((p) => p.role === "ahead").map((p) => ({ key: p.key, door: p.door || null, link: p.link || null, at: p.at, due: p.due, base: p.base, grade: p.grade || null, by: p.by || null, lead: p.lead ?? null, storesAt: p.storesAt ?? null, priceAt: p.priceAt ?? null, last: mine.aheadReads?.[p.key] || null }))), clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
+  const view = { v: 1, day: today, sealing, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), unnamed: launches.unnamed, checked: lc.rows.map((r) => ({ ...r, auto: mine.launches?.items?.[r.link]?.auto || null, eye: eyeOf(r.link) })) }, look: { ...look, labels: undefined, thumbs: undefined }, stories: { tally: sp.tally || null, asked: (sp.view || []).map((r) => ({ ...r, eye: eyeOf(r.link) })), kept: (sp.rows || []).map((r) => ({ link: r.link, door: r.door, title: r.title, d: r.d, name: r.name, named: r.named, queries: r.queries, verdict: r.verdict, m: r.m, a: r.a, p: r.p })) }, eyes, practiceRecord, earlierRecord: earlier, gate: GATE, sparks: { tally: sk.tally, today: sk.sparks, asked: sparkRows.map((r) => ({ key: r.key, name: r.name, term: r.term, seed: r.seed, first: r.first, verdict: r.verdict, m: r.m || null, a: r.a || null, p: r.p || null, similar: r.similar ?? null })) }, world: { held: picks.world || {}, readings: extra.worldRead || {}, stories: storyWorld.map((g) => ({ link: g.r.link, name: g.r.name, verdict: g.r.verdict, why: g.why, world: g.world })), run: worldDoor?.run || null }, sheetToday: (mine.sheets.find((s) => s.d === today && !s.trial)?.picks || []).map((p) => ({ key: p.key, role: p.role, gate: p.gate || 1, stores: p.stores, orders: p.orders, due: p.due })), ahead: mine.sheets.filter((s) => !s.trial).flatMap((s) => s.picks.filter((p) => p.role === "ahead").map((p) => ({ key: p.key, door: p.door || null, link: p.link || null, at: p.at, due: p.due, base: p.base, grade: p.grade || null, by: p.by || null, lead: p.lead ?? null, storesAt: p.storesAt ?? null, priceAt: p.priceAt ?? null, last: mine.aheadReads?.[p.key] || null }))), clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
   return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };
