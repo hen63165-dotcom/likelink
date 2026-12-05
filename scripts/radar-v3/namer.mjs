@@ -1,11 +1,11 @@
-// 🔤 The open naming model on the runner (radar-v3/lib/naming.js NAMER): an open instruction model through
-// transformers.js on the runner's CPU, no key, nothing paid. One narrow question a story: the product's
-// own name and its headline in another language in, two to five plain English store words out.
-import { NAMER, namerMessages, tidyName } from "../../radar-v3/lib/naming.js";
+// 🔤 The open naming model on the runner (radar-v3/lib/naming.js NAMER): a model trained only to translate
+// between Japanese and English, through transformers.js on the runner's CPU, no key, nothing paid. One
+// narrow thing a story: the product's own Japanese name in, its English words out.
+import { NAMER, isJapanese, namerMessages, tidyName } from "../../radar-v3/lib/naming.js";
 
 /**
  * The model as one function, or null when it is not on this runner:
- *   name({ own, title }) → the store words, or null when the model gave no name.
+ *   name({ own, title }) → the store words, or null (not Japanese, or the model gave no name).
  */
 export async function loadNamer({ log = () => {}, rules = NAMER } = {}) {
   let lib;
@@ -18,7 +18,8 @@ export async function loadNamer({ log = () => {}, rules = NAMER } = {}) {
   if (!gen) return null;
   let asked = 0;
   return async ({ own = null, title = "" } = {}) => {
-    if (asked >= rules.perRun) return null;
+    // Japanese only: no model was shown to name a product from Korean or Chinese, so those wait.
+    if (asked >= rules.perRun || !isJapanese(own || title)) return null;
     asked++;
     try {
       const out = await gen(namerMessages({ own, title }, { rules }), { max_new_tokens: rules.maxNew, do_sample: false });

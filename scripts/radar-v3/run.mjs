@@ -222,7 +222,7 @@ export const cleanForeign = (title = "") => String(title || "").replace(/&#0?124
  * headline puts in 【…】 or 「…」 (a short tag such as 【新製品】 "new product" is a tag, not a name).
  * A name is a noun phrase, and a model reads a noun phrase far more surely than a headline.
  */
-const TAGS = /^(?:新製品|新商品|新発売|新作|PR|動画|レビュー|速報|予約|限定|再販|お知らせ|プレゼント|キャンペーン|特集|連載|コラム|ニュース)$/i;
+const TAGS = /^(?:新製品|新商品|新発売|新作|新色|新登場|初登場|PR|動画|レビュー|速報|予約|限定|数量限定|再販|復刻|アンコール|先行|先着|日本初|世界初|送料無料|お知らせ|プレゼント|キャンペーン|特集|連載|コラム|ニュース)$/i;
 export function productNameIn(title = "") {
   const t = String(title || "").replace(/&#0?124;|&#x7c;/gi, "|").replace(/&[a-z]{2,8};|&#\d{1,7};/gi, " ");
   const found = [...t.matchAll(/【([^】]{3,40})】|「([^」]{3,40})」|『([^』]{3,40})』/g)].map((m) => (m[1] || m[2] || m[3] || "").trim()).filter((x) => x && !TAGS.test(x));
@@ -472,7 +472,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
       const english = sp.hl === "en" ? sp.term : (nameSpark ? await nameSpark(sp.term).catch(() => null) : null);
       if (!english) { tally.unnamed++; continue; }
       if (storyRefusal(english) || english.split(" ").length < 2) { tally.refused++; asked[key] = { d: today, english, verdict: "REFUSED" }; continue; }
-      if (things.length < SPARKS.perRun) things.push({ key, name: english, seed: sp.seed, term: sp.term, first: sp.first });
+      if (things.length < SPARKS.perRun) things.push({ key, name: english, seed: sp.seed, term: sp.term, first: sp.first, ...(sp.hl !== "en" ? { translated: true } : {}) });
     }
     for (const r of await namePass({ mine, state, things, today, eye: theEye, measure })) {
       if (r.verdict !== "UNREAD") asked[r.key] = { d: today, english: r.name, verdict: r.verdict };
@@ -593,7 +593,9 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     storyWorld.push({ r, why: got.why, world: got.world });
   }
   // ✨ A spark the two keys find inside the band joins the same way, under the same world reading.
-  for (const r of sparkRows.filter((x) => x.verdict === "EARLY" && x.p && !hadStory.has(x.key))) {
+  // A spark named in another language has no picture of its own to hold a translation against (a wrong
+  // translation would ask about another, real product): it is shown, and never written as a pick.
+  for (const r of sparkRows.filter((x) => x.verdict === "EARLY" && x.p && !x.translated && !hadStory.has(x.key))) {
     const got = worldDoor ? await worldDoor.why(r.name) : { why: "WORLD_UNREAD", world: null };
     storyWorld.push({ r: { ...r, link: r.key, door: `box-${r.seed}`, title: r.name }, why: got.why, world: got.world });
   }

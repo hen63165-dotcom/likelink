@@ -8,7 +8,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LAUNCHES, MAKER, feedPriceIls, mergeLaunches, parseLaunches, storyRefusal, storyVerdict } from "../radar-v3/lib/hunter.js";
+import { LAUNCHES, MAKER, SOLD_VERDICTS, doorRecord, feedPriceIls, makerTitle, mergeLaunches, parseLaunches, storyRefusal, storyVerdict } from "../radar-v3/lib/hunter.js";
 import { sameObject } from "../radar-v3/lib/eye.js";
 import { BORN } from "../scripts/radar-v3/doors-born.mjs";
 
@@ -19,7 +19,7 @@ const feedOf = (...entries) => `<?xml version="1.0"?><feed xmlns="http://www.w3.
 
 test("the makers' doors: a shop's own products' feed, and never a shop whose own terms forbid automated reading", () => {
   const makers = LAUNCHES.doors.filter((d) => d.kind === "maker");
-  assert.equal(makers.length, 16);
+  assert.equal(makers.length, 15);
   for (const d of makers) {
     assert.equal(d.feed, "/collections/all.atom");
     assert.match(d.site, /^https:\/\/[a-z0-9.-]+$/);
@@ -27,7 +27,8 @@ test("the makers' doors: a shop's own products' feed, and never a shop whose own
   }
   // Their own terms of use forbid robots, spiders and automated collection (quoted in the run's log): never a door.
   // (Kikkerland's terms were not found at all: unread terms are not a yes.)
-  for (const closed of ["ototodesign.com", "peleg-design.com", "daisous.com", "notebooktherapy.com", "kikkerland.com"]) assert.ok(!LAUNCHES.doors.some((d) => d.site.includes(closed)), closed);
+  // (BigMouth answered the probe and then refused the hunter's own run twice, HTTP 403: not asked again.)
+  for (const closed of ["ototodesign.com", "peleg-design.com", "daisous.com", "notebooktherapy.com", "kikkerland.com", "bigmouthinc.com"]) assert.ok(!LAUNCHES.doors.some((d) => d.site.includes(closed)), closed);
   assert.deepEqual([MAKER.freshDays, MAKER.maxOriginalIls], [3, 300]);
   // The README says which shops are closed by their own words.
   assert.match(readFileSync("radar-v3/README.md", "utf8"), /OTOTO[\s\S]{0,200}terms/);
@@ -86,4 +87,45 @@ test("a name is a question only when the store's own answer for it holds things 
   assert.equal(storyRefusal("Expert Review: Moose Toys' CrunchLabs by Mark Rober — The Crunchinator"), "not_a_thing");
   assert.equal(storyRefusal("Stacking Robot Game by Mark Rober"), "brand");
   assert.equal(storyRefusal("Wobble Penguin Stamp"), null);
+});
+
+test("what the makers' first real reading showed, replayed on its own titles (5.12, run 47459445343)", () => {
+  // A shop writes "Kind - Variant": the variant is the product. Three new products had been asked about
+  // as "ballpoint pen" and "pencil sharpener", because the dash's tail was dropped as a site's name.
+  assert.equal(makerTitle("Ballpoint pen - Bendable flower"), "Bendable flower Ballpoint pen");
+  assert.equal(makerTitle("Pencil sharpener - Tiger"), "Tiger Pencil sharpener");
+  assert.equal(makerTitle("Press me toy - Dice"), "Dice Press me toy");
+  // A note about a pack, a size or a language is no part of the name.
+  assert.equal(makerTitle("Finger Pigs - Set of 4"), "Finger Pigs");
+  assert.equal(makerTitle("Bird magnetic bookmarks - 4 pcs"), "Bird magnetic bookmarks");
+  assert.equal(makerTitle("A6 book journal - English"), "A6 book journal");
+  assert.equal(makerTitle("Sticker - Cat - 3 pcs"), "Cat Sticker");
+  assert.equal(makerTitle("Tea Rex Tea Infuser"), "Tea Rex Tea Infuser");
+  // The memory keeps the name read that way (a maker's door only; a press title's dash is its site's name).
+  const got = mergeLaunches({}, "flyingtiger", parseLaunches(feedOf(entry("pen", "Ballpoint pen - Bendable flower", day(-1), "2.00", "EUR")), TODAY), TODAY).state;
+  assert.equal(Object.values(got.items)[0].t, "Bendable flower Ballpoint pen");
+  const press = mergeLaunches({}, "yankodesign", [{ title: "A lamp that folds - Yanko Design", link: "https://www.yankodesign.com/b/", d: day(-1) }], TODAY).state;
+  assert.equal(Object.values(press.items)[0].t, "A lamp that folds - Yanko Design");
+
+  // A keychain of a famous bear read "early" by the store and the eye, and only the world's reading held
+  // it back; a pencil was asked about by its maker's brand. The small-goods shops' characters and the
+  // stationery makers' own brands are refused by their words, in English and in Japanese.
+  for (const t of ["Winnie the Pooh Triple Acrylic Keychain - Pooh & Piglet", "Winnie the Pooh Mini Ring Memo Pad", "Kokuyo Campus Magic Fit Mechanical Pencil", "Uni Posca PC-3M Shimmer Paint Markers Set", "The Powerpuff Girls B6 Ring Notebook", "Kuromi Pen Pouch", "Lilo & Stitch plush", "ガチャ「スポンジ・ボブ teary eyes」12月上旬発売"]) assert.equal(storyRefusal(makerTitle(t)), "brand", t);
+  // Ordinary words that are also a name stay ordinary.
+  for (const t of ["Campus notebook", "Mini Stitch Marker Set", "Frozen yogurt squishy", "Glitter Transparent Pull-Out Sticky Notes", "Corduroy Pop Up Pencil Case Pouch", "Dice Press me toy"]) assert.equal(storyRefusal(t), null, t);
+});
+
+test("a door's own record: a shop most of whose new products the marketplace already sells is asked last", () => {
+  const asked = (door, verdict, n, extra = {}) => Object.fromEntries(Array.from({ length: n }, (_, k) => [`https://x.example/${door}/${verdict}/${k}`, { t: "a thing", door, seen: TODAY, auto: { d: TODAY, verdict, m: { stores: 1 }, ...extra } }]));
+  const state = { items: { ...asked("resellerA", "KNOWN", 5), ...asked("resellerA", "LOOKS_SELLING", 3), ...asked("resellerA", "EARLY", 2), ...asked("designB", "KNOWN", 3), ...asked("designB", "AHEAD", 4), ...asked("designB", "UNCLEAR", 3), ...asked("youngC", "KNOWN", 4), ...asked("handD", "KNOWN", 12, { hand: "a name" }) } };
+  const r = doorRecord(state);
+  assert.deepEqual(r.resellerA, { asked: 10, sold: 8, resold: true });
+  assert.deepEqual(r.designB, { asked: 10, sold: 3, resold: false });
+  // Too few stories asked to say anything; a story a person named says nothing about the door's own choice.
+  assert.deepEqual(r.youngC, { asked: 4, sold: 4, resold: false });
+  assert.equal(r.handD, undefined);
+  assert.ok(SOLD_VERDICTS.includes("LOOKS_SOLD") && !SOLD_VERDICTS.includes("EARLY") && !SOLD_VERDICTS.includes("UNCLEAR"));
+  // The story pass uses it for the order of asking only.
+  const src = readFileSync("scripts/radar-v3/look.mjs", "utf8");
+  assert.match(src, /resold\(x\) - resold\(y\) \|\| byMargin\(x, y\)/);
 });

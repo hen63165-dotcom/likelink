@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { EYE, WOW_KNOWN, WOW_LABELS, WOW_TEMPLATES, aucOf, nearness, sameObject, wowOf, wowSelfCheck } from "../../radar-v3/lib/eye.js";
 import { contentWords, kindVocab, pictureKinds, pictureWords, questionsOf, titleQueries } from "../../radar-v3/lib/naming.js";
-import { AHEAD, HUNTER, MAKER, impulseRefusal, pictureBase, quietOf, storyRefusal, storyVerdict } from "../../radar-v3/lib/hunter.js";
+import { AHEAD, HUNTER, MAKER, doorRecord, impulseRefusal, pictureBase, quietOf, storyRefusal, storyVerdict } from "../../radar-v3/lib/hunter.js";
 import { phrasesOf } from "../../src/lib/growth/radarDiscovery.js";
 import { keyOf, namesAThing } from "../../src/lib/growth/beforeNoise.js";
 import { isStorePhoto, labelVectors, storeThumb } from "./eye.mjs";
@@ -225,7 +225,7 @@ async function readStory({ st, eye, sv, q, today, measure, counter, rules, left 
 }
 
 /** The store's own product phrases as vectors (made once a phrase; the newest list each run). */
-async function vocabOf(st, eye, pool) {
+export async function vocabOf(st, eye, pool) {
   const phrases = kindVocab(Object.values(pool || {}).map((e) => e?.title).filter(Boolean), { phrasesOf, namesAThing, keyOf });
   const kept = (st.vocab ||= {});
   const todo = phrases.filter((p) => !kept[p]);
@@ -239,7 +239,7 @@ async function vocabOf(st, eye, pool) {
  * its picture agrees with, the title's phrase, the picture's kinds), the store's answers, the photos,
  * the two-key verdict. `s`: the thing's kept picture readings. Returns { auto, top } or null.
  */
-async function askStore({ st, eye, vocab, s, title, english = null, hand, today, measure, counter, rules, left }) {
+export async function askStore({ st, eye, vocab, s, title, english = null, hand, today, measure, counter, rules, left }) {
   const sv = readingsOf(s);
   // The title's words the picture agrees with (an English title, or its translation), and the picture's kinds.
   const text = asciiShare(title) > 0.9 ? title : english || "";
@@ -311,7 +311,12 @@ export async function storyPass({ mine, state = {}, names = {}, today, eye, look
   const todo = list.filter((x) => !x.kept);
   const byMargin = (x, y) => (y.s.wow?.margin ?? -1) - (x.s.wow?.margin ?? -1);
   const handed = todo.filter((x) => x.hand).sort((x, y) => String(y.it.seen).localeCompare(String(x.it.seen)));
-  const fresh = [...handed.slice(0, 4), ...todo.filter((x) => !x.hand).sort(byMargin), ...handed.slice(4)];
+  // A door most of whose new products the marketplace already sells (its own record, `doorRecord`) is a
+  // shop that resells: its stories are asked after every other door's, by their margin, never dropped.
+  const record = doorRecord(mine.launches);
+  const resold = (x) => (record[x.it.door]?.resold ? 1 : 0);
+  tally.resoldDoors = Object.entries(record).filter(([, r]) => r.resold).map(([id, r]) => `${id} ${r.sold}/${r.asked}`);
+  const fresh = [...handed.slice(0, 4), ...todo.filter((x) => !x.hand).sort((x, y) => resold(x) - resold(y) || byMargin(x, y)), ...handed.slice(4)];
   const counter = { read: 0, failed: 0, bytes: new Map() };
   const view = [];
   for (const x of fresh) {
@@ -341,7 +346,7 @@ export async function storyPass({ mine, state = {}, names = {}, today, eye, look
   tally.photos = counter.read;
   tally.photoFails = counter.failed;
   const rows = list.filter((x) => x.it.auto && x.it.auto.m).map((x) => ({ link: x.link, door: x.it.door, title: x.it.t, seen: x.it.seen, s: { v: x.s.v, ...(x.s.c ? { c: x.s.c } : {}) }, ...x.it.auto }));
-  log(`stories asked about by the hunter itself: seen in three days or named by hand ${tally.stories} · no picture read ${tally.noPicture} · refused by their words: ${Object.entries(tally.refused).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"} · not one product ${tally.notOneProduct} · under the wow bar ${tally.underTheBar}${tally.gateNotTrusted ? ` · the gate is not believed today ${tally.gateNotTrusted}` : ""} · no question could be made ${tally.noQuestion} · asked now ${tally.asked} (named first by the hunter's naming model ${tally.translated}) · waiting for tomorrow ${tally.waiting}`);
+  log(`stories asked about by the hunter itself: seen in three days or named by hand ${tally.stories} · no picture read ${tally.noPicture} · refused by their words: ${Object.entries(tally.refused).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"} · not one product ${tally.notOneProduct} · under the wow bar ${tally.underTheBar}${tally.gateNotTrusted ? ` · the gate is not believed today ${tally.gateNotTrusted}` : ""} · no question could be made ${tally.noQuestion} · asked now ${tally.asked} (named first by the hunter's naming model ${tally.translated}) · waiting for tomorrow ${tally.waiting}${tally.resoldDoors.length ? ` · doors asked last (the marketplace already sold most of what they listed): ${tally.resoldDoors.join(", ")}` : ""}`);
   log(`stories by name and picture: ${Object.entries(tally.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"} · listing photos read ${counter.read} (failed ${counter.failed}) · the store's own kinds known to the eye ${vocab.length}`);
   return { on: true, rows, tally, view };
 }

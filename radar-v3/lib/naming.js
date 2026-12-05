@@ -136,34 +136,37 @@ export function questionsOf({ title = "", hand = null, model = null, words: chos
   return { name: took[0]?.q || null, named: took[0]?.from || null, queries: took.map((x) => x.q), from: took.map((x) => x.from), why: t.why };
 }
 
-// 🔤 The open naming model (5.12). A product written about in Japanese, Korean or Chinese needs English
-// store words before the marketplace can be asked. The translation models read on 4.12 could not name
-// a product; an open instruction model on the runner (no key, nothing paid) is asked one narrow thing:
-// the product's own name and its headline in, two to five plain store words out. Its answer is only a
-// question: the store's own answer for it must hold things of the story's kind before it counts
-// (`storyVerdict`, `kinOwn`), so a wrong name asks about the wrong thing and reads "unclear".
+// 🔤 The open naming model (5.12). A product written about in Japanese needs English store words before
+// the marketplace can be asked. Read fairly on a runner (scripts/radar-v3/names-eval.mjs, run 47457586727:
+// 49 real titles, the product's own name handed first): the small instruction models invented (a
+// jellyfish charm came back a clam, a crab, a sea slug; a frog box a kaleidoscope, a rabbit), and a
+// model trained only to translate between Japanese and English stayed with the words it was given
+// (jellyfish, frog, mushrooms and hamsters, snake cat) at about one second a name. So the hunter
+// translates the product's own name and reads the translation as it reads an English title: the picture
+// chooses its words. The answer is only a question: the store's own answer for it must hold things of
+// the story's kind before it counts (`storyVerdict`, `kinOwn`), so a wrong name reads "unclear".
+// Korean and Chinese have no model that was shown to name a product: such a story waits, counted.
 export const NAMER = Object.freeze({
-  model: "onnx-community/Qwen2.5-1.5B-Instruct",
-  dtypes: Object.freeze(["q4", "q8"]),
-  maxNew: 16,
-  perRun: 40,
-  system: [
-    "You are given a product's own name and a news headline about it, written in Japanese, Korean or Chinese. Answer with the English words a shopper would type into an online store to find that kind of object.",
-    "Rules: 2 to 5 plain lowercase English words. Say what the object is (its kind) and its one distinctive feature. Translate; never invent. Never a brand, a company, a character or a shop name. Never a sentence. Answer with the words only.",
-    "Examples:",
-    "Name: すわるカエル ミニフィギュア\nHeadline: すみっこに座るカエルのミニフィギュアがカプセルトイで登場\nAnswer: sitting frog mini figure",
-    "Name: 恐竜たまごバスボール\nHeadline: 光る恐竜のたまご型バスボールが新発売\nAnswer: glowing dinosaur egg bath bomb",
-    "Name: 食パンけしごむ\nHeadline: 消しゴムになった食パンがかわいい\nAnswer: bread shaped eraser",
-    "Name: くまのクリップ式ペンホルダー\nHeadline: ノートに挟めるクリップ式のペンホルダー\nAnswer: bear clip pen holder",
-  ].join("\n"),
+  model: "onnx-community/LFM2-350M-ENJP-MT-ONNX",
+  dtypes: Object.freeze(["q8", "fp32", "q4"]),
+  maxNew: 48,
+  perRun: 60,
+  system: "Translate to English.",
 });
+/** Japanese by its own letters (kana): the one language the naming model was shown to read. */
+export const isJapanese = (t) => /[\u3040-\u30ff]/.test(String(t || ""));
 /** A headline as a person reads it: its marks and pictographs dropped, its brackets and their words kept. */
 export const plainTitle = (t) => String(t || "").replace(/&#0?124;|&#x7c;/gi, "|").replace(/&[a-z]{2,8};|&#\d{1,7};/gi, " ").replace(/[！!？?☆★♪♡◎●■□▼▲※〜~]+/gu, " ").replace(/\p{Extended_Pictographic}/gu, " ").replace(/\s+/g, " ").trim().slice(0, 160);
-/** The question put to the naming model. */
-export const namerMessages = ({ own = null, title = "" } = {}, { rules = NAMER } = {}) => [{ role: "system", content: rules.system }, { role: "user", content: `Name: ${own || "-"}\nHeadline: ${plainTitle(title)}\nAnswer:` }];
-/** The model's answer as store words: its first line, lowercase Latin words only, at most six; null when it is not a name. */
+// Words a translation adds around a product's name that are no part of it.
+const TRANSLATION_NOISE = new Set("variety various along kinds kind types type series version edition item items product products goods released release appears appeared".split(" "));
+/** The question put to the naming model: the product's own name when the title carries one, else the headline. */
+export const namerMessages = ({ own = null, title = "" } = {}, { rules = NAMER } = {}) => [{ role: "system", content: rules.system }, { role: "user", content: String(own || plainTitle(title)).slice(0, 160) }];
+/**
+ * The model's translation as store words: its first line, a transliterated trade name and the grammar's
+ * words dropped (`contentWords`), at most six words in their order; null when fewer than two are left.
+ */
 export function tidyName(answer = "") {
-  const s = String(answer || "").replace(/<think>[\s\S]*?<\/think>/g, " ").trim().split("\n")[0].toLowerCase().replace(/^answer:\s*/, "").replace(/[^a-z0-9' -]+/g, " ").replace(/\s+/g, " ").trim();
-  const w = s.split(" ").filter(Boolean).slice(0, 6);
-  return w.length >= 2 && w.some((x) => x.length >= 3) ? w.join(" ") : null;
+  const line = String(answer || "").replace(/<think>[\s\S]*?<\/think>/g, " ").trim().split("\n")[0].replace(/^(?:translation|english|answer)\s*:\s*/i, "").replace(/[“”"「」『』【】\[\]()]/g, " ");
+  const w = contentWords(line).filter((x) => !TRANSLATION_NOISE.has(x)).slice(0, 6);
+  return w.length >= 2 ? w.join(" ") : null;
 }

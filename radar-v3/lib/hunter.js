@@ -548,6 +548,24 @@ const door = (id, site, feed, country, kind = "press", match = null) => Object.f
 // its own new products in its shop's public feed (/collections/all.atom, after its own robots.txt).
 // `trade`: the maker's own name, never part of a product's name or of a question.
 const maker = (id, site, country, trade = null) => Object.freeze({ ...door(id, site, "/collections/all.atom", country, "maker"), ...(trade ? { trade } : {}) });
+/**
+ * A maker's own title for a product, read as its name. A shop writes "Kind - Variant" ("Ballpoint pen -
+ * Bendable flower"): the variant is what makes the product, so it is read first ("Bendable flower
+ * Ballpoint pen"). A note after the dash about a pack, a size, a colour count or a language is no part
+ * of the name. (5.12, the first reading: the dash's tail was dropped as a site's name, and three new
+ * products were asked about as "ballpoint pen" and "pencil sharpener".)
+ */
+const PACK_NOTE = /^(?:set of \d+|\d+\s*(?:pcs?|pieces?|pack|pk|ct|count|sheets?|colou?rs?|designs?|styles?)\b.*|(?:pack|box|bag) of \d+.*|english|german|french|spanish|dutch|limited(?: drop| edition| release)?|assorted(?: (?:colou?rs?|designs?|styles?))?|(?:extra )?(?:small|medium|large)|mini|xs|s|m|l|xl|xxl|one size|\d+(?:\.\d+)?\s?(?:cm|mm|in|inch|inches|ml|oz|g|kg)\b.*|[a-z]\d{1,2})$/i;
+export function makerTitle(title = "") {
+  const t = String(title || "").replace(/\s+/g, " ").trim();
+  const m = /^(.{2,80}?)\s+[-–—]\s+(.{1,60})$/.exec(t);
+  if (!m) return t;
+  const [, head, tail] = m;
+  if (PACK_NOTE.test(tail.trim())) return head.trim();
+  // A second dash inside the tail ("Kind - Variant - 4 pcs"): the same rule once more on the tail.
+  const inner = makerTitle(tail);
+  return `${inner} ${head}`.replace(/\s+/g, " ").trim();
+}
 /** A maker's door: what counts as new, and the dearest original still worth a look (the copy is what is cheap). */
 export const MAKER = Object.freeze({ freshDays: 3, maxOriginalIls: 300 });
 // A press wire carries every industry: only the releases whose own title names a cheap fun thing are kept.
@@ -596,13 +614,14 @@ export const LAUNCHES = Object.freeze({
     // products' feed, open by its own robots.txt, and its own terms of use read on the runner with no
     // sentence against automated reading. Never read, by their own terms: OTOTO, Peleg Design, Daiso US,
     // Notebook Therapy. Not read while its terms are not found: Kikkerland.
+    // BigMouth's feed answered the probe and then refused the hunter's own run twice (HTTP 403, runs
+    // 47459445343 and 47460797332): a shop that refuses is not asked again.
     maker("monkeybusiness", "https://www.monkeybusiness.co.il", "IL", /\bmonkey business\b/gi),
     maker("animicausa", "https://www.animicausa.com", "IL", /\banimi causa\b/gi),
     maker("fred", "https://www.genuinefred.com", "US", /\b(?:genuine )?fred(?: (?:&|and) friends)?\b/gi),
     maker("luckies", "https://luckies.co.uk", "GB", /\bluckies(?: of london)?\b/gi),
     maker("doiy", "https://doiydesign.com", "ES", /\bdoiy\b/gi),
     maker("balvi", "https://balvi.com", "ES", /\bbalvi\b/gi),
-    maker("bigmouth", "https://bigmouthinc.com", "US", /\bbig ?mouth(?: inc\.?)?\b/gi),
     maker("mcphee", "https://mcphee.com", "US", /\b(?:archie )?mcphee\b/gi),
     maker("funinmotion", "https://funinmotiontoys.com", "US", /\bfun in motion\b/gi),
     maker("flyingtiger", "https://flyingtiger.com", "DK", /\bflying tiger(?: copenhagen)?\b/gi),
@@ -680,7 +699,8 @@ export function mergeLaunches(state = {}, door, entries = [], today, { rules = L
   for (const e of entries.slice(0, perRead)) {
     // A story kept before pictures were read (until 4.12) gains its picture while its feed still carries it.
     if (items[e.link]) { if (e.img && !items[e.link].img) items[e.link] = { ...items[e.link], img: e.img }; continue; }
-    const title = def?.trade ? String(e.title).replace(def.trade, " ").replace(/\s+/g, " ").replace(/^[\s|:–—-]+|[\s|:–—-]+$/g, "").trim() : e.title;
+    const bare = def?.trade ? String(e.title).replace(def.trade, " ").replace(/\s+/g, " ").replace(/^[\s|:–—-]+|[\s|:–—-]+$/g, "").trim() : e.title;
+    const title = isMaker ? makerTitle(bare) : bare;
     if (!title) continue;
     const old = first && !(e.d >= freshFrom && e.d <= today);
     // An old product of a first reading is remembered as seen long ago (its own day, never later than the fresh window).
@@ -692,6 +712,27 @@ export function mergeLaunches(state = {}, door, entries = [], today, { rules = L
   if (isMaker && entries.length) seeded[door] ||= today;
   const days = [...new Set([...(state?.days || []), today])].filter((d) => d > cut).sort();
   return { state: { items, days, ...(Object.keys(seeded).length ? { seeded } : {}) }, fresh };
+}
+
+/** The verdicts that say the marketplace already sells the thing a story shows. */
+export const SOLD_VERDICTS = Object.freeze(["KNOWN", "LOOKS_SOLD", "LOOKS_SELLING", "MANY_STORES", "MANY_ORDERS"]);
+/**
+ * Each door's own record, from the stories the hunter asked about by itself: how many it asked, and how
+ * many of them the marketplace was already selling that morning. A door most of whose new products are
+ * already sold there is a shop that resells the factories' goods, not a place a thing is born: its
+ * stories are asked last (`resold`), never dropped. Counted only from `min` stories asked.
+ */
+export function doorRecord(state = {}, { min = 8, share = 0.75 } = {}) {
+  const by = {};
+  for (const it of Object.values(state?.items || {})) {
+    const v = it?.auto?.verdict;
+    if (!it?.door || !v || !it.auto.m || it.auto.hand) continue;
+    const r = (by[it.door] ||= { asked: 0, sold: 0 });
+    r.asked++;
+    if (SOLD_VERDICTS.includes(v)) r.sold++;
+  }
+  for (const r of Object.values(by)) r.resold = r.asked >= min && r.sold / r.asked >= share;
+  return by;
 }
 
 /**
@@ -857,7 +898,11 @@ export function storyVerdict(m, a, p, { named = null, hand = false, translated =
 //   "not_impulse" — bought by its specification, worn by its size, a part or a tool;
 //   "not_a_thing" — food and drink, an event, a place, a notice (the Japanese doors' daily bread).
 const FAMOUS = /\b(?:mario|nintendo|pok[eé]mon|pikachu|zelda|kirby|sonic|minecraft|roblox|fortnite|disney|pixar|marvel|avengers|star wars|darth|harry potter|hogwarts|lego|barbie|hot wheels|mattel|hasbro|monopoly|play-doh|nerf|transformers|voltron|tamagotchi|bandai|sanrio|hello kitty|ghibli|totoro|snoopy|peanuts|shrek|polly pocket|dune|stranger things|squid game|labubu|pop mart|funko|squishmallows?|needoh|kodak|polaroid|ikea|starbucks|kfc|mcdonald'?s|coca-cola|elf on the shelf|dr\.? squatch|hallmark|hatsune miku|godzilla|doraemon|moomin|miffy|gundam|one piece|naruto|demon slayer|jujutsu|chiikawa|sumikko|rilakkuma|monchhichi|angry birds|toad plush|x-men|batman|superman|spider-?man|dc comics|netflix|playstation|xbox)\b/i;
-const FAMOUS_JA = /サンリオ|ハローキティ|キティ|ポケモン|ピカチュウ|ディズニー|ミッキー|ジブリ|トトロ|ドラえもん|スヌーピー|ゴジラ|マリオ|任天堂|ちいかわ|すみっコ|リラックマ|ムーミン|ミッフィー|鬼滅|呪術|ワンピース|ガンダム|ウルトラマン|仮面ライダー|プリキュア|たまごっち|シルバニア|レゴ|バービー|ミニオン|スター・?ウォーズ|マーベル|ハリー・?ポッター|モンチッチ|コラボ|アシェット/;
+// 5.12, the makers' doors read for the first time: a keychain of a famous bear read "early" by the store
+// and the eye (the world's reading held it back), and a pencil by its maker's brand was asked about.
+// The characters the small-goods shops carry, and the stationery makers' own brands.
+const FAMOUS_MORE = /\b(?:winnie(?:[ -]the[ -]pooh)?|pooh|piglet|tigger|eeyore|mickey|minnie|donald duck|lilo (?:and|&) stitch|disney'?s? stitch|elsa|toy story|buzz lightyear|powerpuff|sponge ?bob|care bears?|my little pony|paw patrol|bluey|peppa|cocomelon|sesame street|elmo|looney tunes|tom (?:and|&) jerry|scooby|garfield|simpsons|rick (?:and|&) morty|minions?|kuromi|my melody|cinnamoroll|pompompurin|pochacco|keroppi|gudetama|badtz|little twin stars|hangyodon|mofusand|san-x|kakao friends|line friends|bt21|bts|blackpink|shin-?chan|detective conan|sailor moon|dragon ball|studio ghibli|kiki'?s delivery|esther bunny|molang|pusheen|smiski|sonny angel|sylvanian|calico critters|jellycat|tokidoki|peter rabbit|paddington|little prince|barbapapa|pingu|shaun the sheep|teletubbies|care ?bear|strawberry shortcake|rainbow high|l\.?o\.?l\.? surprise|bratz|furby|beyblade|yu-?gi-?oh|digimon|evangelion|attack on titan|haikyu+|spy ?x ?family|chainsaw man|hunter ?x ?hunter|bluelock|blue lock|genshin|honkai|zelda|among us|five nights|fnaf|hello ?kitty|kokuyo|mildliner|sarasa|frixion|juice up|uni-?ball|uni posca|posca|pentel|tombow|pigma|gelly roll|kuretake|hobonichi|traveler'?s (?:notebook|company)|muji|stabilo|faber-?castell|staedtler|lamy|crayola|sharpie|paper ?mate|lihit lab|kutsuwa|sun-?star|king jim|raymay|kanmido|shachihata|iwako|kaweco|rotring|moleskine|leuchtturm|rhodia|copic|ohuhu|deli stationery|m&g)\b/i;
+const FAMOUS_JA = /サンリオ|ハローキティ|キティ|ポケモン|ピカチュウ|ディズニー|ミッキー|ジブリ|トトロ|ドラえもん|スヌーピー|ゴジラ|マリオ|任天堂|ちいかわ|すみっコ|リラックマ|ムーミン|ミッフィー|鬼滅|呪術|ワンピース|ガンダム|ウルトラマン|仮面ライダー|プリキュア|たまごっち|シルバニア|レゴ|バービー|ミニオン|スター・?ウォーズ|マーベル|ハリー・?ポッター|モンチッチ|コラボ|アシェット|スポンジ・?ボブ|プーさん|くまのプー|ミニー|スティッチ|トイ・?ストーリー|クロミ|マイメロ|シナモロール|ポムポムプリン|ポチャッコ|ぐでたま|モフサンド|クレヨンしんちゃん|名探偵コナン|セーラームーン|ドラゴンボール|エヴァンゲリオン|進撃の巨人|ハイキュー|スパイファミリー|チェンソーマン|原神|パウ・?パトロール|ピーターラビット|パディントン|バーバパパ|ピングー|ソニーエンジェル|スミスキー|ジェリーキャット|たべっ子|おぱんちゅ|んぽちゃむ|しかのこ|ブルーロック|ヱヴァ|エヴァ|一番くじ|プラモデル|\d\/\d+スケール|あみあみ|劇場版|アズールレーン|スパロボ|ホロライブ|にじさんじ|初音ミク|ウマ娘|ブルーアーカイブ|東方Project/;
 const RUDE = /\b(?:f+u+c+k\w*|sh[i1]t\w*|shart\w*|fart\w*|poop\w*|penis|cock|dick\w*|boobs?|tits|jugs|nsfw|sexy?|naked|weed|cannabis|bong|vibrator|condoms?|bourbon|whiske?y|vodka|tequila|beer|wine|liquor|booze|decanter|shot glass(?:es)?|cocktail)\b/i;
 const NOT_A_THING_JA = /おせち|福袋|福箱|ケーキ|スイーツ|菓子|チョコ|フィナンシェ|サブレ|かすてら|デニッシュ|ラーメン|うどん|カレー|つけ麺|カフェ|ランチ|オープン|開催|イベント|予約|セール|ブラックフライデー|レシピ|食べ|飲|酒|ビール|ワイン|香水|スキンケア|コスメ|メイク|POP ?UP|お知らせ|お詫び|発刊|電子版|ランキング|\d+選|4コマ|連載|ホテル|温泉|みやげ|土産|限定メニュー|フラペチーノ|アフタヌーンティー|米|レポ/;
 // Tech, tools and gear the press of gadgets writes about, a trade paper's business news, and a title that
@@ -874,7 +919,7 @@ export function titlePriceIls(title = "") {
 export function storyRefusal(title = "") {
   const t = String(title || "");
   const id = identityRefusal(t);
-  if (hasBrandName(t) || id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || FAMOUS.test(t) || FAMOUS_JA.test(t) || /\b[\w'’.!-]+\s+[x×]\s+[A-Z]/.test(t)) return "brand";
+  if (hasBrandName(t) || id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || FAMOUS.test(t) || FAMOUS_MORE.test(t) || FAMOUS_JA.test(t) || /\b[\w'’.!-]+\s+[x×]\s+[A-Z]/.test(t)) return "brand";
   if (id === "unlisted_kind" || isNotListedKind(t) || RUDE.test(t)) return "unlisted";
   if (isSeasonal(t) || isWeatherSeasonal(t) || /クリスマス|お正月|年賀|干支|バレンタイン|ハロウィン|\b(?:stocking stuffers?|ugly sweater|advent|xmas|menorah|holidays?|secret santa|black friday|cyber monday)\b/i.test(t)) return "seasonal";
   // A review of a product is about a product someone already sells; "by <a person's name>" is a person's own line.

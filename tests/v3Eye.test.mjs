@@ -520,3 +520,30 @@ test("before the first store, by name and picture: written down, read again the 
   // The state keeps vectors and numbers; a picture's small copy lives only in the encrypted view.
   assert.ok(!JSON.stringify(open()).includes("c21hbGw="));
 });
+
+test("the naming model: the one that stayed with the words it was given, read fairly on 49 real titles (5.12, run 47457586727)", async () => {
+  const { NAMER, isJapanese, namerMessages, tidyName } = await import("../radar-v3/lib/naming.js");
+  // A model trained only to translate between Japanese and English: the instruction models invented
+  // (a jellyfish charm came back a clam, a crab, a sea slug).
+  assert.equal(NAMER.model, "onnx-community/LFM2-350M-ENJP-MT-ONNX");
+  // The product's own name is the question when the title carries one.
+  assert.deepEqual(namerMessages({ own: "きれいなクラゲ マーカーチャーム", title: "【きれいなクラゲ マーカーチャーム】ツヤツヤ、キラキラ" }), [{ role: "system", content: "Translate to English." }, { role: "user", content: "きれいなクラゲ マーカーチャーム" }]);
+  // Its real answers of that run, as store words: the grammar and a transliterated trade name dropped.
+  assert.equal(tidyName("The beautiful jellyfish, the Marker Charm."), "beautiful jellyfish marker charm");
+  assert.equal(tidyName("A variety of mushrooms and hamsters, along with a marker charm."), "mushrooms hamsters marker charm");
+  assert.equal(tidyName("The walk-around frog Fit jewelry box."), "walk-around frog fit jewelry box");
+  assert.equal(tidyName("EstherBunny The Plush Bag 2"), "plush bag");
+  assert.equal(tidyName("The snake cat."), "snake cat");
+  assert.equal(tidyName("Clarute"), null, "one transliterated word is no name");
+  // Japanese by its own letters; Korean and Chinese have no model that was shown to name a product, so they wait.
+  assert.deepEqual([isJapanese("きれいなクラゲ"), isJapanese("ガチャ"), isJapanese("말랑이 테이프"), isJapanese("漢字"), isJapanese("squishy")], [true, true, false, false, false]);
+  const src = (await import("node:fs")).readFileSync("scripts/radar-v3/namer.mjs", "utf8");
+  assert.match(src, /!isJapanese\(own \|\| title\)\) return null/);
+  // A tag in brackets is a tag, never the product's name; a show's licensed merchandise is refused by its words.
+  const { productNameIn } = await import("../scripts/radar-v3/run.mjs");
+  const { storyRefusal } = await import("../radar-v3/lib/hunter.js");
+  assert.equal(productNameIn("【アンコール】冷却×15W急速充電。スマホホルダー"), null);
+  assert.equal(productNameIn("【きれいなクラゲ マーカーチャーム】ツヤツヤ"), "きれいなクラゲ マーカーチャーム");
+  assert.equal(storyRefusal("「一番くじ ヱヴァンゲリヲン新劇場版：破」本日より順次発売"), "brand");
+  assert.equal(storyRefusal("「スパロボOG」シリーズよりプラモデル「HG アルトアイゼン・リーゼ」本日発売"), "brand");
+});

@@ -323,9 +323,10 @@ new product, and asks the marketplace by name and picture whether the copies are
   `scripts/radar-v3/doors-born.mjs`: 82 sites, each by what it publishes for robots and by its own
   terms of use, every sentence about automated reading quoted in the run's log).
 - **Connected** (the feed open, the terms read, no sentence against automated reading): Monkey Business
-  and Animi Causa (Israel), Fred, Luckies, DOIY, Balvi, BigMouth, Archie McPhee, Fun in Motion, Flying
-  Tiger, Kawaii Pen Shop, Blippo, Stationery Pal, and (their terms read at a shop's standard address,
-  run 47459445354) Mustard, Tangle and Kaiko Fidgets. Sixteen shops.
+  and Animi Causa (Israel), Fred, Luckies, DOIY, Balvi, Archie McPhee, Fun in Motion, Flying Tiger,
+  Kawaii Pen Shop, Blippo, Stationery Pal, and (their terms read at a shop's standard address, run
+  47459445354) Mustard, Tangle and Kaiko Fidgets. Fifteen shops. (BigMouth's feed answered the probe and
+  then refused the hunter's own run twice, HTTP 403: a shop that refuses is not asked again.)
 - **Never read, by their own words:** OTOTO, Peleg Design, Daiso US and Notebook Therapy publish the same
   feed, and their terms of use forbid robots, spiders, automated collection or "automated systems to
   extract data". A site whose terms forbid it is not a door, whatever its robots.txt says.
@@ -342,6 +343,22 @@ new product, and asks the marketplace by name and picture whether the copies are
 - **Also probed open, not connected yet** (a sitemap of product pages, no feed: each new page would be
   read once for its own picture and name): Qualia and Ken Elephant (capsule toys), Sonic and Kutsuwa
   (stationery), HEMA, Søstrene Grene, Daiso Korea, Uncommon Goods.
+- **What the first real reading showed** (5.12, dry runs 47459445343 and 47460797332, read by eye; each
+  fixed by a rule replayed on those real titles before anything was kept, `tests/v3Makers.test.mjs`):
+  - A keychain of a famous bear read "early" by the store and the eye, and only the world's reading
+    (gate 5: searched in 51 of 51 countries) held it back. The small-goods shops carry licensed
+    characters and the stationery makers' own brands: both are now refused by their words, in English
+    and in Japanese (`FAMOUS_MORE`).
+  - A shop writes "Kind - Variant" ("Ballpoint pen - Bendable flower"). The dash's tail was dropped as a
+    site's name, so three new products were asked about as "ballpoint pen" and "pencil sharpener". A
+    maker's title is now read variant first, and a note about a pack, a size or a language is no part
+    of the name (`makerTitle`).
+  - The shops that resell (Kawaii Pen Shop, Blippo, Stationery Pal) listed 36 new products that morning,
+    and the ones asked about were already sold on the marketplace (one in 3,475 orders, by its picture,
+    under other words). Each door now carries its own record (`doorRecord`): a door most of whose new
+    products the marketplace already sells is asked last, never dropped.
+  - A shop's feed is newest first, with the same day's products in alphabetical order (Flying Tiger
+    released 25 planners and pens in one day).
 - **Its limit.** A shop's "published" day is the shop's own word. And a new design is not a hit: most
   are never copied. The record says how many were.
 
@@ -370,14 +387,40 @@ followers"; 5.12: "why are you looking for keys from me again… for every close
 - **What happens to a spark.** Its name is asked on the marketplace; the picture's key is the stores'
   own agreement (`namePass`: the best seller whose title holds the name stands where a story's picture
   stands). Inside the band, quiet, the photos agreeing, and before the world (gate 5): a launch pick,
-  graded like every launch. A name no listing holds is shown and is never a pick. A spark in Korean or
-  Japanese waits for its English name from the open naming model.
+  graded like every launch. A name no listing holds is shown and is never a pick. A spark in Japanese
+  is named by the open naming model and is **shown, never picked**: it has no picture of its own to
+  hold a translation against, and a wrong translation would ask about another, real product. A spark in
+  Korean waits (no model was shown to name a product from Korean).
 - **Read and not connected: Bluesky.** Its open search answered (709 posts of a week for twelve seed
   words, 317 with a picture, every writer's follower count read): 58 posts by small writers had 30
   likes or more, 2 had as many likes as their writer has followers, **none had five times**. The jump
   the owner described does not happen there for these things, so it is not a door.
 - **Its limits.** The box shows what people already type: a spark here is days after the first video,
   not before it. It has been read for one morning; no spark exists yet, and none has been graded.
+
+## 🔤 A name for a product written about in Japanese (5.12)
+
+A story from Japan (capsule toys, stationery, small goods) needs English store words before the
+marketplace can be asked. On 4.12 four translation models could not name a product. On 5.12 the question
+was asked fairly (`scripts/radar-v3/names-eval.mjs`, run 47457586727: 49 real titles from seven doors, 42
+of them carrying the product's own name in brackets, the name handed to every model first).
+
+- **What the reading showed, by eye.** The small instruction models invent: a jellyfish marker charm came
+  back "clam sticker charm", "shiny crab marker charm", "glowing sea slug marker charm"; a frog jewelry
+  box came back "kaleidoscope box" and "shiny rabbit jewelry box". The larger ones are better and take
+  20 seconds and more a title on the runner. A small model trained only to translate between Japanese
+  and English (LFM2-350M-ENJP-MT, open, on the runner's CPU, about one second a name) stayed with the
+  words it was given: "the beautiful jellyfish, the marker charm", "a variety of mushrooms and
+  hamsters… marker charm", "the walk-around frog jewelry box", "the snake cat".
+- **So** (`NAMER`, `scripts/radar-v3/namer.mjs`): the hunter translates the product's own name (the
+  bracketed part of the title; a tag such as "new product" or "encore" is not a name) and reads the
+  translation as it reads an English title: grammar and a transliterated trade name dropped
+  (`tidyName`), then the picture chooses its words.
+- **A translated name is only a question.** It may say "not sold yet" only when the store's own answer
+  for it holds three things of the story's kind (`kinOwn`); otherwise the story reads "unclear".
+- **Korean and Chinese wait.** No model was shown to name a product from them, so nothing is asked.
+- **Its limit.** One reading of 49 titles, judged by eye, not a score. A name that is only a character's
+  or a series' own word (a transliteration) names nothing; such a story stays unclear.
 
 ## The doors outside AliExpress, read on 4.12 (Actions run 47283577605)
 
