@@ -71,7 +71,7 @@
 // radar's way. Its own reading clock (councilBudgetMs) leaves every other side reading what it read before.
 // Look only (the hunter's own state, never sealed or posted): a practice record until the owner says otherwise.
 // Pure: no network, no file.
-import { LENS, lensContext, lensScore, localVotes, netVotes } from "./lenses.js";
+import { LENS, lensContext, lensScore, localVotes, memoryOf, netVotes } from "./lenses.js";
 import { richFeatures } from "../../src/lib/growth/radarModels.js";
 import { distinctPhrase, isSeasonal, phraseCounts } from "../../src/lib/growth/freshRisers.js";
 import { signTest } from "../../src/lib/growth/radarBacktest.js";
@@ -129,14 +129,17 @@ export function racePools(state = {}, today, { race = RACE, weights = {}, doorKe
   const byPace = (a, b) => b.pace - a.pace || (a.id < b.id ? -1 : 1);
   // 🔭 The lenses read from the radar's own state, on every row; the council's order is the weighted votes.
   const ctx = lensContext(state, today, { paces: rows.map((r) => r.pace), doorKeys, lens });
-  for (const r of rows) { r.lens = localVotes(r, ctx); r.lscore = lensScore(r.lens, weights); }
+  for (const r of rows) { r.lens = localVotes(r, ctx, { lens }); r.lscore = lensScore(r.lens, weights); r.known = memoryOf(r, ctx)?.notEarly === true; }
+  // 🧠 The council spends no reading on a name the radar itself measured saturated or buzzing this week.
+  const councilRows = rows.filter((r) => r.key && r.lscore > 0);
   return {
     n: rows.length,
     nNew: rows.filter((r) => r.isNew).length,
     rank: [...rows].sort(byPace).slice(0, race.k),
     radar: rows.filter((r) => r.isNew && r.key).sort(byPace).slice(0, race.tries),
     gated: rows.filter((r) => r.key).sort(byPace).slice(0, race.tries),
-    council: rows.filter((r) => r.key && r.lscore > 0).sort((a, b) => b.lscore - a.lscore || byPace(a, b)).slice(0, race.tries),
+    council: councilRows.filter((r) => !r.known).sort((a, b) => b.lscore - a.lscore || byPace(a, b)).slice(0, race.tries),
+    councilSkipped: councilRows.filter((r) => r.known).length,
     weights: { ...weights },
     chance: [...rows].sort((a, b) => mix(`race|${today}|${a.id}`) - mix(`race|${today}|${b.id}`) || (a.id < b.id ? -1 : 1)).slice(0, race.k),
   };
@@ -246,7 +249,7 @@ export async function raceSheet(pools, today, read, { race = RACE, stop = () => 
   }
   early.sort((a, b) => b.score - a.score || b.pace - a.pace || (a.p.id < b.p.id ? -1 : 1));
   for (const x of early.slice(0, race.k)) picks.push({ ...x.p, score: x.score });
-  return { d: today, v: race.v, n: pools.n, nNew: pools.nNew, tried, read: whys, ...(pools.doors ? { doors: (pools.doors || []).length, triedDoors, readDoors: doorWhys } : {}), ...(pools.gated ? { triedGated, readGated: gatedWhys, ...(stoppedGated ? { stoppedGated: true } : {}) } : {}), ...(pools.council ? { triedCouncil, readCouncil: councilWhys, councilEarly: early.length, weights: { ...(pools.weights || {}) }, ...(stoppedCouncil ? { stoppedCouncil: true } : {}) } : {}), ...(stopped ? { stopped: true } : {}), picks };
+  return { d: today, v: race.v, n: pools.n, nNew: pools.nNew, tried, read: whys, ...(pools.doors ? { doors: (pools.doors || []).length, triedDoors, readDoors: doorWhys } : {}), ...(pools.gated ? { triedGated, readGated: gatedWhys, ...(stoppedGated ? { stoppedGated: true } : {}) } : {}), ...(pools.council ? { triedCouncil, readCouncil: councilWhys, councilEarly: early.length, ...(Number.isFinite(pools.councilSkipped) ? { councilSkipped: pools.councilSkipped } : {}), weights: { ...(pools.weights || {}) }, ...(stoppedCouncil ? { stoppedCouncil: true } : {}) } : {}), ...(stopped ? { stopped: true } : {}), picks };
 }
 
 /** Today's book: a new sheet once per reading day, readings for due picks kept, sheets past keepDays dropped. */
@@ -467,7 +470,7 @@ export function sheetLines(sheet, { race = RACE } = {}) {
       out.push(`race ${sheet.d} doors: names seen in ${race.doorDays} days ${sheet.doors} · read ${sheet.triedDoors} and kept ${by("doors").length} early (${tally(kinds)}) · why ${tally(sheet.readDoors || {})}`);
     }
     if (sheet.triedGated !== undefined) out.push(`race ${sheet.d} gated: the ranking's order over the whole pool read ${sheet.triedGated} names and kept ${by("gated").length} early · why ${tally(sheet.readGated || {})}${sheet.stoppedGated ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
-    if (sheet.triedCouncil !== undefined) out.push(`race ${sheet.d} council: read ${sheet.triedCouncil} names in the order of the lenses' weighted votes, ${sheet.councilEarly ?? 0} early, kept ${by("council").length} · why ${tally(sheet.readCouncil || {})} · weights ${Object.entries(sheet.weights || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}${sheet.stoppedCouncil ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
+    if (sheet.triedCouncil !== undefined) out.push(`race ${sheet.d} council: read ${sheet.triedCouncil} names in the order of the lenses' weighted votes${Number.isFinite(sheet.councilSkipped) ? ` (skipped ${sheet.councilSkipped} the radar itself measured saturated or buzzing this week)` : ""}, ${sheet.councilEarly ?? 0} early, kept ${by("council").length} · why ${tally(sheet.readCouncil || {})} · weights ${Object.entries(sheet.weights || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}${sheet.stoppedCouncil ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
     if (sheet.stopped) out.push(`race ${sheet.d}: the race's time budget ran out before every name was read (the sheet keeps what was read)`);
   }
   return out;

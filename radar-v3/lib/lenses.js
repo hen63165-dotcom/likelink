@@ -16,6 +16,14 @@
 //   • ads that keep running: Minea, PiPiADS (not read here: Meta's Ad Library needs the owner's own token);
 //   • and the weighting itself: WGSN tunes its inputs by their correlation and lag with the market, by hand; the
 //     Good Judgment Project weighted its forecasters by their scored record.
+// The second check the same evening (Google Trends, TikTok Creative Center, Amazon's Product Opportunity Explorer,
+// Particl, Trend Hunter, Treendly, Stylumia, Similarweb, EDITED) added one lens the radar can read for free from its
+// own memory: the white space. Amazon's explorer counts the selling partners and launches in a niche, Jungle Scout
+// sets units against sellers, Trend Hunter scores a trend's "white space": each asks how crowded the market already
+// is. The radar measured that every morning (its saturation check by item, its window clock by phrase), so before
+// the council spends a reading on a name it asks the radar's own memory first: a name the radar measured saturated or
+// buzzing within `memDays` is skipped (it would read the same today), and a name it measured with little
+// competition gets the `open` vote before today's reading, which then replaces it.
 // Every one of them publishes an accuracy it measured itself (Heuritech 92%, WGSN 94%, Glimpse 95% and 87%, Black
 // Swan 89–90%, Pinterest 80%, Spate 72%), none with a public, graded record per input. The check found no product-
 // trend tool that lets each lens forecast apart, grades each lens in public, and lets only the sealed record set
@@ -43,6 +51,8 @@ export const LENS = Object.freeze({
   openSimilar: 500, // at most this many similar listings: little competition (the gate itself allows 2,000)
   firstSignsMax: 2, // searched in 1 or 2 of the 13 countries: the first panel adopting it
   creatorsDays: 14, // a creator showed it in the last two weeks
+  memDays: 7, // the radar's own market reading of a name counts as memory for this many days
+  line: 2000, // = SATURATION.maxSimilar, the radar's saturation line (a test keeps them equal)
   sellersDays: 7, // stores first listing it unsold, or new web shops named for it, this week
   ready: 10, // graded picks with AND without a lens's vote before its weight moves from 1
   maxWeight: 3,
@@ -70,21 +80,52 @@ export function lensContext(state = {}, today, { paces = [], doorKeys = [], lens
       if (["prelaunch", "shops"].some((door) => per?.[door]?.last > from && per[door].last <= today)) sellers.add(k);
     }
   }
-  return { cut, creators, sellers };
+  // 🧠 The white space from memory: the radar's own market readings (saturation.json by item, the window clock's
+  // phrase counts by name), read only, the newest within `memDays`. Unread stays unread.
+  const byId = new Map();
+  const byKey = new Map();
+  if (DAY.test(String(today || ""))) {
+    const from = addDays(today, -lens.memDays);
+    for (const [id, v] of Object.entries(state.saturation || {})) {
+      const d = String(v?.d || "");
+      if (!DAY.test(d) || d < from || d > today) continue;
+      const similar = Number.isFinite(v?.similar) ? v.similar : null;
+      const notEarly = v?.reason === "SATURATED" || v?.reason === "BUZZ" || (similar !== null && similar > lens.line);
+      if (similar === null && !notEarly) continue;
+      byId.set(String(id), { d, similar, notEarly, why: notEarly ? String(v?.reason || "SATURATED") : null });
+    }
+    for (const [k, v] of Object.entries(state.window?.hist || {})) {
+      if (!/^p:/.test(k) || !Array.isArray(v?.r)) continue;
+      const last = v.r.filter((x) => Array.isArray(x) && DAY.test(String(x[0])) && x[0] >= from && x[0] <= today && Number.isFinite(x[1])).sort((a, b) => (a[0] < b[0] ? -1 : 1)).pop();
+      if (!last) continue;
+      const key = keyOf(k.slice(2).split("+").join(" "));
+      if (!key) continue;
+      const was = byKey.get(key);
+      if (!was || last[0] > was.d) byKey.set(key, { d: last[0], similar: last[1], notEarly: last[1] > lens.line, why: last[1] > lens.line ? "SATURATED" : null });
+    }
+  }
+  return { cut, creators, sellers, memory: { byId, byKey } };
 }
 
-/** The four lenses read from the radar's own state (no network). */
-export function localVotes(row = {}, ctx = {}) {
+/** The radar's own newest market reading of a row (by its item, then by its name), or null. */
+export function memoryOf(row = {}, ctx = {}) {
+  return ctx.memory?.byId?.get(String(row.id ?? "")) || (row.key ? ctx.memory?.byKey?.get(row.key) : null) || null;
+}
+
+/** The four lenses read from the radar's own state (no network), and `open` from memory when the radar read it. */
+export function localVotes(row = {}, ctx = {}, { lens = LENS } = {}) {
   const pace = Number(row.pace);
+  const mem = memoryOf(row, ctx);
   return {
     momentum: Number.isFinite(pace) && Number.isFinite(ctx.cut) ? (pace > 0 && pace >= ctx.cut ? 1 : 0) : null,
     microtest: Number.isFinite(pace) ? (row.isNew && pace > 0 && Number(row.pace3) > 0 ? 1 : 0) : null,
     creators: row.key ? (ctx.creators?.has(row.key) ? 1 : 0) : null,
     sellers: row.key ? (ctx.sellers?.has(row.key) ? 1 : 0) : null,
+    ...(mem ? { open: mem.notEarly ? 0 : Number.isFinite(mem.similar) ? (mem.similar <= lens.openSimilar ? 1 : 0) : null } : {}),
   };
 }
 
-/** The two lenses read on the day's network reading of the name (unread = null, never a 0). */
+/** The two lenses read on the day's network reading of the name (unread = null, never a 0); today's reading replaces memory. */
 export function netVotes(g = {}, { lens = LENS } = {}) {
   const sim = g?.market && Number.isFinite(g.market.similar) ? g.market.similar : null;
   const s = Number.isFinite(g?.searched) ? g.searched : null;

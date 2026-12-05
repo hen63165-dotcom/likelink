@@ -725,7 +725,14 @@ exactly that, forward, every morning, for all three sides alike:
   each lens's weight is its graded lift on the race's own picks (every pick of every side carries its votes; 1
   until 10 grades with and without; 0–3), only grades known that morning. Its rule is the strict one (its hits
   against ALL the ranking's hits, sign test p ≤ 0.05, at 7 and 14 days), on its own 6-minute clock. Tests:
-  `tests/v3RaceCouncil.test.mjs`.
+  `tests/v3RaceCouncil.test.mjs`. **The white space from memory** (the same evening, a second check of Google
+  Trends, Exploding Topics, TikTok Creative Center, Amazon's Product Opportunity Explorer, Particl, Trend Hunter,
+  Stylumia, Similarweb and EDITED; each weighs its inputs by hand or out of sight): the practice sheet of 5.12
+  read 60 names for the council and 55 were saturated, so the council now asks the radar's own market memory first
+  (`saturation.json` by item and the window clock's `window.json` by phrase, read only, 7 days): a name the radar
+  measured saturated or buzzing is skipped (counted in the log), one measured with ≤ 500 similar listings gets the
+  `open` vote before today's reading, which replaces it. The line is the radar's own 2,000. Every other side reads
+  what it read before.
 
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 

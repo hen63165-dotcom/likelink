@@ -7,7 +7,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { LENS, LENSES, UNREAD_LENSES, lensContext, lensLines, lensScore, lensWeights, localVotes, netVotes } from "../radar-v3/lib/lenses.js";
+import { LENS, LENSES, UNREAD_LENSES, lensContext, lensLines, lensScore, lensWeights, localVotes, memoryOf, netVotes } from "../radar-v3/lib/lenses.js";
+import { SATURATION } from "../src/lib/growth/saturation.js";
 import { RACE, SIDES, STRICT_SIDES, addSheet, lensRecord, racePools, raceSheet, raceTables, sheetLines, worldTables } from "../radar-v3/lib/race.js";
 import { racePass } from "../scripts/radar-v3/race.mjs";
 import { SUGGEST_HOST } from "../src/lib/growth/israelGap.js";
@@ -37,7 +38,7 @@ test("every giant's lens is named with who works that way, and the one unread le
   assert.match(UNREAD_LENSES[0].why, /token/);
   assert.ok(SIDES.includes("council") && STRICT_SIDES.includes("council"));
   const doc = readFileSync(new URL("../docs/research/giants-lens-council.md", import.meta.url), "utf8");
-  for (const name of ["Shein", "Zara", "Amazon Movers & Shakers", "Jungle Scout", "Heuritech", "Black Swan", "Spate", "WGSN", "Good Judgment", "Minea", "Temu", "Tmall Innovation Center"]) assert.ok(doc.includes(name), `the research names ${name}`);
+  for (const name of ["Shein", "Zara", "Amazon Movers & Shakers", "Jungle Scout", "Heuritech", "Black Swan", "Spate", "WGSN", "Good Judgment", "Minea", "Temu", "Tmall Innovation Center", "Google Trends", "Exploding Topics", "TikTok Creative Center", "Product Opportunity Explorer", "Particl", "Trend Hunter", "Stylumia", "Similarweb", "EDITED"]) assert.ok(doc.includes(name), `the research names ${name}`);
   assert.match(doc, /checked 2026-12-05/);
 });
 
@@ -179,4 +180,50 @@ test("the morning's pass writes the council and the lenses' record into the log,
   assert.equal(lensLines({}, {}).length, 1);
   assert.ok(existsSync(new URL("../radar-v3/lib/lenses.js", import.meta.url)));
   assert.equal(addSheet({}, sheet).sheets.length, 1);
+});
+
+test("the white space from memory: the radar's own market readings this week, by item and by name; unread stays unread", () => {
+  assert.equal(LENS.line, SATURATION.maxSimilar, "the radar's own saturation line, never a new threshold");
+  const state = {
+    saturation: {
+      "111": { d: day(17), reason: "SATURATED", phrase: "capybara squishy", similar: 4100 },
+      "222": { d: day(18), reason: "OPEN", phrase: "mochi keychain", similar: 320 },
+      "333": { d: day(5), reason: "SATURATED", phrase: "frog planter", similar: 9000 },
+      "444": { d: day(16), reason: "BUZZ", phrase: "tulip lamp", similar: 800 },
+    },
+    window: { hist: { "p:jellyfish+lamp": { r: [[day(14), 2600], [day(18), 2400]] }, "p:cloud+humidifier": { r: [[day(17), 450]] }, "p:bunny+slippers": { r: [[day(2), 9000]] } } },
+  };
+  const ctx = lensContext(state, TODAY, { paces: [0.1] });
+  assert.equal(memoryOf({ id: "111" }, ctx).notEarly, true);
+  assert.equal(memoryOf({ id: "444" }, ctx).notEarly, true, "buzz is not early either");
+  assert.equal(memoryOf({ id: "333" }, ctx), null, "a reading older than a week is no memory");
+  assert.equal(memoryOf({ id: "999", key: "jellyfish lamp" }, ctx).notEarly, true, "by name: the newest reading within the week");
+  assert.equal(memoryOf({ id: "999", key: "bunny slippers" }, ctx), null);
+  assert.equal(localVotes({ id: "222", key: "mochi keychain", pace: 0.1, pace3: 0.1, isNew: true }, ctx).open, 1, "little competition: the open vote before today's reading");
+  assert.equal(localVotes({ id: "998", key: "cloud humidifier", pace: 0.1, pace3: 0.1, isNew: true }, ctx).open, 1);
+  assert.equal(localVotes({ id: "111", key: "capybara squishy", pace: 0.1, pace3: 0.1, isNew: true }, ctx).open, 0);
+  assert.equal("open" in localVotes({ id: "997", key: "unknown thing", pace: 0.1, pace3: 0.1, isNew: true }, ctx), false, "no memory, no vote");
+});
+
+test("the council spends no reading on a name the radar measured saturated this week; every other side reads what it read before", () => {
+  const w = world();
+  const [a, b] = w.old;
+  const state = { pool: w.pool, items: w.items, saturation: { [a]: { d: day(18), reason: "SATURATED", similar: 5000 }, [b]: { d: day(18), reason: "BUZZ", similar: 900 } } };
+  const plain = racePools({ pool: w.pool, items: w.items }, TODAY);
+  const mem = racePools(state, TODAY);
+  assert.ok(plain.council.some((r) => r.id === a), "without memory the council would read it");
+  assert.ok(!mem.council.some((r) => r.id === a || r.id === b));
+  assert.equal(mem.councilSkipped, 2);
+  for (const side of ["rank", "radar", "gated", "chance"]) assert.deepEqual(mem[side].map((r) => r.id), plain[side].map((r) => r.id), `${side} is unchanged`);
+});
+
+test("the sheet and the log say how many names the memory saved the council (counts only)", async () => {
+  const w = world();
+  const [a] = w.old;
+  const pools = racePools({ pool: w.pool, items: w.items, saturation: { [a]: { d: day(18), reason: "SATURATED", similar: 5000 } } }, TODAY);
+  const sheet = await raceSheet(pools, TODAY, async () => ({ market: { unknown: false, reason: "SATURATED", similar: 5000 }, worldWhy: null, searched: 0 }));
+  assert.equal(sheet.councilSkipped, 1);
+  const text = sheetLines(sheet).join("\n");
+  assert.match(text, /skipped 1 the radar itself measured saturated or buzzing this week/);
+  assert.doesNotMatch(text, new RegExp(a));
 });

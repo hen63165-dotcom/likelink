@@ -24,6 +24,33 @@ What none of them publishes is a graded record for each input. The weighting is 
 
 A public, sealed record with misses kept exists only in small projects, none of them a product-trend tool: Trackrecord.info for public figures' predictions, Tempora Research, and JYOTINT (SHA-256 plus Bitcoin). The worldmonitor roadmap states that no consumer intelligence product publishes a scored, auditable track record. Ensemble weighting by past accuracy exists in research papers on demand forecasting. We found it in no product-trend tool, with each lens graded in public.
 
+## The second check, the same evening: everyone who could compete
+
+The owner asked again: "did you check Exploding Topics, Google and every giant that could ever compete". The second round read how the rest work, again from public sources only.
+
+| Who | How it works, from public sources | What the radar can read of it, legally and for free |
+|---|---|---|
+| Google Trends | A sample of searches, each point divided by the total searches of its place and time, scaled 0–100, low volumes shown as 0, a small random noise added; "Rising" lists exist but how the rise is computed is not published. Google says it is not a scientific poll. | Already read: Google's search box from 13 countries (the `firstSigns` lens) and the daily trending searches. The Trends API is an invite-only alpha, so it is not read. |
+| Exploding Topics | Search growth with volume thresholds and human curation (its methodology page). | The same door as Google's box; nothing more is open. |
+| TikTok Creative Center, Top Products | Ranks products featured in TikTok ads by region and category; desktop only, a TikTok Business sign-in; the ranking formula is not public. | Unread: it needs a business account and its terms. Its open neighbour is read instead: YouTube's own search box after makers' words (the hunter's sparks). |
+| Amazon Product Opportunity Explorer | Niches as groups of searches and products, with the number of selling partners, their average age, new launches and successful launches; Professional sellers only; the formulas are not public. | Its question, how crowded is the niche, is the radar's own measurement: listings per name every morning. Now a lens (below). |
+| Particl | Sales modelled from inventory depletion, review velocity and pricing cadence (a third-party description; Particl does not publish it), mostly brand web shops. | The radar records each item's store price every morning. A price-cut rule was tested in the radar's lab on 28.11 and gave no edge, so it is kept out. Stock and review counts are not sent by the store's API. |
+| Trend Hunter, Treendly | Trend Hunter's Opportunity Score: Emergence, Stickiness, Institutional Commitment, Narrative, White Space. Treendly: six dimensions. Weighted by hand. | Emergence = `microtest`, Stickiness = the pace held over the 3-day and weekly readings, Institutional Commitment = `sellers`, White Space = the new memory lens. Narrative has no open door. |
+| Stylumia (Apollo) | Images, text and transactions for new-product demand; claims a 20–40% better forecast than each client's own baseline (relative, not audited). | Pictures are read by the hunter's eye (CLIP) and the radar's kinds by look; neither votes here until it is graded. |
+| Similarweb (Amazon IQ) | A clickstream panel of real shoppers (100M devices across its products) plus public product data; estimates. | Paid panel: not read. |
+| EDITED and sell-out detection | No public method found for EDITED. The research on out-of-stock detection uses point-of-sale data (hidden Markov models). | The store's API sends no stock: not read. |
+
+What the second round confirmed: every one of them weights its inputs by hand or keeps the weighting closed, and none publishes a graded record per input. The council's way, every lens graded in public and weighted only by its own sealed record, was found in none of them.
+
+### The lens it added: the white space from memory
+
+Amazon's explorer counts the sellers and launches in a niche, Jungle Scout sets units against sellers, and Trend Hunter scores white space. Each asks the same question: how crowded is the market already? The radar measures exactly that every morning: its saturation check by item (`saturation.json`) and its window clock by phrase (`window.json`). The hunter reads both, read only:
+
+- **Skip:** a name the radar measured saturated or buzzing in the last 7 days is skipped by the council. It would read the same today, and the reading is better spent on the next name. On 5.12, 55 of the council's 60 readings were names that were already saturated.
+- **Early vote:** a name the radar measured with at most 500 similar listings gets the `open` vote before today's reading, which then replaces it.
+- **Line:** 2,000, the radar's own saturation line (a test keeps them equal).
+- **Other sides:** every other side reads exactly what it read before.
+
 ## The lens council (radar-v3/lib/lenses.js, the sixth side of the hunter's early race)
 
 Every lens votes on every name of the radar's pool:
@@ -37,7 +64,7 @@ The lenses:
 - **microtest** (Shein, Zara): a new listing (first read under 100 orders) whose weekly pace and 3-day pace are both above zero. The first small batch sold, and it keeps selling.
 - **creators** (Black Swan, Spate): a creator showed the name in the last 14 days (the radar's haul videos), or the hunter's doors named it.
 - **sellers** (Temu, Alibaba TMIC): this week, stores first listed it unsold, or new web shops were named for it (the radar's own doors).
-- **open** (Jungle Scout, Amazon Opportunity Explorer): at most 500 similar listings. The gate itself allows 2,000.
+- **open** (Jungle Scout, Amazon Opportunity Explorer, Trend Hunter's white space): at most 500 similar listings. The gate itself allows 2,000. Before today's reading the vote comes from the radar's own memory of the week. A name the memory found saturated or buzzing is skipped by the council.
 - **firstSigns** (Heuritech's first panel, Google Trends): Google's search box completes it in 1 or 2 of the 13 countries.
 - **ads** (Minea, PiPiADS): not read. Meta's Ad Library needs the owner's own token.
 
@@ -72,4 +99,12 @@ Each lens's weight is its lift on the race's own graded picks: every pick of eve
 - Minea / PiPiADS: [WinningHunter comparison](https://winninghunter.com/insights/minea-vs-pipiads-vs-dropispy-vs-winninghunter/), [AdMapix](https://www.admapix.com/blog/best-practices/minea-vs-pipiads)
 - Good Judgment: [AI Impacts, evidence from the Good Judgment Project](https://aiimpacts.org/evidence-on-good-forecasting-practices-from-the-good-judgment-project/)
 - Public track records: [Trackrecord.info](https://trackrecord.info/), [Tempora tracker](https://www.tempora.ltd/tracker), [JYOTINT, sealed before the event](https://jyotishintelligence.com/essays/sealed-before-the-event-the-paper), [worldmonitor issue #4930](https://github.com/koala73/worldmonitor/issues/4930)
+- Google Trends: [FAQ about Google Trends data](https://support.google.com/trends/answer/4365533), [Restoring the forecasting power of Google Trends (arXiv)](https://arxiv.org/html/2504.07032v1)
+- TikTok Creative Center: [About Top Products](https://ads.tiktok.com/help/article/top-products?lang=en), [How to use Top Products](https://ads.tiktok.com/help/article/how-to-use-top-products)
+- Amazon Product Opportunity Explorer: [Amazon](https://sell.amazon.com/tools/product-opportunity-explorer), [Feedvisor guide](https://feedvisor.com/resources/amazon-trends/how-to-use-amazons-product-opportunity-explorer/)
+- Particl: [Particl](https://particl.com/), [Websites2know review](https://websites2know.com/particl-com-review/)
+- Trend Hunter / Treendly: [Trend Hunter, Trend Intelligence Engine](https://www.trendhunter.com/trend-intelligence-engine), [Treendly, our process](https://treendly.com/tech)
+- Stylumia: [Harvard D3](https://d3.harvard.edu/platform-digit/submission/stylumia-bringing-science-to-the-art-of-fashion/)
+- Similarweb: [Ecommerce product dataset](https://developers.similarweb.com:443/docs/ecommerce-dataset), [Shopper insights](https://www.similarweb.com/corp/retail/shopper-insights/)
+- Out-of-stock detection: [A hidden Markov model on point-of-sale data (MSOM 2019)](https://pubsonline.informs.org/doi/fpi/10.1287/msom.2018.0732)
 - Weighted ensembles in research: [Regularized ensemble forecasting (arXiv)](https://arxiv.org/html/2602.11379v2), [Stacking for e-commerce demand (MDPI)](https://doi.org/10.3390/math13213436)
