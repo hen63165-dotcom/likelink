@@ -35,8 +35,11 @@ jobs:
         with:
           node-version: 22
       # 🔬 A working branch only, and only for a commit that says [probe]: a reading that chooses a model.
-      # Now: which open translation model reads a Japanese press title best (translate-eval.mjs). Before
-      # it: which open picture model tells "the same object" best (scripts/radar-v3/eye-eval.mjs).
+      # Now: the doors that ask the owner for nothing (keyless-eval.mjs: open models that name a product
+      # from a Japanese title and from its picture, the store asked in the story's own language,
+      # YouTube's own search box, Bluesky's open search, makers' sitemaps). Before it: which open
+      # translation model reads a Japanese press title best (translate-eval.mjs), and which open picture
+      # model tells "the same object" best (scripts/radar-v3/eye-eval.mjs).
       # Its result is sealed to the viewing key; the log prints counts. The hunt itself is skipped then.
       # (The first probe, scripts/radar-v3/probe-store.mjs, asked the store whether its API searches by
       # picture: the method exists and this app has no permission for it, run 47308323072.)
@@ -51,7 +54,7 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund @huggingface/transformers@4.3.1
           mkdir -p hunter-out
-          node scripts/radar-v3/translate-eval.mjs hunter-out
+          node scripts/radar-v3/keyless-eval.mjs hunter-out
           gh release upload radar-v3 hunter-out/eval.enc --clobber
       - name: The radar's state (read only) and the hunter's own
         if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
