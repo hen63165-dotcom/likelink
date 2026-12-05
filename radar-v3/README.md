@@ -710,6 +710,23 @@ exactly that, forward, every morning, for all three sides alike:
   gated sheet, 6.12, on 9.12). It is printed beside the rules and never read as a lead: the race's rules stay
   at 7 and 14 days as written before the first sheet (`RACE.ruled`).
 
+- **🔭 The sixth side, the lens council (added 5.12 evening, before any grade; the owner: "check how all the
+  giants work, unite them into one method nobody thought of").** A worldwide check of how the giants find
+  products (`docs/research/giants-lens-council.md`, sources there) found each reading one or two lenses and
+  weighing them by hand, out of sight, every one publishing an accuracy it measured itself, and no product-trend
+  tool that lets each lens forecast apart, grades each lens in public and lets only the sealed record set the
+  weights. `radar-v3/lib/lenses.js`: every name of the pool gets a vote (1, 0, or null when unread) from six
+  lenses — momentum (Amazon Movers & Shakers, FastMoss, Kalodata), microtest (Shein, Zara: a new listing whose
+  first small sales keep coming), creators (Black Swan, Spate: the radar's haul videos in 14 days and the hunter's
+  doors), sellers (Temu, Alibaba TMIC: the radar's own doors this week, stores listing unsold and new shops),
+  open (Jungle Scout: ≤ 500 similar listings), firstSigns (Heuritech's first panel, Google: searched in 1–2 of
+  the 13 countries); ads (Minea) is unread without the owner's Meta token. The council reads names in the order
+  of their weighted votes, keeps the early ones (up to ten) and names the five with the most weighted votes;
+  each lens's weight is its graded lift on the race's own picks (every pick of every side carries its votes; 1
+  until 10 grades with and without; 0–3), only grades known that morning. Its rule is the strict one (its hits
+  against ALL the ranking's hits, sign test p ≤ 0.05, at 7 and 14 days), on its own 6-minute clock. Tests:
+  `tests/v3RaceCouncil.test.mjs`.
+
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
 `radar-v3/lib/raceLab.js` (`tests/v3RaceLab.test.mjs`, a step of the probe beside the edge and lead labs)

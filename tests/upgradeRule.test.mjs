@@ -11,8 +11,8 @@ import { readFileSync } from "node:fs";
 import { UPGRADE_RULE, decisionLines, provenAt, upgradeDecision } from "../radar-v3/lib/upgradeRule.js";
 
 const PINNED = {
-  "radar-v3/lib/upgradeRule.js": "3198d697aec94b33bc539ef80be037041296661ae4c1277c1b4a5666aed0bb48",
-  "docs/radar/UPGRADE-RULE.md": "9a982da7311e72c9413055ca923ee549c48a3c638f5cbd268ed29243cfef9af4",
+  "radar-v3/lib/upgradeRule.js": "63ed80fff9037b9c968eb1ab7f3e0950834367de41aad9058acf2a159587b915",
+  "docs/radar/UPGRADE-RULE.md": "69d4af1ad6a8e92fe0aadad1f4de9837ba43ea4958e9434e6fd69df652aefc74",
 };
 
 test("the rule keeps its bytes until the reading day", () => {
@@ -78,6 +78,10 @@ test("the early pick: the race's side that leads by its own rule at both 7 and 1
   assert.equal(upgradeDecision({ race: { 7: leads(true, true), 14: leads(true, true) } }).early, "gated", "7 net mornings beat 6");
   assert.equal(upgradeDecision({ race: { 7: leads(true, false), 14: leads(false, false) } }).early, null, "one line only is not enough");
   assert.equal(upgradeDecision({ race: { 3: leads(true, true), 7: leads(false, false), 14: leads(false, false) } }).early, null, "the 3-day line is beside the rules");
+  const council = (on) => ({ early: { wins: 0, losses: 0 }, leads: false, gated: { wins: 0, losses: 0, leads: false }, council: { wins: on ? 8 : 0, losses: 0, leads: on } });
+  assert.equal(upgradeDecision({ race: { 7: council(true), 14: council(true) } }).early, "council", "the lens council can be the early pick by its own rule");
+  assert.equal(upgradeDecision({ race: { 7: council(true), 14: council(false) } }).early, null);
+  assert.deepEqual(UPGRADE_RULE.earlySides, ["radar", "gated", "council"]);
   assert.equal(upgradeDecision({}).early, null);
   assert.equal(upgradeDecision({}).measured, false);
 });

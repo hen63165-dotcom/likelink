@@ -5,7 +5,9 @@
 // orders, read by its item number. Look only: kept in the hunter's own encrypted state; the log prints counts.
 import { GAP_CORE } from "../../src/lib/growth/worldGap.js";
 import { worldReading, worldVerdict } from "../../radar-v3/lib/world.js";
-import { RACE, addSheet, doorPool, dueIds, raceLines, racePools, raceSheet, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
+import { RACE, addSheet, doorPool, dueIds, lensRecord, raceLines, racePools, raceSheet, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
+import { lensLines, lensWeights } from "../../radar-v3/lib/lenses.js";
+import { keyOf } from "../../src/lib/growth/beforeNoise.js";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { askBox, boxDoor } from "./world.mjs";
 
@@ -96,15 +98,20 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
         const m = await measure(r.name, { suggest: true });
         if (m?.check?.unknown !== true) return { market: m?.check ?? null, worldWhy: m?.check && m.check.reason !== "NOT_CHECKED" ? "MARKET_CLOSED" : "WORLD_UNREAD" };
         const w = await readCore(fetchImpl, r.key, today, { polite });
-        return { market: m.check, worldWhy: w ? worldVerdict(w) : "WORLD_UNREAD" };
+        return { market: m.check, worldWhy: w ? worldVerdict(w) : "WORLD_UNREAD", searched: Number.isFinite(w?.searched) ? w.searched : null };
       };
       const deadline = Date.now() + race.budgetMs;
       // The ranking gated early reads on its own clock, started at its first name, so the other sides read what they read before.
       let gatedEnd = null;
       const stopGated = () => { gatedEnd ??= Date.now() + race.gatedBudgetMs; return Date.now() > gatedEnd; };
-      const pools = racePools(state, today, { race });
+      let councilEnd = null;
+      const stopCouncil = () => { councilEnd ??= Date.now() + race.councilBudgetMs; return Date.now() > councilEnd; };
+      // 🔭 The lenses' weights from their graded record so far (1 until each has enough grades).
+      const weights = lensWeights(lensRecord(book, today, { race }));
+      const doorKeys = (Array.isArray(doorNames) ? doorNames : []).map((x) => keyOf(String(x?.name || ""))).filter(Boolean);
+      const pools = racePools(state, today, { race, weights, doorKeys });
       if (Array.isArray(doorNames)) pools.doors = doorPool(doorNames, today, { race });
-      const made = await raceSheet(pools, today, read, { race, stop: () => Date.now() > deadline, stopGated });
+      const made = await raceSheet(pools, today, read, { race, stop: () => Date.now() > deadline, stopGated, stopCouncil });
       if (!has) {
         sheet = made;
         book = addSheet(book, sheet, { race });
@@ -115,5 +122,7 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
   const tables = raceTables(book, today, { race });
   const world = worldTables(book, today, { race });
   for (const line of raceLines(sheet, tables, { race, world })) log(line);
+  const rec = lensRecord(book, today, { race });
+  for (const line of lensLines(rec, lensWeights(rec))) log(line);
   return { ...tables, world };
 }

@@ -7,8 +7,9 @@
 // What it reads (nothing else, nothing it writes):
 //   • the existing radar's sealed daily duel (the public board's `versus.horizons`: every contender's hits and its
 //     mornings won / lost / tied against the simple ranking, with the two-sided sign test), at 3 and 7 days;
-//   • the hunter's early race (radar-v3/lib/race.js raceTables): whether the radar's way or the ranking gated early
-//     leads by its own rule, written before its first sheet, at 7 and 14 days.
+//   • the hunter's early race (radar-v3/lib/race.js raceTables): whether the radar's way, the ranking gated early or
+//     the lens council (every giant's lens, weighted by the record) leads by its own rule, written before its first
+//     sheet, at 7 and 14 days.
 // What it decides:
 //   • the radar's daily pick after the freeze: a contender is PROVEN only when, at BOTH 3 and 7 days, it beat the
 //     simple ranking on more mornings than it lost with p ≤ 0.05 AND its hit share is higher. Of the proven, the
@@ -32,7 +33,7 @@ export const UPGRADE_RULE = Object.freeze({
   contenders: Object.freeze(["noise", "pick", "leader", "lps", "learn", "radar"]),
   // Only for an exact tie: the simpler rule first.
   simpler: Object.freeze(["noise", "pick", "leader", "lps", "learn", "radar"]),
-  earlySides: Object.freeze(["radar", "gated"]), // a tie goes to the radar's way, written first
+  earlySides: Object.freeze(["radar", "gated", "council"]), // a tie goes to the side written first
 });
 
 const num = (x) => (Number.isFinite(Number(x)) && x !== null && x !== "" ? Number(x) : null);
@@ -73,7 +74,7 @@ export function upgradeDecision({ versus = null, race = null } = {}, { rule = UP
 
 /** The decision in plain Hebrew lines (for the owner; counts and rule names only). */
 export function decisionLines(d) {
-  const he = { rank: "הדירוג הפשוט", noise: "הצמיחה שגדולה מהתנודות", pick: "הבחירה של הראדאר", leader: "הכלל המוביל", lps: "המודל הלומד המהיר", learn: "המודל הלומד", radar: "סדר הגבול התחתון", gated: "הדירוג המהיר, רק מה שעוד לא ידוע" };
+  const he = { rank: "הדירוג הפשוט", noise: "הצמיחה שגדולה מהתנודות", pick: "הבחירה של הראדאר", leader: "הכלל המוביל", lps: "המודל הלומד המהיר", learn: "המודל הלומד", radar: "סדר הגבול התחתון", gated: "הדירוג המהיר, רק מה שעוד לא ידוע", council: "מועצת העדשות" };
   const out = [];
   if (!d.measured) out.push("עוד אין מספיק בקרים שנבדקו בשני הטווחים.");
   out.push(d.pickIsRanking ? "הבחירה היומית אחרי ההקפאה: הדירוג הפשוט עצמו, כי אף כלל עוד לא הוכיח שהוא עוקף אותו." : `הבחירה היומית אחרי ההקפאה: ${he[d.pick] || d.pick}.`);

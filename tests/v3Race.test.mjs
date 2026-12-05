@@ -194,7 +194,11 @@ test("the morning's pass: one sheet a day, read in the market and the world; lat
   assert.equal(mine.race.sheets.length, 1, "one sheet a morning");
 
   // Seven days on: the due picks are read by their item number (no new sheet without the store's measure).
-  const orders = Object.fromEntries(sheet.picks.map((p) => [p.id, p.side === "radar" ? p.base * 3 : p.base]));
+  // One reading per item number: the radar's picks tripled, every other item flat (another side may hold the same
+  // listing, from 5.12 evening the lens council often does, and must not overwrite the radar's reading).
+  const orders = {};
+  for (const p of sheet.picks) if (p.side === "radar") orders[p.id] = p.base * 3;
+  for (const p of sheet.picks) if (!(p.id in orders)) orders[p.id] = p.base;
   const net2 = fakeNet({ orders });
   const t2 = await racePass({ mine, state: w, today: day(26), net: true, env, fetchImpl: net2.f, log: (l) => logs.push(l), measure: null });
   assert.equal(net2.seen.store, 1, "fifteen item numbers or fewer: one store call");
