@@ -1,0 +1,33 @@
+# 🔬 A reading that chooses a model for the hunter, on its own runner (so it never waits behind a hunt):
+# scripts/radar-v3/names-eval.mjs — which open model names a product from a Japanese title best.
+# Open models on the runner's CPU only: no key, no secret but the repository's own token, used to keep
+# the sealed result on the hunter's own pre-release. The log prints counts only.
+name: Radar V3 probe
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - scripts/radar-v3/names-eval.mjs
+permissions:
+  contents: write
+concurrency:
+  group: radar-v3-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The reading
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm install --no-save --no-audit --no-fund @huggingface/transformers@4.3.1
+          mkdir -p hunter-out
+          node scripts/radar-v3/names-eval.mjs hunter-out
+          gh release upload radar-v3 hunter-out/names.enc --clobber
