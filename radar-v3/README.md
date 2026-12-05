@@ -686,6 +686,24 @@ exactly that, forward, every morning, for all three sides alike:
   hits over its graded picks against the ranking's (Fisher's exact test, one-sided), and the timing: each
   early hit of the radar's way and the first sheet whose ranking five held the same listing (the same
   morning, so many days later, or never). The race lab prints the same timing for the past mornings.
+- **🚀 The fifth side, the ranking gated early (added 5.12 evening, before v2's first sheet and before any
+  grade was read; every rule above unchanged; the owner: "find a verified plan that works now, a
+  breakthrough, without harming anything").** Every sealed duel so far says the same: over a few days what
+  grows now keeps growing — the existing radar's 3-day duel (since 26.11): the simple ranking 22/80, the
+  radar's pick 20/79; Radar V2's 3-day sheets of 30.11–2.12: the ranking 20/31, V2 9/30 — and the products
+  the radars refused as saturated mostly kept growing (V2's traps held 7 of 20). So this side stops fighting
+  that order and rides it: **the simple ranking's own order over the whole pool** (any age, not only new
+  listings), each name read the same way, **kept only when it reads early** (the market open, the world
+  quiet), the first five, on its own reading clock (≤ 6 minutes from its first name, so the other four
+  sides read exactly what they read before; a test pins it). **Its rule, written before its first sheet,
+  the strict one:** it leads only when its hits — every one of them early — beat **ALL** of the simple
+  ranking's hits, early or not, on more graded mornings than they lose, two-sided sign test p ≤ 0.05, a
+  morning it kept nothing counted as its zero. Against the ranking's early hits alone it would win by
+  construction (the ranking's early picks come first in its own order), so that weaker comparison is not
+  its rule. Beside it: the pooled reading (Fisher, one-sided) and its mornings against the radar's way.
+  A sheet written before the side existed never counts for or against it. A working-branch commit that says
+  `[race-practice]` makes today's whole sheet again on the real pool and logs only its counts, kept nowhere
+  (`HUNTER_RACE_PRACTICE`). Tests: `tests/v3RaceGated.test.mjs`.
 
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 

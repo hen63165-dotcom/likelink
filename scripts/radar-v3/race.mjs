@@ -5,7 +5,7 @@
 // orders, read by its item number. Look only: kept in the hunter's own encrypted state; the log prints counts.
 import { GAP_CORE } from "../../src/lib/growth/worldGap.js";
 import { worldReading, worldVerdict } from "../../radar-v3/lib/world.js";
-import { RACE, addSheet, doorPool, dueIds, raceLines, racePools, raceSheet, raceTables, recordReadings, recordWorld, worldDue, worldTables } from "../../radar-v3/lib/race.js";
+import { RACE, addSheet, doorPool, dueIds, raceLines, racePools, raceSheet, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { askBox, boxDoor } from "./world.mjs";
 
@@ -60,7 +60,7 @@ export async function readCore(fetchImpl, key, today, { polite = 300, shop = tru
  * for the early ones), today's sheet (once a reading day), the record. `doorNames`: [{ name, door, seen }]
  * from the hunter's own doors outside the marketplace (makers' shops, the press, YouTube's box).
  */
-export async function racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames = null, race = RACE }) {
+export async function racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames = null, race = RACE, practice = false }) {
   let book = mine.race && Array.isArray(mine.race.sheets) ? mine.race : { v: race.v, sheets: [] };
   const polite = fetchImpl === globalThis.fetch ? 300 : 0;
   let door = null;
@@ -85,7 +85,10 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
     } else if (due.length) log(`race: early names due for the world's grade today ${due.length}: the suggestion host's own rules are closed or unread, read again tomorrow within their slack`);
   }
   let sheet = null;
-  if (net && measure && !book.sheets.some((s) => s.d === today)) {
+  // A practice sheet (a working branch, HUNTER_RACE_PRACTICE=1): when today's sheet is already written, the whole
+  // morning's reading is made again on the real pool and only its counts are logged; it is kept nowhere.
+  const has = book.sheets.some((s) => s.d === today);
+  if (net && measure && (!has || practice)) {
     if (!(await boxOpen())) log("race: the suggestion host's own rules are closed or unread: no sheet today");
     else {
       // The market first; the world's 13 countries only for a name the market reads open (v2).
@@ -96,12 +99,18 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
         return { market: m.check, worldWhy: w ? worldVerdict(w) : "WORLD_UNREAD" };
       };
       const deadline = Date.now() + race.budgetMs;
+      // The ranking gated early reads on its own clock, started at its first name, so the other sides read what they read before.
+      let gatedEnd = null;
+      const stopGated = () => { gatedEnd ??= Date.now() + race.gatedBudgetMs; return Date.now() > gatedEnd; };
       const pools = racePools(state, today, { race });
       if (Array.isArray(doorNames)) pools.doors = doorPool(doorNames, today, { race });
-      sheet = await raceSheet(pools, today, read, { race, stop: () => Date.now() > deadline });
-      book = addSheet(book, sheet, { race });
+      const made = await raceSheet(pools, today, read, { race, stop: () => Date.now() > deadline, stopGated });
+      if (!has) {
+        sheet = made;
+        book = addSheet(book, sheet, { race });
+      } else for (const line of sheetLines(made, { race })) log(`practice, kept nowhere: ${line}`);
     }
-  } else if (!book.sheets.some((s) => s.d === today)) log(`race: no sheet today (${!net ? "network off" : "the store's keys are missing"})`);
+  } else if (!has) log(`race: no sheet today (${!net ? "network off" : "the store's keys are missing"})`);
   mine.race = book;
   const tables = raceTables(book, today, { race });
   const world = worldTables(book, today, { race });
