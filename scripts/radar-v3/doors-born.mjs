@@ -34,14 +34,15 @@ export const BORN = [
   ["firebox", "https://firebox.com"], ["menkind", "https://www.menkind.co.uk"], ["uncommon goods", "https://www.uncommongoods.com"], ["perpetual kid", "https://www.perpetualkid.com"], ["stationery pal", "https://stationerypal.com"], ["kawaii pen shop", "https://kawaiipenshop.com"], ["notebook therapy", "https://notebooktherapy.com"], ["blippo", "https://www.blippo.com"], ["japan trend shop", "https://www.japantrendshop.com"],
 ];
 
-// Asked on this change only (the rest of the list was read on 5.12, Actions run 47456978209): the shops
-// whose products' feed is open and whose terms were not found from their front page. A shop's standard
-// terms address is tried when its front page links none.
-export const ASK = new Set(["kikkerland", "mustard", "tangle", "kaiko fidgets", "notebook therapy"]);
-const TERMS_PATHS = ["/policies/terms-of-service", "/pages/terms-of-service", "/pages/terms-and-conditions", "/pages/terms-conditions", "/terms"];
+// Asked on this change only (the rest of the list was read on 5.12, Actions runs 47456978209 and
+// 47459445354): the sites whose products are listed for robots in a sitemap (no shop feed), and the
+// shops whose terms were not found. For each: the address of its products' sitemap, the tags one of its
+// entries carries (tag names only), and its terms, looked for at more addresses and in more languages.
+export const ASK = new Set(["hema", "ken elephant", "kutsuwa", "sonic", "sostrene grene", "daiso korea", "uncommon goods", "qualia", "toys cabin", "midori", "kikkerland", "wiggle wiggle"]);
+const TERMS_PATHS = ["/policies/terms-of-service", "/pages/terms-of-service", "/pages/terms-and-conditions", "/pages/terms-conditions", "/pages/terms-of-use", "/pages/terms", "/terms", "/terms/", "/terms-of-use", "/terms-and-conditions", "/terms-conditions", "/legal", "/legal/terms", "/help/terms-of-use", "/policy", "/policy/", "/sitepolicy", "/sitepolicy/", "/site-policy", "/site-policy/", "/kiyaku", "/about/terms", "/guide/terms", "/disclaimer", "/algemene-voorwaarden", "/gebruiksvoorwaarden", "/handelsbetingelser", "/terms-of-service"];
 
-const AUTO = /robot|spider|scrap|crawl|automat|data.?min|harvest|systematic|bulk|スクレイピング|クローリング|クローラ|自動|ロボット|機械的|크롤링|스크래핑|자동화|로봇|매크로/i;
-const TERMS_LINK = /terms|conditions|legal|site-?policy|sitepolicy|policy|利用規約|サイトポリシー|ご利用|規約|이용약관|약관/i;
+const AUTO = /robot|spider|scrap|crawl|automat|data.?min|harvest|systematic|bulk|geautomatiseerd|systematisch|スクレイピング|クローリング|クローラ|自動|ロボット|機械的|크롤링|스크래핑|자동화|로봇|매크로/i;
+const TERMS_LINK = /terms|conditions|legal|site-?policy|sitepolicy|policy|voorwaarden|disclaimer|betingelser|vilk[aå]r|nutzungsbedingungen|サイトについて|当サイト|利用規約|サイトポリシー|ご利用|規約|이용약관|약관/i;
 
 async function get(url, { accept = "*/*", ms = 15_000, max = 4_000_000 } = {}) {
   try {
@@ -72,6 +73,7 @@ async function one([id, site]) {
   const named = [...rb.text.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map((m) => m[1]).slice(0, 8);
   let cur = named.find((u) => /product|item|goods/i.test(u)) || named[0] || `${site}/sitemap.xml`;
   let map = "no sitemap read";
+  let index = "";
   for (let hop = 0; cur && hop < 3; hop++) {
     let u; try { u = new URL(cur); } catch { break; }
     const rr = u.origin === origin ? rb : await rulesOf(u.origin);
@@ -81,14 +83,16 @@ async function one([id, site]) {
     if (/<sitemapindex\b/i.test(r.text)) {
       const kids = [...r.text.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1].replace(/&amp;/g, "&"));
       cur = kids.find((k) => /product|item|goods/i.test(k)) || kids[0] || null;
-      map = `an index of ${kids.length}`;
+      index = map = `an index of ${kids.length} (${kids.slice(0, 12).map((k) => { try { return new URL(k).pathname.slice(0, 60); } catch { return "?"; } }).join(" ")})`;
       continue;
     }
     const urls = r.text.match(/<url>[\s\S]*?<\/url>/gi) || [];
     const mods = urls.map((b) => (b.match(/<lastmod>\s*([^<\s]+)/i) || [])[1]).filter(Boolean).map((d) => d.slice(0, 10)).sort();
     const week = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
     const products = urls.filter((b) => /\/products?\/|\/item\/|\/goods\/|\/p\//i.test(b)).length;
-    map = `${/product|item|goods/i.test(cur) ? "products' sitemap" : "sitemap"}: ${urls.length} addresses (${products} look like product pages) · with a day ${mods.length} (newest ${mods.at(-1) || "-"}, last 7 days ${mods.filter((d) => d >= week).length}) · with a picture ${urls.filter((b) => /<image:loc>/i.test(b)).length} · with a title ${urls.filter((b) => /<image:title>/i.test(b)).length}`;
+    const tags = [...new Set(((urls.find((b) => /<image:loc>/i.test(b)) || urls[0] || "").match(/<([a-z:]+)[\s>]/gi) || []).map((t) => t.slice(1, -1).toLowerCase()))].join(" ");
+    const where = `${u.pathname}${u.search}`.slice(0, 120);
+    map = `${/product|item|goods/i.test(cur) ? "products' sitemap" : "sitemap"} ${where} [${tags}]: ${urls.length} addresses (${products} look like product pages) · with a day ${mods.length} (newest ${mods.at(-1) || "-"}, last 7 days ${mods.filter((d) => d >= week).length}) · with a picture ${urls.filter((b) => /<image:loc>/i.test(b)).length} · with a title ${urls.filter((b) => /<image:title>/i.test(b)).length}`;
     break;
   }
   // A shop's own feed of its products.
@@ -105,20 +109,20 @@ async function one([id, site]) {
     feed = `${p}: ${r.status || r.err}`;
     if (r.status === 404 || r.status === 0) continue;
   }
-  out.push(`${id} · robots ${rb.label} · sitemaps named ${named.length} · ${map} · feed: ${feed}`);
+  out.push(`${id} · robots ${rb.label} · sitemaps named ${named.length}${index && index !== map ? ` · ${index}` : ""} · ${map} · feed: ${feed}`);
   // Its terms, from its own front page.
   if (rb.allows("/")) {
     const home = await get(site, { accept: "text/html" });
     const links = [...home.text.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,120}?)<\/a>/gi)].map((m) => ({ href: m[1], text: m[2].replace(/<[^>]+>/g, " ") })).filter((l) => TERMS_LINK.test(l.href) || TERMS_LINK.test(l.text));
     const seen = new Set();
     const pages = [];
-    for (const l of links) { try { const u = new URL(l.href, home.url || site); if (u.origin === new URL(home.url || site).origin && /terms|conditions|legal|policy|kiyaku|規約|약관|agreement/i.test(u.pathname + l.text) && !/privacy|cookie|shipping|refund|return/i.test(u.pathname) && !seen.has(u.pathname)) { seen.add(u.pathname); pages.push(u); } } catch { /* not an address */ } }
+    for (const l of links) { try { const u = new URL(l.href, home.url || site); if (u.origin === new URL(home.url || site).origin && /terms|conditions|legal|policy|kiyaku|規約|약관|agreement|voorwaarden|disclaimer|betingelser|vilk|サイトについて|当サイト/i.test(u.pathname + l.text) && !/privacy|cookie|shipping|refund|return/i.test(u.pathname) && !seen.has(u.pathname)) { seen.add(u.pathname); pages.push(u); } } catch { /* not an address */ } }
     if (!pages.length) {
       // No link on its front page: a shop's standard terms addresses, each after its own rules.
       for (const tp of TERMS_PATHS) {
         if (!rb.allows(tp)) continue;
         const r = await get(`${site}${tp}`, { accept: "text/html" });
-        if (r.status === 200 && sentencesOf(r.text).length >= 20) { pages.push(new URL(`${site}${tp}`)); break; }
+        if (r.status === 200 && sentencesOf(r.text).length >= 8 && TERMS_LINK.test(r.text.slice(0, 200_000))) { pages.push(new URL(r.url || `${site}${tp}`)); break; }
       }
       if (!pages.length) out.push(`   terms: none found on its front page (${home.status || home.err}) or at a shop's standard addresses`);
     }
