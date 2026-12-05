@@ -47,6 +47,8 @@ import { trackFunnel } from "../../lib/funnel.js";
 import { trackSiteEvent } from "../../lib/acquisitionTrack.js";
 import { trackEngagement } from "../../lib/engagement.js";
 import { telegramChannelUrl } from "../../lib/growth/socialAccounts.js";
+import { PRICES_HOME } from "../../lib/growth/realDeal.js";
+import { dealLine, priceTruthFor } from "../../lib/growth/dealTruth.js";
 
 /* ---------------------------------------------------------------- context */
 
@@ -78,14 +80,39 @@ function useReelsFeed() {
 }
 
 /** The public graph, rebuilt only when the underlying real data changes. */
+// 🏷️ The deal gate (src/lib/growth/dealTruth.js): the radar's verdict for every item the site lists, read once a
+// visit from the public file the deploy writes beside the price ledger (a few kilobytes). Until it arrives, or
+// when it cannot be read, no product is shown as a deal: the price is shown as it is.
+let siteTruthOnce = null;
+function loadSiteTruth() {
+  if (!siteTruthOnce) {
+    siteTruthOnce = fetch(`${PRICES_HOME}/site.json?d=${new Date().toISOString().slice(0, 10)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j && typeof j.items === "object" ? j : null))
+      .catch(() => null);
+  }
+  return siteTruthOnce;
+}
+export function useSiteTruth() {
+  const [site, setSite] = useState(null);
+  useEffect(() => {
+    let live = true;
+    loadSiteTruth().then((j) => { if (live) setSite(j); });
+    return () => { live = false; };
+  }, []);
+  return site;
+}
+
 export function useGraph() {
   const { products, marketers, collections, clicks } = useMarketplace();
   const { videos } = useVideos();
   const feed = useReelsFeed();
-  return useMemo(
-    () => buildPublicGraph({ products, marketers, collections, clicks, videos: feed.length ? [...videos, ...feed] : videos }),
-    [products, marketers, collections, clicks, videos, feed]
-  );
+  const site = useSiteTruth();
+  return useMemo(() => {
+    const now = Date.now();
+    const withTruth = site && Array.isArray(products) ? products.map((p) => { const t = priceTruthFor(p, site, { now }); return t ? { ...p, priceTruth: t } : p; }) : products;
+    return buildPublicGraph({ products: withTruth, marketers, collections, clicks, videos: feed.length ? [...videos, ...feed] : videos });
+  }, [products, marketers, collections, clicks, videos, feed, site]);
 }
 
 /** A real link: keyboard, middle-click and "open in new tab" all keep working. */
@@ -856,7 +883,7 @@ export function PriceLine({ product, large = false }) {
   return (
     <span className="inline-flex items-baseline gap-2" data-tip={tip}>
       <span className={large ? "text-[28px] font-extrabold" : "text-[15px] font-bold"} style={{ color: "var(--lx-ink)" }}>{product.priceFrom ? <span className="text-[0.7em] font-bold">{L("מ־", "from ")}</span> : null}{price}</span>
-      {product.deal ? <s className="lx-mute text-[13px]">{formatPrice(product.deal.was, lang)}</s> : null}
+      {product.deal ? <span className="lx-mute text-[12.5px]" data-tip={dealLine(product.deal, lang)}>{L(`רגיל ${formatPrice(product.deal.was, lang)}`, `usually ${formatPrice(product.deal.was, lang)}`)}</span> : null}
     </span>
   );
 }
@@ -879,7 +906,7 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
   // One compact sale pill in the top-right corner (the heart sits top-left); the media-truth badge lives where the
   // video plays (the product page and /reels), so a photo card carries no label over its picture.
   const pct = sale ? sale.pct : product.deal ? product.deal.discountPct : null;
-  const badges = pct ? <span className="ll-card-sale" aria-label={L(`מבצע פעיל: ${pct}% הנחה בחנות`, `On sale: ${pct}% off at the store`)}>{L("מבצע", "Sale")} <span dir="ltr">−{pct}%</span></span> : null;
+  const badges = pct ? <span className="ll-card-sale" aria-label={L(`מבצע אמיתי: ${pct}% מתחת למחיר הרגיל שהראדאר רשם`, `Real deal: ${pct}% under the usual price the radar recorded`)} data-tip={product.deal ? dealLine(product.deal, lang) : undefined}>{L("מבצע אמיתי", "Real deal")} <span dir="ltr">−{pct}%</span></span> : null;
   return (
     <article className="lx-card ll-ed-card flex h-full flex-col">
       <Go to={to} aria-label={title} className="block">

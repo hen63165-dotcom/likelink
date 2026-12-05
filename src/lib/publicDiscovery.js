@@ -6,7 +6,7 @@
 //   • Only approved products attributed to a real creator are public
 //     (isPublicCatalogProduct). Nothing else ever reaches a public card.
 //   • A trend exists only when recorded click/view events back it.
-//   • A deal exists only when a real previous price is higher than the price;
+//   • A deal exists only when the radar's own price record says so (dealTruth.js), never by a seller's list price;
 //     the discount is computed from those two numbers, never typed in.
 //   • A collection is either a creator's saved collection or an editorial board
 //     whose rule ("every approved Beauty product") is stated in its description.
@@ -21,6 +21,7 @@
 //
 // Pure and isomorphic: no browser globals, so it runs in node:test as-is.
 
+import { dealLine, trustedDeal } from "./growth/dealTruth.js";
 import { isPublicCatalogProduct } from "./cloud/catalog.js";
 import { productMediaTruth, classifyMediaRecord, MEDIA_TRUTH } from "./discovery/mediaTruth.js";
 import { IMAGE_PROVENANCE, imageProvenance, isPromotable, isRealProductPhoto, sharedAffiliateLinks } from "./discovery/catalogIntegrity.js";
@@ -142,12 +143,14 @@ export function merchantOf(product = {}) {
   return host.replace(/^www\./, "").replace(/^s\.click\./, "");
 }
 
-/** Real previous price → real discount. Returns null unless both prices are real and differ. */
+/**
+ * A deal only by the radar's own price record (src/lib/growth/dealTruth.js, the owner, 5.12: "never offer people
+ * deals for nothing"): the product carries the radar's verdict for the price the visitor sees (`priceTruth`, set by
+ * the site from the public file of verdicts) and it is REAL_LOW or LOWER. The seller's own "before" price
+ * (`originalPrice`, `compareAtPrice`, `oldPrice`) never makes a deal. Returns null otherwise.
+ */
 export function dealOf(product = {}) {
-  const price = Number(product.price);
-  const was = Number(product.originalPrice ?? product.compareAtPrice ?? product.oldPrice);
-  if (!(price > 0) || !(was > price)) return null;
-  return { price, was, discountPct: Math.round(((was - price) / was) * 100), saved: Math.round((was - price) * 100) / 100 };
+  return trustedDeal(product);
 }
 
 /**
@@ -606,6 +609,6 @@ export function productInsights(graph, product) {
   }
   const a = product.attention || { clicks: 0, views: 0 };
   if (a.clicks + a.views > 0) out.push({ kind: "attention", he: `${heAnd(heCount(a.views, "views"), heCount(a.clicks, "clicks"))} נרשמו ב־${TREND_WINDOW_DAYS} הימים האחרונים`, en: `${enCount(a.views, "views")} and ${enCount(a.clicks, "clicks")} recorded in the last ${TREND_WINDOW_DAYS} days` });
-  if (product.deal) out.push({ kind: "deal", he: `המחיר ירד מ־${formatPrice(product.deal.was, "he")}`, en: `Price dropped from ${formatPrice(product.deal.was, "en")}` });
+  if (product.deal) out.push({ kind: "deal", he: dealLine(product.deal, "he"), en: dealLine(product.deal, "en") });
   return out;
 }

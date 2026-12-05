@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { dayText, honestTally, shardsOf } from "../../src/lib/growth/realDeal.js";
+import { aeItemId, siteTruth } from "../../src/lib/growth/dealTruth.js";
 
 export function writeLedger(src, out) {
   if (!existsSync(src)) { console.log("price-ledger: no public ledger yet"); return null; }
@@ -37,6 +38,39 @@ export function writeLedger(src, out) {
   return index;
 }
 
+/**
+ * 🏷️ The deal gate's file (src/lib/growth/dealTruth.js): the radar's verdict for every item the site lists (the
+ * catalog copy and the live cloud's rows, `buildCatalog`), so the site shows a deal only by the radar's own record.
+ * A few kilobytes instead of the whole ledger. A failed catalog read writes the copy's items only.
+ */
+export async function writeSiteTruth(src, out, snapshotPath, { buildCatalog = null } = {}) {
+  if (!existsSync(src) || !existsSync(snapshotPath)) { console.log("price-ledger: no site truth (no ledger or no catalog copy)"); return null; }
+  const { ledger = {} } = JSON.parse(readFileSync(src, "utf8"));
+  const snapshot = JSON.parse(readFileSync(snapshotPath, "utf8"));
+  let doc = snapshot;
+  let live = "skipped";
+  if (buildCatalog) {
+    try { const c = await buildCatalog(snapshot); doc = c.doc; live = c.live; } catch { live = "failed"; }
+  }
+  const raw = doc?.keys?.["marketplace:products"];
+  const products = Array.isArray(raw) ? raw : typeof raw === "string" ? JSON.parse(raw) : [];
+  const ids = products.map(aeItemId).filter(Boolean);
+  const truth = siteTruth(ledger, ids);
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, "site.json"), JSON.stringify(truth));
+  const states = {};
+  for (const v of Object.values(truth.items)) states[v.state] = (states[v.state] || 0) + 1;
+  console.log(`price-ledger: site truth · products ${products.length} (live catalog: ${live}) · with an item number ${ids.length} · with a verdict ${Object.keys(truth.items).length} · ${Object.entries(states).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
+  return truth;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
-  writeLedger(process.argv[2] || "prices-public.json", process.argv[3] || "dist/radar/prices");
+  const src = process.argv[2] || "prices-public.json";
+  const out = process.argv[3] || "dist/radar/prices";
+  writeLedger(src, out);
+  const i = process.argv.indexOf("--site");
+  if (i > 0 && process.argv[i + 1]) {
+    const { buildCatalog } = await import("./live-catalog.mjs");
+    await writeSiteTruth(src, out, process.argv[i + 1], { buildCatalog });
+  }
 }
