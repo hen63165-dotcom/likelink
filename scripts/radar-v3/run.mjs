@@ -80,6 +80,9 @@ export function loadState(dir) {
     hauls: readJson(join(dir, "hauls.json"), {}),
     shopWords: readJson(join(dir, "shop-words.json"), {}),
     noise: readJson(join(dir, "noise.json"), {}),
+    // The radar's own market readings, read only: by item (saturation.json) and by phrase (the window clock).
+    saturation: readJson(join(dir, "saturation.json"), {}),
+    window: readJson(join(dir, "window.json"), {}),
     discovered: readJson(join(dir, "discovered.json"), []),
     trade: readJson(join(dir, "trade.json"), null),
     tradeUk: readJson(join(dir, "trade-uk.json"), null),

@@ -5,7 +5,9 @@
 // orders, read by its item number. Look only: kept in the hunter's own encrypted state; the log prints counts.
 import { GAP_CORE } from "../../src/lib/growth/worldGap.js";
 import { worldReading, worldVerdict } from "../../radar-v3/lib/world.js";
-import { RACE, addSheet, doorPool, dueIds, raceLines, racePools, raceSheet, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
+import { RACE, addSheet, doorPool, dueIds, lensRecord, raceLines, racePools, raceSheet, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
+import { LENS, lensLines, lensWeights, rememberReads } from "../../radar-v3/lib/lenses.js";
+import { keyOf } from "../../src/lib/growth/beforeNoise.js";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { askBox, boxDoor } from "./world.mjs";
 
@@ -96,24 +98,51 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
         const m = await measure(r.name, { suggest: true });
         if (m?.check?.unknown !== true) return { market: m?.check ?? null, worldWhy: m?.check && m.check.reason !== "NOT_CHECKED" ? "MARKET_CLOSED" : "WORLD_UNREAD" };
         const w = await readCore(fetchImpl, r.key, today, { polite });
-        return { market: m.check, worldWhy: w ? worldVerdict(w) : "WORLD_UNREAD" };
+        return { market: m.check, worldWhy: w ? worldVerdict(w) : "WORLD_UNREAD", searched: Number.isFinite(w?.searched) ? w.searched : null };
       };
       const deadline = Date.now() + race.budgetMs;
       // The ranking gated early reads on its own clock, started at its first name, so the other sides read what they read before.
       let gatedEnd = null;
       const stopGated = () => { gatedEnd ??= Date.now() + race.gatedBudgetMs; return Date.now() > gatedEnd; };
-      const pools = racePools(state, today, { race });
+      let councilEnd = null;
+      const stopCouncil = () => { councilEnd ??= Date.now() + race.councilBudgetMs; return Date.now() > councilEnd; };
+      // 🔭 The lenses' weights from their graded record so far (1 until each has enough grades).
+      const weights = lensWeights(lensRecord(book, today, { race }));
+      const doorKeys = (Array.isArray(doorNames) ? doorNames : []).map((x) => keyOf(String(x?.name || ""))).filter(Boolean);
+      const pools = racePools(state, today, { race, weights, doorKeys, memory: book.memory || {} });
       if (Array.isArray(doorNames)) pools.doors = doorPool(doorNames, today, { race });
-      const made = await raceSheet(pools, today, read, { race, stop: () => Date.now() > deadline, stopGated });
+      // 🧠 Every name any side reads this morning is remembered with its market (the council skips the saturated
+      // ones on the next mornings); a practice sheet remembers nothing.
+      const reads = {};
+      const readKept = async (r) => { const g = await read(r); if (r.key && g?.market) reads[r.key] = g.market; return g; };
+      const made = await raceSheet(pools, today, readKept, { race, stop: () => Date.now() > deadline, stopGated, stopCouncil });
       if (!has) {
         sheet = made;
         book = addSheet(book, sheet, { race });
-      } else for (const line of sheetLines(made, { race })) log(`practice, kept nowhere: ${line}`);
+        book = { ...book, memory: rememberReads(book.memory, reads, today) };
+        const mem = Object.values(book.memory);
+        log(`race memory: ${mem.length} names read in ${LENS.memDays} days, ${mem.filter((v) => v.reason !== "UNKNOWN").length} of them saturated or buzzing (the council skips those)`);
+      } else {
+        for (const line of sheetLines(made, { race })) log(`practice, kept nowhere: ${line}`);
+        const would = rememberReads(book.memory, reads, today);
+        log(`practice, kept nowhere: race memory would hold ${Object.keys(would).length} names, ${Object.values(would).filter((v) => v.reason !== "UNKNOWN").length} saturated or buzzing`);
+        // The next morning's council, looked at today: this morning's readings as if they were yesterday's memory,
+        // the council's side alone read again (its own clock). Counts only, kept nowhere.
+        const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+        const asIfYesterday = rememberReads(book.memory, reads, yesterday);
+        const next = racePools(state, today, { race, weights, doorKeys, memory: asIfYesterday });
+        let nextEnd = null;
+        const nextSheet = await raceSheet({ ...next, rank: [], chance: [], radar: [], doors: undefined, gated: undefined }, today, read, { race, stop: () => false, stopCouncil: () => { nextEnd ??= Date.now() + race.councilBudgetMs; return Date.now() > nextEnd; } });
+        const fresh = nextSheet.picks.filter((p) => p.side === "council");
+        log(`practice, kept nowhere: with this morning's readings as memory the council skips ${next.councilSkipped} names, reads ${nextSheet.triedCouncil} others, ${nextSheet.councilEarly ?? 0} early, kept ${fresh.length} · why ${Object.entries(nextSheet.readCouncil || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}`);
+      }
     }
   } else if (!has) log(`race: no sheet today (${!net ? "network off" : "the store's keys are missing"})`);
   mine.race = book;
   const tables = raceTables(book, today, { race });
   const world = worldTables(book, today, { race });
   for (const line of raceLines(sheet, tables, { race, world })) log(line);
+  const rec = lensRecord(book, today, { race });
+  for (const line of lensLines(rec, lensWeights(rec))) log(line);
   return { ...tables, world };
 }

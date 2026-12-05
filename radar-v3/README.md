@@ -710,6 +710,34 @@ exactly that, forward, every morning, for all three sides alike:
   gated sheet, 6.12, on 9.12). It is printed beside the rules and never read as a lead: the race's rules stay
   at 7 and 14 days as written before the first sheet (`RACE.ruled`).
 
+- **🔭 The sixth side, the lens council (added 5.12 evening, before any grade; the owner: "check how all the
+  giants work, unite them into one method nobody thought of").** A worldwide check of how the giants find
+  products (`docs/research/giants-lens-council.md`, sources there) found each reading one or two lenses and
+  weighing them by hand, out of sight, every one publishing an accuracy it measured itself, and no product-trend
+  tool that lets each lens forecast apart, grades each lens in public and lets only the sealed record set the
+  weights. `radar-v3/lib/lenses.js`: every name of the pool gets a vote (1, 0, or null when unread) from six
+  lenses — momentum (Amazon Movers & Shakers, FastMoss, Kalodata), microtest (Shein, Zara: a new listing whose
+  first small sales keep coming), creators (Black Swan, Spate: the radar's haul videos in 14 days and the hunter's
+  doors), sellers (Temu, Alibaba TMIC: the radar's own doors this week, stores listing unsold and new shops),
+  open (Jungle Scout: ≤ 500 similar listings), firstSigns (Heuritech's first panel, Google: searched in 1–2 of
+  the 13 countries); ads (Minea) is unread without the owner's Meta token. The council reads names in the order
+  of their weighted votes, keeps the early ones (up to ten) and names the five with the most weighted votes;
+  each lens's weight is its graded lift on the race's own picks (every pick of every side carries its votes; 1
+  until 10 grades with and without; 0–3), only grades known that morning. Its rule is the strict one (its hits
+  against ALL the ranking's hits, sign test p ≤ 0.05, at 7 and 14 days), on its own 6-minute clock. Tests:
+  `tests/v3RaceCouncil.test.mjs`. **The white space from memory** (the same evening, a second check of Google
+  Trends, Exploding Topics, TikTok Creative Center, Amazon's Product Opportunity Explorer, Particl, Trend Hunter,
+  Stylumia, Similarweb and EDITED; each weighs its inputs by hand or out of sight): the practice sheet of 5.12
+  read 60 names for the council and 55 were saturated, so the council now asks the radar's own market memory first
+  (`saturation.json` by item and the window clock's `window.json` by phrase, read only, 7 days): a name the radar
+  measured saturated or buzzing is skipped (counted in the log), one measured with ≤ 500 similar listings gets the
+  `open` vote before today's reading, which replaces it. The line is the radar's own 2,000. The radar's memory
+  covered 3 of those 60 names, so the hunter also remembers every name its race read (`rememberReads`: the market
+  as read, 7 days, ≤ 4,000 names, never an unread market, never today's own readings, nothing from a practice sheet);
+  from the next morning the council skips those too. On 5.12's real pool (practice run 47559563815, kept nowhere) the
+  council read 60 names and found 2 early; with that morning's readings as memory it skips 78, reads 60 others and
+  finds 7 early (kept 5). That counts early names reached, never hits. Every other side reads what it read before.
+
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
 `radar-v3/lib/raceLab.js` (`tests/v3RaceLab.test.mjs`, a step of the probe beside the edge and lead labs)
