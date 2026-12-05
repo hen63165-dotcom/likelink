@@ -70,16 +70,53 @@ The lenses:
 - **ads** (Minea, PiPiADS): not read. Meta's Ad Library needs the owner's own token.
 
 How the council picks:
-1. It orders names by their weighted votes.
+1. It orders names by the fusion: the weekly pace multiplied by the weight (graded lift) of every lens that voted for the name. Until 5.12 evening, before its first sheet, the order was the sum of the weighted votes; the giants lab below changed it.
 2. It reads them the same way as every other side.
 3. It keeps only the early ones, meaning the market reads open and the world is still quiet, up to ten.
-4. It names the five with the most weighted votes, once the two network lenses have voted too.
+4. It names the five with the highest fusion, once the two network lenses have voted too.
 
 Each lens's weight is its lift on the race's own graded picks: every pick of every side carries its lenses' votes, and the lift is the hit share with the lens's vote against without it, Beta-smoothed. The weight stays 1 until the lens has 10 grades on both sides, and is clamped between 0 and 3. A morning's weights see only grades known that morning.
 
 **Its rule, written before its first sheet, is the strict one** (the same as the gated ranking's): it leads only when its hits beat **all** of the simple ranking's hits on more graded mornings than they lose, two-sided sign test p ≤ 0.05, at 7 and 14 days. The 3-day line is printed beside the rule.
 
 **Look only.** Nothing of Radar V1 or V2 changes. The council is sealed nowhere and posted nowhere. Whether combining the lenses beats the simple ranking is exactly what its record will show; until it does, nothing says it does.
+
+## The giants lab: the lenses united, on the radar's real history (5.12 evening)
+
+The owner asked not to wait for the grades: "check, combine, unite and find the method nobody found". `radar-v3/lib/giantsLab.js` replays the lenses on the radar's own past mornings, read only (a step of Actions → "Radar V3 probe", run 47565028848).
+
+The setup was written before the first run:
+- **Mornings:** 13 at 3 days and 9 at 7 days, 19.11–1.12.
+- **Lift:** each lens's lift is learned only from outcomes known by that morning.
+- **Verdict:** read on the later half of the mornings only.
+- **Contenders:**
+  - the simple ranking;
+  - the council, which sums the weighted votes;
+  - the fusion: the pace times every voting lens's lift;
+  - an empirical-Bayes pace.
+
+| Question (later half) | Simple ranking | Council (summed votes) | Fusion | Empirical-Bayes pace |
+|---|---|---|---|---|
+| Whole pool, 3 days +10%, 20 picks | 58.6% | 55.7% (1-4-2) | 57.9% (2-2-3) | 53.6% (1-5-1) |
+| Whole pool, 7 days +25%, 20 picks | 49% | 52% (2-1-2) | 54% (2-0-3) | 47% (1-3-1) |
+| Early names, 3 days +10%, 5 picks | 71.4% | 57.1% (0-3-4) | 71.4% (0-0-7) | 71.4% (2-2-3) |
+| Early names, 7 days doubled, 5 picks | 4% | 4% | 4% | 4% |
+
+The numbers in brackets are mornings won, lost and tied against the ranking.
+
+**What it shows:**
+- **No method leads.** No contender leads the simple ranking by the rule set before the run (more mornings won than lost, p ≤ 0.05, and more hits).
+- **The fusion is the strongest combination:**
+  - At 3 days it is level with the ranking.
+  - At 7 days it is slightly ahead, but the gap is not significant.
+  - The summed votes are weaker than the ranking among the early names (57.1% against 71.4%).
+  - So the council's order changed to the fusion before its first sheet.
+- **What each lens is worth:**
+  - The learned lifts put momentum and the small test that keeps selling at the top (3, the maximum).
+  - A creator's haul video naming the product lifted the 3-day hit share 2.4× on the whole pool.
+  - Sellers' doors added nothing measurable.
+
+**Limits:** a look back on three weeks of history is evidence, never a proof. The radar's memory files keep about three weeks, so older mornings read fewer creators and sellers. The sealed forward race decides.
 
 ## Sources
 

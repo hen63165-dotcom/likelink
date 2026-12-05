@@ -63,15 +63,15 @@
 // 🔭 The sixth side, the lens council (added 5.12 evening after a worldwide check of how the giants find products,
 // before v2's first sheet and before any grade; radar-v3/lib/lenses.js): every giant's lens — sales velocity,
 // the small test that sells, creators, sellers betting, demand against competition, the first countries
-// searching — votes on every name, the council reads names in the order of their weighted votes, keeps only the
-// early ones and names the five the lenses agree on most. Each lens's weight is its graded lift on the race's own
+// searching — votes on every name, the council reads names in the fusion's order (the pace times every voting lens's lift), keeps only the
+// early ones and names the five with the highest fusion. Each lens's weight is its graded lift on the race's own
 // picks (every pick of every side carries its votes), 1 until it has enough grades. ITS RULE, the strict one, the
 // same as the gated ranking's: its hits (all early) must beat ALL the simple ranking's hits on more graded mornings
 // than they lose, two-sided sign test p ≤ 0.05; beside it, the pooled reading and its mornings against the
 // radar's way. Its own reading clock (councilBudgetMs) leaves every other side reading what it read before.
 // Look only (the hunter's own state, never sealed or posted): a practice record until the owner says otherwise.
 // Pure: no network, no file.
-import { LENS, lensContext, lensScore, localVotes, memoryOf, netVotes } from "./lenses.js";
+import { LENS, fusionScore, lensContext, lensScore, localVotes, memoryOf, netVotes } from "./lenses.js";
 import { richFeatures } from "../../src/lib/growth/radarModels.js";
 import { distinctPhrase, isSeasonal, phraseCounts } from "../../src/lib/growth/freshRisers.js";
 import { signTest } from "../../src/lib/growth/radarBacktest.js";
@@ -127,18 +127,20 @@ export function racePools(state = {}, today, { race = RACE, weights = {}, doorKe
     rows.push({ id, name, key: name ? keyOf(name) : null, o: f.o, pace: f.pace, pace3: f.pace3, isNew: Boolean(first && first[1] < race.newBelow) });
   }
   const byPace = (a, b) => b.pace - a.pace || (a.id < b.id ? -1 : 1);
-  // 🔭 The lenses read from the radar's own state, on every row; the council's order is the weighted votes.
+  // 🔭 The lenses read from the radar's own state, on every row; the council's order is the fusion.
   const ctx = lensContext(state, today, { paces: rows.map((r) => r.pace), doorKeys, memory, lens });
-  for (const r of rows) { r.lens = localVotes(r, ctx, { lens }); r.lscore = lensScore(r.lens, weights); r.known = memoryOf(r, ctx)?.notEarly === true; }
+  for (const r of rows) { r.lens = localVotes(r, ctx, { lens }); r.lscore = lensScore(r.lens, weights); r.fscore = fusionScore(r.lens, weights, r.pace); r.known = memoryOf(r, ctx)?.notEarly === true; }
   // 🧠 The council spends no reading on a name the radar itself measured saturated or buzzing this week.
-  const councilRows = rows.filter((r) => r.key && r.lscore > 0);
+  // 🔗 Its order is the fusion (lenses.js fusionScore: the pace times every voting lens's lift), chosen on 5.12
+  // before its first sheet from the giants lab on the radar's real history.
+  const councilRows = rows.filter((r) => r.key);
   return {
     n: rows.length,
     nNew: rows.filter((r) => r.isNew).length,
     rank: [...rows].sort(byPace).slice(0, race.k),
     radar: rows.filter((r) => r.isNew && r.key).sort(byPace).slice(0, race.tries),
     gated: rows.filter((r) => r.key).sort(byPace).slice(0, race.tries),
-    council: councilRows.filter((r) => !r.known).sort((a, b) => b.lscore - a.lscore || byPace(a, b)).slice(0, race.tries),
+    council: councilRows.filter((r) => !r.known).sort((a, b) => b.fscore - a.fscore || byPace(a, b)).slice(0, race.tries),
     councilSkipped: councilRows.filter((r) => r.known).length,
     weights: { ...weights },
     chance: [...rows].sort((a, b) => mix(`race|${today}|${a.id}`) - mix(`race|${today}|${b.id}`) || (a.id < b.id ? -1 : 1)).slice(0, race.k),
@@ -232,8 +234,8 @@ export async function raceSheet(pools, today, read, { race = RACE, stop = () => 
     gatedWhys[why] = (gatedWhys[why] || 0) + 1;
     if (p.early === true) picks.push(p);
   }
-  // 🔭 The lens council: names in the order of their weighted votes, read the same way, the early ones kept (up to
-  // twice five), then the five with the most weighted votes once the network lenses voted too.
+  // 🔭 The lens council: names in the fusion's order (the pace times every voting lens's lift), read the same way,
+  // the early ones kept (up to twice five), then the five with the highest fusion once the network lenses voted too.
   let triedCouncil = 0;
   let stoppedCouncil = false;
   const councilWhys = {};
@@ -245,7 +247,7 @@ export async function raceSheet(pools, today, read, { race = RACE, stop = () => 
     const p = await pick("council", r);
     const why = reasonOf(await readOnce(r));
     councilWhys[why] = (councilWhys[why] || 0) + 1;
-    if (p.early === true) early.push({ p, score: lensScore(p.lens, pools.weights || {}), pace: r.pace });
+    if (p.early === true) early.push({ p, score: fusionScore(p.lens, pools.weights || {}, r.pace), pace: r.pace });
   }
   early.sort((a, b) => b.score - a.score || b.pace - a.pace || (a.p.id < b.p.id ? -1 : 1));
   for (const x of early.slice(0, race.k)) picks.push({ ...x.p, score: x.score });
@@ -470,7 +472,7 @@ export function sheetLines(sheet, { race = RACE } = {}) {
       out.push(`race ${sheet.d} doors: names seen in ${race.doorDays} days ${sheet.doors} · read ${sheet.triedDoors} and kept ${by("doors").length} early (${tally(kinds)}) · why ${tally(sheet.readDoors || {})}`);
     }
     if (sheet.triedGated !== undefined) out.push(`race ${sheet.d} gated: the ranking's order over the whole pool read ${sheet.triedGated} names and kept ${by("gated").length} early · why ${tally(sheet.readGated || {})}${sheet.stoppedGated ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
-    if (sheet.triedCouncil !== undefined) out.push(`race ${sheet.d} council: read ${sheet.triedCouncil} names in the order of the lenses' weighted votes${Number.isFinite(sheet.councilSkipped) ? ` (skipped ${sheet.councilSkipped} the radar itself measured saturated or buzzing this week)` : ""}, ${sheet.councilEarly ?? 0} early, kept ${by("council").length} · why ${tally(sheet.readCouncil || {})} · weights ${Object.entries(sheet.weights || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}${sheet.stoppedCouncil ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
+    if (sheet.triedCouncil !== undefined) out.push(`race ${sheet.d} council: read ${sheet.triedCouncil} names in the fusion's order (the pace times every voting lens's lift)${Number.isFinite(sheet.councilSkipped) ? ` (skipped ${sheet.councilSkipped} the radar itself measured saturated or buzzing this week)` : ""}, ${sheet.councilEarly ?? 0} early, kept ${by("council").length} · why ${tally(sheet.readCouncil || {})} · weights ${Object.entries(sheet.weights || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}${sheet.stoppedCouncil ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
     if (sheet.stopped) out.push(`race ${sheet.d}: the race's time budget ran out before every name was read (the sheet keeps what was read)`);
   }
   return out;

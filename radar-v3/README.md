@@ -721,7 +721,8 @@ exactly that, forward, every morning, for all three sides alike:
   doors), sellers (Temu, Alibaba TMIC: the radar's own doors this week, stores listing unsold and new shops),
   open (Jungle Scout: ≤ 500 similar listings), firstSigns (Heuritech's first panel, Google: searched in 1–2 of
   the 13 countries); ads (Minea) is unread without the owner's Meta token. The council reads names in the order
-  of their weighted votes, keeps the early ones (up to ten) and names the five with the most weighted votes;
+  of the fusion (the pace times every voting lens's lift; until 5.12 evening, before its first sheet, the summed
+  votes), keeps the early ones (up to ten) and names the five with the highest fusion;
   each lens's weight is its graded lift on the race's own picks (every pick of every side carries its votes; 1
   until 10 grades with and without; 0–3), only grades known that morning. Its rule is the strict one (its hits
   against ALL the ranking's hits, sign test p ≤ 0.05, at 7 and 14 days), on its own 6-minute clock. Tests:
@@ -737,6 +738,27 @@ exactly that, forward, every morning, for all three sides alike:
   from the next morning the council skips those too. On 5.12's real pool (practice run 47559563815, kept nowhere) the
   council read 60 names and found 2 early; with that morning's readings as memory it skips 78, reads 60 others and
   finds 7 early (kept 5). That counts early names reached, never hits. Every other side reads what it read before.
+
+## 🏛️ The giants lab: the lenses united, on the radar's real history (5.12 evening, run 47565028848)
+
+`radar-v3/lib/giantsLab.js`, a step of "Radar V3 probe" (`scripts/radar-v3/edge-eval.mjs`), read only, totals
+only, `tests/v3GiantsLab.test.mjs`. Every lens that the radar's dated memory can replay (momentum, microtest, creators,
+sellers, open) is united two ways and run against the simple ranking:
+- the council, which sums the weighted votes;
+- the fusion, which multiplies the pace by every voting lens's lift.
+
+An empirical-Bayes pace runs beside them. The lifts are learned only from outcomes known by each morning, and the
+verdict is read on the later half only. It was written before its first run.
+
+Later half, against the ranking (mornings won-lost-tied):
+- **Whole pool, 3 days +10%:** ranking 58.6%; fusion 57.9% (2-2-3); council 55.7%.
+- **Whole pool, 7 days +25%:** ranking 49%; fusion 54% (2-0-3); council 52%.
+- **Early names, 3 days +10%:** ranking 71.4%; fusion 71.4%; council 57.1%.
+- **Early names, 7 days doubled:** every contender 1/25.
+
+No contender leads by the rule. The fusion is the strongest combination, so the race's council took the fusion's
+order before its first sheet (`lenses.js fusionScore`). A creator's haul video lifted the 3-day hit share 2.4× on
+the whole pool. A look back, never a proof.
 
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
