@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CONTENDERS, GIANTS_LAB, GIANT_LENSES, giantsLines, giantsRun, giantsVerdict, liftsOf, memoryAt } from "../radar-v3/lib/giantsLab.js";
+import { CONTENDERS, GIANTS_LAB, GIANT_LENSES, fitStack, giantsLines, giantsRun, giantsVerdict, liftsOf, memoryAt, stackFeatures } from "../radar-v3/lib/giantsLab.js";
 import { sellersByName } from "../radar-v3/lib/raceLab.js";
 
 const D0 = Date.parse("2026-11-01T00:00:00Z");
@@ -46,7 +46,7 @@ function world({ creatorsMatter = true } = {}) {
 }
 
 test("the contenders and lenses are fixed before the first run", () => {
-  assert.deepEqual([...CONTENDERS], ["rank", "council", "fusion", "eb"]);
+  assert.deepEqual([...CONTENDERS], ["rank", "council", "fusion", "eb", "stack", "blend", "agree"]);
   assert.deepEqual([...GIANT_LENSES], ["momentum", "microtest", "creators", "sellers", "open"]);
   assert.equal(GIANTS_LAB.questions.length, 2);
   assert.deepEqual(GIANTS_LAB.questions.map((q) => q.id), ["pool", "early"]);
@@ -115,4 +115,33 @@ test("the log prints totals only, and the lab reads nothing but what it is given
   assert.doesNotMatch(src, /fetch\(|writeFile|process\.env/);
   const probe = readFileSync(new URL("../.github/workflows/radar-v3-probe.yml", import.meta.url), "utf8");
   assert.match(probe, /radar-v3\/lib\/giantsLab\.js/);
+});
+
+test("the stacked model: learns a vote that predicts, refuses to learn from too little, and never sees the morning it orders", () => {
+  const rows = [];
+  for (let i = 0; i < 600; i++) {
+    const creators = i % 3 === 0 ? 1 : 0;
+    const r = { f: { pace: 0.01 + (i % 7) * 0.001, pace3: 0.01, o: 50 }, lens: { momentum: 0, microtest: 0, creators, sellers: 0, open: null } };
+    rows.push({ x: stackFeatures(r), hit: creators ? i % 2 === 0 : i % 25 === 0 });
+  }
+  const b = fitStack(rows);
+  assert.ok(b && b[6] > 1, `the creators vote gets a positive weight: ${b && b[6]}`);
+  assert.equal(fitStack(rows.slice(0, 50)), null, "under 200 rows: the pace alone");
+  assert.equal(fitStack(rows.map((r) => ({ ...r, hit: false }))), null, "no hit: nothing to learn");
+});
+
+test("the verdict chooses ONE contender on the earlier half and grades only it on the later half", () => {
+  const w = world({ creatorsMatter: true });
+  const q = GIANTS_LAB.questions[0];
+  const rows = giantsRun(w, TODAY, q, q.lines[0], { lab: LAB });
+  const v = giantsVerdict(rows);
+  assert.ok(CONTENDERS.includes(v.chosen) && v.chosen !== "rank");
+  const best = Math.max(...CONTENDERS.filter((c) => c !== "rank").map((c) => v.early.per[c].hits));
+  assert.equal(v.early.per[v.chosen].hits, best, "the most hits on the earlier half");
+  assert.equal(typeof v.chosenLeads, "boolean");
+  assert.ok(rows.some((r) => r.stacked), "the stacked model learned once enough outcomes were known");
+  assert.equal(rows[0].stacked, false, "the first morning knows no outcome");
+  const text = giantsLines("x", rows, v).join("\n");
+  assert.match(text, /chosen on the earlier half: \w+/);
+  assert.match(text, /only the chosen one is the verdict|no contender leads/);
 });

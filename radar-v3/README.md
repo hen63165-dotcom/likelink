@@ -760,6 +760,13 @@ No contender leads by the rule. The fusion is the strongest combination, so the 
 order before its first sheet (`lenses.js fusionScore`). A creator's haul video lifted the 3-day hit share 2.4× on
 the whole pool. A look back, never a proof.
 
+**The fusion and the summed votes together** (5.12 night, run 47569440640). Three ways were written before their run:
+- **stack:** a logistic model learned each morning only from outcomes known by then;
+- **blend:** the two orders averaged;
+- **agree:** both orders' top first.
+
+The verdict chooses one contender on the earlier half and grades only it on the later half. No combination leads the ranking. The stack did worse: 48.6% against 58.6% on the whole pool at 3 days, 0-6-1, p 0.031; three weeks are too few to learn the weights without fitting noise. The fusion stays the council's order. On history, the fastest pace among early names grew +10% in 3 days in 71.4% of picks against a 5.1% base rate. That is a look back, never a proof.
+
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
 `radar-v3/lib/raceLab.js` (`tests/v3RaceLab.test.mjs`, a step of the probe beside the edge and lead labs)
