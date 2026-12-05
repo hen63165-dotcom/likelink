@@ -790,6 +790,22 @@ A promise drawn from the past broke when the market moved. So it is not used in 
 
 Its products already sell or carry brands, so it is never a find. It asks only whether the platform's plan predicts growth beyond the pace. First grades: 10.12 and 14.12.
 
+**🔥 The ignition lab** (5.12 night, `radar-v3/lib/ignitionLab.js`, a step of "Radar V3 probe", run 47579430293, `tests/v3IgnitionLab.test.mjs`). It tests the claim "a small product that jumps from 10 to 300 orders in 48–72 hours at few stores was just cracked by a marketer".
+
+- **The rule, written before the run:** a listing at ≤ 30 orders three days before that reaches ×3 and +20, with ≤ 3 stores for its name, measured against the ranking's same-count picks.
+- **Result:** over 15 mornings, 10,456 small readings and not one such jump. The best was ×7, from a tiny base.
+- **So:** the store's counts rise gradually. The jump is not a signal the radar can stand on.
+
+**💸 The promotion-money study** (5.12 night, `radar-v3/lib/money.js`, `scripts/radar-v3/money.mjs`, a step of every hunter morning, `tests/v3Money.test.mjs`; probe `scripts/radar-v3/money-probe.mjs`; the owner: "from everything I wrote, the way above everyone"). Her text: whoever puts money into promotion decides what scales, so be before that money becomes sales. On AliExpress a seller pays the affiliates who promote a product (creators, coupon and cashback sites); the owner's own affiliate API returns that rate for every item.
+
+- **What the probe found** (run 47582221524, one morning, no outcome read): the ordinary rate is the category's, never the seller's: 7% or 9%, one rate in every one of the 52 categories with 10+ read items (2,199 read). The seller's own choice is the platform's hot programme: 208 of the 2,199 pay a hot rate, from 8% to 90%.
+- **Two tests, written after the probe and before any outcome:** `joined` (this morning a hot rate above the ordinary rate, none at the last reading in the 3 days before: the seller has just decided to pay more) and `more` (a hot rate above the ordinary rate). An item enters once.
+- **Twins:** the same top category, the same morning, orders within half to twice, the closest pace by the radar's own readings; the twin pays no hot rate (for `joined`, on both readings). Items take their turn in an order seeded by the day; at most 200 pairs a test a morning.
+- **Readings:** the race's whole pool by item number each morning (111 calls), only the morning run keeps the file (`money.enc`); a push reads a 400-item practice sample and keeps nothing.
+- **Grading and verdict:** the duel's lines, +10% in 3 days and +25% in 7; pairs won against pairs lost, sign test p ≤ 0.05, printed raw either way.
+
+It can say only whether the seller's promotion money predicts growth beyond the pace. First grades: 9.12 (3 days) and 13.12 (7 days), from the first sheet of 6.12.
+
 ## 🎯 The race lab: aiming the early pick on the radar's past mornings (5.12, run 47528311890)
 
 `radar-v3/lib/raceLab.js` (`tests/v3RaceLab.test.mjs`, a step of the probe beside the edge and lead labs)

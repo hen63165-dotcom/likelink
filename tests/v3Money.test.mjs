@@ -1,0 +1,139 @@
+// 💸 The promotion-money study (radar-v3/lib/money.js): the rules written before its first reading, the usual
+// rate, the twins chosen without any outcome, each item once, the verdict by sign test, counts-only log lines,
+// and only a morning run keeps the file.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { MONEY, addSheet, dueIds, lastHot, moneyLines, moneySheet, moneyVerdict, pruneBook, rateOf, recordOutcomes, rememberHot, sideOf } from "../radar-v3/lib/money.js";
+
+test("the rules are the ones written before the first reading", () => {
+  assert.deepEqual([...MONEY.tests], ["joined", "more"]);
+  assert.equal(MONEY.minOrders, 10);
+  assert.equal(MONEY.lastDays, 3);
+  assert.equal(MONEY.band, 2);
+  assert.equal(MONEY.pairs, 200);
+  assert.deepEqual(MONEY.lines.map((l) => [l.h, l.line]), [[3, 10], [7, 25]]);
+  assert.equal(MONEY.slack, 1);
+  assert.equal(MONEY.p, 0.05);
+  assert.ok(Object.isFrozen(MONEY));
+});
+
+test("a rate is read from the store's own text, missing stays missing", () => {
+  assert.equal(rateOf("7.0%"), 7);
+  assert.equal(rateOf("9"), 9);
+  assert.equal(rateOf(""), null);
+  assert.equal(rateOf(undefined), null);
+});
+
+test("sides: a hot rate above the ordinary rate, or none at all; joined needs none at the last reading", () => {
+  assert.equal(sideOf("more", { o: 20, rate: 7, hot: 12 }), "item");
+  assert.equal(sideOf("more", { o: 20, rate: 9, hot: 8 }), null); // in the programme, but not paying more
+  assert.equal(sideOf("more", { o: 20, rate: 7, hot: 0 }), "twin");
+  assert.equal(sideOf("more", { o: 20, rate: 7, hot: null }), "twin");
+  assert.equal(sideOf("joined", { o: 20, rate: 7, hot: 12 }, 0), "item");
+  assert.equal(sideOf("joined", { o: 20, rate: 7, hot: 12 }, null), "item");
+  assert.equal(sideOf("joined", { o: 20, rate: 7, hot: 12 }, 12), null); // it already paid
+  assert.equal(sideOf("joined", { o: 20, rate: 7, hot: 12 }, undefined), null); // never read before
+  assert.equal(sideOf("joined", { o: 20, rate: 7, hot: 0 }, 0), "twin");
+  assert.equal(sideOf("joined", { o: 20, rate: 7, hot: 0 }, 9), null);
+});
+
+test("the last reading counts only within its 3 days, never today's own", () => {
+  let book = rememberHot({}, { 1000001: { o: 20, rate: 7, hot: 0 }, 1000002: { o: 30, rate: 7, hot: 12 } }, "2026-12-06");
+  assert.deepEqual(lastHot(book, "2026-12-06"), {});
+  assert.deepEqual(lastHot(book, "2026-12-07"), { 1000001: 0, 1000002: 12 });
+  assert.deepEqual(lastHot(book, "2026-12-10"), {});
+  book = rememberHot(book, { 1000001: { o: 20, rate: 7, hot: 15 } }, "2026-12-07");
+  assert.deepEqual(lastHot(book, "2026-12-08"), { 1000001: 15 });
+});
+
+function morning() {
+  const r = {};
+  const paces = {};
+  for (let i = 0; i < 40; i++) {
+    const id = String(1000000 + i);
+    const more = i < 10;
+    r[id] = { o: 50 + i, rate: 7, hot: more ? 12 : 0, cat: "20", cat1: "2" };
+    paces[id] = i / 100;
+  }
+  return { r, paces };
+}
+
+test("the twins come from the same top category, within the size band, the closest pace, each item once", () => {
+  const { r, paces } = morning();
+  const s = moneySheet("2026-12-06", r, paces, {});
+  const more = s.pairs.filter((p) => p.test === "more");
+  assert.equal(more.length, 10);
+  const ids = new Set();
+  for (const p of more) {
+    assert.ok(r[p.a.id].hot === 12 && r[p.b.id].hot === 0);
+    assert.ok(p.b.o >= p.a.o / 2 && p.b.o <= p.a.o * 2);
+    assert.ok(!ids.has(p.a.id) && !ids.has(p.b.id));
+    ids.add(p.a.id); ids.add(p.b.id);
+  }
+  // Nothing about the future is read: the sheet has no outcome.
+  assert.ok(more.every((p) => p.a.y3 === undefined && p.b.y3 === undefined));
+  // An item already in the study never enters again.
+  const book = addSheet({}, s);
+  const again = moneySheet("2026-12-07", r, paces, book.seen);
+  assert.equal(again.pairs.filter((p) => p.test === "more").length, 0);
+});
+
+test("a different top category or a size outside the band is never a twin", () => {
+  const r = { 1000001: { o: 100, rate: 7, hot: 12, cat: "20", cat1: "2" } };
+  for (let i = 0; i < 12; i++) r[String(2000000 + i)] = { o: i < 6 ? 100 : 1000, rate: 7, hot: 0, cat: "20", cat1: i < 6 ? "3" : "2" };
+  const paces = Object.fromEntries(Object.keys(r).map((id) => [id, 0.1]));
+  const s = moneySheet("2026-12-06", r, paces, {});
+  assert.equal(s.pairs.filter((p) => p.test === "more").length, 0);
+});
+
+test("joined: only with the morning before read; it goes first, and the same item is never in both", () => {
+  const { r, paces } = morning();
+  const prev = Object.fromEntries(Object.keys(r).map((id, i) => [id, i < 4 ? 0 : r[id].hot]));
+  const s = moneySheet("2026-12-07", r, paces, {}, { prev });
+  const joined = s.pairs.filter((p) => p.test === "joined");
+  const more = s.pairs.filter((p) => p.test === "more");
+  assert.equal(joined.length, 4);
+  assert.equal(more.length, 6);
+  const all = s.pairs.flatMap((p) => [p.a.id, p.b.id]);
+  assert.equal(new Set(all).size, all.length);
+  assert.equal(moneySheet("2026-12-07", r, paces, {}).pairs.filter((p) => p.test === "joined").length, 0);
+});
+
+test("due readings, outcomes and the verdict by sign test", () => {
+  const { r, paces } = morning();
+  let book = addSheet({}, moneySheet("2026-12-06", r, paces, {}));
+  assert.deepEqual(dueIds(book, "2026-12-08"), []);
+  const due = dueIds(book, "2026-12-09");
+  assert.equal(due.length, 20);
+  const orders = {};
+  for (const p of book.sheets["2026-12-06"].pairs) { orders[p.a.id] = Math.round(p.a.o * 1.5); orders[p.b.id] = p.b.o; }
+  book = recordOutcomes(book, orders, "2026-12-09", { rates: Object.fromEntries(Object.keys(orders).map((id) => [id, 7])) });
+  const v = moneyVerdict(book, "more", { h: 3, line: 10 });
+  assert.equal(v.graded, 10);
+  assert.equal(v.wins, 10);
+  assert.equal(v.losses, 0);
+  assert.ok(v.p < 0.05 && v.leads);
+  // A reading past the slack never grades.
+  const late = recordOutcomes(addSheet({}, moneySheet("2026-12-06", r, paces, {})), orders, "2026-12-11");
+  assert.equal(moneyVerdict(late, "more", { h: 3, line: 10 }).graded, 0);
+  assert.equal(pruneBook(book, "2027-02-01").sheets["2026-12-06"], undefined);
+});
+
+test("the log prints counts only, never an item number", () => {
+  const { r, paces } = morning();
+  const book = addSheet({}, moneySheet("2026-12-06", r, paces, {}));
+  const text = moneyLines(book, "2026-12-07").join("\n");
+  assert.match(text, /money more 3 days \+10%/);
+  assert.doesNotMatch(text, /\d{7,}/);
+});
+
+test("only the hunter's morning run keeps the file", () => {
+  const wf = readFileSync(new URL("../.github/workflows/radar-v3.yml", import.meta.url), "utf8");
+  const step = wf.slice(wf.indexOf("The promotion-money study"));
+  assert.match(step, /MONEY_WRITE: \$\{\{ github\.event_name != 'push' && '1' \|\| '' \}\}/);
+  assert.match(step, /node scripts\/radar-v3\/money\.mjs hunter-in hunter-out/);
+  const src = readFileSync(new URL("../scripts/radar-v3/money.mjs", import.meta.url), "utf8");
+  assert.match(src, /MONEY_WRITE === "1"/);
+  assert.doesNotMatch(src, /YOUTUBE|youtube/);
+});

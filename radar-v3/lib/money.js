@@ -1,0 +1,220 @@
+// 💸 The promotion-money study: does the money a seller commits to promotion, before any order shows it, tell the
+// radar something the simple ranking cannot know? (the owner, 5.12 night: "find, from everything I wrote, the way
+// that is above everyone"; her text: whoever puts money into promotion decides what scales, so be before that
+// money becomes sales.) On AliExpress a seller pays the affiliates who promote a product a commission it chooses
+// per product, and a seller can join the platform's hot programme to pay them more; creators, coupon and cashback
+// sites follow that money before the orders come. The owner's own affiliate API returns the rate for every item it reads
+// (aliexpress.affiliate.productdetail.get: commission_rate, and hot_product_commission_rate for a product in the
+// platform's hot programme). Until now the radar kept only "pays commission: yes/no".
+//
+// What the probe of 5.12 night found (Radar V3 probe, run 47582221524, one morning's rates, no outcome read): the
+// ordinary rate is the category's, never the seller's — 7% or 9%, one rate in every one of the 52 categories with
+// 10+ read items of the race's pool (2,199 read). The seller's own choice is the platform's hot programme: 208 of
+// the 2,199 pay a hot rate, from 8% to 90%. That is the money this study follows.
+//
+// Written before its first sheet, after that probe and before any outcome was read, and never moved after it:
+//   • the pool: the race's own pool (this year's listings the radar measures, 10+ orders in 30 days, a pace, no
+//     holiday listing), read whole by item number each morning by the hunter's own morning run only (never a
+//     push): orders, the ordinary rate, the hot rate, the top category.
+//   • two tests, the sharper first; an item enters the study once, on the first morning it is paired:
+//       joined — this morning the item pays a hot rate above its ordinary rate, and its last reading in the 3
+//                days before paid none: the seller has just decided to pay more for promotion. Its twin had no
+//                hot rate on both readings.
+//       more   — the item pays a hot rate above its ordinary rate this morning; its twin pays none.
+//   • the twin: from the same top category, the same morning, its orders within half to twice the item's, the
+//     closest pace by the radar's own readings up to that morning (ties by item number), without replacement.
+//     Items take their turn in an order seeded by the day (never by an outcome), at most 200 pairs a test a
+//     morning.
+//   • the outcome: the store's 30-day orders read by item number on the due day or the day after, the duel's own
+//     lines from the base — +10% in 3 days, +25% in 7 (`reached`); an unread side drops the pair.
+//   • the verdict: the seller's money is information the ranking lacks only when the pairs where the item hit and
+//     its twin missed outnumber the reverse, two-sided sign test p ≤ 0.05. Printed raw either way.
+// Look only: the hunter's own encrypted file, never public, never sealed, never a pick. Pure: no network, no file.
+import { reached, signTest } from "../../src/lib/growth/radarBacktest.js";
+
+const DAYMS = 86_400_000;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const dayNum = (d) => Math.round(Date.parse(`${d}T00:00:00Z`) / DAYMS);
+const fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
+const mix = (s) => { let h = fnv(s); h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
+
+export const MONEY = Object.freeze({
+  tests: Object.freeze(["joined", "more"]),
+  minOrders: 10,
+  lastDays: 3,
+  band: 2,
+  pairs: 200,
+  lines: Object.freeze([Object.freeze({ h: 3, line: 10 }), Object.freeze({ h: 7, line: 25 })]),
+  slack: 1,
+  keepDays: 30,
+  p: 0.05,
+});
+
+/** A store answer's rate ("7.0%", "7", 7) as a number, or null. */
+export function rateOf(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = parseFloat(String(v).replace("%", ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+const paysHot = (r) => Number.isFinite(r?.hot) && r.hot > 0;
+const paysMore = (r) => paysHot(r) && Number.isFinite(r.rate) && r.hot > r.rate;
+
+/** Which side of a test an item is on this morning: "item", "twin" or null. prev = its hot rate at its last reading (or undefined). */
+export function sideOf(test, r, prev) {
+  if (!r || !Number.isFinite(r.o)) return null;
+  const noHot = !paysHot(r) && (r.hot === 0 || r.hot === null);
+  if (test === "more") return paysMore(r) ? "item" : noHot ? "twin" : null;
+  if (test === "joined") {
+    if (prev === undefined || (Number.isFinite(prev) && prev > 0)) return null;
+    return paysMore(r) ? "item" : noHot ? "twin" : null;
+  }
+  return null;
+}
+
+/** The hot rate each item paid at its last reading within `lastDays` before today: { [id]: rate|null }. */
+export function lastHot(book = {}, today, { rules = MONEY } = {}) {
+  const out = {};
+  for (const [id, v] of Object.entries(book.last || {})) {
+    if (!Array.isArray(v) || !DAY.test(String(v[0])) || v[0] >= today || dayNum(today) - dayNum(v[0]) > rules.lastDays) continue;
+    out[id] = Number.isFinite(v[1]) ? v[1] : null;
+  }
+  return out;
+}
+
+/** This morning's hot rates remembered for tomorrow's "joined" (only the pool's items, the newest reading). */
+export function rememberHot(book = {}, reads = {}, today) {
+  const last = {};
+  for (const [id, r] of Object.entries(reads)) last[id] = [today, Number.isFinite(r?.hot) ? r.hot : null];
+  return { ...book, last };
+}
+
+/**
+ * The morning's sheet: reads = { [id]: { o, rate, hot, cat, cat1 } } (the store's answer by item number),
+ * paces = { [id]: weekly pace by the radar's own readings }, seen = ids already in the study.
+ * prev = each item's hot rate at its last reading (lastHot). Returns { day, pairs, counts }.
+ */
+export function moneySheet(day, reads = {}, paces = {}, seen = {}, { rules = MONEY, prev = {} } = {}) {
+  const used = new Set(Object.keys(seen));
+  const pairs = [];
+  const counts = {};
+  for (const test of rules.tests) {
+    const items = [], twins = [];
+    for (const [id, r] of Object.entries(reads)) {
+      if (used.has(id) || !Number.isFinite(paces[id]) || !(r?.o >= rules.minOrders) || !r.cat1) continue;
+      const s = sideOf(test, r, prev[id]);
+      const row = { id, o: r.o, pace: paces[id], cat1: r.cat1, rate0: Number.isFinite(r.rate) ? r.rate : null };
+      if (s === "item") items.push(row);
+      else if (s === "twin") twins.push(row);
+    }
+    items.sort((a, b) => mix(`money|${test}|${day}|${a.id}`) - mix(`money|${test}|${day}|${b.id}`) || (a.id < b.id ? -1 : 1));
+    twins.sort((a, b) => (a.id < b.id ? -1 : 1));
+    let made = 0;
+    for (const it of items) {
+      if (made >= rules.pairs) break;
+      if (used.has(it.id)) continue;
+      let best = null;
+      for (const t of twins) {
+        if (used.has(t.id) || t.cat1 !== it.cat1 || t.o < it.o / rules.band || t.o > it.o * rules.band) continue;
+        if (!best || Math.abs(t.pace - it.pace) < Math.abs(best.pace - it.pace)) best = t;
+      }
+      if (!best) continue;
+      used.add(it.id); used.add(best.id);
+      pairs.push({ test, a: { id: it.id, o: it.o, pace: it.pace, rate0: it.rate0 }, b: { id: best.id, o: best.o, pace: best.pace, rate0: best.rate0 } });
+      made++;
+    }
+    counts[test] = { items: items.length, twins: twins.length, pairs: made };
+  }
+  return { day, pairs, counts };
+}
+
+/** Adds a sheet and remembers its items (each item enters the study once). */
+export function addSheet(book = {}, sheet) {
+  const seen = { ...(book.seen || {}) };
+  for (const p of sheet.pairs) { seen[p.a.id] = sheet.day; seen[p.b.id] = sheet.day; }
+  return { ...book, sheets: { ...(book.sheets || {}), [sheet.day]: { pairs: sheet.pairs, counts: sheet.counts } }, seen };
+}
+
+/** The item numbers to read this morning: every pair side whose due day is today or yesterday and still unread. */
+export function dueIds(book = {}, today, { rules = MONEY } = {}) {
+  const ids = new Set();
+  for (const [day, s] of Object.entries(book.sheets || {})) {
+    for (const { h } of rules.lines) {
+      const late = dayNum(today) - (dayNum(day) + h);
+      if (late < 0 || late > rules.slack) continue;
+      for (const p of s.pairs) for (const side of [p.a, p.b]) if (!Number.isFinite(side[`y${h}`])) ids.add(side.id);
+    }
+  }
+  return [...ids].sort();
+}
+
+/** This morning's readings written into the pairs that are due. orders = { [id]: orders }, rates likewise. */
+export function recordOutcomes(book = {}, orders = {}, today, { rules = MONEY, rates = {} } = {}) {
+  const sheets = {};
+  for (const [day, s] of Object.entries(book.sheets || {})) {
+    const pairs = s.pairs.map((p) => {
+      const q = { ...p, a: { ...p.a }, b: { ...p.b } };
+      for (const { h } of rules.lines) {
+        const late = dayNum(today) - (dayNum(day) + h);
+        if (late < 0 || late > rules.slack) continue;
+        for (const side of [q.a, q.b]) {
+          if (!Number.isFinite(side[`y${h}`]) && Number.isFinite(orders[side.id])) side[`y${h}`] = orders[side.id];
+          if (side.r === undefined && Number.isFinite(rates[side.id])) side.r = rates[side.id];
+        }
+      }
+      return q;
+    });
+    sheets[day] = { ...s, pairs };
+  }
+  return { ...book, sheets };
+}
+
+/** Old sheets and old memory dropped. */
+export function pruneBook(book = {}, today, { rules = MONEY } = {}) {
+  const sheets = {}, seen = {};
+  for (const [d, s] of Object.entries(book.sheets || {})) if (DAY.test(d) && dayNum(today) - dayNum(d) <= rules.keepDays) sheets[d] = s;
+  for (const [id, d] of Object.entries(book.seen || {})) if (DAY.test(d) && dayNum(today) - dayNum(d) <= rules.keepDays) seen[id] = d;
+  return { ...book, sheets, seen };
+}
+
+/** One test at one line, over every sheet: wins (the item hit, its twin missed) against losses, sign test. */
+export function moneyVerdict(book = {}, test, { h, line }, { rules = MONEY } = {}) {
+  let pairs = 0, graded = 0, hits = 0, twinHits = 0, wins = 0, losses = 0;
+  for (const s of Object.values(book.sheets || {})) {
+    for (const p of s.pairs) {
+      if (p.test !== test) continue;
+      pairs++;
+      const ya = p.a[`y${h}`], yb = p.b[`y${h}`];
+      if (!Number.isFinite(ya) || !Number.isFinite(yb)) continue;
+      graded++;
+      const ha = reached(p.a.o, ya, line), hb = reached(p.b.o, yb, line);
+      if (ha) hits++;
+      if (hb) twinHits++;
+      if (ha && !hb) wins++; else if (!ha && hb) losses++;
+    }
+  }
+  const p = signTest(wins, losses);
+  return { pairs, graded, hits, twinHits, wins, losses, p, leads: wins > losses && p !== null && p <= rules.p };
+}
+
+/** The log's lines: counts only, never an item number or a title. */
+export function moneyLines(book = {}, today, { rules = MONEY } = {}) {
+  const out = [];
+  const days = Object.keys(book.sheets || {}).sort();
+  out.push(`money: ${days.length} sheets (${days[0] || "-"} … ${days.at(-1) || "-"}), ${Object.keys(book.seen || {}).length} items in the study`);
+  for (const test of rules.tests) {
+    for (const ln of rules.lines) {
+      const v = moneyVerdict(book, test, ln, { rules });
+      const word = !v.graded ? "waiting for its first due day" : v.leads ? "the seller's money PREDICTS growth beyond the pace (sign test p ≤ 0.05)" : "no lead over pace-matched twins";
+      out.push(`money ${test} ${ln.h} days +${ln.line}%: ${v.pairs} pairs, graded ${v.graded}, item hits ${v.hits}, twin hits ${v.twinHits}, pairs won ${v.wins}, lost ${v.losses} (p ${v.p === null ? "-" : Math.round(v.p * 1000) / 1000}) · ${word}`);
+    }
+  }
+  let read = 0, moved = 0;
+  for (const s of Object.values(book.sheets || {})) for (const p of s.pairs) for (const side of [p.a, p.b]) {
+    if (!Number.isFinite(side.r) || !Number.isFinite(side.rate0)) continue;
+    read++; if (side.r !== side.rate0) moved++;
+  }
+  if (read) out.push(`money: the rate read again on its due day for ${read} items, changed since the base on ${moved} (a description, never a result)`);
+  return out;
+}
+

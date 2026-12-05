@@ -9,6 +9,7 @@ import { DOORS, LEAD, leadRun } from "../../radar-v3/lib/leadLab.js";
 import { RACE_LAB, labLines, labRun, labVerdict } from "../../radar-v3/lib/raceLab.js";
 import { GIANTS_LAB, giantsLines, giantsRun, giantsVerdict } from "../../radar-v3/lib/giantsLab.js";
 import { GUARANTEE, guaranteeLines, guaranteeRun, guaranteeVerdict } from "../../radar-v3/lib/guaranteeLab.js";
+import { IGNITION, ignitionLines, ignitionRun, ignitionVerdict } from "../../radar-v3/lib/ignitionLab.js";
 
 const readJson = (p, fallback) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return fallback; } };
 
@@ -92,6 +93,14 @@ function main() {
     }
   }
   console.log(`guarantee lab: took ${Math.round((Date.now() - t4) / 1000)} s · a look back, never a sealed result`);
+  // 🔥 The ignition lab (radar-v3/lib/ignitionLab.js): a small product's sudden jump at few stores, against the
+  // simple ranking's same-count picks of the same size; walk-forward halves, totals only.
+  const t5 = Date.now();
+  for (const ln of IGNITION.lines) {
+    const rows = ignitionRun(state, today, ln);
+    for (const line of ignitionLines(ln.label, rows, ignitionVerdict(rows))) console.log(line);
+  }
+  console.log(`ignition lab: took ${Math.round((Date.now() - t5) / 1000)} s · a look back, never a sealed result`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

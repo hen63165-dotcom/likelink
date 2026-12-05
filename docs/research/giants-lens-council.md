@@ -191,6 +191,25 @@ The owner asked for a door that knows before Meta.
 
 The branch run followed 336 + 257 products. The first morning read is 6.12, the start is 7.12, the 3-day grade is 10.12 and the 7-day grade 14.12. It is look only and encrypted, and nothing of it is public.
 
+### The ignition lab: the "10 → 300 in 48–72 hours" jump, without Meta (5.12 night, probe run 47579430293)
+
+The owner pasted an analysis whose main signal without Meta is this: "a new or dormant product that suddenly jumps from 10 orders to 300 within 48–72 hours at few sellers is almost always a sign that one marketer just cracked it."
+
+**How it was tested** (`radar-v3/lib/ignitionLab.js`, `tests/v3IgnitionLab.test.mjs`; the rule was written before the run):
+- The radar's new-listings pool was read three days apart.
+- A listing that was small then (≤ 30 orders in 30 days) counts as a jump when it grew to at least ×3 and +20, with at most 3 stores of the pool listing its name.
+- The jumps are measured against the simple ranking's same-count picks of the same size.
+- New listings and dormant listings are printed apart.
+
+**Result.** Over 15 mornings:
+- 28,436 readings had a reading three days before.
+- 10,456 of them were small then.
+- Not one jumped ×3 and +20. The best three-day ratio of a small listing was ×7, from a tiny base.
+
+So the radar's own AliExpress records hold no 48–72-hour jump of that kind in three weeks. Growth in the store's 30-day counts comes gradually, which is why the steady pace (the simple ranking) leads. The jump cannot be the radar's engine. At most it could be a rare alarm, and nothing shows that it predicts anything.
+
+**The learning loop from the owner's own sales.** It has 1 confirmed purchase in 30 days (`affiliate:earnings`, read 5.12), so there is nothing to learn from yet.
+
 ## Sources
 
 - Shein: [Sacra, Shein's rapid experimentation](https://sacra.com/chat/h/94036632-61a1-4e92-8fa8-fac11596eb3c/), [Shein Group, on-demand model](https://www.sheingroup.com/?p=4322), [Fortune 2022](https://fortune.com/2022/05/31/shein-zara-dupes-china-usa-fast-fashion-startup-genz), [Modaes, 5-day restock](https://www.modaes.com/global/companies/shein-7500-suppliers-and-four-letters-to-create-ultra-fast-fashion)
