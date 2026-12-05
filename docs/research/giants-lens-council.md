@@ -118,6 +118,31 @@ The numbers in brackets are mornings won, lost and tied against the ranking.
 
 **Limits:** a look back on three weeks of history is evidence, never a proof. The radar's memory files keep about three weeks, so older mornings read fewer creators and sellers. The sealed forward race decides.
 
+### The fusion and the summed votes together (5.12 night, run 47569440640)
+
+The owner asked to unite the fusion and the summed votes. Three ways were written before their first run, and each reads only what was known that morning:
+- **stack:** stacked generalization. A logistic model is learned every morning from the outcomes known by then, on the pace, the three days' pace, the size and every lens's vote.
+- **blend:** the two orders averaged.
+- **agree:** the names both orders put in their top first, then the rest in the fusion's order.
+
+Trying several contenders and picking the best one on the same mornings would flatter the winner. So the verdict chooses ONE contender on the earlier half and grades only that one on the later half.
+
+| Question (later half) | Simple ranking | Fusion | Stack | Blend | Agree | Chosen on the earlier half → later half |
+|---|---|---|---|---|---|---|
+| Whole pool, 3 days +10% | 58.6% | 57.9% | 48.6% (0-6-1, p 0.031) | 58.6% (3-3-1) | 57.9% (3-3-1) | eb → 53.6%, behind |
+| Whole pool, 7 days +25% | 49% | 54% (2-0-3) | 49% | 52% | 52% | fusion → 54%, not significant |
+| Early names, 3 days +10% | 71.4% | 71.4% | 65.7% | 68.6% | 71.4% | council → 57.1%, behind |
+| Early names, 7 days doubled | 4% | 4% | 4% | 4% | 4% | level |
+
+**What it shows:**
+- **No combination leads.** No combination of the fusion and the votes beats the simple ranking.
+- **The learned combination did worse:**
+  - It lost 6 of 7 mornings on the whole pool at 3 days (p 0.031).
+  - Three weeks of history are too few for it to learn the votes' weights without fitting noise. So it is not used.
+- **The fusion stays the council's order.** It is level with the ranking or slightly ahead, and nothing tested beat it.
+
+**The one firm reading on history:** among the early names (new, at most three stores of the pool listing the name), the fastest pace grew +10% within 3 days in 71.4% of picks, against a base rate of 5.1%. That is about fourteen times what a random early name does. The early race measures that forward with the real market and world check, from 6.12.
+
 ## Sources
 
 - Shein: [Sacra, Shein's rapid experimentation](https://sacra.com/chat/h/94036632-61a1-4e92-8fa8-fac11596eb3c/), [Shein Group, on-demand model](https://www.sheingroup.com/?p=4322), [Fortune 2022](https://fortune.com/2022/05/31/shein-zara-dupes-china-usa-fast-fashion-startup-genz), [Modaes, 5-day restock](https://www.modaes.com/global/companies/shein-7500-suppliers-and-four-letters-to-create-ultra-fast-fashion)
