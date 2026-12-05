@@ -32,6 +32,7 @@ on:
       - radar-v3/lib/raceLab.js
       - radar-v3/lib/giantsLab.js
       - radar-v3/lib/guaranteeLab.js
+      - scripts/radar-v3/promo-probe.mjs
 permissions:
   contents: write
 concurrency:
@@ -56,6 +57,7 @@ jobs:
           echo "eye=$(echo "$files" | grep -c 'scripts/radar-v3/eye-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "edge=$(echo "$files" | grep -cE 'scripts/radar-v3/edge-eval.mjs|radar-v3/lib/edgeLab.js|radar-v3/lib/leadLab.js|radar-v3/lib/raceLab.js|radar-v3/lib/giantsLab.js|radar-v3/lib/guaranteeLab.js' || true)" >> "$GITHUB_OUTPUT"
           echo "replay=$(echo "$files" | grep -c -e 'scripts/radar-v3/replay-eval.mjs' -e 'radar-v3/lib/replay.js' -e 'radar-v3/lib/cohort.js' || true)" >> "$GITHUB_OUTPUT"
+          echo "promo=$(echo "$files" | grep -c 'scripts/radar-v3/promo-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
       - name: The open models' library
         run: |
           for i in 1 2 3; do
@@ -89,7 +91,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -98,6 +100,15 @@ jobs:
           mkdir -p hunter-in hunter-out
           gh release download radar --dir hunter-in --pattern state.enc --clobber
           node scripts/catalog/radar-state.mjs unpack hunter-in
+      # 🎪 A probe of AliExpress's own featured promotions (scripts/radar-v3/promo-probe.mjs): what the platform
+      # pushes before any ad; campaign names, counts and field names only, nothing kept.
+      - name: The platform's own promotions (probe)
+        if: ${{ steps.changed.outputs.promo != '0' }}
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+        run: node scripts/radar-v3/promo-probe.mjs hunter-in
       # 🧭 The edge lab (radar-v3/lib/edgeLab.js): does a listing's store or kind, starting to run, pick the
       # products that take off better than the simple ranking? A look back, read only, totals only.
       - name: The edge lab
