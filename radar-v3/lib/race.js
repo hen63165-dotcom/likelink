@@ -22,6 +22,18 @@
 // THE RULE, written before the first sheet: the radar's way leads only when, over the graded mornings, its
 // EARLY hits beat the simple ranking's early hits on more mornings than they lose, with a two-sided sign test
 // p ≤ 0.05. Its raw hits are printed beside, and so is every loss.
+// 🌍 Worldwide, not only AliExpress (the owner, 5.12: "again: worldwide, not only AliExpress"), added before any
+// world grade was read and before the second sheet:
+//   • a fourth side, the hunter's own doors outside the marketplace: the new products of the makers' and design
+//     houses' shops around the world, the stories of the press in Japan and the sparks of YouTube's search box
+//     in the US, Korea and Japan, seen in the last 7 days, newest first, read the same way and kept only early
+//     (at most 15 names read a morning). It has no item number on AliExpress, so it is graded by the world only.
+//   • the world's own grade for every pick read early at the seal: at 7, 14 and 28 days Google's search box is
+//     read again from the same 13 countries; the name REACHED THE WORLD when it completes it in 3 or more of them
+//     (the world gap's SPREADING line). It needs no marketplace at all.
+//   • THE WORLD RULE, written here before the first world grade: a side leads in the world only when, over the
+//     graded mornings, its early picks that reached the world beat the simple ranking's on more mornings than
+//     they lose, two-sided sign test p ≤ 0.05 (a quiet morning counted as its zero); chance is printed beside.
 // Look only (the hunter's own state, never sealed or posted): a practice record until the owner says otherwise.
 // Pure: no network, no file.
 import { richFeatures } from "../../src/lib/growth/radarModels.js";
@@ -39,8 +51,11 @@ export const RACE = Object.freeze({
   line: Object.freeze({ 7: 100, 14: 50 }), // percent growth of the 30-day orders that is a hit
   slack: 3, // days past due a pick waits for its reading before it is left out
   keepDays: 60,
+  doorDays: 7, // the doors' names seen in the last this many days
+  worldHorizons: Object.freeze([7, 14, 28]),
+  worldLine: 3, // countries of the 13 whose search box completes the name: it reached the world
 });
-export const SIDES = Object.freeze(["radar", "rank", "chance"]);
+export const SIDES = Object.freeze(["radar", "rank", "chance", "doors"]);
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -74,6 +89,24 @@ export function racePools(state = {}, today, { race = RACE } = {}) {
   };
 }
 
+/**
+ * The doors' names: [{ name, door, seen }] from the hunter's own doors outside the marketplace, seen in the
+ * last `doorDays` days, one per name, newest first, at most `tries`.
+ */
+export function doorPool(names = [], today, { race = RACE } = {}) {
+  const from = addDays(today, -race.doorDays);
+  const seen = new Map();
+  for (const x of Array.isArray(names) ? names : []) {
+    const name = String(x?.name || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const d = String(x?.seen || "");
+    if (name.split(" ").length < 2 || !DAY.test(d) || d < from || d > today) continue;
+    const key = name.toLowerCase();
+    const was = seen.get(key);
+    if (!was || d > was.seen) seen.set(key, { id: null, name, key, o: null, pace: null, door: String(x?.door || "door").split(":")[0], seen: d });
+  }
+  return [...seen.values()].sort((a, b) => (a.seen < b.seen ? 1 : a.seen > b.seen ? -1 : a.key < b.key ? -1 : 1)).slice(0, race.tries);
+}
+
 /** Early at the seal: the market read open and the world before the world; null when either was unread. */
 export function earlyOf(market, worldWhy) {
   if (!market || market.reason === "NOT_CHECKED" || worldWhy === "WORLD_UNREAD" || worldWhy === undefined) return null;
@@ -101,7 +134,7 @@ export async function raceSheet(pools, today, read, { race = RACE } = {}) {
   };
   const pick = async (side, r) => {
     const g = await readOnce(r);
-    return { side, id: r.id, name: r.name, base: r.o, pace: Math.round(r.pace * 1000) / 1000, early: earlyOf(g.market, g.worldWhy), market: g.market?.reason ?? "NOT_CHECKED", similar: Number.isFinite(g.market?.similar) ? g.market.similar : null, world: g.worldWhy ?? "BEFORE_THE_WORLD", at: {} };
+    return { side, id: r.id, name: r.name, key: r.key, ...(r.door ? { door: r.door } : {}), base: Number.isFinite(r.o) ? r.o : null, pace: Number.isFinite(r.pace) ? Math.round(r.pace * 1000) / 1000 : null, early: earlyOf(g.market, g.worldWhy), market: g.market?.reason ?? "NOT_CHECKED", similar: Number.isFinite(g.market?.similar) ? g.market.similar : null, world: g.worldWhy ?? "BEFORE_THE_WORLD", at: {}, w: {} };
   };
   const picks = [];
   for (const r of pools.rank) picks.push(await pick("rank", r));
@@ -116,7 +149,18 @@ export async function raceSheet(pools, today, read, { race = RACE } = {}) {
     whys[why] = (whys[why] || 0) + 1;
     if (p.early === true) picks.push(p);
   }
-  return { d: today, v: race.v, n: pools.n, nNew: pools.nNew, tried, read: whys, picks };
+  // 🌍 The doors outside the marketplace: the same reading, kept only early.
+  let triedDoors = 0;
+  const doorWhys = {};
+  for (const r of pools.doors || []) {
+    if (picks.filter((p) => p.side === "doors").length >= race.k) break;
+    triedDoors++;
+    const p = await pick("doors", r);
+    const why = reasonOf(await readOnce(r));
+    doorWhys[why] = (doorWhys[why] || 0) + 1;
+    if (p.early === true) picks.push(p);
+  }
+  return { d: today, v: race.v, n: pools.n, nNew: pools.nNew, tried, read: whys, ...(pools.doors ? { doors: (pools.doors || []).length, triedDoors, readDoors: doorWhys } : {}), picks };
 }
 
 /** Today's book: a new sheet once per reading day, readings for due picks kept, sheets past keepDays dropped. */
@@ -129,7 +173,7 @@ export function addSheet(book = {}, sheet, { race = RACE } = {}) {
 /** The item numbers whose grade is due and still unread today. */
 export function dueIds(book = {}, today, { race = RACE } = {}) {
   const ids = new Set();
-  for (const s of book.sheets || []) for (const p of s.picks || []) for (const h of race.horizons) {
+  for (const s of book.sheets || []) for (const p of (s.picks || []).filter((x) => x.id)) for (const h of race.horizons) {
     const due = addDays(s.d, h);
     if (due <= today && today <= addDays(due, race.slack) && !p.at?.[h]) ids.add(p.id);
   }
@@ -139,6 +183,7 @@ export function dueIds(book = {}, today, { race = RACE } = {}) {
 /** Keeps today's store readings on the picks that are due (orders: id → 30-day orders, or absent when unread). */
 export function recordReadings(book = {}, orders = {}, today, { race = RACE } = {}) {
   const sheets = (book.sheets || []).map((s) => ({ ...s, picks: (s.picks || []).map((p) => {
+    if (!p.id) return p;
     const at = { ...(p.at || {}) };
     for (const h of race.horizons) {
       const due = addDays(s.d, h);
@@ -149,6 +194,83 @@ export function recordReadings(book = {}, orders = {}, today, { race = RACE } = 
     return { ...p, at };
   }) }));
   return { ...book, sheets };
+}
+
+// A pick of the first sheet (5.12) was written before picks kept their key: its key is its name's.
+const keyOfPick = (p) => p.key || (p.name ? keyOf(p.name) : null);
+
+/** The names whose world grade is due and still unread today (only picks read early at the seal). */
+export function worldDue(book = {}, today, { race = RACE } = {}) {
+  const out = new Map();
+  for (const s of book.sheets || []) for (const p of s.picks || []) {
+    const key = keyOfPick(p);
+    if (p.early !== true || !key) continue;
+    for (const h of race.worldHorizons) {
+      const due = addDays(s.d, h);
+      if (due <= today && today <= addDays(due, race.slack) && !p.w?.[h]) out.set(key, p.name || key);
+    }
+  }
+  return [...out].map(([key, name]) => ({ key, name }));
+}
+
+/** Keeps today's world readings (key → { searched, measured, state }) on the early picks that are due. */
+export function recordWorld(book = {}, readings = {}, today, { race = RACE } = {}) {
+  const sheets = (book.sheets || []).map((s) => ({ ...s, picks: (s.picks || []).map((p) => {
+    const key = keyOfPick(p);
+    if (p.early !== true || !key || !readings[key]) return p;
+    const w = { ...(p.w || {}) };
+    for (const h of race.worldHorizons) {
+      const due = addDays(s.d, h);
+      if (w[h] || due > today || today > addDays(due, race.slack)) continue;
+      const r = readings[key];
+      if (Number.isFinite(r.searched)) w[h] = { d: today, searched: r.searched, measured: r.measured ?? null, state: r.state || null };
+    }
+    return { ...p, w };
+  }) }));
+  return { ...book, sheets };
+}
+
+/** The world's grade of an early pick at a horizon: REACHED / QUIET, OPEN, UNREAD; NOT_EARLY for a pick the world already knew. */
+export function worldGradeOf(p, d, h, today, { race = RACE } = {}) {
+  if (p.early !== true) return "NOT_EARLY";
+  const due = addDays(d, h);
+  if (today < due) return "OPEN";
+  const r = p.w?.[h];
+  if (r && Number.isFinite(r.searched) && r.d >= due) return r.searched >= race.worldLine ? "REACHED" : "QUIET";
+  return today > addDays(due, race.slack) ? "UNREAD" : "OPEN";
+}
+
+/** The world's record per horizon: per side early picks graded and those that reached the world; mornings against the ranking. */
+export function worldTables(book = {}, today, { race = RACE } = {}) {
+  const out = {};
+  for (const h of race.worldHorizons) {
+    const side = Object.fromEntries(SIDES.map((s) => [s, { early: 0, graded: 0, reached: 0, open: 0, unread: 0 }]));
+    const vs = Object.fromEntries(SIDES.filter((s) => s !== "rank").map((s) => [s, { wins: 0, losses: 0, ties: 0 }]));
+    let mornings = 0;
+    for (const s of book.sheets || []) {
+      const per = Object.fromEntries(SIDES.map((x) => [x, 0]));
+      let open = false;
+      for (const p of s.picks || []) {
+        const t = side[p.side];
+        if (!t) continue;
+        const g = worldGradeOf(p, s.d, h, today, { race });
+        if (g === "NOT_EARLY") continue;
+        t.early++;
+        if (g === "OPEN") { t.open++; open = true; continue; }
+        if (g === "UNREAD") { t.unread++; continue; }
+        t.graded++;
+        if (g === "REACHED") { t.reached++; per[p.side]++; }
+      }
+      // A morning counts once nothing early on it is open (a morning with no early pick of a side is its zero).
+      if (open || today < addDays(s.d, h)) continue;
+      mornings++;
+      for (const x of Object.keys(vs)) { if (per[x] > per.rank) vs[x].wins++; else if (per[x] < per.rank) vs[x].losses++; else vs[x].ties++; }
+    }
+    const r4 = (x) => (x === null ? null : Math.round(x * 10_000) / 10_000);
+    const against = Object.fromEntries(Object.entries(vs).map(([x, v]) => { const p = signTest(v.wins, v.losses); return [x, { ...v, p: r4(p), leads: mornings > 0 && v.wins > v.losses && p !== null && p <= 0.05 }]; }));
+    out[h] = { h, line: race.worldLine, side, mornings, against };
+  }
+  return out;
 }
 
 /** One pick at one horizon: HIT / MISS, OPEN (not due or still within its slack) or UNREAD (left out). */
@@ -170,6 +292,7 @@ export function raceTables(book = {}, today, { race = RACE } = {}) {
       const per = Object.fromEntries(SIDES.map((x) => [x, { hits: 0, earlyHits: 0, graded: 0 }]));
       let open = false;
       for (const p of s.picks || []) {
+        if (!p.id) continue; // a door's name has no item number: graded by the world only
         const g = gradeOf(p, s.d, h, today, { race });
         const t = side[p.side];
         if (!t) continue;
@@ -197,8 +320,8 @@ export function raceTables(book = {}, today, { race = RACE } = {}) {
 }
 
 /** The log's lines: counts only, never a name or an item number. */
-export function raceLines(sheet, tables, { race = RACE } = {}) {
-  const name = { radar: "the radar's way (new, the market open, the world quiet)", rank: "the simple ranking (fastest now)", chance: "chance" };
+export function raceLines(sheet, tables, { race = RACE, world = null } = {}) {
+  const name = { radar: "the radar's way (new, the market open, the world quiet)", rank: "the simple ranking (fastest now)", chance: "chance", doors: "the doors outside the marketplace (makers, press, YouTube's box)" };
   const out = [];
   if (sheet) {
     const by = (s) => sheet.picks.filter((p) => p.side === s);
@@ -207,10 +330,19 @@ export function raceLines(sheet, tables, { race = RACE } = {}) {
     const tally = (o) => Object.entries(o).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
     const whyOf = (s) => { const o = {}; for (const p of by(s)) { const k = p.early === true ? "EARLY" : p.early === null ? (p.market === "NOT_CHECKED" ? "MARKET_UNREAD" : "WORLD_UNREAD") : p.market !== "UNKNOWN" ? p.market : p.world; o[k] = (o[k] || 0) + 1; } return o; };
     out.push(`race ${sheet.d} why: the radar's way's names ${tally(sheet.read || {})} · the ranking's picks ${tally(whyOf("rank"))} · chance's picks ${tally(whyOf("chance"))}`);
+    if (sheet.doors !== undefined) {
+      const kinds = {};
+      for (const p of by("doors")) kinds[p.door || "door"] = (kinds[p.door || "door"] || 0) + 1;
+      out.push(`race ${sheet.d} doors: names seen in ${race.doorDays} days ${sheet.doors} · read ${sheet.triedDoors} and kept ${by("doors").length} early (${tally(kinds)}) · why ${tally(sheet.readDoors || {})}`);
+    }
   }
   for (const h of race.horizons) {
     const t = tables[h];
-    out.push(`race ${h} days (${h === 7 ? "doubled" : `+${race.line[h]}%`}): ${SIDES.map((s) => `${name[s]} ${t.side[s].hits}/${t.side[s].graded} hits, early hits ${t.side[s].earlyHits} (open ${t.side[s].open}, unread ${t.side[s].unread})`).join(" · ")} · mornings the radar's early hits beat the ranking's ${t.early.wins}-${t.early.losses}-${t.early.ties} (p ${t.early.p ?? "-"}) · raw hits ${t.raw.wins}-${t.raw.losses}-${t.raw.ties} · ${t.leads ? "THE RADAR LEADS" : "no lead shown"}`);
+    out.push(`race ${h} days (${h === 7 ? "doubled" : `+${race.line[h]}%`}): ${SIDES.filter((s) => s !== "doors").map((s) => `${name[s]} ${t.side[s].hits}/${t.side[s].graded} hits, early hits ${t.side[s].earlyHits} (open ${t.side[s].open}, unread ${t.side[s].unread})`).join(" · ")} · mornings the radar's early hits beat the ranking's ${t.early.wins}-${t.early.losses}-${t.early.ties} (p ${t.early.p ?? "-"}) · raw hits ${t.raw.wins}-${t.raw.losses}-${t.raw.ties} · ${t.leads ? "THE RADAR LEADS" : "no lead shown"}`);
+  }
+  for (const h of world ? race.worldHorizons : []) {
+    const t = world[h];
+    out.push(`race world ${h} days (searched in ${race.worldLine}+ of the 13 countries): ${SIDES.map((s) => `${name[s]} early ${t.side[s].early}, reached ${t.side[s].reached}/${t.side[s].graded} (open ${t.side[s].open}, unread ${t.side[s].unread})`).join(" · ")} · mornings against the ranking: ${Object.entries(t.against).map(([s, v]) => `${s} ${v.wins}-${v.losses}-${v.ties} (p ${v.p ?? "-"})${v.leads ? " LEADS" : ""}`).join(", ")}`);
   }
   return out;
 }

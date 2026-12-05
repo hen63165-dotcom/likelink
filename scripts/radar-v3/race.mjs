@@ -5,7 +5,7 @@
 // orders, read by its item number. Look only: kept in the hunter's own encrypted state; the log prints counts.
 import { GAP_CORE } from "../../src/lib/growth/worldGap.js";
 import { worldReading, worldVerdict } from "../../radar-v3/lib/world.js";
-import { RACE, addSheet, dueIds, raceLines, racePools, raceSheet, raceTables, recordReadings } from "../../radar-v3/lib/race.js";
+import { RACE, addSheet, doorPool, dueIds, raceLines, racePools, raceSheet, raceTables, recordReadings, recordWorld, worldDue, worldTables } from "../../radar-v3/lib/race.js";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { askBox, boxDoor } from "./world.mjs";
 
@@ -50,9 +50,16 @@ export async function readCore(fetchImpl, key, today, { polite = 300 } = {}) {
   return w.state === "UNMEASURED" ? null : w;
 }
 
-/** The morning's race: readings for the due picks, today's sheet (once a reading day), the record. */
-export async function racePass({ mine, state, today, net, env, fetchImpl, log, measure, race = RACE }) {
+/**
+ * The morning's race: readings for the due picks (the store's orders by item number; the world's search box
+ * for the early ones), today's sheet (once a reading day), the record. `doorNames`: [{ name, door, seen }]
+ * from the hunter's own doors outside the marketplace (makers' shops, the press, YouTube's box).
+ */
+export async function racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames = null, race = RACE }) {
   let book = mine.race && Array.isArray(mine.race.sheets) ? mine.race : { v: race.v, sheets: [] };
+  const polite = fetchImpl === globalThis.fetch ? 300 : 0;
+  let door = null;
+  const boxOpen = async () => (door ??= await boxDoor(fetchImpl));
   if (net) {
     const ids = dueIds(book, today, { race });
     if (ids.length) {
@@ -60,23 +67,36 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
       book = recordReadings(book, orders, today, { race });
       log(`race: picks due today ${ids.length}, read by item number ${Object.keys(orders).length}`);
     }
+    // 🌍 The world's grade: every early pick due today, read again from the same 13 countries.
+    const due = worldDue(book, today, { race });
+    if (due.length && (await boxOpen())) {
+      const readings = {};
+      for (const x of due) {
+        const w = await readCore(fetchImpl, x.key, today, { polite });
+        if (w) readings[x.key] = { searched: w.searched, measured: w.measured, state: w.state };
+      }
+      book = recordWorld(book, readings, today, { race });
+      log(`race: early names due for the world's grade today ${due.length}, read from the 13 countries ${Object.keys(readings).length}`);
+    } else if (due.length) log(`race: early names due for the world's grade today ${due.length}: the suggestion host's own rules are closed or unread, read again tomorrow within their slack`);
   }
   let sheet = null;
   if (net && measure && !book.sheets.some((s) => s.d === today)) {
-    if (!(await boxDoor(fetchImpl))) log("race: the suggestion host's own rules are closed or unread: no sheet today");
+    if (!(await boxOpen())) log("race: the suggestion host's own rules are closed or unread: no sheet today");
     else {
-      const polite = fetchImpl === globalThis.fetch ? 300 : 0;
       const read = async (r) => {
         const m = await measure(r.name, { suggest: true });
         const w = await readCore(fetchImpl, r.key, today, { polite });
         return { market: m?.check ?? null, worldWhy: w ? worldVerdict(w) : "WORLD_UNREAD" };
       };
-      sheet = await raceSheet(racePools(state, today, { race }), today, read, { race });
+      const pools = racePools(state, today, { race });
+      if (Array.isArray(doorNames)) pools.doors = doorPool(doorNames, today, { race });
+      sheet = await raceSheet(pools, today, read, { race });
       book = addSheet(book, sheet, { race });
     }
   } else if (!book.sheets.some((s) => s.d === today)) log(`race: no sheet today (${!net ? "network off" : "the store's keys are missing"})`);
   mine.race = book;
   const tables = raceTables(book, today, { race });
-  for (const line of raceLines(sheet, tables, { race })) log(line);
-  return tables;
+  const world = worldTables(book, today, { race });
+  for (const line of raceLines(sheet, tables, { race, world })) log(line);
+  return { ...tables, world };
 }

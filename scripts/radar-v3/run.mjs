@@ -495,7 +495,13 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   for (const line of cohortLines(co, coTables)) log(line);
   // 🏁 The early race (radar-v3/lib/race.js): the radar's way, the simple ranking and chance write five each
   // from the radar's pool, each pick read in the market and the world that day, graded by the store later.
-  const raceT = await racePass({ mine, state, today, net, env, fetchImpl, log, measure });
+  // 🌍 The doors outside the marketplace race too: the makers' new products, the press's stories and YouTube's sparks.
+  const doorNames = [
+    ...lc.rows.map((r) => ({ name: r.name, door: "maker", seen: r.seen })),
+    ...(sp.rows || []).map((r) => ({ name: r.name, door: "story", seen: r.d })),
+    ...sparkRows.map((r) => ({ name: r.name, door: "spark", seen: r.first || today })),
+  ];
+  const raceT = await racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames });
 
   // The market's own answer, for the candidates and as many of the control pool as the sheet may need.
   let checks = {};

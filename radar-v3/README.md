@@ -658,6 +658,22 @@ exactly that, forward, every morning, for all three sides alike:
 - **Look only.** Kept in the hunter's own encrypted state (`race` in `hunter.json`, sheets 60 days) and the
   sealed view; the log prints counts only, never a name or an item number. Nothing is sealed, posted or
   shown on the site. First grades at 7 days (about 12.12) and 14 days (about 19.12).
+- **The first sheet (5.12, run 47525384503).** Pool 2,203 listings, 1,091 new. The radar's way read 15
+  names and kept 1 early; of the simple ranking's five, 0 were early (every one already known to the market
+  or the world); of chance's five, 1. From the next sheet the log also counts why each name read was or was
+  not early (the market's reason, the world's, or unread), so a reading fault shows as unread.
+- **🌍 Worldwide, not only AliExpress (added 5.12, before any world grade and before the second sheet; the
+  owner: "again: worldwide, not only AliExpress").** A fourth side, **the doors outside the marketplace**:
+  the names of the hunter's own doors seen in the last 7 days (the makers' and design houses' new products
+  around the world, the press's stories in Japan, the sparks of YouTube's search box in the US, Korea and
+  Japan), newest first, read the same way and kept only early (≤ 15 read). It has no item number, so it is
+  graded by the world only. And **the world's own grade** for every pick read early at the seal, any side:
+  at 7, 14 and 28 days Google's search box is read again from the same 13 countries, and the name **reached
+  the world** when it completes it in 3 or more of them (the world gap's SPREADING line) — no marketplace in
+  it at all; a name the world already knew is never counted. **The world rule, written before the first
+  world grade:** a side leads in the world only when its early picks that reached the world beat the simple
+  ranking's on more graded mornings than they lose, two-sided sign test p ≤ 0.05, a quiet morning counted as
+  its zero; chance printed beside. First world grades about 12.12 (7 days), 19.12 (14) and 2.1.2027 (28).
 
 ## 🔤 A name for a product written about in Japanese (5.12)
 
