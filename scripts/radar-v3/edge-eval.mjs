@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { RULES, edgeRun, edgeVerdict } from "../../radar-v3/lib/edgeLab.js";
 import { DOORS, LEAD, leadRun } from "../../radar-v3/lib/leadLab.js";
 import { RACE_LAB, labLines, labRun, labVerdict } from "../../radar-v3/lib/raceLab.js";
+import { GIANTS_LAB, giantsLines, giantsRun, giantsVerdict } from "../../radar-v3/lib/giantsLab.js";
 
 const readJson = (p, fallback) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return fallback; } };
 
@@ -66,6 +67,19 @@ function main() {
   }
   console.log(`race lab: price record ${Object.keys(state.prices).length} items · satisfaction read on ${Object.values(pool).filter((e) => Number.isFinite(Number(e?.sat))).length} pool listings`);
   console.log(`race lab: took ${Math.round((Date.now() - t2) / 1000)} s · a look back, never a sealed result`);
+  // 🏛️ The giants lab (radar-v3/lib/giantsLab.js): does uniting every giant's lens beat the simple ranking on the
+  // radar's own past mornings? Walk-forward, the verdict on the later half only; totals only.
+  const t3 = Date.now();
+  const gstate = { ...state, noise: readJson(join(dir, "noise.json"), {}), window: readJson(join(dir, "window.json"), {}) };
+  const cache = new Map();
+  for (const q of GIANTS_LAB.questions) {
+    for (const ln of q.lines) {
+      const label = `${q.id} ${ln.h} days ${ln.line === 100 ? "doubled" : `+${ln.line}%`} (${q.k} picks)`;
+      const rows = giantsRun(gstate, today, q, ln, { rowsCache: cache });
+      for (const line of giantsLines(label, rows, giantsVerdict(rows))) console.log(line);
+    }
+  }
+  console.log(`giants lab: took ${Math.round((Date.now() - t3) / 1000)} s · a look back, never a sealed result`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

@@ -31,7 +31,7 @@
 // trend tool that lets each lens forecast apart, grades each lens in public, and lets only the sealed record set
 // the weights.
 // So here every lens votes on every name (1, 0, or null when it could not read), the council orders names by the
-// weighted votes, the radar's own gate keeps only the early ones, and each lens's weight is its graded lift on the
+// fusion (the pace times every voting lens's lift; until 5.12 evening, before its first sheet, the summed votes), the radar's own gate keeps only the early ones, and each lens's weight is its graded lift on the
 // race's own picks (graded before the morning; 1 until it has enough grades with and without its vote).
 // Pure: no network, no file. It imports the radar's pure naming helper read only.
 import { keyOf } from "../../src/lib/growth/beforeNoise.js";
@@ -162,6 +162,22 @@ export function netVotes(g = {}, { lens = LENS } = {}) {
   const sim = g?.market && Number.isFinite(g.market.similar) ? g.market.similar : null;
   const s = Number.isFinite(g?.searched) ? g.searched : null;
   return { open: sim === null ? null : sim <= lens.openSimilar ? 1 : 0, firstSigns: s === null ? null : s >= 1 && s <= lens.firstSignsMax ? 1 : 0 };
+}
+
+/**
+ * 🔗 The fusion (the council's order from 5.12 evening, before its first sheet): the name's weekly pace multiplied by
+ * the weight (graded lift) of every lens that voted for it — the strongest signal first, each other giant's lens
+ * adjusting it by its own record. The giants lab (giantsLab.js, probe run 47565028848, the radar's real history,
+ * the later half): among early names at 3 days the summed votes hit 57.1% against the simple ranking's 71.4%, the
+ * fusion 71.4%; on the whole pool at 7 days the fusion 54% against 49% (2 mornings won, 0 lost, 3 tied; a look back,
+ * never a proof). A pace at or under zero stays as it is.
+ */
+export function fusionScore(votes = {}, weights = {}, pace = 0) {
+  if (!Number.isFinite(pace)) return Number.NEGATIVE_INFINITY;
+  if (pace <= 0) return pace;
+  let m = 1;
+  for (const l of LENSES) if (votes?.[l.id] === 1) m *= Number.isFinite(weights?.[l.id]) ? weights[l.id] : 1;
+  return pace * m;
 }
 
 /** The council's score of a name: the weights of the lenses that voted for it. */

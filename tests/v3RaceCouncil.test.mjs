@@ -1,13 +1,13 @@
 // 🔭 The lens council (radar-v3/lib/lenses.js, the sixth side of radar-v3/lib/race.js; the owner, 5.12: "check how all
 // the giants work, unite them into one method nobody thought of, put it in the radar"). Every giant's lens votes on
-// every name (1, 0, or null when it could not read), the council reads names in the order of their weighted votes,
+// every name (1, 0, or null when it could not read), the council reads names in the fusion's order (the pace times every voting lens's lift),
 // keeps only the early ones and names the five the lenses agree on most; each lens's weight is its graded lift on
 // the race's own picks. These tests pin the votes, the weights (and that a morning never sees its own future), the
 // council's picks, its strict rule, that the other sides read what they read before, and the log (counts only).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { LENS, LENSES, UNREAD_LENSES, lensContext, lensLines, lensScore, lensWeights, localVotes, memoryOf, netVotes, rememberReads } from "../radar-v3/lib/lenses.js";
+import { LENS, LENSES, UNREAD_LENSES, lensContext, lensLines, fusionScore, lensScore, lensWeights, localVotes, memoryOf, netVotes, rememberReads } from "../radar-v3/lib/lenses.js";
 import { SATURATION } from "../src/lib/growth/saturation.js";
 import { RACE, SIDES, STRICT_SIDES, addSheet, lensRecord, racePools, raceSheet, raceTables, sheetLines, worldTables } from "../radar-v3/lib/race.js";
 import { racePass } from "../scripts/radar-v3/race.mjs";
@@ -52,6 +52,9 @@ test("the votes: 1 / 0 from what was read, null when a lens could not read, neve
   assert.deepEqual(netVotes({ market: { similar: null }, searched: null }), { open: null, firstSigns: null });
   assert.deepEqual(netVotes({ market: { similar: 200 }, searched: 3 }), { open: 1, firstSigns: 0 }, "3 countries is spreading, never a first sign");
   assert.equal(lensScore({ momentum: 1, microtest: 1, open: null, creators: 0 }, { momentum: 0.5 }), 1.5);
+  assert.equal(fusionScore({ momentum: 1, creators: 1, open: 0 }, { momentum: 2, creators: 1.5, open: 3 }, 0.2), 0.2 * 2 * 1.5, "the pace times the lift of every lens that voted for it");
+  assert.equal(fusionScore({ momentum: 1 }, { momentum: 3 }, -0.1), -0.1, "a pace at or under zero stays as it is");
+  assert.equal(fusionScore({}, {}, 0.3), 0.3, "no vote: the pace alone");
 });
 
 test("the context: creators from the radar's haul videos in 14 days and the hunter's doors; sellers from the radar's doors this week", () => {
@@ -89,19 +92,18 @@ test("the record counts each graded listing once per sheet, skips open, unread a
   assert.equal(due(0)[7].orders, 0);
 });
 
-test("the pools: the council orders names by the lenses' weighted votes; a name no lens points at is left out", () => {
+test("the pools: the council orders names by the fusion, the pace times every voting lens's lift", () => {
   const w = world();
   const p = racePools(w, TODAY, { doorKeys: [] });
   assert.ok(p.council.length > 0);
-  assert.ok(p.council.every((r) => r.lscore > 0));
-  for (let i = 1; i < p.council.length; i++) assert.ok(p.council[i - 1].lscore >= p.council[i].lscore);
-  assert.ok(!p.council.some((r) => /cable organizer/i.test(r.name || "")), "flat plain goods: no lens points at them");
+  for (let i = 1; i < p.council.length; i++) assert.ok(p.council[i - 1].fscore >= p.council[i].fscore);
+  assert.deepEqual(p.council.map((r) => r.id), p.gated.filter((r) => r.key).map((r) => r.id).slice(0, p.council.length), "with every weight at 1 the fusion is the pace's own order");
   const heavy = racePools(w, TODAY, { weights: { microtest: 3, momentum: 0 } });
   assert.ok(heavy.council[0].isNew, "a lens's weight changes the order");
   assert.deepEqual(p.rank.map((r) => r.id), racePools(w, TODAY, { weights: { momentum: 0 } }).rank.map((r) => r.id), "weights never touch the ranking");
 });
 
-test("the sheet: the council keeps the early names with the most weighted votes; every pick carries its votes; the other sides read what they read before", async () => {
+test("the sheet: the council keeps the early names with the highest fusion; every pick carries its votes; the other sides read what they read before", async () => {
   const w = world();
   const pools = racePools(w, TODAY);
   const known = new Set(pools.rank.map((r) => r.key));
@@ -172,7 +174,7 @@ test("the morning's pass writes the council and the lenses' record into the log,
   assert.ok(sheet.picks.some((p) => p.side === "council"));
   assert.ok(sheet.weights && Object.keys(sheet.weights).length === LENSES.length);
   const text = logs.join("\n");
-  assert.match(text, /race 2026-11-20 council: read \d+ names in the order of the lenses' weighted votes/);
+  assert.match(text, /race 2026-11-20 council: read \d+ names in the fusion's order/);
   assert.match(text, /race lenses at 7 days \(graded picks of every side\): momentum 0\/0 with/);
   assert.match(text, /unread: ads \(Meta's Ad Library needs the owner's own token\)/);
   assert.doesNotMatch(text, /capybara|squishy|mochi|earbuds|organizer|jellyfish/i);
