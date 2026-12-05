@@ -29,14 +29,18 @@ test("the makers' doors: a shop's own products' feed, and never a shop whose own
   // Their own terms of use forbid robots, spiders and automated collection (quoted in the run's log): never a door.
   // (Kikkerland's terms were not found at all: unread terms are not a yes.)
   // (BigMouth answered the probe and then refused the hunter's own run twice, HTTP 403: not asked again.)
-  for (const closed of ["ototodesign.com", "peleg-design.com", "daisous.com", "notebooktherapy.com", "kikkerland.com", "bigmouthinc.com"]) assert.ok(!LAUNCHES.doors.some((d) => d.site.includes(closed)), closed);
+  // A door is told by its own host, whole (never by a piece of its address).
+  const hostOf = (d) => new URL(d.site).hostname.replace(/^www\./, "");
+  const isDoor = (host) => LAUNCHES.doors.some((d) => hostOf(d) === host || hostOf(d).endsWith(`.${host}`));
+  assert.ok(isDoor("genuinefred.com") && isDoor("monkeybusiness.co.il"));
+  for (const closed of ["ototodesign.com", "peleg-design.com", "daisous.com", "notebooktherapy.com", "kikkerland.com", "bigmouthinc.com"]) assert.ok(!isDoor(closed), closed);
   assert.deepEqual([MAKER.freshDays, MAKER.maxOriginalIls], [3, 300]);
   // A shop that resells other makers' goods is not a place a thing is born (the owner, 5.12, over a keychain
   // of a famous bear: "isn't the market saturated already?"): connected for one morning, taken out the same day.
-  for (const reseller of ["kawaiipenshop.com", "blippo.com", "stationerypal.com"]) assert.ok(!LAUNCHES.doors.some((d) => d.site.includes(reseller)), reseller);
+  for (const reseller of ["kawaiipenshop.com", "blippo.com", "stationerypal.com"]) assert.ok(!isDoor(reseller), reseller);
   // A shop that prints the buyer's name on plain goods is not one either (5.12, the history test's two
   // readings: eleven of its eleven products asked about were made-to-order gifts, none past the wow gate).
-  assert.ok(!LAUNCHES.doors.some((d) => d.site.includes("animicausa.com")));
+  assert.ok(!isDoor("animicausa.com"));
   for (const t of ["Personalized Scented Soy Wax Candle Thank You Candle", "Personalised King of Clubs Notebook", "Custom Name Necklace", "Monogrammed Tote", "Engraved Wooden Spoon", "Mug With Your Photo", "名入れ ボールペン"]) assert.equal(storyRefusal(t), "made_to_order", t);
   for (const t of ["Personalized Snowflake Ornament", "Gingerbread Man Spoon Rest", "Reindeer Tape Dispenser"]) assert.equal(storyRefusal(t), "seasonal", t);
   // …and ordinary words stay ordinary: a custom of a place, a person, a name tag for luggage.
