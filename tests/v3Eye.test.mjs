@@ -448,7 +448,9 @@ test("the controls beside the story picks are measured the same way: an object's
 test("before the first store, by name and picture: written down, read again the same way, and graded the day three stores sell the same object", async () => {
   const dir = mkdtempSync(join(tmpdir(), "hunter-in-"));
   const out = mkdtempSync(join(tmpdir(), "hunter-out-"));
-  const env = { AUTOPILOT_SECRET: "a-test-secret-of-its-own", ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t" };
+  // This test counts every store question that names the story, to pin when the AHEAD pick is read again; the
+  // early race (tests/v3Race.test.mjs) reads the doors' names each morning on its own, so it is off here.
+  const env = { AUTOPILOT_SECRET: "a-test-secret-of-its-own", ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t", HUNTER_RACE: "0" };
   const day = (n) => new Date(Date.parse(`${TODAY}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
   const P = "https://ae01.alicdn.com/kf/";
   // The radar's pool that morning: one crowded kind (its words become the store's own kinds the eye knows).

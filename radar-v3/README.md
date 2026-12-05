@@ -674,6 +674,7 @@ exactly that, forward, every morning, for all three sides alike:
   world grade:** a side leads in the world only when its early picks that reached the world beat the simple
   ranking's on more graded mornings than they lose, two-sided sign test p ≤ 0.05, a quiet morning counted as
   its zero; chance printed beside. First world grades about 12.12 (7 days), 19.12 (14) and 2.1.2027 (28).
+  `HUNTER_RACE=0` turns the race off; the hunter's other passes are unchanged by it.
 
 ## 🔤 A name for a product written about in Japanese (5.12)
 

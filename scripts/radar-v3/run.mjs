@@ -501,7 +501,8 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     ...(sp.rows || []).map((r) => ({ name: r.name, door: "story", seen: r.d })),
     ...sparkRows.map((r) => ({ name: r.name, door: "spark", seen: r.first || today })),
   ];
-  const raceT = await racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames });
+  // HUNTER_RACE=0 turns the race off (its reads are its own: the hunter's other passes are unchanged by it).
+  const raceT = env.HUNTER_RACE === "0" ? null : await racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames });
 
   // The market's own answer, for the candidates and as many of the control pool as the sheet may need.
   let checks = {};
