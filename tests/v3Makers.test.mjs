@@ -8,7 +8,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LAUNCHES, MAKER, SOLD_VERDICTS, STORY, doorRecord, feedPriceIls, makerTitle, mergeLaunches, parseLaunches, storyRefusal, storyVerdict } from "../radar-v3/lib/hunter.js";
+import { LAUNCHES, MAKER, NAME_SOLD, SOLD_VERDICTS, STORY, doorRecord, feedPriceIls, makerTitle, mergeLaunches, parseLaunches, storyRefusal, storyVerdict } from "../radar-v3/lib/hunter.js";
 import { sameObject } from "../radar-v3/lib/eye.js";
 import { questionsOf } from "../radar-v3/lib/naming.js";
 import { BORN } from "../scripts/radar-v3/doors-born.mjs";
@@ -118,16 +118,18 @@ test("what the makers' first real reading showed, replayed on its own titles (5.
 
 test("a door's own record: a shop most of whose new products the marketplace already sells is asked last", () => {
   const asked = (door, verdict, n, extra = {}) => Object.fromEntries(Array.from({ length: n }, (_, k) => [`https://x.example/${door}/${verdict}/${k}`, { t: "a thing", door, seen: TODAY, auto: { d: TODAY, verdict, m: { stores: 1 }, ...extra } }]));
-  const state = { items: { ...asked("resellerA", "KNOWN", 5), ...asked("resellerA", "LOOKS_SELLING", 3), ...asked("resellerA", "EARLY", 2), ...asked("designB", "KNOWN", 3), ...asked("designB", "AHEAD", 4), ...asked("designB", "UNCLEAR", 3), ...asked("youngC", "KNOWN", 4), ...asked("handD", "KNOWN", 12, { hand: "a name" }) } };
+  const state = { items: { ...asked("resellerA", "KNOWN", 5), ...asked("resellerA", "MANY_ORDERS", 3), ...asked("resellerA", "EARLY", 2), ...asked("designB", "KNOWN", 3), ...asked("designB", "AHEAD", 4), ...asked("designB", "UNCLEAR", 3), ...asked("youngC", "KNOWN", 4), ...asked("handD", "KNOWN", 12, { hand: "a name" }) } };
   const r = doorRecord(state);
   assert.deepEqual(r.resellerA, { asked: 10, sold: 8, resold: true });
   assert.deepEqual(r.designB, { asked: 10, sold: 3, resold: false });
   // Too few stories asked to say anything; a story a person named says nothing about the door's own choice.
   assert.deepEqual(r.youngC, { asked: 4, sold: 4, resold: false });
   assert.equal(r.handD, undefined);
-  // The eye alone counts too: a product found in three stores by its picture, whatever its name's verdict.
-  const byEye = doorRecord({ items: { ...asked("shopE", "NAME_ONLY", 8, { p: { stores: 7 } }) } });
-  assert.deepEqual(byEye.shopE, { asked: 8, sold: 8, resold: true });
+  // The picture alone is a doubt, never a fact (5.12, read by eye: of ten products whose listings the eye
+  // called "surely the same object", one was): a door is judged by the name's own answers only.
+  const byEye = doorRecord({ items: { ...asked("shopE", "LOOKS_SOLD", 5, { p: { stores: 7 } }), ...asked("shopE", "LOOKS_SELLING", 5) } });
+  assert.deepEqual(byEye.shopE, { asked: 10, sold: 0, resold: false });
+  assert.deepEqual(NAME_SOLD, ["KNOWN", "MANY_STORES", "MANY_ORDERS"]);
   assert.ok(SOLD_VERDICTS.includes("LOOKS_SOLD") && !SOLD_VERDICTS.includes("EARLY") && !SOLD_VERDICTS.includes("UNCLEAR"));
   // The story pass uses it for the order of asking only.
   const src = readFileSync("scripts/radar-v3/look.mjs", "utf8");

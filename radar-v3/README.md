@@ -354,11 +354,15 @@ new product, and asks the marketplace by name and picture whether the copies are
     maker's title is now read variant first, and a note about a pack, a size or a language is no part
     of the name (`makerTitle`).
   - The shops that resell (Kawaii Pen Shop, Blippo, Stationery Pal) listed 36 new products that morning,
-    and the ones asked about were already sold on the marketplace (one in 3,475 orders, by its picture,
-    under other words). Each door now carries its own record (`doorRecord`): a door most of whose new
-    products the marketplace already sells is asked last, never dropped.
-  - A shop's feed is newest first, with the same day's products in alphabetical order (Flying Tiger
-    released 25 planners and pens in one day).
+    most of them licensed characters or goods the marketplace already knows by name. Each door now
+    carries its own record (`doorRecord`, by the name's own answers only): a door most of whose new
+    products the marketplace already knows is asked last, never dropped. (This file first said one of
+    them was "already sold in 3,475 orders, by its picture, under other words". Read by eye the same
+    day, that match was wrong: a white cat pen holder against a cat squishy. See the history test.)
+  - A shop's feed is newest first on every shop read (15 of 15), with the same day's products in
+    alphabetical order (Flying Tiger released 25 planners and pens in one day), and it has no second
+    page (asked for one, every shop answers its first page again): a release of more than 25 products
+    in one morning is cut at 25.
   - With those fixes in, the next dry run (47463194958) would have written one story, and it was wrong:
     a butterfly-topped pen was asked as "topper ballpoint pen" (the picture's choice of three words
     dropped the word that makes the product), forty listings held that name, and twelve of them looked
@@ -406,6 +410,47 @@ followers"; 5.12: "why are you looking for keys from me again… for every close
 - **Its limits.** The box shows what people already type: a spark here is days after the first video,
   not before it. It has been read for one morning; no spark exists yet, and none has been graded.
 
+## 🕰️ The history test: what it showed, and what it could not (5.12)
+
+The owner, 5.12: "the hunter still has no graded candidate… find the way". A pick is graded only on its
+day (the first: 18.12). A maker's shop dates every product it ever released, so the hunter's own reading
+(picture, words, wow gate, the store asked by name and by picture) was made of the makers' PAST products
+and the marketplace's answer today was to be their grade (`scripts/radar-v3/history-eval.mjs`, Actions →
+"Radar V3 probe", run 47465213904; `tests/v3History.test.mjs`). A look back, never a sealed result.
+
+- **What was read.** 15 shops, 375 products with their release day; 83 refused by the hunter's own gates
+  of words and price; 292 pictures read; 78 products asked about on the marketplace (16 or 15 of every
+  age band from "this fortnight" to "over a year"), 3,734 listing photos read.
+- **What the eye said.** For 10 of the 78 it found at least one listing that "surely shows the same
+  object" (the `same` line), for 5 of them three and more.
+- **What a person's eye said of those ten** (each product's picture beside the store's three nearest
+  photos, the same day): **one is the product** (a shop's sticky notes, the factory's own goods, a day
+  old). Two are things of its kind that look like it (bear-shaped mugs, a series of bunny blind boxes). Seven are other things: a hair
+  clip against a carabiner and an eyelash curler, one pen against other pens, a wall planner against a
+  diary, a fidget ring against a watch strap.
+- **So the copy clock is not measured yet.** The eye's lines were set on 216 pairs where half showed the
+  same object. In the wild a true copy is rare (here 1 product in 78), a product is held against forty
+  listings and more, and a line that is wrong 2.7 times in 100 pairs is then wrong most of the times it
+  fires. **A picture alone is a doubt, never a fact**: it can hold a pick back (`LOOKS_SOLD`,
+  `LOOKS_SELLING`, the "nothing looks like it" of a pick before the first store) and it never makes
+  one; a pick by name and picture needs the name's own listings to look like the product
+  (`STORY.nameShare`). A door's record no longer counts a picture-only match (`NAME_SOLD`).
+- **What it did show.** Of 69 products of ten design houses, from this week's to over a year old, the
+  marketplace's top answers for their names and kinds held **no true copy** that a person could see. A
+  maker's new product is a candidate, not a signal: most designs are never copied, and the hunter's
+  pick is the morning the first copies appear, not the morning the design does.
+- **The wow gate against the copies:** nothing to say (one true copy in the sample).
+- **Its controls.** Each product's listings were also read against another door's product (a control
+  that cannot be a copy): 0 of 78 matched. That control is too easy, since the eye's mistakes are
+  between things of one kind; the second reading holds each product against its nearest look-alike and
+  keeps a pair's two readings (whole, centre) apart, so a stricter rule can be chosen from pairs a
+  person marked.
+- **Two small readings of the same run.** Google's own shopping box answers on the same public host
+  (`ds=sh`: 7 of 8 names completed, and for a known squishy half of its completions are the shopping
+  box's own, a store's name and "nearby" among them): an open door for what people type when they shop,
+  not read by the hunter yet. And sixteen countries' answers for one name are not one answer asked
+  sixteen times (16, 5, 7 and 5 different lists for four names), though they are far from independent.
+
 ## 🔤 A name for a product written about in Japanese (5.12)
 
 A story from Japan (capsule toys, stationery, small goods) needs English store words before the
@@ -451,5 +496,6 @@ of them carrying the product's own name in brackets, the name handed to every mo
 ## What it has not shown
 
 That it finds a hit before the market. The first runs found no two-world object in the pool; the first
-launches from Japan measured on the marketplace gave two inside the band. Only a record of marked
-candidates that later took off can show it.
+launches from Japan measured on the marketplace gave two inside the band. The history test of 5.12 gave
+no grade either: read by eye, the picture model's "same object" was right for one product in ten. Only a
+record of marked candidates that later took off can show it; the first grades are due on 18.12.

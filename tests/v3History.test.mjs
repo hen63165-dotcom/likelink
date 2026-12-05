@@ -44,7 +44,11 @@ test("the tables: the copy clock by age beside its control, the gate against the
   // The margin against the copies, among products old enough to have been copied (over 60 days): one copied, three not.
   assert.deepEqual(t.auc, { value: 1, of: 4 });
   // The eye's own noise: how often another product's picture "finds" a listing among these.
-  assert.deepEqual(t.noise, { asked: 8, sure1: 37.5, sure3: 12.5, near3: 37.5 });
+  assert.deepEqual(t.noise, { asked: 8, sure1: 37.5, sure3: 12.5, near3: 37.5, like: { of: 0, sure1: null, sure3: null, near3: null } });
+  // The hard control: each product's nearest look-alike of its own kind, counted the same way where there is one.
+  const liked = historyTables(rows.map((r, k) => ({ ...r, likeL: k % 2 ? 3 : 0, likeNearL: k % 2 ? 4 : 1 })));
+  assert.deepEqual(liked.noise.like, { of: 8, sure1: 50, sure3: 50, near3: 50 });
+  assert.deepEqual([liked.all.likeOf, liked.all.like3, liked.all.like3Pct], [8, 4, 50]);
   // A door whose products of this fortnight are already in the stores is a shop that resells.
   const b = t.byDoor.find((d) => d.door === "B");
   assert.deepEqual([b.young.asked, b.young.real3, b.young.ctrl3], [2, 2, 0]);
@@ -60,6 +64,8 @@ test("a look back, said as one; the log holds counts and doors only, the rows go
   for (const line of src.split("\n").filter((l) => /\bsay\(|console\.log\(/.test(l))) assert.ok(!/\.title|\bit\.t\b|\.link\b|\.name\b|queries/.test(line), line.slice(0, 120));
   // The noise floor is measured in the same run, against another product's picture of another door.
   assert.match(src, /other\.door !== me\.door/);
+  // …and against the product's nearest look-alike, which is never the thing itself (under the "may be it" line).
+  assert.match(src, /sim < EYE\.near && \(!best \|\| sim > best\.sim\)/);
   assert.match(src, /historyTables\(tabled\)/);
   // It never holds a key of its own and never asks YouTube itself.
   assert.ok(!/API_KEY|googleapis|youtube\.com/i.test(src));

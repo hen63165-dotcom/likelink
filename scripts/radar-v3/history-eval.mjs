@@ -12,8 +12,11 @@
 // The noise floor is measured in the same run: the eye's lines are per pair (of pairs that show different
 // things 2.7% reach "the same object"), and a product is held against forty listings and more, so a
 // chance match is common. Every product's listings are therefore read a second time against ANOTHER
-// product's picture (a control that cannot be a copy): what the real picture finds above its control is
-// the copies; the control alone is how often the eye says "sold" of a thing nobody sells.
+// product's picture, twice: a product of another door (a control that cannot be a copy: the eye's chance
+// across kinds), and the product whose own picture is the most like this one's without being the same
+// object (a look-alike of its kind: the hard control, since the eye's mistakes are between things of one
+// kind). What the real picture finds above its look-alike is the copies; the controls alone are how often
+// the eye says "sold" of a thing nobody sells.
 // A LOOK BACK on today's readings, never a sealed result: it cannot say on which day a copy appeared
 // (only that it is there at that age), and a shop's "published" day is the shop's own word.
 // Beside it, three small readings this file's run answers once:
@@ -25,14 +28,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EYE, aucOf, nearness } from "../../radar-v3/lib/eye.js";
+import { EYE, aucOf, cosine, nearness } from "../../radar-v3/lib/eye.js";
 import { LAUNCHES, MAKER, SOLD_VERDICTS, makerTitle, parseLaunches, pictureBase, storyRefusal } from "../../radar-v3/lib/hunter.js";
 import { titleQueries } from "../../radar-v3/lib/naming.js";
 import { WORLD_IDS } from "../../radar-v3/lib/world.js";
 import { parseSuggest, robotsAllows } from "../../src/lib/growth/israelGap.js";
 import { aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { loadEye } from "./eye.mjs";
-import { askStore, lookPass, readingsOf, vocabOf } from "./look.mjs";
+import { askStore, lookPass, readingsOf, unpackVec, vocabOf } from "./look.mjs";
 import { loadState, measureName, sealView } from "./run.mjs";
 import { boxUrl } from "./world.mjs";
 
@@ -77,8 +80,9 @@ export function historyTables(rows = []) {
   const pct = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : null);
   const cell = (list) => {
     const n = list.length;
-    const c = { asked: n, real1: list.filter((r) => r.sureL >= 1).length, ctrl1: list.filter((r) => r.ctrlL >= 1).length, real3: list.filter((r) => r.sureL >= 3).length, ctrl3: list.filter((r) => r.ctrlL >= 3).length, sold: list.filter((r) => SOLD_VERDICTS.includes(r.verdict)).length, unclear: list.filter((r) => r.verdict === "UNCLEAR").length };
-    return { ...c, real1Pct: pct(c.real1, n), ctrl1Pct: pct(c.ctrl1, n), real3Pct: pct(c.real3, n), ctrl3Pct: pct(c.ctrl3, n) };
+    const liked = list.filter((r) => Number.isFinite(r.likeL));
+    const c = { asked: n, real1: list.filter((r) => r.sureL >= 1).length, ctrl1: list.filter((r) => r.ctrlL >= 1).length, real3: list.filter((r) => r.sureL >= 3).length, ctrl3: list.filter((r) => r.ctrlL >= 3).length, likeOf: liked.length, like1: liked.filter((r) => r.likeL >= 1).length, like3: liked.filter((r) => r.likeL >= 3).length, sold: list.filter((r) => SOLD_VERDICTS.includes(r.verdict)).length, unclear: list.filter((r) => r.verdict === "UNCLEAR").length };
+    return { ...c, real1Pct: pct(c.real1, n), ctrl1Pct: pct(c.ctrl1, n), real3Pct: pct(c.real3, n), ctrl3Pct: pct(c.ctrl3, n), like1Pct: pct(c.like1, c.likeOf), like3Pct: pct(c.like3, c.likeOf) };
   };
   const byBand = BANDS.map((_, k) => ({ band: bandName(k), ...cell(rows.filter((r) => r.band === k)) }));
   const byGate = { passed: cell(rows.filter((r) => r.pass)), left: cell(rows.filter((r) => !r.pass)) };
@@ -88,7 +92,9 @@ export function historyTables(rows = []) {
   const doors = [...new Set(rows.map((r) => r.door))].sort();
   const byDoor = doors.map((d) => { const mine = rows.filter((r) => r.door === d); return { door: d, ...cell(mine), young: cell(mine.filter((r) => r.age <= 14)) }; });
   // The eye's own chance of saying "sold" of a thing nobody sells: the control picture against real listings.
-  const noise = { asked: rows.length, sure1: pct(rows.filter((r) => r.ctrlL >= 1).length, rows.length), sure3: pct(rows.filter((r) => r.ctrlL >= 3).length, rows.length), near3: pct(rows.filter((r) => r.ctrlNearL >= 3).length, rows.length) };
+  const liked = rows.filter((r) => Number.isFinite(r.likeL));
+  const noise = { asked: rows.length, sure1: pct(rows.filter((r) => r.ctrlL >= 1).length, rows.length), sure3: pct(rows.filter((r) => r.ctrlL >= 3).length, rows.length), near3: pct(rows.filter((r) => r.ctrlNearL >= 3).length, rows.length),
+    like: { of: liked.length, sure1: pct(liked.filter((r) => r.likeL >= 1).length, liked.length), sure3: pct(liked.filter((r) => r.likeL >= 3).length, liked.length), near3: pct(liked.filter((r) => r.likeNearL >= 3).length, liked.length) } };
   return { asked: rows.length, all: cell(rows), byBand, byGate, auc: { value: auc, of: old.length }, byDoor, noise };
 }
 
@@ -176,8 +182,17 @@ async function main() {
   const order = askingOrder(meta);
   // The control picture of a product: another product's, of another door (so it cannot be the same thing).
   const controlOf = (link) => { const me = byLink.get(link); const k = order.indexOf(link); for (let j = 1; j < order.length; j++) { const other = byLink.get(order[(k + j * 7) % order.length]); if (other && other.door !== me.door && other.link !== link) return other.link; } return null; };
+  // The look-alike of a product: the other product whose own picture is the most like its picture while
+  // still under the "may be the same object" line (so it is another thing of its kind, never the thing itself).
+  const vecsOf = new Map(meta.map((x) => [x.link, readingsOf(st.stories[x.link])]));
+  const lookalikeOf = (link) => { const me = vecsOf.get(link); let best = null; for (const [other, v] of vecsOf) { if (other === link) continue; const sim = nearness(me, v); if (sim < EYE.near && (!best || sim > best.sim)) best = { link: other, sim }; } return best; };
   const countAt = (story, ids, line) => ids.filter((id) => { const ph = st.photos?.[id]; return ph?.v && nearness(story, readingsOf(ph)) >= line; }).length;
-  for (const link of order) {
+  // A second reading takes the products after the ones a first reading asked about (EVAL_SKIP), in the same order.
+  const skip = Math.max(0, Number(process.env.EVAL_SKIP || 0));
+  if (skip) say(`history: the first ${skip} products of the order were asked about by an earlier reading and are left out of this one`);
+  // The two readings of a pair, apart (whole against whole, centre against centre): the line itself is their best.
+  const apart = (link, id) => { const s0 = st.stories[link]; const ph = st.photos?.[id]; if (!s0?.v || !ph?.v) return {}; const r3 = (x) => Math.round(x * 1000) / 1000; return { ww: r3(cosine(unpackVec(s0.v), unpackVec(ph.v))), ...(s0.c && ph.c ? { cc: r3(cosine(unpackVec(s0.c), unpackVec(ph.c))) } : {}) }; };
+  for (const link of order.slice(skip)) {
     if (left() < 4 * 60_000) break;
     const m = byLink.get(link);
     const it = eligible[link];
@@ -189,20 +204,23 @@ async function main() {
     const mineVecs = readingsOf(st.stories[link]);
     const other = controlOf(link);
     const ctrlVecs = other ? readingsOf(st.stories[other]) : null;
+    const like = lookalikeOf(link);
+    const likeVecs = like ? vecsOf.get(like.link) : null;
     const base = pictureBase(p);
     result.rows.push({ ...m, title: it.t, link, d: it.d, price: it.p ?? null, name: r.auto.name, named: r.auto.named, queries: r.auto.queries, verdict: r.auto.verdict,
-      listingsRead: ids.filter((id) => st.photos?.[id]?.v).length, sureL: countAt(mineVecs, ids, EYE.same), nearL: countAt(mineVecs, ids, EYE.near), ctrlL: ctrlVecs ? countAt(ctrlVecs, ids, EYE.same) : null, ctrlNearL: ctrlVecs ? countAt(ctrlVecs, ids, EYE.near) : null,
+      listingsRead: ids.filter((id) => st.photos?.[id]?.v).length, sureL: countAt(mineVecs, ids, EYE.same), nearL: countAt(mineVecs, ids, EYE.near), ctrlL: ctrlVecs ? countAt(ctrlVecs, ids, EYE.same) : null, ctrlNearL: ctrlVecs ? countAt(ctrlVecs, ids, EYE.near) : null, likeL: likeVecs ? countAt(likeVecs, ids, EYE.same) : null, likeNearL: likeVecs ? countAt(likeVecs, ids, EYE.near) : null, likeSim: like ? Math.round(like.sim * 1000) / 1000 : null,
       sure: { listings: p.listings ?? 0, stores: p.stores ?? 0, orders: p.orders ?? 0, price: p.price ?? null }, byNameAndPicture: { ...(p.named || {}), of: p.namedRead ?? null }, stores: base.stores, orders: base.orders,
-      byName: { stores: r.auto.m.stores, orders: r.auto.m.orders, similar: r.auto.m.similar, quiet: r.auto.m.quiet }, kin: p.kin ?? 0, kinOwn: p.kinOwn ?? 0, best: p.best ?? null, thumb: look.thumbs?.get(link) || null, top: (r.top || []).slice(0, 3) });
+      byName: { stores: r.auto.m.stores, orders: r.auto.m.orders, similar: r.auto.m.similar, quiet: r.auto.m.quiet }, kin: p.kin ?? 0, kinOwn: p.kinOwn ?? 0, best: p.best ?? null, thumb: look.thumbs?.get(link) || null, top: (r.top || []).slice(0, 4).map((t) => ({ ...t, ...apart(link, t.id) })) });
     if (result.rows.length % 20 === 0) { keep(); console.log(`history: asked ${result.rows.length} · listing photos read ${counter.read}`); }
   }
   // Only the rows that have a control are tabled (the two sides are counted the same way).
   const tabled = result.rows.filter((x) => Number.isFinite(x.ctrlL));
   const t = historyTables(tabled);
   result.tables = t;
-  const side = (c, k) => `${c[`real${k}`]} (${c[`real${k}Pct`] ?? "-"}%) against the control's ${c[`ctrl${k}`]} (${c[`ctrl${k}Pct`] ?? "-"}%)`;
+  const side = (c, k) => `${c[`real${k}`]} (${c[`real${k}Pct`] ?? "-"}%) against its look-alike's ${c[`like${k}`]} of ${c.likeOf} (${c[`like${k}Pct`] ?? "-"}%) and another door's ${c[`ctrl${k}`]} (${c[`ctrl${k}Pct`] ?? "-"}%)`;
   say(`history: asked about ${t.asked} products of the makers' past · listing photos read ${counter.read} (failed ${counter.failed})`);
-  say(`the eye's own noise (another product's picture held against the same listings): it "finds" a listing that surely shows it for ${t.noise.sure1 ?? "-"}% of the products, three and more for ${t.noise.sure3 ?? "-"}%; three and more that "may" show it for ${t.noise.near3 ?? "-"}%`);
+  say(`the eye's own noise, across kinds (a product of another door held against the same listings): it "finds" a listing that surely shows it for ${t.noise.sure1 ?? "-"}% of the products, three and more for ${t.noise.sure3 ?? "-"}%; three and more that "may" show it for ${t.noise.near3 ?? "-"}%`);
+  say(`the eye's own noise, inside a kind (the product's nearest look-alike held against the same listings, ${t.noise.like.of} products): one and more for ${t.noise.like.sure1 ?? "-"}%, three and more for ${t.noise.like.sure3 ?? "-"}%; three and more that "may" show it for ${t.noise.like.near3 ?? "-"}%`);
   say(`the copy clock (by the product's age in days; listings on the marketplace today that surely show the same object, the product's own picture against its control): ${t.byBand.map((b) => `${b.band}: asked ${b.asked}, one and more ${side(b, 1)}, three and more ${side(b, 3)}`).join(" · ")}`);
   say(`the wow gate against the copies (three listings and more): pictures it passes: asked ${t.byGate.passed.asked}, ${side(t.byGate.passed, 3)} · pictures it leaves: asked ${t.byGate.left.asked}, ${side(t.byGate.left, 3)} · the margin tells the copied from the rest among products over 60 days old: AUC ${t.auc.value ?? "-"} of ${t.auc.of}`);
   say(`each door, three listings and more (and its products of the last 14 days): ${t.byDoor.map((d) => `${d.door}: ${d.real3}/${d.asked}, control ${d.ctrl3} (young ${d.young.real3}/${d.young.asked}, control ${d.young.ctrl3})`).join(" · ")}`);

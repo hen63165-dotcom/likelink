@@ -68,6 +68,8 @@ jobs:
           ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          # The first reading (run 47465213904) asked about the first 78 products of the order: this one takes the next.
+          EVAL_SKIP: "78"
         run: |
           node scripts/radar-v3/history-eval.mjs hunter-in hunter-out
-          test -s hunter-out/history.enc && gh release upload radar-v3 hunter-out/history.enc --clobber
+          test -s hunter-out/history.enc && cp hunter-out/history.enc hunter-out/history-2.enc && gh release upload radar-v3 hunter-out/history-2.enc --clobber

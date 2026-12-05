@@ -716,6 +716,8 @@ export function mergeLaunches(state = {}, door, entries = [], today, { rules = L
 
 /** The verdicts that say the marketplace already sells the thing a story shows. */
 export const SOLD_VERDICTS = Object.freeze(["KNOWN", "LOOKS_SOLD", "LOOKS_SELLING", "MANY_STORES", "MANY_ORDERS"]);
+/** …and those among them that rest on the name's own answer (the market knows the name; many stores hold it). */
+export const NAME_SOLD = Object.freeze(["KNOWN", "MANY_STORES", "MANY_ORDERS"]);
 /**
  * Each door's own record, from the stories the hunter asked about by itself: how many it asked, and how
  * many of them the marketplace was already selling that morning. A door most of whose new products are
@@ -729,8 +731,9 @@ export function doorRecord(state = {}, { min = 8, share = 0.75 } = {}) {
     if (!it?.door || !v || !it.auto.m || it.auto.hand) continue;
     const r = (by[it.door] ||= { asked: 0, sold: 0 });
     r.asked++;
-    // Sold by the verdict, or by the eye alone: three stores and more whose photos surely show the product.
-    if (SOLD_VERDICTS.includes(v) || (Number(it.auto.p?.stores) || 0) >= HUNTER.band.min) r.sold++;
+    // Sold by the name's own answer only. The picture alone is a doubt, never a fact: read by eye on 5.12, of ten
+    // products whose listings the eye called "surely the same object" one was (the history test, README).
+    if (NAME_SOLD.includes(v)) r.sold++;
   }
   for (const r of Object.values(by)) r.resold = r.asked >= min && r.sold / r.asked >= share;
   return by;
