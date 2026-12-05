@@ -48,7 +48,12 @@ function main() {
   // 🏁 The lead lab (radar-v3/lib/leadLab.js): who named the winners first, the doors or the simple ranking.
   const t1 = Date.now();
   const state = { pool, items, prelaunch: readJson(join(dir, "prelaunch.json"), {}), hauls: readJson(join(dir, "hauls.json"), {}), shopWords: readJson(join(dir, "shop-words.json"), {}) };
-  for (const line of leadLines(leadRun(state))) console.log(line);
+  // The line set before the first reading (100 → 300) and, because it found only a handful of winners on
+  // 5.12 (run 47520497513), two wider lines; all three printed, none chosen after the fact.
+  for (const lead of [LEAD, { ...LEAD, to: 200 }, { ...LEAD, from: 30, to: 100 }]) {
+    console.log(`lead: — the line ${lead.from} → ${lead.to} orders in 30 days —`);
+    for (const line of leadLines(leadRun(state, { lead }), { lead })) console.log(line);
+  }
   console.log(`lead: took ${Math.round((Date.now() - t1) / 1000)} s · a look back, never a sealed result`);
 }
 
