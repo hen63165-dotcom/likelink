@@ -39,6 +39,7 @@ import { AFFILIATE_DISCLOSURE_HE, saleModelOf } from "../../lib/discovery/surfac
 import { cleanImage, lookLabel, lookOf } from "../../lib/looks.js";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { dealBadge, editorialTitle, imageCandidates } from "../../lib/v2/editorial.js";
+import { circleOf } from "../../lib/homeShowcase.js";
 import { resolveDestinationUrl, buildAffiliateUrl } from "../../utils/helpers.js";
 import { SHARE_SHEET_ORDER, buildShareLink, creatorPath, productPath, publicUrl, utmFor, withAttribution } from "../../lib/acquisition.js";
 import { stripBase, withBase } from "../../lib/basePath.js";
@@ -891,6 +892,12 @@ export function PriceLine({ product, large = false }) {
   );
 }
 
+/** The kind of thing a card shows: the kind its own title names (a pair of ballet shoes imported under "home" reads
+ *  as shoes), else the kind the import gave it, else none. */
+function cardKind(product) {
+  return circleOf({ title: product?.displayTitle || product?.title || "" }) || circleOf(product);
+}
+
 /** ProductCard — media first, then product, creator, price, merchant, disclosure. */
 export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, showCreator = true, why = null }) {
   const { L, lang } = useL();
@@ -905,6 +912,7 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
   // The site-wide editorial standard (30.11): a clean trademark-safe Hebrew name, the picture on the shared stage
   // (cleanest picture first, never a broken one), the store's own sale only, one button.
   const title = editorialTitle(product);
+  const kind = cardKind(product);
   const sale = dealBadge(product);
   // One compact sale pill in the top-right corner (the heart sits top-left); the media-truth badge lives where the
   // video plays (the product page and /reels), so a photo card carries no label over its picture.
@@ -924,6 +932,9 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
       </Go>
       <SaveButton productId={product.id} className="ll-card-heart" />
       <div className="flex flex-1 flex-col gap-1.5 p-3 md:p-3.5">
+        {/* The kind of thing, as its own title names it (the import's kind only when the title names none). */}
+        {kind && kind.he !== title ? <span className="ll-card-kind">{L(kind.he, kind.en)}</span> : null}
+        <Go to={to} className="lx-clamp-2 ll-ed-card-title">{title}</Go>
         {showCreator && creator ? (
           <Go to={creatorPath(creator.slug)} className="flex min-w-0 items-center gap-1.5 text-[12px] font-semibold" style={{ color: "var(--lx-ink-2)" }}>
             <CreatorAvatar creator={creator} size={20} />
@@ -931,10 +942,6 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
             {creator.verified ? <BadgeCheck size={13} style={{ color: "var(--lx-mint)" }} aria-label={L("מאומת/ת", "Verified")} /> : null}
           </Go>
         ) : null}
-        <Go to={to} className="lx-clamp-2 ll-ed-card-title">{title}</Go>
-        <div className="ll-card-price mt-auto pt-1">
-          <PriceLine product={product} />
-        </div>
         {why && why.signals.length ? (
           <div className="flex flex-wrap gap-1 pt-0.5" aria-label={L("למה המוצר כאן", "Why this product is here")} data-tip={L("רק סימנים שקיימים בנתונים. בלי כוכבים או ביקורות מומצאים.", "Only signals that exist in the data. No invented stars or reviews.")}>
             <span className="lx-mute text-[10.5px] font-semibold">{L("למה כאן:", "Why here:")}</span>
@@ -942,8 +949,14 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
             {why.offers > 1 ? <span className="lx-badge lx-badge-rose text-[10px]" style={{ padding: "1px 6px" }}>{L(`${why.offers} המלצות לאותו מוצר`, `${why.offers} offers`)}</span> : null}
           </div>
         ) : null}
-        {/* The affiliate disclosure is said once for the whole page (its footer) and on the product page itself. */}
-        <Go to={to} className="ll-ed-card-cta">{L("לפרטים ולרכישה", "Details & buy")}</Go>
+        {/* One foot under a hairline: the store's price, then the way to the product's page. The affiliate disclosure
+            is said once for the whole page (its footer) and on the product page itself. */}
+        <div className="ll-card-foot">
+          <div className="ll-card-price mt-auto pt-1">
+            <PriceLine product={product} />
+          </div>
+          <Go to={to} className="ll-ed-card-cta">{L("לפרטים ולרכישה", "Details & buy")}</Go>
+        </div>
       </div>
     </article>
   );

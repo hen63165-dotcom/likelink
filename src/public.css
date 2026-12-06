@@ -1722,3 +1722,31 @@ body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: #FAF9F7; }
 .lx .lx-media-fallback { background: var(--lx-sunk); color: var(--lx-mute); }
 /* The radar page in dark mode: its own ground, never the light one an older rule gave it (body:has(#rdr-tabs) .lx). */
 body:has(#rdr-tabs) .lx[data-theme="dark"] { background: var(--lx-paper); }
+
+/* The store card, after the reference's product card: the photo under a square heart, the radar's verified deal as
+   an obsidian badge with an emerald dot, then the kind in small grey letters, the name, and one foot under a hairline:
+   the store's price in Inter, then the black button. (The reference's struck-through "before" price and its
+   saturation tag are never drawn: the usual price the radar recorded stays "רגיל ₪X", the deal its own badge.) */
+.lx .ll-ed-card { border: 1px solid var(--lx-line); background: var(--lx-surface); box-shadow: var(--lx-shadow); }
+@media (hover: hover) { .lx .ll-ed-card:hover { transform: none; box-shadow: var(--lx-shadow-lift); } }
+.lx .ll-ed-card .ll-ed-stage img { transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1); }
+@media (hover: hover) { .lx .ll-ed-card:hover .ll-ed-stage img { transform: scale(1.035); } }
+@media (prefers-reduced-motion: reduce) { .lx .ll-ed-card .ll-ed-stage img, .lx .ll-ed-card:hover .ll-ed-stage img { transition: none; transform: none; } }
+.lx[data-theme="dark"] article.ll-ed-card { background: var(--lx-surface); border-color: var(--lx-line); }
+.lx .ll-ed-card .ll-card-sale { gap: 6px; padding: 4px 9px; border: 1px solid rgba(52, 211, 153, 0.35); background: #09090b; color: #fff; font-size: 11px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lx .ll-ed-card .ll-card-sale::before { content: ""; flex: none; width: 6px; height: 6px; background: #34d399; }
+.lx .ll-ed-card .ll-card-heart { width: 32px; height: 32px; min-width: 32px; min-height: 32px; border: 1px solid rgba(0, 0, 0, 0.1); background: rgba(255, 255, 255, 0.92); color: #18181b; box-shadow: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+@media (hover: hover) { .lx .ll-ed-card .ll-card-heart:hover { background: #09090b; color: #fff; } }
+.lx .ll-ed-card .ll-card-heart[aria-pressed="true"] { color: #e11d48; }
+.lx .ll-card-kind { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--lx-mute); }
+.lx .ll-ed-card-title, .lx[data-theme="dark"] .ll-ed-card-title { color: var(--lx-ink); font-weight: 700; }
+.lx .ll-card-foot { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--lx-line); }
+.lx .ll-card-foot .ll-card-price { padding-top: 0; }
+.lx .ll-card-price > span > span:first-child { font-family: var(--lx-num); font-weight: 900; font-size: 16px; }
+.lx .ll-ed-card .ll-ed-card-cta { min-height: 40px; margin-top: 0; background: #09090b; color: #fff; font-size: 13px; }
+@media (hover: hover) { .lx .ll-ed-card .ll-ed-card-cta:hover { background: #27272a; } }
+.lx[data-theme="dark"] .ll-ed-card .ll-ed-card-cta { background: #fafafa; color: #09090b; }
+/* The store's five places as square tabs: obsidian when chosen, the page's surface otherwise (light and dark). */
+.lx .ll-groups .ll-group { border-color: var(--lx-line); background: var(--lx-surface); color: var(--lx-ink-2); font-weight: 700; }
+.lx .ll-groups .ll-group[aria-pressed="true"] { border-color: #09090b; background: #09090b; color: #fff; }
+.lx[data-theme="dark"] .ll-groups .ll-group[aria-pressed="true"] { border-color: #fafafa; background: #fafafa; color: #09090b; }

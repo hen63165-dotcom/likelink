@@ -78,3 +78,16 @@ test("each shelf card says what the product is from its own title, never its cat
   const home = read("src/components/discover/radarHome.jsx");
   assert.match(home, /deals \? L\("מבצעים אמיתיים היום"/, "the heading names real deals only when the row has one");
 });
+
+test("the store card: the kind its own title names, one foot under a hairline with the price and the button", async () => {
+  const { circleOf } = await import("../src/lib/homeShowcase.js");
+  // The card's kind reads the title first (kit.jsx cardKind): ballet shoes imported under "home" read as shoes.
+  assert.equal(circleOf({ title: "נעלי בלט נשים בעיצוב מחרוזת" }).he, "נעליים");
+  assert.equal(circleOf({ title: "שרשרת יד עדינה" }).he, "צמידים", "a hand chain is a bracelet");
+  const kit = read("src/components/discover/kit.jsx");
+  const card = kit.slice(kit.indexOf("export function ProductCard("), kit.indexOf("\nexport function ", kit.indexOf("export function ProductCard(") + 20));
+  assert.match(kit, /function cardKind\(product\) \{\n  return circleOf\(\{ title: product\?\.displayTitle \|\| product\?\.title \|\| "" \}\) \|\| circleOf\(product\);/);
+  assert.match(card, /kind && kind\.he !== title \? <span className="ll-card-kind">/, "the kind is never the name said twice");
+  assert.match(card, /<div className="ll-card-foot">\s*<div className="ll-card-price mt-auto pt-1">/);
+  assert.doesNotMatch(card, /line-through|anchorPrice|originalPrice/, "no struck-through 'before' price on a card");
+});
