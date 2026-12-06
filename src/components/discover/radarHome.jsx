@@ -19,6 +19,7 @@ import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import { homeShelf } from "../../lib/v2/homeShelf.js";
 import "./radarHome.css";
 import { SectionBoundary as SB } from "../SectionBoundary.jsx";
+import { SIGNIN_ORIGIN } from "../../lib/siteHosts.js";
 
 const nf = new Intl.NumberFormat("he-IL");
 const ils = (n) => `₪${nf.format(n)}`;
@@ -328,6 +329,8 @@ function SignIn({ me }) {
   const [busy, setBusy] = useState(false);
   const signedIn = me && me.account;
   const go = async () => {
+    // The passkeys are bound to the sign-in address (src/lib/siteHosts.js SIGNIN_ORIGIN): sign in there.
+    if (typeof window !== "undefined" && window.location.origin !== SIGNIN_ORIGIN && !/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) { window.location.assign(`${SIGNIN_ORIGIN}/v2-account`); return; }
     if (!passkeysSupported()) { setMsg(L("הדפדפן הזה לא תומך במפתחות גישה. אפשר לפתוח את האתר בדפדפן עדכני.", "This browser does not support passkeys. Please open the site in a current browser.")); return; }
     setBusy(true); setMsg("");
     const o = await api("/auth/login/options", { method: "POST", body: {} });

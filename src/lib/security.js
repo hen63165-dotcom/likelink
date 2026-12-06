@@ -7,7 +7,7 @@ export const SECURITY_POLICY = {
   strictMode: true,
   csrfProtection: true,
   sanitizedRoutes: ["/", "/u", "/sell", "/admin"],
-  allowedOrigins: ["localhost", "127.0.0.1", "likelink2.vercel.app"],
+  allowedOrigins: ["localhost", "127.0.0.1", "likelink.ai", "www.likelink.ai", "likelink2.vercel.app"],
   maxPayloadSize: 2_000_000,
 };
 
