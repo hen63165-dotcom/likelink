@@ -15,6 +15,7 @@ import { originFromRequest } from "./_utils/origin.mjs";
 import { noteKvReadFailed, readKvResponse, assertKvWritable } from "../src/lib/cloud/kvReadGuard.js";
 import { isAuthorizedCron } from "./_utils/cronAuth.mjs";
 import { safeFetch } from "./_utils/safeUrl.mjs";
+import { aeCall, aeEnv, aeStatus, aliexpressItemFromLink, aliexpressItemId, isAliExpressLink } from "./_utils/aliexpressAffiliate.mjs";
 
 const HISTORY_KEY = "marketplace:pricehistory";
 const NOTIFS_KEY = "marketplace:notifications";
@@ -188,6 +189,51 @@ async function fetchLivePrice(url) {
   }
 }
 
+/**
+ * The store's own prices for AliExpress products, through the owner's affiliate account (productdetail.get, ILS,
+ * shipping to Israel), 20 items a request (6.12: an outside audit found the daily run "35 checked, every one
+ * ok:false"; the store's product page answers servers with a slider check, which is never worked around, so reading
+ * the page could never work). A tracked link is asked once and its redirect is not followed. Returns, per product id,
+ * { price, currency } or { reason } — never a guessed price.
+ */
+const STORE_BATCH = 20;
+export function productItemId(p = {}) {
+  const raw = String(p.aliexpressId || p.imageSource?.itemId || "");
+  if (/^\d{10,20}$/.test(raw)) return aliexpressItemId(`/item/${raw}.html`);
+  return aliexpressItemId(p.imageSource?.itemUrl || p.sourceUrl || p.affiliateUrl || "");
+}
+export async function officialStorePrices(pool = [], { env: rawEnv = process.env, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
+  const out = new Map();
+  const env = aeEnv(rawEnv);
+  const ali = pool.filter((p) => isAliExpressLink(p.affiliateUrl) || productItemId(p));
+  if (!ali.length) return out;
+  if (!aeStatus(env).configured) { for (const p of ali) out.set(p.id, { reason: "store_not_connected" }); return out; }
+  const ids = new Map();
+  for (const p of ali) {
+    const id = productItemId(p) || (await aliexpressItemFromLink(p.affiliateUrl, fetchImpl));
+    if (id) ids.set(p.id, id); else out.set(p.id, { reason: "no_item_number" });
+  }
+  const unique = [...new Set(ids.values())];
+  const found = new Map();
+  for (let i = 0; i < unique.length; i += STORE_BATCH) {
+    let result = null;
+    try {
+      const json = await aeCall("aliexpress.affiliate.productdetail.get", { product_ids: unique.slice(i, i + STORE_BATCH).join(","), target_currency: "ILS", target_language: "HE", country: "IL", tracking_id: env.ALIEXPRESS_TRACKING_ID }, { env, fetchImpl, now });
+      result = json?.aliexpress_affiliate_productdetail_get_response?.resp_result || null;
+    } catch { result = null; }
+    const code = result ? Number(result.resp_code) : 0;
+    if (code !== 200 && code !== 405) { for (const id of unique.slice(i, i + STORE_BATCH)) found.set(id, { reason: "store_refused" }); continue; }
+    const list = result?.result?.products?.product;
+    for (const x of Array.isArray(list) ? list : list ? [list] : []) {
+      const price = Number(x?.target_sale_price);
+      const ils = price > 0 && String(x?.target_sale_price_currency || "") === "ILS";
+      found.set(String(x?.product_id), ils ? { price: Math.round(price * 100) / 100, currency: "ILS" } : { reason: "price_not_in_shekels" });
+    }
+  }
+  for (const [pid, id] of ids) out.set(pid, found.get(id) || { reason: "store_not_returned" });
+  return out;
+}
+
 export default async function handler(req, res) {
   // Vercel Cron → Bearer CRON_SECRET; GitHub daily workflow → Bearer
   // AUTOPILOT_SECRET (the platform's machine secret); manual → PRICE_WATCH_SECRET.
@@ -231,11 +277,15 @@ export default async function handler(req, res) {
   const startTime = Date.now();
   const MAX_RUN_MS = 50000;
 
+  // AliExpress products: the store's own price through the official API (never its page). Other stores: their page.
+  const official = await officialStorePrices(pool);
   for (const p of pool) {
     if (Date.now() - startTime > MAX_RUN_MS) break;
-    const livePrice = await fetchLivePrice(p.affiliateUrl);
+    const fromStore = official.get(p.id);
+    if (fromStore?.reason) { checked.push({ productId: p.id, ok: false, reason: fromStore.reason }); continue; }
+    const livePrice = fromStore || await fetchLivePrice(p.affiliateUrl);
     if (livePrice == null) {
-      checked.push({ productId: p.id, ok: false });
+      checked.push({ productId: p.id, ok: false, reason: "page_unreadable" });
       continue;
     }
     // A USD retailer price is not comparable with an ILS listing — never

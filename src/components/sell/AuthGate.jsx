@@ -11,6 +11,7 @@ import { rememberSignupConsent, flushSignupConsent } from "../../lib/legalConsen
 import { LEGAL_VERSION, legalPath } from "../../lib/legal/catalog.js";
 import { trackFunnel } from "../../lib/funnel.js";
 import { withBase } from "../../lib/basePath.js";
+import { checkNewPassword } from "../../lib/passwordGuard.js";
 
 export default function AuthGate({ marketers, onLogin, onSignup, initialMode = "signup" }) {
   const { t } = useI18n();
@@ -36,8 +37,13 @@ export default function AuthGate({ marketers, onLogin, onSignup, initialMode = "
     if (password.trim().length < 6) return setErr(t("auth.errPassword"));
     if (mode === "signup" && !name.trim()) return setErr(t("auth.errName"));
     if (mode === "signup" && !agreed) return setErr("כדי לפתוח סטודיו יש לאשר את תנאי השימוש ומדיניות הפרטיות, ולהצהיר על גיל 18 ומעלה.");
-    if (mode === "signup") rememberSignupConsent({ marketing });
     setSubmitting(true);
+    // A new password: at least 10 characters and never one from a known breach (checked in this browser only).
+    if (mode === "signup") {
+      const pw = await checkNewPassword(password.trim());
+      if (!pw.ok) { setSubmitting(false); return setErr(pw.message); }
+      rememberSignupConsent({ marketing });
+    }
     try {
       const result = mode === "signup" ? await onSignup(name.trim(), cleanEmail, password.trim()) : await onLogin(cleanEmail, password.trim());
       // Record the consent (version + time) as soon as a verified session exists.
