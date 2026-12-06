@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { officialStorePrices, productItemId } from "../api/price-watch.mjs";
+import { officialStorePrices, productItemId, storeLinkOf } from "../api/price-watch.mjs";
 
 const env = { ALIEXPRESS_APP_KEY: "552322", ALIEXPRESS_APP_SECRET: "secret", ALIEXPRESS_TRACKING_ID: "likelink" };
 const item = (id, over = {}) => ({ product_id: id, target_sale_price: "19.9", target_sale_price_currency: "ILS", ...over });
@@ -13,6 +13,7 @@ const item = (id, over = {}) => ({ product_id: id, target_sale_price: "19.9", ta
 function fakeStore({ refuse = false, usd = new Set(), missing = new Set() } = {}) {
   const asked = [];
   const fetchImpl = async (url, init = {}) => {
+    assert.ok(!/likelink2\.vercel\.app/.test(String(url)), "the site's own forwarder is never fetched");
     if (init.method === "POST") {
       const ids = new URLSearchParams(String(init.body)).get("product_ids").split(",");
       asked.push(ids);
@@ -63,4 +64,14 @@ test("the handler asks the official API first and reports a reason for every unr
   assert.match(src, /checked\.push\(\{ productId: p\.id, ok: false, reason: fromStore\.reason \}\)/);
   assert.match(src, /reason: "page_unreadable"/);
   assert.doesNotMatch(src, /checked\.push\(\{ productId: p\.id, ok: false \}\)/, "never a bare ok:false");
+});
+
+test("the site's own forwarder (/r?u=…) is unwrapped to its store link, never fetched (6.12: 10 of 35 products)", async () => {
+  const wrapped = { id: "w", affiliateUrl: "https://likelink2.vercel.app/r?u=https%3A%2F%2Fs.click.aliexpress.com%2Fe%2F_c3NZgFY5&ref=trk-noa" };
+  assert.equal(storeLinkOf(wrapped), "https://s.click.aliexpress.com/e/_c3NZgFY5");
+  assert.equal(storeLinkOf({ affiliateUrl: "https://likelink2.vercel.app/r?pid=x", sourceUrl: "https://s.click.aliexpress.com/e/_abc" }), "https://s.click.aliexpress.com/e/_abc", "the source link counts too");
+  assert.equal(storeLinkOf({ affiliateUrl: "https://evil.example/r?u=https%3A%2F%2Fs.click.aliexpress.com%2Fe%2F_x" }), "", "another host's forwarder is never unwrapped");
+  assert.equal(storeLinkOf({ affiliateUrl: "https://likelink2.vercel.app/r?u=https%3A%2F%2Fexample.com%2Fp" }), "", "only an AliExpress link inside");
+  const out = await officialStorePrices([wrapped], { env, fetchImpl: fakeStore().fetchImpl });
+  assert.deepEqual(out.get("w"), { price: 19.9, currency: "ILS" });
 });
