@@ -10,6 +10,7 @@ import { Calculator, Download } from "lucide-react";
 import { DEFAULTS, VAT_IL, VERDICT_LABEL, buyMoment, dealScale, decide, markupPrice, plainAnswer, planPrice, shopifyCsv, timingOf, wixPlannedCsv } from "../../lib/merchant/merchantUnit.js";
 import { useL } from "./kit";
 import { PRICES_HOME, dealVerdict, priceShard } from "../../lib/growth/realDeal.js";
+import { keepCosts, loadCosts } from "./StorePack.jsx";
 import "./merchantUnit.css";
 
 const money = (x, lang) => (Number.isFinite(x) ? `₪${x.toLocaleString(lang === "en" ? "en-US" : "he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—");
@@ -60,11 +61,19 @@ export function MerchantUnit({ product, signal, deal = null, live = false, confi
       setNow({ cost: Number(it.price), at: it.checkedAt || null, verdict: j.verdict || null, deal: verdict });
     } catch { /* the morning price stays, with its day */ }
   };
-  const [margin, setMargin] = useState(String(DEFAULTS.marginPct));
-  const [shipping, setShipping] = useState("0");
-  const [ads, setAds] = useState("0");
-  const [fee, setFee] = useState("0");
-  const [vat, setVat] = useState(false);
+  // The merchant's costs are one setting for the whole page (the ready store and every unit), kept on her device only.
+  const saved = useMemo(() => loadCosts(), []);
+  const [margin, setMarginRaw] = useState(String(saved.marginPct ?? DEFAULTS.marginPct));
+  const [shipping, setShippingRaw] = useState(String(saved.shipping ?? 0));
+  const [ads, setAdsRaw] = useState(String(saved.adPerSale ?? 0));
+  const [fee, setFeeRaw] = useState(String(saved.feePct ?? 0));
+  const [vat, setVatRaw] = useState(saved.vat === true);
+  const keep = (patch) => keepCosts({ marginPct: Number(margin), shipping: Number(shipping), adPerSale: Number(ads), feePct: Number(fee), vat, ...patch });
+  const setMargin = (x) => { setMarginRaw(x); keep({ marginPct: Number(x) }); };
+  const setShipping = (x) => { setShippingRaw(x); keep({ shipping: Number(x) }); };
+  const setAds = (x) => { setAdsRaw(x); keep({ adPerSale: Number(x) }); };
+  const setFee = (x) => { setFeeRaw(x); keep({ feePct: Number(x) }); };
+  const setVat = (x) => { setVatRaw(x); keep({ vat: x }); };
   const cost = now?.cost || product?.cost;
   const input = { cost, marginPct: Number(margin), shipping: Number(shipping), adPerSale: Number(ads), feePct: Number(fee), vat };
   const plan = useMemo(() => planPrice(input), [cost, margin, shipping, ads, fee, vat]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -139,7 +148,7 @@ export function MerchantUnit({ product, signal, deal = null, live = false, confi
         {row ? (
           <div className="mu-files">
             <button type="button" className="mu-btn" onClick={() => save(`likelink-radar-shopify-${product.id}.csv`, shopifyCsv([row]).csv)}><Download size={15} aria-hidden="true" /> {L("קובץ לשופיפיי", "Shopify file")}</button>
-            <button type="button" className="mu-btn" onClick={() => save(`likelink-radar-wix-${product.id}.csv`, wixPlannedCsv([row]).csv)}><Download size={15} aria-hidden="true" /> {L("קובץ לוויקס", "Wix file")}</button>
+            <button type="button" className="mu-btn mu-btn-ghost" onClick={() => save(`likelink-radar-wix-${product.id}.csv`, wixPlannedCsv([row]).csv)}><Download size={15} aria-hidden="true" /> {L("קובץ לוויקס", "Wix file")}</button>
           </div>
         ) : null}
         <p className="mu-note">{L("המחירים בשקלים, לפי משלוח לישראל, כמו שהחנות עונה לרדאר. ", "Prices are in shekels, for shipping to Israel, as the store answers the radar. ")}{L("המוצר נכנס לחנות כטיוטה מוסתרת, עם עלות המוצר, מק״ט שמוביל לפריט שהרדאר מדד, והתמונות של המוכר. בשופיפיי: מוצרים ← ייבוא. בוויקס: מוצרים בחנות ← ייבוא. המספרים שהוזנו נשארים רק במכשיר שלכם.", "The product goes in as a hidden draft, with its cost, a SKU that leads to the item the radar measured, and the seller's photos. Shopify: Products → Import. Wix: Store Products → Import. Your numbers stay on your device.")}</p>
