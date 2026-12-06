@@ -5,8 +5,8 @@
 // this branch served on the runner whose /api, /radar, /media and /.well-known reads are answered by the live site (the
 // same data, readable function names). Prints every uncaught error with its stack, console errors, and the error
 // screen's own record (window.__LIKELINK_HEAL__). Read only: it clicks nothing and writes nothing.
-const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
-const { chromium, webkit, devices } = pw.default || pw;
+import { createRequire } from "node:module";
+const { chromium, webkit, devices } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
 
 const LIVE = process.env.LIVE_BASE || "https://likelink.ai";
 const LOCAL = process.env.LOCAL || "";
