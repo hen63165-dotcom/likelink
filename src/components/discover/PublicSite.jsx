@@ -2,15 +2,20 @@
 // App.jsx mounts this for the public route types; the Studio and Admin keep
 // their own shells.
 import React, { Suspense, lazy, useEffect } from "react";
-import { NavCtx, useGraph, useL } from "./kit";
+import { NavCtx, Spinner, useGraph, useL } from "./kit";
 import { PublicShell } from "./PublicShell";
-import { StatusPage } from "./status";
-import { JoinPage } from "./join";
-import { MagicPage } from "./magic";
-import { RadarPage } from "./radar";
+import { LAZY_PAGE_TYPES, pageExport, preloadRoute, savesData } from "./pageChunks.js";
+import { parsePath } from "../../utils/routing.js";
+import { stripBase } from "../../lib/basePath.js";
 // 📖 The open proof ledger (/ledger): its own chunk, loaded only on that page.
 const LedgerPage = lazy(() => import("./openLedger.jsx"));
-import { RadarProPage } from "./radarPro";
+// AURA phase 1: the heavy pages are their own chunks too (pageChunks.js), so the home, the shop
+// and a product page open without their code. Each keeps its own route and its own head.
+const StatusPage = lazy(pageExport("status", "StatusPage"));
+const JoinPage = lazy(pageExport("join", "JoinPage"));
+const MagicPage = lazy(pageExport("magic", "MagicPage"));
+const RadarPage = lazy(pageExport("radar", "RadarPage"));
+const RadarProPage = lazy(pageExport("radarPro", "RadarProPage"));
 import {
   CollectionsPage,
   CreatorPage,
@@ -143,6 +148,58 @@ function pageSEO(route, graph, lang) {
   }
 }
 
+/** While a page's own chunk loads: the shell stays, the page's place holds its height. */
+function PageLoading() {
+  const { L } = useL();
+  return (
+    <div className="aura-page-loading" role="status" aria-live="polite" aria-busy="true">
+      <Spinner />
+      <span className="lx-sr">{L("טוען את העמוד", "Loading the page")}</span>
+    </div>
+  );
+}
+
+/** The route type a link leads to, or null for a link off the site. */
+function linkRouteType(a) {
+  try {
+    const url = new URL(a.getAttribute("href") || "", window.location.href);
+    if (url.origin !== window.location.origin) return null;
+    return parsePath(stripBase(url.pathname)).type;
+  } catch {
+    return null;
+  }
+}
+
+/** Start a page's chunk on the visitor's intent (hover, touch, keyboard focus) and, once the
+ *  browser is idle, the two pages most visits reach (the radar, the magic button). Never on a
+ *  connection that asks to save data. */
+function usePrefetchPages() {
+  useEffect(() => {
+    if (typeof document === "undefined" || savesData()) return undefined;
+    const lazyTypes = new Set(LAZY_PAGE_TYPES);
+    const onIntent = (e) => {
+      const a = e.target && typeof e.target.closest === "function" ? e.target.closest("a[href]") : null;
+      if (!a) return;
+      const type = linkRouteType(a);
+      if (type && lazyTypes.has(type)) preloadRoute(type);
+    };
+    const opts = { passive: true, capture: true };
+    document.addEventListener("pointerover", onIntent, opts);
+    document.addEventListener("touchstart", onIntent, opts);
+    document.addEventListener("focusin", onIntent, opts);
+    const idle = typeof window.requestIdleCallback === "function"
+      ? window.requestIdleCallback(() => { preloadRoute("radar"); preloadRoute("magic"); }, { timeout: 8000 })
+      : window.setTimeout(() => { preloadRoute("radar"); preloadRoute("magic"); }, 4000);
+    return () => {
+      document.removeEventListener("pointerover", onIntent, opts);
+      document.removeEventListener("touchstart", onIntent, opts);
+      document.removeEventListener("focusin", onIntent, opts);
+      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
+    };
+  }, []);
+}
+
 /** The public chrome around a page that is not part of the graph (e.g. /merchants). */
 export function PublicFrame({ routeType, navigate, children }) {
   return (
@@ -157,6 +214,7 @@ export function PublicFrame({ routeType, navigate, children }) {
 export default function PublicSite({ route, navigate }) {
   const graph = useGraph();
   const { lang } = useL();
+  usePrefetchPages();
 
   // (The shell keeps the overscroll / safe-area background on the theme's canvas.)
   useEffect(() => {
@@ -234,7 +292,7 @@ export default function PublicSite({ route, navigate }) {
       page = <RadarProPage />;
       break;
     case "ledger":
-      page = <Suspense fallback={null}><LedgerPage /></Suspense>;
+      page = <LedgerPage />;
       break;
     default:
       page = <NotFound />;
@@ -243,7 +301,7 @@ export default function PublicSite({ route, navigate }) {
   return (
     <NavCtx.Provider value={navigate}>
       <PublicShell routeType={route.type} navigate={navigate} immersive={route.type === "reels"} graph={graph}>
-        {page}
+        <Suspense fallback={<PageLoading />}>{page}</Suspense>
       </PublicShell>
     </NavCtx.Provider>
   );

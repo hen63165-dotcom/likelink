@@ -41,8 +41,16 @@ const AdminGate = lazy(() => import("./components/admin/AdminGate"));
 const OwnerConsole = lazy(() => import("./components/admin/OwnerConsole"));
 const MerchantAcquisition = lazy(() => import("./components/public/MerchantAcquisition"));
 // The public LikeLink2 site (home, discover, products, creators, reels, trends,
-// collections, deals, search, saved, product + creator pages) — one chunk.
-const PublicSite = lazy(() => import("./components/discover/PublicSite"));
+// collections, deals, search, saved, product + creator pages) — one chunk. The radar, the
+// magic button, the ledger, /join and /status are chunks of their own (pageChunks.js); on a
+// first visit to one of them its chunk is asked for together with the site's, never after it.
+const PublicSite = lazy(() => {
+  if (typeof window !== "undefined") {
+    const type = parsePath(stripBase(window.location.pathname)).type;
+    import("./components/discover/pageChunks.js").then((m) => m.preloadRoute(type)).catch(() => {});
+  }
+  return import("./components/discover/PublicSite");
+});
 const PublicFrame = lazy(() => import("./components/discover/PublicSite").then((m) => ({ default: m.PublicFrame })));
 
 // Route types served by the public discovery site.

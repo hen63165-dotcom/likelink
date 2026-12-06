@@ -42,7 +42,10 @@ test("the storage layer, the radar page and the ledger page spare the cloud only
   const storage = read("src/lib/storage.js");
   assert.match(storage, /if \(sparesCloud\(\)\) return snapshotFallback\(key, \{ quiet: true \}\);/);
   assert.ok(storage.indexOf("if (sparesCloud())") < storage.indexOf("return dedupe(inflight, key"), "before any request to the cloud");
-  for (const page of ["src/components/discover/radar.jsx", "src/components/discover/openLedger.jsx"]) {
+  // The radar page's board loader lives in radarLoad.js (AURA phase 1: /magic loads without the
+  // radar page's code); radar.jsx re-exports it, so the page reads the same function.
+  assert.match(read("src/components/discover/radar.jsx"), /from "\.\/radarLoad\.js"/);
+  for (const page of ["src/components/discover/radarLoad.js", "src/components/discover/openLedger.jsx"]) {
     const src = read(page);
     assert.match(src, /if \(!sparesCloud\(\)\) try \{\s*\n\s*const token = await getSessionToken/, `${page}: the server only for a person`);
     assert.match(src, /radar\/board\.json/, `${page}: the public file stays the fallback`);
