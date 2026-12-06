@@ -26,10 +26,10 @@
 .lx .txh-hero-text { display: grid; gap: 10px; padding: 22px 16px 4px; }
 .lx .txh .txh-hero-title { max-width: none; margin: 0; font-family: inherit; text-align: start; font-size: clamp(44px, 12vw, 84px); font-weight: 900; line-height: 0.95; letter-spacing: -0.025em; color: var(--lx-ink); }
 .lx .txh-hero-sub { margin: 0; max-width: 52ch; font-size: 15px; line-height: 1.55; color: var(--lx-ink-2); }
-.lx .txh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 30px; background: #09090b; color: #fff; font-size: 15px; font-weight: 800; letter-spacing: 0.01em; }
-@media (hover: hover) { .lx .txh-btn:hover { background: #27272a; } }
+.lx .txh a.txh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 30px; background: #09090b; color: #fff !important; font-size: 15px; font-weight: 800; letter-spacing: 0.01em; text-decoration: none; }
+@media (hover: hover) { .lx .txh a.txh-btn:hover { background: #27272a; } }
 .lx .txh-btn:focus-visible, .lx .txh-more:focus-visible, .lx .txh-tile-link:focus-visible, .lx .txh-banner:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 3px; }
-@media (max-width: 599px) { .lx .txh-btn { width: 100%; } }
+@media (max-width: 599px) { .lx .txh a.txh-btn { width: 100%; } }
 @media (min-width: 900px) {
   .lx .txh-hero { padding: 0 32px; }
   .lx .txh-hero-pics.n3 { grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr; height: 560px; }
@@ -37,7 +37,7 @@
   .lx .txh-hero-text { grid-template-columns: 1fr auto; grid-template-areas: "title btn" "sub btn"; align-items: end; column-gap: 32px; padding: 26px 0 0; }
   .lx .txh .txh-hero-title { grid-area: title; }
   .lx .txh-hero-sub { grid-area: sub; }
-  .lx .txh-btn { grid-area: btn; align-self: end; }
+  .lx .txh a.txh-btn { grid-area: btn; align-self: end; }
 }
 
 /* ---------- 2. Picture tiles: the categories, and a collection's kinds ---------- */
@@ -88,4 +88,4 @@
 .lx[data-theme="dark"] .txh-tile-pic,
 .lx[data-theme="dark"] .txh-banner { background: #1c1c1f; }
 .lx[data-theme="dark"] .txh-tile.is-kind .txh-tile-pic { background: #f4f4f5; }
-.lx[data-theme="dark"] .txh-btn { background: #fafafa; color: #09090b; }
+.lx[data-theme="dark"] .txh a.txh-btn { background: #fafafa; color: #09090b !important; }

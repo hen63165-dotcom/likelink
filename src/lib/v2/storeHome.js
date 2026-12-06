@@ -47,17 +47,26 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
   const shown = (Array.isArray(products) ? products : []).filter((p) => p?.id && showcaseReady(p) && picturesOf(p).length);
   const ranked = rankTrending(shown, { now });
   const used = new Set();
+  const usedIds = new Set();
+  // One product, and one picture, shows once among the campaign, the tiles and the collection.
   const take = (p) => {
+    if (usedIds.has(String(p.id))) return null;
     const images = picturesOf(p);
     const first = images.find((u) => !used.has(u));
     if (!first) return null;
     used.add(first);
+    usedIds.add(String(p.id));
     return { id: String(p.id), to: `/p/${encodeURIComponent(String(p.id))}`, images: [first, ...images.filter((u) => u !== first)] };
   };
 
   const fresh = shown.filter((p) => isNewOnShelf(p, now)).sort((a, b) => (joinedAt(b) || 0) - (joinedAt(a) || 0));
-  // The campaign picture: new products first, a checked picture before an unchecked one.
-  const heroPool = [...(fresh.length >= HERO_PICTURES ? fresh : []), ...ranked];
+  // The campaign picture: new products first, a checked picture before an unchecked one, and the places a campaign
+  // picture is made of (fashion, jewellery, bags, beauty: 6.12's first photograph put a pair of wired earphones there)
+  // whenever three of them have a picture.
+  const WEARABLE = new Set(["fashion", "jewelry", "accessories", "beauty"]);
+  const allPool = [...(fresh.length >= HERO_PICTURES ? fresh : []), ...ranked];
+  const wearPool = allPool.filter((p) => WEARABLE.has(groupOf(p)));
+  const heroPool = new Set(wearPool.map((p) => String(p.id))).size >= HERO_PICTURES ? wearPool : allPool;
   const heroOrder = [...heroPool.filter(checkedPicture), ...heroPool.filter((p) => !checkedPicture(p))];
   const heroTiles = [];
   const heroIds = new Set();
@@ -73,8 +82,14 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
 
   // The categories, each shown by its own best-placed product with a picture not yet on the page.
   const places = [];
+  // A tile's picture: a checked picture first, then the place's own kinds in its order (a kids' set is never the picture
+  // of "home & gadgets" while a lamp or a kitchen tool has one: 6.12's first photograph).
+  const kindRank = (g, p) => { const i = (g.kinds || []).findIndex((k) => k.id === productKind(p)); return i < 0 ? 99 : i; };
   for (const g of shopGroups(shown)) {
-    const inside = ranked.filter((p) => groupOf(p) === g.id);
+    const inside = ranked.filter((p) => groupOf(p) === g.id)
+      .map((p, i) => ({ p, i, c: checkedPicture(p) ? 0 : 1, k: kindRank(g, p) }))
+      .sort((a, b) => a.c - b.c || a.k - b.k || a.i - b.i)
+      .map((x) => x.p);
     let pic = null;
     for (const p of inside) { pic = take(p); if (pic) break; }
     if (pic) places.push({ id: g.id, he: g.he, en: g.en, count: g.count, to: g.to, images: pic.images, kinds: g.kinds });
