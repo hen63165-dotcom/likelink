@@ -94,10 +94,25 @@ export function marketPhrase(title = "", pool = marketPool([])) {
 }
 
 /** Why a title can never be listed or posted, or null: brand, maker's brand or model, unlisted kind, copy claim. */
+// Licensed characters by their Hebrew names, and by the store's own word-for-word machine translations of them
+// (6.12: the channel posted a "Chainsaw Man" figure titled "דמות 'שרשרת איש' – מלאך ושטן, דגם PVC": the English name is
+// in deals.js, its Hebrew translation was in no list). Collectible PVC figures are character merchandise almost always,
+// so a figure word beside PVC, "collectible" or anime/manga words refuses the title too.
+export const CHARACTER_HE = /(שרשרת\s*איש|איש\s*(ה)?מסור|צ'?יינסו|נארוטו|נרוטו|וואן\s*פיס|חתיכה\s*אחת|דרגון\s*בול|כדור\s*(ה)?דרקון|גוקו|לופי|קוטל(י)?\s*(ה)?שדים|מתקפ(ה|ת)\s*(על\s*)?(ה)?טיטאנ(ים|ים)?|ג'וג'וטסו|ג'וג'וצו|גוג'ו|דמון\s*סלייר|האנטר\s*x|ספיי\s*x|ג'נשין|זלדה|סופר\s*מריו|מריו\s*ולואיג'י|סוניק|מיינקראפט|קירבי|טוטורו|ג'יבלי|סיילור\s*מון|אוונגליון|באטמן|סופרמן|ספיידר\s*מן|איירון\s*מן|הענק\s*הירוק|אוונג'רס|מארוול|הארי\s*פוטר|הוגוורטס|מלחמת\s*הכוכבים|יודה|מנדלוריאן|מיניונ(ים|ז)|בובספוג|ספוג\s*בוב|סנופי|גארפילד|פו\s*הדב|צעצוע\s*של\s*סיפור|באז\s*שנות\s*אור|לילו\s*וסטיץ'|סטיץ'|אלזה|מיקי|מיני\s*מאוס|בלואי|קוקומלון|משחק(י)?\s*(ה)?דיונון|ריזה|אטלייה\s*ריזה|פוקימון|פיקאצ'ו|לבובו|פופ\s*מארט|סנריו|הלו\s*קיטי|קורומי|מיי\s*מלודי|סינמורול|פומפומפורין|צ'יקאווה)/;
+const FIGURE = /(דמות|פסלון|פסלונים|פיגור(ה|ות)?|figure|figurine|nendoroid|נדורואיד)/i;
+const FIGURE_MARK = /(\bpvc\b|אספנות|אספנים|collect|anime|אנימה|מנגה|manga|\bgk\b|action\s*figure)/i;
+export function characterRefusal(title = "") {
+  const t = String(title || "");
+  if (CHARACTER_HE.test(t)) return "licensed_character";
+  if (FIGURE.test(t) && FIGURE_MARK.test(t)) return "licensed_character";
+  return null;
+}
+
 export function identityRefusal(title = "") {
   const t = String(title || "");
   if (!t.trim()) return "no_title";
   if (hasBrandName(t)) return "brand_name";
+  if (characterRefusal(t)) return "licensed_character";
   if (makerBrand(t) || modelCode(t)) return "brand_or_model";
   if (isNotListedKind(t)) return "unlisted_kind";
   if (COPY_CLAIM.test(t)) return "copy_claim";

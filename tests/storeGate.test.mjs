@@ -169,3 +169,19 @@ test("the kind's own market decides too (the call gate's rule): a saturated look
   const src = readFileSync("scripts/catalog/shelf-pick.mjs", "utf8");
   assert.match(src, /kindListings: Number\.isFinite\(c\.listings\)/);
 });
+
+// 6.12: the channel posted a "Chainsaw Man" figure whose Hebrew title was the store's word-for-word translation
+// ("שרשרת איש"); deals.js knew the English name only. Characters by their Hebrew names and translations, and
+// collectible PVC figures, are refused by the identity check every door shares (the channel, the shelf, the guardian).
+test("licensed characters in Hebrew, and collectible PVC figures, are refused", async () => {
+  const { characterRefusal } = await import("../src/lib/growth/storeGate.js");
+  const posted = "דמות \"שרשרת איש\" – מלאך ושטן, דגם PVC בגובה 8 ס\"מ, סדרת \"ריזה ארק\", פסלון אספנות";
+  assert.equal(identityRefusal(posted), "licensed_character");
+  for (const t of ["פסלון נארוטו לאוהבי אנימה", "בובת פיקאצ'ו רכה", "מחזיק מפתחות לבובו", "Anime girl PVC figure 20cm collectible", "חולצת הארי פוטר", "דמות אספנות PVC 15 ס\"מ"]) {
+    assert.ok(["brand_name", "licensed_character"].includes(identityRefusal(t)), t);
+    assert.equal(characterRefusal(t), "licensed_character", t);
+  }
+  for (const t of ["עגילי חישוק זהב עבים", "חצאית מנומרת", "מנורת לילה בצורת ירח", "סט דמויות עץ לגן ילדים", "משקפי שמש עין חתול"]) {
+    assert.equal(characterRefusal(t), null, t);
+  }
+});
