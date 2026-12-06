@@ -540,6 +540,11 @@ function GoldCard({ pulse }) {
       {g ? (
         <>
           <p className="v2h-gold-line">{L(g.he, g.en)}</p>
+          {/* A quiet gold day is never a quiet radar (6.12, the owner: "why is the answer always still quiet?"): the
+              envelope is the strictest call, and the same morning's sealed count comes from the pulse itself. */}
+          {g.state === "quiet" && Number(pulse?.latest?.claims) > 0 && pulse?.latest?.d === pulse?.gold?.d ? (
+            <p className="v2h-fine">{L(`מעטפת הזהב היא הקביעה הקפדנית ביותר, לכל היותר אחת ביום. באותו בוקר ננעלו בספר ${Number(pulse.latest.claims).toLocaleString("he-IL")} תחזיות אחרות של הרדאר, וכל אחת נבדקת בפומבי ביום שלה.`, `The gold envelope is the strictest call, at most one a day. The same morning ${Number(pulse.latest.claims).toLocaleString("en-US")} other forecasts were sealed in the book, each graded in public on its own day.`)}</p>
+          ) : null}
           {g.area ? <p className="v2h-fine">{L(`תחום: ${area || g.area}`, `Area: ${g.area.replace(/[-_]/g, " ")}`)}</p> : null}
           {g.state === "open" ? <a className="v2h-btn" href="/v2-account#gold">{L("נעילה בלעדית למנוי Business", "Hold it alone (Business)")}</a> : null}
         </>
