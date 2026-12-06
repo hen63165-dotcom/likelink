@@ -333,7 +333,7 @@ function CategoryNav({ graph }) {
   if (products.some((p) => isNewOnShelf(p))) items.push({ to: "/products?only=new", he: "חדש באתר", en: "New in" });
   if (products.some((p) => isRealDeal(p))) items.push({ to: "/products?only=deal", he: "מבצעים", en: "On sale", sale: true });
   for (const g of shopGroups(products)) items.push({ to: g.to, he: g.he, en: g.en });
-  items.push({ to: "/radar", he: "הראדאר", en: "The radar" });
+  items.push({ to: "/radar", he: "הרדאר", en: "The radar" });
   return (
     <nav className="tx-catnav" aria-label={L("קטגוריות החנות", "Shop categories")}>
       <ul>

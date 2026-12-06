@@ -27,7 +27,7 @@ const BADGE_LABELS = {
   dedicated_icon: { he: "💎 אייקון מסור", en: "💎 Dedicated Icon" },
   traffic_magnet: { he: "📈 מגנט תנועה", en: "📈 Traffic Magnet" },
   proven_seller: { he: "✅ מוכר מוכח", en: "✅ Proven Seller" },
-  curator: { he: "🎨 קוראיטור", en: "🎨 Curator" },
+  curator: { he: "🎨 אוצרת", en: "🎨 Curator" },
   new_comer: { he: "🌱 חדש ומבטיח", en: "🌱 New & Promising" },
 };
 

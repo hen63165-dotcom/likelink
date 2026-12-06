@@ -125,7 +125,7 @@ export const translations = {
       campaignShareEmail: "דוא\"ל",
       boostOffer: "הפוך את המוצר לממומן בראש הפיד ל־24 שעות — ₪{price} נחתכים מהיתרה שלך",
       boostBtn: "קידום בראש הפיד · ₪{price}",
-      boostNoBalance: "ההיתרה שלך עדיין נמוכה מדי לקידום — עוד כמה מכירות וזה כבר אפשרי",
+      boostNoBalance: "היתרה שלך עדיין נמוכה מדי לקידום — עוד כמה מכירות וזה כבר אפשרי",
       boostActive: "המוצר מקודם! הוא מופיע עכשיו בראש הפיד 🔥",
       boosted: "מקודם",
       boostedUntil: "מקודם עד {time}",
