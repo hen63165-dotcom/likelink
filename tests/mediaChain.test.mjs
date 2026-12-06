@@ -10,6 +10,15 @@
 // AI-labelled assets. No network leaves the test.
 import test from "node:test";
 import assert from "node:assert/strict";
+import dnsPromises from "node:dns/promises";
+import { syncBuiltinESMExports } from "node:module";
+
+// The server checks a photo's host with a real DNS lookup before it fetches it (api/_utils/safeUrl.mjs
+// assertPublicUrl). That lookup left the test: on a machine without outside DNS (6.12, the agent's container:
+// ENOTFOUND) the owner-only path answered 500 and this test failed while CI passed. The test answers DNS itself
+// with one public address, so the check still runs and nothing leaves the test.
+dnsPromises.lookup = async () => [{ address: "93.184.215.14", family: 4 }];
+syncBuiltinESMExports();
 
 const SB = "https://sb.test";
 process.env.VITE_SUPABASE_URL = SB;
