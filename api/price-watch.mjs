@@ -16,6 +16,7 @@ import { noteKvReadFailed, readKvResponse, assertKvWritable } from "../src/lib/c
 import { isAuthorizedCron } from "./_utils/cronAuth.mjs";
 import { safeFetch } from "./_utils/safeUrl.mjs";
 import { aeCall, aeEnv, aeStatus, aliexpressItemFromLink, aliexpressItemId, isAliExpressLink } from "./_utils/aliexpressAffiliate.mjs";
+import { PRODUCTION_ORIGIN, hostOf } from "../src/constants/domain.js";
 
 const HISTORY_KEY = "marketplace:pricehistory";
 const NOTIFS_KEY = "marketplace:notifications";
@@ -197,20 +198,39 @@ async function fetchLivePrice(url) {
  * { price, currency } or { reason } — never a guessed price.
  */
 const STORE_BATCH = 20;
+// The site's own forwarder (/r?u=<store link>) is unwrapped, never fetched: 10 of the cloud's 35 approved products
+// carried it as their buy link (6.12), so the check read the forwarder's page and found no price.
+const OWN_FORWARDER_HOST = hostOf(PRODUCTION_ORIGIN);
+
+/** The AliExpress link a product's buy link opens: its own link, its source link, or the link inside the site's forwarder. */
+export function storeLinkOf(p = {}) {
+  for (const raw of [p.affiliateUrl, p.sourceUrl, p.imageSource?.itemUrl]) {
+    let link = String(raw || "").trim();
+    if (!link) continue;
+    try {
+      const u = new URL(link);
+      const inner = u.searchParams.get("u");
+      if (u.hostname === OWN_FORWARDER_HOST && /^\/(api\/)?r\/?$/.test(u.pathname) && inner) link = inner.trim();
+    } catch { continue; }
+    if (isAliExpressLink(link)) return link;
+  }
+  return "";
+}
+
 export function productItemId(p = {}) {
   const raw = String(p.aliexpressId || p.imageSource?.itemId || "");
   if (/^\d{10,20}$/.test(raw)) return aliexpressItemId(`/item/${raw}.html`);
-  return aliexpressItemId(p.imageSource?.itemUrl || p.sourceUrl || p.affiliateUrl || "");
+  return aliexpressItemId(p.imageSource?.itemUrl || p.sourceUrl || p.affiliateUrl || "") || aliexpressItemId(storeLinkOf(p));
 }
 export async function officialStorePrices(pool = [], { env: rawEnv = process.env, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
   const out = new Map();
   const env = aeEnv(rawEnv);
-  const ali = pool.filter((p) => isAliExpressLink(p.affiliateUrl) || productItemId(p));
+  const ali = pool.filter((p) => storeLinkOf(p) || productItemId(p));
   if (!ali.length) return out;
   if (!aeStatus(env).configured) { for (const p of ali) out.set(p.id, { reason: "store_not_connected" }); return out; }
   const ids = new Map();
   for (const p of ali) {
-    const id = productItemId(p) || (await aliexpressItemFromLink(p.affiliateUrl, fetchImpl));
+    const id = productItemId(p) || (await aliexpressItemFromLink(storeLinkOf(p), fetchImpl));
     if (id) ids.set(p.id, id); else out.set(p.id, { reason: "no_item_number" });
   }
   const unique = [...new Set(ids.values())];
