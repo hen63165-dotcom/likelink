@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תחזיות נעולות · רדאר V2 · LikeLink2</title>
+<meta name="description" content="כל תחזית של רדאר V2 ננעלת מראש ונשארת בדיוק כפי שנחתמה. הציון של כל אחת מתפרסם בפומבי, ואת הנעילה בודקים בדפדפן.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="stylesheet" href="/likelink/fonts/fonts.css">
+<link rel="canonical" href="https://likelink2.vercel.app/v2">
+<link rel="alternate" hreflang="en" href="https://likelink2.vercel.app/en">
+<link rel="alternate" type="application/atom+xml" href="https://likelink2.vercel.app/api/v2/feed.xml" title="LikeLink · רדאר V2">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Dataset","@id":"https://likelink2.vercel.app/v2#ledger","name":"LikeLink Radar V2 · ספר התחזיות החתום","url":"https://likelink2.vercel.app/v2","isAccessibleForFree":true,"inLanguage":"he","temporalCoverage":"2026-11-30/..","creator":{"@type":"Organization","name":"LikeLink","url":"https://likelink2.vercel.app/"},"description":"כל יום: טביעת אצבע SHA-256 של כל גיליון תחזיות, שורש יומי שנקשר ליום שלפניו, חתימה דיגיטלית Ed25519 ועיגון בביטקוין דרך OpenTimestamps. הציונים של כל תחזית (3, 7, 14 ו־30 ימים) מתפרסמים בדפי ההוכחה, גם ההחטאות. כל תחזית היא עלה מומלח בעץ מרקל יומי, ואפשר להוכיח אותה לבד בחבילת אימות אופליין.","measurementTechnique":["SHA-256 hash chain","Ed25519 signature","OpenTimestamps (Bitcoin)"],"distribution":[{"@type":"DataDownload","encodingFormat":"application/atom+xml","contentUrl":"https://likelink2.vercel.app/api/v2/feed.xml"},{"@type":"DataDownload","encodingFormat":"application/xml","contentUrl":"https://likelink2.vercel.app/sitemap-v2.xml"}]},{"@type":"SoftwareApplication","@id":"https://likelink2.vercel.app/#radar","name":"LikeLink Radar V2","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://likelink2.vercel.app/","offers":[{"@type":"Offer","name":"Free","price":"0","priceCurrency":"ILS"},{"@type":"Offer","name":"Pro","price":"149","priceCurrency":"ILS"},{"@type":"Offer","name":"Business","price":"399","priceCurrency":"ILS"}]}]}</script>
+<style>
+  :root { --bg: #ffffff; --ink: #0b0b0c; --muted: #4a4f57; --line: #e3e7ec; --sky: #e8f4fd; --sky-ink: #0b4a75; --ok: #0f6b3f; --ok-bg: #e7f6ee; --warn: #8a4b00; --card: #ffffff; --focus: #1167b1; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #0d1117; --ink: #f2f4f7; --muted: #b3bac4; --line: #2a313b; --sky: #10233a; --sky-ink: #bfe0fb; --ok: #7ddfa8; --ok-bg: #0f2a1c; --warn: #ffc27a; --card: #121820; --focus: #7cc1ff; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 var(--ll-font, system-ui, -apple-system, "Segoe UI", Arial, sans-serif); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  a { color: var(--sky-ink); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+  .skip { position: absolute; inset-inline-start: 12px; top: -60px; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; }
+  .skip:focus { top: 12px; }
+  header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  header { display: flex; justify-content: space-between; align-items: center; padding-block: 18px; border-bottom: 1px solid var(--line); }
+  header { gap: 6px 16px; flex-wrap: wrap; }
+  header a { color: var(--ink); text-decoration: none; font-weight: 700; white-space: nowrap; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
+  p, li, dd { text-wrap: pretty; }
+  .hero { padding: 40px 0 8px; }
+  .eyebrow { display: inline-block; background: var(--sky); color: var(--sky-ink); font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 999px; }
+  h1 { font-family: inherit; font-weight: 800; font-size: clamp(32px, 6vw, 46px); line-height: 1.15; margin: 14px 0 12px; letter-spacing: -0.02em; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 8px; max-width: 62ch; }
+  section { margin: 34px 0; }
+  h2 { font-size: 22px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .status { border-color: var(--sky-ink); }
+  .status [data-msg] { font-size: 19px; font-weight: 600; margin: 0; }
+  .stats { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
+  .stats li { background: var(--sky); border-radius: 12px; padding: 10px 14px; }
+  .stats strong { font-size: 20px; }
+  .badge { margin-top: 16px; display: inline-flex; gap: 8px; align-items: center; background: var(--ok-bg); color: var(--ok); border: 1px solid currentColor; border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+  .badge[hidden] { display: none; }
+  ol.steps, ul.books, ul.ms { padding-inline-start: 22px; margin: 0; }
+  details.how summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  details.how summary::-webkit-details-marker { display: none; }
+  details.how summary::after { content: "▾"; font-size: 20px; color: var(--muted); transition: transform .15s; }
+  details.how[open] summary::after { transform: rotate(180deg); }
+  details.how summary h2 { margin: 0; font-size: 19px; }
+  details.how h3 { font-size: 17px; margin: 18px 0 6px; }
+  ol.steps li, ul.books li, ul.ms li { margin: 8px 0; }
+  code, .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 14px; overflow-wrap: anywhere; }
+  code.block { display: block; direction: ltr; text-align: left; margin-top: 6px; background: var(--sky); border-radius: 8px; padding: 6px 10px; }
+  dialog { border: 1px solid var(--line); border-radius: 18px; padding: 0; max-width: min(680px, calc(100vw - 32px)); background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+  .cert-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .cert-head h2 { margin: 0; font-size: 20px; }
+  .cert-head button { font: inherit; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+  [data-cert-body] { padding: 8px 20px 20px; }
+  .cert-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 12px 0 0; }
+  .cert-dl dt { color: var(--muted); }
+  .cert-dl dd { margin: 0; }
+  .note { color: var(--muted); font-size: 15px; }
+  .rel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .rel-head [data-release-msg] { font-size: 19px; font-weight: 700; margin: 0; }
+  .rel-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 14px 0 0; min-height: 9.5em; }
+  .rel-dl dt { color: var(--muted); } .rel-dl dd { margin: 0; overflow-wrap: break-word; }
+  @media (max-width: 520px) { .rel-dl { grid-template-columns: minmax(0, 8.5em) 1fr; } }
+  ul.notes { margin: 12px 0 0; padding-inline-start: 22px; }
+  .btn { display: inline-block; background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 16px; font-weight: 700; text-decoration: none; }
+  .btn[hidden] { display: none; }
+  ul.checks { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; min-height: 1.6em; }
+  ul.checks li[data-ok="false"] { color: var(--warn); } ul.checks li.sum { font-weight: 700; }
+  input[type=file] { font: inherit; max-width: 100%; }
+  ul.feed { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+  ul.feed li { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; white-space: pre-line; overflow-wrap: anywhere; }
+  ul.feed time { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+  footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  @media (max-width: 520px) { .cert-dl { grid-template-columns: 1fr; } .cert-dl dd { margin-bottom: 8px; } }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">דילוג לתוכן</a>
+<header>
+  <a href="/likelink/radar">LikeLink2 · הרדאר</a>
+  <span><a href="/likelink/v1-benchmark">מבחן 30 הבקרים של V1</a> · <a href="/likelink/v2-account">החשבון שלי</a> · <a href="/likelink/en" hreflang="en" lang="en">English</a></span>
+</header>
+<main id="main">
+  <div class="hero">
+    <span class="eyebrow">רדאר V2 · רץ לצד הרדאר הקיים</span>
+    <h1>תחזיות שננעלות מראש ומקבלות ציון בפומבי</h1>
+    <p class="lead">כל תחזית ננעלת מראש&nbsp;— בלי שום שינוי בדיעבד. הציון של כל אחת מתפרסם בפומבי, גם של ההחטאות.</p>
+  </div>
+
+  <section aria-labelledby="now">
+    <h2 id="now">מה בספר עכשיו</h2>
+    <div class="card status" data-v2-status aria-live="polite" aria-busy="false">
+      <p data-msg>בודקים את ספר החתימות…</p>
+      <ul class="stats" data-stats></ul>
+      <button type="button" class="badge" data-badge hidden aria-haspopup="dialog">מאומת קריפטוגרפית מראש</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="when">
+    <h2 id="when">הציונים הראשונים</h2>
+    <div class="card">
+      <p>כל תחזית נבדקת ביום שנקבע לה מראש, באותו כלל ל־V2, לדירוג פשוט ולבחירה אקראית שננעלים איתה.</p>
+      <ul class="ms" data-milestones></ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="release">
+    <div class="card" data-release aria-live="polite">
+      <div class="rel-head"><h2 id="release">גרסה ומצב המערכת</h2><p data-release-msg>טוען…</p></div>
+      <dl class="rel-dl" data-release-dl></dl>
+      <h3>מה חדש בגרסה</h3>
+      <ul class="notes" data-release-notes></ul>
+      <p class="note">הגרסה ננעלת כל בוקר בספר עצמו (ספר <bdi dir="ltr">r</bdi>), עם טביעת ה־<bdi dir="ltr">SHA-256</bdi> של מאגר הליבה. כל ערך כאן נקרא מהשרת ומהספר עצמו, ברגע הטעינה.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="bundle">
+    <div class="card" data-bundle>
+      <h2 id="bundle">חבילת אימות אופליין</h2>
+      <p>קובץ אחד עם כל מה שצריך כדי לבדוק יום חתום במחשב שלך, בלי שרתי LikeLink: השרשרת מהיום הראשון, המפתח, החתימה, שורש המרקל וחותמות הזמן.</p>
+      <p><a class="btn" data-bundle-link hidden>הורדת חבילת האימות של היום האחרון</a></p>
+      <p>ואז בטרמינל:<code class="block" dir="ltr">curl -sO https://raw.githubusercontent.com/hen63165-dotcom/likelink/main/scripts/radar-v2/verify-bundle.mjs &amp;&amp; node verify-bundle.mjs likelink-v2-proof-YYYY-MM-DD.json</code></p>
+      <label>או בדיקה כאן בדפדפן: <input type="file" accept="application/json,.json" data-bundle-file></label>
+      <ul class="checks" data-bundle-out aria-live="polite"></ul>
+      <p class="note">תחזית אחת מוכחת לבד: לכל תחזית שקיבלה ציון יש קובץ משלה בדף ההוכחה של היום, עם העלה המומלח שלה ומסלול המרקל, בלי לפתוח אף תחזית אחרת.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="feed">
+    <h2 id="feed">עדכונים מהספר</h2>
+    <div class="card">
+      <p class="note" data-feed-note>טוען…</p>
+      <ul class="feed" data-feed></ul>
+      <p class="note">אותם עדכונים כקובץ <a href="/likelink/api/v2/feed.xml"><bdi dir="ltr">Atom</bdi></a>, לקוראי חדשות ולמערכות אחרות.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="how">
+    <details class="card how">
+      <summary><h2 id="how">מפרט אימות טכני</h2></summary>
+      <ol class="steps">
+        <li>כל בוקר נשמרת טביעת אצבע (<bdi dir="ltr">SHA-256</bdi>) של כל גיליון תחזיות. הטקסט עצמו נחשף שלושה ימים אחרי יום הבדיקה שלו.</li>
+        <li>טביעות האצבע של היום מצטרפות לשורש אחד, והשורש נקשר לשורש של אתמול, כך שכל שינוי ביום קודם שובר את כל השרשרת שאחריו.</li>
+        <li>השרשרת נחתמת בחתימה דיגיטלית (<bdi dir="ltr">Ed25519</bdi>) במפתח שנחתם בספר ביום הראשון, וחותמת זמן נשלחת ל־<bdi dir="ltr">OpenTimestamps</bdi>, שמכניס אותה לבלוקצ׳יין של ביטקוין (בדיקה באתר <a href="https://opentimestamps.org" rel="noopener">opentimestamps.org</a>).</li>
+        <li>הדף הזה מחשב הכול מחדש בדפדפן שלכם. ההוכחה של כל יום פתוחה גם בכתובת:<code class="block" dir="ltr">/api/v2/verify/YYYY-MM-DD</code></li>
+      </ol>
+      <h3>מה ננעל כל בוקר</h3>
+      <ul class="books">
+        <li><strong dir="ltr">g3 · g7 · g14 · g30</strong> · מוצרים שההזמנות שלהם יעלו (<bdi dir="ltr">+10%</bdi> ב־3 ימים, <bdi dir="ltr">+25%</bdi> ב־7, <bdi dir="ltr">+50%</bdi> ב־14, <bdi dir="ltr">+100%</bdi> ב־30).</li>
+        <li><strong dir="ltr">a7 · a14 · a30</strong> · מוצרים שיתחילו לחפש בשלוש מדינות או יותר.</li>
+        <li><strong dir="ltr">t3 · t7 · t14</strong> · אזהרות מלכודת: מוצרים שנראים חמים ושלא יגיעו לקו שלהם. נבדקות באותו כלל.</li>
+        <li><strong>w</strong> · טביעת האצבע של השיטה של אותו בוקר.</li>
+        <li><strong>v1</strong> · השורש של הרדאר הקיים מאותו בוקר, כך ששני הספרים קשורים זה לזה.</li>
+        <li><strong>k</strong> · המפתח הציבורי של החתימה, ביום הראשון.</li>
+        <li><strong>i</strong> · מפסק הקלט: <bdi dir="ltr">LOCK</bdi>, או <bdi dir="ltr">NO_LOCK</bdi> כשהקריאה של הבוקר הייתה חלקית.</li>
+        <li><strong>m</strong> · שורש המרקל של היום: כל תחזית היא עלה עם מלח משלה.</li>
+        <li><strong>r</strong> · הגרסה של המנוע, הקריאייטיב והאבטחה, וטביעת מאגר הליבה.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+<dialog data-cert aria-labelledby="cert-title">
+  <div class="cert-head"><h2 id="cert-title">תעודת אימות · היום האחרון</h2><button type="button" data-close>סגירה</button></div>
+  <div data-cert-body></div>
+</dialog>
+<footer>
+  <span>LikeLink2 · ספר החתימות של רדאר V2</span>
+  <a href="/likelink/radar#proof">ההוכחות של הרדאר הקיים</a>
+  <a href="/likelink/legal">תנאים ופרטיות</a>
+  <a href="https://t.me/likelink_deals" rel="noopener">עדכוני הבוקר בטלגרם</a>
+</footer>
+<script type="module" src="/likelink/v2-verify.js"></script>
+</body>
+</html>

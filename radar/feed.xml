@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>tag:likelink2.vercel.app,2026:radar</id>
+  <title>LikeLink2 Trend Radar: sealed calls</title>
+  <subtitle>Every product-trend call, sealed in Bitcoin the day it is made, graded in public, misses included.</subtitle>
+  <link rel="self" href="https://likelink2.vercel.app/radar/feed.xml"/>
+  <link href="https://likelink2.vercel.app/radar"/>
+  <updated>2026-12-06T05:37:00Z</updated>
+  <author><name>LikeLink2 Trend Radar</name></author>
+  <entry>
+    <id>tag:likelink2.vercel.app,2026:radar/ledger/2026-12-06</id>
+    <title>The day's sealed ledger, 2026-12-06</title>
+    <updated>2026-12-06T05:37:00Z</updated>
+    <link href="https://likelink2.vercel.app/radar?utm_source=feed&amp;utm_medium=atom#ledger"/>
+    <summary>Every book of 2026-12-06 under one SHA-256 root, 5efe59747a7dcbdba6989e4865a571e7cd106eab1c293ccd707bbc76c1f2dcd7, timestamped in Bitcoin through OpenTimestamps; misses included. Ledger root 5efe59747a7dcbdba6989e4865a571e7cd106eab1c293ccd707bbc76c1f2dcd7.</summary>
+  </entry>
+  <entry>
+    <id>tag:likelink2.vercel.app,2026:radar/envelope/fresh/2026-11-26/0</id>
+    <title>Sealed envelope: a new product, sealed on 2026-11-26</title>
+    <updated>2026-11-26T05:37:00Z</updated>
+    <link href="https://likelink2.vercel.app/radar?utm_source=feed&amp;utm_medium=atom#verdict"/>
+    <summary>Sealed in Bitcoin on 2026-11-26; day 10 of 14; orders +59.7% since the seal. Members see what is inside now; it opens to everyone on 2026-12-10.</summary>
+  </entry>
+  <entry>
+    <id>tag:likelink2.vercel.app,2026:radar/envelope/fresh/2026-11-25/1</id>
+    <title>Sealed envelope: a new product, sealed on 2026-11-25</title>
+    <updated>2026-11-25T05:37:00Z</updated>
+    <link href="https://likelink2.vercel.app/radar?utm_source=feed&amp;utm_medium=atom#verdict"/>
+    <summary>Sealed in Bitcoin on 2026-11-25; day 11 of 14; orders +138.9% since the seal. Members see what is inside now; it opens to everyone on 2026-12-09.</summary>
+  </entry>
+</feed>

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+
+    <!--
+      ===== SEO / AI-Search configuration =====
+      CANONICAL DOMAIN: https://likelink2.vercel.app
+      This file cannot import ES modules at parse time, so the origin is
+      mirrored here from src/constants/domain.js (PRODUCTION_ORIGIN) — the
+      single source of truth. Mirrored in /public/robots.txt +
+      /public/sitemap.xml. tests/domainOrigin.test.mjs fails the build if
+      any of these diverge. Do NOT add "noindex"/"noai"/"noimageai".
+      =========================================
+    -->
+    <title>הרדאר של LikeLink: אותות ביקוש והיצע מוקדמים למסחר המקוון | LikeLink2</title>
+    <meta name="description" content="כל בוקר הרדאר של LikeLink מודד לכל סוג מוצר באליאקספרס כמה מהר גדלות ההזמנות מול המודעות החדשות, וקורא חיפושים בעשרות מדינות. כל קביעה ננעלת מראש בביטקוין ומקבלת ציון בפומבי, פגיעות והחטאות. לסוחרי איקומרס, למותגים וליבואנים בכל העולם." />
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
+    <meta name="google-site-verification" content="1UWIKAws0XC-QI2d1bht9HJ-463zWKbZZXrRr1LHGxA" />
+    <meta name="google-site-verification" content="n_kzE1gD95Kotqtc0ZhW6S6nZNV-oiYmCQ3GiSoXqHA" />
+    <meta name="google-site-verification" content="97Pk1xiEbqhBSTyQePpY-_hXOhXLrStuNUjULAN9Gf0" />
+    <link rel="canonical" href="https://likelink2.vercel.app/radar" />
+
+    <!-- Favorites / web app -->
+    <link rel="manifest" href="/likelink/manifest.json" />
+    <link rel="icon" href="/likelink/icons/icon-192.webp" />
+    <!-- iOS Add-to-Home-Screen: Safari does NOT render WebP here — PNG required -->
+    <link rel="apple-touch-icon" href="/likelink/icons/apple-touch-icon.png" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Likelink2" />
+    <meta property="og:locale" content="he_IL" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:url" content="https://likelink2.vercel.app/radar" />
+    <meta property="og:title" content="הרדאר של LikeLink: אותות ביקוש והיצע מוקדמים למסחר המקוון | LikeLink2" />
+    <meta property="og:description" content="כל בוקר הרדאר של LikeLink מודד לכל סוג מוצר באליאקספרס כמה מהר גדלות ההזמנות מול המודעות החדשות, וקורא חיפושים בעשרות מדינות. כל קביעה ננעלת מראש בביטקוין ומקבלת ציון בפומבי, פגיעות והחטאות. לסוחרי איקומרס, למותגים וליבואנים בכל העולם." />
+    <meta property="og:image" content="https://likelink2.vercel.app/icons/icon-512.webp" />
+    <meta property="og:image:alt" content="LikeLink · Radar V2" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="הרדאר של LikeLink: אותות ביקוש והיצע מוקדמים למסחר המקוון | LikeLink2" />
+    <meta name="twitter:description" content="כל בוקר הרדאר של LikeLink מודד לכל סוג מוצר באליאקספרס כמה מהר גדלות ההזמנות מול המודעות החדשות, וקורא חיפושים בעשרות מדינות. כל קביעה ננעלת מראש בביטקוין ומקבלת ציון בפומבי, פגיעות והחטאות. לסוחרי איקומרס, למותגים וליבואנים בכל העולם." />
+    <meta name="twitter:image" content="https://likelink2.vercel.app/icons/icon-512.webp" />
+
+    <!-- Structured data: Organization + WebSite (with search action) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://likelink2.vercel.app/#organization",
+          "name": "Likelink",
+          "url": "https://likelink2.vercel.app/",
+          "logo": { "@type": "ImageObject", "url": "https://likelink2.vercel.app/icons/icon-512.webp" },
+          "description": "LikeLink: Radar V2, product forecasts locked in advance and graded in public, and creators' product picks in one place.",
+          "sameAs": ["https://www.tiktok.com/@likelink", "https://t.me/likelink_deals"]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://likelink2.vercel.app/#website",
+          "url": "https://likelink2.vercel.app/",
+          "name": "Likelink",
+          "publisher": { "@id": "https://likelink2.vercel.app/#organization" },
+          "inLanguage": "en",
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": { "@type": "EntryPoint", "urlTemplate": "https://likelink2.vercel.app/search?q={search_term_string}" },
+            "query-input": "required name=search_term_string"
+          }
+        }
+      ]
+    }
+    </script>
+
+    <!-- Typography -->
+    <link rel="preload" href="/likelink/fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500;600&family=Frank+Ruhl+Libre:wght@500;700;900&display=swap" rel="stylesheet">
+    <script>
+      // First-paint theme: apply the Studio's dark premium surface before React
+      // hydrates so the first visible frame is never the old cream shell.
+      // Visitor preference wins: only default to dark when nothing was saved.
+      try {
+        var __llTheme = null;
+        try { __llTheme = localStorage.getItem('likelink.theme'); } catch (e) { /* private mode — ignore */ }
+        if (__llTheme !== 'light' && __llTheme !== 'dark') { __llTheme = 'dark'; }
+        document.documentElement.setAttribute('data-theme', __llTheme);
+        if (__llTheme === 'dark') document.documentElement.classList.add('dark');
+        // The public site keeps its own choice (PublicShell: ll_theme, else the device), so the first
+        // paint below shows the same canvas the site opens on.
+        var __llPublic = null;
+        try { __llPublic = localStorage.getItem('ll_theme'); } catch (e) { /* private mode — ignore */ }
+        if (__llPublic === 'light' || __llPublic === 'dark') document.documentElement.setAttribute('data-public-theme', __llPublic);
+      } catch (e) { /* never block first paint on theme */ }
+    </script>
+    <style>
+      /* First paint before the app loads: the site's editorial canvas (src/public.css, "The editorial look"),
+         light or dark by the same rule as the site — the visitor's choice (data-public-theme), else the device. */
+      .ll-first{--p:#fbfbfd;--s:#fff;--i:#18181b;--m:#52525b;--l:#e4e4e7;--o:#09090b;--oi:#fff;min-height:100vh;background:var(--p);color:var(--i);font-family:Heebo,system-ui,sans-serif}
+      @media (prefers-color-scheme: dark){html:not([data-public-theme="light"]) .ll-first{--p:#09090b;--s:#141417;--i:#fafafa;--m:#a1a1aa;--l:#27272a;--o:#fafafa;--oi:#09090b}}
+      html[data-public-theme="dark"] .ll-first{--p:#09090b;--s:#141417;--i:#fafafa;--m:#a1a1aa;--l:#27272a;--o:#fafafa;--oi:#09090b}
+      .ll-first header{display:flex;align-items:center;gap:10px;height:64px;padding:0 16px;background:var(--s);color:var(--i);border-bottom:1px solid var(--l)}
+      .ll-first .ll-first-mark{display:inline-grid;place-items:center;width:30px;height:30px;background:var(--o);color:var(--oi);font:900 12px/1 Inter,Heebo,system-ui,sans-serif;letter-spacing:.04em}
+      .ll-first .ll-first-word{font:900 18px/1 Inter,Heebo,system-ui,sans-serif;letter-spacing:.18em}
+      .ll-first main{max-width:1240px;margin:0 auto;padding:36px 16px 64px}
+      .ll-first h1{max-width:18ch;margin:0;font-family:Heebo,system-ui,sans-serif;font-size:42px;font-weight:900;line-height:1.08;letter-spacing:-.02em}
+      .ll-first h2{margin:28px 0 8px;font-size:20px;font-weight:800}
+      .ll-first p,.ll-first li{max-width:640px;line-height:1.7;color:var(--m)}
+      .ll-first p{margin:14px 0 22px}
+      .ll-first nav{display:flex;flex-wrap:wrap;gap:10px}
+      .ll-first a{color:inherit}
+      html body:has(> #root > .ll-first){background:#fbfbfd}
+      @media (prefers-color-scheme: dark){html:not([data-public-theme="light"]) body:has(> #root > .ll-first){background:#09090b}}
+      html[data-public-theme="dark"] body:has(> #root > .ll-first){background:#09090b}
+    </style>
+    <script type="module" crossorigin src="/likelink/assets/index-CjuivXfV.js"></script>
+    <link rel="modulepreload" crossorigin href="/likelink/assets/client-U90_2aLo.js">
+    <link rel="stylesheet" crossorigin href="/likelink/assets/index-B7prBS-d.css">
+      <script type="application/ld+json" id="likelink-jsonld">[{"@context":"https://schema.org","@type":"WebApplication","name":"רדאר הטרנדים של LikeLink2","url":"https://likelink2.vercel.app/radar","applicationCategory":"ShoppingApplication","operatingSystem":"Any","inLanguage":"he","description":"סימנים מוקדמים לטרנדים מאליאקספרס: קצב ההזמנות, מוכרים חדשים ומחיר, נמדדים כל יום, עם בדיקה עצמית פומבית."},{"@context":"https://schema.org","@type":"Dataset","name":"LikeLink2 trend radar: sealed product-trend calls and daily store prices","description":"Every morning the LikeLink2 trend radar reads AliExpress's own order counts, listings and prices, Google and YouTube searches in Hebrew and in other countries, and other public sources. Every call it makes, misses included, is written down that day, hashed with SHA-256 under one daily root and timestamped in Bitcoin through OpenTimestamps, then graded in public on its due day. The store's daily price of every item read is kept and sealed the same way. Each run's receipt counts the requests sent and answered.","url":"https://likelink2.vercel.app/radar","creator":{"@type":"Organization","name":"LikeLink2","url":"https://likelink2.vercel.app"},"isAccessibleForFree":true,"temporalCoverage":"2026-11-20/..","keywords":["product trends","ecommerce","AliExpress","forecast verification","OpenTimestamps","Bitcoin timestamp","price history","Israel"],"inLanguage":["he","en"],"distribution":[{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://likelink2.vercel.app/radar/board.json","name":"The daily board: the calls, the record, the day's sealed books and the .ots proofs"},{"@type":"DataDownload","encodingFormat":"application/atom+xml","contentUrl":"https://likelink2.vercel.app/radar/feed.xml","name":"Every sealed call in an Atom feed, with its sealed day and grading day"},{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://hen63165-dotcom.github.io/likelink/radar/evidence.json","name":"The evidence: the store's daily order counts behind every call, and its grade"},{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://hen63165-dotcom.github.io/likelink/radar/backtest.json","name":"The backtest: every case, to recompute the radar against the simple ranking and chance"},{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://hen63165-dotcom.github.io/likelink/radar/prices/index.json","name":"The price ledger: the store's daily price of every item the radar read, and each day's seal (per item in prices/00.json to 99.json, each day's sealed text in prices/days/\u003cday\u003e.txt)"},{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://likelink2.vercel.app/radar/dataset.json","name":"The pool's card: what it holds and where"}]}]</script>
+      <link rel="alternate" hreflang="he" href="https://likelink2.vercel.app/radar" />
+    <link rel="alternate" hreflang="en" href="https://likelink2.vercel.app/en/radar" />
+    <link rel="alternate" hreflang="x-default" href="https://likelink2.vercel.app/radar" />
+  </head>
+  <body>
+    <!-- Semantic fallback: present in the initial HTML so JS-less crawlers
+         and AI engines can still read accurate page content before React hydrates. -->
+    <div id="root" data-ll-public-root>
+      <div dir="rtl" lang="he" class="ll-first">
+        <header>
+          <span class="ll-first-mark" aria-hidden="true">LL</span><strong class="ll-first-word" dir="ltr">LIKELINK</strong>
+        </header>
+        <main>
+          <h1>רדאר הטרנדים של LikeLink2</h1>
+          <p>כל בוקר הרדאר קורא מה מתחיל לרוץ בעולם: חיפושים בגוגל וביוטיוב בעשרות מדינות, סרטונים חדשים של יוצרים, דומיינים של חנויות שנפתחו בכל העולם, נתוני מכס של אירופה, בריטניה וארה״ב, ויקיפדיה ושיחות ברשתות. את קצב ההזמנות, המוכרים החדשים והמחיר הוא מודד בחנויות של אליאקספרס, ושם נבדק גם הציון של כל קביעה. כמה שאלות נשלחו וכמה ענו בכל סריקה: ביומן הסריקה היומית, עם הרישום הציבורי שלה. הוא קובע רק כשכל 4 הסימנים מסכימים: העולם, הביקוש, המוכרים וישראל.</p>
+          <h2>איך יודעים שזה אמיתי?</h2>
+          <p><strong>רדאר טרנדי המוצרים היחיד שמצאנו בעולם שחותם כל קביעה מראש, גם את הטעויות, ונותן לה ציון בפומבי.</strong> (לפי בדיקה עולמית מ־26.11.2026)</p>
+          <ul>
+            <li>בכלי טרנדים אחרים: אחוז דיוק שהחברה מדדה ומפרסמת בעצמה.</li>
+            <li>ברדאר: כל קביעה כתובה מראש, עם תאריך חתום בביטקוין, כולל הפספוסים. כל אחד בודק בעצמו.</li>
+          </ul>
+          <ol>
+            <li>ביום הקביעה הרדאר כותב אותה בספר, עם התאריך ומספר ההזמנות של אותו יום.</li>
+            <li>באותו יום טביעת האצבע של הספר נחתמת בביטקוין דרך OpenTimestamps. מהרגע הזה הספר קבוע.</li>
+            <li>אחרי 14 יום: ציון בפומבי, פגיעה או פספוס. שניהם נשארים בספר לתמיד.</li>
+            <li>כל אחד מוריד את הקבצים מספר החתימות המלא ובודק אותם באתר החינמי opentimestamps.org.</li>
+          </ol>
+          <h2>מה הרדאר מודד</h2>
+          <ul>
+            <li>פער ישראל: האם כבר מחפשים את זה בעברית, בגוגל וביוטיוב, מול מה שקורה בעולם.</li>
+            <li>השעון העולמי: באיזה יום טרנד הגיע לכל מדינה שהשעון מודד, והקביעה החתומה איזו מדינה הבאה.</li>
+            <li>מוצרים חדשים שמתחילים לרוץ: מוצרים קטנים שההזמנות שלהם גדלות מהר, עם מעט מוכרים ובלי באז ברשתות.</li>
+            <li>המבצע האמיתי: מחיר החנות של כל מוצר נרשם ונחתם כל יום, כדי לבדוק אם "מבצע" הוא באמת מבצע.</li>
+            <li>החוש השישי: כל אחד יכול לבחור מוצר מול הרדאר, עם קבלה חתומה וציון באותו כלל בדיוק.</li>
+            <li>הרדאר מול המזל: כל יום נבחר באקראי סוג מוצר אחד, לפי טביעת האצבע של מחירי החנות החתומים של אותו יום, ומקבל ציון באותו כלל. ככה רואים כמה הרדאר טוב יותר ממזל.</li>
+          </ul>
+          <h2>היום</h2>
+          <ul>
+            <li>הרדאר קרא חיפושים ב־52 מדינות (3,214 תשובות), 614 סרטונים חדשים, 70,000 דומיינים חדשים של חנויות בעולם ונתוני מכס ב־3 שווקים.</li>
+            <li>יומן הסריקה היומית של 6.12.2026: הרדאר שלח 4,488 שאלות, 3,896 ענו עם נתונים. הרישום הציבורי של הסריקה: <a href="https://github.com/hen63165-dotcom/likelink/actions/runs/47614943947">GitHub, סריקה 47614943947</a>.</li>
+            <li>טווחי הזמנות ל־3 ימים, כל אחד חתום מראש בביטקוין ונבדק ביום שלו: 1,668 מתוך 1,838 התקיימו, כשהרדאר אמר 90%.</li>
+            <li>עד היום 1 קביעות קיבלו ציון בפומבי, 0 מהן פגיעות.</li>
+            <li>החתימה היומית האחרונה בביטקוין: 6.12.2026 · SHA-256 <span dir="ltr">5efe59747a7dcbdb…</span></li>
+            <li>רשימת החתימות של 5.12.2026 נמצאת בתוך בלוק ביטקוין <a href="https://mempool.space/block/00000000000000000000354d4139b769371de250cf93ebcecdeae91a66c537db">#978849</a> (נבדק מול שורש המרקל של הבלוק)</li>
+          </ul>
+          <h2 lang="en" dir="ltr">In English</h2>
+          <p lang="en" dir="ltr">Every morning the LikeLink2 radar reads what starts to run worldwide: Google and YouTube searches in dozens of countries, creators' new videos, shop domains registered worldwide, EU, UK and US customs records, Wikipedia and social talk. It measures the pace of orders, new sellers and prices in AliExpress's stores, where every call is also graded, and makes a call only when all four signals agree: the world, demand, sellers and Israel. How many requests each run sent and how many were answered is in its run receipt, with the run's public log. The only product-trend radar we found in the world that seals every call in advance, misses included, and grades it in public. (Per a worldwide check on 26.11.2026.) Each day's books are hashed with SHA-256 and timestamped in Bitcoin through OpenTimestamps, so anyone can check that nothing was added, removed or changed later. Beside the calls, one kind is drawn at random each day (seeded by the hash of that day's sealed store prices) and graded by the same rule, so the record shows the radar against luck.</p>
+          <nav aria-label="הרדאר">
+            <a href="/likelink/radar#proof">איך יודעים שזה אמיתי</a> · <a href="/likelink/radar#ledger">ספר החתימות המלא</a> · <a href="/likelink/radar#data">המאגר החתום והקבצים הפתוחים</a> · <a href="/likelink/magic">כפתור הקסם</a> · <a href="/likelink/radar-pro">המסלולים</a>
+          </nav>
+        </main>
+      </div>
+    </div>
+    <link rel="stylesheet" href="/likelink/fonts/fonts.css">
+    <link rel="stylesheet" href="/likelink/luxury.css">
+  </body>
+</html>
