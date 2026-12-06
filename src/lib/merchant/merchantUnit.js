@@ -190,3 +190,57 @@ export function dealScale({ signal = null, deal = null, plan = null, times2 = nu
   if (flagged) add(watch, "בדיקת הרגע של כפתור הקסם סימנה את הפריט.", "The magic button's check of this moment flagged the item.", "magic");
   return { pros, watch };
 }
+
+// ✅ The decision (the owner, 6.12: "the radar decides, verifies, verifies again, and only when it is sure it says
+// what is a yes and what is not, guides to the yes, and explains to everyone why"). Three answers, by fixed rules:
+//   GO    — the kind passed every one of the radar's checks, one sale leaves a profit after a real ad cost, and two
+//           readings agree: the radar's measurement and a read of the store at this moment (or the magic check's own);
+//   CHECK — something is still missing (ad cost not entered, a measurement on its way, today's price above the usual);
+//   WAIT  — the market is closed to a call (saturated, fading, known, buzzing, already in Israel), the sale loses
+//           money, or the magic button flagged the item.
+// Each answer carries the reasons that decided it and what turns it into a yes. Facts only; never a forecast.
+export function decide({ signal = null, deal = null, plan = null, input = {}, flagged = false, confirmed = false } = {}) {
+  const wait = [];
+  const check = [];
+  const g = signal?.gateWhy || null;
+  if (flagged) wait.push({ he: "כפתור הקסם סימן את הפריט בבדיקת הרגע.", en: "The magic button flagged the item in this moment's check." });
+  if (GATE_WATCH[g]) wait.push({ he: GATE_WATCH[g][0], en: GATE_WATCH[g][1] });
+  if (!plan?.ok) wait.push({ he: "רווח היעד הזה גבוה מדי ביחס לעמלות ולמע״מ.", en: "That target margin is out of reach with these fees and VAT." });
+  else if (plan.profit <= 0 || plan.breakEvenAd <= 0) wait.push({ he: "במחיר הזה כל מכירה מפסידה כסף.", en: "At this price every sale loses money." });
+  if (["unmeasured", "world_unmeasured", "noise"].includes(g)) check.push({ he: "חלק מהמדידות של הרדאר לסוג הזה עוד בדרך.", en: "Part of the radar's measurement of this kind is still on its way." });
+  if (signal && g !== "ok" && !GATE_WATCH[g] && !["unmeasured", "world_unmeasured", "noise"].includes(g)) check.push({ he: "הסוג מוצג כנתון שוק יציב, בלי קביעה של הרדאר.", en: "The kind is shown as steady market data, without a radar call." });
+  if (!signal) check.push({ he: "הפריט הזה מחכה למדידת סוג ברדאר: ההחלטה נשענת כרגע על המחיר והחישוב.", en: "The radar has no kind measurement for this item yet: the decision rests on price and math only." });
+  if (!(Number(input.adPerSale) > 0)) check.push({ he: "עלות הפרסום למכירה מחכה להזנה.", en: "The ad cost per sale is still to be entered." });
+  if (deal?.state === "HIGHER" || deal?.state === "RAISED") check.push({ he: "המחיר בחנות היום גבוה מהרגיל שהרדאר רשם.", en: "The store's price today is above the usual price the radar recorded." });
+  if (!confirmed) check.push({ he: "הקריאה מהחנות ברגע הזה עוד בדרך לאשר את המחיר.", en: "This moment's read of the store has yet to confirm the price." });
+
+  // What turns it into a yes: the lowest price at which one sale breaks even, the real ad cost, or another kind.
+  let fix = null;
+  if (plan?.ok === false || (plan?.ok && (plan.profit <= 0 || plan.breakEvenAd <= 0))) {
+    const floor = planPrice({ ...input, marginPct: 0 });
+    if (floor.ok) fix = { he: `מחיר מינימלי בלי הפסד: ₪${floor.price.toFixed(2)}.`, en: `The lowest price without a loss: ₪${floor.price.toFixed(2)}.` };
+  } else if (!(Number(input.adPerSale) > 0)) {
+    fix = { he: "כדאי להזין כמה עולה לכם מכירה אחת בפרסום: ההחלטה תתעדכן מיד.", en: "Enter what one sale costs you in ads: the decision updates at once." };
+  } else if (GATE_WATCH[g]) {
+    fix = { he: "ברשימת הרדאר מסומנים הסוגים שעברו את כל הבדיקות: שם כדאי לחפש.", en: "The radar's list marks the kinds that passed every check: that is where to look." };
+  }
+
+  if (wait.length) return { verdict: "WAIT", reasons: wait, fix, confirmed };
+  if (check.length) return { verdict: "CHECK", reasons: check, fix, confirmed };
+  return {
+    verdict: "GO",
+    reasons: [
+      { he: "הסוג עבר את כל הבדיקות של הרדאר.", en: "The kind passed every one of the radar's checks." },
+      { he: `כל מכירה משאירה ₪${plan.profit.toFixed(2)} אחרי פרסום של ₪${Number(input.adPerSale).toFixed(2)}.`, en: `Each sale leaves ₪${plan.profit.toFixed(2)} after ₪${Number(input.adPerSale).toFixed(2)} of ads.` },
+      { he: "מדידת הרדאר והקריאה מהחנות עכשיו מסכימות.", en: "The radar's measurement and this moment's store read agree." },
+    ],
+    fix: null,
+    confirmed,
+  };
+}
+
+export const VERDICT_LABEL = Object.freeze({
+  GO: { he: "כן: העסקה עומדת בכל הבדיקות", en: "Yes: the deal meets every check" },
+  CHECK: { he: "לבדוק עוד לפני שמחליטים", en: "Check more before deciding" },
+  WAIT: { he: "עדיף לחכות או לבחור מוצר אחר", en: "Better to wait or pick another product" },
+});

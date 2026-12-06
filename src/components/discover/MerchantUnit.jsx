@@ -7,7 +7,7 @@
 // A read that fails keeps the morning price with its day; a live check that flags the item hides the store files.
 import { useMemo, useRef, useState } from "react";
 import { Calculator, Download } from "lucide-react";
-import { DEFAULTS, VAT_IL, buyMoment, dealScale, markupPrice, plainAnswer, planPrice, shopifyCsv, timingOf, wixPlannedCsv } from "../../lib/merchant/merchantUnit.js";
+import { DEFAULTS, VAT_IL, VERDICT_LABEL, buyMoment, dealScale, decide, markupPrice, plainAnswer, planPrice, shopifyCsv, timingOf, wixPlannedCsv } from "../../lib/merchant/merchantUnit.js";
 import { useL } from "./kit";
 import { PRICES_HOME, dealVerdict, priceShard } from "../../lib/growth/realDeal.js";
 import "./merchantUnit.css";
@@ -38,7 +38,7 @@ function Field({ label, tip, value, onChange, suffix }) {
 }
 
 /** product: { id, title, cost, image, images?, checkedAt?, kind? } · signal: the radar's kind (stage, gateWhy) · deal: the price record's verdict */
-export function MerchantUnit({ product, signal, deal = null, live = false }) {
+export function MerchantUnit({ product, signal, deal = null, live = false, confirmed: checkedNow = false }) {
   const { L, lang } = useL();
   const [now, setNow] = useState(null); // { cost, at, verdict, deal } from the moment the unit was opened
   const asked = useRef(false);
@@ -76,6 +76,8 @@ export function MerchantUnit({ product, signal, deal = null, live = false }) {
   const answer = plainAnswer(plan);
   const row = plan.ok && !flagged ? { ...product, cost, price: plan.price } : null;
   const scale = dealScale({ signal, deal: now?.deal || deal, plan, times2, input, flagged });
+  // Two readings must agree before a yes: the radar's (or the check's) and the store's at this moment.
+  const decision = decide({ signal, deal: now?.deal || deal, plan, input, flagged, confirmed: Boolean(now) || checkedNow });
   const SRC = { radar: L("מדידת הרדאר", "Radar measurement"), prices: L("רישום המחירים", "Price record"), math: L("החישוב", "The math"), magic: L("כפתור הקסם", "Magic button") };
   const loc = lang === "en" ? "en-GB" : "he-IL";
   const day = product.checkedAt ? new Date(product.checkedAt).toLocaleDateString(loc, { day: "numeric", month: "numeric" }) : null;
@@ -92,6 +94,11 @@ export function MerchantUnit({ product, signal, deal = null, live = false }) {
         {flagged ? <p className="mu-timing mu-check">{L("בדיקת הרגע של כפתור הקסם סימנה את הפריט הזה. כדאי לפתוח אותו בבדיקה המלאה לפני שמעלים לחנות.", "The magic button's check of this moment flagged this item. Worth opening the full check before listing it.")}</p> : null}
         {timing ? <p className={`mu-timing mu-${timing.tone}`}>{L(timing.he, timing.en)}</p> : null}
         {moment ? <p className={`mu-timing mu-${moment.tone}`}>{L(moment.he, moment.en)}</p> : null}
+        <div className={`mu-decision mu-d-${decision.verdict.toLowerCase()}`} role="status">
+          <p className="mu-d-title">{L(VERDICT_LABEL[decision.verdict].he, VERDICT_LABEL[decision.verdict].en)}</p>
+          <ul className="mu-d-why">{decision.reasons.map((x) => <li key={x.he}>{L(x.he, x.en)}</li>)}</ul>
+          {decision.fix ? <p className="mu-d-fix">{L(`מה הופך את זה ל"כן": ${decision.fix.he}`, `What turns it into a yes: ${decision.fix.en}`)}</p> : null}
+        </div>
         <div className="mu-grid">
           <Field label={L("רווח יעד", "Target margin")} tip={L("כמה אחוז מההכנסה (אחרי מע״מ) יישאר לכם אחרי כל העלויות", "The share of revenue (after VAT) you keep after every cost")} value={margin} onChange={setMargin} suffix="%" />
           <Field label={L("משלוח שאתם משלמים", "Shipping you pay")} tip={L("אם המשלוח בחנות בחינם, השאירו 0", "Leave 0 when the store ships free")} value={shipping} onChange={setShipping} suffix="₪" />

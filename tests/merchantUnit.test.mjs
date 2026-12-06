@@ -118,3 +118,26 @@ test("the deal's scale: measured facts with their source, judged only by the rad
   const none = dealScale({});
   assert.deepEqual(none.pros, [], "nothing measured, nothing claimed");
 });
+
+test("the decision: a yes only when every check passes and two readings agree; reasons and the way to a yes", async () => {
+  const { decide, VERDICT_LABEL } = await import("../src/lib/merchant/merchantUnit.js");
+  const input = { cost: 20, adPerSale: 25, feePct: 3, vat: true, marginPct: 30 };
+  const plan = planPrice(input);
+  assert.equal(decide({ signal: { gateWhy: "ok" }, plan, input, confirmed: true }).verdict, "GO");
+  assert.equal(decide({ signal: { gateWhy: "ok" }, plan, input, confirmed: false }).verdict, "CHECK", "one reading is never a yes");
+  assert.equal(decide({ signal: { gateWhy: "ok" }, plan, input: { ...input, adPerSale: 0 }, confirmed: true }).verdict, "CHECK", "a yes needs a real ad cost");
+  assert.equal(decide({ signal: { gateWhy: "ok" }, deal: { state: "RAISED" }, plan, input, confirmed: true }).verdict, "CHECK");
+  assert.equal(decide({ signal: { gateWhy: "noise" }, plan, input, confirmed: true }).verdict, "CHECK");
+  assert.equal(decide({ signal: null, plan, input, confirmed: true }).verdict, "CHECK", "without the radar's kind, price and math alone");
+  const sat = decide({ signal: { gateWhy: "saturated" }, plan, input, confirmed: true });
+  assert.equal(sat.verdict, "WAIT");
+  assert.match(sat.fix.he, /עברו את כל הבדיקות/);
+  assert.equal(decide({ signal: { gateWhy: "ok" }, plan, input, flagged: true, confirmed: true }).verdict, "WAIT");
+  const loss = decide({ signal: { gateWhy: "ok" }, plan: { ok: true, price: 40.9, profit: -50, breakEvenAd: -5 }, input: { ...input, adPerSale: 90 }, confirmed: true });
+  assert.equal(loss.verdict, "WAIT");
+  assert.match(loss.fix.he, /^מחיר מינימלי בלי הפסד: ₪\d+\.90\.$/);
+  for (const v of ["GO", "CHECK", "WAIT"]) assert.ok(VERDICT_LABEL[v].he && VERDICT_LABEL[v].en);
+  const unit = read("src/components/discover/MerchantUnit.jsx");
+  assert.match(unit, /confirmed: Boolean\(now\) \|\| checkedNow/, "the store read of the moment confirms");
+  assert.match(read("src/components/discover/magic.jsx"), /deal=\{state\.deal\?\.verdict \|\| null\} confirmed \/>/, "the magic check is itself the read of the moment");
+});

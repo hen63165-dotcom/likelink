@@ -780,7 +780,7 @@ export function MagicPage({ graph }) {
               <MagicCompass item={report.item} hype={state.hype} verdict={report.verdict} />
               {/* 🧮 The merchant unit for a clean check only (a brand name or a stopped kind never goes into a store file). */}
               {report.verdict === "OK" && report.item?.id && report.item.currency === "ILS" && report.item.price > 0 ? (
-                <div className="mt-4"><MerchantUnit product={{ id: String(report.item.id), title: report.item.title, cost: Number(report.item.price), image: report.item.image, images: report.item.images }} signal={null} deal={state.deal?.verdict || null} /></div>
+                <div className="mt-4"><MerchantUnit product={{ id: String(report.item.id), title: report.item.title, cost: Number(report.item.price), image: report.item.image, images: report.item.images }} signal={null} deal={state.deal?.verdict || null} confirmed /></div>
               ) : null}
 
               {listed ? (
