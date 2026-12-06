@@ -66,7 +66,8 @@ jobs:
           mkdir -p ~/.cache/dicta
           gh release download model-files-v1.0 -R thewh1teagle/dicta-onnx -p '*.onnx' -D ~/.cache/dicta --skip-existing
           f=$(ls ~/.cache/dicta/*int8*.onnx 2>/dev/null | head -1); [ -n "$f" ] || f=$(ls ~/.cache/dicta/*.onnx | head -1)
-          export DICTA_MODEL="$f" LIKELINK_MAX_CER=0.08 LIKELINK_WORD_TIMES=1
+          export DICTA_MODEL="$f" LIKELINK_WORD_TIMES=1
+          export LIKELINK_MAX_CER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).maxCer||0.05)' "$LINES")
           export LIKELINK_TARGET_RATE=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).targetRate||"")' "$LINES")
           mkdir -p "$RUNNER_TEMP/voice"
           python scripts/media/voice/speak.py --script "$LINES" --out "$RUNNER_TEMP/voice" --takes 3 --ref "$RUNNER_TEMP/ref.wav" 2>/dev/null \
