@@ -32,21 +32,33 @@ function cloudOf(env = process.env) {
 export const CACHE_MS = 20 * 60_000;
 export const CACHE_FILE = fileURLToPath(new URL("../../node_modules/.cache/likelink/live-catalog.json", import.meta.url));
 
-function readCache(file, now) {
+// 6.12: the host restores node_modules between builds, so a build seven minutes after another read the earlier
+// build's copy and published the cloud's prices from before the day's price sync (a product page kept ₪35.54 after
+// the cloud said ₪45.59). The copy now serves only the build that made it, when the build names itself.
+export function buildIdOf(env = process.env) {
+  if (env.VERCEL_DEPLOYMENT_ID) return `vercel:${env.VERCEL_DEPLOYMENT_ID}`;
+  if (env.VERCEL_URL) return `vercel:${env.VERCEL_URL}`;
+  if (env.GITHUB_RUN_ID) return `gh:${env.GITHUB_RUN_ID}.${env.GITHUB_RUN_ATTEMPT || 1}`;
+  if (env.DEPLOY_ID) return `netlify:${env.DEPLOY_ID}`;
+  return "";
+}
+
+function readCache(file, now, build = "") {
   try {
     const doc = JSON.parse(readFileSync(file, "utf8"));
     const age = now - Number(doc?.at);
     if (!(age >= 0 && age < CACHE_MS) || !Array.isArray(doc?.keys?.["marketplace:products"])) return null;
+    if (build && doc?.build !== build) return null;
     return { ok: true, keys: doc.keys, cached: true };
   } catch {
     return null;
   }
 }
 
-function writeCache(file, keys, now) {
+function writeCache(file, keys, now, build = "") {
   try {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ at: now, keys }));
+    writeFileSync(file, JSON.stringify({ at: now, build, keys }));
   } catch { /* a read-only disk: the next reader asks again */ }
 }
 
@@ -58,12 +70,13 @@ export async function loadLiveKeys(opts = {}) {
   const cacheFile = opts.cacheFile !== undefined ? opts.cacheFile : (real && env.LIVE_CATALOG_CACHE !== "0" ? CACHE_FILE : null);
   const now = Number.isFinite(opts.now) ? opts.now : Date.now();
   if ((opts.preview !== undefined ? opts.preview : real) && env.VERCEL_ENV === "preview") return { ok: false, reason: "preview_build" };
+  const build = buildIdOf(env);
   if (cacheFile) {
-    const hit = readCache(cacheFile, now);
+    const hit = readCache(cacheFile, now, build);
     if (hit) return hit;
   }
   const live = await readLive(opts);
-  if (live.ok && cacheFile) writeCache(cacheFile, live.keys, now);
+  if (live.ok && cacheFile) writeCache(cacheFile, live.keys, now, build);
   return live;
 }
 
