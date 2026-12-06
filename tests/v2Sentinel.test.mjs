@@ -1,7 +1,7 @@
 // 🛡️ V2's hourly sentinel: how it judges an answer, what it isolates (and what it never does by itself).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lockedBoardFails, FN, SITE, isolateFor, judge, probesFor, runSentinel } from "../scripts/radar-v2/sentinel.mjs";
+import { earlyArrivalHit, lockedBoardFails, FN, SITE, isolateFor, judge, probesFor, runSentinel } from "../scripts/radar-v2/sentinel.mjs";
 
 const json = (status, body) => ({ status, type: "application/json; charset=utf-8", body: JSON.stringify(body) });
 
@@ -64,7 +64,7 @@ function fakeV2({ leakPulse = false, build = BUILD, openRoom = false, sealed = f
     if (path === "/api/v2/release") return res(200, { release: RELEASE });
     if (path === "/api/v2/openapi.json") return res(200, { openapi: "3.1.0" });
     if (path === "/api/v2/proofs/2000-01-01") return res(200, { d: "2000-01-01", claims: [] });
-    if (path.startsWith("/api/v2/proofs/")) return res(200, { d: path.slice(-10), claims: v1.todayClaims ? [{ leaf: 0, book: "g3" }] : [] });
+    if (path.startsWith("/api/v2/proofs/")) return res(200, { d: path.slice(-10), claims: [...(v1.todayClaims ? [{ leaf: 0, book: "g3" }] : []), ...(v1.arrivalHits ? [{ i: 339, book: "a7", kind: "a", h: 7, contender: "v2", result: "HIT" }] : [])] });
     if (sealed && path === "/api/v2/bundle/2026-11-30") return res(200, bundle || {});
     if (path === "/api/v2/manifest") return res(200, { spec: "likelink-proof/1", latest_date: null, tampered_records_count: 0, build });
     if (path === "/api/v2/me") return res(401, { error: "sign_in_required", message: "Please sign in first." });
@@ -130,4 +130,17 @@ test("the existing radar's doors: a locked board names no open call, the picks' 
   assert.equal(bad.ok, false);
   assert.deepEqual(bad.isolate, [], "a V1 finding never switches off a V2 route");
   assert.deepEqual(lockedBoardFails("x", { concepts: [], early: { ledger: [{ concept: "a" }] } }), ["x_open_call"]);
+});
+
+test("an arrival claim graded HIT on the next morning is a result, never a leak; anything else listed still is", async () => {
+  const env = { AUTOPILOT_SECRET: "machine-secret-ok", NPM_AUDIT_OK: "1", V1_FREEZE_OK: "1" };
+  const now = new Date("2026-11-30T10:17:00Z");
+  const hit = await runSentinel({ env, fetchImpl: fakeV2({ v1: { arrivalHits: true } }).fetchImpl, now });
+  assert.ok(!hit.failed.includes("leak_v2_open_claims"));
+  const both = await runSentinel({ env, fetchImpl: fakeV2({ v1: { arrivalHits: true, todayClaims: true } }).fetchImpl, now });
+  assert.ok(both.failed.includes("leak_v2_open_claims"));
+  assert.equal(earlyArrivalHit({ kind: "a", book: "a14", result: "HIT" }), true);
+  assert.equal(earlyArrivalHit({ kind: "a", book: "a14", result: "MISS" }), false);
+  assert.equal(earlyArrivalHit({ kind: "g", book: "g3", result: "HIT" }), false);
+  assert.equal(earlyArrivalHit({ kind: "a", book: "g3", result: "HIT" }), false);
 });

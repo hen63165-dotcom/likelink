@@ -176,15 +176,23 @@ export async function v1Checks(fetchImpl = globalThis.fetch, { site = SITE, page
   const evOpen = [ev.data?.calls, ev.data?.baseline?.naive, ev.data?.baseline?.random].flat().filter(Boolean).some((c) => c && !c.result);
   add("v1_evidence", ev.status, ev.status === 200 && locked && evOpen ? ["v1_evidence_open_call"] : ev.status === 0 ? ["v1_evidence_unreachable"] : []);
   // The second radar's sheets of today and yesterday are still open (every horizon is 3 days or more): none of
-  // their claims may be listed. A finding here is reported and wakes the owner; it never switches a route off.
+  // their claims may be listed, except an arrival claim already graded HIT — the arrival books (a7/a14/a30) grade
+  // a hit the morning the arrival is observed, so it is a graded result, public by design (5.12: three arrival
+  // claims of 4.12 graded HIT on 5.12 read as a leak, 09:10 and 18:06). A finding here is reported and wakes the
+  // owner; it never switches a route off.
   const days = [0, 1].map((n) => new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10));
   for (const d of days) {
     const pr = await get(`${site}/api/v2/proofs/${d}`);
-    add(`leak_v2_claims_${d}`, pr.status, pr.status === 200 && Array.isArray(pr.data?.claims) && pr.data.claims.length ? ["leak_v2_open_claims"] : []);
+    add(`leak_v2_claims_${d}`, pr.status, pr.status === 200 && Array.isArray(pr.data?.claims) && pr.data.claims.some((c) => !earlyArrivalHit(c)) ? ["leak_v2_open_claims"] : []);
   }
   const bad = await get(`${site}/api/store?mode=radar-board&op=receipt&r=${encodeURIComponent("'\"><script>")}`);
   add("v1_error_shape", bad.status, [...(bad.status === 400 ? [] : ["v1_error_shape_status"]), ...(STACK.test(bad.body) || /<script>/.test(bad.body) ? ["v1_error_shape_leak"] : [])]);
   return out;
+}
+
+/** An arrival claim graded HIT: the one kind of claim a sheet of today or yesterday may already list. */
+export function earlyArrivalHit(c) {
+  return Boolean(c) && c.kind === "a" && /^a\d+$/.test(String(c.book || "")) && c.result === "HIT";
 }
 
 async function ask(probe, fetchImpl) {
