@@ -466,3 +466,19 @@ html body .lx .v2h-sample .v2h-sample-pic img { width: 100% !important; height: 
 .lx .v2h { --v2h-page: #FAF9F7; --v2h-rule: rgba(15, 23, 42, 0.05); }
 .lx .v2h .v2h-sample { background: #FFFFFF; border-color: rgba(15, 23, 42, 0.05); }
 .lx .v2h-sample-pic.ll-ed-stage { border-radius: 10px; }
+
+/* ── From the videos to the shop (4.12): the products the reels show, one tap each to its own page. ── */
+.lx .v2h-shelf { margin-top: 36px; }
+.lx .v2h-shelf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lx .v2h-shelf-head .v2h-text-link { margin-top: 0; }
+.lx .v2h-shelf .v2h-sub { margin: 6px 0 14px; }
+.lx .v2h-shelf-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(132px, 40%); gap: 12px; margin: 0; padding: 2px 2px 10px; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.lx .v2h-shelf-row > li { scroll-snap-align: start; min-width: 0; }
+@media (min-width: 760px) { .lx .v2h-shelf-row { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; } }
+.lx .v2h .v2h-shelf-item { display: grid; gap: 6px; color: var(--v2h-ink); text-decoration: none; }
+.lx .v2h-shelf-item img { display: block !important; width: 100% !important; aspect-ratio: 1 !important; height: auto !important; object-fit: cover; border-radius: 16px; border: 1px solid var(--v2h-rule); background: var(--v2h-paper); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+@media (hover: hover) { .lx .v2h-shelf-item:hover img { transform: translateY(-2px); box-shadow: var(--v2h-shadow-up); } }
+.lx .v2h-shelf-name { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.lx .v2h-shelf-status { display: grid; font-size: 12.5px; line-height: 1.4; color: var(--v2h-slate); font-variant-numeric: tabular-nums; }
+.lx .v2h-shelf-status > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .lx .v2h-shelf-item img { transition: none; } }

@@ -119,7 +119,10 @@ async function serverSet(key, value, opts = {}) {
   // Admin token when the admin panel is unlocked, else the creator's verified
   // Supabase session. The server merges only what this identity may change
   // (api/_utils/storeWritePolicy.mjs); anonymous shoppers can still log clicks.
-  const token = readAdminToken() || (await getSessionToken().catch(() => null)) || "";
+  // An appended event (a view, a tap, a funnel step) goes without identity (opts.anonymous): the server then
+  // appends it under the visitor's policy. With the admin token it would bypass the policy and replace the
+  // whole list with the one event (a tab where /admin was unlocked would have erased the funnel; 4.12).
+  const token = opts.anonymous ? "" : (readAdminToken() || (await getSessionToken().catch(() => null)) || "");
   const headers = { "content-type": "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
 
@@ -205,7 +208,7 @@ export const storage = {
     if (breaker.status().state === "restricted") throw new Error("cloud_restricted");
 
     // The secure path: writes go through the server gate.
-    return serverSet(key, value, { keepalive: Boolean(opts?.keepalive) });
+    return serverSet(key, value, { keepalive: Boolean(opts?.keepalive), anonymous: Boolean(opts?.anonymous) });
   },
 
   // Internal/advanced: server-only admin write for sensitive keys.

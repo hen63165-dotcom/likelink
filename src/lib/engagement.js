@@ -37,7 +37,7 @@ export async function trackEngagement(productId, type, { net = "" } = {}) {
   const ev = { id: rid(), productId: pid, type, ts: Date.now(), ...attr };
   if (type === "share" && SHARE_NETS.includes(net)) ev.net = net;
   try {
-    await storage.set(ENGAGEMENT_KEY, JSON.stringify([ev]), true);
+    await storage.set(ENGAGEMENT_KEY, JSON.stringify([ev]), true, { anonymous: true });
     return true;
   } catch {
     return false;

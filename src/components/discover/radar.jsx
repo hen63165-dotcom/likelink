@@ -118,7 +118,7 @@ function recordExit(concept, link) {
   // opened stays in the visitor's own browser, so an open find is never written to a shared record.
   void link;
   const ev = { id: `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, productId: `radar-${concept}`, ts: Date.now(), ...attr, med: "radar", camp: concept };
-  storage.set("marketplace:clicks", JSON.stringify([ev]), true, { keepalive: true }).catch(() => {});
+  storage.set("marketplace:clicks", JSON.stringify([ev]), true, { keepalive: true, anonymous: true }).catch(() => {});
 }
 
 /** The board: the site's own address first (proxied to GitHub Pages), then GitHub Pages itself.

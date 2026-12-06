@@ -1,0 +1,49 @@
+// The radar home's doorway to the products (the owner, 4.12: "everything connected"). From 29.11 the home was the
+// radar alone: reel visitors landed on "/" and no product page was viewed from 22.11 to 4.12. The shelf puts the
+// products the reels show one tap away, each on its own page.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { homeShelf, SHELF_MAX } from "../src/lib/v2/homeShelf.js";
+import { buildPublicGraph } from "../src/lib/publicDiscovery.js";
+import { SHOWCASE_REJECT } from "../src/lib/v2/trendRank.js";
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const snap = JSON.parse(read("public/snapshot/kv.json"));
+const src = snap.keys || snap;
+const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);
+const graph = buildPublicGraph({ products: parse(src["marketplace:products"]), marketers: parse(src["marketplace:marketers"]), collections: [], clicks: [], videos: [] });
+
+test("the shelf lists only products the public graph lists, each to its own page, a picture never twice", () => {
+  const items = homeShelf({ products: graph.products, reels: graph.reels, now: Date.parse("2026-12-05T10:00:00Z") });
+  assert.ok(items.length > 0 && items.length <= SHELF_MAX);
+  const listed = new Set(graph.products.map((p) => String(p.id)));
+  for (const x of items) {
+    assert.ok(listed.has(x.id), `${x.id} is listed`);
+    assert.equal(x.to, `/p/${encodeURIComponent(x.id)}`, "its own page, never a store link from the home");
+    assert.match(x.image, /^(?:https:\/\/|\/(?!\/))/);
+    assert.ok(x.he && !/(?:^|\s)(?:לא|אין)(?:\s|$)/.test(x.he));
+    assert.ok(!SHOWCASE_REJECT[x.id], "a picture a person rejected never leads");
+  }
+  assert.equal(new Set(items.map((x) => x.image)).size, items.length);
+});
+
+test("the products the videos show come first", () => {
+  const ids = graph.products.map((p) => String(p.id));
+  const last = ids[ids.length - 1];
+  const items = homeShelf({ products: graph.products, reels: [{ id: "r1", productIds: [last] }], now: Date.parse("2026-12-05T10:00:00Z") });
+  if (items.some((x) => x.id === last)) assert.equal(items[0].id, last);
+});
+
+test("an empty catalog shows nothing (never an empty frame)", () => {
+  assert.deepEqual(homeShelf({ products: [], reels: [] }), []);
+  assert.deepEqual(homeShelf(), []);
+});
+
+test("the radar home carries the shelf right after the three paths, with a link to every product", () => {
+  const home = read("src/components/discover/radarHome.jsx");
+  const at = home.indexOf("<Router />");
+  assert.ok(at > 0 && home.indexOf('<SB name="Shelf" reset={rk}><Shelf /></SB>') > at);
+  assert.match(home, /<Go to="\/shop" className="v2h-text-link">/);
+  assert.match(home, /homeShelf\(\{ products: graph\?\.products, reels: graph\?\.reels \}\)/);
+});
