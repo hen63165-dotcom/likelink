@@ -59,8 +59,15 @@ export function nameLine(pick = {}, { max = CARD.maxName } = {}) {
   if (!name) return null;
   const fit = (s) => tidy(s.length <= max ? s : s.slice(0, max).replace(/\s+\S*$/u, ""));
   const look = pick.match?.label === "DUPE" && pick.match.look ? positive(`דיופ ללוק ${pick.match.look}`) : pick.source === "brand_look" ? "דיופ ללוק שכולן רוצות" : null;
-  if (look && `${name} · ${look}`.length <= max) return `${name} · ${look}`;
-  if (look) return fit(name);
+  if (look) {
+    // A dupe is always said (the owner, 6.12: the dupe lane): the look's own name when it fits, else the short
+    // words, the product's name cut at a word to make room (two words at least).
+    const short = "דיופ ללוק שכולן רוצות";
+    for (const l of [look, short]) if (`${name} · ${l}`.length <= max) return `${name} · ${l}`;
+    const cut = tidy(name.slice(0, max - short.length - 3).replace(/\s+\S*$/u, ""));
+    if (cut && cut.split(/\s+/).length >= 2) return `${cut} · ${short}`;
+    return fit(name);
+  }
   const feat = featuresOf(pick.storeTitle || pick.verified?.title || pick.title).map(positive).filter(Boolean).find((f) => !name.includes(f));
   if (feat && `${name} · ${feat}`.length <= max) return `${name} · ${feat}`;
   return fit(name);

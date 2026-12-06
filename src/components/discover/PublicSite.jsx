@@ -6,6 +6,7 @@ import { NavCtx, useGraph, useL } from "./kit";
 import { PublicShell } from "./PublicShell";
 import { StatusPage } from "./status";
 import { JoinPage } from "./join";
+import { KeysPage } from "./keys";
 import { MagicPage } from "./magic";
 import { RadarPage } from "./radar";
 // 📖 The open proof ledger (/ledger): its own chunk, loaded only on that page.
@@ -123,6 +124,8 @@ function pageSEO(route, graph, lang) {
       return { ...page("/status", he ? "מצב האתר ומה כל תווית אומרת" : "Site status and what each label means", "מה נבדק בקטלוג, מתי, ומה עוד חסר: קישורים, מחירים, התאמת תמונות וסרטונים למוצרים."), robots: "noindex,follow" };
     case "join":
       return section("join");
+    case "keys":
+      return section("keys");
     case "magic":
       return section("magic");
     case "radar":
@@ -214,6 +217,9 @@ export default function PublicSite({ route, navigate }) {
       break;
     case "join":
       page = <JoinPage graph={graph} />;
+      break;
+    case "keys":
+      page = <KeysPage />;
       break;
     case "search":
       page = <SearchPage key={route.nav || "search"} graph={graph} />;

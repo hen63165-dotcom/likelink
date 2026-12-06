@@ -1,0 +1,194 @@
+// /keys — the free check key (src/lib/keys/freeKey.js, api/_utils/keysHandler.mjs). One key per account: it answers
+// whether a product's market is open, saturated or buzzing, by the radar's own rule, up to 50 checks a day. The
+// radar's sealed forecasts before they open stay for paying subscribers (/v2-account). The key is shown once, here,
+// and never stored; the page keeps nothing of it after the visit.
+import React, { useEffect, useState } from "react";
+import { Check, Copy, KeyRound, Lock } from "lucide-react";
+import { getSessionToken } from "../../lib/auth.js";
+import { CHECK_PATH, FREE_KEY, KEY_TERMS, PLANS_URL, RULE_TEXT, VERDICTS } from "../../lib/keys/freeKey.js";
+import { Go, useL } from "./kit";
+import { STUDIO_LOGIN, STUDIO_SIGNUP } from "./PublicShell";
+
+const API = "/api/store?mode=keys";
+const EXAMPLE = `{
+  "ok": true,
+  "input": { "kind": "name", "phrase": "moon lamp" },
+  "market": "OPEN",
+  "verdict": { "he": "השוק פתוח: …", "en": "Open: …" },
+  "measured": { "listings": 412, "listingsFrom": "aliexpress", "buzz": [], "buzzFrom": "google_us_suggestions" },
+  "measuredAt": "2026-12-07T10:00:00.000Z",
+  "forecasts": "paid_only",
+  "usage": { "today": 1, "perDay": ${FREE_KEY.perDay} }
+}`;
+
+const ERR_HE = {
+  authentication_required: "צריך להתחבר כדי לקבל מפתח.",
+  email_not_confirmed: "צריך לאשר את כתובת המייל של החשבון, ואז לחזור לכאן.",
+  terms_required: "צריך לסמן שקראתם את התנאים.",
+  storage_failed: "השמירה נכשלה. אפשר לנסות שוב בעוד רגע.",
+};
+
+export function KeysPage() {
+  const { L, lang } = useL();
+  const he = lang === "he";
+  const [token, setToken] = useState(undefined);
+  const [mine, setMine] = useState(null);
+  const [fresh, setFresh] = useState(null);
+  const [accept, setAccept] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [q, setQ] = useState("");
+  const [trial, setTrial] = useState(null);
+
+  const load = async (t) => {
+    if (!t) return;
+    const b = await fetch(`${API}&op=mine`, { headers: { Authorization: `Bearer ${t}` }, cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    setMine(b?.ok ? b.key : null);
+  };
+  useEffect(() => {
+    let live = true;
+    getSessionToken().catch(() => null).then((t) => { if (!live) return; setToken(t || null); load(t); });
+    return () => { live = false; };
+  }, []);
+
+  const create = async () => {
+    if (!accept || busy) return;
+    setBusy(true); setMsg("");
+    try {
+      const r = await fetch(`${API}&op=create`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ accept: true, terms: KEY_TERMS.version }) });
+      const b = await r.json().catch(() => ({}));
+      if (b?.ok && b.key) { setFresh(b.key); setCopied(false); load(token); }
+      else setMsg(L(ERR_HE[b?.error] || "יצירת המפתח נכשלה הפעם. אפשר לנסות שוב בעוד רגע.", "Making the key failed this time. Try again in a moment."));
+    } catch { setMsg(L("החיבור נקטע. אפשר לנסות שוב בעוד רגע.", "The connection dropped. Try again in a moment.")); }
+    setBusy(false);
+  };
+  const revoke = async () => {
+    if (busy) return;
+    setBusy(true); setMsg("");
+    await fetch(`${API}&op=revoke`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: "{}" }).catch(() => null);
+    setFresh(null); setTrial(null); await load(token); setBusy(false);
+    setMsg(L("המפתח בוטל. אפשר להנפיק חדש בכל רגע.", "The key is closed. You can make a new one any time."));
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(fresh); setCopied(true); } catch { setCopied(false); } };
+  const tryIt = async (e) => {
+    e.preventDefault();
+    if (!fresh || !q.trim()) return;
+    setTrial({ loading: true });
+    const b = await fetch(`${CHECK_PATH}?q=${encodeURIComponent(q.trim())}`, { headers: { Authorization: `Bearer ${fresh}` }, cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    setTrial(b || { ok: false });
+  };
+
+  const curl = `curl -H "Authorization: Bearer ${fresh ? `${fresh.slice(0, 8)}…` : "llf_…"}" \\\n  "https://likelink2.vercel.app${CHECK_PATH}?q=moon%20lamp"`;
+
+  return (
+    <>
+      <section className="lx-profile">
+        <div className="lx-wrap py-10 md:py-16">
+          <p className="lx-kicker mb-3"><KeyRound size={14} aria-hidden="true" /> {L("מפתח בדיקה חינמי", "A free check key")}</p>
+          <h1 className="lx-profile-name">{L("הרדאר עונה גם למערכת שלכם", "The radar answers your system too")}</h1>
+          <p className="lx-profile-bio" style={{ fontSize: 16, maxWidth: "60ch" }}>
+            {L(
+              `מפתח אחד לכל חשבון, בחינם: שולחים שם של מוצר או קישור, ומקבלים מיד אם השוק פתוח, רווי או עם באז, לפי הכלל של הרדאר. עד ${FREE_KEY.perDay} בדיקות ביום.`,
+              `One key per account, free: send a product's name or link, and get at once whether its market is open, saturated or buzzing, by the radar's own rule. Up to ${FREE_KEY.perDay} checks a day.`,
+            )}
+          </p>
+        </div>
+      </section>
+
+      <section className="lx-wrap mt-10" aria-labelledby="keys-get">
+        <h2 id="keys-get" className="lx-display text-[26px] md:text-[34px]">{L("המפתח שלכם", "Your key")}</h2>
+        {token === undefined ? null : !token ? (
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Go to={STUDIO_SIGNUP} className="lx-btn lx-btn-ink">{L("פתיחת חשבון בחינם", "Open a free account")}</Go>
+            <Go to={STUDIO_LOGIN} className="lx-btn lx-btn-ghost">{L("כניסה לחשבון", "Log in")}</Go>
+            <p className="lx-mute w-full text-[14px]">{L("אחרי הכניסה חוזרים לעמוד הזה ומקבלים את המפתח.", "After logging in, come back to this page for your key.")}</p>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-4" style={{ maxWidth: 720 }}>
+            {fresh ? (
+              <div className="lx-card p-5" style={{ boxShadow: "none", border: "1px solid var(--lx-line-strong)" }} role="status">
+                <p className="text-[15px] font-extrabold">{L("המפתח החדש שלכם. הוא מוצג עכשיו בלבד, אז שומרים אותו במקום בטוח:", "Your new key. It shows now only, so keep it somewhere safe:")}</p>
+                <p className="mt-2 break-all font-mono text-[14px]" dir="ltr" style={{ background: "var(--lx-sunk)", padding: "10px 12px" }}>{fresh}</p>
+                <button type="button" className="lx-btn lx-btn-ink mt-3" onClick={copy}>{copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />} {copied ? L("הועתק", "Copied") : L("העתקת המפתח", "Copy the key")}</button>
+              </div>
+            ) : mine ? (
+              <div className="lx-card p-5" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
+                <p className="text-[15px] font-bold">{L(`המפתח הפעיל מתחיל ב־`, "Your live key starts with ")}<span dir="ltr" className="font-mono">{mine.prefix}…</span></p>
+                <p className="lx-mute mt-1 text-[14px]">{L(`היום: ${mine.today} מתוך ${FREE_KEY.perDay} בדיקות.`, `Today: ${mine.today} of ${FREE_KEY.perDay} checks.`)}</p>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <button type="button" className="lx-btn lx-btn-ghost" onClick={create} disabled={!accept || busy}>{L("מפתח חדש במקומו", "A new key in its place")}</button>
+                  <button type="button" className="lx-btn lx-btn-ghost" onClick={revoke} disabled={busy}>{L("ביטול המפתח", "Close the key")}</button>
+                </div>
+              </div>
+            ) : null}
+            {!fresh ? (
+              <div>
+                <label className="flex items-start gap-2 text-[14px] leading-6">
+                  <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-1" />
+                  <span>{L("קראנו את התנאים שלמטה ואנחנו מסכימים להם", "We read the terms below and accept them")}</span>
+                </label>
+                {!mine ? <button type="button" className="lx-btn lx-btn-ink mt-3" onClick={create} disabled={!accept || busy}><KeyRound size={15} aria-hidden="true" /> {L("קבלת מפתח חינמי", "Get a free key")}</button> : null}
+              </div>
+            ) : null}
+            {msg ? <p role="status" className="text-[14px] font-bold">{msg}</p> : null}
+            {fresh ? (
+              <form onSubmit={tryIt} className="grid gap-2">
+                <label className="text-[14px] font-bold" htmlFor="keys-try">{L("נסו עכשיו: שם של מוצר או קישור", "Try it now: a product's name or link")}</label>
+                <div className="flex flex-wrap gap-2">
+                  <input id="keys-try" value={q} onChange={(e) => setQ(e.target.value)} placeholder="moon lamp" className="lx-input" style={{ flex: "1 1 240px", minHeight: 44, padding: "0 12px", border: "1px solid var(--lx-line-strong)" }} dir="auto" />
+                  <button type="submit" className="lx-btn lx-btn-ink" disabled={!q.trim()}>{L("בדיקה", "Check")}</button>
+                </div>
+                {trial?.loading ? <p className="lx-mute text-[14px]">{L("בודקים…", "Checking…")}</p> : trial ? (
+                  <p role="status" className="text-[15px] font-bold">{trial.ok ? `${trial.input?.phrase ? `${trial.input.phrase}: ` : ""}${he ? trial.verdict?.he : trial.verdict?.en}` : (he ? trial.message?.he : trial.message?.en) || L("הבדיקה חזרה ריקה הפעם.", "The check came back empty this time.")}</p>
+                ) : null}
+              </form>
+            ) : null}
+          </div>
+        )}
+      </section>
+
+      <section className="lx-wrap mt-12" aria-labelledby="keys-answers">
+        <h2 id="keys-answers" className="lx-display text-[26px] md:text-[34px]">{L("מה המפתח עונה", "What the key answers")}</h2>
+        <ul className="mt-4 grid gap-3 md:grid-cols-2">
+          {["OPEN", "SATURATED", "BUZZ", "UNMEASURED"].map((k) => (
+            <li key={k} className="lx-card p-4" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
+              <p className="font-mono text-[13px] font-bold" dir="ltr">{k}</p>
+              <p className="mt-1 text-[15px] leading-7">{he ? VERDICTS[k].he : VERDICTS[k].en}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="lx-mute mt-3 max-w-3xl text-[14px] leading-7">{he ? RULE_TEXT.he : RULE_TEXT.en}</p>
+      </section>
+
+      <section className="lx-wrap mt-12" aria-labelledby="keys-how">
+        <h2 id="keys-how" className="lx-display text-[26px] md:text-[34px]">{L("איך שולחים בדיקה", "How to send a check")}</h2>
+        <pre className="mt-4 overflow-x-auto text-[13px] leading-6" dir="ltr" style={{ background: "var(--lx-sunk)", padding: "14px 16px" }}>{curl}</pre>
+        <pre className="mt-3 overflow-x-auto text-[13px] leading-6" dir="ltr" style={{ background: "var(--lx-sunk)", padding: "14px 16px" }}>{EXAMPLE}</pre>
+        <p className="lx-mute mt-3 max-w-3xl text-[14px] leading-7">{L(
+          `שולחים מהשרת שלכם, עם הכותרת Authorization. מתקבל שם באנגלית, שם בעברית שהמילון של הרדאר מכיר, קישור לדף מוצר באליאקספרס או בכל חנות. עד ${FREE_KEY.perMinute} בדיקות בדקה. בזמן הסריקה של הבוקר (בערך 07:40–09:40 שעון ישראל) המפתח עונה ממדידות של חצי השעה האחרונה, כדי שהסריקה של הרדאר תרוץ במלואה.`,
+          `Send from your own server, with the Authorization header. It takes an English name, a Hebrew name the radar's dictionary knows, or a link to a product page on AliExpress or any store. Up to ${FREE_KEY.perMinute} checks a minute. During the radar's morning reading (about 05:40–07:40 UTC) the key answers from readings of the last 30 minutes, so the radar's own reading runs in full.`,
+        )}</p>
+      </section>
+
+      <section className="lx-wrap mt-12" aria-labelledby="keys-paid">
+        <div className="lx-card p-5" style={{ boxShadow: "none", border: "1px solid var(--lx-line-strong)" }}>
+          <h2 id="keys-paid" className="flex items-center gap-2 text-[20px] font-black"><Lock size={18} aria-hidden="true" /> {L("התחזיות החתומות: למנויים בתשלום", "The sealed forecasts: for paying subscribers")}</h2>
+          <p className="mt-2 max-w-3xl text-[15px] leading-7">{L(
+            "התחזיות שהרדאר נועל כל בוקר בביטקוין, לפני שהן נפתחות לכולם, זמינות למנויי Pro ו־Business. המפתח החינמי עונה על השוק של מוצר שאתם שולחים.",
+            "The forecasts the radar locks in Bitcoin every morning, before they open to everyone, are for Pro and Business subscribers. The free key answers about the market of a product you send.",
+          )}</p>
+          <a href={PLANS_URL.replace("https://likelink2.vercel.app", "")} className="lx-btn lx-btn-ink mt-3">{L("למסלולים בתשלום", "See the paid plans")}</a>
+        </div>
+      </section>
+
+      <section className="lx-wrap mt-12 mb-16" aria-labelledby="keys-terms">
+        <h2 id="keys-terms" className="lx-display text-[22px] md:text-[28px]">{L("התנאים", "The terms")}</h2>
+        <ul className="mt-3 grid gap-2">
+          {(he ? KEY_TERMS.he : KEY_TERMS.en).map((t) => <li key={t} className="flex items-start gap-2 text-[14px] leading-7"><Check size={16} className="mt-1 shrink-0" aria-hidden="true" /> <span>{t}</span></li>)}
+        </ul>
+        <p className="lx-mute mt-2 text-[12px]" dir="ltr">{KEY_TERMS.version}</p>
+      </section>
+    </>
+  );
+}
