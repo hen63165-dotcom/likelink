@@ -59,7 +59,7 @@ import { STORE_GALLERY_PICKS, lookLabel, lookOf } from "../../lib/looks.js";
 import { rankProducts } from "../../lib/skills/catalogRules.js";
 import { SELLER_REVIEWED } from "../../lib/reelsFeed.js";
 import { storefrontPosts, reelsFeedOrder } from "../../lib/homeShowcase.js";
-import { productKind, shopKinds } from "../../lib/siteMap.js";
+import { groupOfKind, productKind, shopGroups, shopKinds } from "../../lib/siteMap.js";
 import {
   categoryName,
   CollectionCard,
@@ -370,11 +370,18 @@ export function ProductsPage({ graph, category }) {
   const [only, setOnly] = useQueryParam("only");
   const [kind, setKind] = useQueryParam("kind");
   const [group, setGroup] = useQueryParam("group");
-  const groupNow = CATEGORY_GROUPS.find((g) => g.id === group && g.id !== "all") || null;
+  // The place first (תכשיטים, אופנה ונעליים…), then the kinds under it (6.12, the owner: "a category, jewellery, and
+  // under it ring, earrings"). A kind's address (/products?kind=rings, from the menu) opens inside its own place.
+  const groupNow = CATEGORY_GROUPS.find((g) => g.id !== "all" && g.id === (group || groupOfKind(kind))) || null;
   const priced = hasStorePrices(graph.products);
-  // The kinds of item this view really has (rings, bracelets…); a chip row only when there are two or more.
+  // The places that hold products (every place while the catalog is still loading).
+  const places = useMemo(() => {
+    const held = new Set(shopGroups(graph.products).map((g) => g.id));
+    return CATEGORY_GROUPS.filter((g) => g.id === "all" || !graph.products.length || held.has(g.id));
+  }, [graph.products]);
+  // The kinds of item this place really has (rings, earrings…); a chip row only inside a place, with two or more.
   const inCategory = graph.products.filter((p) => (!category || p.category === category) && (!groupNow || groupOf(p) === groupNow.id));
-  const kinds = shopKinds(inCategory);
+  const kinds = groupNow ? shopKinds(inCategory).sort((a, b) => groupNow.kinds.findIndex((k) => k.toLowerCase() === a.id) - groupNow.kinds.findIndex((k) => k.toLowerCase() === b.id)) : [];
   const kindNow = kinds.find((k) => k.id === kind) || null;
   const band = priced ? PRICE_BANDS.find((b) => b.id === price) : null;
   // Products with a playable, labelled video (graph.reels holds only playable media).
@@ -397,21 +404,22 @@ export function ProductsPage({ graph, category }) {
 
   return (
     <>
-      <PageHero kicker={<><Package size={14} /> {L("חנות", "Shop")}</>} title={kindNow ? (lang === "he" ? kindNow.he : kindNow.en) : groupNow ? (lang === "he" ? groupNow.he : groupNow.en) : category ? categoryName(category, lang) : L("כל המוצרים", "All products")} sub={L(heCount(list.length, "products"), enCount(list.length, "products"))}>
-        {/* The five places to browse (30.11): one tap, one row, the same words on every visit. */}
+      <PageHero kicker={<><Package size={14} /> {L("חנות", "Shop")}{kindNow && groupNow ? <> · {lang === "he" ? groupNow.he : groupNow.en}</> : null}</>} title={kindNow ? (lang === "he" ? kindNow.he : kindNow.en) : groupNow ? (lang === "he" ? groupNow.he : groupNow.en) : category ? categoryName(category, lang) : L("כל המוצרים", "All products")} sub={L(heCount(list.length, "products"), enCount(list.length, "products"))}>
+        {/* The places to browse (30.11): one tap, one row, the same words on every visit. */}
         <div className="ll-groups" role="group" aria-label={L("קטגוריות", "Categories")}>
-          {CATEGORY_GROUPS.map((g) => {
+          {places.map((g) => {
             const on = g.id === "all" ? !groupNow : groupNow?.id === g.id;
             return <button key={g.id} type="button" className="ll-group" aria-pressed={on} onClick={() => { setGroup(g.id === "all" ? "" : g.id); setKind(""); }}>{lang === "he" ? g.he : g.en}</button>;
           })}
         </div>
-        {/* The five places replace the older category row here; /products/<category> addresses still work. */}
+        {/* The places replace the older category row here; /products/<category> addresses still work. Under the
+            chosen place, its kinds: "כל התכשיטים", then טבעות, עגילים… */}
         {kinds.length >= 2 ? (
-          <div className="-mx-4 mt-6 overflow-x-auto px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: "none" }}>
-            <div className="flex w-max gap-2" role="group" aria-label={L("סוג מוצר", "Kind of item")}>
-              <button type="button" className="lx-chip" aria-pressed={!kindNow} onClick={() => setKind("")}>{L("הכל", "All")}</button>
+          <div className="-mx-4 mt-4 overflow-x-auto px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: "none" }}>
+            <div className="ll-kinds flex w-max gap-2" role="group" aria-label={L("סוג מוצר", "Kind of item")}>
+              <button type="button" className="lx-chip" aria-pressed={!kindNow} onClick={() => { setGroup(groupNow.id); setKind(""); }}>{L(groupNow.allHe, groupNow.allEn)}</button>
               {kinds.map((k) => (
-                <button key={k.id} type="button" className="lx-chip" aria-pressed={kindNow?.id === k.id} onClick={() => setKind(kindNow?.id === k.id ? "" : k.id)}>
+                <button key={k.id} type="button" className="lx-chip" aria-pressed={kindNow?.id === k.id} onClick={() => { setGroup(groupNow.id); setKind(kindNow?.id === k.id ? "" : k.id); }}>
                   {lang === "he" ? k.he : k.en} <span className="opacity-60">{k.count}</span>
                 </button>
               ))}

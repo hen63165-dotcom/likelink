@@ -219,9 +219,19 @@ function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) 
           </ul>
           {shopSubs.length ? (
             <>
-              <p className="lx-dd-group">{L("החנות לפי סוג", "The shop by kind")}</p>
+              {/* The shop by place, each with its kinds under it: תכשיטים → טבעות · עגילים · צמידים · שרשראות. */}
+              <p className="lx-dd-group">{L("החנות לפי קטגוריה", "The shop by category")}</p>
               <ul className="lx-dd-list">
-                {shopSubs.map((c) => <li key={c.to}>{row(c, " lx-dd-child")}</li>)}
+                {shopSubs.map((c) => (
+                  <li key={c.to}>
+                    {row(c, " lx-dd-child lx-dd-place")}
+                    {c.subs?.length ? (
+                      <ul className="lx-dd-kinds" aria-label={label(c)}>
+                        {c.subs.map((k) => <li key={k.to}><Go to={k.to} onClick={onClose} className="lx-dd-kind">{label(k)}</Go></li>)}
+                      </ul>
+                    ) : null}
+                  </li>
+                ))}
               </ul>
             </>
           ) : null}

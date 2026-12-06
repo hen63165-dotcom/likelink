@@ -88,13 +88,16 @@ export function editorialTitle(product) {
   return circleOf(product)?.he || "מוצר מהמדף";
 }
 
-// The five places to browse (the owner, 30.11). A product sits where its own kind says; everything sits in "הכל".
+// The places to browse (the owner, 30.11), each with the kinds of item under it (6.12, the owner: "where it says only
+// ring, earrings, make it a category, jewellery, and under it ring, earrings"). A product sits where its own kind
+// says; everything sits in "הכל". The kinds are listed in the order a shopper reads them (src/lib/siteMap.js shopGroups).
 export const CATEGORY_GROUPS = Object.freeze([
   { id: "all", he: "הכל", en: "All" },
-  { id: "fashion", he: "אופנה ונעליים", en: "Fashion & shoes", kinds: ["Shoes", "Dresses", "Clothing", "Men", "Fitness"], words: ["אופנה", "בגד", "חולצ", "שמל", "סוודר", "קרדיגן", "נעל", "סניקרס", "מגפ", "fashion", "clothing", "shoes", "apparel"] },
-  { id: "accessories", he: "תיקים ואקססוריז", en: "Bags & accessories", kinds: ["Bags", "Rings", "Bracelets", "Earrings", "Necklaces", "Watches"], words: ["תיק", "חגור", "משקפ", "תכשיט", "accessor", "jewel", "bag", "watch"] },
-  { id: "beauty", he: "ביוטי וטיפוח", en: "Beauty & care", kinds: ["Makeup", "Skincare", "Hair"], words: ["איפור", "טיפוח", "שיער", "beauty", "makeup", "skincare", "hair"] },
-  { id: "home", he: "בית וגאדג'טים", en: "Home & gadgets", kinds: ["Kitchen", "Home", "Gadgets", "Headphones", "Car", "Pets", "Kids", "Gaming"], words: ["מטבח", "בית", "גאדג", "kitchen", "home", "gadget", "electronic"] },
+  { id: "jewelry", he: "תכשיטים", en: "Jewelry", allHe: "כל התכשיטים", allEn: "All jewelry", kinds: ["Rings", "Earrings", "Bracelets", "Necklaces"], words: ["תכשיט", "jewel"] },
+  { id: "fashion", he: "אופנה ונעליים", en: "Fashion & shoes", allHe: "כל האופנה והנעליים", allEn: "All fashion & shoes", kinds: ["Shoes", "Dresses", "Clothing", "Men", "Fitness"], words: ["אופנה", "בגד", "חולצ", "שמל", "סוודר", "קרדיגן", "נעל", "סניקרס", "מגפ", "fashion", "clothing", "shoes", "apparel"] },
+  { id: "accessories", he: "תיקים ואקססוריז", en: "Bags & accessories", allHe: "כל התיקים והאקססוריז", allEn: "All bags & accessories", kinds: ["Bags", "Watches"], words: ["תיק", "חגור", "משקפ", "accessor", "bag", "watch"] },
+  { id: "beauty", he: "ביוטי וטיפוח", en: "Beauty & care", allHe: "כל הביוטי והטיפוח", allEn: "All beauty & care", kinds: ["Makeup", "Skincare", "Hair"], words: ["איפור", "טיפוח", "שיער", "beauty", "makeup", "skincare", "hair"] },
+  { id: "home", he: "בית וגאדג'טים", en: "Home & gadgets", allHe: "כל הבית והגאדג'טים", allEn: "All home & gadgets", kinds: ["Kitchen", "Home", "Gadgets", "Headphones", "Car", "Pets", "Kids", "Gaming"], words: ["מטבח", "בית", "גאדג", "kitchen", "home", "gadget", "electronic"] },
 ]);
 
 /** The group a product belongs to (by its own kind, else its category's words), or null (then only "הכל"). */

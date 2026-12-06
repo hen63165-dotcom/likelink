@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { productKind, shopKinds, visibleMenu } from "../src/lib/siteMap.js";
+import { groupOfKind, productKind, shopGroups, shopKinds, visibleMenu } from "../src/lib/siteMap.js";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
@@ -49,7 +49,11 @@ test("the menu lists a section only when it has something to show; one creator i
   const menu = visibleMenu(MENU, graph);
   const types = menu.map((n) => n.type);
   assert.deepEqual(types, ["products", "creator", "deals", "size"], "no empty videos, one collection or no trends");
-  assert.equal(menu[0].subs.map((s) => s.he).join(","), "טבעות,צמידים,עגילים");
+  // 6.12 (the owner): the shop by category, each with its kinds under it: תכשיטים → טבעות · עגילים · צמידים.
+  assert.equal(menu[0].subs.map((s) => s.he).join(","), "תכשיטים");
+  assert.equal(menu[0].subs[0].to, "/products?group=jewelry");
+  assert.equal(menu[0].subs[0].subs.map((s) => s.he).join(","), "טבעות,עגילים,צמידים");
+  assert.equal(menu[0].subs[0].subs[0].to, "/products?kind=rings");
   assert.equal(menu[1].to, "/u/alyostyle");
   assert.equal(menu[1].he, "החנות של ALYOSTYLE");
   const two = visibleMenu(MENU, { ...graph, creators: [{ slug: "a", name: "A" }, { slug: "b", name: "B" }], reels: [{ id: "v" }], collections: [{}, {}], trends: [{}] });
@@ -71,4 +75,46 @@ test("the shell and the shop use it: menu, footer and dock; kind chips; no zero 
   // 30.11 (the owner): the store's five places (הכל · אופנה ונעליים · תיקים ואקססוריז · ביוטי וטיפוח · בית וגאדג'טים) replace
   // the per-category chip row on /products; the kinds row stays the second step.
   assert.match(pages, /className="ll-groups"/, "the store opens with its five places");
+});
+
+test("the shop's categories: jewellery is its own place, with ring, earrings, bracelets and necklaces under it (6.12)", () => {
+  const mixed = [
+    ...products,
+    P("n1", "שרשרת תליון לב זהב"),
+    P("bag", "תיק צד קטן מעור", "Bags"),
+    P("w1", "שעון יד נשים מינימליסטי", "Watches"),
+    P("s1", "נעלי בלט שטוחות", "Shoes"),
+    P("o1", "מקליט קול דיגיטלי", "Other"),
+  ];
+  const groups = shopGroups(mixed);
+  assert.deepEqual(groups.map((g) => [g.he, g.count]), [["תכשיטים", 6], ["אופנה ונעליים", 1], ["תיקים ואקססוריז", 2]]);
+  assert.deepEqual(groups[0].kinds.map((k) => [k.he, k.count]), [["טבעות", 1], ["עגילים", 1], ["צמידים", 3], ["שרשראות", 1]], "the place's own order, real counts");
+  assert.deepEqual(groups[2].kinds.map((k) => k.he), ["תיקים", "שעונים"], "bags and watches stay together, jewellery left");
+  assert.equal(groupOfKind("rings"), "jewelry");
+  assert.equal(groupOfKind("earrings"), "jewelry");
+  assert.equal(groupOfKind("bags"), "accessories");
+  assert.equal(groupOfKind(""), "");
+  assert.deepEqual(shopGroups([]), []);
+  // Every kind the shop knows sits in exactly one place, so no kind is left out of the menu.
+  for (const k of shopKinds(mixed)) assert.ok(groupOfKind(k.id), k.id);
+});
+
+test("the store page and the menu draw the place first and its kinds under it", () => {
+  const pages = read("src/components/discover/pages.jsx");
+  const store = pages.slice(pages.indexOf("export function ProductsPage("), pages.indexOf("\nexport function ", pages.indexOf("export function ProductsPage(") + 20));
+  assert.match(store, /g\.id === \(group \|\| groupOfKind\(kind\)\)/, "a kind's address opens inside its own place");
+  assert.match(store, /const kinds = groupNow \? shopKinds\(inCategory\)/, "the kinds row only inside a place");
+  assert.match(store, /L\(groupNow\.allHe, groupNow\.allEn\)/, "\"כל התכשיטים\" first");
+  assert.match(store, /places\.map\(\(g\) =>/, "only the places that hold products");
+  const shell = read("src/components/discover/PublicShell.jsx");
+  assert.match(shell, /L\("החנות לפי קטגוריה", "The shop by category"\)/);
+  assert.match(shell, /className="lx-dd-kinds"/);
+  assert.doesNotMatch(shell, /החנות לפי סוג/);
+  // The menu sheet is fixed from under the header to the bottom of the screen; a backdrop-filter on the header would
+  // make the header its box (6.12: on a phone it shrank to 38px). The frost lives on the header's ::before instead.
+  const css = read("src/public.css");
+  const header = [...css.matchAll(/(^|\n)\.lx \.lx-top \{([^}]*)\}/g)].map((m) => m[2]);
+  assert.ok(header.length, "the editorial header rule");
+  for (const rule of header) assert.match(rule, /(?:^|;)\s*backdrop-filter: none;/, "the header itself is never frosted");
+  assert.match(css, /\.lx \.lx-top::before \{[^}]*backdrop-filter: saturate\(1\.6\) blur\(22px\)/);
 });

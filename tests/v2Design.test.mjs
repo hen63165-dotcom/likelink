@@ -459,8 +459,10 @@ test("clean trademark-safe Hebrew titles: no brand, no Latin word, no number, no
 
 test("the store's five places and its words: one row of pills, a real deal only by the radar's record, ratings never shown", async () => {
   const { CATEGORY_GROUPS, groupOf, dealBadge } = await import("../src/lib/v2/editorial.js");
-  assert.deepEqual(CATEGORY_GROUPS.map((g) => g.he), ["הכל", "אופנה ונעליים", "תיקים ואקססוריז", "ביוטי וטיפוח", "בית וגאדג'טים"]);
-  assert.equal(groupOf({ title: "צמיד טניס מואסניט" }), "accessories");
+  assert.deepEqual(CATEGORY_GROUPS.map((g) => g.he), ["הכל", "תכשיטים", "אופנה ונעליים", "תיקים ואקססוריז", "ביוטי וטיפוח", "בית וגאדג'טים"]);
+  assert.equal(groupOf({ title: "צמיד טניס מואסניט" }), "jewelry", "6.12: jewellery is its own place");
+  assert.equal(groupOf({ title: "תיק צד קטן" }), "accessories");
+  for (const g of CATEGORY_GROUPS.slice(1)) assert.ok(g.allHe?.startsWith("כל ה") && g.allEn?.startsWith("All "), g.id);
   assert.equal(groupOf({ title: "סוודר נשים סרוג" }), "fashion");
   assert.equal(groupOf({ title: "x", category: "Kitchen" }), "home");
   // 5.12: a sale badge only by the radar's own price record (dealTruth.js), never the seller's list price.

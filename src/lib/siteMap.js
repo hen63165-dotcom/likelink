@@ -8,6 +8,7 @@
 // the shop is split by the kind of item a shopper looks for (rings,
 // bracelets…), and a single creator's shop is named instead of a list of one.
 import { SHOP_CIRCLES, circleOf } from "./homeShowcase.js";
+import { CATEGORY_GROUPS, groupOf } from "./v2/editorial.js";
 
 const kindId = (c) => c.en.toLowerCase();
 
@@ -33,6 +34,31 @@ export function shopKinds(products = []) {
   }));
 }
 
+/** The place a kind of item belongs to ("rings" → "jewelry"), or "" when no place lists it. */
+export function groupOfKind(kindId) {
+  const g = CATEGORY_GROUPS.find((x) => (x.kinds || []).some((k) => k.toLowerCase() === String(kindId || "")));
+  return g ? g.id : "";
+}
+
+/**
+ * The shop's places that hold products, in the store's order, each with its kinds under it (6.12, the owner: "a
+ * category, jewellery, and under it ring, earrings"). A kind is listed in the place's own order (Rings, Earrings,
+ * Bracelets, Necklaces) with its real count; a place's count is every product it holds, a product with no kind too.
+ */
+export function shopGroups(products = []) {
+  const list = Array.isArray(products) ? products : [];
+  const out = [];
+  for (const g of CATEGORY_GROUPS) {
+    if (g.id === "all") continue;
+    const inside = list.filter((p) => groupOf(p) === g.id);
+    if (!inside.length) continue;
+    const found = new Map(shopKinds(inside).map((k) => [k.id, k]));
+    const kinds = (g.kinds || []).map((k) => found.get(k.toLowerCase())).filter(Boolean);
+    out.push({ id: g.id, he: g.he, en: g.en, count: inside.length, to: `/products?group=${g.id}`, kinds });
+  }
+  return out;
+}
+
 // A section is listed only when it has enough to be worth a visit.
 const HAS = {
   reels: (g) => (g.reels || []).length > 0,
@@ -43,7 +69,7 @@ const HAS = {
 };
 
 /**
- * The menu the visitor sees: the shop with its kinds under it, then only the
+ * The menu the visitor sees: the shop with its places and their kinds under it, then only the
  * sections that have content. With one creator, "יוצרים" becomes that
  * creator's shop. Without a graph (pages outside the catalog) the full menu
  * stays, minus the kinds.
@@ -54,7 +80,18 @@ export function visibleMenu(menu = [], graph = null) {
   const out = [];
   for (const n of menu) {
     if (n.kinds) {
-      out.push({ ...n, subs: kinds.length >= 2 ? kinds.map((k) => ({ to: k.to, type: `kind:${k.id}`, he: k.he, en: k.en })) : [] });
+      // The shop by place (תכשיטים, אופנה ונעליים…), each with its kinds under it once it has two or more.
+      const groups = kinds.length >= 2 ? shopGroups(graph.products) : [];
+      out.push({
+        ...n,
+        subs: groups.map((g) => ({
+          to: g.to,
+          type: `group:${g.id}`,
+          he: g.he,
+          en: g.en,
+          subs: g.kinds.length >= 2 ? g.kinds.map((k) => ({ to: k.to, type: `kind:${k.id}`, he: k.he, en: k.en })) : [],
+        })),
+      });
       continue;
     }
     const has = HAS[n.type];

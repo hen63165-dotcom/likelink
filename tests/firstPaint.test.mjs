@@ -40,8 +40,11 @@ test("first paint: the editorial canvas, chosen by the public site's own rule", 
 
 test("first paint: the security policy allows exactly the inline theme script", () => {
   const html = read("index.html");
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  assert.equal(scripts.length, 1, "one inline script in the shell");
-  const hash = `sha256-${createHash("sha256").update(scripts[0]).digest("base64")}`;
+  // Plain text search (never a tag-matching pattern): the shell's one bare <script> opener, up to its closer.
+  const open = "<script>";
+  const at = html.indexOf(open);
+  assert.ok(at > 0 && html.indexOf(open, at + 1) === -1, "one inline script in the shell");
+  const body = html.slice(at + open.length, html.indexOf("</" + "script>", at));
+  const hash = `sha256-${createHash("sha256").update(body).digest("base64")}`;
   assert.ok(read("vercel.json").includes(`'${hash}'`), `vercel.json's script-src names ${hash}`);
 });
