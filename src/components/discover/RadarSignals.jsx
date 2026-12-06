@@ -12,6 +12,7 @@ import {
 } from "../../lib/radar/signals.js";
 import { Go, useL } from "./kit";
 import { DealCompass } from "./DealCompass.jsx";
+import { MerchantUnit } from "./MerchantUnit.jsx";
 import "./radarSignals.css";
 
 const PAGE = 24;
@@ -241,6 +242,10 @@ function SignalDrawer({ r, board, onClose, onExit }) {
                   <span className="rs-example-go">{L("לצפייה במודעה", "View the listing")} <ExternalLink size={13} aria-hidden="true" /><span className="rs-ad">{L("פרסומת", "Ad")}</span></span>
                 </span>
               </a>
+              {/* 🧮 The merchant unit: the example's own store price → the price, the profit and the store file. */}
+              {r.pick.itemId && r.pick.price ? (
+                <MerchantUnit product={{ id: String(r.pick.itemId), title: r.pick.title, cost: Number(r.pick.price), image: r.pick.image, checkedAt: r.pick.checkedAt, kind: r.kind || "" }} signal={r} live />
+              ) : null}
             </section>
           ) : null}
 
