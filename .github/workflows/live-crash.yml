@@ -30,15 +30,14 @@ jobs:
           node-version: 22
       - name: Install the Playwright module (the browsers come with the image)
         run: npm install --prefix /tmp/pw --no-audit --no-fund playwright@1.56.1 >/dev/null
-      - name: Build this branch unminified and serve it on the runner
-        run: |
-          npm ci --no-audit --no-fund >/dev/null
-          npx vite build --minify false >/tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
-          nohup npx vite preview --port 4173 --strictPort --host 127.0.0.1 >/tmp/preview.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
-      - name: Probe
+      - name: Build this branch unminified, serve it on the runner, and probe (one step, so the server lives)
         env:
           PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
           LOCAL: http://127.0.0.1:4173
           PAGES: ${{ github.event.inputs.pages || '/,/products,/radar,/magic' }}
-        run: node scripts/audit/live-crash.mjs
+        run: |
+          npm ci --no-audit --no-fund >/dev/null
+          npx vite build --minify false >/tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+          npx vite preview --port 4173 --strictPort --host 127.0.0.1 >/tmp/preview.log 2>&1 &
+          node -e 'const t=Date.now();(async function w(){try{await fetch("http://127.0.0.1:4173/");}catch{if(Date.now()-t<30000)return setTimeout(w,500);}})()'
+          node scripts/audit/live-crash.mjs
