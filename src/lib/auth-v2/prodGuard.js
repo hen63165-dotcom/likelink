@@ -19,6 +19,8 @@
 // (legacy likelink.com/.app are NOT ours and are intentionally excluded).
 // Source of truth: src/constants/domain.js. Add every custom domain here.
 const KNOWN_PRODUCTION_HOSTS = [
+  "likelink.ai",
+  "www.likelink.ai",
   "likelink2.vercel.app",
 ];
 

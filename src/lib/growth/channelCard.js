@@ -14,7 +14,7 @@
 import { featuresOf, hebrewName } from "./channelEngine.js";
 
 export const CARD = Object.freeze({
-  site: "https://likelink2.vercel.app",
+  site: "https://likelink.ai",
   join: "https://t.me/likelink_deals",
   maxName: 48,
   jump: 40, // a weekly rise in orders called "זינוק" (the new products' riser line)

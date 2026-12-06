@@ -22,6 +22,85 @@
       "schedule": "0 3 * * *"
     }
   ],
+  "redirects": [
+    {
+      "source": "/admin",
+      "has": [
+        {
+          "type": "host",
+          "value": "likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/admin",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/admin/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/v2-account",
+      "has": [
+        {
+          "type": "host",
+          "value": "likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/v2-account",
+      "permanent": false
+    },
+    {
+      "source": "/admin",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/admin",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/admin/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/v2-account",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/v2-account",
+      "permanent": false
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.likelink.ai"
+        }
+      ],
+      "destination": "https://likelink.ai/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/v2/:path*",

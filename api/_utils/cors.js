@@ -7,7 +7,7 @@
  *
  * APPROVED ORIGINS:
  *   - localhost (development)
- *   - https://likelink2.vercel.app (production)
+ *   - https://likelink.ai and https://www.likelink.ai (production), https://likelink2.vercel.app (the sign-in address)
  *   - https://mylikelink.netlify.app (our second storefront: Netlify serves the
  *     same build and proxies /api to the Supabase Edge Function)
  *   - any custom domain listed in the PUBLIC_ORIGIN / ALLOWED_ORIGINS env vars
@@ -40,6 +40,9 @@ const APPROVED_ORIGINS = new Set([
   "http://127.0.0.1:3000",
   "http://127.0.0.1:5173",
   "https://likelink2.vercel.app",
+  // likelink.ai (bought 2026-12; the main address from 6.12) and its www.
+  "https://likelink.ai",
+  "https://www.likelink.ai",
   // Our own Netlify site (exact host only — never *.netlify.app).
   "https://mylikelink.netlify.app",
   ...String(process.env.PUBLIC_ORIGIN || "")

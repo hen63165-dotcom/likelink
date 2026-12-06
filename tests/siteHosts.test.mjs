@@ -1,0 +1,44 @@
+// likelink.ai, the address the owner bought (6.12: "זה לא הדומיין שקניתי עדיין מופיע תסדר"). These tests pin:
+// the API trusts the new address and its www; the address people see in links the site sends (the channel's
+// buttons, the Instagram DM bot) is likelink.ai; the passkeys stay on the sign-in address they were made for
+// (radar-v2/edge/webauthn.js, frozen until 29.12), so /admin and /v2-account on the new host go there; www goes
+// to the bare address. The canonical PRODUCTION_ORIGIN (src/constants/domain.js, pinned) is unchanged until after
+// the freeze.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { SIGNIN_ORIGIN, SITE_HOSTS, SITE_ORIGIN } from "../src/lib/siteHosts.js";
+import { isApprovedOrigin } from "../api/_utils/cors.js";
+import { CARD } from "../src/lib/growth/channelCard.js";
+
+test("the two addresses: likelink.ai for people, likelink2.vercel.app for the passkeys", () => {
+  assert.equal(SITE_ORIGIN, "https://likelink.ai");
+  assert.equal(SIGNIN_ORIGIN, "https://likelink2.vercel.app");
+  assert.deepEqual([...SITE_HOSTS].sort(), ["likelink.ai", "likelink2.vercel.app", "www.likelink.ai"]);
+  assert.equal(CARD.site, SITE_ORIGIN, "the channel's buttons open the new address");
+});
+
+test("the API trusts the new address and its www, and still never a host we do not own", () => {
+  for (const o of ["https://likelink.ai", "https://www.likelink.ai", "https://likelink2.vercel.app"]) assert.equal(isApprovedOrigin(o), true, o);
+  for (const o of ["https://likelink.com", "https://evil-likelink.ai", "https://likelink.ai.evil.com", "http://likelink.ai"]) assert.equal(isApprovedOrigin(o), false, o);
+});
+
+test("on likelink.ai, the passkey pages go to the sign-in address; www goes to the bare address", () => {
+  const { redirects = [] } = JSON.parse(readFileSync("vercel.json", "utf8"));
+  const on = (host) => redirects.filter((r) => (r.has || []).some((h) => h.type === "host" && h.value === host));
+  for (const host of ["likelink.ai", "www.likelink.ai"]) {
+    const sources = on(host).map((r) => r.source);
+    for (const p of ["/admin", "/admin/:path*", "/v2-account"]) assert.ok(sources.includes(p), `${host}${p}`);
+    for (const r of on(host).filter((x) => x.source !== "/:path*")) assert.match(r.destination, /^https:\/\/likelink2\.vercel\.app\//);
+  }
+  const www = on("www.likelink.ai").find((r) => r.source === "/:path*");
+  assert.equal(www?.destination, "https://likelink.ai/:path*");
+  assert.ok(!on("likelink2.vercel.app").length, "the sign-in address itself redirects nowhere");
+});
+
+test("the home's passkey sign-in and the Instagram DM bot use the right address", () => {
+  const home = readFileSync("src/components/discover/radarHome.jsx", "utf8");
+  assert.match(home, /window\.location\.origin !== SIGNIN_ORIGIN/);
+  const bot = readFileSync("scripts/instagram/comment-bot.mjs", "utf8");
+  assert.match(bot, /import \{ SITE_ORIGIN as PRODUCTION_ORIGIN \} from "\.\.\/\.\.\/src\/lib\/siteHosts\.js"/);
+});
