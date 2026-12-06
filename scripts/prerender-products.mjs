@@ -212,6 +212,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const card = datasetCard(radarBoard, priceIndex);
     writeFileSync(join(ROOT, "dist/radar/dataset.json"), `${JSON.stringify(card, null, 1)}\n`);
     radarCard = card;
+    // 🔍 The reviewer's kit (src/lib/radar/auditKit.js; the owner, 6.12): every statement of the radar with its
+    // numbers, the bar written in advance and its status, the day's signed root, for anyone to recompute with
+    // /audit.py. Written only from a readable board.
+    const { auditKit, auditHtml } = await import("../src/lib/radar/auditKit.js");
+    const kit = auditKit(radarBoard);
+    writeFileSync(join(ROOT, "dist/audit.json"), `${JSON.stringify(kit, null, 1)}\n`);
+    writeFileSync(join(ROOT, "dist/audit.html"), auditHtml(kit));
   }
   // /llms.txt carries the radar's record as of this build (radarDataset.js auditLines); without a
   // readable board the marker line is simply removed.

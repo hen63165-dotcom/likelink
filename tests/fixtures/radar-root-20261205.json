@@ -1,0 +1,12 @@
+{
+ "about": "The trend radar's public signed root of 2026-12-05, copied from its public board (ledger), for the reviewer's kit tests.",
+ "d": "2026-12-05",
+ "sha256": "1a7c7bcd8e687e6bb82899b8a9a8a976b277fccd3b60516e1530aca4d287dd1a",
+ "count": 13,
+ "text": "stages=99511e49472851b086027c5d4542df29fc72a6e6421f1a1f017c59eaafe48ba0\nluck=b9b42bdd104e3db3fbb1cd6ad8725c933880c6fefd803277aa064600ce211270\nbaseline=9b11d6ad5708e937ae72e3511fafa9725e3989bd203c6a36be6a15408dbe999e\nversus=065bd85ed7ff40c7612efe2be6b9a5e4fce314b74105ee8db639ae9dd1531a2e\ntakeoff=35f4a67384fc0e1dd62c330162cc9b25ca39054b86e1100792e69067d0a4ce33\nfresh=84b947bdab8c27bf798b29e0dc19bb8c76c4d2000727eff62b55833b87adedd7\nnoise=cb1f6231ae7654a96188205f7d947c93c24c891c29d3a3af620c19b16a324675\nsupply=1899f40d48e9f68197e201f32ea5e8545b630ec2a8906daac0b04dda7508cf64\nbrain=167fd4c69fe8b64afd4b70f622b986c65cc2772a1d9a631dbdc020a011dba6f6\npromise=4bbf5fdba59b70c4d30d6eeab7e8ca37c57e81d871a0f67df76288cb3192ad8c\nwindow=e05bc193e1c25965633fdfa7c091590839d46af119aa8f6f0b4dd3d838313053\nprices=42121129ec30d0423c9554a961e6f9d614c19949fcdf2128dadf514bfd9ec5bf\nrun=934f4af5abf834bcafdf9172985a3dfcba11bae123bff8ba011068021ad1b890",
+ "sig": {
+  "alg": "Ed25519",
+  "kid": "8bf2d5afd249affc",
+  "b64": "BDLye2N83svGdpeNMepjHT9RUVNm4IdPOLiNggnFq2zDM1PS5vZOWWTF4Tjx056h4t9gJkiLdfSgDIShgnOECw=="
+ }
+}
