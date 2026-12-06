@@ -16,12 +16,14 @@ const ENGINES = [
   { name: "chromium-android", type: chromium, device: devices["Pixel 7"] },
 ];
 const FORWARD = /^\/(api|radar|media|\.well-known|ledger)\//;
+// SHOTS=<dir>: also photograph each page of the local build (the whole page, phone and computer) for a person's eye.
+const SHOTS = process.env.SHOTS || "";
 
 const clip = (s, n = 1600) => String(s || "").slice(0, n);
 
-async function visit(engine, base, path) {
+async function visit(engine, base, path, shot = "") {
   const browser = await engine.type.launch();
-  const context = await browser.newContext({ ...engine.device, locale: "he-IL" });
+  const context = await browser.newContext({ ...(engine.device || {}), ...(engine.viewport ? { viewport: engine.viewport } : {}), locale: "he-IL" });
   const page = await context.newPage();
   const errors = [];
   const consoleErrors = [];
@@ -43,6 +45,11 @@ async function visit(engine, base, path) {
   try {
     await page.goto(`${base}${path}`, { waitUntil: "load", timeout: 60000 });
     await page.waitForTimeout(9000);
+    if (shot) {
+      await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 250)); } window.scrollTo(0, 0); });
+      await page.waitForTimeout(2500);
+      await page.screenshot({ path: shot, fullPage: true });
+    }
     ({ heal, boundary } = await page.evaluate(() => ({
       heal: window.__LIKELINK_HEAL__ || null,
       boundary: /משהו השתבש|Something went wrong/.test(document.body?.innerText || ""),
@@ -67,6 +74,18 @@ for (const base of bases) {
       if (r.heal) console.log(`heal: ${clip(r.heal.error, 600)}\ncomponent stack:${clip(r.heal.stack, 1400)}`);
       for (const e of r.errors.slice(0, 4)) console.log(`uncaught: ${e}`);
       for (const e of [...new Set(r.consoleErrors)].filter((x) => !/Failed to load resource/.test(x)).slice(0, 6)) console.log(`console: ${e}`);
+    }
+  }
+}
+if (SHOTS && LOCAL) {
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync(SHOTS, { recursive: true });
+  const desk = { name: "desktop", type: chromium, viewport: { width: 1366, height: 900 } };
+  for (const engine of [ENGINES[0], desk]) {
+    for (const path of PAGES) {
+      const file = `${SHOTS}/${engine.name}${path.replace(/[^a-z0-9]+/gi, "_") || "_home"}.png`;
+      const r = await visit(engine, LOCAL, path, file);
+      console.log(`shot ${file}: ${r.boundary ? "ERROR SCREEN" : "drawn"}`);
     }
   }
 }

@@ -1,0 +1,91 @@
+/* ============================================================
+   The home's storefront (StoreFront.jsx), in a big fashion store's line (the owner, 6.12, with Terminal X's pages):
+   one campaign picture across the top, the categories as big picture tiles, rows of products that scroll sideways on a
+   phone, a wide jewellery picture with its kinds on white under it. The site's editorial language: near-white ground,
+   obsidian words and buttons, square corners, the product's own photo doing the work. Scoped to .lx and .txh-*.
+   ============================================================ */
+
+.lx .txh { display: block; padding-bottom: 8px; }
+.lx .txh-sec { max-width: 1280px; margin: 0 auto; padding: 40px 16px 0; }
+@media (min-width: 768px) { .lx .txh-sec { padding: 64px 32px 0; } }
+
+/* A section's head: its name, one line on what it holds, and the way to all of it. */
+.lx .txh-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.lx .txh .txh-title { max-width: none; margin: 0; font-family: inherit; font-size: clamp(24px, 6vw, 34px); font-weight: 900; line-height: 1.08; letter-spacing: -0.01em; color: var(--lx-ink); }
+.lx .txh-sub { margin: 6px 0 0; max-width: 56ch; font-size: 13.5px; line-height: 1.5; color: var(--lx-mute); }
+.lx .txh-more { flex: none; padding: 10px 0; font-size: 13px; font-weight: 800; color: var(--lx-ink); text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- 1. The campaign picture ---------- */
+.lx .txh-hero { max-width: 1280px; margin: 0 auto; }
+.lx .txh-hero-pics { display: grid; gap: 3px; height: min(66vh, 560px); grid-template-columns: 1.3fr 1fr; grid-template-rows: 1fr 1fr; }
+.lx .txh-hero-pics.n1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.lx .txh-hero-pics.n2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+.lx .txh-hero-pics.n3 .txh-hero-pic:first-child { grid-row: 1 / span 2; }
+.lx .txh-hero-pic { position: relative; display: block; min-height: 0; overflow: hidden; background: #f2f2f3; }
+.lx .txh-hero-pic .ll-ed-stage { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto !important; }
+.lx .txh-hero-text { display: grid; gap: 10px; padding: 22px 16px 4px; }
+.lx .txh .txh-hero-title { max-width: none; margin: 0; font-family: inherit; text-align: start; font-size: clamp(44px, 12vw, 84px); font-weight: 900; line-height: 0.95; letter-spacing: -0.025em; color: var(--lx-ink); }
+.lx .txh-hero-sub { margin: 0; max-width: 52ch; font-size: 15px; line-height: 1.55; color: var(--lx-ink-2); }
+.lx .txh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 30px; background: #09090b; color: #fff; font-size: 15px; font-weight: 800; letter-spacing: 0.01em; }
+@media (hover: hover) { .lx .txh-btn:hover { background: #27272a; } }
+.lx .txh-btn:focus-visible, .lx .txh-more:focus-visible, .lx .txh-tile-link:focus-visible, .lx .txh-banner:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 3px; }
+@media (max-width: 599px) { .lx .txh-btn { width: 100%; } }
+@media (min-width: 900px) {
+  .lx .txh-hero { padding: 0 32px; }
+  .lx .txh-hero-pics.n3 { grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr; height: 560px; }
+  .lx .txh-hero-pics.n3 .txh-hero-pic:first-child { grid-row: auto; }
+  .lx .txh-hero-text { grid-template-columns: 1fr auto; grid-template-areas: "title btn" "sub btn"; align-items: end; column-gap: 32px; padding: 26px 0 0; }
+  .lx .txh .txh-hero-title { grid-area: title; }
+  .lx .txh-hero-sub { grid-area: sub; }
+  .lx .txh-btn { grid-area: btn; align-self: end; }
+}
+
+/* ---------- 2. Picture tiles: the categories, and a collection's kinds ---------- */
+.lx .txh-tiles {
+  list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: 42%; gap: 10px;
+  margin: 0 -16px; padding: 0 16px 4px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.lx .txh-tiles::-webkit-scrollbar { display: none; }
+.lx .txh-tile { min-width: 0; scroll-snap-align: start; }
+.lx .txh-tile-link { display: grid; gap: 2px; color: var(--lx-ink); }
+.lx .txh-tile-pic { background: #f2f2f3; }
+.lx .txh-tile-label { margin-top: 9px; font-size: 16px; font-weight: 900; line-height: 1.2; }
+.lx .txh-tile-count { font-size: 12.5px; font-weight: 600; color: var(--lx-mute); }
+@media (hover: hover) { .lx .txh-tile-link:hover .txh-tile-label { text-decoration: underline; text-underline-offset: 4px; } }
+@media (min-width: 768px) {
+  .lx .txh-tiles { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; overflow: visible; }
+}
+/* The kinds of a collection: the product on white, the name under it, centred (a store's "best categories"). */
+.lx .txh-kinds { margin-top: 14px; }
+@media (max-width: 767px) { .lx .txh-kinds { grid-auto-flow: row; grid-template-columns: 1fr 1fr; margin: 14px 0 0; padding: 0; overflow: visible; } }
+@media (min-width: 768px) { .lx .txh-kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.lx .txh-tile.is-kind .txh-tile-pic { background: #fff; box-shadow: inset 0 0 0 1px var(--lx-line); }
+.lx .txh-tile.is-kind .txh-tile-label { text-align: center; }
+
+/* ---------- 3. A collection's wide picture ---------- */
+.lx .txh-banner { position: relative; display: block; overflow: hidden; color: #fff; background: #f2f2f3; }
+@media (max-width: 767px) { .lx .txh-banner-pic { aspect-ratio: 4 / 3 !important; } }
+.lx .txh-banner::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to top, rgba(9, 9, 11, 0.66), rgba(9, 9, 11, 0) 58%); pointer-events: none; }
+.lx .txh-banner-text { position: absolute; inset-inline: 0; bottom: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 18px; }
+.lx .txh-banner-title { font-size: clamp(28px, 7.5vw, 56px); font-weight: 900; line-height: 1; letter-spacing: -0.015em; color: #fff; }
+.lx .txh-banner-cta { flex: none; font-size: 13px; font-weight: 800; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- 4. Rows of products: sideways on a phone, five across on a computer ---------- */
+.lx .txh-row {
+  list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: 46%; gap: 12px;
+  margin: 0 -16px; padding: 0 16px 4px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.lx .txh-row::-webkit-scrollbar { display: none; }
+.lx .txh-row > li { min-width: 0; scroll-snap-align: start; }
+.lx .txh-row > li:empty { display: none; }
+@media (min-width: 768px) { .lx .txh-row { grid-auto-columns: calc((100% - 4 * 16px) / 5); gap: 16px; margin: 0; padding: 0 0 4px; } }
+
+.lx .txh-fine { max-width: 1280px; margin: 28px auto 0; padding: 0 16px; font-size: 12px; line-height: 1.5; color: var(--lx-mute); }
+@media (min-width: 768px) { .lx .txh-fine { padding: 0 32px; } }
+
+/* ---------- Dark ---------- */
+.lx[data-theme="dark"] .txh-hero-pic,
+.lx[data-theme="dark"] .txh-tile-pic,
+.lx[data-theme="dark"] .txh-banner { background: #1c1c1f; }
+.lx[data-theme="dark"] .txh-tile.is-kind .txh-tile-pic { background: #f4f4f5; }
+.lx[data-theme="dark"] .txh-btn { background: #fafafa; color: #09090b; }

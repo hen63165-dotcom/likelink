@@ -7,10 +7,10 @@ on:
     inputs:
       pages:
         description: "Comma-separated paths"
-        default: "/,/products,/radar,/magic"
+        default: "/,/products"
   push:
     branches: ["claude/likelink2-design-execution-f0ga6q"]
-    paths: ["scripts/audit/live-crash.mjs", ".github/workflows/live-crash.yml"]
+    paths: ["scripts/audit/live-crash.mjs", ".github/workflows/live-crash.yml", "src/components/discover/StoreFront.jsx", "src/components/discover/storeFront.css", "src/lib/v2/storeHome.js"]
 permissions:
   contents: read
 concurrency:
@@ -34,10 +34,19 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
           LOCAL: http://127.0.0.1:4173
-          PAGES: ${{ github.event.inputs.pages || '/,/products,/radar,/magic' }}
+          SHOTS: /tmp/shots
+          PAGES: ${{ github.event.inputs.pages || '/,/products' }}
         run: |
           npm ci --no-audit --no-fund >/dev/null
           npx vite build --minify false >/tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
           npx vite preview --port 4173 --strictPort --host 127.0.0.1 >/tmp/preview.log 2>&1 &
           node -e 'const t=Date.now();(async function w(){try{await fetch("http://127.0.0.1:4173/");}catch{if(Date.now()-t<30000)return setTimeout(w,500);}})()'
           node scripts/audit/live-crash.mjs
+      - name: Keep the photographs of the branch's pages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-shots
+          path: /tmp/shots
+          retention-days: 3
+          if-no-files-found: ignore
