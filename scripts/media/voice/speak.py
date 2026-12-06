@@ -16,7 +16,9 @@ Quality gate (nothing is kept on faith):
     character error rate against the script and by a speaking-rate limit, and
     the best take is kept. lines.json records the transcript and the score of
     every take, and `pass` is true only when the kept take reads back cleanly.
-A reference voice (--ref) is only ever the owner's own recording, with consent.
+A reference voice (--ref) is only ever the owner's own recording, with consent, or
+the voice of an AI character she made herself (the radar presenter, 6.12), at her
+request; never a real person's voice.
 """
 import argparse
 import json

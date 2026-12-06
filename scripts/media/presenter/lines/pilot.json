@@ -1,0 +1,41 @@
+{
+ "id": "presenter-pilot",
+ "about": "The radar presenter goes on after his own opening (the owner, 6.12: \"he ends on LikeLink and doesn't go on or explain; it looks too general\"). His real opening stays (\"נמאס לכם לחפש מוצרים בלי תוצאות? במקום לנחש, תכירו את הרדאר של לייקלינק\"), and these lines follow it in his cloned voice. `say` is what the voice reads (spelled for speech); `show` is the caption on screen, a line break where `|` stands. Every sentence is a fact of the public record: the morning reading, the seal in advance with a Bitcoin timestamp, the public grade on its day with the misses, the check anyone can run in the browser, and the blind test's report on 29.12 as it is. Spoken by .github/workflows/presenter.yml. A take is kept only when it reads back within maxCer (0.05: on 6.12 the reel's 0.08 kept a take heard as \"כתבו גדר\"); \"חתומה\" replaced \"ננעלת\", read back as \"ננהלת\" in every take.",
+ "lines": [
+  {
+   "say": "כל בוקר הוא בודק אילו מוצרים מתחילים לרוץ בחנויות.",
+   "show": "כל בוקר הוא בודק|מה מתחיל לרוץ בחנויות"
+  },
+  {
+   "say": "כל תחזית חתומה מראש, בחותמת זמן של ביטקוין,",
+   "show": "כל תחזית חתומה מראש|בחותמת זמן של ביטקוין"
+  },
+  {
+   "say": "ונבדקת בפומבי ביום שלה, גם כשהיא טועה.",
+   "show": "ונבדקת בפומבי ביום שלה,|גם כשהיא טועה"
+  },
+  {
+   "say": "ככה כל אחד יכול לבדוק בעצמו אם הרדאר צדק.",
+   "show": "ככה כל אחד יכול לבדוק|בעצמו אם הרדאר צדק"
+  },
+  {
+   "say": "בעשרים ותשעה בדצמבר נפרסם את תוצאות המבחן העיוור, כמו שהן.",
+   "show": "ב־29.12 נפרסם את תוצאות|המבחן העיוור, כמו שהן"
+  },
+  {
+   "say": "רוצים לעקוב? כתבו רדאר בתגובות.",
+   "show": "רוצים לעקוב?|כתבו \"רדאר\" בתגובות"
+  }
+ ],
+ "variants": [
+  {
+   "id": "v",
+   "exaggeration": 0.5,
+   "cfg": 0.5,
+   "temperature": 0.7,
+   "seed": 7
+  }
+ ],
+ "targetRate": 12,
+ "maxCer": 0.05
+}
