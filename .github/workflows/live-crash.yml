@@ -1,0 +1,44 @@
+name: Live crash probe
+# Opens the live site in WebKit (an iPhone) and Chromium (an Android phone), and an unminified build of the branch
+# whose data reads are answered by the live site, and prints what breaks a page (scripts/audit/live-crash.mjs).
+# Read only: nothing is clicked, written or posted.
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: "Comma-separated paths"
+        default: "/,/products,/radar,/magic"
+  push:
+    branches: ["claude/likelink2-design-execution-f0ga6q"]
+    paths: ["scripts/audit/live-crash.mjs", ".github/workflows/live-crash.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: live-crash-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the browsers
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core >/dev/null
+          npm install --prefix /tmp/pw --no-audit --no-fund playwright@1.56.1 >/dev/null
+          /tmp/pw/node_modules/.bin/playwright install --with-deps webkit chromium >/dev/null
+      - name: Build this branch unminified and serve it on the runner
+        run: |
+          npm ci --no-audit --no-fund >/dev/null
+          npx vite build --minify false >/tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+          nohup npx vite preview --port 4173 --strictPort --host 127.0.0.1 >/tmp/preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+      - name: Probe
+        env:
+          PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
+          LOCAL: http://127.0.0.1:4173
+          PAGES: ${{ github.event.inputs.pages || '/,/products,/radar,/magic' }}
+        run: node scripts/audit/live-crash.mjs

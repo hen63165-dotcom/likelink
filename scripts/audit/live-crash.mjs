@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// What breaks a page in a real visitor's browser (6.12: the owner's iPhone showed "משהו השתבש" on likelink.ai's home,
+// and the error screen's own one-time recovery — caches cleared, one reload — did not help). Opens each page in WebKit
+// as an iPhone and in Chromium as an Android phone, on the live site and, with LOCAL set, on an unminified build of
+// this branch served on the runner whose /api, /radar, /media and /.well-known reads are answered by the live site (the
+// same data, readable function names). Prints every uncaught error with its stack, console errors, and the error
+// screen's own record (window.__LIKELINK_HEAL__). Read only: it clicks nothing and writes nothing.
+const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const { chromium, webkit, devices } = pw.default || pw;
+
+const LIVE = process.env.LIVE_BASE || "https://likelink.ai";
+const LOCAL = process.env.LOCAL || "";
+const PAGES = (process.env.PAGES || "/,/products,/radar,/magic").split(",").map((s) => s.trim()).filter(Boolean);
+const ENGINES = [
+  { name: "webkit-iphone", type: webkit, device: devices["iPhone 13"] },
+  { name: "chromium-android", type: chromium, device: devices["Pixel 7"] },
+];
+const FORWARD = /^\/(api|radar|media|\.well-known|ledger)\//;
+
+const clip = (s, n = 1600) => String(s || "").slice(0, n);
+
+async function visit(engine, base, path) {
+  const browser = await engine.type.launch();
+  const context = await browser.newContext({ ...engine.device, locale: "he-IL" });
+  const page = await context.newPage();
+  const errors = [];
+  const consoleErrors = [];
+  page.on("pageerror", (e) => errors.push(clip(`${e.name}: ${e.message}\n${e.stack || ""}`)));
+  page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(clip(m.text(), 600)); });
+  if (base !== LIVE) {
+    await page.route((url) => url.origin === new URL(base).origin && FORWARD.test(url.pathname), async (route) => {
+      const u = new URL(route.request().url());
+      try {
+        const response = await route.fetch({ url: `${LIVE}${u.pathname}${u.search}` });
+        await route.fulfill({ response });
+      } catch (e) {
+        await route.abort();
+      }
+    });
+  }
+  let heal = null;
+  let boundary = false;
+  try {
+    await page.goto(`${base}${path}`, { waitUntil: "load", timeout: 60000 });
+    await page.waitForTimeout(9000);
+    ({ heal, boundary } = await page.evaluate(() => ({
+      heal: window.__LIKELINK_HEAL__ || null,
+      boundary: /משהו השתבש|Something went wrong/.test(document.body?.innerText || ""),
+    })));
+  } catch (e) {
+    errors.push(`goto: ${e.message}`);
+  }
+  await browser.close();
+  return { errors, consoleErrors, heal, boundary };
+}
+
+let broken = 0;
+const bases = [LIVE, ...(LOCAL ? [LOCAL] : [])];
+for (const base of bases) {
+  for (const engine of ENGINES) {
+    for (const path of PAGES) {
+      const r = await visit(engine, base, path);
+      const tag = `${base === LIVE ? "live" : "local"} ${engine.name} ${path}`;
+      const bad = r.boundary || r.errors.length;
+      if (bad) broken += 1;
+      console.log(`\n=== ${tag}: ${r.boundary ? "ERROR SCREEN" : "drawn"} · ${r.errors.length} uncaught · ${r.consoleErrors.length} console errors`);
+      if (r.heal) console.log(`heal: ${clip(r.heal.error, 600)}\ncomponent stack:${clip(r.heal.stack, 1400)}`);
+      for (const e of r.errors.slice(0, 4)) console.log(`uncaught: ${e}`);
+      for (const e of [...new Set(r.consoleErrors)].filter((x) => !/Failed to load resource/.test(x)).slice(0, 6)) console.log(`console: ${e}`);
+    }
+  }
+}
+console.log(`\n${broken} page visits broken`);
