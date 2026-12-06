@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { storage } from "../lib/storage.js";
-import { publicVideos, writePublicVideos } from "../lib/videoSync.js";
+import { followCloud, hasWriterSession, publicVideos, writePublicVideos } from "../lib/videoSync.js";
 
 const VideoContext = createContext(null);
 
@@ -29,6 +29,19 @@ function deletedIds() {
     return new Set(Array.isArray(raw) ? raw : []);
   } catch {
     return new Set();
+  }
+}
+
+/** A signed-in creator or the unlocked admin panel on this device (lib/videoSync.js hasWriterSession). */
+function writerHere() {
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    let admin = false;
+    try { admin = Boolean(sessionStorage.getItem("ll_admin_token")); } catch { /* private mode */ }
+    return hasWriterSession(keys, admin);
+  } catch {
+    return false;
   }
 }
 
@@ -70,7 +83,9 @@ export function VideoProvider({ children }) {
         if (typeof list === "string") { try { list = JSON.parse(list); } catch { list = null; } }
         const safeList = publicVideos(list);
         if (alive && safeList.length) {
-          setVideos((prev) => mergeVideos(prev, safeList));
+          // A creator's device merges (her unsynced reels stay); a shopper's follows the cloud, so a reel the
+          // audit took down leaves her screen too.
+          setVideos((prev) => (writerHere() ? mergeVideos(prev, safeList) : followCloud(prev, safeList).filter((v) => !deletedIds().has(v.id))));
         }
       } catch { /* offline-safe: הרילס המקומיים ממשיכים לעבוד */ }
     })();
@@ -81,7 +96,8 @@ export function VideoProvider({ children }) {
   // נכתבות לענן רק רשומות ציבוריות עם כתובת http(s) — טיוטות blob: מקומיות
   // לעולם לא מתפרסמות, ותמונת מצב פרטית-בלבד לא מוחקת את הפיד המשותף.
   useEffect(() => {
-    if (!videos.length) return;
+    // Only a creator's device (or the admin panel) writes the shared list; a shopper only reads it.
+    if (!videos.length || !writerHere()) return;
     const timer = setTimeout(() => {
       (async () => {
         try {

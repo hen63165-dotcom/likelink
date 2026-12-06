@@ -34,9 +34,9 @@ test("the value object was found and has the tracking functions", () => {
 test("automated browsers never record views or clicks (no fake traffic from checks)", () => {
   assert.match(ctx, /navigator\.webdriver === true/);
   const click = ctx.slice(ctx.indexOf("const recordClick = useCallback("), ctx.indexOf("const recordProductView = useCallback("));
-  const view = ctx.slice(ctx.indexOf("const recordProductView = useCallback("), ctx.indexOf("const recordProductView = useCallback(") + 900);
-  assert.ok(click.indexOf("if (isAutomated()) return;") > -1 && click.indexOf("if (isAutomated()) return;") < click.indexOf("persistClicks"));
-  assert.ok(view.indexOf("if (isAutomated()) return;") > -1 && view.indexOf("if (isAutomated()) return;") < view.indexOf("persistClicks"));
+  const view = ctx.slice(ctx.indexOf("const recordProductView = useCallback("), ctx.indexOf("const recordProductView = useCallback(") + 1600);
+  assert.ok(click.indexOf("if (isAutomated()) return;") > -1 && click.indexOf("if (isAutomated()) return;") < click.indexOf("appendShared(K.clicks"));
+  assert.ok(view.indexOf("if (isAutomated()) return;") > -1 && view.indexOf("if (isAutomated()) return;") < view.indexOf("appendShared(K.clicks"));
 });
 
 test("a tap on the store button is still sent when the store opens in the same view (Instagram/TikTok)", () => {
@@ -45,6 +45,9 @@ test("a tap on the store button is still sent when the store opens in the same v
   // same view and cancels a write that is still on its way.
   const persist = ctx.slice(ctx.indexOf("const persistClicks = useCallback("), ctx.indexOf("const persistSales = useCallback("));
   assert.match(persist, /keepalive: true/);
+  // Since 4.12 the tap sends only its own event (tests/trackingWrites.test.mjs), still with keepalive.
+  const click = ctx.slice(ctx.indexOf("const recordClick = useCallback("), ctx.indexOf("const recordProductView = useCallback("));
+  assert.match(click, /appendShared\(K\.clicks, \[c\], \{ keepalive: true \}\)/);
   const storage = readFileSync("src/lib/storage.js", "utf8");
   assert.match(storage, /opts\.keepalive && body\.length < 60_000 \? \{ keepalive: true \}/, "keepalive only under the browsers' 64 KB cap");
   const kit = readFileSync("src/components/discover/kit.jsx", "utf8");

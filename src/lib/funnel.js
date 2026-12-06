@@ -31,7 +31,7 @@ export async function trackFunnel(type, place = "", extra = {}) {
   // The lens (src/lib/growth/lens.js): the kind a screenshot looks like, once per kind per session; never the picture.
   if (type === "magic_check" && /^[a-z0-9-]{3,48}$/.test(String(extra?.kind || ""))) ev.kind = String(extra.kind);
   try {
-    await storage.set(FUNNEL_KEY, JSON.stringify([ev]), true);
+    await storage.set(FUNNEL_KEY, JSON.stringify([ev]), true, { anonymous: true });
     return true;
   } catch {
     return false;
