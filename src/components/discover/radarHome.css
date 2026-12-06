@@ -482,3 +482,54 @@ html body .lx .v2h-sample .v2h-sample-pic img { width: 100% !important; height: 
 .lx .v2h-shelf-status { display: grid; font-size: 12.5px; line-height: 1.4; color: var(--v2h-slate); font-variant-numeric: tabular-nums; }
 .lx .v2h-shelf-status > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .lx .v2h-shelf-item img { transition: none; } }
+
+/* ── 6.12: the owner's reference look (public.css "The warm look"): a light cool-grey page, white cards with large
+   corners and one soft shadow, the heaviest Heebo for headlines, black pill actions, black status pills with a dot. ── */
+.lx .v2h {
+  --v2h-page: #f5f5f7;
+  --v2h-paper: #ffffff;
+  --v2h-ink: #0a0a0b;
+  --v2h-slate: #5f5f69;
+  --v2h-rule: rgba(10, 10, 20, 0.08);
+  --v2h-tile: #f1f1f4;
+  --v2h-sky: #f1f1f4;
+  --v2h-shadow: 0 1px 2px rgba(10, 10, 20, 0.04), 0 14px 34px -22px rgba(10, 10, 20, 0.28);
+  --v2h-shadow-up: 0 2px 4px rgba(10, 10, 20, 0.05), 0 22px 44px -22px rgba(10, 10, 20, 0.34);
+  --v2h-cta: #0a0a0b;
+  --v2h-cta-hover: #26262b;
+  --v2h-slab: #0a0a0b;
+  --v2h-serif: var(--v2h-ui);
+}
+.lx[data-theme="dark"] .v2h { --v2h-page: #0a0a0c; --v2h-paper: #151518; --v2h-ink: #f4f4f6; --v2h-slate: #a1a1aa; --v2h-rule: rgba(255, 255, 255, 0.09); --v2h-tile: #1c1c21; --v2h-sky: #1c1c21; --v2h-slab: #151518; }
+.lx .v2h h1 { font-weight: 900; letter-spacing: -0.03em; line-height: 1.06; }
+.lx .v2h-h2, .lx .v2h-seal h2, .lx .v2h-dialog-head h2 { font-weight: 900; letter-spacing: -0.02em; }
+.lx .v2h-price, .lx .v2h-metric-value { font-weight: 900; }
+.lx .v2h .v2h-route, .lx .v2h-today-card, .lx .v2h-how, .lx .v2h-plan, .lx .v2h-metric, .lx .v2h-seal, .lx .v2h-light, .lx .v2h-light-skel, .lx .v2h-spec { border-radius: 28px; border: 1px solid var(--v2h-rule); box-shadow: var(--v2h-shadow); }
+.lx .v2h-seal { border-color: transparent; }
+.lx .v2h .v2h-route-icon { border-radius: 16px; }
+.lx .v2h .v2h-btn, .lx .v2h-check-go { border-radius: 999px; }
+.lx .v2h-check-in { border-radius: 20px; }
+.lx .v2h .v2h-badge { background: #0a0a0b; color: #fff; border-color: #0a0a0b; font-weight: 700; }
+.lx .v2h .v2h-badge svg { color: #22c55e; }
+.lx[data-theme="dark"] .v2h .v2h-badge { background: #fff; color: #0a0a0b; border-color: #fff; }
+.lx .v2h-pill, .lx .v2h-pill.is-running, .lx .v2h-pill.is-slowing, .lx .v2h-pill.is-measuring, .lx .v2h-pill.is-exit, .lx .v2h-pill.is-sealed { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #0a0a0b; color: #fff; font-weight: 700; }
+.lx .v2h-pill::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #a1a1aa; }
+.lx .v2h-pill.is-running::before { background: #22c55e; }
+.lx .v2h-pill.is-slowing::before, .lx .v2h-pill.is-measuring::before { background: #f59e0b; }
+.lx .v2h-pill.is-exit::before { background: #fb7185; }
+.lx .v2h-pill.is-sealed::before { background: #60a5fa; }
+.lx .v2h-text-link { color: var(--v2h-ink); }
+/* The shelf: white cards, the picture on top, the radar's verified deal as a black pill over it. */
+.lx .v2h .v2h-shelf-item { position: relative; gap: 0; overflow: hidden; border: 1px solid var(--v2h-rule); border-radius: 24px; background: var(--v2h-paper); box-shadow: var(--v2h-shadow); }
+.lx .v2h-shelf-item img { border: 0 !important; border-radius: 0 !important; }
+.lx .v2h-shelf-name { padding: 10px 12px 0; font-weight: 800; }
+.lx .v2h-shelf-status { padding: 2px 12px 12px; }
+.lx .v2h-shelf-deal { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: #0a0a0b; color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.lx .v2h-shelf-deal::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+/* The verification badge sits inside its tip's pill: the pill is the black one, the words white, the shield green. */
+.lx .v2h-badge-tip { border-color: #0a0a0b; background: #0a0a0b; }
+.lx .v2h-badge-tip > .ll-tip-i { color: #d4d4d8; }
+.lx .v2h .v2h-badge-tip .v2h-badge { background: transparent; color: #fff; }
+.lx[data-theme="dark"] .v2h-badge-tip { border-color: #fff; background: #fff; }
+.lx[data-theme="dark"] .v2h .v2h-badge-tip .v2h-badge { color: #0a0a0b; }
+.lx[data-theme="dark"] .v2h-badge-tip > .ll-tip-i { color: #3f3f46; }

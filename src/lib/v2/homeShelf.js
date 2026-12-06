@@ -15,14 +15,19 @@ const SAFE_IMG = /^(?:https:\/\/|\/(?!\/))[^\s"'<>]+$/;
 
 export const SHELF_MAX = 8;
 
-/** The shelf's items: { id, to, image, images, he, status }, at most `max`, products from the videos first. The
- *  pictures are the shop's own chain (editorial.js imageCandidates: the photo a runner chose, the worn or video
- *  frame, the checked gallery, the store's photo), so the shelf shows what the product's card shows. */
+/** The shelf's items: { id, to, image, images, he, status, deal }, at most `max`. First the products whose price the
+ *  radar's own daily record calls a real deal today (`p.deal`, publicDiscovery.dealOf: REAL_LOW or LOWER for the very
+ *  price the visitor sees), the deepest first; then the products the videos show; then the rest in the store's order.
+ *  (6.12, the owner over the shelf's first item, a toddler's winter suit from an early import: "what is this?" It led
+ *  only because it had a seller's video; nothing the radar measured put it there.) The pictures are the shop's own
+ *  chain (editorial.js imageCandidates), so the shelf shows what the product's card shows. */
 export function homeShelf({ products = [], reels = [], now = Date.now(), max = SHELF_MAX } = {}) {
   const withVideo = new Set();
   for (const r of Array.isArray(reels) ? reels : []) for (const id of Array.isArray(r?.productIds) ? r.productIds : []) withVideo.add(String(id));
   const ranked = rankTrending(Array.isArray(products) ? products : [], { now });
-  const ordered = [...ranked.filter((p) => withVideo.has(String(p?.id))), ...ranked.filter((p) => !withVideo.has(String(p?.id)))];
+  const deals = ranked.filter((p) => Number(p?.deal?.discountPct) > 0).sort((a, b) => b.deal.discountPct - a.deal.discountPct);
+  const rest = ranked.filter((p) => !(Number(p?.deal?.discountPct) > 0));
+  const ordered = [...deals, ...rest.filter((p) => withVideo.has(String(p?.id))), ...rest.filter((p) => !withVideo.has(String(p?.id)))];
   const out = [];
   const pictures = new Set();
   for (const p of ordered) {
@@ -32,7 +37,7 @@ export function homeShelf({ products = [], reels = [], now = Date.now(), max = S
     const he = storyName(p);
     if (!p?.id || !image || !he) continue;
     pictures.add(String(image));
-    out.push({ id: String(p.id), to: `/p/${encodeURIComponent(String(p.id))}`, image, images: [image, ...images.filter((u) => u !== image)], he, status: storyStatus(p), video: withVideo.has(String(p.id)) });
+    out.push({ id: String(p.id), to: `/p/${encodeURIComponent(String(p.id))}`, image, images: [image, ...images.filter((u) => u !== image)], he, status: storyStatus(p), video: withVideo.has(String(p.id)), deal: Number(p?.deal?.discountPct) > 0 ? { pct: p.deal.discountPct, state: p.deal.state } : null });
   }
   return out;
 }

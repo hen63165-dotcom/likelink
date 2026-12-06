@@ -96,15 +96,10 @@ const TABS = [
 
 export function Logo() {
   return (
-    <Go to="/" className="flex shrink-0 items-center gap-2" aria-label="LikeLink2">
-      <span className="lx-logo-mark" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <path d="M9.5 14.5l5-5M8 11l-1.6 1.6a3.4 3.4 0 004.8 4.8L13 15.8M16 13l1.6-1.6a3.4 3.4 0 00-4.8-4.8L11 8.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-        </svg>
-      </span>
-      <span className="text-[20px] tracking-tight" style={{ fontFamily: "Inter, var(--lx-ui)", fontWeight: 800, letterSpacing: "-0.03em" }} dir="ltr">
-        LikeLink<span className="lx-gradient-text">2</span>
-      </span>
+    // The wordmark (6.12, the owner's reference look): LIKELINK, wide and heavy, beside the black LL square.
+    <Go to="/" className="flex shrink-0 items-center gap-2" aria-label="LikeLink">
+      <span className="lx-logo-mark" aria-hidden="true">LL</span>
+      <span className="lx-wordmark" dir="ltr">LIKELINK</span>
     </Go>
   );
 }

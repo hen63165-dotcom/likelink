@@ -228,3 +228,13 @@
 .lx .rs-seal-note { margin: 8px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--lx-ink-2); }
 .lx .rs-ledger-link { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: 700; color: var(--lx-ink); text-decoration: underline; text-underline-offset: 3px; }
 .lx .rs-drawer-src { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--lx-mute); border-top: 1px solid var(--lx-line); padding-top: 12px; }
+
+/* 6.12: the owner's reference look (public.css "The warm look"): the page's grey ground under the hero, white cards
+   with large corners and one soft shadow, the heaviest weight for the headline, black pills for what is measured. */
+.lx .rs-hero { background: transparent; border-bottom: 0; }
+.lx .rs-title { font-weight: 900; letter-spacing: -0.035em; line-height: 1.08; }
+.lx .rs-kicker { background: #0a0a0b; color: #fff; border-color: #0a0a0b; }
+.lx .rs-kicker svg { color: var(--lx-live, #22c55e); }
+.lx[data-theme="dark"] .rs-kicker { background: #fff; color: #0a0a0b; border-color: #fff; }
+.lx .rs-edges li { border-radius: 22px; box-shadow: var(--lx-shadow); }
+.lx .rs-kpi { border-radius: 22px; box-shadow: var(--lx-shadow); }
