@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["claude/likelink2-design-execution-f0ga6q"]
-    paths: ["scripts/catalog/price-sync.mjs", ".github/workflows/catalog-sync.yml"]
+    paths: ["scripts/catalog/price-sync.mjs", "scripts/catalog/cloud-prices.mjs", ".github/workflows/catalog-sync.yml"]
 permissions:
   contents: write
 concurrency:
@@ -66,3 +66,10 @@ jobs:
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
         run: node scripts/catalog/push-prices.mjs
+      - name: Store prices for the products only the cloud lists
+        # 6.12: ten cloud-only products kept a catalog price (one ₪35.54 where the store said ₪45.59): the copy's sync
+        # never reached them. The same server door and rules as the step above, price fields only. A branch push runs
+        # it as a report (reads the store, prints what it would send, sends nothing).
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: node scripts/catalog/cloud-prices.mjs $WRITE
