@@ -3,7 +3,8 @@
 // an honest state instead of a filler.
 import { dealLine } from "../../lib/growth/dealTruth.js";
 import { CATEGORY_GROUPS, groupOf } from "../../lib/v2/editorial.js";
-import { rankTrending, seasonOf, wavesOn } from "../../lib/v2/trendRank.js";
+import { rankTrending, seasonOf, showcaseReady, wavesOn } from "../../lib/v2/trendRank.js";
+import { SHELF_FILTERS, joinedAt, keepsFilter, shelfCounts } from "../../lib/storeShelf.js";
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpLeft,
@@ -18,6 +19,7 @@ import {
   Printer,
   Ruler,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Gift,
   Tag,
@@ -147,11 +149,11 @@ function Masonry({ products, graph, eagerFirst = false }) {
   );
 }
 
-function Grid({ products, graph, cols = "grid-cols-2 md:grid-cols-3 xl:grid-cols-4", why = null }) {
+function Grid({ products, graph, cols = "grid-cols-2 md:grid-cols-3 xl:grid-cols-4", why = null, showCreator = true }) {
   return (
     <div className={`grid ${cols} gap-3 md:gap-4`}>
       {products.map((p) => (
-        <ProductCard key={p.id} product={p} creator={graph.creatorById.get(p.marketerId)} why={why ? why.get(p.id) : null} />
+        <ProductCard key={p.id} product={p} creator={graph.creatorById.get(p.marketerId)} why={why ? why.get(p.id) : null} showCreator={showCreator} />
       ))}
     </div>
   );
@@ -380,7 +382,9 @@ export function ProductsPage({ graph, category }) {
     return CATEGORY_GROUPS.filter((g) => g.id === "all" || !graph.products.length || held.has(g.id));
   }, [graph.products]);
   // The kinds of item this place really has (rings, earrings…); a chip row only inside a place, with two or more.
-  const inCategory = graph.products.filter((p) => (!category || p.category === category) && (!groupNow || groupOf(p) === groupNow.id));
+  // What the shelf really shows (the store order leaves out pictures a person rejected): every count is of these.
+  const shelf = useMemo(() => graph.products.filter(showcaseReady), [graph.products]);
+  const inCategory = shelf.filter((p) => (!category || p.category === category) && (!groupNow || groupOf(p) === groupNow.id));
   const kinds = groupNow ? shopKinds(inCategory).sort((a, b) => groupNow.kinds.findIndex((k) => k.toLowerCase() === a.id) - groupNow.kinds.findIndex((k) => k.toLowerCase() === b.id)) : [];
   const kindNow = kinds.find((k) => k.id === kind) || null;
   const band = priced ? PRICE_BANDS.find((b) => b.id === price) : null;
@@ -393,79 +397,127 @@ export function ProductsPage({ graph, category }) {
     return new Map(rankProducts(graph.products, { verifiedVideoIds: checked }).map((r, i) => [r.id, i]));
   }, [graph.products, graph.reels]);
   const videoOnly = only === "video";
-  let list = inCategory.filter((p) => (!kindNow || productKind(p) === kindNow.id) && (!band || band.test(Number(p.price))) && (!videoOnly || withVideo.has(p.id)));
-  const videoCount = inCategory.filter((p) => (!kindNow || productKind(p) === kindNow.id) && withVideo.has(p.id)).length;
+  // The shelf's quick filters (storeShelf.js): real deals by the radar's price record, new on the site, with video.
+  const quick = SHELF_FILTERS.some((f) => f.id === only) ? only : "";
+  const inKind = inCategory.filter((p) => !kindNow || productKind(p) === kindNow.id);
+  const counts = shelfCounts(inKind, { withVideo });
+  let list = inKind.filter((p) => (!band || band.test(Number(p.price))) && keepsFilter(quick, p, { withVideo }));
+  const videoCount = counts.video;
   // The evergreen order (src/lib/v2/trendRank.js): fresh finds and real attention first, the season and the year's
   // waves lifted, what lingers rotates down, variety across kinds, pictures rejected by eye out; the catalog's own
   // quality order (rankProducts) is one of its inputs.
   list = rankTrending([...list].sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9)), { qualityOrder: order });
   if (priced && sort === "price-asc") list = [...list].sort((a, b) => (Number(a.price) || Infinity) - (Number(b.price) || Infinity));
   if (priced && sort === "price-desc") list = [...list].sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+  if (sort === "new") list = [...list].sort((a, b) => (joinedAt(b) || 0) - (joinedAt(a) || 0));
+  // The filter column opens as a full sheet on a phone (the button "סינון"), and sits at the side on a computer.
+  const [sheet, setSheet] = useState(false);
+  const filtered = !!(groupNow || kindNow || band || quick);
+  const clearAll = () => { setPrice(""); setOnly(""); setKind(""); setGroup(""); };
+  const groupCount = (g) => (g.id === "all" ? shelf.length : shelf.filter((p) => groupOf(p) === g.id).length);
+  const bandCount = (b) => inKind.filter((p) => b.test(Number(p.price)) && keepsFilter(quick, p, { withVideo })).length;
+  const where = kindNow ? (lang === "he" ? kindNow.he : kindNow.en) : groupNow ? (lang === "he" ? groupNow.he : groupNow.en) : category ? categoryName(category, lang) : null;
+  const quickNow = SHELF_FILTERS.find((f) => f.id === quick) || null;
 
   return (
     <>
-      <PageHero kicker={<><Package size={14} /> {L("חנות", "Shop")}{kindNow && groupNow ? <> · {lang === "he" ? groupNow.he : groupNow.en}</> : null}</>} title={kindNow ? (lang === "he" ? kindNow.he : kindNow.en) : groupNow ? (lang === "he" ? groupNow.he : groupNow.en) : category ? categoryName(category, lang) : L("כל המוצרים", "All products")} sub={L(heCount(list.length, "products"), enCount(list.length, "products"))}>
-        {/* The places to browse (30.11): one tap, one row, the same words on every visit. */}
-        <div className="ll-groups" role="group" aria-label={L("קטגוריות", "Categories")}>
-          {places.map((g) => {
-            const on = g.id === "all" ? !groupNow : groupNow?.id === g.id;
-            return <button key={g.id} type="button" className="ll-group" aria-pressed={on} onClick={() => { setGroup(g.id === "all" ? "" : g.id); setKind(""); }}>{lang === "he" ? g.he : g.en}</button>;
-          })}
-        </div>
-        {/* The places replace the older category row here; /products/<category> addresses still work. Under the
-            chosen place, its kinds: "כל התכשיטים", then טבעות, עגילים… */}
-        {kinds.length >= 2 ? (
-          <div className="-mx-4 mt-4 overflow-x-auto px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: "none" }}>
-            <div className="ll-kinds flex w-max gap-2" role="group" aria-label={L("סוג מוצר", "Kind of item")}>
-              <button type="button" className="lx-chip" aria-pressed={!kindNow} onClick={() => { setGroup(groupNow.id); setKind(""); }}>{L(groupNow.allHe, groupNow.allEn)}</button>
-              {kinds.map((k) => (
-                <button key={k.id} type="button" className="lx-chip" aria-pressed={kindNow?.id === k.id} onClick={() => { setGroup(groupNow.id); setKind(kindNow?.id === k.id ? "" : k.id); }}>
-                  {lang === "he" ? k.he : k.en} <span className="opacity-60">{k.count}</span>
-                </button>
-              ))}
-            </div>
+      <PageHero
+        kicker={<><Go to="/" className="hover:underline">{L("דף הבית", "Home")}</Go> / <Go to="/products" className="hover:underline">{L("חנות", "Shop")}</Go>{groupNow && kindNow ? <> / {lang === "he" ? groupNow.he : groupNow.en}</> : null}</>}
+        title={quickNow && !where ? L(quickNow.he, quickNow.en) : where || L("כל המוצרים", "All products")}
+        sub={quickNow ? L(quickNow.tip.he, quickNow.tip.en) : null}
+      />
+      <section className="lx-wrap tx-catalog">
+        <aside className={`tx-filters${sheet ? " is-open" : ""}`} aria-label={L("סינון", "Filters")} id="tx-filters">
+          <div className="tx-filters-head">
+            <span className="tx-filters-title">{L("סינון לפי", "Filter by")}</span>
+            {filtered ? <button type="button" className="tx-clear" onClick={clearAll}>{L("ניקוי הכל", "Clear all")}</button> : null}
           </div>
-        ) : null}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {videoCount > 0 || videoOnly ? (
-            <button type="button" className="lx-chip" aria-pressed={videoOnly} onClick={() => setOnly(videoOnly ? "" : "video")}>
-              <Play size={13} aria-hidden="true" /> {L("עם סרטון", "With video")} <span className="opacity-60">{videoCount}</span>
-            </button>
+          <details className="tx-facet" open>
+            <summary>{L("קטגוריה", "Category")}</summary>
+            {/* The store's five places (30.11), each with how many products it holds. */}
+            <div className="tx-facet-list"><div className="ll-groups" role="group" aria-label={L("קטגוריות", "Categories")}>
+              {places.map((g) => {
+                const on = g.id === "all" ? !groupNow : groupNow?.id === g.id;
+                return <button key={g.id} type="button" className="ll-group" aria-pressed={on} onClick={() => { setGroup(g.id === "all" ? "" : g.id); setKind(""); }}>{lang === "he" ? g.he : g.en} <span className="tx-n">{groupCount(g)}</span></button>;
+              })}
+            </div></div>
+          </details>
+          {/* Under the chosen place, its kinds: "כל התכשיטים", then טבעות, עגילים… */}
+          {kinds.length >= 2 ? (
+            <details className="tx-facet" open>
+              <summary>{L("סוג מוצר", "Kind of item")}</summary>
+              <div className="tx-facet-list" role="group" aria-label={L("סוג מוצר", "Kind of item")}>
+                <button type="button" className="tx-opt" aria-pressed={!kindNow} onClick={() => { setGroup(groupNow.id); setKind(""); }}>{L(groupNow.allHe, groupNow.allEn)}</button>
+                {kinds.map((k) => (
+                  <button key={k.id} type="button" className="tx-opt" aria-pressed={kindNow?.id === k.id} onClick={() => { setGroup(groupNow.id); setKind(kindNow?.id === k.id ? "" : k.id); }}>
+                    {lang === "he" ? k.he : k.en} <span className="tx-n">{k.count}</span>
+                  </button>
+                ))}
+              </div>
+            </details>
           ) : null}
-          <span className="lx-mute text-[12.5px]">
-            {L("הסדר: קודם מוצרים עם קישור משלהם לחנות, סרטון שנבדק ותמונה נקייה.", "Order: products with their own store link, a checked video and a clean image come first.")}{" "}
+          <details className="tx-facet" open>
+            <summary>{L("מבצעים וחדש", "Deals & new")}</summary>
+            <div className="tx-facet-list" role="group" aria-label={L("מבצעים וחדש", "Deals & new")}>
+              {SHELF_FILTERS.map((f) => {
+                const n = counts[f.id];
+                const button = (
+                  <button key={f.id} type="button" className="tx-opt" aria-pressed={quick === f.id} data-tip={L(f.tip.he, f.tip.en)} onClick={() => setOnly(quick === f.id ? "" : f.id)}>
+                    {f.id === "video" ? <Play size={13} aria-hidden="true" /> : null}{L(f.he, f.en)} <span className="tx-n">{n}</span>
+                  </button>
+                );
+                // A filter never offers an empty shelf: a 'with video' choice never says 0.
+                if (f.id === "video") return videoCount > 0 || videoOnly ? button : null;
+                return n || quick === f.id ? button : null;
+              })}
+            </div>
+          </details>
+          {priced ? (
+            <details className="tx-facet" open>
+              <summary>{L("מחיר", "Price")}</summary>
+              <div className="tx-facet-list" role="group" aria-label={L("מחיר", "Price")}>
+                <button type="button" className="tx-opt" aria-pressed={!price} onClick={() => setPrice("")}>{L("כל המחירים", "Any price")}</button>
+                {PRICE_BANDS.map((b) => {
+                  const n = bandCount(b);
+                  return n || price === b.id ? <button key={b.id} type="button" className="tx-opt" aria-pressed={price === b.id} onClick={() => setPrice(price === b.id ? "" : b.id)}>{lang === "he" ? b.he : b.en} <span className="tx-n">{n}</span></button> : null;
+                })}
+              </div>
+            </details>
+          ) : (
+            <p className="mt-3 text-[13px] opacity-70">{L("המחירים מתעדכנים מהחנות: המחיר העדכני מופיע בעמוד המוצר בחנות.", "Prices come from the store: the current price is on the store's product page.")}</p>
+          )}
+          <p className="lx-mute mt-4 text-[12px] leading-5">
+            {L("הסדר המומלץ: קודם מוצרים עם קישור משלהם לחנות, סרטון שנבדק ותמונה נקייה.", "The recommended order: products with their own store link, a checked video and a clean image come first.")}{" "}
             <Go to="/status" className="underline underline-offset-2">{L("מה נבדק", "What was checked")}</Go>
-          </span>
-        </div>
-        {priced ? (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" className="lx-chip" aria-pressed={!price} onClick={() => setPrice("")}>{L("כל המחירים", "Any price")}</button>
-            {PRICE_BANDS.map((b) => (
-              <button key={b.id} type="button" className="lx-chip" aria-pressed={price === b.id} onClick={() => setPrice(price === b.id ? "" : b.id)}>{lang === "he" ? b.he : b.en}</button>
-            ))}
-            <label className="lx-chip ms-auto cursor-pointer">
-              <span className="lx-sr">{L("מיון", "Sort")}</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value)} className="cursor-pointer bg-transparent text-[13px] outline-none" aria-label={L("מיון", "Sort")}>
-                <option value="">{L("החדשים ביותר", "Newest")}</option>
-                <option value="price-asc">{L("מחיר: מהנמוך", "Price: low to high")}</option>
-                <option value="price-desc">{L("מחיר: מהגבוה", "Price: high to low")}</option>
+          </p>
+          <button type="button" className="tx-close" onClick={() => setSheet(false)}>{L(`הצגת ${heCount(list.length, "products")}`, `Show ${enCount(list.length, "products")}`)}</button>
+        </aside>
+        <div className="tx-results">
+          <div className="tx-results-bar">
+            <button type="button" className="tx-open-filters" aria-controls="tx-filters" aria-expanded={sheet} onClick={() => setSheet(true)}>
+              <SlidersHorizontal size={15} aria-hidden="true" /> {L("סינון", "Filter")}{filtered ? " ·" : ""}
+            </button>
+            <span className="tx-count">{L(heCount(list.length, "products"), enCount(list.length, "products"))}</span>
+            <label className="tx-sort">
+              <span>{L("מיון", "Sort")}</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={L("מיון", "Sort")}>
+                <option value="">{L("מומלצים", "Recommended")}</option>
+                <option value="new">{L("החדשים באתר", "Newest on the site")}</option>
+                {priced ? <option value="price-asc">{L("מחיר: מהנמוך", "Price: low to high")}</option> : null}
+                {priced ? <option value="price-desc">{L("מחיר: מהגבוה", "Price: high to low")}</option> : null}
               </select>
             </label>
           </div>
-        ) : (
-          <p className="mt-3 text-[13px] opacity-70">{L("המחירים מתעדכנים מהחנות: המחיר העדכני מופיע בעמוד המוצר בחנות.", "Prices come from the store: the current price is on the store's product page.")}</p>
-        )}
-      </PageHero>
-      <section className="lx-wrap ll-store-wrap mt-8">
-        {list.length ? (
-          <Grid products={list} graph={graph} cols="grid-cols-2 lg:grid-cols-3" />
-        ) : band || videoOnly || kindNow || groupNow ? (
-          <EmptyState icon={Search} title={L("עוד שקט בסינון הזה: כל המוצרים מחכים בקטגוריה הכללית", "This filter is quiet for now: every product waits under All")}><button type="button" className="lx-btn lx-btn-primary lx-btn-sm" onClick={() => { setPrice(""); setOnly(""); setKind(""); setGroup(""); }}>{L("לכל המוצרים", "See all products")}</button></EmptyState>
-        ) : (
-          <EmptyState icon={Package} title={loading ? L("המוצרים נטענים…", "Loading the products…") : category ? L("עוד שקט בקטגוריה הזאת: המוצרים הבאים בדרך", "This category is quiet for now: the next products are on their way") : L("המדף מתמלא: המוצרים הראשונים בדרך", "The shelf is filling: the first products are on their way")}>
-            {category && !loading ? <Go to="/products" className="lx-btn lx-btn-primary lx-btn-sm">{L("לכל המוצרים", "All products")}</Go> : null}
-          </EmptyState>
-        )}
+          {list.length ? (
+            <Grid products={list} graph={graph} cols="" showCreator={graph.creators.length > 1} />
+          ) : filtered ? (
+            <EmptyState icon={Search} title={L("עוד שקט בסינון הזה: כל המוצרים מחכים בקטגוריה הכללית", "This filter is quiet for now: every product waits under All")}><button type="button" className="lx-btn lx-btn-primary lx-btn-sm" onClick={clearAll}>{L("לכל המוצרים", "See all products")}</button></EmptyState>
+          ) : (
+            <EmptyState icon={Package} title={loading ? L("המוצרים נטענים…", "Loading the products…") : category ? L("עוד שקט בקטגוריה הזאת: המוצרים הבאים בדרך", "This category is quiet for now: the next products are on their way") : L("המדף מתמלא: המוצרים הראשונים בדרך", "The shelf is filling: the first products are on their way")}>
+              {category && !loading ? <Go to="/products" className="lx-btn lx-btn-primary lx-btn-sm">{L("לכל המוצרים", "All products")}</Go> : null}
+            </EmptyState>
+          )}
+        </div>
       </section>
       <p className="lx-wrap ll-store-wrap ll-store-note">{L(`#פרסומת · כל כפתור לחנות כאן הוא קישור שותפים: על קנייה דרכו היוצר/ת מקבל/ת עמלה מהחנות, במחיר זהה בשבילך. העונה עכשיו: ${seasonOf().he}${wavesOn().length ? ` · ${wavesOn().map((w) => w.he).join(" · ")}` : ""}.`, `#ad · every store button here is an affiliate link: the creator earns a commission from the store at the same price for you. The season now: ${seasonOf().id}.`)}</p>
     </>

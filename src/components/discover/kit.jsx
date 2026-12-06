@@ -38,6 +38,10 @@ import { MEDIA_TRUTH, MEDIA_TRUTH_LABEL } from "../../lib/discovery/mediaTruth.j
 import { AFFILIATE_DISCLOSURE_HE, saleModelOf } from "../../lib/discovery/surfaces.js";
 import { cleanImage, lookLabel, lookOf } from "../../lib/looks.js";
 import { EditorialProductImage } from "./EditorialImage.jsx";
+import { hoverPicture, isNewOnShelf } from "../../lib/storeShelf.js";
+// The store's shelf in a big fashion store's line (the owner, 6.12, Terminal X): tall even pictures, a second
+// checked picture on hover, the kind above the name, the price under it.
+import "./txStore.css";
 import { dealBadge, editorialTitle, imageCandidates } from "../../lib/v2/editorial.js";
 import { circleOf } from "../../lib/homeShowcase.js";
 import { resolveDestinationUrl, buildAffiliateUrl } from "../../utils/helpers.js";
@@ -826,16 +830,22 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
   // One compact sale pill in the top-right corner (the heart sits top-left); the media-truth badge lives where the
   // video plays (the product page and /reels), so a photo card carries no label over its picture.
   const pct = sale ? sale.pct : product.deal ? product.deal.discountPct : null;
-  const badges = pct ? <span className="ll-card-sale" aria-label={L(`מבצע אמיתי: ${pct}% מתחת למחיר הרגיל שהראדאר רשם`, `Real deal: ${pct}% under the usual price the radar recorded`)} data-tip={product.deal ? dealLine(product.deal, lang) : undefined}>{L("מבצע אמיתי", "Real deal")} <span dir="ltr">−{pct}%</span></span> : null;
+  const fresh = !pct && isNewOnShelf(product);
+  const badges = pct ? <span className="ll-card-sale" aria-label={L(`מבצע אמיתי: ${pct}% מתחת למחיר הרגיל שהראדאר רשם`, `Real deal: ${pct}% under the usual price the radar recorded`)} data-tip={product.deal ? dealLine(product.deal, lang) : undefined}>{L("מבצע אמיתי", "Real deal")} <span dir="ltr">−{pct}%</span></span> : fresh ? <span className="tx-badge" data-tip={L("נוסף לאתר בשבועיים האחרונים", "Added to the site in the last two weeks")}>{L("חדש באתר", "New")}</span> : null;
+  // A second picture on hover, only one a person or the photo runner checked for this product (storeShelf.js).
+  const alt = ratio === "9 / 16" ? null : hoverPicture(product, look?.src || null);
   return (
-    <article className="lx-card ll-ed-card flex h-full flex-col">
+    <article className={`lx-card ll-ed-card tx-card flex h-full flex-col${alt ? " has-alt" : ""}`}>
       <Go to={to} aria-label={title} className="block">
         {/* Cards stay photo-first; a reel exists → truth badge, playback in /reels and on the product page. */}
         {ratio === "9 / 16" ? (
           <Media src={look?.src || product.media.image} video={product.media.video} poster={product.media.poster} alt={title} ratio={ratio} eager={eager} label={title}>{badges}</Media>
         ) : (
           <span className="block" data-tip={look ? lookLabel(look.source, lang) : undefined}>
-            <EditorialProductImage candidates={imageCandidates(product)} alt={title} ratio="1 / 1" eager={eager} cover="plain" onGiveUp={giveUp}>{badges}</EditorialProductImage>
+            <EditorialProductImage candidates={imageCandidates(product)} alt={title} ratio="3 / 4" eager={eager} cover="plain" onGiveUp={giveUp}>
+              {alt ? <img className="tx-alt" src={alt} alt="" aria-hidden="true" loading="lazy" decoding="async" onError={(e) => e.currentTarget.remove()} /> : null}
+              {badges}
+            </EditorialProductImage>
           </span>
         )}
       </Go>
