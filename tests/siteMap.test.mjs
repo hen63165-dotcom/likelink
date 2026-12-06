@@ -118,3 +118,25 @@ test("the store page and the menu draw the place first and its kinds under it", 
   for (const rule of header) assert.match(rule, /(?:^|;)\s*backdrop-filter: none;/, "the header itself is never frosted");
   assert.match(css, /\.lx \.lx-top::before \{[^}]*backdrop-filter: saturate\(1\.6\) blur\(22px\)/);
 });
+
+test("the menu is a side drawer: a close button, arrow rows, the current page in ink, the radar's seal at its foot (6.12)", () => {
+  const shell = read("src/components/discover/PublicShell.jsx");
+  assert.match(shell, /className="lx-dd-close" onClick=\{close\}/);
+  assert.match(shell, /aria-modal="true"/);
+  assert.match(shell, /const Arrow = he \? ArrowLeft : ArrowRight;/, "the arrow points the reading way");
+  // The seal line says only what the pulse says: today's count when today's morning is sealed, else the last day.
+  assert.match(shell, /const today = d === israelDay\(\) && pulse\.latest\.lock === "LOCK";/);
+  assert.match(shell, /if \(!dm\(d\) \|\| !Number\.isFinite\(n\) \|\| n <= 0\) return null;/);
+  const css = read("src/public.css");
+  assert.match(css, /\.lx \.lx-dd \{ position: fixed; z-index: 3; top: 0; bottom: 0; inset-inline-start: 0;/);
+  assert.match(css, /\.lx \.lx-dd \.lx-dd-primary \.lx-dd-link\[aria-current="page"\] \{ background: var\(--lx-ink\); color: var\(--lx-paper\); \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.lx \.lx-dd, \.lx \.lx-dd-scrim \{ animation: none; \} \}/);
+});
+
+test("a quiet gold day says how many forecasts the same morning sealed, from the pulse itself (6.12)", () => {
+  const home = read("src/components/discover/radarHome.jsx");
+  assert.match(home, /g\.state === "quiet" && Number\(pulse\?\.latest\?\.claims\) > 0 && pulse\?\.latest\?\.d === pulse\?\.gold\?\.d/);
+  const NO = /(^|[^֐-׿])(?:ו|ש|וש|כש|ה|ב|ל)?(?:לא|אין|ללא)(?=[^֐-׿]|$)/;
+  const line = home.match(/L\(`(מעטפת הזהב היא הקביעה הקפדנית ביותר[^`]*)`/)[1];
+  assert.doesNotMatch(line, NO, line);
+});

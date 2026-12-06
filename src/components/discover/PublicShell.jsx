@@ -4,7 +4,7 @@
 // and carbon-dark themes follow the device until the visitor picks one. The
 // Studio is a separate, dark surface — the header only links to it.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { CirclePlus, CircleUserRound, Home, Menu, Moon, Radar, ScanSearch, Search, ShoppingBag, Sun, X, Languages } from "lucide-react";
+import { ArrowLeft, ArrowRight, CirclePlus, CircleUserRound, Home, Menu, Moon, Radar, ScanSearch, Search, ShoppingBag, Sun, X, Languages } from "lucide-react";
 import { Go, HoverTips, useL } from "./kit";
 import { withBase } from "../../lib/basePath.js";
 import { PREFERRED_SOURCE, preferredSourceLive } from "../../lib/growth/preferredSource.js";
@@ -158,6 +158,53 @@ const MENU = [
   { to: "/saved", type: "saved", he: "שמורים", en: "Saved" },
 ];
 
+// The radar's newest sealed morning, read once when the menu first opens (/api/v2/pulse, ~1 KB). Nothing is shown
+// until it answers; a failed read is asked again on the next opening.
+let pulseOnce = null;
+function usePulseWhen(open) {
+  const [pulse, setPulse] = useState(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    pulseOnce ||= fetch(withBase("/api/v2/pulse"), { headers: { accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    pulseOnce.then((j) => {
+      if (!j) pulseOnce = null;
+      if (live) setPulse(j);
+    });
+    return () => { live = false; };
+  }, [open]);
+  return pulse;
+}
+
+const israelDay = () => {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+};
+const dm = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}` : "");
+
+/** The drawer's last line: the radar's book, sealed this morning (green) or on its last sealed day (grey), with the count. */
+function RadarLine({ pulse, onClose }) {
+  const { L } = useL();
+  const d = pulse?.latest?.d;
+  const n = Number(pulse?.latest?.claims);
+  if (!dm(d) || !Number.isFinite(n) || n <= 0) return null;
+  const today = d === israelDay() && pulse.latest.lock === "LOCK";
+  const count = n.toLocaleString("he-IL");
+  return (
+    <Go to="/radar" onClick={onClose} className={`lx-dd-status${today ? " is-today" : ""}`}>
+      <span className="lx-dd-live" aria-hidden="true" />
+      {today
+        ? L(`הבוקר ננעלו ${count} תחזיות בספר של הרדאר`, `${n.toLocaleString("en-US")} forecasts were sealed in the radar's book this morning`)
+        : L(`הנעילה האחרונה של הרדאר: ${dm(d)} · ${count} תחזיות`, `The radar's last seal: ${d} · ${n.toLocaleString("en-US")} forecasts`)}
+    </Go>
+  );
+}
+
 function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) {
   const { L, he, lang, setLang } = useL();
   const panel = useRef(null);
@@ -178,8 +225,14 @@ function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) 
       document.body.style.overflow = prev;
     };
   }, [open, onClose, opener]);
+  const pulse = usePulseWhen(open);
   if (!open) return null;
   const label = (n) => (he ? n.he : n.en);
+  const Arrow = he ? ArrowLeft : ArrowRight;
+  const close = () => {
+    onClose();
+    opener.current?.focus();
+  };
   const shopSubs = visibleMenu(MENU, graph).find((n) => n.type === "products")?.subs || [];
   const row = (n, cls = "") => (
     <Go to={n.to} onClick={onClose} aria-current={routeType === n.type ? "page" : undefined} className={`lx-dd-link${cls}${n.sale ? " is-sale" : ""}`}>{label(n)}</Go>
@@ -188,13 +241,19 @@ function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) 
     <>
       {/* A tap outside closes the menu and lands nowhere else. */}
       <div className="lx-dd-scrim" onClick={onClose} aria-hidden="true" />
-      <div ref={panel} id="lx-menu" className="lx-dd" role="dialog" aria-label={L("תפריט", "Menu")}>
+      {/* The menu as a side drawer (6.12, the owner's reference): the wordmark and a close button on top, the five
+          places as big rows with an arrow (the current one in ink), the rest of the site under them, and the
+          radar's newest seal at the foot. */}
+      <div ref={panel} id="lx-menu" className="lx-dd" role="dialog" aria-modal="true" aria-label={L("תפריט", "Menu")}>
+        <div className="lx-dd-head">
+          <span className="lx-dd-brand" aria-hidden="true"><span className="lx-logo-mark">LL</span><span className="lx-wordmark" dir="ltr">LIKELINK</span></span>
+          <button type="button" className="lx-dd-close" onClick={close} aria-label={L("סגירת התפריט", "Close menu")}><X size={24} strokeWidth={1.5} /></button>
+        </div>
         <nav aria-label={L("ניווט ראשי", "Main navigation")}>
           {/* The same five places as the dock, then the rest of the site under "עוד באתר". */}
           <ul className="lx-dd-list lx-dd-primary">
             {TABS.map((n) => {
-              const Icon = n.icon;
-              const inner = <><Icon size={22} strokeWidth={1.5} aria-hidden="true" /> {label(n)}</>;
+              const inner = <>{n.type === "radar" ? <span className="lx-dd-live" aria-hidden="true" /> : null}<span className="lx-dd-label">{label(n)}</span><Arrow size={18} strokeWidth={1.5} aria-hidden="true" className="lx-dd-arrow" /></>;
               return (
                 <li key={n.to}>
                   {n.page
@@ -243,12 +302,15 @@ function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) 
         </nav>
         <p className="lx-dd-note">{L("כדי לקנות לא צריך להירשם. הסטודיו הוא למי שממליץ על מוצרים.", "You can shop without an account. The Studio is for people who recommend products.")}</p>
         <div className="lx-dd-foot">
-          <button type="button" className="lx-dd-text" onClick={() => setLang(lang === "he" ? "en" : "he")} aria-label={lang === "he" ? "Switch to English" : "מעבר לעברית"}>
-            <Languages size={16} aria-hidden="true" /> {lang === "he" ? "English" : "עברית"}
-          </button>
-          <button type="button" className="lx-dd-text" onClick={onTheme}>
-            {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />} {theme === "dark" ? L("מצב בהיר", "Light mode") : L("מצב כהה", "Dark mode")}
-          </button>
+          <RadarLine pulse={pulse} onClose={onClose} />
+          <div className="lx-dd-toggles">
+            <button type="button" className="lx-dd-text" onClick={() => setLang(lang === "he" ? "en" : "he")} aria-label={lang === "he" ? "Switch to English" : "מעבר לעברית"}>
+              <Languages size={16} aria-hidden="true" /> {lang === "he" ? "English" : "עברית"}
+            </button>
+            <button type="button" className="lx-dd-text" onClick={onTheme}>
+              {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />} {theme === "dark" ? L("מצב בהיר", "Light mode") : L("מצב כהה", "Dark mode")}
+            </button>
+          </div>
         </div>
       </div>
     </>
