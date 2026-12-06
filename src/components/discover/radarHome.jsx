@@ -499,17 +499,23 @@ function Shelf() {
   const graph = useGraph();
   const items = homeShelf({ products: graph?.products, reels: graph?.reels });
   if (!items.length) return null;
+  // The heading says what the row holds today: real deals only when the radar's price record found one.
+  const deals = items.some((x) => x.deal);
   return (
     <section className="v2h-wrap v2h-shelf" aria-labelledby="v2h-shelf-title">
       <div className="v2h-shelf-head">
-        <h2 id="v2h-shelf-title" className="v2h-h2">{L("מהסרטונים לחנות", "From the videos to the shop")}</h2>
+        <h2 id="v2h-shelf-title" className="v2h-h2">{deals ? L("מבצעים אמיתיים היום", "Real deals today") : L("מהסרטונים לחנות", "From the videos to the shop")}</h2>
         <Go to="/shop" className="v2h-text-link">{L("לכל המוצרים", "All the products")}</Go>
       </div>
-      <p className="v2h-sub">{L("המוצרים מהסרטונים, כל אחד בדף משלו עם המחיר בחנות והקישור אליה.", "The products from the videos, each on its own page with the store's price and link.")}</p>
+      <p className="v2h-sub">{deals
+        ? L("מחירים שהראדאר רשם היום מתחת למחיר הרגיל שלהם, לפי הרישום היומי שלו. אחריהם המוצרים מהסרטונים. כל אחד בדף משלו, עם המחיר בחנות והקישור אליה.", "Prices the radar recorded today under their usual price, by its own daily record. Then the products from the videos. Each on its own page, with the store's price and link.")
+        : L("המוצרים מהסרטונים, כל אחד בדף משלו, עם המחיר בחנות והקישור אליה.", "The products from the videos, each on its own page, with the store's price and link.")}</p>
       <ul className="v2h-shelf-row">
         {items.map((x) => (
           <li key={x.id}>
             <Go to={x.to} className="v2h-shelf-item" data-product={x.id}>
+              {/* The radar's own price record calls this price a real deal today (publicDiscovery.dealOf). */}
+              {x.deal ? <span className="v2h-shelf-deal">{L(`${x.deal.pct}% מתחת לרגיל`, `${x.deal.pct}% under usual`)}</span> : null}
               <EditorialProductImage candidates={x.images} ratio="1 / 1" minWidth={200} cover="plain" className="v2h-shelf-pic" />
               <span className="v2h-shelf-name">{x.he}</span>
               {/* The price and its check day, each kept whole on its own line. */}

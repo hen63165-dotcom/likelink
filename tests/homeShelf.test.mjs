@@ -35,6 +35,19 @@ test("the products the videos show come first", () => {
   if (items.some((x) => x.id === last)) assert.equal(items[0].id, last);
 });
 
+test("a real deal by the radar's own price record leads the shelf, the deepest first; a seller's 'before' price never does", () => {
+  const ps = graph.products.slice(0, 6).map((p, i) => ({ ...p, deal: i === 4 ? { discountPct: 22, state: "REAL_LOW" } : i === 2 ? { discountPct: 9, state: "LOWER" } : null, originalPrice: i === 0 ? 999 : p.originalPrice }));
+  const items = homeShelf({ products: ps, reels: [{ id: "r1", productIds: [String(ps[0].id)] }], now: Date.parse("2026-12-05T10:00:00Z") });
+  const shown = items.map((x) => x.id);
+  const at4 = shown.indexOf(String(ps[4].id)), at2 = shown.indexOf(String(ps[2].id));
+  if (at4 >= 0) assert.equal(at4, 0);
+  if (at4 >= 0 && at2 >= 0) assert.ok(at4 < at2);
+  const first = items.find((x) => x.id === String(ps[4].id));
+  if (first) assert.deepEqual(first.deal, { pct: 22, state: "REAL_LOW" });
+  const fromVideo = items.find((x) => x.id === String(ps[0].id));
+  if (fromVideo) assert.equal(fromVideo.deal, null, "a seller's 'before' price is never a deal");
+});
+
 test("an empty catalog shows nothing (never an empty frame)", () => {
   assert.deepEqual(homeShelf({ products: [], reels: [] }), []);
   assert.deepEqual(homeShelf(), []);
@@ -46,4 +59,22 @@ test("the radar home carries the shelf right after the three paths, with a link 
   assert.ok(at > 0 && home.indexOf('<SB name="Shelf" reset={rk}><Shelf /></SB>') > at);
   assert.match(home, /<Go to="\/shop" className="v2h-text-link">/);
   assert.match(home, /homeShelf\(\{ products: graph\?\.products, reels: graph\?\.reels \}\)/);
+});
+
+test("each shelf card says what the product is from its own title, never its category's name", async () => {
+  const { storyName } = await import("../src/lib/v2/stories.js");
+  // The real titles of 6.12's shelf (the snapshot's own records).
+  const names = {
+    "שקיות אחסון בוואקום ללא משאבה": "שקיות אחסון",
+    "סגסוגת בסגנון סיני עתיק פרחים אלגנטיים מקל שיער ציצית": "מקל שיער",
+    "מעמד טלפון לרכב אוניברסלי": "מעמד טלפון לרכב",
+    "כיסוי ידית סיליקון למחבת": "כיסוי ידית",
+    "סט של 3 מתלים מתקפלים עם 9 חורים": "מתלים",
+    "נעלי בלט נשים בעיצוב מחרוזת רשת רקמה עם אבזם": "נעלי בלט",
+    "חולצת יוגה עם כתפיים חשופות": "חולצת יוגה",
+    "חליפת פעוטות לגילאי 0-4 שנים חורף פלנל": "חליפת פעוטות",
+  };
+  for (const [title, he] of Object.entries(names)) assert.equal(storyName({ title, kind: "home" }), he, title);
+  const home = read("src/components/discover/radarHome.jsx");
+  assert.match(home, /deals \? L\("מבצעים אמיתיים היום"/, "the heading names real deals only when the row has one");
 });
