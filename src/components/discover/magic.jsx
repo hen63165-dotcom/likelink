@@ -18,6 +18,7 @@ import { Go, Img, ProductCard, ShareButton, Spinner, TelegramJoin, useL } from "
 import { loadBoard } from "./radar.jsx";
 import { radarForItem, siteHotFor } from "../../lib/growth/radarBoard.js";
 import { DealCompass } from "./DealCompass.jsx";
+import { MerchantUnit } from "./MerchantUnit.jsx";
 import { hypeShareText } from "../../lib/growth/hypeMeter.js";
 import { oneAnswer } from "../../lib/growth/oneAnswer.js";
 import { PRICES_HOME, dealLines, dealShareText, dealVerdict, priceShard } from "../../lib/growth/realDeal.js";
@@ -777,6 +778,10 @@ export function MagicPage({ graph }) {
 
               <RadarHint item={report.item} />
               <MagicCompass item={report.item} hype={state.hype} verdict={report.verdict} />
+              {/* 🧮 The merchant unit for a clean check only (a brand name or a stopped kind never goes into a store file). */}
+              {report.verdict === "OK" && report.item?.id && report.item.currency === "ILS" && report.item.price > 0 ? (
+                <div className="mt-4"><MerchantUnit product={{ id: String(report.item.id), title: report.item.title, cost: Number(report.item.price), image: report.item.image, images: report.item.images }} signal={null} deal={state.deal?.verdict || null} confirmed /></div>
+              ) : null}
 
               {listed ? (
                 <p className="mt-4 rounded-[14px] p-3 text-[14px] font-bold" style={{ background: "var(--lx-sky-50, #eef6fb)" }}>
