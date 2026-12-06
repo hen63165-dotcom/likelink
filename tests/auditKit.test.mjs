@@ -148,3 +148,73 @@ test("the build writes the kit, the sitemap lists /audit, llms.txt points to it,
   assert.match(read("src/components/discover/radar.jsx"), /href="\/audit"/);
   if (hasPython) execFileSync("python3", ["-c", "import ast,sys; ast.parse(open(sys.argv[1]).read())", new URL("../public/audit.py", import.meta.url).pathname]);
 });
+
+// ── One door for both radars (the owner, 6.12): Radar 2's manifest and bundle inside the same kit ──
+const BUNDLE = JSON.parse(read("tests/fixtures/v2-bundle-20261206.json"));
+const MANIFEST = {
+  latest_date: "2026-12-06", latest_sha256_root: BUNDLE.entry.root, latest_chain: BUNDLE.entry.chain, first_date: "2026-11-30",
+  sealed_days: 7, unbroken_chain_days: 7, chain_ok: true, tampered_records_count: 0, latest_lock: "LOCK", engine_version: "2.4.1",
+  public_key_kid: "c6149feaa7faac2c", public_key_ed25519: "wY6ZTXH7LhwMhyvVdlV+6ZYs6INE5NTtQ0CPOa5yRvI=", public_key_sealed_on: "2026-11-30",
+  sample_size_closed: 66, sample_min: 50, sample_status: "building", verified_alpha_spread: null, verified_alpha_spread_vs_ranking: null,
+  trap_closed: 26, trap_accuracy: null, verified_lead_time_days: 1, verified_lead_time_n: 3,
+  bitcoin_anchor: { d: "2026-12-06", height: 978986, block: "0000000000000000000146de9b132eec88a198f6f70795e6c6aa50fa591ff042" },
+};
+const kit2 = auditKit(board, { generatedAt: "2026-12-06T18:00:00Z", v2: MANIFEST, v2Bundle: BUNDLE });
+
+test("Radar 2 joins the kit: its chain, its pinned key and its statements in test until the blind test's reading day", async () => {
+  assert.equal(kit2.radar2.latestDay, "2026-12-06");
+  assert.equal(kit2.radar2.key.pinned, true);
+  assert.equal(kit2.radar2.sealedDays, 7);
+  assert.ok(kit2.radar2.bundle, "the day's bundle is carried");
+  const ids = Object.fromEntries(kit2.claims.map((c) => [c.id, c]));
+  assert.equal(ids["radar2-picks"].status, "IN_TEST");
+  assert.equal(ids["radar2-picks"].bar.readOn, "2026-12-29");
+  assert.equal(ids["radar2-traps"].status, "IN_TEST");
+  assert.equal(ids["radar2-lead"].status, "RAW");
+  assert.deepEqual(kit2.summary, { PROVEN: 4, NOT_MET: 3, IN_TEST: 7, RAW: 3 });
+  // Radar 2's own offline verifier passes the very bundle the kit carries (tests may load it; the site never does).
+  const { verifyBundle } = await import("../scripts/radar-v2/verify-bundle.mjs");
+  assert.equal(verifyBundle(kit2.radar2.bundle).ok, true);
+  // A bundle of another day, or one whose root is not the manifest's, is left out.
+  assert.equal(auditKit(board, { v2: { ...MANIFEST, latest_date: "2026-12-07" }, v2Bundle: BUNDLE }).radar2.bundle, null);
+  assert.equal(auditKit(board, { v2: { ...MANIFEST, latest_sha256_root: "0".repeat(64) }, v2Bundle: BUNDLE }).radar2.bundle, null);
+  assert.equal(auditKit(board, { v2: null }).radar2, null);
+});
+
+test("the public words say what Radar 2 is: live, sealed every morning, read on 29.12 (no 'shadow' anywhere a visitor reads)", () => {
+  const text = JSON.stringify(kit2.limits) + auditHtml(kit2) + read("public/v1-benchmark.html");
+  assert.doesNotMatch(text, /shadow|צל(?=[\s,.)]|$)/i);
+  assert.match(auditHtml(kit2), /רדאר 2: השרשרת החתומה/);
+});
+
+test("audit.py verifies Radar 2's chain itself and refuses a changed link, another key or a kit that disagrees with its bundle", { skip: !hasPython && "python3 is missing" }, () => {
+  const r = runPy(kit2);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /radar 2: every chain link from the genesis \(7 days\) PASSES/);
+  assert.match(r.stdout, /radar 2: the Ed25519 signature PASSES/);
+  assert.match(r.stdout, /radar 2: the key is Radar 2's pinned key PASSES/);
+  assert.match(r.stdout, /radar 2: the OpenTimestamps proofs commit to the day's chain \(2\) PASSES/);
+  assert.match(r.stdout, /IN_TEST +radar2-picks/);
+  const link = JSON.parse(JSON.stringify(kit2));
+  link.radar2.bundle.chain[2].root = "f".repeat(64);
+  const a = runPy(link);
+  assert.equal(a.status, 2);
+  assert.match(a.stdout, /every chain link from the genesis \(7 days\) FAILS/);
+  const key = JSON.parse(JSON.stringify(kit2));
+  key.radar2.bundle.key.pub = PINNED_KEY.pub;
+  const b = runPy(key);
+  assert.equal(b.status, 2);
+  assert.match(b.stdout, /the key is Radar 2's pinned key FAILS/);
+  const kitSays = JSON.parse(JSON.stringify(kit2));
+  kitSays.radar2.sealedDays = 9;
+  const c = runPy(kitSays);
+  assert.equal(c.status, 2);
+  assert.match(c.stdout, /7 sealed days in the chain recomputed here, the kit says 9 \(DIFFERS\)/);
+});
+
+test("the build reads Radar 2's manifest and its own bundle address only", () => {
+  const src = read("scripts/prerender-products.mjs");
+  assert.match(src, /\/\.well-known\/likelink-proof\.json/);
+  assert.match(src, /startsWith\(`\$\{PRODUCTION_ORIGIN\}\/api\/v2\/bundle\/`\)/);
+  assert.match(src, /auditKit\(radarBoard, \{ v2, v2Bundle \}\)/);
+});

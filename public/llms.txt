@@ -8,7 +8,7 @@
 - [The blind test](https://likelink2.vercel.app/en/blindtest) ([Hebrew](https://likelink2.vercel.app/blindtest)): 30 mornings, the radar's pick against a simple ranking, the raw result published on 29 December 2026.
 - [The trend radar](https://likelink2.vercel.app/radar) and [the open proof ledger](https://likelink2.vercel.app/ledger).
 - [Proof manifest](https://likelink2.vercel.app/.well-known/likelink-proof.json) (machine-readable).
-- [The reviewer's kit](https://likelink2.vercel.app/audit): every statement of the trend radar with its numbers, the bar written in advance and its status (proven, in test, below its bar, raw). Recompute it yourself: download https://likelink2.vercel.app/audit.json and run https://likelink2.vercel.app/audit.py (Python standard library only; it verifies the day's root SHA-256 and Ed25519 signature and recomputes every test).
+- [The reviewer's kit](https://likelink2.vercel.app/audit): every statement of the trend radar with its numbers, the bar written in advance and its status (proven, in test, below its bar, raw). Recompute it yourself: download https://likelink2.vercel.app/audit.json and run https://likelink2.vercel.app/audit.py (Python standard library only; it verifies the day's root SHA-256 and Ed25519 signature, Radar 2's whole hash chain from its first day with its own pinned key, and recomputes every test). One door for both radars: Radar 2 is live, seals every morning and is read against chance and the simple ranking by the sealed rule on 29 Dec 2026.
 - Sitemaps: https://likelink2.vercel.app/sitemap.xml, https://likelink2.vercel.app/sitemap-pages.xml, https://likelink2.vercel.app/sitemap-v2.xml
 
 ## The blind test (29 November – 28 December 2026)

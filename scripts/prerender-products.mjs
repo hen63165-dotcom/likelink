@@ -215,8 +215,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     // 🔍 The reviewer's kit (src/lib/radar/auditKit.js; the owner, 6.12): every statement of the radar with its
     // numbers, the bar written in advance and its status, the day's signed root, for anyone to recompute with
     // /audit.py. Written only from a readable board.
+    // One door for both radars (the owner, 6.12): Radar 2's public proof manifest and that day's offline bundle
+    // go into the same kit, so the same script checks Radar 2's chain too; an unread manifest leaves it out.
     const { auditKit, auditHtml } = await import("../src/lib/radar/auditKit.js");
-    const kit = auditKit(radarBoard);
+    let v2 = null, v2Bundle = null;
+    try {
+      const res = await fetch(`${PRODUCTION_ORIGIN}/.well-known/likelink-proof.json`, { signal: AbortSignal.timeout(8000) });
+      if (res.ok) v2 = await res.json();
+      const url = String(v2?.bundle_url || "");
+      if (url.startsWith(`${PRODUCTION_ORIGIN}/api/v2/bundle/`)) {
+        const b = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        if (b.ok) v2Bundle = await b.json();
+      }
+    } catch { /* the kit carries the first radar alone */ }
+    const kit = auditKit(radarBoard, { v2, v2Bundle });
     writeFileSync(join(ROOT, "dist/audit.json"), `${JSON.stringify(kit, null, 1)}\n`);
     writeFileSync(join(ROOT, "dist/audit.html"), auditHtml(kit));
   }

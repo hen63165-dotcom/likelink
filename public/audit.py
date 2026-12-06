@@ -5,10 +5,13 @@
     python3 audit.py https://likelink2.vercel.app/audit.json
     python3 audit.py audit.json                        # a downloaded copy
 
-It recomputes, from the radar's published records and by the bars written in advance:
+It recomputes, from the radars' published records and by the bars written in advance:
   1. the day's seal: SHA-256 of the root text equals the root, and the Ed25519 signature of
      "likelink2-radar|root|v1|<day>|<root>" verifies with the radar's pinned public key (RFC 8032);
-  2. every claim's statistic (one-sided Fisher exact test, two-sided sign test, coverage, Brier skill)
+  2. Radar 2's chain, from the bundle in the kit: its genesis key book against its sealed SHA-256 and the
+     pinned key, every link from the genesis, the day's root from its books, the Ed25519 signature, the
+     Merkle book and the OpenTimestamps digests (the same steps as its own verify-bundle.mjs);
+  3. every claim's statistic (one-sided Fisher exact test, two-sided sign test, coverage, Brier skill)
      and its status: PROVEN, BELOW ITS BAR, IN TEST or RAW.
 A status this script computes that differs from the kit's is printed as MISMATCH and the exit code is 2.
 """
@@ -21,6 +24,12 @@ import urllib.request
 
 DEFAULT = "https://likelink2.vercel.app/audit.json"
 PINNED_KEY = {"kid": "8bf2d5afd249affc", "pub": "4oMcOPLvIm7cQy+BLSTx41xox397CuEkvCloqZuI/tw="}
+# Radar 2's key, sealed in its genesis key book on 2026-11-30.
+PINNED_KEY_2 = {"kid": "c6149feaa7faac2c", "pub": "wY6ZTXH7LhwMhyvVdlV+6ZYs6INE5NTtQ0CPOa5yRvI="}
+BUNDLE_SPEC = "likelink-proof-bundle/1"
+# Radar 2's sealed book order, ledger format 2.
+BOOKS_2 = ["g3", "g7", "g14", "g30", "a7", "a14", "a30", "t3", "t7", "t14", "w", "v1", "k", "i", "m", "r"]
+OTS_MAGIC = bytes.fromhex("004f70656e54696d657374616d7073000050726f6f6600bf89e2e884e89294")
 # The bars, as written in src/lib/radar/proven.js, src/lib/growth/radarPromise.js and docs/radar-v2/FREEZE.md.
 BARS = {
     "momentum": {"minGraded": 50, "p": 0.01},
@@ -162,7 +171,104 @@ def recompute(c):
         likely = d.get("likelyCalls") or {}
         tail = ", said >= 50%%: %d of %d happened" % (likely.get("hits", 0), likely.get("n", 0)) if likely.get("n") else ""
         return ("PROVEN" if skill > BARS["chance"]["skillAbove"] else "NOT_MET"), "%d graded, Brier skill %.1f%% %s%s" % (n, skill, how, tail)
-    return "RAW", ", ".join("%s %s" % (k, v) for k, v in d.items())
+    if kind in ("radar2-pick", "radar2-trap"):
+        closed, need = d.get("closed"), d.get("minClosedASide", d.get("minClosed"))
+        return "IN_TEST", "%s closed (%s needed a side before a number is published); read once on %s by the sealed rule" % (closed, need, BARS["blindTestReadOn"])
+    return "RAW", ", ".join("%s %s" % (k, v) for k, v in d.items() if not isinstance(v, (dict, list)))
+
+
+def _sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _hex64(x):
+    return isinstance(x, str) and len(x) == 64 and all(ch in "0123456789abcdef" for ch in x)
+
+
+def ots_digest(b64):
+    """The digest an OpenTimestamps proof file commits to, or None."""
+    try:
+        b = base64.b64decode(b64)
+    except Exception:
+        return None
+    at = len(OTS_MAGIC)
+    if len(b) < at + 34 or b[:at] != OTS_MAGIC or b[at] != 0x01 or b[at + 1] != 0x08:
+        return None
+    return b[at + 2:at + 34].hex()
+
+
+def verify_bundle_2(b):
+    """Radar 2's offline bundle, step by step: [(step, ok)]."""
+    import re
+    steps = []
+
+    def step(name, ok):
+        steps.append((name, bool(ok)))
+        return bool(ok)
+
+    def root_text(d, books, fmt=2):
+        lines = ["v2root|%s|v%s" % (d, fmt)]
+        for name in BOOKS_2:
+            sha = ((books or {}).get(name) or {}).get("sha")
+            lines.append("%s=%s" % (name, sha if _hex64(sha) else "-"))
+        return "\n".join(lines)
+
+    if not step("the bundle's format", isinstance(b, dict) and b.get("spec") == BUNDLE_SPEC and (b.get("entry") or {}).get("d") == b.get("day")):
+        return steps
+    e, chain, k = b["entry"], b.get("chain") or [], b.get("key") or {}
+    g = chain[0] if chain else {}
+    m = re.search(r"(?:^|\n)k\|Ed25519\|([0-9a-f]{16})\|([A-Za-z0-9+/=]{44})\|since=(\d{4}-\d{2}-\d{2})", str(k.get("k_text") or ""))
+    step("the genesis key book against its sealed SHA-256", bool(g) and k.get("d") == g.get("d") and m and m.group(2) == k.get("pub")
+         and _sha(str(k.get("k_text"))) == ((k.get("genesis_books") or {}).get("k") or {}).get("sha"))
+    step("the key is Radar 2's pinned key", k.get("pub") == PINNED_KEY_2["pub"] and k.get("kid") == PINNED_KEY_2["kid"])
+    step("the genesis day's root from its books", bool(g) and _sha(root_text(g.get("d"), k.get("genesis_books"), k.get("format") or 2)) == g.get("root"))
+    prev, links = "0" * 64, bool(chain)
+    for x in chain:
+        if x.get("prev") != prev or _sha("likelink2-radar-v2|chain|%s|%s|%s" % (x.get("d"), x.get("root"), x.get("prev"))) != x.get("chain"):
+            links = False
+            break
+        prev = x.get("chain")
+    step("every chain link from the genesis (%d days)" % len(chain), links and chain[-1].get("d") == b.get("day"))
+    step("the day's root from its books", _sha(root_text(e.get("d"), e.get("books"), b.get("format") or 2)) == e.get("root") and bool(chain) and chain[-1].get("root") == e.get("root"))
+    step("the day's chain link", _sha("likelink2-radar-v2|chain|%s|%s|%s" % (e.get("d"), e.get("root"), e.get("prev"))) == e.get("chain") and bool(chain) and chain[-1].get("chain") == e.get("chain"))
+    sig = e.get("sig") or {}
+    good = False
+    try:
+        good = sig.get("alg") == "Ed25519" and sig.get("kid") == k.get("kid") and ed25519_verify(
+            base64.b64decode(k.get("pub", "")), ("likelink2-radar-v2|chain|v1|%s|%s" % (e.get("d"), e.get("chain"))).encode("utf-8"), base64.b64decode(sig.get("b64", "")))
+    except Exception:
+        good = False
+    step("the Ed25519 signature", good)
+    mroot = re.search(r"(?:^|\n)m\|all\|(\d+)\|([0-9a-f]{64})(?:\n|$)", str(b.get("m_text") or ""))
+    step("the Merkle book against its sealed SHA-256", bool(mroot) and _sha(str(b.get("m_text"))) == ((e.get("books") or {}).get("m") or {}).get("sha"))
+    ots = e.get("ots") or []
+    step("the OpenTimestamps proofs commit to the day's chain (%d)" % len(ots), bool(ots) and all(ots_digest(o.get("b64", "")) == e.get("chain") for o in ots))
+    return steps
+
+
+def check_radar2(r2):
+    """Radar 2's part: its bundle verified here, and the kit's own lines about it held against the bundle."""
+    if not r2:
+        return [], True
+    lines, ok = [], True
+    b = r2.get("bundle")
+    if not b:
+        return ["radar 2 %s: bundle missing from this kit; check it at https://likelink2.vercel.app/v2" % r2.get("latestDay")], True
+    for name, passed in verify_bundle_2(b):
+        lines.append("radar 2: %s %s" % (name, "PASSES" if passed else "FAILS"))
+        ok &= passed
+    same = (b.get("entry") or {}).get("root") == r2.get("latestRoot") and (b.get("entry") or {}).get("chain") == r2.get("latestChain") and b.get("day") == r2.get("latestDay")
+    lines.append("radar 2: the kit's newest day, root and chain %s the bundle's" % ("equal" if same else "DIFFER FROM"))
+    ok &= same
+    days = len(b.get("chain") or [])
+    if isinstance(r2.get("sealedDays"), int):
+        agree = r2["sealedDays"] == days
+        lines.append("radar 2: %d sealed days in the chain recomputed here, the kit says %d%s" % (days, r2["sealedDays"], "" if agree else " (DIFFERS)"))
+        ok &= agree
+    anchor = r2.get("bitcoin") or {}
+    if anchor.get("height"):
+        lines.append("bitcoin: radar 2's chain of %s anchored in block %s (the .ots files in the bundle finish it with 'ots verify')" % (anchor.get("day"), anchor.get("height")))
+    return lines, ok
 
 
 def load(src):
@@ -204,6 +310,9 @@ def main(argv):
     seal_lines, seal_ok = check_seal(kit.get("seal"))
     for line in seal_lines:
         print("  " + line)
+    r2_lines, r2_ok = check_radar2(kit.get("radar2"))
+    for line in r2_lines:
+        print("  " + line)
     mismatch = 0
     counts = {}
     print("")
@@ -218,7 +327,9 @@ def main(argv):
     print("summary: " + ", ".join("%s %d" % (k, counts.get(k, 0)) for k in ("PROVEN", "IN_TEST", "NOT_MET", "RAW")))
     if not seal_ok:
         print("seal: CHECK FAILED")
-    return 2 if mismatch or not seal_ok else 0
+    if not r2_ok:
+        print("radar 2: CHECK FAILED")
+    return 2 if mismatch or not seal_ok or not r2_ok else 0
 
 
 if __name__ == "__main__":

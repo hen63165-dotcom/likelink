@@ -13,6 +13,11 @@
 //
 // The seal: the day's root text, its SHA-256, the Ed25519 signature and the radar's pinned public key, and the
 // Bitcoin blocks the roots were verified in, so the reviewer checks that the board's day was issued by the radar.
+// One door for both radars (the owner, 6.12: "unify everything, nothing left in shadow or unconnected"): when the
+// build passes Radar 2's public proof manifest and that day's offline bundle, the kit carries them too, audit.py
+// checks Radar 2's chain from its genesis, the key sealed on its first day, the day's Ed25519 signature, its Merkle book
+// and its OpenTimestamps digests, and Radar 2's own statements join the claims, in test until the blind test's
+// reading day (the same sealed rule). Its engine is read only, nothing of it is imported here.
 // Read only: it imports the frozen proof rule and changes nothing of either radar. Pure: no network, no file.
 import { PROVEN_BAR, fisherGreater, highCalls } from "./proven.js";
 import { PROVEN } from "../growth/radarPromise.js";
@@ -21,6 +26,9 @@ export const AUDIT_FORMAT = "likelink-radar-audit/1";
 export const ORIGIN = "https://likelink2.vercel.app";
 export const BLIND_TEST_READ = "2026-12-29";
 export const PINNED_KEY = Object.freeze({ kid: "8bf2d5afd249affc", pub: "4oMcOPLvIm7cQy+BLSTx41xox397CuEkvCloqZuI/tw=", since: "2026-11-27" });
+// Radar 2's key, sealed in its genesis key book on 30.11.2026 (that day's root is in Bitcoin); audit.py pins the same.
+export const PINNED_KEY_2 = Object.freeze({ kid: "c6149feaa7faac2c", pub: "wY6ZTXH7LhwMhyvVdlV+6ZYs6INE5NTtQ0CPOa5yRvI=", sealedOn: "2026-11-30" });
+export const BUNDLE_SPEC = "likelink-proof-bundle/1";
 
 export const STATUS = Object.freeze({
   PROVEN: { he: "מוכח", en: "Proven" },
@@ -229,8 +237,78 @@ function sealOf(board) {
   };
 }
 
-/** The kit from a sanitized public board. */
-export function auditKit(board, { generatedAt = new Date().toISOString() } = {}) {
+const HEX64 = /^[0-9a-f]{64}$/;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const int = (x) => (Number.isInteger(x) ? x : null);
+const day = (x) => (DAY_RE.test(String(x || "")) ? x : null);
+
+/** Radar 2's part of the kit, from its public proof manifest and that day's offline bundle. The bundle is kept only
+ *  when it is the manifest's own newest day (same root, same chain link); audit.py does the cryptography. */
+export function radar2Of(manifest, bundle = null) {
+  const m = manifest && typeof manifest === "object" ? manifest : null;
+  if (!m || !day(m.latest_date) || !HEX64.test(String(m.latest_sha256_root || ""))) return null;
+  const b = bundle && typeof bundle === "object" && bundle.spec === BUNDLE_SPEC && bundle.day === m.latest_date
+    && bundle.entry?.root === m.latest_sha256_root && bundle.entry?.chain === m.latest_chain ? bundle : null;
+  const a = m.bitcoin_anchor;
+  const kid = typeof m.public_key_kid === "string" ? m.public_key_kid : null;
+  const pub = typeof m.public_key_ed25519 === "string" ? m.public_key_ed25519 : null;
+  return {
+    name: "Radar 2",
+    engine: typeof m.engine_version === "string" ? m.engine_version : null,
+    firstDay: day(m.first_date),
+    latestDay: m.latest_date,
+    latestRoot: m.latest_sha256_root,
+    latestChain: HEX64.test(String(m.latest_chain || "")) ? m.latest_chain : null,
+    latestLock: ["LOCK", "NO_LOCK"].includes(m.latest_lock) ? m.latest_lock : null,
+    sealedDays: int(m.sealed_days),
+    unbrokenChainDays: int(m.unbroken_chain_days),
+    chainOk: typeof m.chain_ok === "boolean" ? m.chain_ok : null,
+    tamperedRecords: int(m.tampered_records_count),
+    key: { kid, pub, sealedOn: day(m.public_key_sealed_on), pinned: kid === PINNED_KEY_2.kid && pub === PINNED_KEY_2.pub },
+    bitcoin: a && day(a.d) && Number.isInteger(a.height) ? { day: a.d, height: a.height, block: HEX64.test(String(a.block || "")) ? a.block : null } : null,
+    manifestAt: typeof m.generated_at === "string" ? m.generated_at : null,
+    bundle: b,
+  };
+}
+
+/** Radar 2's own statements: its picks and its traps are read by the blind test's sealed rule on its reading day,
+ *  its lead time is shown raw (no bar was written for it). */
+function radar2Claims(m) {
+  const min = int(m.sample_min);
+  return [
+    {
+      id: "radar2-picks",
+      kind: "radar2-pick",
+      statement: { he: "הבחירות של רדאר 2 מול המזל (סדר הגיבוב של אותו יום, אותה קבוצה, אותו כלל) ומול הדירוג הפשוט, על כל קביעות הצמיחה שנסגרו.", en: "Radar 2's own picks against chance (the same day's hash order, same pool, same rule) and against the simple ranking, on every closed growth claim." },
+      data: { closed: int(m.sample_size_closed), minClosedASide: min, sampleStatus: typeof m.sample_status === "string" ? m.sample_status : null, spreadVsChance: num(m.verified_alpha_spread), spreadVsRanking: num(m.verified_alpha_spread_vs_ranking) },
+      test: { name: "sealed_rule", p: null },
+      bar: { minClosedASide: min, rule: "the blind test's sealed rule, Radar 2 by the same rule", readOn: BLIND_TEST_READ },
+      status: "IN_TEST",
+    },
+    {
+      id: "radar2-traps",
+      kind: "radar2-trap",
+      statement: { he: "המלכודות של רדאר 2: מוצרים מהירים שרדאר 2 קבע מראש שיישארו מתחת לקו שלהם, נבדקים לפי הכלל ההפוך.", en: "Radar 2's traps: fast products Radar 2 sealed in advance as staying under their line, graded by the inverted rule." },
+      data: { closed: int(m.trap_closed), minClosed: min, accuracy: num(m.trap_accuracy) },
+      test: { name: "sealed_rule", p: null },
+      bar: { minClosed: min, readOn: BLIND_TEST_READ },
+      status: "IN_TEST",
+    },
+    {
+      id: "radar2-lead",
+      kind: "radar2-lead",
+      statement: { he: "זמן ההקדמה המאומת של רדאר 2: חציון הימים מהחתימה עד הפגיעה, על הפגיעות שנבדקו.", en: "Radar 2's verified lead time: the median days from the seal to the hit, over its graded hits." },
+      data: { medianDays: num(m.verified_lead_time_days), hits: int(m.verified_lead_time_n) },
+      test: { name: "raw_counts" },
+      bar: null,
+      status: "RAW",
+    },
+  ];
+}
+
+/** The kit from a sanitized public board (and, when the build read them, Radar 2's manifest and bundle). */
+export function auditKit(board, { generatedAt = new Date().toISOString(), v2 = null, v2Bundle = null } = {}) {
+  const radar2 = radar2Of(v2, v2Bundle);
   const claims = [];
   if (board && typeof board === "object") {
     const rows = Array.isArray(board.versus?.horizons) ? board.versus.horizons.filter((r) => Number.isInteger(r?.h)) : [];
@@ -244,6 +322,7 @@ export function auditKit(board, { generatedAt = new Date().toISOString() } = {})
     }
     claims.push(...raceClaims(board));
   }
+  if (radar2) claims.push(...radar2Claims(v2));
   const summary = { PROVEN: 0, NOT_MET: 0, IN_TEST: 0, RAW: 0 };
   for (const c of claims) summary[c.status] += 1;
   return {
@@ -251,6 +330,7 @@ export function auditKit(board, { generatedAt = new Date().toISOString() } = {})
     generatedAt,
     boardAt: board?.at || null,
     seal: board ? sealOf(board) : null,
+    radar2,
     bars: {
       momentum: { minGraded: PROVEN_BAR.minGraded, p: PROVEN_BAR.p, test: "one-sided Fisher exact" },
       range: { minGraded: PROVEN.minGraded, tolerance: PROVEN.tolerance },
@@ -268,6 +348,7 @@ export function auditKit(board, { generatedAt = new Date().toISOString() } = {})
         "the Ed25519 signature of seal.signature.message verifies with the radar's pinned public key",
         "every claim's statistic and status recomputed from its counts by the bars above",
         "every seal.bitcoin block can be checked on any Bitcoin explorer; the full proofs are at /ledger",
+        "Radar 2, from the bundle in radar2.bundle: its key book against its sealed SHA-256 and the pinned key, every chain link from its genesis, the day's root from its books, the Ed25519 signature, the Merkle book and the OpenTimestamps digests",
       ],
     },
     limits: [
@@ -280,8 +361,8 @@ export function auditKit(board, { generatedAt = new Date().toISOString() } = {})
         en: "A comparison with other companies' closed datasets needs their data. The open races (Google's search, the trend companies' blogs, the news) are shown raw.",
       },
       {
-        he: "רדאר 2 במצב צל עד 29.12.2026 ונבדק לפי הכלל שנכתב מראש. הרישום שלו מאומת בנפרד, במניפסט ההוכחה שלו.",
-        en: "Radar V2 runs in shadow mode until 29 Dec 2026 and is graded by the rule written in advance. Its record is verified separately, in its own proof manifest.",
+        he: "רדאר 2 פעיל: חותם כל בוקר בשרשרת אחת רציפה מהיום הראשון שלו, בחתימת Ed25519 ובעוגן בביטקוין, והסקריפט הזה מאמת את השרשרת. הבחירות שלו נקראות מול המזל ומול הדירוג הפשוט לפי הכלל החתום, ב־29.12.2026.",
+        en: "Radar 2 is live: it seals every morning in one unbroken chain from its first day, signed with Ed25519 and anchored in Bitcoin, and this script verifies the chain. Its picks are read against chance and the simple ranking by the sealed rule on 29 Dec 2026.",
       },
     ],
     links: {
@@ -290,6 +371,8 @@ export function auditKit(board, { generatedAt = new Date().toISOString() } = {})
       ledger: `${ORIGIN}/ledger`,
       radarKey: `${ORIGIN}/radar-key.json`,
       v2Manifest: `${ORIGIN}/.well-known/likelink-proof.json`,
+      v2Bundle: radar2?.bundle ? `${ORIGIN}/api/v2/bundle/${radar2.latestDay}` : null,
+      v2Check: `${ORIGIN}/v2`,
       blindTest: `${ORIGIN}/en/blindtest`,
     },
   };
@@ -302,6 +385,9 @@ function dataLine(c) {
   if (c.kind === "momentum") return { he: `הדירוג ${d.rank.hits}/${d.rank.of} (${d.rankRate ?? "—"}%) · אקראי ${d.random.hits}/${d.random.of} (${d.randomRate ?? "—"}%)${c.test.p !== null ? ` · ${iso(`p = ${c.test.p}`)}` : ""}`, en: `ranking ${d.rank.hits}/${d.rank.of} (${d.rankRate ?? "—"}%) · random ${d.random.hits}/${d.random.of} (${d.randomRate ?? "—"}%)${c.test.p !== null ? ` · p = ${c.test.p}` : ""}` };
   if (c.kind === "pick") return { he: `הרדאר ${d.radar.hits}/${d.radar.of} (${d.radarRate ?? "—"}%) · הדירוג ${d.rank.hits}/${d.rank.of} (${d.rankRate ?? "—"}%) · בקרים ${d.mornings.wins}–${d.mornings.losses}–${d.mornings.ties}`, en: `radar ${d.radar.hits}/${d.radar.of} (${d.radarRate ?? "—"}%) · ranking ${d.rank.hits}/${d.rank.of} (${d.rankRate ?? "—"}%) · mornings ${d.mornings.wins}–${d.mornings.losses}–${d.mornings.ties}` };
   if (c.kind === "range") return { he: `${d.held ?? "—"} מתוך ${d.n ?? "—"} (${d.rate ?? "—"}%) · הרף ${c.bar.atLeast}% מ־${c.bar.minGraded} בדיקות`, en: `${d.held ?? "—"} of ${d.n ?? "—"} (${d.rate ?? "—"}%) · bar ${c.bar.atLeast}% from ${c.bar.minGraded} graded` };
+  if (c.kind === "radar2-pick") return { he: `נסגרו ${d.closed ?? "—"} קביעות · הפער מול המזל: ${d.spreadVsChance ?? `נבנה עד ${d.minClosedASide ?? "—"} לכל צד`} · מול הדירוג: ${d.spreadVsRanking ?? "נבנה"} · נקרא ב־${c.bar.readOn}`, en: `${d.closed ?? "—"} closed · spread vs chance: ${d.spreadVsChance ?? `building to ${d.minClosedASide ?? "—"} a side`} · vs ranking: ${d.spreadVsRanking ?? "building"} · read on ${c.bar.readOn}` };
+  if (c.kind === "radar2-trap") return { he: `מלכודות שנסגרו: ${d.closed ?? "—"} · דיוק: ${d.accuracy ?? `נבנה עד ${d.minClosed ?? "—"}`}`, en: `traps closed: ${d.closed ?? "—"} · accuracy: ${d.accuracy ?? `building to ${d.minClosed ?? "—"}`}` };
+  if (c.kind === "radar2-lead") return { he: `חציון ${d.medianDays ?? "—"} ימים · על ${d.hits ?? "—"} פגיעות`, en: `median ${d.medianDays ?? "—"} days · over ${d.hits ?? "—"} hits` };
   if (c.kind === "chance") return { he: `${d.n ?? "—"} בדיקות · מיומנות ${d.skill ?? "—"}% · Brier ${d.brier ?? "—"} · שיעור בסיס ${d.baseRate ?? "—"}%`, en: `${d.n ?? "—"} graded · skill ${d.skill ?? "—"}% · Brier ${d.brier ?? "—"} · base rate ${d.baseRate ?? "—"}%` };
   const parts = Object.entries(d).map(([k, v]) => `${k} ${v ?? "—"}`).join(" · ");
   return { he: parts, en: parts };
@@ -326,6 +412,11 @@ export function auditHtml(kit) {
     ? `<p>השורש של ${esc(seal.day)}: <code dir="ltr">${esc(seal.rootSha256)}</code> · ${esc(seal.books ?? "")} רשימות · חתימת Ed25519 במפתח <code dir="ltr">${esc(seal.key.kid)}</code>.</p>
 <p>בלוקים של ביטקוין שבהם השורשים אומתו: ${seal.bitcoin.map((b) => `<span dir="ltr">${esc(b.day)} → ${esc(b.height)}</span>`).join(" · ") || "בדרך לבלוק"}.</p>`
     : "<p>החותם היומי נטען מהלוח הציבורי בבנייה הבאה.</p>";
+  const r2 = kit.radar2;
+  const r2Html = r2
+    ? `<p>${esc(r2.sealedDays ?? "—")} ימים חתומים מ־<span dir="ltr">${esc(r2.firstDay ?? "—")}</span> עד <span dir="ltr">${esc(r2.latestDay)}</span> · שרשרת רציפה של ${esc(r2.unbrokenChainDays ?? "—")} ימים · ${esc(r2.tamperedRecords ?? "—")} רשומות שנערכו בדיעבד · מפתח <code dir="ltr">${esc(r2.key.kid ?? "—")}</code>${r2.bitcoin ? ` · בלוק ביטקוין <span dir="ltr">${esc(r2.bitcoin.height)}</span>` : ""}.</p>
+<p>${r2.bundle ? "קובץ ההוכחה של היום כלול בערכה, והסקריפט מאמת אותו: השרשרת מהיום הראשון, ספר המפתח, השורש, החתימה, ספר מרקל וחותמות הזמן." : `קובץ ההוכחה של היום נמצא ב־<a href="${ORIGIN}/v2">/v2</a>.`}</p>`
+    : `<p>המניפסט של רדאר 2: <a href="${ORIGIN}/.well-known/likelink-proof.json">likelink-proof.json</a>.</p>`;
   const limits = kit.limits.map((l) => `<li><p>${esc(l.he)}</p><p class="en" dir="ltr" lang="en">${esc(l.en)}</p></li>`).join("\n");
   const day = String(kit.generatedAt || "").slice(0, 10);
   return `<!doctype html>
@@ -353,7 +444,7 @@ a{color:inherit}
 <body>
 <main>
 <h1>ערכת הבודק של הרדאר</h1>
-<p class="lead">כל טענה של הרדאר, עם המספרים שלה, הרף שנכתב מראש והסטטוס. בודק חיצוני, אדם או בינה מלאכותית, מוריד את הקובץ ומריץ את הסקריפט, וכך מחשב בעצמו הכול מחדש מהרישום החתום.</p>
+<p class="lead">שני הרדארים בדלת אחת. כל טענה של הרדאר, עם המספרים שלה, הרף שנכתב מראש והסטטוס. בודק חיצוני, אדם או בינה מלאכותית, מוריד את הקובץ ומריץ את הסקריפט, וכך מחשב בעצמו הכול מחדש מהרישום החתום.</p>
 <p class="lead" dir="ltr" lang="en" style="text-align:left">Every statement the radar makes, with its numbers, the bar written in advance and its status. Any reviewer, a person or an AI with a Python sandbox, downloads <a href="${ORIGIN}/audit.json">audit.json</a> and runs <a href="${ORIGIN}/audit.py">audit.py</a> (standard library only) to recompute everything from the sealed record.</p>
 <p>עודכן: <time datetime="${esc(day)}" data-updated>${esc(day)}</time> · לוח הרדאר מ־<span dir="ltr">${esc(kit.boardAt || "—")}</span></p>
 <div class="sum"><span>מוכח: ${s.PROVEN}</span><span>בבדיקה: ${s.IN_TEST}</span><span>מתחת לרף: ${s.NOT_MET}</span><span>גולמי: ${s.RAW}</span></div>
@@ -367,6 +458,8 @@ ${rows}
 </ol>
 <h2>החותם של היום</h2>
 ${sealHtml}
+<h2>רדאר 2: השרשרת החתומה</h2>
+${r2Html}
 <h2>מה הערכה מראה, ומה בודקים במקום אחר</h2>
 <ul class="lim">
 ${limits}
