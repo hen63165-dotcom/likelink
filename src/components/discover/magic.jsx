@@ -397,7 +397,7 @@ function OneAnswer({ report, deal, hype }) {
   return (
     <div className="mt-3 rounded-2xl p-4" style={{ background: t.bg, color: t.fg }} aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12.5px] font-bold">התשובה של הראדאר</p>
+        <p className="text-[12.5px] font-bold">התשובה של הרדאר</p>
         <div role="group" aria-label="בשביל מה בודקים" className="inline-flex gap-1 rounded-full p-1" style={{ background: "rgba(255,255,255,0.7)" }}>
           {[["buy", "לקנייה"], ["sell", "למכירה"]].map(([id, label]) => (
             <button key={id} type="button" aria-pressed={role === id} onClick={() => setRole(id)} className="rounded-full px-3 text-[13px] font-bold" style={{ minHeight: 36, background: role === id ? "#15161A" : "transparent", color: role === id ? "#fff" : "#15161A" }}>{label}</button>
@@ -417,7 +417,7 @@ function OneAnswer({ report, deal, hype }) {
           );
         })}
       </ul>
-      <p className="mt-2 text-[11.5px]" style={{ color: t.fg }}>כל מספר כאן נמדד עכשיו או נרשם בבקרים של הראדאר, והפירוט המלא מופיע למטה.</p>
+      <p className="mt-2 text-[11.5px]" style={{ color: t.fg }}>כל מספר כאן נמדד עכשיו או נרשם בבקרים של הרדאר, והפירוט המלא מופיע למטה.</p>
     </div>
   );
 }

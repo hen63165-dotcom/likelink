@@ -184,7 +184,7 @@ export function buildHookEngine(product, { clicks = [], sales = [], lang = "he" 
     product: product.title,
 
     whyItMatters: isHebrew
-      ? `נבחר לפי התאמה לקהל — ${product.category || "קטעגוריה"} | ממוחשב מנתוני שימוש אמיתיים`
+      ? `נבחר לפי התאמה לקהל — ${product.category || "קטגוריה"} | ממוחשב מנתוני שימוש אמיתיים`
       : `Selected for audience fit — ${product.category || "category"} | based on real usage data`,
 
     proof: {

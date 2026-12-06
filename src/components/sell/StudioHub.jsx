@@ -1,6 +1,6 @@
 ﻿/**
  * StudioHub - Creator/Seller Studio מרכזי
- * מרכז אחד שמתאר את כל המוצרים ומענץ למוכר או משפיען
+ * מרכז אחד שמתאר את כל המוצרים ומתאים למוכר או משפיען
  * את כל כלי העבודה הרלוונטיים בקליק אחד.
  * 
  * מחובר למערכות הקיימות:
@@ -1234,7 +1234,7 @@ const PublishCenterTab = ({ product, marketer, brandChannelsConfigured, publishR
               className="tap py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5"
               style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
             >
-              <Copy size={12} /> {copiedLink ? 'הועתק!' : 'העתק כיתובת'}
+              <Copy size={12} /> {copiedLink ? 'הועתק!' : 'העתקת הכיתוב'}
             </button>
           )}
         </div>

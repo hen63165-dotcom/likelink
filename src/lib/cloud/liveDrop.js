@@ -81,7 +81,7 @@ function generateDropAlert(timeLeft, stock, soldPercent) {
   if (soldPercent >= 90) {
     return `${soldPercent}% נמכר — עוד מעט נגמר`;
   }
-  return `${100 - soldPercent}% נותרו — תפסימו עד שזה נגמר`;
+  return `${100 - soldPercent}% נותרו — תפסו עד שזה נגמר`;
 }
 
 function getUrgencyLevel(timeLeft, stock) {

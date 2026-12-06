@@ -794,7 +794,7 @@ export function PriceLine({ product, large = false }) {
   const when = checked ? new Date(checked).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric" }) : "";
   const tip = checked
     ? product.priceReadBy === "radar"
-      ? L(`המחיר בחנות נקרא מ־AliExpress בקריאת הבוקר של הראדאר ב־${when} · הוא משתנה לפי האפשרות שבוחרים (מידה, צבע)`, `Store price read from AliExpress in the radar's morning reading on ${when} · it depends on the option you pick`)
+      ? L(`המחיר בחנות נקרא מ־AliExpress בקריאת הבוקר של הרדאר ב־${when} · הוא משתנה לפי האפשרות שבוחרים (מידה, צבע)`, `Store price read from AliExpress in the radar's morning reading on ${when} · it depends on the option you pick`)
       : L(`המחיר בחנות נבדק ב־${when} מול AliExpress · הוא משתנה לפי האפשרות שבוחרים (מידה, צבע)`, `Store price checked with AliExpress on ${when} · it depends on the option you pick`)
     : L("מחיר מהקטלוג · המחיר הסופי מופיע בחנות", "Catalog price · the final price is at the store");
   return (
@@ -831,7 +831,7 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
   // video plays (the product page and /reels), so a photo card carries no label over its picture.
   const pct = sale ? sale.pct : product.deal ? product.deal.discountPct : null;
   const fresh = !pct && isNewOnShelf(product);
-  const badges = pct ? <span className="ll-card-sale" aria-label={L(`מבצע אמיתי: ${pct}% מתחת למחיר הרגיל שהראדאר רשם`, `Real deal: ${pct}% under the usual price the radar recorded`)} data-tip={product.deal ? dealLine(product.deal, lang) : undefined}>{L("מבצע אמיתי", "Real deal")} <span dir="ltr">−{pct}%</span></span> : fresh ? <span className="tx-badge" data-tip={L("נוסף לאתר בשבועיים האחרונים", "Added to the site in the last two weeks")}>{L("חדש באתר", "New")}</span> : null;
+  const badges = pct ? <span className="ll-card-sale" aria-label={L(`מבצע אמיתי: ${pct}% מתחת למחיר הרגיל שהרדאר רשם`, `Real deal: ${pct}% under the usual price the radar recorded`)} data-tip={product.deal ? dealLine(product.deal, lang) : undefined}>{L("מבצע אמיתי", "Real deal")} <span dir="ltr">−{pct}%</span></span> : fresh ? <span className="tx-badge" data-tip={L("נוסף לאתר בשבועיים האחרונים", "Added to the site in the last two weeks")}>{L("חדש באתר", "New")}</span> : null;
   // A second picture on hover, only one a person or the photo runner checked for this product (storeShelf.js).
   const alt = ratio === "9 / 16" ? null : hoverPicture(product, look?.src || null);
   return (

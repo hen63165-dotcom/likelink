@@ -13,6 +13,7 @@ import {
 import { Go, useL } from "./kit";
 import { DealCompass } from "./DealCompass.jsx";
 import { MerchantUnit } from "./MerchantUnit.jsx";
+import { StorePack } from "./StorePack.jsx";
 import "./radarSignals.css";
 
 const PAGE = 24;
@@ -383,6 +384,8 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
 
       {list.length ? (
         <>
+          {/* 🛍️ A ready store from the radar: only the kinds that passed every check, priced from the merchant's costs. */}
+          <StorePack list={list} day={day} onOpen={setOpen} />
           <div className="rs-tools" role="search">
             <label className="rs-search">
               <Search size={17} aria-hidden="true" />

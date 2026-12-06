@@ -1075,12 +1075,12 @@ export function DealsPage({ graph }) {
   const { L, lang } = useL();
   return (
     <>
-      <PageHero kicker={<><Tag size={14} /> {L("דילים", "Deals")}</>} title={L("דילים אמיתיים בלבד", "Real deals only")} sub={L("מבצע מוצג רק כשהמחיר היום נמוך לפחות ב־5% מהמחיר הרגיל שהראדאר רושם בעצמו כל בוקר, או הנמוך ביותר שרשם. ההשוואה היא תמיד לרישום של הראדאר, והאחוז מחושב משני המחירים.", "A deal shows only when today's price is at least 5% under the usual price the radar records itself every morning, or the lowest it recorded. The comparison is always with the radar's own record, and the percentage comes from both prices.")} />
+      <PageHero kicker={<><Tag size={14} /> {L("דילים", "Deals")}</>} title={L("דילים אמיתיים בלבד", "Real deals only")} sub={L("מבצע מוצג רק כשהמחיר היום נמוך לפחות ב־5% מהמחיר הרגיל שהרדאר רושם בעצמו כל בוקר, או הנמוך ביותר שרשם. ההשוואה היא תמיד לרישום של הרדאר, והאחוז מחושב משני המחירים.", "A deal shows only when today's price is at least 5% under the usual price the radar records itself every morning, or the lowest it recorded. The comparison is always with the radar's own record, and the percentage comes from both prices.")} />
       <section className="lx-wrap mt-8">
         {graph.deals.length ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4">{graph.deals.map((p) => <DealCard key={p.id} product={p} creator={graph.creatorById.get(p.marketerId)} />)}</div>
         ) : (
-          <EmptyState icon={Tag} title={L("עוד שקט במחירים", "Prices are steady right now")} body={hasStorePrices(graph.products) ? L("המחירים בקטלוג ברמה הרגילה שהראדאר רשם. ברגע שמחיר יירד באמת מתחת לרגיל, הוא יופיע כאן. בינתיים, לפי תקציב:", "Catalog prices sit at the usual level the radar recorded. When a price truly drops under its usual, it shows here. Meanwhile, by budget:") : L("ברגע שמחיר יירד באמת מתחת למחיר הרגיל שהראדאר רשם, הוא יופיע כאן.", "When a price truly drops under the usual price the radar recorded, it shows here.")}>
+          <EmptyState icon={Tag} title={L("עוד שקט במחירים", "Prices are steady right now")} body={hasStorePrices(graph.products) ? L("המחירים בקטלוג ברמה הרגילה שהרדאר רשם. ברגע שמחיר יהיה באמת מתחת לרגיל, הוא יופיע כאן. בינתיים, לפי תקציב:", "Catalog prices sit at the usual level the radar recorded. When a price truly drops under its usual, it shows here. Meanwhile, by budget:") : L("ברגע שמחיר יהיה באמת מתחת למחיר הרגיל שהרדאר רשם, הוא יופיע כאן.", "When a price truly drops under the usual price the radar recorded, it shows here.")}>
             <Go to="/products" className="lx-btn lx-btn-primary lx-btn-sm">{L("לכל המוצרים", "All products")}</Go>
           </EmptyState>
         )}

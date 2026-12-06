@@ -508,7 +508,7 @@ function Shelf() {
         <Go to="/shop" className="v2h-text-link">{L("לכל המוצרים", "All the products")}</Go>
       </div>
       <p className="v2h-sub">{deals
-        ? L("מחירים שהראדאר רשם היום מתחת למחיר הרגיל שלהם, לפי הרישום היומי שלו. אחריהם המוצרים מהסרטונים. כל אחד בדף משלו, עם המחיר בחנות והקישור אליה.", "Prices the radar recorded today under their usual price, by its own daily record. Then the products from the videos. Each on its own page, with the store's price and link.")
+        ? L("מחירים שהרדאר רשם היום מתחת למחיר הרגיל שלהם, לפי הרישום היומי שלו. אחריהם המוצרים מהסרטונים. כל אחד בדף משלו, עם המחיר בחנות והקישור אליה.", "Prices the radar recorded today under their usual price, by its own daily record. Then the products from the videos. Each on its own page, with the store's price and link.")
         : L("המוצרים מהסרטונים, כל אחד בדף משלו, עם המחיר בחנות והקישור אליה.", "The products from the videos, each on its own page, with the store's price and link.")}</p>
       <ul className="v2h-shelf-row">
         {items.map((x) => (

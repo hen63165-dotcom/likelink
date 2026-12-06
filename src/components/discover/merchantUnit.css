@@ -1,48 +1,84 @@
-/* 🧮 The merchant unit (MerchantUnit.jsx): the site's editorial line — sharp corners, charcoal on near-white,
-   one emerald for what is measured, amber for a number that loses money. */
-.mu-body { display: grid; gap: 12px; padding: 12px 2px 4px; }
-.mu-cost { margin: 0; font-size: 14px; }
-.mu-cost b { font-variant-numeric: tabular-nums; }
-.mu-timing { margin: 0; font-size: 14px; line-height: 1.6; padding: 8px 10px; border-inline-start: 3px solid var(--lx-line, #e4e4e7); }
-.mu-go { border-color: #047857; }
-.mu-check { border-color: #b45309; }
-.mu-wait, .mu-steady { border-color: #71717a; }
-.mu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 520px) { .mu-grid { grid-template-columns: 1fr; } }
-.mu-field { display: grid; gap: 4px; font-size: 13px; }
-.mu-label { color: var(--lx-muted, #52525b); font-weight: 600; }
-.mu-input { display: flex; align-items: center; border: 1px solid var(--lx-line, #d4d4d8); background: var(--lx-card, #fff); }
-.mu-input input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 9px 10px; font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; color: inherit; }
-.mu-input input:focus-visible { outline: 2px solid #047857; outline-offset: -2px; }
-.mu-suffix { padding: 0 10px; color: var(--lx-muted, #71717a); font-weight: 700; }
-.mu-vat { display: flex; gap: 8px; align-items: center; font-size: 14px; }
-.mu-out { display: grid; gap: 6px; margin: 0; }
-.mu-out > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--lx-line, #e4e4e7); font-size: 14px; }
-.mu-out dt { color: var(--lx-muted, #52525b); }
-.mu-out dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mu-out .mu-hero dd { font-size: 22px; font-weight: 900; }
-.mu-warn, .mu-out .mu-warn dd { color: #b45309; }
-.mu-files { display: flex; flex-wrap: wrap; gap: 8px; }
-.mu-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; background: #09090b; color: #fff; border: 0; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.mu-btn:focus-visible { outline: 2px solid #047857; outline-offset: 2px; }
-.mu-note { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--lx-muted, #52525b); }
-@media (prefers-color-scheme: dark) { .mu-btn { background: #f4f4f5; color: #09090b; } }
-.mu-answer { margin: 0; padding: 10px 12px; background: var(--lx-card, #fff); border: 1px solid var(--lx-line, #e4e4e7); font-size: 15.5px; font-weight: 700; line-height: 1.6; }
-.mu-was { color: var(--lx-muted, #71717a); font-weight: 400; }
-.mu-h4 { margin: 0 0 6px; font-size: 15px; font-weight: 900; }
-.mu-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 520px) { .mu-cols { grid-template-columns: 1fr; } }
-.mu-list { list-style: none; margin: 0; padding: 10px 12px; display: grid; gap: 6px; border: 1px solid var(--lx-line, #e4e4e7); background: var(--lx-card, #fff); font-size: 13.5px; line-height: 1.55; }
-.mu-pros { border-inline-start: 3px solid #047857; }
-.mu-watch { border-inline-start: 3px solid #b45309; }
-.mu-col-title { font-weight: 900; font-size: 14px; }
-.mu-src { display: inline-block; font-size: 11.5px; color: var(--lx-muted, #71717a); border: 1px solid var(--lx-line, #e4e4e7); padding: 0 5px; }
-.mu-decision { padding: 12px 14px; border: 1px solid var(--lx-line, #e4e4e7); border-inline-start-width: 4px; background: var(--lx-card, #fff); }
-.mu-d-go { border-inline-start-color: #047857; }
-.mu-d-check { border-inline-start-color: #71717a; }
-.mu-d-wait { border-inline-start-color: #b45309; }
-.mu-d-title { margin: 0 0 6px; font-size: 17px; font-weight: 900; }
-.mu-d-go .mu-d-title { color: #047857; }
-.mu-d-wait .mu-d-title { color: #b45309; }
-.mu-d-why { margin: 0; padding-inline-start: 18px; display: grid; gap: 3px; font-size: 13.5px; line-height: 1.55; }
-.mu-d-fix { margin: 8px 0 0; font-size: 13.5px; font-weight: 700; }
+/* 🧮 The merchant unit (MerchantUnit.jsx) and the ready store (StorePack.jsx), in the site's editorial line
+   (public.css): its own tokens for paper, ink, lines and mint, its own light and dark themes (data-theme on .lx),
+   sharp corners, Heebo for words and Inter with tabular figures for every number. Mint means measured in the
+   merchant's favour, amber a number to weigh; nothing else carries colour. */
+.lx .mu-body { display: grid; gap: 12px; padding: 12px 2px 4px; color: var(--lx-ink); }
+.lx .mu-cost { margin: 0; font-size: 14px; }
+.lx .mu-cost b, .lx .mu-out dd, .lx .mu-input input, .lx .sp-num { font-family: var(--lx-num); font-variant-numeric: tabular-nums; }
+.lx .mu-timing { margin: 0; font-size: 14px; line-height: 1.6; padding: 8px 10px; background: var(--lx-surface); border: 1px solid var(--lx-line); border-inline-start: 3px solid var(--lx-line-strong); }
+.lx .mu-go { border-inline-start-color: var(--lx-mint); }
+.lx .mu-check { border-inline-start-color: var(--lx-amber); }
+.lx .mu-wait, .lx .mu-steady { border-inline-start-color: var(--lx-mute); }
+.lx .mu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 900px) { .lx .sp .mu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .lx .mu-grid { grid-template-columns: 1fr; } }
+.lx .mu-field { display: grid; gap: 4px; font-size: 13px; }
+.lx .mu-label { color: var(--lx-mute); font-weight: 700; }
+.lx .mu-field, .lx .mu-input { min-width: 0; }
+.lx .mu-input { display: flex; align-items: center; border: 1px solid var(--lx-line-strong); background: var(--lx-surface); }
+/* A global rule gives inputs the full width of their box; here the unit sign shares the row. */
+.lx .mu-input input { flex: 1 1 auto; width: 0; min-width: 0; border: 0; background: transparent; padding: 9px 10px; font-size: 15px; color: var(--lx-ink); }
+.lx .mu-input:focus-within { outline: 2px solid var(--lx-mint); outline-offset: -1px; }
+.lx .mu-input input:focus { outline: none; }
+.lx .mu-suffix { padding: 0 10px; color: var(--lx-mute); font-weight: 700; }
+.lx .mu-vat { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.lx .mu-vat input { accent-color: var(--lx-obsidian, #09090b); }
+.lx .mu-out { display: grid; gap: 0; margin: 0; }
+.lx .mu-out > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--lx-line); font-size: 14px; }
+.lx .mu-out dt { color: var(--lx-mute); }
+.lx .mu-out dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.lx .mu-out .mu-hero dd { font-size: 22px; font-weight: 900; }
+.lx .mu-warn, .lx .mu-out .mu-warn dd { color: var(--lx-amber); }
+.lx .mu-files { display: flex; flex-wrap: wrap; gap: 8px; }
+.lx .mu-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; background: var(--lx-obsidian, #09090b); color: #fff; border: 1px solid var(--lx-obsidian, #09090b); font-size: 14px; font-weight: 800; cursor: pointer; }
+.lx .mu-btn:hover { background: #27272a; }
+.lx[data-theme="dark"] .mu-btn, .lx [data-theme="dark"] .mu-btn { background: #fafafa; color: #09090b; border-color: #fafafa; }
+.lx .mu-btn:focus-visible { outline: 2px solid var(--lx-mint); outline-offset: 2px; }
+.lx .mu-btn-ghost { background: transparent; color: var(--lx-ink); border-color: var(--lx-line-strong); }
+.lx .mu-btn-ghost:hover { background: var(--lx-sunk); }
+.lx[data-theme="dark"] .mu-btn-ghost { background: transparent; color: var(--lx-ink); border-color: var(--lx-line-strong); }
+.lx .mu-note { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--lx-mute); }
+.lx .mu-answer { margin: 0; padding: 10px 12px; background: var(--lx-surface); border: 1px solid var(--lx-line); font-size: 15.5px; font-weight: 700; line-height: 1.6; }
+.lx .mu-was { color: var(--lx-mute); font-weight: 400; }
+.lx .mu-h4 { margin: 0 0 6px; font-size: 15px; font-weight: 900; }
+.lx .mu-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 520px) { .lx .mu-cols { grid-template-columns: 1fr; } }
+.lx .mu-list { list-style: none; margin: 0; padding: 10px 12px; display: grid; align-content: start; gap: 6px; border: 1px solid var(--lx-line); background: var(--lx-surface); font-size: 13.5px; line-height: 1.55; }
+.lx .mu-pros { border-inline-start: 3px solid var(--lx-mint); }
+.lx .mu-watch { border-inline-start: 3px solid var(--lx-amber); }
+.lx .mu-col-title { font-weight: 900; font-size: 14px; }
+.lx .mu-src { display: inline-block; font-size: 11.5px; color: var(--lx-mute); border: 1px solid var(--lx-line); padding: 0 5px; }
+.lx .mu-decision { padding: 12px 14px; border: 1px solid var(--lx-line); border-inline-start-width: 4px; background: var(--lx-surface); }
+.lx .mu-d-go { border-inline-start-color: var(--lx-mint); }
+.lx .mu-d-check { border-inline-start-color: var(--lx-mute); }
+.lx .mu-d-wait { border-inline-start-color: var(--lx-amber); }
+.lx .mu-d-title { margin: 0 0 6px; font-size: 17px; font-weight: 900; }
+.lx .mu-d-go .mu-d-title { color: var(--lx-mint); }
+.lx .mu-d-wait .mu-d-title { color: var(--lx-amber); }
+.lx .mu-d-why { margin: 0; padding-inline-start: 18px; display: grid; gap: 3px; font-size: 13.5px; line-height: 1.55; }
+.lx .mu-d-fix { margin: 8px 0 0; font-size: 13.5px; font-weight: 700; }
+
+/* 🛍️ The ready store (StorePack.jsx): one panel above today's signals, the same surface as the signal cards. */
+.lx .sp { margin: 0 0 22px; padding: 18px; background: var(--lx-surface); border: 1px solid var(--lx-line); }
+@media (min-width: 900px) { .lx .sp { padding: 22px 24px; } }
+.lx .sp-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.lx .sp-title { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 900; letter-spacing: -0.02em; }
+.lx .sp-title svg { color: var(--lx-mint); }
+.lx .sp-lead { margin: 6px 0 0; max-width: 760px; font-size: 15px; line-height: 1.6; color: var(--lx-mute); }
+.lx .sp-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--lx-obsidian, #09090b); color: #fff; font-size: 12.5px; font-weight: 800; }
+.lx .sp-pill::before { content: ""; width: 7px; height: 7px; background: #10b981; }
+.lx[data-theme="dark"] .sp-pill { background: #fafafa; color: #09090b; }
+.lx .sp-quiet { margin: 14px 0 0; padding: 12px 14px; border: 1px dashed var(--lx-line-strong); font-size: 14.5px; line-height: 1.65; }
+.lx .sp-body { display: grid; gap: 14px; margin-top: 14px; }
+.lx .sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--lx-line); }
+.lx .sp-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--lx-line); }
+.lx .sp-item img { width: 56px; height: 56px; object-fit: cover; background: var(--lx-sunk); }
+.lx .sp-name { margin: 0; font-size: 14.5px; font-weight: 800; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lx .sp-meta { margin: 2px 0 0; font-size: 13px; color: var(--lx-mute); }
+.lx .sp-side { display: grid; justify-items: end; gap: 4px; text-align: end; }
+.lx .sp-price { font-size: 17px; font-weight: 900; }
+.lx .sp-verdict { font-size: 12.5px; font-weight: 800; }
+.lx .sp-v-go { color: var(--lx-mint); }
+.lx .sp-v-wait { color: var(--lx-amber); }
+.lx .sp-v-check { color: var(--lx-mute); }
+.lx .sp-open { padding: 0; border: 0; background: none; color: var(--lx-ink); font-size: 12.5px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

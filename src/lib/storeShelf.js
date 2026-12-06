@@ -29,7 +29,7 @@ export function isRealDeal(product) {
 
 /** The shelf's quick filters, each with what it keeps. "video" needs the set of products with a playable video. */
 export const SHELF_FILTERS = Object.freeze([
-  { id: "deal", he: "מבצעים אמיתיים", en: "Real deals", tip: { he: "רק מחיר שנמוך לפחות ב־5% מהמחיר הרגיל שהראדאר רשם בכל בוקר", en: "Only a price at least 5% under the usual price the radar recorded every morning" } },
+  { id: "deal", he: "מבצעים אמיתיים", en: "Real deals", tip: { he: "רק מחיר שנמוך לפחות ב־5% מהמחיר הרגיל שהרדאר רשם בכל בוקר", en: "Only a price at least 5% under the usual price the radar recorded every morning" } },
   { id: "new", he: "חדש באתר", en: "New on the site", tip: { he: `מוצרים שנוספו לאתר ב־${NEW_DAYS} הימים האחרונים`, en: `Products added to the site in the last ${NEW_DAYS} days` } },
   { id: "video", he: "עם סרטון", en: "With video", tip: { he: "מוצרים שיש להם סרטון שאפשר לצפות בו בעמוד המוצר", en: "Products with a video you can watch on the product page" } },
 ]);
