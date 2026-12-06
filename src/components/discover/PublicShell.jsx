@@ -12,7 +12,7 @@ import { socialProfiles } from "../../lib/growth/socialAccounts.js";
 import { visibleMenu } from "../../lib/siteMap.js";
 
 const THEME_KEY = "ll_theme";
-const PAPER = { light: "#ffffff", dark: "#070709" };
+const PAPER = { light: "#fbfbfd", dark: "#09090b" }; // the editorial canvas (public.css --lx-paper)
 
 // "הרשמה" and "כניסה" open the Studio's own form on the right tab
 // (StudioEntrance reads ?auth=). Buying never needs an account.
@@ -50,13 +50,14 @@ function useTheme() {
   const theme = choice || system;
   // Overscroll, safe areas and the browser bar match the canvas.
   useEffect(() => {
-    const meta = document.querySelector('meta[name="theme-color"]');
-    const prev = { bg: document.body.style.background, meta: meta?.getAttribute("content") };
+    // index.html names one browser-bar colour per device scheme; the visitor's choice sets both.
+    const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
+    const prev = { bg: document.body.style.background, metas: metas.map((m) => m.getAttribute("content")) };
     document.body.style.background = PAPER[theme];
-    meta?.setAttribute("content", PAPER[theme]);
+    for (const m of metas) m.setAttribute("content", PAPER[theme]);
     return () => {
       document.body.style.background = prev.bg;
-      if (meta && prev.meta) meta.setAttribute("content", prev.meta);
+      metas.forEach((m, i) => prev.metas[i] && m.setAttribute("content", prev.metas[i]));
     };
   }, [theme]);
   const toggle = () => {
