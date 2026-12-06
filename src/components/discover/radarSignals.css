@@ -229,12 +229,27 @@
 .lx .rs-ledger-link { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: 700; color: var(--lx-ink); text-decoration: underline; text-underline-offset: 3px; }
 .lx .rs-drawer-src { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--lx-mute); border-top: 1px solid var(--lx-line); padding-top: 12px; }
 
-/* 6.12: the owner's reference look (public.css "The warm look"): the page's grey ground under the hero, white cards
-   with large corners and one soft shadow, the heaviest weight for the headline, black pills for what is measured. */
-.lx .rs-hero { background: transparent; border-bottom: 0; }
+/* 6.12, the editorial look (public.css "The editorial look"): the radar's first screen is an obsidian band — the
+   reference's "lab" header — with its facts in dark cards; below it the page's near-white ground and white cards. */
+.lx .rs-hero {
+  --lx-ink: #fafafa;
+  --lx-ink-2: #d4d4d8;
+  --lx-mute: #a1a1aa;
+  --lx-line: rgba(255, 255, 255, 0.12);
+  --lx-line-strong: rgba(255, 255, 255, 0.22);
+  --lx-surface: rgba(255, 255, 255, 0.04);
+  --lx-mint: #34d399;
+  background: #09090b;
+  color: #fafafa;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
 .lx .rs-title { font-weight: 900; letter-spacing: -0.035em; line-height: 1.08; }
-.lx .rs-kicker { background: #0a0a0b; color: #fff; border-color: #0a0a0b; }
-.lx .rs-kicker svg { color: var(--lx-live, #22c55e); }
-.lx[data-theme="dark"] .rs-kicker { background: #fff; color: #0a0a0b; border-color: #fff; }
-.lx .rs-edges li { border-radius: 22px; box-shadow: var(--lx-shadow); }
-.lx .rs-kpi { border-radius: 22px; box-shadow: var(--lx-shadow); }
+.lx .rs-kicker { background: rgba(52, 211, 153, 0.12); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.3); }
+.lx .rs-kicker svg { color: #34d399; }
+.lx .rs-hero .lx-btn-ink { background: #fafafa; color: #09090b; border-color: #fafafa; }
+.lx .rs-hero .lx-btn-ink:hover { background: #e4e4e7; }
+.lx .rs-hero .lx-btn-ghost { background: rgba(255, 255, 255, 0.05); color: #fafafa; border-color: rgba(255, 255, 255, 0.3); }
+.lx .rs-hero .lx-btn-ghost:hover { background: rgba(255, 255, 255, 0.12); }
+.lx .rs-edges li, .lx .rs-kpi { box-shadow: none; }
+.lx .rs-kpi dd { font-family: "Inter", "Heebo", system-ui, sans-serif; font-weight: 900; }
+.lx .rs-hero .rs-btc { color: #fafafa; background: rgba(247, 147, 26, 0.12); }

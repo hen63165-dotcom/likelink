@@ -1585,72 +1585,140 @@ body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: #FAF9F7; }
 /* 📖 The proof tab's way into the open proof ledger (/ledger, openLedger.jsx). */
 .lx-rdr-ledger-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--lx-line-strong); border-radius: 14px; font-size: 15px; font-weight: 700; text-decoration: none; color: inherit; background: var(--lx-surface); }
 
+
 /* ==========================================================================
-   The warm look (6.12, the owner's reference screenshots: "warm, trendy and clear, on the radar and the whole site").
-   Taken from the reference: a light cool-grey ground, white cards with large corners and one soft shadow, heavy
-   Heebo headlines, black pill actions, black status pills with a coloured dot, and the wide LIKELINK wordmark with
-   its LL mark. Not taken: the reference's sample content (ratings, struck-through prices, countdowns, earnings,
-   shipping promises, brand photos) — every pill and number here comes from the site's own records.
-   Spend the boldness in one place: the black status pill means "measured", and only a measurement wears it.
+   The editorial look (6.12, the owner's second reference, a page called AURA: Apple's frosted header, the
+   product cards of Terminal X and ASOS). It replaces the warm look of the same morning.
+   Taken from the reference: a near-white ground, charcoal words and obsidian actions, sharp corners everywhere,
+   one editorial shadow that lifts on hover, a frosted header, square status badges with a square emerald dot,
+   Heebo for words and Inter with tabular figures for numbers, and a dark band for the first screen of the home
+   and of the radar.
+   Not taken: the reference's sample content — stock photos, struck-through "before" prices, saturation and
+   velocity scores, peak-window forecasts, creator earnings, likes, a cart, coupons and a checkout, invented
+   counts, the likelink.co address. LikeLink sends a buyer to the store; every badge and number on the site comes
+   from its own records.
+   Round stays round only where the shape is the meaning: faces (avatars, stories), the radar's scope, lamps.
    ========================================================================== */
 .lx {
-  --lx-ink: #0a0a0b;
-  --lx-ink-2: #2a2a31;
-  --lx-mute: #66666f;
-  --lx-line: rgba(10, 10, 20, 0.08);
-  --lx-line-strong: rgba(10, 10, 20, 0.16);
-  --lx-radius: 28px;
-  --lx-radius-sm: 18px;
-  --lx-shadow: 0 1px 2px rgba(10, 10, 20, 0.04), 0 14px 34px -22px rgba(10, 10, 20, 0.28);
-  --lx-shadow-lift: 0 2px 4px rgba(10, 10, 20, 0.05), 0 22px 44px -22px rgba(10, 10, 20, 0.34);
-  --lx-serif: "Inter", "Heebo", system-ui, -apple-system, sans-serif;
-  --lx-cta: #0a0a0b;
-  --lx-live: #22c55e;
-  --lx-kicker: #4338ca;
-  --lx-top-bg: rgba(255, 255, 255, 0.92);
+  --lx-paper: #fbfbfd;
+  --lx-surface: #ffffff;
+  --lx-sunk: #f4f4f5;
+  --lx-ink: #18181b;
+  --lx-ink-2: #3f3f46;
+  --lx-mute: #71717a;
+  --lx-line: #e4e4e7;
+  --lx-line-strong: #d4d4d8;
+  --lx-obsidian: #09090b;
+  --lx-on-ink: #ffffff;
+  --lx-radius: 0px;
+  --lx-radius-sm: 0px;
+  --lx-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.1);
+  --lx-shadow-lift: 0 28px 56px -20px rgba(0, 0, 0, 0.18);
+  --lx-cta: #09090b;
+  --lx-live: #10b981;
+  --lx-live-on-dark: #34d399;
+  --lx-kicker: #71717a;
+  --lx-top-bg: rgba(251, 251, 253, 0.84);
+  --lx-sky: #f4f4f5;
+  --lx-sky-2: #e4e4e7;
+  --lx-sky-3: #d4d4d8;
+  --lx-soft: #f4f4f5;
+  --lx-serif: "Heebo", "Inter", system-ui, -apple-system, sans-serif;
+  --lx-ui: "Heebo", "Inter", system-ui, -apple-system, sans-serif;
+  --lx-display: "Heebo", "Inter", system-ui, -apple-system, sans-serif;
+  --lx-num: "Inter", "Heebo", system-ui, sans-serif;
 }
-.lx[data-theme="dark"] { --lx-kicker: #a5b4fc; --lx-top-bg: rgba(11, 11, 12, 0.92); --lx-ink: #f4f4f6; --lx-mute: #a1a1aa; }
-.lx:not([data-theme="dark"]), body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: #f5f5f7; }
+.lx[data-theme="dark"] {
+  --lx-paper: #09090b;
+  --lx-surface: #141417;
+  --lx-sunk: #1c1c20;
+  --lx-ink: #fafafa;
+  --lx-ink-2: #d4d4d8;
+  --lx-mute: #a1a1aa;
+  --lx-line: rgba(255, 255, 255, 0.1);
+  --lx-line-strong: rgba(255, 255, 255, 0.18);
+  --lx-on-ink: #09090b;
+  --lx-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.6);
+  --lx-shadow-lift: 0 28px 56px -20px rgba(0, 0, 0, 0.75);
+  --lx-cta: #fafafa;
+  --lx-kicker: #a1a1aa;
+  --lx-top-bg: rgba(9, 9, 11, 0.82);
+  --lx-sky: #141417;
+  --lx-sky-2: #1c1c20;
+  --lx-sky-3: #27272a;
+  --lx-soft: #141417;
+}
+.lx:not([data-theme="dark"]), body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: var(--lx-paper); }
 
-/* Type: one family, the headlines in its heaviest weight. */
-.lx :is(h1, h2) { font-weight: 900; letter-spacing: -0.02em; }
+/* Sharp corners, everywhere a corner is a choice. */
+.lx :is(div, section, article, aside, header, footer, nav, main, figure, picture, details, summary, dialog, form, fieldset, ul, ol, li, dl, dt, dd, table, p, span, a, button, label, input, select, textarea, img, video, iframe, canvas):not(:is(.lx-avatar, .lx-avatars, .lx-avatar-ring, .sh-avatar, .sh-creator-face, .lx-st-face, .lx-st-ring, .lx-st-close, .lx-st-radar, .lx-rdr-scope, .lx-rdr-sweep, .lx-rdr-core, .v2h-lamp, .v2h-env-art, .ll-tip-i, .ll-cmp-switch, .is-round, .lx-circle, .lx-circle-img, .lx-phone, .lx-hv-phone, .lx-why-phone, .rs-btc-icon, .lx-luna-dot, .v2h-trust-dot, .rs-chart-dot-s, .rs-chart-dot-d), :is(.lx-avatar, .lx-avatars, .lx-avatar-ring, .sh-avatar, .sh-creator-face, .lx-st-face, .lx-st-ring, .lx-st-radar, .lx-rdr-scope, .v2h-env-art, .is-round, .lx-circle, .lx-phone, .lx-hv-phone, .lx-why-phone, .ll-cmp-switch) *) {
+  border-radius: 0 !important;
+}
+.lx .lx-dot, .lx .v2h-dot, .lx .ll-cmp-dot, .lx [class*="-dot"]::before { border-radius: 0 !important; }
+
+/* Type: Heebo for words, its heaviest weight for headlines; Inter with tabular figures for every number. */
+.lx :is(h1, h2) { font-weight: 900; letter-spacing: -0.025em; }
 .lx-luxe-title, .lx-luxe-h2, .lx-profile-name, .lx-luxe-band-title, .lx-luxe-tool-title { font-weight: 900; letter-spacing: -0.025em; }
-.lx .lx-kicker { color: var(--lx-kicker); font-weight: 700; letter-spacing: 0; text-transform: none; }
+.lx :is([class*="price"], [class*="-num"], .rs-kpi dd, .v2h-metric-value, time, [dir="ltr"]) { font-family: var(--lx-num); font-variant-numeric: tabular-nums; }
+.lx .lx-kicker { color: var(--lx-kicker); font-weight: 700; letter-spacing: 0.06em; text-transform: none; }
 
-/* The wordmark: LIKELINK, wide and heavy, beside the black LL square. */
-.lx .lx-logo-mark { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #0a0a0b; color: #fff; font: 900 14px/1 "Inter", system-ui, sans-serif; letter-spacing: -0.02em; }
-.lx[data-theme="dark"] .lx-logo-mark { background: #fff; color: #0a0a0b; }
-.lx .lx-wordmark { font: 900 19px/1 "Inter", "Heebo", system-ui, sans-serif; letter-spacing: 0.16em; color: var(--lx-ink); }
-.lx .lx-top { -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); }
+/* The wordmark: LIKELINK, wide and heavy, beside the square LL mark. */
+.lx .lx-logo-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; background: var(--lx-obsidian); color: #fff; font: 900 12px/1 var(--lx-num); letter-spacing: -0.04em; box-shadow: none; }
+.lx[data-theme="dark"] .lx-logo-mark { background: #fafafa; color: #09090b; }
+.lx .lx-wordmark { font: 900 18px/1 var(--lx-num); letter-spacing: 0.18em; color: var(--lx-ink); }
+
+/* The frosted header, one hairline under it. */
+.lx .lx-top { background: var(--lx-top-bg); -webkit-backdrop-filter: saturate(1.6) blur(22px); backdrop-filter: saturate(1.6) blur(22px); border-bottom: 1px solid color-mix(in srgb, var(--lx-ink) 8%, transparent); box-shadow: none; }
 .lx .lx-top-bar { background: transparent; }
 
-/* Cards: white, large corners, one soft shadow, a hairline. */
-.lx .lx-card, .lx .lx-ed { border-radius: var(--lx-radius); border-color: var(--lx-line); box-shadow: var(--lx-shadow); }
-.lx .lx-ed-media .ll-ed-stage.lx-ed-fill { border-radius: var(--lx-radius) var(--lx-radius) 0 0; }
+/* Cards: white, a hairline, one editorial shadow that lifts on hover; the picture eases in a little. */
+.lx :is(.lx-card, .lx-ed) { border-color: var(--lx-line); box-shadow: var(--lx-shadow); transition: box-shadow 0.3s var(--lx-ease); }
+.lx :is(.lx-card, .lx-ed):hover { box-shadow: var(--lx-shadow-lift); }
+.lx .lx-ed :is(img, video) { transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1); }
+.lx .lx-ed:hover :is(img, video) { transform: scale(1.035); }
+@media (prefers-reduced-motion: reduce) { .lx .lx-ed:hover :is(img, video) { transform: none; } }
 
-/* Actions: black pills. */
-.lx .lx-btn { border-radius: 999px; }
-.lx .lx-btn-ink, .lx .lx-btn-rose { background: #0a0a0b; color: #fff; }
-.lx[data-theme="dark"] :is(.lx-btn-ink, .lx-btn-rose) { background: #fff; color: #0a0a0b; }
-.lx .lx-chip { border-radius: 999px; }
+/* Actions: obsidian, square, bold. */
+.lx .lx-btn { font-weight: 700; }
+.lx :is(.lx-btn-ink, .lx-btn-rose) { background: var(--lx-obsidian); color: #fff; border-color: var(--lx-obsidian); }
+.lx :is(.lx-btn-ink, .lx-btn-rose):hover { background: #27272a; }
+.lx[data-theme="dark"] :is(.lx-btn-ink, .lx-btn-rose) { background: #fafafa; color: #09090b; border-color: #fafafa; }
+.lx .lx-chip[aria-pressed="true"], .lx .lx-chip.is-on, .lx .lx-chip[aria-selected="true"] { background: var(--lx-obsidian); color: #fff; border-color: var(--lx-obsidian); }
+.lx[data-theme="dark"] :is(.lx-chip[aria-pressed="true"], .lx-chip.is-on, .lx-chip[aria-selected="true"]) { background: #fafafa; color: #09090b; border-color: #fafafa; }
 
-/* Status pills: black, white words, a coloured dot (green running, amber slowing, red cooling, grey measuring). */
-.lx .lx-ed-pill, .lx .lx-ed-pill.is-green, .lx .lx-ed-pill.is-amber, .lx .lx-ed-pill.is-red, .lx .lx-ed-pill.is-grey { background: #0a0a0b; color: #fff; border: 0; box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.lx .lx-ed-pill.is-green::before { background: var(--lx-live); }
-.lx .lx-ed-pill.is-amber::before { background: #f59e0b; }
+/* Status badges: obsidian, white words, a square dot (emerald running, amber slowing, rose cooling, grey measuring). */
+.lx .lx-ed-pill, .lx .lx-ed-pill.is-green, .lx .lx-ed-pill.is-amber, .lx .lx-ed-pill.is-red, .lx .lx-ed-pill.is-grey { background: var(--lx-obsidian); color: #fff; border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; font-weight: 700; }
+.lx .lx-ed-pill::before { width: 6px; height: 6px; }
+.lx .lx-ed-pill.is-green::before { background: var(--lx-live-on-dark); }
+.lx .lx-ed-pill.is-amber::before { background: #fbbf24; }
 .lx .lx-ed-pill.is-red::before { background: #fb7185; }
 .lx .lx-ed-pill.is-grey::before { background: #a1a1aa; }
 .lx .lx-ed-pill .lx-ed-pct { color: #d4d4d8; }
-.lx .lx-ed-pill.is-inline { border: 0; box-shadow: none; }
-.lx .lx-live { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: #0a0a0b; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-.lx .lx-live::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--lx-live); }
-.lx[data-theme="dark"] .lx-live { background: #fff; color: #0a0a0b; }
-/* The radar page (radar.jsx) in the warm look: tabs as a pill row, panels as large white cards. */
-.lx .lx-rdr-tabs { background: color-mix(in srgb, #f5f5f7 92%, transparent); }
-.lx[data-theme="dark"] .lx-rdr-tabs { background: color-mix(in srgb, #0a0a0c 92%, transparent); }
-.lx .lx-rdr-tab[aria-selected="true"] { background: #0a0a0b; color: #fff; }
-.lx[data-theme="dark"] .lx-rdr-tab[aria-selected="true"] { background: #fff; color: #0a0a0b; }
-.lx .lx-rdr-panel { border-radius: var(--lx-radius); border: 1px solid var(--lx-line); box-shadow: var(--lx-shadow); }
-.lx .lx-rdr-item { border-radius: 22px; background: var(--lx-surface); }
-/* The footer in the warm look: white, a hairline above it. */
+.lx .lx-ed-pill.is-inline { border: 0; }
+.lx .lx-live { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; background: var(--lx-obsidian); color: #fff; font-size: 12px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.lx .lx-live::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 0; background: var(--lx-live-on-dark); }
+.lx[data-theme="dark"] .lx-live { background: #fafafa; color: #09090b; }
+.lx[data-theme="dark"] .lx-live::before { background: var(--lx-live); }
+
+/* The radar page (radar.jsx): tabs as one obsidian selection, panels as white editorial cards. */
+.lx .lx-rdr-tabs { background: color-mix(in srgb, var(--lx-paper) 90%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-bottom: 1px solid var(--lx-line); }
+.lx .lx-rdr-tab[aria-selected="true"] { background: var(--lx-obsidian); color: #fff; }
+.lx[data-theme="dark"] .lx-rdr-tab[aria-selected="true"] { background: #fafafa; color: #09090b; }
+.lx .lx-rdr-panel { border: 1px solid var(--lx-line); box-shadow: var(--lx-shadow); background: var(--lx-surface); }
+.lx .lx-rdr-item { background: var(--lx-surface); }
+
+/* The footer: white, a hairline above it. */
 .lx .lx-footer { background: var(--lx-surface); border-top: 1px solid var(--lx-line); }
+
+/* The bottom bar: frosted, a hairline, the open page in obsidian. */
+.lx .lx-dock-bar { background: var(--lx-top-bg); border: 1px solid var(--lx-line); box-shadow: var(--lx-shadow); }
+.lx .lx-dock-tab[aria-current="page"] { color: #fff; }
+.lx .lx-dock-tab[aria-current="page"] svg { color: #fff; fill-opacity: 0; }
+.lx .lx-dock-tab[aria-current="page"]::before { border-radius: 0; background: var(--lx-obsidian); box-shadow: none; }
+.lx[data-theme="dark"] .lx-dock-tab[aria-current="page"], .lx[data-theme="dark"] .lx-dock-tab[aria-current="page"] svg { color: #09090b; }
+.lx[data-theme="dark"] .lx-dock-tab[aria-current="page"]::before { background: #fafafa; }
+
+/* A picture still loading or missing: a quiet grey frame, never a colour wash. */
+.lx .lx-media-fallback { background: var(--lx-sunk); color: var(--lx-mute); }
+/* The radar page in dark mode: its own ground, never the light one an older rule gave it (body:has(#rdr-tabs) .lx). */
+body:has(#rdr-tabs) .lx[data-theme="dark"] { background: var(--lx-paper); }

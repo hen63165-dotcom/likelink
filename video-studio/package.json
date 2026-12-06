@@ -18,5 +18,8 @@
   "scripts": {
     "studio": "remotion studio",
     "render": "node render.mjs"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }
