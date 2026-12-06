@@ -16,8 +16,9 @@ const ROOT = JSON.parse(read("tests/fixtures/radar-root-20261205.json"));
 const board = {
   at: "2026-12-05T05:50:39.384Z",
   versus: { horizons: [
-    { h: 3, rank: { hits: 22, of: 80 }, random: { hits: 2, of: 80 }, radar: { hits: 15, of: 80 }, radarDuel: { wins: 0, losses: 3, ties: 1 } },
-    { h: 7, rank: { hits: 4, of: 19 }, random: { hits: 0, of: 20 }, radar: { hits: 3, of: 19 }, radarDuel: { wins: 0, losses: 1, ties: 0 } },
+    // `radar` is the retired low-end rule (it orders nothing since 28.11): the kit must never read it as the pick.
+    { h: 3, rank: { hits: 22, of: 80 }, random: { hits: 2, of: 80 }, radar: { hits: 15, of: 80 }, radarDuel: { wins: 0, losses: 3, ties: 1 }, leader: { hits: 10, of: 40, rate: 25 }, leaderDuel: { wins: 0, losses: 1, ties: 1 }, pick: { hits: 20, of: 80 }, pickDuel: { wins: 0, losses: 2, ties: 2 }, leads: ["2026-11-29:lps", "2026-12-02:rank"] },
+    { h: 7, rank: { hits: 4, of: 19 }, random: { hits: 0, of: 20 }, radar: { hits: 3, of: 19 }, radarDuel: { wins: 0, losses: 1, ties: 0 }, pick: { hits: 4, of: 19 }, pickDuel: { wins: 0, losses: 0, ties: 1 } },
   ] },
   promise: {
     coverage: [
@@ -67,7 +68,13 @@ test("a failing chance reads as below its bar even when the public board dropped
 test("the radar's own pick stays in test until the blind test's reading day, its direction printed as it is", () => {
   const p = byId["radar-pick-3"];
   assert.equal(p.status, "IN_TEST");
+  assert.equal(p.data.rule, "leader", "the sealed protocol's pick: the leader");
+  assert.deepEqual(p.data.radar, { hits: 10, of: 40 }, "never the retired low-end row");
+  assert.deepEqual(p.data.mornings, { wins: 0, losses: 1, ties: 1 });
   assert.equal(p.data.direction, "behind");
+  const p7 = byId["radar-pick-7"];
+  assert.equal(p7.data.rule, "pick", "before the leader has a graded morning, the v1 sheets' pick (as the 30-day report)");
+  assert.equal(p7.data.direction, "even");
   assert.equal(p.bar.readOn, "2026-12-29");
   assert.equal(signTest(0, 3), 0.25);
   assert.equal(signTest(0, 4), 0.125);

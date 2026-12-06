@@ -19,7 +19,7 @@
 // and its OpenTimestamps digests, and Radar 2's own statements join the claims, in test until the blind test's
 // reading day (the same sealed rule). Its engine is read only, nothing of it is imported here.
 // Read only: it imports the frozen proof rule and changes nothing of either radar. Pure: no network, no file.
-import { PROVEN_BAR, fisherGreater, highCalls } from "./proven.js";
+import { PROVEN_BAR, fisherGreater, highCalls, radarPickOf } from "./proven.js";
 import { PROVEN } from "../growth/radarPromise.js";
 
 export const AUDIT_FORMAT = "likelink-radar-audit/1";
@@ -92,12 +92,11 @@ function momentumClaim(row) {
 
 function pickClaim(row) {
   const h = row.h;
-  const radar = side(row.radar);
+  // The protocol's own pick (proven.js radarPickOf): the leader, as the frozen 30-day report reads it.
+  const mine = radarPickOf(row);
+  const radar = side(mine.side);
   const rank = side(row.rank);
-  const duel = row.radarDuel || {};
-  const wins = Number.isInteger(duel.wins) ? duel.wins : 0;
-  const losses = Number.isInteger(duel.losses) ? duel.losses : 0;
-  const ties = Number.isInteger(duel.ties) ? duel.ties : 0;
+  const { wins, losses, ties } = mine.duel;
   const p = signTest(wins, losses);
   const direction = wins > losses ? "ahead" : wins < losses ? "behind" : "even";
   const rr = pct(radar.hits, radar.of);
@@ -110,7 +109,7 @@ function pickClaim(row) {
       he: `הבחירה של הרדאר עצמו מנצחת את הדירוג הפשוט ב־${h} ימים, לפי הכלל החתום של המבחן העיוור.`,
       en: `The radar's own pick beats the simple ranking at ${h} days, by the blind test's sealed rule.`,
     },
-    data: { radar, rank, radarRate: rr, rankRate: kr, mornings: { wins, losses, ties }, direction },
+    data: { rule: mine.rule, radar, rank, radarRate: rr, rankRate: kr, mornings: { wins, losses, ties }, direction, leads: mine.leads },
     test: { name: "sign_test_two_sided", p: r4(p) },
     bar: { rule: "more mornings won than lost at both 3 and 7 days, two-sided sign test p <= 0.05", readOn: BLIND_TEST_READ },
     status: "IN_TEST",

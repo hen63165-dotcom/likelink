@@ -100,6 +100,14 @@
       "destination": "/api/store?mode=push"
     },
     {
+      "source": "/api/keys/check",
+      "destination": "/api/store?mode=keys&op=check"
+    },
+    {
+      "source": "/api/keys/forecasts",
+      "destination": "/api/store?mode=keys&op=forecasts"
+    },
+    {
       "source": "/api/gpt/openapi.json",
       "destination": "/api/store?mode=gpt&op=openapi"
     },
@@ -253,6 +261,10 @@
     },
     {
       "source": "/join",
+      "destination": "/"
+    },
+    {
+      "source": "/keys",
       "destination": "/"
     },
     {

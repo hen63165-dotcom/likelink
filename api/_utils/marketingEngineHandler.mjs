@@ -130,7 +130,11 @@ export function createMarketingEngineHandler({
         const mine = (Array.isArray(products) ? products : []).filter((p) => p.marketerId === owner);
         const plan = planChannels(board, mine, { telegram: Array.isArray(hist) ? hist : [] }, { now: now() });
         const known = photos && typeof photos === "object" ? photos : {};
-        const items = plan.ranked.filter((c) => c.itemId).slice(0, 40).map((c) => ({ itemId: String(c.itemId), image: c.image || null, checked: Boolean(known[String(c.itemId)]) }));
+        // ✨ The dupe lane's look-alikes need their clean photo too (dupeLane.js): the main lane first, then up to 20 dupes.
+        const { dupePlan } = await import("../../src/lib/growth/dupeLane.js");
+        const dupes = dupePlan(board, mine, { now: now() }).ranked.filter((c) => c.itemId).slice(0, 20);
+        const seen = new Set();
+        const items = [...plan.ranked.filter((c) => c.itemId).slice(0, 40), ...dupes].filter((c) => !seen.has(String(c.itemId)) && seen.add(String(c.itemId))).map((c) => ({ itemId: String(c.itemId), image: c.image || null, checked: Boolean(known[String(c.itemId)]), lane: c.lane === "dupe" ? "dupe" : "main" }));
         json(res, { ok: true, board: String(board.at || "").slice(0, 16), items }, 200, req);
         return;
       }

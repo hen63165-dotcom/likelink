@@ -153,7 +153,7 @@ async function suggestionsFor(phrase, { fetchImpl, now }) {
     return r.status === 200 ? parseSuggest(await r.text()) : null;
   } catch { return null; }
 }
-async function measureHype(itemId, x, { env, fetchImpl, now, sleep }) {
+export async function measureHype(itemId, x, { env, fetchImpl, now, sleep }) {
   let phrase = null;
   let listings = null;
   try {
@@ -200,7 +200,7 @@ export function namePhrase(text) {
 }
 
 /** The hype meter for a name's own phrase: listings and buzz measured; buyers are an item's, so they stay unsaid. */
-async function measureName(phrase, { env, fetchImpl, now, sleep }) {
+export async function measureName(phrase, { env, fetchImpl, now, sleep }) {
   let listings = null;
   try {
     const q = await aeCall("aliexpress.affiliate.product.query", { keywords: phrase, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "1" }, { env, fetchImpl, now, sleep });
