@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, KeyRound, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useGraph, useL } from "./kit";
-import { StoryStrip } from "./StoryStrip.jsx";
+import { StoreFront } from "./StoreFront.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { TIPS, statusTip } from "../../lib/v2/tips.js";
@@ -675,14 +675,16 @@ export function RadarHome() {
   const rk = `${board?.at || ""}|${pulse?.latest?.d || ""}|${pulse ? 1 : 0}`;
   return (
     <div className="v2h">
-      {/* 1. Above the fold: the headline, one trust line, the live check and its traffic light. */}
-      <SB name="StoryStrip" reset={rk}><StoryStrip board={board} className="v2h-stories" /></SB>
+      {/* 1. Above the fold: the shop, the way a big fashion store opens (the owner, 6.12, with Terminal X's pages:
+          "why is there a circle with the radar and then a circle with earrings at the top — it is not what I asked").
+          The story circles left the home; the radar's check follows the shop as its own band. */}
+      <SB name="StoreFront" reset={rk}><StoreFront /></SB>
       <section className="v2h-wrap v2h-hero" aria-labelledby="v2h-title">
         {/* The badge opens "how it works" once the server itself recomputed V2's chain; before that it is a plain pill. */}
         <SmartTip text={L(TIPS.verified.he, TIPS.verified.en)} className="v2h-badge-tip" label={L("מה זה אומר?", "What does it mean?")}>
           {verified ? <button type="button" className="v2h-badge" onClick={openHow} aria-controls="spec"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</button> : <span className="v2h-badge is-static"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</span>}
         </SmartTip>
-        <h1 id="v2h-title">{L(HOME.title, HOME.titleEn)}</h1>
+        <h2 id="v2h-title" className="v2h-hero-h">{L(HOME.title, HOME.titleEn)}</h2>
         <HeroCheck />
       </section>
       {/* 1b. The frosted envelope: one number, one click. */}

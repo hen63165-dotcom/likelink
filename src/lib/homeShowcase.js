@@ -101,7 +101,7 @@ export const SHOP_CIRCLES = Object.freeze([
   { q: "איפור", he: "איפור", en: "Makeup", words: ["איפור", "שפתון", "מסקרה", "makeup", "lipstick"] },
   { q: "טיפוח", he: "טיפוח", en: "Skincare", words: ["טיפוח", "סרום", "קרם ", "skincare", "serum"] },
   { q: "מטבח", he: "מטבח", en: "Kitchen", words: ["מטבח", "kitchen"] },
-  { q: "ילדים", he: "ילדים", en: "Kids", words: ["ילדים", "תינוק", "kids", "baby"] },
+  { q: "ילדים", he: "ילדים", en: "Kids", words: ["ילדים", "תינוק", "פעוט", "kids", "baby", "toddler"] },
   { q: "גיימינג", he: "גיימינג", en: "Gaming", words: ["גיימינג", "gaming", "gamer"] },
   { q: "אוזניות", he: "אוזניות", en: "Headphones", words: ["אוזניות", "headphone", "earbud"] },
   // The deals import's kinds (src/lib/growth/deals.js `kind`), 2026-10-26: every category, not only jewellery.
