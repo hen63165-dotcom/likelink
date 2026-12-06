@@ -96,7 +96,7 @@ export function MerchantUnit({ product, signal, deal = null, live = false, confi
         {moment ? <p className={`mu-timing mu-${moment.tone}`}>{L(moment.he, moment.en)}</p> : null}
         <div className={`mu-decision mu-d-${decision.verdict.toLowerCase()}`} role="status">
           <p className="mu-d-title">{L(VERDICT_LABEL[decision.verdict].he, VERDICT_LABEL[decision.verdict].en)}</p>
-          <ul className="mu-d-why">{decision.reasons.map((x) => <li key={x.he}>{L(x.he, x.en)}</li>)}</ul>
+          <ul className="mu-d-why">{decision.reasons.slice(0, 3).map((x) => <li key={x.he}>{L(x.he, x.en)}</li>)}</ul>
           {decision.fix ? <p className="mu-d-fix">{L(`מה הופך את זה ל"כן": ${decision.fix.he}`, `What turns it into a yes: ${decision.fix.en}`)}</p> : null}
         </div>
         <div className="mu-grid">

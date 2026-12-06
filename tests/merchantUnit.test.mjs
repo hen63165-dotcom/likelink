@@ -139,5 +139,6 @@ test("the decision: a yes only when every check passes and two readings agree; r
   for (const v of ["GO", "CHECK", "WAIT"]) assert.ok(VERDICT_LABEL[v].he && VERDICT_LABEL[v].en);
   const unit = read("src/components/discover/MerchantUnit.jsx");
   assert.match(unit, /confirmed: Boolean\(now\) \|\| checkedNow/, "the store read of the moment confirms");
+  assert.match(unit, /decision\.reasons\.slice\(0, 3\)/, "short: at most three reasons, the deciding ones first");
   assert.match(read("src/components/discover/magic.jsx"), /deal=\{state\.deal\?\.verdict \|\| null\} confirmed \/>/, "the magic check is itself the read of the moment");
 });
