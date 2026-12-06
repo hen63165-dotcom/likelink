@@ -12,7 +12,8 @@ on:
     branches: ["claude/likelink2-design-execution-f0ga6q"]
     paths: ["scripts/audit/live-crash.mjs", ".github/workflows/live-crash.yml", "src/components/discover/StoreFront.jsx", "src/components/discover/storeFront.css", "src/lib/v2/storeHome.js"]
 permissions:
-  contents: read
+  # write: the branch's page photographs go to the ops/page-shots branch (overwritten each run)
+  contents: write
 concurrency:
   group: live-crash-${{ github.ref }}
   cancel-in-progress: true
@@ -42,11 +43,18 @@ jobs:
           npx vite preview --port 4173 --strictPort --host 127.0.0.1 >/tmp/preview.log 2>&1 &
           node -e 'const t=Date.now();(async function w(){try{await fetch("http://127.0.0.1:4173/");}catch{if(Date.now()-t<30000)return setTimeout(w,500);}})()'
           node scripts/audit/live-crash.mjs
-      - name: Keep the photographs of the branch's pages
+      - name: Publish the branch's page photographs to the ops/page-shots branch
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: page-shots
-          path: /tmp/shots
-          retention-days: 3
-          if-no-files-found: ignore
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          [ -d /tmp/shots ] && [ -n "$(ls -A /tmp/shots)" ] || exit 0
+          cd /tmp/shots
+          printf 'Photographs of the branch build by the Live crash probe, run %s (%s). Overwritten on every run.\n' "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > README.md
+          git init -q -b ops/page-shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Page photographs, run $GITHUB_RUN_ID"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ops/page-shots
