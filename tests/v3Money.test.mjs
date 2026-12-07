@@ -137,3 +137,43 @@ test("only the hunter's morning run keeps the file", () => {
   assert.match(src, /MONEY_WRITE === "1"/);
   assert.doesNotMatch(src, /YOUTUBE|youtube/);
 });
+
+// 🥊 The money duel (7.12): written before its first sheet.
+import { addDuel, duelDueIds, duelSheet, duelVerdict, recordDuel } from "../radar-v3/lib/money.js";
+
+test("the money duel's rule is the one written before its first sheet", () => {
+  assert.deepEqual({ ...MONEY.duel }, { k: 20, wide: 40 });
+});
+
+test("the money pick is the ranking's own top 40, the sellers who pay more first, pace order kept", () => {
+  const reads = {}, paces = {};
+  for (let i = 0; i < 60; i++) { const id = String(100000 + i); reads[id] = { o: 50, rate: 7, hot: i === 30 || i === 35 || i === 55 ? 20 : 0 }; paces[id] = 1 - i / 100; }
+  const s = duelSheet(reads, paces);
+  assert.equal(s.rank.length, 20);
+  assert.deepEqual(s.rank, Object.keys(reads).slice(0, 20));
+  assert.deepEqual(s.money.slice(0, 2), ["100030", "100035"]); // inside the top 40, first
+  assert.ok(!s.money.includes("100055")); // outside the top 40, never
+  assert.deepEqual(s.money.slice(2), Object.keys(reads).slice(0, 18));
+  assert.equal(s.paying, 2);
+  assert.equal(s.base["100030"], 50);
+});
+
+test("the duel is graded by the duel's own lines, morning by morning, and the log names no item", () => {
+  const reads = {}, paces = {};
+  for (let i = 0; i < 40; i++) { const id = String(200000 + i); reads[id] = { o: 100, rate: 7, hot: i >= 25 && i < 30 ? 30 : 0 }; paces[id] = 1 - i / 100; }
+  let book = addDuel({}, "2026-12-08", duelSheet(reads, paces));
+  assert.equal(duelDueIds(book, "2026-12-10").length, 0);
+  const due = duelDueIds(book, "2026-12-11");
+  assert.equal(due.length, 25);
+  const orders = Object.fromEntries(due.map((id) => [id, Number(id) - 200000 >= 25 ? 120 : 100])); // the paying five grew +20%
+  book = recordDuel(book, orders, "2026-12-11");
+  const v = duelVerdict(book, { h: 3, line: 10 });
+  assert.equal(v.mornings, 1);
+  assert.equal(v.money, 5);
+  assert.equal(v.rank, 0);
+  assert.equal(v.wins, 1);
+  assert.equal(v.leads, false); // one morning is never a lead
+  const lines = moneyLines(book, "2026-12-11").join("\n");
+  assert.match(lines, /money duel 3 days \+10%: 1 mornings graded/);
+  assert.ok(!/2000\d\d/.test(lines));
+});

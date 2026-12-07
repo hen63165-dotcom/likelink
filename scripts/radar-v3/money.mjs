@@ -11,7 +11,7 @@ import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { richFeatures } from "../../src/lib/growth/radarModels.js";
 import { isSeasonal } from "../../src/lib/growth/freshRisers.js";
-import { MONEY, addSheet, dueIds, lastHot, moneyLines, moneySheet, pruneBook, rateOf, recordOutcomes, rememberHot } from "../../radar-v3/lib/money.js";
+import { MONEY, addDuel, addSheet, duelDueIds, duelSheet, dueIds, recordDuel, lastHot, moneyLines, moneySheet, pruneBook, rateOf, recordOutcomes, rememberHot } from "../../radar-v3/lib/money.js";
 
 export const MONEY_FILE = "money.enc";
 const list = (x) => (Array.isArray(x) ? x : x ? [x] : []);
@@ -57,12 +57,12 @@ async function main() {
   const call = (method, biz) => aeCall(method, { target_currency: "ILS", target_language: "EN", tracking_id: env.ALIEXPRESS_TRACKING_ID, ...biz }, { env, now: Date.now() });
 
   // 1. The pairs that are due today: read by item number.
-  const due = dueIds(book, today);
+  const due = [...new Set([...dueIds(book, today), ...duelDueIds(book, today)])].sort();
   if (due.length) {
     const r = await readMoney(due, call);
     const orders = {}, rates = {};
     for (const [id, x] of Object.entries(r)) { orders[id] = x.o; if (Number.isFinite(x.rate)) rates[id] = x.rate; }
-    book = recordOutcomes(book, orders, today, { rates });
+    book = recordDuel(recordOutcomes(book, orders, today, { rates }), orders, today);
     console.log(`money: ${due.length} items due, ${Object.keys(r).length} read`);
   }
 
@@ -84,6 +84,8 @@ async function main() {
     const prev = lastHot(book, today);
     const sheet = moneySheet(today, reads, paces, book.seen || {}, { prev });
     book = rememberHot(addSheet(book, sheet), reads, today);
+    // 🥊 The money duel's sheet, the same reads (the whole pool, the same morning).
+    if (!book.duel?.[today] && Object.keys(reads).length >= MONEY.duel.wide) book = addDuel(book, today, duelSheet(reads, paces));
     const c = (t) => sheet.counts[t] || { items: 0, twins: 0, pairs: 0 };
     const hot = Object.values(reads).filter((r) => Number.isFinite(r.hot) && r.hot > 0).length;
     const more = Object.values(reads).filter((r) => Number.isFinite(r.hot) && Number.isFinite(r.rate) && r.hot > r.rate).length;
