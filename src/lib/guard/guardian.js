@@ -59,10 +59,37 @@ export function withStoreReadings(history = {}, facts = new Map(), today, { rule
   return { at: today, items, misses };
 }
 
-/** The guard's own products: the owner's AliExpress items the shop lists, or that the guard itself hid. */
+/**
+ * The guard's own products: every product of the owner's the shop lists, or that the guard itself hid; a creator's
+ * product is never touched. The audit of 6.12 found the guard read only the `ae-<item>` imports, while 10 of the 16
+ * products the site listed were added in the Studio (and one was a seed): five of them carried a maker's label
+ * (HTMCK, HH, Dukeen, Smyoue). Every one now meets the identity check; only those with an item number are also read
+ * at the store (hot, saturated, cooling), and the report counts the others as `unmeasured`.
+ */
 export function guardedProducts(products = [], { ownerId = "" } = {}) {
-  return arr(products).filter((p) => p && /^ae-\d+$/.test(String(p.id || "")) && String(p.marketerId || "") === ownerId
+  return arr(products).filter((p) => p && String(p.id || "") && String(p.marketerId || "") === ownerId
     && (p.status === "approved" || (p.status === "archived" && p.archivedBy === "guard")));
+}
+
+/** The store's item number of a guarded product, read from its id (`ae-<item>`), or null. */
+export function itemOf(p = {}) {
+  return /^ae-(\d+)$/.exec(String(p?.id || ""))?.[1] || null;
+}
+
+/** The identity refusal of every title a product carries (empty titles skipped), or null. */
+function identityOf(p = {}, facts = null) {
+  return [facts?.title, p.storeTitle, p.title].filter((t) => String(t || "").trim()).map((t) => identityRefusal(t)).find(Boolean) || null;
+}
+
+/**
+ * The verdict that needs no store read, applied on every run: a brand, a maker's label, a model or a copy claim in a
+ * stored title hides the product at once; a product with no item number is otherwise kept (and shown again if the guard
+ * hid it for its name and the name is clean now). Null when the store's read decides.
+ */
+export function identityVerdict(p = {}) {
+  const who = identityOf(p);
+  if (who) return { ok: false, rule: who };
+  return itemOf(p) ? null : { ok: true, rule: null, unmeasured: "no_item_number" };
 }
 
 /**
@@ -70,11 +97,12 @@ export function guardedProducts(products = [], { ownerId = "" } = {}) {
  * with its rule. `market` is today's market read when one was made; `boardMarket` the radar's own read from its board.
  */
 export function productVerdict(p = {}, { facts = null, series = [], missed = 0, market = null, boardMarket = null, boardState = null, rules = GUARD } = {}) {
-  if (!facts) return missed >= rules.missesToHide ? { ok: false, rule: "store_not_returned" } : { hold: true, rule: "store_unread" };
-  // Every title the product carries (the store's English one, its stored store title, the shop's Hebrew one); an empty
-  // one is skipped, never a refusal of its own.
-  const who = [facts.title, p.storeTitle, p.title].filter((t) => String(t || "").trim()).map((t) => identityRefusal(t)).find(Boolean) || null;
+  // Every title the product carries (the store's English one when read, its stored store title, the shop's Hebrew one);
+  // an empty one is skipped, never a refusal of its own. Asked before the store's answer: a name needs no store read.
+  const who = identityOf(p, facts);
   if (who) return { ok: false, rule: who };
+  if (!itemOf(p)) return { ok: true, rule: null, unmeasured: "no_item_number" };
+  if (!facts) return missed >= rules.missesToHide ? { ok: false, rule: "store_not_returned" } : { hold: true, rule: "store_unread" };
   if (isMass(facts.orders)) return { ok: false, rule: "saturated_mass", orders: facts.orders };
   // The radar's own reads win when it has them (its board is the whole morning's reading, 15 days of history).
   if (boardMarket && ["SATURATED", "BUZZ"].includes(boardMarket.state)) return { ok: false, rule: boardMarket.state === "BUZZ" ? "already_buzzing" : "saturated_sellers", similar: boardMarket.similar ?? null, by: "radar" };

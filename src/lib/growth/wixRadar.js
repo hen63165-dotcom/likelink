@@ -8,6 +8,11 @@
 // Wording follows the site's rules: what IS, measured numbers with their dates, never a promise.
 
 import { keptOut } from "./callGate.js";
+import { identityRefusal } from "./storeGate.js";
+
+// A store title with a brand, a seller's label, a model or a copy claim is never suggested to a store (storeGate.js,
+// the audit of 6.12): such a find stays in the radar's sealed record, and this page leaves it out.
+const clean = (title) => Boolean(String(title || "").trim()) && !identityRefusal(title);
 export const WIX_RADAR = Object.freeze({
   path: "/wix/radar",
   // The only pages allowed to show it in a frame: Wix's own dashboard hosts (vercel.json).
@@ -138,7 +143,7 @@ export function freshOf(board) {
     similar: r.known?.similar ?? null, sure: r.sure ?? null, price: Number.isFinite(r.price) ? r.price : null, phrase: r.known?.phrase || null,
     // ⏳ The window clock (radarWindow.js): shown only once it gives a calibrated chance.
     window: r.window?.state === "READY" ? { h: r.window.h, p: r.window.p, line: r.window.line } : null,
-  })).filter((r) => r.page);
+  })).filter((r) => r.page && clean(r.title));
 }
 
 // 🔎 The radar says WHAT to sell before everyone; Wix's own dropshipping (Modalyst, bought by Wix in
@@ -160,14 +165,14 @@ export function watchOf(board) {
   return (board?.fresh?.watch || []).map((w) => ({
     id: w.id, title: w.title, image: w.image, page: itemPage(w.id), price: Number.isFinite(w.price) ? w.price : null,
     called: w.called, dayN: w.dayN, progress: w.progress, weekPct: w.weekPct, exit: w.exit, why: w.why,
-  })).filter((w) => w.page);
+  })).filter((w) => w.page && clean(w.title));
 }
 
 /** New kinds found by meaning (newKinds.js), each with up to 3 of its listings. */
 export function newKindsOf(board) {
   return (board?.kinds?.list || []).map((k) => ({
     en: k.en, members: k.members, medianWeekPct: k.medianWeekPct, orders: k.orders, similar: k.known?.similar ?? null,
-    samples: (k.samples || []).map((s) => ({ id: s.id, title: s.title, image: s.image, page: itemPage(s.id) })).filter((s) => s.page),
+    samples: (k.samples || []).map((s) => ({ id: s.id, title: s.title, image: s.image, page: itemPage(s.id) })).filter((s) => s.page && clean(s.title)),
   }));
 }
 

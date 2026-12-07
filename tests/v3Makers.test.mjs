@@ -102,7 +102,9 @@ test("a name is a question only when the store's own answer for it holds things 
   const none = { d: TODAY, name: "expert toys mark", similar: 0, listings: 0, stores: 0, orders: 0, price: null, quiet: "QUIET", pages: 1 };
   assert.equal(storyVerdict(none, none, { ...p, state: "READ", asked: 3 }, { named: "picture-words" }), "UNCLEAR");
   // The press word gate: a review is about a product someone already sells; "by <a person>" is a person's line.
-  assert.equal(storyRefusal("Expert Review: Moose Toys' CrunchLabs by Mark Rober — The Crunchinator"), "not_a_thing");
+  // Since 6.12 the store gate's identity check reads "CrunchLabs" (a capital inside a word) as the maker's label first.
+  assert.equal(storyRefusal("Expert Review: Moose Toys' CrunchLabs by Mark Rober — The Crunchinator"), "brand");
+  assert.equal(storyRefusal("Expert Review: The Crunchinator"), "not_a_thing");
   assert.equal(storyRefusal("Stacking Robot Game by Mark Rober"), "brand");
   assert.equal(storyRefusal("Wobble Penguin Stamp"), null);
 });

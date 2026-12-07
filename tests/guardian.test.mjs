@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GUARD, applyGuard, boardFindings, channelFindings, guardedProducts, importFindings, productVerdict, publicStatus, report, storeDecisions, withStoreReadings } from "../src/lib/guard/guardian.js";
+import { GUARD, applyGuard, boardFindings, channelFindings, guardedProducts, identityVerdict, importFindings, itemOf, productVerdict, publicStatus, report, storeDecisions, withStoreReadings } from "../src/lib/guard/guardian.js";
 import { runGuard } from "../src/lib/cloud/guardRunner.js";
 
 const OWNER = "msd6go4kff49s5";
@@ -43,9 +43,27 @@ test("decisions: hide what fails and is listed, show again only what the guard i
   assert.ok(storeDecisions(Array.from({ length: 200 }, (_, i) => p(i)), new Map(Array.from({ length: 200 }, (_, i) => [`ae-${i}`, { ok: false, rule: "cooling" }]))).length <= GUARD.maxChanges);
 });
 
-test("the guard watches only the owner's AliExpress products (a creator's product is never touched)", () => {
-  const list = [p(1), { ...p(2), marketerId: "someone-else" }, { id: "p-live-01", marketerId: OWNER, status: "approved" }, p(3, "archived", { archivedBy: "person" })];
-  assert.deepEqual(guardedProducts(list, { ownerId: OWNER }).map((x) => x.id), ["ae-1"]);
+test("the guard watches every product of the owner's, Studio-added too (a creator's product is never touched)", () => {
+  const list = [p(1), { ...p(2), marketerId: "someone-else" }, { id: "p-live-01", marketerId: OWNER, status: "approved" }, p(3, "archived", { archivedBy: "person" }), { id: "mw7yue0xu25z0q", marketerId: OWNER, status: "archived", archivedBy: "guard" }];
+  assert.deepEqual(guardedProducts(list, { ownerId: OWNER }).map((x) => x.id), ["ae-1", "p-live-01", "mw7yue0xu25z0q"]);
+  assert.equal(itemOf(p(7)), "7");
+  assert.equal(itemOf({ id: "mw7yue0xu25z0q" }), null);
+});
+
+test("a name needs no store read: a Studio product with a maker's label is hidden, a clean one is kept, and comes back clean (the audit of 6.12)", () => {
+  const studio = (title, extra = {}) => ({ id: "mw7yue0xu25z0q", marketerId: OWNER, status: "approved", title, ...extra });
+  // The five the site listed on 6.12 with a seller's label in the title.
+  for (const t of ["HTMCK מתקן סבון קצף עם חיישן ללא מגע", "חליפת ג'קט בומבר בצבע אחיד לנשים מבית HH + מכנסי ולווט", "חולצת טי-שירט גדולה במיוחד Dukeen במשקל 280 גרם לגברים", "עגילי Smyoue מואסניט ורודים 0.2-3 קראט"]) {
+    assert.equal(identityVerdict(studio(t)).ok, false, t);
+    assert.equal(productVerdict(studio(t), { facts: null }).ok, false, `${t}: before any store read`);
+  }
+  assert.deepEqual(identityVerdict(studio("טבעת זירקון מרקיזה קלאסית מכסף סטרלינג 925 לנשים")), { ok: true, rule: null, unmeasured: "no_item_number" });
+  assert.equal(identityVerdict(studio("")).ok, true, "no title is never a refusal of its own");
+  assert.equal(identityVerdict(p(1)), null, "an item number: the store's read decides");
+  assert.equal(identityVerdict(p(1, "approved", { storeTitle: "Smyoue moissanite tennis bracelet" })).rule, "brand_or_model", "a stored store title counts too");
+  assert.equal(productVerdict(p(1, "approved", { title: "צמיד טניס מואסניט Smyoue מצופה פלטינה" }), { facts: null, missed: 0 }).rule, "brand_or_model", "the name is read before the store's answer");
+  const hidden = studio("טבעת זירקון מרקיזה קלאסית", { status: "archived", archivedBy: "guard" });
+  assert.deepEqual(storeDecisions([hidden], new Map([[hidden.id, identityVerdict(hidden)]])), [{ id: hidden.id, action: "restore", reason: "passes_the_gate" }]);
 });
 
 test("readings: one a day per item, a miss counted only when the store answered", () => {
@@ -121,7 +139,7 @@ const env = { VITE_SUPABASE_URL: "https://db.test", SUPABASE_SERVICE_ROLE_KEY: "
 
 test("the runner hides what fails (saturated, a brand), keeps what waits, reads back, reports — and GUARD_FIX=0 only reports", async () => {
   const now = Date.parse("2026-12-01T06:00:00Z");
-  const products = [p(1), p(2), p(3), p(4)];
+  const products = [p(1), p(2), p(3), p(4), { id: "mwm53l1ey92bmo", marketerId: OWNER, status: "approved", title: "HTMCK מתקן סבון קצף עם חיישן ללא מגע" }, { id: "mw7yvbflpnsz3a", marketerId: OWNER, status: "approved", title: "טבעת זירקון מרקיזה קלאסית מכסף סטרלינג 925 לנשים" }];
   const board = { at: "2026-11-30T17:23:30Z", callGate: {}, site: { hot: [], cooling: [] } };
   const dry = world({ products, board });
   const r0 = await runGuard({ kvGet: dry.kvGet, kvSet: dry.kvSet, env: { ...env, GUARD_FIX: "0" }, fetchImpl: dry.fetchImpl, now });
@@ -137,7 +155,10 @@ test("the runner hides what fails (saturated, a brand), keeps what waits, reads 
   assert.equal(stored.get("ae-3").status, "archived", "a maker's brand and model");
   assert.equal(stored.get("ae-2").status, "approved", "one reading: it waits for the next");
   assert.equal(stored.get("ae-4").status, "approved", "the store did not return it once: it waits");
-  assert.deepEqual(r.fixed.map((f) => f.id).sort(), ["ae-1", "ae-3"]);
+  assert.equal(stored.get("mwm53l1ey92bmo").status, "archived", "a Studio product with a seller's label, without a store read");
+  assert.equal(stored.get("mwm53l1ey92bmo").archivedReason, "brand_or_model");
+  assert.equal(stored.get("mw7yvbflpnsz3a").status, "approved", "a clean Studio product is kept");
+  assert.deepEqual(r.fixed.map((f) => f.id).sort(), ["ae-1", "ae-3", "mwm53l1ey92bmo"]);
   assert.ok(w.kv.get(GUARD.reportKey)?.at, "the report is stored");
   // An hour later: the same verdicts, nothing to change, the store not read again.
   const r2 = await runGuard({ kvGet: w.kvGet, kvSet: w.kvSet, env, fetchImpl: w.fetchImpl, now: now + 3_600_000 });

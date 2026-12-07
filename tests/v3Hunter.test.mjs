@@ -635,7 +635,9 @@ test("a maker's label or model in capitals, and an accessory made for one brand,
   // brand; an accessory for a maker that list does not name keeps the "made for one brand" reason.
   for (const s of [7, 8, 9]) add("For Toyota Corolla 2026 Car Seat Cover Nappa Leather Anti Fouling", axis(2), s);
   const h = hunt({ pool, items, vectors }, TODAY);
-  assert.deepEqual([h.tally.refused.brand, h.tally.refused.for_brand, h.tally.inBand], [2, 1, 0]);
+  // Since 6.12 the store gate's identity check names the brand an accessory is made for (Tesla) itself,
+  // so the seat cover is refused as a brand before the "for <brand>" rule is reached: refused all the same.
+  assert.deepEqual([h.tally.refused.brand, h.tally.refused.for_brand, h.tally.inBand], [3, 0, 0]);
 });
 
 test("customs is a world outside the marketplace: a line that doubled, near the object's words, is a family", () => {
