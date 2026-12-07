@@ -161,3 +161,12 @@ test("an ear close-up never opens a store card, a hover picture or a clean image
     assert.ok(imageCandidates(product).some((u) => EAR_CLOSEUPS.has(u)), `${id}: the photo stays in the gallery, last`);
   }
 });
+
+test("a share preview never opens on an ear close-up (the owner, 7.12)", async () => {
+  const { EAR_CLOSEUPS } = await import("../src/lib/looks.js");
+  const { canonicalProduct } = await import("../src/lib/discovery/surfaces.js");
+  const ear = [...EAR_CLOSEUPS][2];
+  const other = "https://ae-pic-a1.aliexpress-media.com/kf/Sa4800bae5e614986a5701ccd3e482ca4h.jpg";
+  const c = canonicalProduct({ id: "p-live-05", title: "עגילים", image: ear, images: [ear, other], status: "approved" });
+  assert.equal(c.image, other);
+});
