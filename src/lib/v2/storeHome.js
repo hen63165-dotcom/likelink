@@ -146,7 +146,9 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
     if (!g) continue;
     const inside = ranked.filter((p) => groupOf(p) === id);
     let pic = null;
-    for (const p of [...inside.filter(checkedPicture), ...inside.filter((p) => !checkedPicture(p))]) { pic = take(p); if (pic) break; }
+    // A banner is a picture a person or the photo runner checked (7.12: a bag's store photo with its size lines drawn
+    // on it filled a whole screen); a place without one has no banner.
+    for (const p of inside.filter(checkedPicture)) { pic = take(p); if (pic) break; }
     if (pic) banners.push({ id: g.id, he: g.he, en: g.en, count: g.count, to: g.to, images: pic.images });
   }
   const maxDeal = deals.length ? Math.round(Math.max(...deals.map(dealPct))) : 0;
