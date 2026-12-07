@@ -32,7 +32,7 @@ export async function sparkPass({ mine, today, fetchImpl = globalThis.fetch, log
       while (k < qs.length && !stopped) {
         const q = qs[k++];
         tally.asked++;
-        const got = await askBox(fetchImpl, q, { hl: seed.hl, gl: seed.gl, video: true });
+        const got = await askBox(fetchImpl, q, { hl: seed.hl, gl: seed.gl, video: !seed.web });
         if (got) { ok++; tally.answered++; failRun = 0; all.push(...got); } else if (++failRun >= rules.maxFailures) stopped = true;
         if (polite) await pause(polite);
       }
@@ -51,6 +51,6 @@ export async function sparkPass({ mine, today, fetchImpl = globalThis.fetch, log
     if (m.days.includes(today)) sparks.push(...sparksOf(seed, m, today, { rules }));
   }
   tally.sparks = sparks.length;
-  log(`sparks from YouTube's own search box (makers' and unboxers' opening words; the public suggestion host, no key): the door ${tally.door === null ? "not asked (every seed was read today)" : tally.door ? "open" : "closed by its own rules or unreadable"} · seeds ${tally.seeds}: read now ${tally.read}, read earlier today ${tally.already}, unread ${tally.unread} · questions ${tally.asked}, answered ${tally.answered} · things in memory ${tally.things} · seeds still filling their memory (${rules.seedDays} mornings) ${tally.filling} · new today ${tally.sparks}`);
+  log(`sparks from Google's and YouTube's own search boxes (makers' and unboxers' opening words, and every category's first word in Israel and the world; the public suggestion host, no key): the door ${tally.door === null ? "not asked (every seed was read today)" : tally.door ? "open" : "closed by its own rules or unreadable"} · seeds ${tally.seeds}: read now ${tally.read}, read earlier today ${tally.already}, unread ${tally.unread} · questions ${tally.asked}, answered ${tally.answered} · things in memory ${tally.things} · seeds still filling their memory (${rules.seedDays} mornings) ${tally.filling} · new today ${tally.sparks}`);
   return { sparks, tally };
 }

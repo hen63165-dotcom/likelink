@@ -311,7 +311,11 @@ test("site search offers the AliExpress search, and the page has both tabs", () 
   const pages = readFileSync("src/components/discover/pages.jsx", "utf8");
   assert.match(pages, /\$\{MAGIC_PATH\}\?q=\$\{encodeURIComponent\(q\)\}/);
   const page = readFileSync("src/components/discover/magic.jsx", "utf8");
-  assert.match(page, /מצאי לי באלי/);
+  // 7.12 (the owner: "why only find-it-on-Ali, not every link in the world?"): the tabs say a link from any store,
+  // a search by name and a screenshot, and the one box takes a link or a product's name.
+  assert.match(page, /🔗 קישור מכל חנות בעולם/);
+  assert.match(page, /🔎 חיפוש לפי שם המוצר/);
+  assert.match(page, /words without a link are a product's name/);
   assert.match(page, /#פרסומת · קישורי שותפים/);
 });
 

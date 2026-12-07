@@ -4,6 +4,7 @@ import { isPromotable, sharedAffiliateLinks, isRealProductPhoto } from "../src/l
 import { freshForChannel, hotOnlyPool, lookPool } from "../src/lib/growth/hotGate.js";
 import { ENGINE, claimOf, hebrewName, instagramPackage, planChannels, selectNext, settleClaim, withClaim } from "../src/lib/growth/channelEngine.js";
 import { CARD, channelCard, cleanPhotoOf } from "../src/lib/growth/channelCard.js";
+import { dealsPost, cleanPhotosOf } from "../src/lib/growth/dealsPost.js";
 import { DUPE_LANE, dupePlan, dupeSatisfied, dupesToday } from "../src/lib/growth/dupeLane.js";
 import { identityRefusal } from "../src/lib/growth/storeGate.js";
 import { DAYLIGHT, QUIET_NOTE, nextOpenSlot, quietNow } from "../src/lib/growth/quietHours.js";
@@ -641,6 +642,7 @@ export function telegramPhotoUrl(product) {
  * text-only post or an album.
  */
 async function sendTelegramCard(ch, card) {
+  if (Array.isArray(card.album) && card.album.length) return sendTelegramAlbum(ch, card);
   const r = await fetch(`https://api.telegram.org/bot${ch.botToken}/sendPhoto`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -650,6 +652,27 @@ async function sendTelegramCard(ch, card) {
   const d = await r.json().catch(() => null);
   if (r.ok && d?.result?.message_id != null) return String(d.result.message_id);
   throw new Error(`telegram_card_${r.status}${d?.description ? `: ${String(d.description).slice(0, 120)}` : ""}`);
+}
+
+/**
+ * 🛍️ The deals-group post (dealsPost.js): the clean photos as one album, the text as the first photo's caption (plain
+ * text: the link stays a link). One photo goes as a photo. The first message's id stands for the post.
+ */
+async function sendTelegramAlbum(ch, card) {
+  const chat_id = cleanChatId(ch.chatId);
+  const one = card.album.length === 1;
+  const r = await fetch(`https://api.telegram.org/bot${ch.botToken}/${one ? "sendPhoto" : "sendMediaGroup"}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(one
+      ? { chat_id, photo: card.album[0], caption: card.caption }
+      : { chat_id, media: card.album.map((media, i) => (i === 0 ? { type: "photo", media, caption: card.caption } : { type: "photo", media })) }),
+    signal: AbortSignal.timeout(30000),
+  });
+  const d = await r.json().catch(() => null);
+  const first = one ? d?.result : Array.isArray(d?.result) ? d.result[0] : null;
+  if (r.ok && first?.message_id != null) return String(first.message_id);
+  throw new Error(`telegram_album_${r.status}${d?.description ? `: ${String(d.description).slice(0, 120)}` : ""}`);
 }
 
 async function sendTelegram(ch, text, product = null) {
@@ -1191,6 +1214,18 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   const dupeRoom = dupesToday(hist.value, { now }) < DUPE_LANE.perDay;
   for (const c of dupe.ranked) { const why = gateOf(c) || (blocked.has(String(c.itemId)) ? "guard_blocked" : null) || (!cleanPhotoOf(photos, c.itemId, { now }) ? "photo_unchecked" : null); if (why) tried.push({ itemId: c.itemId, reason: `dupe:${why}` }); }
   let dupes = dupeRoom ? dupe.ranked.filter((c) => !gateOf(c) && !blocked.has(String(c.itemId)) && cleanPhotoOf(photos, c.itemId, { now })) : [];
+  // 👶→🛍️ The hunter's birth dupes (the hunter's birthDupe.js): a newborn thing's look-alike, measured rising over days
+  // by the hunter, after the dupe lane's own candidates and under the same daily cap, identity check and clean photo.
+  if (dupeRoom) {
+    const { channelCandidate } = await import("../src/lib/growth/birthDupeLane.js");
+    const { identityRefusal } = await import("../src/lib/growth/storeGate.js");
+    const born = ((await kvGet("hunter:birth-dupes").catch(() => null))?.items || []).map(channelCandidate).filter(Boolean);
+    for (const c of born) {
+      const why = identityRefusal(c.title) || (blocked.has(String(c.itemId)) ? "guard_blocked" : null) || (!cleanPhotoOf(photos, c.itemId, { now }) ? "photo_unchecked" : null);
+      if (why) { tried.push({ itemId: c.itemId, reason: `birth:${why}` }); continue; }
+      if (!dupes.some((d) => String(d.itemId) === c.itemId)) dupes.push(c);
+    }
+  }
   // 📦 The Instagram package is prepared from the SAME gated list. planChannels picks before the store's gate, so
   // the package kept in the plan named a maker's brand and model ("Magcubic HY300 Pro", found 3.12). Still
   // PREPARED only: nothing is sent to Instagram from here.
@@ -1218,8 +1253,14 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
     const short = pick.linkKind === "store" ? await aliexpressShortLink(pick.itemId, { env }).catch(() => null) : null;
     const link = pick.linkKind === "site" ? trackLink(pick.link, "telegram", pick.productId) : short || pick.link;
     const joinTg = /^https:\/\//.test(String(cfg.joinLinks?.telegram || "")) ? cfg.joinLinks.telegram : CARD.join;
-    const card = channelCard(pick, { price: facts.price, photo: cleanPhotoOf(photos, pick.itemId, { now }), buy: link, join: joinTg, site: /^https:\/\//.test(String(origin || "")) ? origin : CARD.site });
-    if (card.refused) { tried.push({ itemId: pick.itemId, reason: card.refused }); ranked = drop(ranked); dupes = drop(dupes); continue; }
+    // The deals-group post (the owner, 7.12: an album of the store's clean photos, a personal opening, the store's
+    // own dated proof, "לרכישה 👇" and the link; dealsPost.js). The four-line card stays the fallback when the store's
+    // proof or a name cannot be said.
+    const deals = dealsPost(pick, { facts, photos: cleanPhotosOf(photos, pick.itemId, { now }), buy: link, join: joinTg, now: Date.now() });
+    const card = deals.refused
+      ? channelCard(pick, { price: facts.price, photo: cleanPhotoOf(photos, pick.itemId, { now }), buy: link, join: joinTg, site: /^https:\/\//.test(String(origin || "")) ? origin : CARD.site })
+      : { album: deals.photos, caption: deals.caption, lines: deals.lines };
+    if (card.refused) { tried.push({ itemId: pick.itemId, reason: deals.refused ? `${deals.refused}+${card.refused}` : card.refused }); ranked = drop(ranked); dupes = drop(dupes); continue; }
     const post = { text: card.lines.join("\n") };
     const claim = { ...claimOf(pick, { channel: "telegram", now: Date.now() }), lane: pick.lane === "dupe" ? "dupe" : "main" };
     const held = await updateChannelHistory(historyKey, (list) => withClaim(list, claim, { now: Date.now() }));

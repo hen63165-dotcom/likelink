@@ -1,0 +1,45 @@
+{
+ "id": "presenter-radar-likelink",
+ "about": "The second trial (the owner, 6.12: \"that he talks about the radar and about LikeLink\"). His real opening stays (\"נמאס לכם לחפש מוצרים בלי תוצאות? במקום לנחש, תכירו את הרדאר של לייקלינק\") and these lines follow it in his cloned voice. Every sentence is what is live today: the morning reading, the market check (saturated / buzz) the magic button and the radar run, the seal in advance with a Bitcoin timestamp and the public grade with the misses, the site where creators recommend products and the buyer buys at the store, the magic button that takes a link, and the comment word the AutoDM rule answers. Lines 1, 2 and 3 are the pilot's, which read back clean on 6.12. The last line is the pilot's own (7.12: \"רוצים את הקישור? כתבו רדאר\" read back as \"כתבו גדר\" in every take).",
+ "lines": [
+  {
+   "say": "כל בוקר הוא בודק אילו מוצרים מתחילים לרוץ בחנויות.",
+   "show": "כל בוקר הוא בודק|מה מתחיל לרוץ בחנויות"
+  },
+  {
+   "say": "הוא בודק גם כמה מוכרים כבר יש לכל מוצר, ואם יש עליו באז.",
+   "show": "כמה מוכרים כבר יש לו,|ואם יש עליו באז"
+  },
+  {
+   "say": "כל תחזית חתומה מראש, בחותמת זמן של ביטקוין,",
+   "show": "כל תחזית חתומה מראש|בחותמת זמן של ביטקוין"
+  },
+  {
+   "say": "ונבדקת בפומבי ביום שלה, גם כשהיא טועה.",
+   "show": "ונבדקת בפומבי ביום שלה,|גם כשהיא טועה"
+  },
+  {
+   "say": "ובאתר של לייקלינק, יוצרות ממליצות על מוצרים, ואתם קונים ישר מהחנות.",
+   "show": "ב־LikeLink יוצרות ממליצות,|ואתם קונים ישר מהחנות"
+  },
+  {
+   "say": "ראיתם מוצר ברשת? הדביקו את הקישור בכפתור הקסם, והרדאר בודק אותו.",
+   "show": "ראיתם מוצר ברשת?|הדביקו קישור בכפתור הקסם"
+  },
+  {
+   "say": "רוצים לעקוב? כתבו רדאר בתגובות.",
+   "show": "רוצים לעקוב?|כתבו \"רדאר\" בתגובות"
+  }
+ ],
+ "variants": [
+  {
+   "id": "v",
+   "exaggeration": 0.5,
+   "cfg": 0.5,
+   "temperature": 0.7,
+   "seed": 7
+  }
+ ],
+ "targetRate": 12,
+ "maxCer": 0.05
+}

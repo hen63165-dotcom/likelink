@@ -114,6 +114,12 @@ const now = Date.now();
 const picks = [];
 // Every title read (kept or not): the pool the market check names a product against (storeGate.js marketPhrase).
 const poolTitles = [];
+// 🧼 The plain version of every look (the owner, 7.12: "find a smart way so the dupes are not refused"): sellers often
+// list the same design without any logo on the item itself; a second search, the look's words with "no logo plain",
+// brings those listings in. A logo is never hidden on a photo: an item that carries a brand's mark is a counterfeit
+// whatever its photo shows, so the photo screen (logo-check.mjs) still refuses one where a mark is seen.
+// 7.12, run 47886018094: "<look> no logo plain" answered empty (405) for all 38 looks, so each shorter word is asked.
+const PLAINS = [" no logo", " plain"];
 for (const L of LOOKS) {
   let list = [];
   let total = null;
@@ -125,6 +131,17 @@ for (const L of LOOKS) {
   } catch (e) {
     console.log(`${L.id}: ${String(e.message || e).slice(0, 80)}`);
     continue;
+  }
+  for (const PLAIN of PLAINS) {
+    try {
+      const plain = productsOf(await aeCall(SEARCH, { keywords: `${L.q}${PLAIN}`, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "50", sort: "LAST_VOLUME_DESC" }, { env, now }));
+      const seen = new Set(list.map((x) => String(x?.product_id)));
+      const added = plain.filter((x) => x?.product_id && !seen.has(String(x.product_id)));
+      list = [...list, ...added];
+      console.log(`${L.id}: the search "${PLAIN.trim()}" added ${added.length}`);
+    } catch (e) {
+      console.log(`${L.id}: the search "${PLAIN.trim()}" ${String(e.message || e).slice(0, 60)}`);
+    }
   }
   for (const x of list) if (x?.product_title) poolTitles.push(String(x.product_title).slice(0, 200));
   const kept = list

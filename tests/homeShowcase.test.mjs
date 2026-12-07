@@ -141,8 +141,9 @@ test("the header offers search, Studio sign-up and log-in into the Studio's form
   // 30.11 (the owner): the sticky bar stays minimal (logo, search, menu); opening a Studio lives in the menu.
   const top = shell.slice(shell.indexOf('<header className="lx-top">'), shell.indexOf("</header>"));
   assert.doesNotMatch(top.slice(0, top.indexOf("<MenuPanel")), /STUDIO_SIGNUP/, "the header bar carries no Studio button");
-  assert.match(shell, /<Go to=\{STUDIO_LOGIN\} className="lx-top-btn lx-top-btn-line lx-top-wide"/);
-  assert.match(shell, /<HeaderSearch navigate=\{navigate\} \/>/);
+  // 7.12 (the owner): "כניסה / הרשמה" like Google's, on phones too, opens /signin (the Studio's e-mail and the passkey).
+  assert.match(shell, /<Go to="\/signin" className="lx-top-btn lx-top-btn-line lx-top-signin"/);
+  assert.match(shell, /<HeaderSearch navigate=\{navigate\} graph=\{graph\} \/>/);
   assert.match(shell, /<Go to="\/search" className="lx-top-round"/);
   // Product pages have no dock, so the phone's round search button is never hidden on a narrow screen.
   const css = read("src/public.css");

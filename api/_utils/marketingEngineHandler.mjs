@@ -134,7 +134,8 @@ export function createMarketingEngineHandler({
         const { dupePlan } = await import("../../src/lib/growth/dupeLane.js");
         const dupes = dupePlan(board, mine, { now: now() }).ranked.filter((c) => c.itemId).slice(0, 20);
         const seen = new Set();
-        const items = [...plan.ranked.filter((c) => c.itemId).slice(0, 40), ...dupes].filter((c) => !seen.has(String(c.itemId)) && seen.add(String(c.itemId))).map((c) => ({ itemId: String(c.itemId), image: c.image || null, checked: Boolean(known[String(c.itemId)]), lane: c.lane === "dupe" ? "dupe" : "main" }));
+        const births = ((await kvGet("hunter:birth-dupes", null))?.items || []).slice(0, 10).map((x) => ({ itemId: x.itemId, image: x.image, lane: "dupe" }));
+        const items = [...plan.ranked.filter((c) => c.itemId).slice(0, 40), ...dupes, ...births].filter((c) => !seen.has(String(c.itemId)) && seen.add(String(c.itemId))).map((c) => ({ itemId: String(c.itemId), image: c.image || null, checked: Boolean(known[String(c.itemId)]), lane: c.lane === "dupe" ? "dupe" : "main" }));
         json(res, { ok: true, board: String(board.at || "").slice(0, 16), items }, 200, req);
         return;
       }
@@ -146,11 +147,26 @@ export function createMarketingEngineHandler({
         for (const [id, e] of Object.entries(cur)) if (Date.parse(e?.at || "") >= keep) next[id] = e;
         for (const [id, e] of Object.entries(body.photos || {}).slice(0, 80)) {
           if (!/^\d{6,20}$/.test(id)) continue;
-          const url = /^https:\/\/[a-z0-9.-]*(?:alicdn|aliexpress-media|aliexpress)\.com\//i.test(String(e?.url || "")) ? String(e.url) : null;
-          next[id] = { url, at: new Date(now()).toISOString(), reason: url ? null : String(e?.reason || "no_clean_photo").slice(0, 40) };
+          const store = (u) => /^https:\/\/[a-z0-9.-]*(?:alicdn|aliexpress-media|aliexpress)\.com\//i.test(String(u || "")) && String(u).length <= 500;
+          const url = store(e?.url) ? String(e.url) : null;
+          // Every clean photo of the item (up to 6, the album of a deals-group post), store hosts only.
+          const urls = url ? [...new Set([url, ...(Array.isArray(e?.urls) ? e.urls : []).filter(store).map(String)])].slice(0, 6) : [];
+          next[id] = { url, urls, at: new Date(now()).toISOString(), reason: url ? null : String(e?.reason || "no_clean_photo").slice(0, 40) };
         }
         await kvSet("channel:photos", next);
         json(res, { ok: true, saved: Object.keys(next).length, clean: Object.values(next).filter((e) => e.url).length }, 200, req);
+        return;
+      }
+      // 👶→🛍️ The hunter's ready birth dupes (the hunter's birthDupe.js): a newborn thing's look-alike whose orders the
+      // hunter measured rising over days. Cron only; ≤ 20 items, item numbers and store hosts only.
+      if (req.method === "POST" && op === "birth-dupes" && cronAuthorized(req)) {
+        const body = (await readBody(req).catch(() => null)) || {};
+        const host = (u) => /^https:\/\/[a-z0-9.-]*(?:alicdn|aliexpress-media|aliexpress)\.com\//i.test(String(u || "")) && String(u).length <= 500;
+        const items = (Array.isArray(body.items) ? body.items : []).slice(0, 20)
+          .filter((x) => /^\d{6,20}$/.test(String(x?.itemId || "")))
+          .map((x) => ({ itemId: String(x.itemId), title: String(x.title || "").slice(0, 160), image: host(x.image) ? String(x.image) : null, birth: String(x.birth || "").slice(0, 60), weekPct: Number.isFinite(Number(x.weekPct)) ? Number(x.weekPct) : null, orders: Number.isFinite(Number(x.orders)) ? Number(x.orders) : null }));
+        await kvSet("hunter:birth-dupes", { at: new Date(now()).toISOString(), items });
+        json(res, { ok: true, saved: items.length }, 200, req);
         return;
       }
       if (req.method === "GET" && op === "guard-status") {

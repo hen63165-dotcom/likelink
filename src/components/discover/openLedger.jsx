@@ -340,7 +340,7 @@ export default function LedgerPage() {
           <div className="lgr-pick" role="tablist" aria-label={L("בחירת תעודה", "Choose a certificate")}>
             {certs.slice(0, 12).map((c) => (
               <button key={c.key} type="button" role="tab" aria-selected={chosen?.key === c.key} className={`lgr-pill ${chosen?.key === c.key ? "is-on" : ""}`} onClick={() => setPicked(c.key)}>
-                {c.kind === "HIT" ? (c.title || "").slice(0, 28) : <><Ltr>{dmy(c.sealed).slice(0, -5)}</Ltr> · {L(SHORT[c.book]?.he || "קביעה", SHORT[c.book]?.en || "call")}</>}
+                {c.kind === "HIT" && c.title ? c.title.slice(0, 28) : <><Ltr>{dmy(c.sealed).slice(0, -5)}</Ltr> · {L(SHORT[c.book]?.he || "קביעה", SHORT[c.book]?.en || "call")}</>}
               </button>
             ))}
           </div>

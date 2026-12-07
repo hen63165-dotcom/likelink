@@ -33,12 +33,25 @@ test("on likelink.ai, the passkey pages go to the sign-in address; www goes to t
   }
   const www = on("www.likelink.ai").find((r) => r.source === "/:path*");
   assert.equal(www?.destination, "https://likelink.ai/:path*");
-  assert.ok(!on("likelink2.vercel.app").length, "the sign-in address itself redirects nowhere");
+  // 7.12 (the owner: "כן תעביר לlikelink.ai"): every page of the old address goes to likelink.ai, except the doors the
+  // passkeys and the machines need there — /admin, /v2-* (the account and its scripts), /api, /.well-known, /go, /l,
+  // /proof, the media and radar files and every file with an extension (scripts, styles, pictures, version.json).
+  const old = on("likelink2.vercel.app");
+  assert.equal(old.length, 1);
+  const [rule] = old;
+  assert.equal(rule.destination, "https://likelink.ai/$1");
+  assert.equal(rule.permanent, false, "reversible");
+  const re = new RegExp(`^${rule.source.replace(/^\//, "\\/")}$`);
+  for (const p of ["/", "/products", "/radar", "/magic", "/signin", "/p/ae-1", "/studio", "/r", "/v2"]) assert.match(p, re, p);
+  for (const p of ["/admin", "/admin/x", "/v2-account", "/v2-account.js", "/api/v2/pulse", "/.well-known/likelink-proof.json", "/go/abc", "/l/cr-1.ig", "/proof/x", "/version.json", "/assets/index-1.js", "/radar/board.json", "/media/reels/index.json"]) assert.doesNotMatch(p, re, p);
 });
 
-test("the home's passkey sign-in and the Instagram DM bot use the right address", () => {
-  const home = readFileSync("src/components/discover/radarHome.jsx", "utf8");
-  assert.match(home, /window\.location\.origin !== SIGNIN_ORIGIN/);
+test("the sign-in page's passkey door and the Instagram DM bot use the right address", () => {
+  // 7.12, the owner: the big passkey box left the home; the header's "כניסה / הרשמה" opens /signin, whose passkey
+  // door goes to the address the passkeys are bound to.
+  const page = readFileSync("src/components/discover/signin.jsx", "utf8");
+  assert.match(page, /const passkeyHref = `\$\{SIGNIN_ORIGIN\}\/v2-account`;/);
+  assert.doesNotMatch(readFileSync("src/components/discover/radarHome.jsx", "utf8"), /signWithPasskey|<SignIn /);
   const bot = readFileSync("scripts/instagram/comment-bot.mjs", "utf8");
   assert.match(bot, /import \{ SITE_ORIGIN as PRODUCTION_ORIGIN \} from "\.\.\/\.\.\/src\/lib\/siteHosts\.js"/);
 });
