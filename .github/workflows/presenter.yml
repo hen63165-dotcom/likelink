@@ -1,0 +1,129 @@
+# 🎙️ The radar presenter (the owner, 6.12: "the video is with you; each time only the explanation changes, his voice
+# and his talk follow it"). Her own AI presenter (a clip she made in Gemini) says a new line written from the public
+# record (scripts/media/presenter/lines/<id>.json):
+#   speak — the line in his own voice: the open model (Chatterbox Multilingual, MIT) clones the clip's AI voice
+#           (scripts/media/presenter/source/ref.wav), three takes a line, each read back and scored (scripts/media/voice/speak.py);
+#   lips  — his mouth and jaw redrawn to the line over the clip's clean opening (scripts/media/presenter/source/base.mp4), at the
+#           clip's own size (scripts/media/presenter/presenter.py over musetalk.py: MuseTalk 1.5, MIT).
+# The result goes to the `presenter-preview` pre-release for review. Captions, the "וידאו AI" label, the call to
+# action and the end card are laid on after review; nothing is posted from here (every post waits for her yes).
+name: Radar presenter
+
+on:
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: "The lines (scripts/media/presenter/lines/<id>.json)"
+        default: "scripts/media/presenter/lines/pilot.json"
+  push:
+    branches-ignore: [main]
+    paths:
+      - scripts/media/presenter/**
+      - .github/workflows/presenter.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: radar-presenter
+  cancel-in-progress: false
+
+env:
+  LINES: ${{ github.event.inputs.lines || 'scripts/media/presenter/lines/pilot.json' }}
+
+jobs:
+  speak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/huggingface
+            ~/.cache/dicta
+          key: own-voice-v2
+      - name: His voice (the clip's own AI voice)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          cp scripts/media/presenter/source/ref.wav "$RUNNER_TEMP/ref.wav"
+          ffprobe -v error -show_entries format=duration -of csv=p=0 "$RUNNER_TEMP/ref.wav"
+      - name: Speak every line (three takes, read back, word times)
+        run: |
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts dicta-onnx faster-whisper
+          mkdir -p ~/.cache/dicta
+          gh release download model-files-v1.0 -R thewh1teagle/dicta-onnx -p '*.onnx' -D ~/.cache/dicta --skip-existing
+          f=$(ls ~/.cache/dicta/*int8*.onnx 2>/dev/null | head -1); [ -n "$f" ] || f=$(ls ~/.cache/dicta/*.onnx | head -1)
+          export DICTA_MODEL="$f" LIKELINK_WORD_TIMES=1
+          export LIKELINK_MAX_CER=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).maxCer||0.05)' "$LINES")
+          export LIKELINK_TARGET_RATE=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).targetRate||"")' "$LINES")
+          mkdir -p "$RUNNER_TEMP/voice"
+          python scripts/media/voice/speak.py --script "$LINES" --out "$RUNNER_TEMP/voice" --takes 3 --ref "$RUNNER_TEMP/ref.wav" 2>/dev/null \
+            | grep -E "^(line|variant|tts loaded|niqqud)" | tee -a "$GITHUB_STEP_SUMMARY"
+          cp "$LINES" "$RUNNER_TEMP/voice/"
+          rm -f "$RUNNER_TEMP/ref.wav"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: presenter-voice
+          path: ${{ runner.temp }}/voice
+  lips:
+    needs: speak
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v4
+        with:
+          name: presenter-voice
+          path: ${{ runner.temp }}/voice
+      - name: Room for the weights
+        run: sudo mkdir -p /mnt/hf && sudo chown "$USER" /mnt/hf
+      - name: Install (CPU torch, diffusers, Whisper, OpenCV)
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "diffusers>=0.33" transformers accelerate safetensors huggingface_hub opencv-python-headless pillow numpy
+          cp scripts/media/presenter/source/base.mp4 "$RUNNER_TEMP/base.mp4"
+      - name: He says the lines
+        env:
+          HF_HOME: /mnt/hf
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+        run: |
+          set -o pipefail
+          id=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).id)' "$LINES")
+          full=$(ls "$RUNNER_TEMP"/voice/*-full.m4a | head -1)
+          mkdir -p /tmp/out
+          python scripts/media/presenter/presenter.py --base "$RUNNER_TEMP/base.mp4" --audio "$full" --out "/tmp/out/$id.talk.mp4" 2>&1 \
+            | grep -vE "^\s*$|Warning|warn\(" | tail -n 40
+          cp "$RUNNER_TEMP"/voice/*.json /tmp/out/
+          cp "$full" /tmp/out/
+      - name: Keep it on the presenter-preview pre-release
+        run: |
+          gh release view presenter-preview -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create presenter-preview -R "$GITHUB_REPOSITORY" --prerelease --title "Radar presenter: for review" --notes "The radar presenter's new lines (the owner's own AI presenter, made in Gemini), lip-synced, before captions and labels. For review only: nothing here is posted."
+          cd /tmp/out && gh release upload presenter-preview -R "$GITHUB_REPOSITORY" --clobber ./*
+          ls -la
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: presenter-talk
+          path: /tmp/out
+          if-no-files-found: ignore

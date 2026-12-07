@@ -62,8 +62,22 @@ function phraseAt(words) {
  * "kind · look" stays as it is; a title that opens with what the thing is keeps its first words; otherwise the
  * thing's name alone. Never a brand, a Latin word, a number, a unit or a negative word.
  */
+// Words that name a thing by themselves at the start of a seller's title ("מתקן לשמן זית…", "סט יוגה…", "משקפי…"):
+// the title's own opening words then read better than a kind word found later in it (6.12, the owner: "what is
+// 'תיק', what is this?" — VR glasses read "אוזניות", an olive-oil dispenser "בקבוק", a car-seat organiser "כרית").
+const LEADS = new Set(["משקפי", "מתקן", "מארגן", "סט", "מעמד", "מחזיק", "מכשיר", "מכשירי", "קופסת", "ערכת", "מגש", "מדף", "מנורת", "מנקה", "כיסוי"]);
+// A store's machine translation that names another thing (slippers came out as "blisters").
+const MISTRANSLATED = [["שלפוחיות", "נעלי בית"]];
+const untangle = (t) => MISTRANSLATED.reduce((x, [bad, good]) => x.split(bad).join(good), String(t || ""));
+
 export function editorialTitle(product) {
-  const raw = String(product?.displayTitle || product?.title || "");
+  let raw = untangle(product?.displayTitle || product?.title || "");
+  // A bare kind word ("תיק") says nothing: the store's own fuller title is used when it opens with what the thing is.
+  if (titleWords(raw).length <= 1 && product?.storeTitle) {
+    const store = untangle(product.storeTitle);
+    const sw = titleWords(store);
+    if (sw.length >= 2 && (phraseAt(sw)?.first || LEADS.has(sw[0]))) raw = store;
+  }
   if (raw.includes("·")) {
     const parts = [];
     let count = 0;
@@ -78,6 +92,11 @@ export function editorialTitle(product) {
   }
   const words = titleWords(raw);
   const found = phraseAt(words);
+  if (found && !found.first && LEADS.has(words[0])) {
+    let pick = words.slice(0, 4);
+    while (pick.length > 2 && CONNECTORS.has(pick[pick.length - 1])) pick = pick.slice(0, -1);
+    return pick.join(" ");
+  }
   if (found?.first || (words.length && !found)) {
     let pick = words.slice(0, 5);
     while (pick.length > 2 && (CONNECTORS.has(pick[pick.length - 1]) || /י$/.test(pick[pick.length - 1]) && pick.length > 3)) pick = pick.slice(0, -1);

@@ -1,0 +1,37 @@
+# 🗓️ The weekly report in Hebrew (scripts/reports/weekly.mjs, src/lib/radar/weeklyReport.js): built only from the
+# radar's public board and Radar 2's public manifest. A branch run prints it; a main run also attaches it to the
+# `weekly-report` pre-release. Nothing is posted anywhere. Sundays 06:31 UTC (never Saturday), or by hand.
+name: Weekly report
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "31 6 * * 0"
+  push:
+    branches: ["claude/**"]
+    paths:
+      - scripts/reports/weekly.mjs
+      - src/lib/radar/weeklyReport.js
+      - .github/workflows/weekly-report.yml
+permissions:
+  contents: write
+concurrency:
+  group: weekly-report-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the report
+        run: node scripts/reports/weekly.mjs weekly-report
+      - name: Publish (main only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view weekly-report >/dev/null 2>&1 || gh release create weekly-report --prerelease --title "Weekly report" --notes "דוח שבועי בעברית מהרשומות הציבוריות של הרדאר. לא מתפרסם בשום מקום."
+          gh release upload weekly-report weekly-report/*.md --clobber

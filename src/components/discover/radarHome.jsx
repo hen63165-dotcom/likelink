@@ -5,8 +5,8 @@
 // day the page says when the book opens, never a badge it has not earned. Voice: skill-zero-hype-authority.
 import React, { useEffect, useRef, useState } from "react";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, KeyRound, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
-import { Go, useGraph, useL } from "./kit";
-import { StoryStrip } from "./StoryStrip.jsx";
+import { Go, useL } from "./kit";
+import { StoreFront } from "./StoreFront.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { TIPS, statusTip } from "../../lib/v2/tips.js";
@@ -16,9 +16,9 @@ import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { CLOUD } from "../../constants/cloud.js";
 import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, lightOf, matchOf, measuredOf, nameStepUrl, nameUrl, nextStepUrl, otherProductLine, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
-import { homeShelf } from "../../lib/v2/homeShelf.js";
 import "./radarHome.css";
 import { SectionBoundary as SB } from "../SectionBoundary.jsx";
+import { SIGNIN_ORIGIN } from "../../lib/siteHosts.js";
 
 const nf = new Intl.NumberFormat("he-IL");
 const ils = (n) => `₪${nf.format(n)}`;
@@ -328,6 +328,8 @@ function SignIn({ me }) {
   const [busy, setBusy] = useState(false);
   const signedIn = me && me.account;
   const go = async () => {
+    // The passkeys are bound to the sign-in address (src/lib/siteHosts.js SIGNIN_ORIGIN): sign in there.
+    if (typeof window !== "undefined" && window.location.origin !== SIGNIN_ORIGIN && !/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) { window.location.assign(`${SIGNIN_ORIGIN}/v2-account`); return; }
     if (!passkeysSupported()) { setMsg(L("הדפדפן הזה לא תומך במפתחות גישה. אפשר לפתוח את האתר בדפדפן עדכני.", "This browser does not support passkeys. Please open the site in a current browser.")); return; }
     setBusy(true); setMsg("");
     const o = await api("/auth/login/options", { method: "POST", body: {} });
@@ -489,46 +491,6 @@ function Router() {
   );
 }
 
-/**
- * From the videos to the shop (the owner, 4.12: "everything connected"): the products the reels show, one tap
- * each to its own page, where the disclosure, the store's dated price and the store link are. Only what the
- * public graph lists (src/lib/v2/homeShelf.js); nothing at all until a product with a clean picture is there.
- */
-function Shelf() {
-  const { L } = useL();
-  const graph = useGraph();
-  const items = homeShelf({ products: graph?.products, reels: graph?.reels });
-  if (!items.length) return null;
-  // The heading says what the row holds today: real deals only when the radar's price record found one.
-  const deals = items.some((x) => x.deal);
-  return (
-    <section className="v2h-wrap v2h-shelf" aria-labelledby="v2h-shelf-title">
-      <div className="v2h-shelf-head">
-        <h2 id="v2h-shelf-title" className="v2h-h2">{deals ? L("מבצעים אמיתיים היום", "Real deals today") : L("מהסרטונים לחנות", "From the videos to the shop")}</h2>
-        <Go to="/shop" className="v2h-text-link">{L("לכל המוצרים", "All the products")}</Go>
-      </div>
-      <p className="v2h-sub">{deals
-        ? L("מחירים שהראדאר רשם היום מתחת למחיר הרגיל שלהם, לפי הרישום היומי שלו. אחריהם המוצרים מהסרטונים. כל אחד בדף משלו, עם המחיר בחנות והקישור אליה.", "Prices the radar recorded today under their usual price, by its own daily record. Then the products from the videos. Each on its own page, with the store's price and link.")
-        : L("המוצרים מהסרטונים, כל אחד בדף משלו, עם המחיר בחנות והקישור אליה.", "The products from the videos, each on its own page, with the store's price and link.")}</p>
-      <ul className="v2h-shelf-row">
-        {items.map((x) => (
-          <li key={x.id}>
-            <Go to={x.to} className="v2h-shelf-item" data-product={x.id}>
-              {/* The radar's own price record calls this price a real deal today (publicDiscovery.dealOf). */}
-              {x.deal ? <span className="v2h-shelf-deal">{L(`${x.deal.pct}% מתחת לרגיל`, `${x.deal.pct}% under usual`)}</span> : null}
-              <EditorialProductImage candidates={x.images} ratio="1 / 1" minWidth={200} cover="plain" className="v2h-shelf-pic" />
-              <span className="v2h-shelf-name">{x.he}</span>
-              {/* The price and its check day, each kept whole on its own line. */}
-              {x.status ? <span className="v2h-shelf-status">{L(x.status.he, x.status.en).split(" · ").map((part, i) => <span key={i}>{part}</span>)}</span> : null}
-            </Go>
-          </li>
-        ))}
-      </ul>
-      <p className="v2h-fine">{L("#פרסומת · קישורי שותפים בדף של כל מוצר", "#ad · affiliate links on each product's page")}</p>
-    </section>
-  );
-}
-
 // The gold envelope of the newest sealed day: its shop area, its window and its seal, never the product.
 function GoldCard({ pulse }) {
   const { L } = useL();
@@ -672,22 +634,22 @@ export function RadarHome() {
   const rk = `${board?.at || ""}|${pulse?.latest?.d || ""}|${pulse ? 1 : 0}`;
   return (
     <div className="v2h">
-      {/* 1. Above the fold: the headline, one trust line, the live check and its traffic light. */}
-      <SB name="StoryStrip" reset={rk}><StoryStrip board={board} className="v2h-stories" /></SB>
+      {/* 1. Above the fold: the shop, the way a big fashion store opens (the owner, 6.12, with Terminal X's pages:
+          "why is there a circle with the radar and then a circle with earrings at the top — it is not what I asked").
+          The story circles left the home; the radar's check follows the shop as its own band. */}
+      <SB name="StoreFront" reset={rk}><StoreFront /></SB>
       <section className="v2h-wrap v2h-hero" aria-labelledby="v2h-title">
         {/* The badge opens "how it works" once the server itself recomputed V2's chain; before that it is a plain pill. */}
         <SmartTip text={L(TIPS.verified.he, TIPS.verified.en)} className="v2h-badge-tip" label={L("מה זה אומר?", "What does it mean?")}>
           {verified ? <button type="button" className="v2h-badge" onClick={openHow} aria-controls="spec"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</button> : <span className="v2h-badge is-static"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</span>}
         </SmartTip>
-        <h1 id="v2h-title">{L(HOME.title, HOME.titleEn)}</h1>
+        <h2 id="v2h-title" className="v2h-hero-h">{L(HOME.title, HOME.titleEn)}</h2>
         <HeroCheck />
       </section>
       {/* 1b. The frosted envelope: one number, one click. */}
       <SB name="EnvelopeCard" reset={rk}><EnvelopeCard board={board} pulse={pulse} /></SB>
       {/* 2. The three paths. */}
       <Router />
-      {/* 2b. From the videos to the shop: the products the reels show, one tap each to its own page. */}
-      <SB name="Shelf" reset={rk}><Shelf /></SB>
       {/* 3. Live today: the gold envelope, what is running, the day's seal. */}
       <section className="v2h-wrap v2h-today" aria-labelledby="v2h-today-title">
         <h2 id="v2h-today-title" className="v2h-h2">{L("חי היום", "Live today")}</h2>

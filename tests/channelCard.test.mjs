@@ -63,7 +63,7 @@ test("the links are buttons, one per row: buy, the compass on the site, joining 
   assert.deepEqual(rows.map((r) => r[0].text), ["לרכישה במחיר המשתלם ↗", "למצפן העסקה והאימות בראדאר ↗", "להצטרפות לערוץ הראדאר ↗"]);
   assert.equal(rows[0][0].url, BUY);
   assert.equal(rows[1][0].url, compassLink(pick()));
-  assert.match(rows[1][0].url, /^https:\/\/likelink2\.vercel\.app\/magic\?u=https%3A%2F%2Fwww\.aliexpress\.com%2Fitem%2F1005013205500627\.html&utm_source=telegram/);
+  assert.match(rows[1][0].url, /^https:\/\/likelink\.ai\/magic\?u=https%3A%2F%2Fwww\.aliexpress\.com%2Fitem%2F1005013205500627\.html&utm_source=telegram/);
   assert.equal(rows[2][0].url, "https://t.me/likelink_deals");
   assert.match(compassLink({}), /\/radar\?utm_source=telegram/, "no item → the radar page");
 });
@@ -83,7 +83,7 @@ test("the pinned welcome: her words and two buttons", () => {
   assert.doesNotMatch(p.text, /לפני כולם/, "nothing sealed proves \"before everyone\" yet");
   const rows = p.reply_markup.inline_keyboard;
   assert.deepEqual(rows.map((r) => r[0].text), ["לראדאר ולמצפן העסקה באתר ↗", "שיתוף הערוץ עם חברים ↗"]);
-  assert.match(rows[0][0].url, /^https:\/\/likelink2\.vercel\.app\/radar\?utm_source=telegram&utm_medium=pinned/);
+  assert.match(rows[0][0].url, /^https:\/\/likelink\.ai\/radar\?utm_source=telegram&utm_medium=pinned/);
   assert.match(rows[1][0].url, /^https:\/\/t\.me\/share\/url\?url=https%3A%2F%2Ft\.me%2Flikelink_deals&text=/);
 });
 

@@ -137,3 +137,89 @@ test("only the hunter's morning run keeps the file", () => {
   assert.match(src, /MONEY_WRITE === "1"/);
   assert.doesNotMatch(src, /YOUTUBE|youtube/);
 });
+
+// 🥊 The money duel (7.12): written before its first sheet.
+import { addDuel, duelDueIds, duelSheet, duelVerdict, recordDuel } from "../radar-v3/lib/money.js";
+
+test("the money duel's rule is the one written before its first sheet", () => {
+  assert.deepEqual({ ...MONEY.duel }, { k: 20, wide: 40 });
+});
+
+test("the money pick is the ranking's own top 40, the sellers who pay more first, pace order kept", () => {
+  const reads = {}, paces = {};
+  for (let i = 0; i < 60; i++) { const id = String(100000 + i); reads[id] = { o: 50, rate: 7, hot: i === 30 || i === 35 || i === 55 ? 20 : 0 }; paces[id] = 1 - i / 100; }
+  const s = duelSheet(reads, paces);
+  assert.equal(s.rank.length, 20);
+  assert.deepEqual(s.rank, Object.keys(reads).slice(0, 20));
+  assert.deepEqual(s.money.slice(0, 2), ["100030", "100035"]); // inside the top 40, first
+  assert.ok(!s.money.includes("100055")); // outside the top 40, never
+  assert.deepEqual(s.money.slice(2), Object.keys(reads).slice(0, 18));
+  assert.equal(s.paying, 2);
+  assert.equal(s.base["100030"], 50);
+});
+
+test("the duel is graded by the duel's own lines, morning by morning, and the log names no item", () => {
+  const reads = {}, paces = {};
+  for (let i = 0; i < 40; i++) { const id = String(200000 + i); reads[id] = { o: 100, rate: 7, hot: i >= 25 && i < 30 ? 30 : 0 }; paces[id] = 1 - i / 100; }
+  let book = addDuel({}, "2026-12-08", duelSheet(reads, paces));
+  assert.equal(duelDueIds(book, "2026-12-10").length, 0);
+  const due = duelDueIds(book, "2026-12-11");
+  assert.equal(due.length, 25);
+  const orders = Object.fromEntries(due.map((id) => [id, Number(id) - 200000 >= 25 ? 120 : 100])); // the paying five grew +20%
+  book = recordDuel(book, orders, "2026-12-11");
+  const v = duelVerdict(book, { h: 3, line: 10 });
+  assert.equal(v.mornings, 1);
+  assert.equal(v.money, 5);
+  assert.equal(v.rank, 0);
+  assert.equal(v.wins, 1);
+  assert.equal(v.leads, false); // one morning is never a lead
+  const lines = moneyLines(book, "2026-12-11").join("\n");
+  assert.match(lines, /money duel money 3 days \+10%: 1 mornings graded/);
+  assert.ok(!/2000\d\d/.test(lines));
+});
+
+test("money duel: the noise sides, written before the first sheet, ordered by z and graded like the money pick", () => {
+  const reads = {}, paces = {}, zs = {};
+  for (let i = 0; i < 50; i++) { const id = String(1000 + i); reads[id] = { o: 100, hot: i % 5 === 0 ? 20 : null, rate: 7 }; paces[id] = 0.01 * i; zs[id] = (50 - i) / 10; }
+  const plain = duelSheet(reads, paces);
+  assert.equal(plain.noise, undefined, "without z the sheet keeps its two sides");
+  const s = duelSheet(reads, paces, { zs });
+  assert.equal(s.noise.length, 20);
+  assert.equal(s.noise[0], "1000", "the highest z first");
+  assert.ok(s.noiseMoney.slice(0, 8).every((id) => reads[id].hot), "within the noise top 40, the payers first");
+  let book = addDuel({}, "2026-12-08", s);
+  const orders = {}; for (const id of Object.keys(s.base)) orders[id] = Number(id) < 1010 ? 120 : 100;
+  book = recordDuel(book, orders, "2026-12-11");
+  const v = duelVerdict(book, { h: 3, line: 10 }, { side: "noise" });
+  assert.equal(v.side, "noise");
+  assert.equal(v.mornings, 1);
+  assert.equal(v.money, 10);
+  assert.equal(v.wins, 1);
+  assert.equal(v.leads, false, "one morning is never a lead");
+});
+
+test("the decisive test: 3/7/14 days, a chance side, categories, a sealed text, Fisher beside the sign test, unread counted", async () => {
+  const { MONEY, duelText, fisherGreater } = await import("../radar-v3/lib/money.js");
+  assert.deepEqual(MONEY.duelLines.map((l) => [l.h, l.line]), [[3, 10], [7, 25], [14, 50]]);
+  const reads = {}, paces = {}, zs = {};
+  for (let i = 0; i < 60; i++) { const id = String(5000 + i); reads[id] = { o: 100, hot: null, rate: 7, cat1: i % 2 ? "Jewelry" : "Home" }; paces[id] = 1 - i / 100; zs[id] = i / 10; }
+  const s = duelSheet(reads, paces, { zs, day: "2026-12-08" });
+  assert.equal(s.random.length, 20);
+  assert.deepEqual(duelSheet(reads, paces, { zs, day: "2026-12-08" }).random, s.random, "the chance side is the day's fixed hash order");
+  assert.equal(s.cat["5000"], "Home");
+  const t = duelText("2026-12-08", s);
+  assert.match(t, /^duel\|2026-12-08\nrank\|/);
+  assert.ok(!/Jewelry|Home/.test(t), "the sealed text is item numbers and bases only");
+  let book = addDuel({}, "2026-12-08", s);
+  assert.ok(duelDueIds(book, "2026-12-22").length > 0, "14-day picks come due");
+  const orders = {}; for (const id of Object.keys(s.base)) orders[id] = 160;
+  book = recordDuel(book, orders, "2026-12-22");
+  const v = duelVerdict(book, { h: 14, line: 50 }, { side: "noise", today: "2026-12-23" });
+  assert.equal(v.mornings, 1);
+  assert.equal(v.unread, 0);
+  assert.ok(v.fisher > 0.5, "equal hits are no edge");
+  const late = duelVerdict(book, { h: 3, line: 10 }, { side: "noise", today: "2026-12-23" });
+  assert.equal(late.mornings, 0);
+  assert.ok(late.unread > 0, "a pick never read on its day is counted, never dropped silently");
+  assert.ok(fisherGreater(15, 20, 5, 20) < 0.01);
+});

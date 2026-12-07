@@ -4,6 +4,7 @@ import { isPromotable, sharedAffiliateLinks, isRealProductPhoto } from "../src/l
 import { freshForChannel, hotOnlyPool, lookPool } from "../src/lib/growth/hotGate.js";
 import { ENGINE, claimOf, hebrewName, instagramPackage, planChannels, selectNext, settleClaim, withClaim } from "../src/lib/growth/channelEngine.js";
 import { CARD, channelCard, cleanPhotoOf } from "../src/lib/growth/channelCard.js";
+import { DUPE_LANE, dupePlan, dupeSatisfied, dupesToday } from "../src/lib/growth/dupeLane.js";
 import { identityRefusal } from "../src/lib/growth/storeGate.js";
 import { DAYLIGHT, QUIET_NOTE, nextOpenSlot, quietNow } from "../src/lib/growth/quietHours.js";
 import { aliexpressItemFacts, aliexpressShortLink } from "./_utils/aliexpressAffiliate.mjs";
@@ -1149,7 +1150,7 @@ export async function updateChannelHistory(key, change, { attempts = 4, read = k
 /** What the plan keeps as proof (server-only): the board it read, the ranking and every named rejection. */
 function planProof(plan, extra = {}) {
   const row = (c) => ({ rank: c.rank, source: c.source, itemId: c.itemId, productId: c.productId, title: String(c.title || "").slice(0, 80), trend: c.trend?.key, label: c.match?.label, heat: c.heat?.score, buy: c.buy?.score, opportunity: c.opportunity, confidence: c.confidence, weekPct: c.evidence?.weekPct, orders: c.evidence?.after, from: c.evidence?.from, to: c.evidence?.to });
-  return { engine: plan.engine, at: plan.at, boardAt: plan.boardAt, counts: plan.counts, top: plan.ranked.slice(0, 15).map(row), rejected: plan.rejected.slice(0, 60), telegram: { reason: plan.telegram.reason, pick: plan.telegram.pick ? row(plan.telegram.pick) : null, skipped: (plan.telegram.skipped || []).slice(0, 20) }, instagram: plan.instagram.pkg ? { state: plan.instagram.pkg.state, pick: row(plan.instagram.pick), caption: plan.instagram.pkg.caption } : { reason: plan.instagram.reason }, ...extra };
+  return { engine: plan.engine, at: plan.at, boardAt: plan.boardAt, counts: plan.counts, top: plan.ranked.slice(0, 15).map(row), rejected: plan.rejected.slice(0, 60), telegram: { reason: plan.telegram.reason, pick: plan.telegram.pick ? row(plan.telegram.pick) : null, skipped: (plan.telegram.skipped || []).slice(0, 20) }, instagram: plan.instagram.pkg ? { state: plan.instagram.pkg.state, pick: row(plan.instagram.pick), caption: plan.instagram.pkg.caption } : { reason: plan.instagram.reason }, ...(plan.dupe ? { dupe: { version: plan.dupe.version, room: plan.dupe.room, counts: plan.dupe.counts, ready: plan.dupe.ready, top: plan.dupe.ranked.slice(0, 10).map(row), rejected: plan.dupe.rejected.slice(0, 30) } } : {}), ...extra };
 }
 
 export async function runChannelEngine(store, marketerId, cfg, origin, board, { now = Date.now(), env = process.env } = {}) {
@@ -1184,13 +1185,24 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   const photos = await kvGet("channel:photos").catch(() => null);
   for (const c of plan.ranked) if (!gateOf(c) && !blocked.has(String(c.itemId)) && !cleanPhotoOf(photos, c.itemId, { now })) tried.push({ itemId: c.itemId, reason: "photo_unchecked" });
   let ranked = plan.ranked.filter((c) => !gateOf(c) && !blocked.has(String(c.itemId)) && cleanPhotoOf(photos, c.itemId, { now }));
+  // ✨ The dupe lane (dupeLane.js, the owner, 6.12): look-alikes the market check refused as saturated, back at the
+  // highest bar, through the same identity check, blocklist and clean photo; two a day at most, after the main lane.
+  const dupe = dupePlan(board, products, { now, siteOrigin: origin });
+  const dupeRoom = dupesToday(hist.value, { now }) < DUPE_LANE.perDay;
+  for (const c of dupe.ranked) { const why = gateOf(c) || (blocked.has(String(c.itemId)) ? "guard_blocked" : null) || (!cleanPhotoOf(photos, c.itemId, { now }) ? "photo_unchecked" : null); if (why) tried.push({ itemId: c.itemId, reason: `dupe:${why}` }); }
+  let dupes = dupeRoom ? dupe.ranked.filter((c) => !gateOf(c) && !blocked.has(String(c.itemId)) && cleanPhotoOf(photos, c.itemId, { now })) : [];
   // 📦 The Instagram package is prepared from the SAME gated list. planChannels picks before the store's gate, so
   // the package kept in the plan named a maker's brand and model ("Magcubic HY300 Pro", found 3.12). Still
   // PREPARED only: nothing is sent to Instagram from here.
   const ig = selectNext(ranked, [], { channel: "instagram", now });
   const gated = { ...plan, instagram: { ...ig, pkg: ig.pick ? instagramPackage(ig.pick) : null } };
+  gated.dupe = { version: dupe.version, room: dupeRoom, counts: dupe.counts, ready: dupes.length, ranked: dupe.ranked, rejected: dupe.rejected };
   for (let attempt = 0; attempt < 3; attempt++) {
-    const sel = selectNext(ranked, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
+    let sel = selectNext(ranked, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
+    if (!sel.pick && sel.reason !== "too_soon" && dupes.length) {
+      const d = selectNext(dupes, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
+      if (d.pick) sel = d;
+    }
     if (!sel.pick) {
       await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(gated, { tried, sent: null })).catch(() => {});
       note(false, `${sel.reason}${sel.lastAt ? ` (last ${sel.lastAt})` : ""} · ${plan.counts.ranked} strong of ${plan.counts.candidates} from the board of ${String(board.at || "").slice(0, 16)}`);
@@ -1199,16 +1211,17 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
     const pick = sel.pick;
     // The store's own facts right before the post: the item must still be there, priced in shekels, ≥95%.
     const facts = pick.itemId ? await aliexpressItemFacts(pick.itemId, { env }).catch(() => null) : null;
-    const bad = !facts ? "store_check_failed" : facts.sat === "low" ? "low_satisfaction_at_send" : !(facts.price > 0) ? "no_store_price_at_send" : null;
-    if (bad) { tried.push({ itemId: pick.itemId, reason: bad }); ranked = ranked.filter((c) => c !== pick && !c.keys.some((k) => pick.keys.includes(k))); continue; }
+    const bad = !facts ? "store_check_failed" : facts.sat === "low" ? "low_satisfaction_at_send" : !(facts.price > 0) ? "no_store_price_at_send" : pick.lane === "dupe" && !dupeSatisfied(facts) ? "dupe_satisfaction_at_send" : null;
+    const drop = (list) => list.filter((c) => c !== pick && !c.keys.some((k) => pick.keys.includes(k)));
+    if (bad) { tried.push({ itemId: pick.itemId, reason: bad }); ranked = drop(ranked); dupes = drop(dupes); continue; }
     pick.verified = facts;
     const short = pick.linkKind === "store" ? await aliexpressShortLink(pick.itemId, { env }).catch(() => null) : null;
     const link = pick.linkKind === "site" ? trackLink(pick.link, "telegram", pick.productId) : short || pick.link;
     const joinTg = /^https:\/\//.test(String(cfg.joinLinks?.telegram || "")) ? cfg.joinLinks.telegram : CARD.join;
     const card = channelCard(pick, { price: facts.price, photo: cleanPhotoOf(photos, pick.itemId, { now }), buy: link, join: joinTg, site: /^https:\/\//.test(String(origin || "")) ? origin : CARD.site });
-    if (card.refused) { tried.push({ itemId: pick.itemId, reason: card.refused }); ranked = ranked.filter((c) => c !== pick && !c.keys.some((k) => pick.keys.includes(k))); continue; }
+    if (card.refused) { tried.push({ itemId: pick.itemId, reason: card.refused }); ranked = drop(ranked); dupes = drop(dupes); continue; }
     const post = { text: card.lines.join("\n") };
-    const claim = claimOf(pick, { channel: "telegram", now: Date.now() });
+    const claim = { ...claimOf(pick, { channel: "telegram", now: Date.now() }), lane: pick.lane === "dupe" ? "dupe" : "main" };
     const held = await updateChannelHistory(historyKey, (list) => withClaim(list, claim, { now: Date.now() }));
     if (!held.ok) { note(false, held.error === "slot_taken" ? "another run holds the slot: nothing sent" : held.error); return { ok: false, error: held.error }; }
     const media = { id: pick.productId || `ae-${pick.itemId}`, title: hebrewName(pick) || pick.title, image: facts.image || pick.image, images: facts.images || [] };
@@ -1233,7 +1246,7 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
     } else {
       cfg.nextRunAt = Date.now() + 60 * 60_000;
     }
-    note(Boolean(providerId), providerId ? `sent ${pick.source} ${pick.trend.key} · heat ${pick.heat.score} · buy ${pick.buy.score} · rank 1 of ${pick.of}${pick.returnReason ? ` · back: ${pick.returnReason.code}` : ""}` : `failed: ${error}`, { text: post.text, productId: media.id });
+    note(Boolean(providerId), providerId ? `sent ${pick.lane === "dupe" ? "dupe " : ""}${pick.source} ${pick.trend.key} · heat ${pick.heat.score} · buy ${pick.buy.score} · rank 1 of ${pick.of}${pick.returnReason ? ` · back: ${pick.returnReason.code}` : ""}` : `failed: ${error}`, { text: post.text, productId: media.id });
     return { ok: Boolean(providerId), text: post.text, results: [{ channel: "telegram", ok: Boolean(providerId), providerId, status: publicationGate(providerId ? "PUBLISHED" : "FAILED", providerId) }] };
   }
   await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(gated, { tried, sent: null })).catch(() => {});

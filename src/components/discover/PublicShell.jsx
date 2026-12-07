@@ -9,7 +9,9 @@ import { Go, HoverTips, useL } from "./kit";
 import { withBase } from "../../lib/basePath.js";
 import { PREFERRED_SOURCE, preferredSourceLive } from "../../lib/growth/preferredSource.js";
 import { socialProfiles } from "../../lib/growth/socialAccounts.js";
-import { visibleMenu } from "../../lib/siteMap.js";
+import { shopGroups, visibleMenu } from "../../lib/siteMap.js";
+import { isNewOnShelf, isRealDeal } from "../../lib/storeShelf.js";
+import { dupeLooks } from "../../lib/dupeLooks.js";
 
 const THEME_KEY = "ll_theme";
 const PAPER = { light: "#fbfbfd", dark: "#09090b" }; // the editorial canvas (public.css --lx-paper)
@@ -317,6 +319,34 @@ function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) 
   );
 }
 
+/**
+ * The store's categories in one row under the header, like a big fashion store's top menu (the owner, 6.12,
+ * Terminal X: "JUST LANDED · ON SALE · women · men · kids…"). Desktop only (a phone has the side drawer). A link is
+ * listed only when it opens products: "חדש באתר" with products added in the last 14 days, "מבצעים" with a real deal by
+ * the radar's own price record, each category with the products it holds.
+ */
+function CategoryNav({ graph }) {
+  const { L, he } = useL();
+  const products = graph?.products || [];
+  if (!products.length) return null;
+  const here = typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "";
+  const items = [];
+  if (products.some((p) => isNewOnShelf(p))) items.push({ to: "/products?only=new", he: "חדש באתר", en: "New in" });
+  if (products.some((p) => isRealDeal(p))) items.push({ to: "/products?only=deal", he: "מבצעים", en: "On sale", sale: true });
+  if (dupeLooks(products).length >= 3) items.push({ to: "/trends", he: "דיופים", en: "Dupes" });
+  for (const g of shopGroups(products)) items.push({ to: g.to, he: g.he, en: g.en });
+  items.push({ to: "/radar", he: "הרדאר", en: "The radar" });
+  return (
+    <nav className="tx-catnav" aria-label={L("קטגוריות החנות", "Shop categories")}>
+      <ul>
+        {items.map((it) => (
+          <li key={it.to}><Go to={it.to} className={it.sale ? "is-sale" : undefined} aria-current={here.endsWith(it.to) ? "page" : undefined}>{he ? it.he : it.en}</Go></li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export function PublicShell({ routeType, navigate, children, immersive = false, graph = null }) {
   const { L, he } = useL();
   const [menu, setMenu] = useState(false);
@@ -341,6 +371,7 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
             </button>
           </div>
         </div>
+        {!immersive ? <CategoryNav graph={graph} /> : null}
         <MenuPanel open={menu} onClose={closeMenu} routeType={routeType} theme={theme} onTheme={toggle} opener={opener} graph={graph} />
       </header>
 

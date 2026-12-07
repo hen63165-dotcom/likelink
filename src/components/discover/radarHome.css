@@ -576,3 +576,7 @@ html body .lx .v2h-sample .v2h-sample-pic img { width: 100% !important; height: 
 .lx .v2h-badge-tip { border-color: #09090b; background: #09090b; }
 .lx .v2h-badge-tip > .ll-tip-i { color: #d4d4d8; }
 .lx .v2h .v2h-badge-tip .v2h-badge { background: transparent; color: #fff; }
+
+/* The radar's check is now its own band after the shop (6.12): its heading is an h2 that keeps the hero's look. */
+.lx .v2h .v2h-hero .v2h-hero-h { margin: 0 auto; max-width: 20ch; font-family: var(--v2h-ui); font-size: 24px; font-weight: 900; line-height: 1.06; letter-spacing: -0.03em; color: #fafafa; text-wrap: balance; }
+@media (min-width: 1024px) { .lx .v2h .v2h-hero .v2h-hero-h { font-size: 34px; } }

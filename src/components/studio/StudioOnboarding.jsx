@@ -311,7 +311,7 @@ export default function StudioOnboarding({ onDone }) {
           <AddProductLink compact onSaved={(p) => setFirstSaved(p)} />
           {published.length > 0 && (
             <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--success)" }}>
-              <Check size={14} /> {he ? `יש לך ${published.length} מוצרים פורסמים.` : `You have ${published.length} published products.`}
+              <Check size={14} /> {he ? `יש לך ${published.length} מוצרים שפורסמו.` : `You have ${published.length} published products.`}
             </p>
           )}
         </section>

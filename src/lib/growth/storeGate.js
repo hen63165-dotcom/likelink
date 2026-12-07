@@ -166,7 +166,7 @@ const MORE_BRANDS_HE = [
   "ג'ליקאט", "סקווישמלו", "סוני\\s*אנג'ל", "סמיסקי", "קאווס", "פאנקו", "רובלוקס", "פורטנייט", "מיינקר[א]?פט", "אמונג\\s*אס", "משחקי\\s*הדיונון", "וו?נסדיי",
   "דברים\\s*מוזרים", "רה\\s*זירו", "ריזירו", "מארוול", "פיקסאר", "מלחמת\\s*הכוכבים", "סטאר\\s*וורס", "מונצ'יצ'י", "פוגלר", "פאגלר",
 ];
-const MORE_BRANDS = new RegExp(
+const MORE_NAMES = new RegExp(
   `(?<![\\p{L}\\d])(?:(?:${MORE_BRANDS_EN.join("|")})|${HE_PREFIX}(?:${MORE_BRANDS_HE.join("|")}))(?![\\p{L}\\d])`,
   "iu",
 );
@@ -176,7 +176,7 @@ const CHARACTER_MERCH = /(?<![\p{L}\d])(?:(?:anime|manga|pvc|action|collectible|
 /** A famous name the frozen list misses, a licensed character or a collectible figure (lower case), or null. */
 export function moreBrandName(title = "") {
   const t = norm(title);
-  const m = t.match(MORE_BRANDS) || t.match(CHARACTER_MERCH);
+  const m = t.match(MORE_NAMES) || t.match(CHARACTER_MERCH);
   return m ? m[0].toLowerCase().replace(/\s+/g, " ").trim() : null;
 }
 
@@ -282,10 +282,31 @@ export function notListedKind(title = "") {
 }
 
 /** Why a title can never be listed or posted, or null: brand, maker's brand or model, unlisted kind, copy claim. */
+// Licensed characters by their Hebrew names, and by the store's own word-for-word machine translations of them
+// (6.12: the channel posted a "Chainsaw Man" figure titled "דמות 'שרשרת איש' – מלאך ושטן, דגם PVC": the English name is
+// in deals.js, its Hebrew translation was in no list). Collectible PVC figures are character merchandise almost always,
+// so a figure word beside PVC, "collectible" or anime/manga words refuses the title too.
+export const CHARACTER_HE = /(שרשרת\s*איש|איש\s*(ה)?מסור|צ'?יינסו|נארוטו|נרוטו|וואן\s*פיס|חתיכה\s*אחת|דרגון\s*בול|כדור\s*(ה)?דרקון|גוקו|לופי|קוטל(י)?\s*(ה)?שדים|מתקפ(ה|ת)\s*(על\s*)?(ה)?טיטאנ(ים|ים)?|ג'וג'וטסו|ג'וג'וצו|גוג'ו|דמון\s*סלייר|האנטר\s*x|ספיי\s*x|ג'נשין|זלדה|סופר\s*מריו|מריו\s*ולואיג'י|סוניק|מיינקראפט|קירבי|טוטורו|ג'יבלי|סיילור\s*מון|אוונגליון|באטמן|סופרמן|ספיידר\s*מן|איירון\s*מן|הענק\s*הירוק|אוונג'רס|מארוול|הארי\s*פוטר|הוגוורטס|מלחמת\s*הכוכבים|יודה|מנדלוריאן|מיניונ(ים|ז)|בובספוג|ספוג\s*בוב|סנופי|גארפילד|פו\s*הדב|צעצוע\s*של\s*סיפור|באז\s*שנות\s*אור|לילו\s*וסטיץ'|סטיץ'|אלזה|מיקי|מיני\s*מאוס|בלואי|קוקומלון|משחק(י)?\s*(ה)?דיונון|ריזה|אטלייה\s*ריזה|פוקימון|פיקאצ'ו|לבובו|פופ\s*מארט|סנריו|הלו\s*קיטי|קורומי|מיי\s*מלודי|סינמורול|פומפומפורין|צ'יקאווה)/;
+const FIGURE = /(דמות|פסלון|פסלונים|פיגור(ה|ות)?|figure|figurine|nendoroid|נדורואיד)/i;
+const FIGURE_MARK = /(\bpvc\b|אספנות|אספנים|collect|anime|אנימה|מנגה|manga|\bgk\b|action\s*figure)/i;
+export function characterRefusal(title = "") {
+  const t = String(title || "");
+  if (CHARACTER_HE.test(t)) return "licensed_character";
+  if (FIGURE.test(t) && FIGURE_MARK.test(t)) return "licensed_character";
+  return null;
+}
+
+// Brand and trademark names the frozen list in deals.js (pinned until 29.12) does not hold. 7.12: the channel's first
+// candidate was "a custom Spotify music player keychain" and an "ipad pro" glass kit; a name here refuses an item the
+// same way the frozen list does. Whole words only, so a plain word ("vans" for vans, "coach" for a bus) is never one.
+export const MORE_BRANDS = /(?<![\p{L}\d])(spotify|ipad|imac|ipod|apple\s*watch|iwatch|airtags?|magsafe|tesla|bmw|mercedes(?:-?benz)?|porsche|ferrari|lamborghini|maserati|bugatti|coca-?\s*cola|pepsi|netflix|red\s*bull|harley(?:-?davidson)?|air\s*jordan|yeezy|moncler|canada\s*goose|valentino|givenchy|dolce\s*(?:&|and)?\s*gabbana|armani|hugo\s*boss|montblanc|mont\s*blanc|kate\s*spade|marc\s*jacobs|vivienne\s*westwood|golden\s*goose|timberland|dr\.?\s*martens|alexander\s*mcqueen|goyard|bape|chrome\s*hearts|carhartt|patagonia|salomon|swatch|tag\s*heuer|cartier|polo\s*ralph|ספוטיפיי|אייפד|אפל\s*ווטש|טסלה|מרצדס|פורשה|פרארי|למבורגיני|קוקה\s*קולה|פפסי|נטפליקס|רד\s*בול|ג'ורדן|מונקלר|ולנטינו|ארמני|מונבלאן|טימברלנד|ד"ר\s*מרטינס|דוקטור\s*מרטינס)(?![\p{L}\d])/iu;
+
 export function identityRefusal(title = "") {
   const t = String(title || "");
   if (!t.trim()) return "no_title";
-  if (frozenBrandName(t) || moreBrandName(t)) return "brand_name";
+  if (frozenBrandName(t) || MORE_BRANDS.test(t)) return "brand_name";
+  if (characterRefusal(t)) return "licensed_character";
+  if (moreBrandName(t)) return "brand_name";
   if (makerBrand(t) || modelCode(t) || makerLabel(t)) return "brand_or_model";
   if (notListedKind(t)) return "unlisted_kind";
   if (COPY_CLAIM.test(norm(t))) return "copy_claim";

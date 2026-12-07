@@ -99,8 +99,8 @@ test("a deal only for REAL_LOW or LOWER, under the usual price the radar recorde
 
 test("the words say what the radar recorded, and nothing it did not", () => {
   const he = dealLine({ discountPct: 20, was: 100, since: "2026-11-20", state: "LOWER" }, "he");
-  assert.match(he, /20% מתחת למחיר הרגיל שהראדאר רשם מאז 20\.11/);
-  assert.match(dealLine({ discountPct: 20, was: 100, since: "2026-11-20", state: "REAL_LOW" }, "he"), /הכי נמוך שהראדאר רשם/);
+  assert.match(he, /20% מתחת למחיר הרגיל שהרדאר רשם מאז 20\.11/);
+  assert.match(dealLine({ discountPct: 20, was: 100, since: "2026-11-20", state: "REAL_LOW" }, "he"), /הכי נמוך שהרדאר רשם/);
   assert.match(dealLine({ discountPct: 20, was: 100, since: "2026-11-20", state: "LOWER" }, "en"), /under the usual price the radar recorded since 20\.11/);
   for (const t of [he, dealLine({ discountPct: 5, was: 10, since: "2026-11-20", state: "REAL_LOW" }, "he")]) assert.doesNotMatch(t, /ירד מ|(^|\s)(לא|אין|ללא)(\s|$)|!/);
 });

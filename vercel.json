@@ -22,6 +22,85 @@
       "schedule": "0 3 * * *"
     }
   ],
+  "redirects": [
+    {
+      "source": "/admin",
+      "has": [
+        {
+          "type": "host",
+          "value": "likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/admin",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/admin/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/v2-account",
+      "has": [
+        {
+          "type": "host",
+          "value": "likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/v2-account",
+      "permanent": false
+    },
+    {
+      "source": "/admin",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/admin",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/admin/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/v2-account",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.likelink.ai"
+        }
+      ],
+      "destination": "https://likelink2.vercel.app/v2-account",
+      "permanent": false
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.likelink.ai"
+        }
+      ],
+      "destination": "https://likelink.ai/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/v2/:path*",
@@ -98,6 +177,14 @@
     {
       "source": "/api/push",
       "destination": "/api/store?mode=push"
+    },
+    {
+      "source": "/api/keys/check",
+      "destination": "/api/store?mode=keys&op=check"
+    },
+    {
+      "source": "/api/keys/forecasts",
+      "destination": "/api/store?mode=keys&op=forecasts"
     },
     {
       "source": "/api/gpt/openapi.json",
@@ -256,6 +343,10 @@
       "destination": "/"
     },
     {
+      "source": "/keys",
+      "destination": "/"
+    },
+    {
       "source": "/search",
       "destination": "/"
     },
@@ -349,7 +440,7 @@
         },
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-z8oRx+8nHDnOe0ApSFb5VWqgWbbmg75eq1aLQCUCOA8=' https://www.paypal.com https://www.sandbox.paypal.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://vjitiuirqfysexsxdxqx.supabase.co wss://vjitiuirqfysexsxdxqx.supabase.co https://hen63165-dotcom.github.io https://cdn.jsdelivr.net https://huggingface.co https://cas-bridge.xethub.hf.co https://mempool.space https://www.paypal.com https://www.sandbox.paypal.com; frame-src https://www.paypal.com https://www.sandbox.paypal.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self' https://www.paypal.com https://www.sandbox.paypal.com"
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-z8oRx+8nHDnOe0ApSFb5VWqgWbbmg75eq1aLQCUCOA8=' https://www.paypal.com https://www.sandbox.paypal.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://vjitiuirqfysexsxdxqx.supabase.co wss://vjitiuirqfysexsxdxqx.supabase.co https://hen63165-dotcom.github.io https://api.pwnedpasswords.com https://cdn.jsdelivr.net https://huggingface.co https://cas-bridge.xethub.hf.co https://mempool.space https://www.paypal.com https://www.sandbox.paypal.com; frame-src https://www.paypal.com https://www.sandbox.paypal.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self' https://www.paypal.com https://www.sandbox.paypal.com"
         },
         {
           "key": "Referrer-Policy",
@@ -404,6 +495,36 @@
         {
           "key": "Permissions-Policy",
           "value": "geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=()"
+        }
+      ]
+    },
+    {
+      "source": "/audit",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=()"
+        }
+      ]
+    },
+    {
+      "source": "/audit.(json|py)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=600"
         }
       ]
     }

@@ -10,6 +10,9 @@
 //   • /studio stops mounting StudioShell
 //   • the Studio loses views, RTL handling, or its dark stylesheet
 //   • fabricated metrics creep back into the Studio surface
+//   • the Studio loses the site's editorial line (the owner, 6.12: "the Studio looks like another site, colours
+//     differ, no way back home"): src/studioEditorial.css, imported last, redraws the Studio in the public site's
+//     near-white / obsidian line under .ll-studio only; the dark palette stays defined for every other dark surface.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -201,3 +204,29 @@ test("every Studio panel is wired to a real existing implementation", () => {
   assert.ok(!/\bMOCK_|\bFAKE_|\bDUMMY_/.test(SHELL), "StudioShell must not define mock/fake/dummy data");
 });
 
+
+test("the Studio wears the site's editorial line, with a way home and hover explanations", () => {
+  const ED = read("src/studioEditorial.css");
+  const order = ["studio.css", "studio-home.css", "public.css", "studioEditorial.css"].map((f) => MAIN.indexOf(f));
+  assert.ok(order.every((i) => i > 0), "main.jsx imports every Studio sheet and the editorial layer");
+  assert.ok(order.every((v, i) => i === 0 || v > order[i - 1]), "the editorial layer is imported last, so it wins");
+  const rules = ED.replace(/\/\*[\s\S]*?\*\//g, "").split("}").map((r) => r.split("{")[0].trim()).filter(Boolean);
+  for (const sel of rules) {
+    if (sel.startsWith("@")) continue;
+    // split on top-level commas only (a :where(a, b) list belongs to its own part)
+    const parts = []; let depth = 0, cur = "";
+    for (const ch of sel) {
+      if (ch === "(") depth++;
+      if (ch === ")") depth--;
+      if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
+    }
+    parts.push(cur);
+    for (const part of parts) {
+      assert.ok(/\.ll-studio/.test(part), `every editorial rule is scoped to the Studio: ${part.trim()}`);
+    }
+  }
+  assert.ok(/--bg:\s*#fbfbfd/.test(ED) && /--accent:\s*#09090b/.test(ED), "the site's canvas and obsidian accent");
+  assert.ok(SHELL.includes('className="ll-home-brand"') && SHELL.includes("withBase(\"/\")"), "the wordmark leads home");
+  assert.ok(SHELL.includes("לאתר הראשי"), "a visible link back to the site");
+  assert.ok(SHELL.includes("<HoverTips />"), "hover explanations inside the Studio");
+});

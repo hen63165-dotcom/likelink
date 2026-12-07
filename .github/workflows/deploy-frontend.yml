@@ -264,6 +264,10 @@ jobs:
           stage="$(mktemp -d)"
           cp -r dist/. "$stage/"
           printf '' > "$stage/.nojekyll"
+          # Vercel builds every branch it is told about, and the Hobby plan allows 100 deployments a day. This mirror
+          # is GitHub Pages only, so its own vercel.json tells Vercel to skip it (6.12: 32 of a day's 100 were this
+          # branch, and main's production deploy was refused with "Deployment rate limited").
+          printf '{"git":{"deploymentEnabled":false}}\n' > "$stage/vercel.json"
           # Keep the premium domain on the primary host only: never publish
           # public/CNAME into the gh-pages mirror (GitHub would redirect
           # the mirror's *.github.io URL to the CNAME domain).

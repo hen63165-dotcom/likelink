@@ -1,0 +1,216 @@
+/* ============================================================
+   The Studio in the site's own line (the owner, 6.12: "the pages look like another site, other colours, nothing is
+   clear; bring it to the same line as the home page"). Loaded after studio.css. Every rule is scoped to .ll-studio,
+   so the public site and the admin room keep their own looks; the dark palette in index.css stays as it is.
+   The look is the public site's editorial one (public.css "The editorial look"): a near-white ground, charcoal words,
+   obsidian actions, one emerald for what is measured or live, sharp corners, Heebo for words and Inter for numbers.
+   ============================================================ */
+.ll-studio {
+  --bg: #fbfbfd;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f4f4f5;
+  --bg-muted: #ececef;
+  --text: #18181b;
+  --text-secondary: #3f3f46;
+  --text-muted: #71717a;
+  --text-faint: #8a8a93;
+  --border: rgba(24, 24, 27, 0.11);
+  --border-subtle: rgba(24, 24, 27, 0.06);
+  --accent: #09090b;
+  --accent-hover: #27272a;
+  --accent-subtle: rgba(9, 9, 11, 0.06);
+  --accent-2: #10b981;
+  --accent-2-subtle: rgba(16, 185, 129, 0.12);
+  --success: #047857;
+  --success-subtle: rgba(4, 120, 87, 0.09);
+  --danger: #b91c1c;
+  --danger-subtle: rgba(185, 28, 28, 0.08);
+  --warning: #a16207;
+  --warning-subtle: rgba(161, 98, 7, 0.1);
+  --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow-md: 0 1px 2px rgba(24, 24, 27, 0.06), 0 10px 24px -14px rgba(24, 24, 27, 0.25);
+  --shadow-lg: 0 2px 6px rgba(24, 24, 27, 0.08), 0 24px 48px -24px rgba(24, 24, 27, 0.35);
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --header-blur: rgba(251, 251, 253, 0.9);
+  --overlay: rgba(9, 9, 11, 0.45);
+  --gradient-brand: #09090b;
+  --font-sans: 'Heebo', 'Inter', system-ui, sans-serif;
+  /* The hover explanations (HoverTips) read the public site's ink tokens. */
+  --lx-ink: #09090b;
+  --lx-on-ink: #fafafa;
+  color-scheme: light;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+.ll-studio::before { display: none; }
+html body:has(.ll-studio) { background: #fbfbfd; }
+
+/* Sharp corners, like the site; round stays only where the shape is the meaning (avatars, dots, switches). */
+.ll-studio :where(div, section, article, aside, header, nav, button, a, input, textarea, select, label, span, img, video, figure, li, ul, details, summary, table) {
+  border-radius: 0;
+}
+.ll-studio :where(button, a, input, textarea, select, .ll-card, .ll-stat-card) { border-radius: 2px; }
+.ll-studio :where(.rounded-full, [class*="avatar"], [class*="-dot"], .ll-command-dot, [role="switch"]) { border-radius: 9999px; }
+
+/* Numbers in Inter, with figures that line up. */
+.ll-studio :where(.ll-stat-value, .ll-command-value, .tabular-nums) { font-family: 'Inter', 'Heebo', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+/* Surfaces */
+.ll-studio .ll-card,
+.ll-studio .ll-stat-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.ll-studio .ll-card:hover,
+.ll-studio .ll-stat-card:hover { border-color: rgba(24, 24, 27, 0.22); box-shadow: var(--shadow-md); }
+.ll-studio .ll-header {
+  background: var(--header-blur);
+  border-bottom: 1px solid var(--border);
+}
+.ll-studio .ll-grad-text { background: none; color: var(--text); -webkit-text-fill-color: currentColor; font-weight: 800; }
+.ll-studio .ll-glow { box-shadow: none; }
+.ll-studio .ll-stat-icon { background: var(--bg-subtle); color: var(--text); box-shadow: none; }
+.ll-studio .ll-stat-label { color: var(--text-muted); }
+
+/* Navigation: the current page in ink, like the site's menu. */
+.ll-studio .ll-nav-item::before { display: none; }
+.ll-studio .ll-nav-item:hover { background: var(--bg-subtle); color: var(--text); }
+.ll-studio .ll-nav-item.ll-nav-active { background: #09090b; color: #fafafa; border-color: #09090b; }
+.ll-studio .ll-nav-item.ll-nav-active .ll-nav-icon { color: #fafafa; }
+.ll-studio .ll-nav-item.ll-nav-active::after { background: #10b981; border-radius: 0; }
+
+/* The Studio home (the command center) */
+.ll-studio .ll-command-hero {
+  border: 1px solid var(--border);
+  background: #09090b;
+  box-shadow: var(--shadow-md);
+}
+.ll-studio .ll-command-kicker { color: #6ee7b7; }
+.ll-studio .ll-command-hero h2 { color: #fafafa; }
+.ll-studio .ll-command-hero p { color: #d4d4d8; }
+.ll-studio .ll-command-primary,
+.ll-studio .ll-command-empty button { color: #09090b; background: #fafafa; box-shadow: none; }
+.ll-studio .ll-command-secondary { color: #fafafa; border: 1px solid rgba(250, 250, 250, 0.35); background: transparent; }
+.ll-studio .ll-command-hero-side { border: 1px solid rgba(250, 250, 250, 0.16); background: rgba(250, 250, 250, 0.04); backdrop-filter: none; }
+.ll-studio .ll-command-orbit { background: #10b981; color: #09090b; box-shadow: none; }
+.ll-studio .ll-command-side-title { color: #fafafa; }
+.ll-studio .ll-command-side-text { color: #d4d4d8; }
+.ll-studio .ll-command-badge { border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.1); color: #047857; }
+.ll-studio .ll-command-hero .ll-command-badge { color: #6ee7b7; }
+.ll-studio .ll-command-badge.is-muted { border-color: var(--border); background: var(--bg-subtle); color: var(--text-muted); }
+.ll-studio .ll-command-dot { background: #10b981; box-shadow: none; }
+.ll-studio .ll-command-metric,
+.ll-studio .ll-command-panel,
+.ll-studio .ll-command-ugc-strip {
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+}
+.ll-studio .ll-command-icon,
+.ll-studio .ll-command-icon-cyan,
+.ll-studio .ll-command-icon-violet,
+.ll-studio .ll-command-icon-green,
+.ll-studio .ll-command-channel-icon { background: var(--bg-subtle); color: var(--text); }
+.ll-studio .ll-command-value { color: var(--text); }
+.ll-studio .ll-command-label,
+.ll-studio .ll-command-sub,
+.ll-studio .ll-command-side-text,
+.ll-studio .ll-command-tools span,
+.ll-studio .ll-command-stage span,
+.ll-studio .ll-command-stage small,
+.ll-studio .ll-command-arrow,
+.ll-studio .ll-command-product-body small { color: var(--text-muted); }
+.ll-studio .ll-command-title,
+.ll-studio .ll-command-tools b,
+.ll-studio .ll-command-stage b,
+.ll-studio .ll-command-empty strong,
+.ll-studio .ll-command-channel-state strong,
+.ll-studio .ll-command-product-body strong { color: var(--text); }
+.ll-studio .ll-command-link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.ll-studio .ll-command-product,
+.ll-studio .ll-command-channel-state,
+.ll-studio .ll-command-tools button,
+.ll-studio .ll-command-activity > div { border: 1px solid var(--border-subtle); background: var(--bg-subtle); color: var(--text-secondary); }
+.ll-studio .ll-command-tools button:hover { border-color: rgba(24, 24, 27, 0.25); background: var(--bg-elevated); }
+.ll-studio .ll-command-product-image { background: var(--bg-muted); color: var(--text-muted); }
+.ll-studio .ll-command-product-image span { background: #09090b; color: #fafafa; }
+.ll-studio .ll-command-product-body div { color: var(--text-secondary); }
+.ll-studio .ll-command-channel-state span { color: var(--text-muted); }
+.ll-studio .ll-command-wide { border: 1px solid #09090b; background: #09090b; color: #fafafa; }
+.ll-studio .ll-command-empty { border: 1px dashed var(--border); color: var(--text-muted); }
+.ll-studio .ll-command-pipeline { border: 1px solid var(--border); background: var(--bg-elevated); }
+.ll-studio .ll-command-trust { border: 1px solid rgba(16, 185, 129, 0.25); background: rgba(16, 185, 129, 0.06); color: var(--text-secondary); }
+
+/* The way home, on every Studio screen */
+.ll-studio .ll-home-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; direction: ltr; }
+.ll-studio .ll-home-mark { display: grid; place-items: center; width: 28px; height: 28px; background: #09090b; color: #fafafa; font: 900 11px/1 'Inter', 'Heebo', sans-serif; letter-spacing: 0.04em; }
+.ll-studio .ll-home-word { font: 900 14px/1 'Inter', 'Heebo', sans-serif; letter-spacing: 0.18em; }
+.ll-studio .ll-home-sub { font: 600 11px/1 'Heebo', sans-serif; color: var(--text-muted); letter-spacing: 0; }
+.ll-studio .ll-home-link { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.ll-studio .ll-home-link:hover { border-color: #09090b; }
+
+/* Keyboard focus, as on the site */
+.ll-studio :focus-visible { outline: 2px solid #09090b; outline-offset: 2px; }
+
+/* The Studio home's own sheet (studio-home.css) */
+.ll-studio .sh-root { --sh-card: var(--bg-elevated); --sh-line: var(--border); --sh-glow: var(--shadow-sm); }
+.ll-studio .sh-title span { background: none; color: var(--text); -webkit-text-fill-color: currentColor; }
+.ll-studio .sh-tab { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-secondary); }
+.ll-studio .sh-tab:hover,
+.ll-studio .sh-tab.is-first { background: #09090b; border-color: #09090b; color: #fafafa; }
+.ll-studio .sh-hero-media { background: var(--bg-muted); }
+.ll-studio .sh-hero-fallback { color: var(--text-muted); }
+.ll-studio .sh-badge { background: #09090b; color: #fafafa; }
+.ll-studio .sh-cta,
+.ll-studio .sh-pill { background: #09090b; color: #fafafa; box-shadow: none; }
+.ll-studio .sh-cta:hover,
+.ll-studio .sh-pill:hover { background: #27272a; }
+.ll-studio .sh-cta.ghost { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text); }
+.ll-studio .sh-avatar { background: var(--bg-subtle); color: var(--text); }
+.ll-studio .sh-creator-face { background: #09090b !important; color: #fafafa; box-shadow: none; }
+.ll-studio .sh-product,
+.ll-studio .sh-kpis div,
+.ll-studio .sh-mini-products button,
+.ll-studio .sh-channel-list button,
+.ll-studio .sh-social button { background: var(--bg-subtle); border: 1px solid var(--border-subtle); color: var(--text); }
+.ll-studio .sh-product:hover,
+.ll-studio .sh-social button:hover { border-color: rgba(24, 24, 27, 0.3); transform: none; }
+.ll-studio .sh-product-img { background: var(--bg-muted); }
+.ll-studio .sh-product-img span { background: #09090b; color: #fafafa; }
+.ll-studio .sh-product-img span.is-live { background: #10b981; color: #09090b; }
+.ll-studio .sh-ring-bg { stroke: var(--bg-muted); }
+.ll-studio .sh-ring-fg { stroke: #09090b; filter: none; }
+.ll-studio .sh-stage:hover { background: var(--bg-subtle); border-color: var(--border); }
+.ll-studio .sh-stage-icon { background: var(--bg-subtle); color: var(--text); border-color: var(--border); }
+/* studio-home.css paints the current menu item with an !important gradient; the site's ink wins here. */
+.ll-studio .ll-nav-item.ll-nav-active { background: #09090b !important; color: #fafafa !important; box-shadow: none !important; }
+.ll-studio .ll-nav-item.ll-nav-active svg { color: #fafafa; }
+
+/* The old cream layer (luxury.css) paints every header .rounded-lg gold with !important and rounds every pill; inside
+   the Studio the site's line wins: plain grey icon buttons, square buttons and badges (round stays on avatars and dots). */
+.ll-studio header .rounded-lg {
+  background: var(--bg-subtle) !important;
+  color: var(--text) !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+.ll-studio header span[class*="rounded-full"] {
+  background: var(--bg-subtle) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+}
+.ll-studio :is(button, a).rounded-full,
+.ll-studio :is(button, a, span, div):is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl) { border-radius: 2px; }
+.ll-studio span.rounded-full:not(:empty) { border-radius: 2px; }
+/* The cream layer's champagne avatars (.w-8.h-8 …, !important) read in the Studio as the site's grey marks. */
+.ll-studio :is(.w-16.h-16, .w-7.h-7, .w-8.h-8) {
+  background: var(--bg-subtle) !important;
+  color: var(--text) !important;
+  box-shadow: inset 0 0 0 1px var(--border) !important;
+}
+.ll-studio span:is(.w-16.h-16, .w-7.h-7, .w-8.h-8) { border-radius: 2px !important; }

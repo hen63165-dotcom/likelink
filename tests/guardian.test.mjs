@@ -178,3 +178,11 @@ test("the guard is wired: an hourly job, the doors, the channel reads its block 
   assert.match(wf, /cron: "47 \* \* \* \*"/);
   assert.match(wf, /scripts\/guard\/repo-check\.mjs/);
 });
+
+// 6.12, an outside audit: the run finished green while edge_bundle_current failed. Every failed check makes it red now,
+// and the push-time lag of the host is waited out before site_serves_main is judged.
+test("the guardian's repository run is green only when every check passed", () => {
+  const src = readFileSync("scripts/guard/repo-check.mjs", "utf8");
+  assert.match(src, /process\.exit\(failed\.length \? 1 : 0\);/);
+  assert.match(src, /GITHUB_EVENT_NAME === "push" \? 8 \* 60_000 : 0/);
+});

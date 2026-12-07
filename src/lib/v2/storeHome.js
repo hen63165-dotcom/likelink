@@ -1,0 +1,158 @@
+// The home's storefront, laid out the way a big fashion store lays out its first page (the owner, 6.12, with eleven
+// screenshots of Terminal X: a campaign picture across the top, the categories as big picture tiles, a row of what
+// just landed, a jewellery collection with its kinds under it, ON SALE, and nothing on top that is not the shop; then
+// 6.12 late: "why is there a circle with the radar and then a circle with earrings at the top — it is not what I
+// asked"). Pure and display only: it arranges what the public graph already lists (buildPublicGraph: approved, own
+// store link, a real photo; the store's gate and the guardian decide what is listed) and never changes a product, a
+// price, a deal or an order of the radar.
+//
+// - Every picture is the product's own (editorial.js imageCandidates: a photo a person or the photo runner checked
+//   first), and one picture is never shown twice on the page.
+// - "חדש באתר" is the product's own createdAt within NEW_DAYS (storeShelf.js), never a guess.
+// - "מבצעים אמיתיים" is only the radar's own price record (p.deal, publicDiscovery.dealOf), deepest first.
+// - "המומלצים של החנות" is the store's own order (trendRank.js rankTrending), named for what it is.
+import { rankTrending, showcaseReady } from "./trendRank.js";
+import { groupOf, imageCandidates } from "./editorial.js";
+import { PHOTO_PICKS } from "./photoPicks.js";
+import { cleanImage } from "../looks.js";
+import { isNewOnShelf, joinedAt, NEW_DAYS } from "../storeShelf.js";
+import { productKind, shopGroups } from "../siteMap.js";
+import { dupeLooks, lookOfProduct } from "../dupeLooks.js";
+
+const SAFE_IMG = /^(?:https:\/\/|\/(?!\/))[^\s"'<>]+$/;
+export const ROW_MAX = 10;
+export const HERO_PICTURES = 3;
+
+/** The product's pictures, cleanest first, only safe addresses. */
+export function picturesOf(product) {
+  return imageCandidates(product).filter((u) => SAFE_IMG.test(String(u || "")));
+}
+
+/** True when a person or the photo runner checked this product's first picture (a clean frame or a chosen photo). */
+export function checkedPicture(product) {
+  const own = [product?.image, ...(Array.isArray(product?.images) ? product.images : [])];
+  const pick = PHOTO_PICKS[product?.id];
+  return !!((pick && own.includes(pick)) || cleanImage(product)?.src);
+}
+
+const dealPct = (p) => Number(p?.deal?.discountPct) || 0;
+
+/**
+ * The storefront: { count, hero, places, fresh, jewelry, deals, picks }.
+ * - hero: { kind: "new" | "all", count, to, tiles: [{ id, to, images }] } — up to three products' pictures.
+ * - places: the shop's places that hold products, each with one picture { id, he, en, count, to, images }.
+ * - fresh / deals / picks: products (the page draws each with the store's own card), at most ROW_MAX each.
+ * - jewelry: { count, to, images, kinds: [{ id, he, en, count, to, images }] } when two or more kinds have a picture.
+ * - dupes: the looks the shop carries (dupeLooks.js), each with one picture { id, he, en, count, to, images }, when
+ *   three or more have one; else [].
+ */
+export function storeHome({ products = [], now = Date.now() } = {}) {
+  const shown = (Array.isArray(products) ? products : []).filter((p) => p?.id && showcaseReady(p) && picturesOf(p).length);
+  const ranked = rankTrending(shown, { now });
+  const used = new Set();
+  const usedIds = new Set();
+  // One product, and one picture, shows once among the campaign, the tiles and the collection.
+  const take = (p) => {
+    if (usedIds.has(String(p.id))) return null;
+    const images = picturesOf(p);
+    const first = images.find((u) => !used.has(u));
+    if (!first) return null;
+    used.add(first);
+    usedIds.add(String(p.id));
+    return { id: String(p.id), to: `/p/${encodeURIComponent(String(p.id))}`, images: [first, ...images.filter((u) => u !== first)] };
+  };
+
+  const fresh = shown.filter((p) => isNewOnShelf(p, now)).sort((a, b) => (joinedAt(b) || 0) - (joinedAt(a) || 0));
+  // The campaign picture: new products first, a checked picture before an unchecked one, and the places a campaign
+  // picture is made of (fashion, jewellery, bags, beauty: 6.12's first photograph put a pair of wired earphones there)
+  // whenever three of them have a picture.
+  const WEARABLE = new Set(["fashion", "jewelry", "accessories", "beauty"]);
+  const allPool = [...(fresh.length >= HERO_PICTURES ? fresh : []), ...ranked];
+  const wearPool = allPool.filter((p) => WEARABLE.has(groupOf(p)));
+  const heroPool = new Set(wearPool.map((p) => String(p.id))).size >= HERO_PICTURES ? wearPool : allPool;
+  const heroOrder = [...heroPool.filter(checkedPicture), ...heroPool.filter((p) => !checkedPicture(p))];
+  const heroTiles = [];
+  const heroIds = new Set();
+  for (const p of heroOrder) {
+    if (heroTiles.length >= HERO_PICTURES) break;
+    if (heroIds.has(String(p.id))) continue;
+    const t = take(p);
+    if (t) { heroTiles.push(t); heroIds.add(t.id); }
+  }
+  const hero = fresh.length >= HERO_PICTURES
+    ? { kind: "new", count: fresh.length, days: NEW_DAYS, to: "/products?only=new", tiles: heroTiles }
+    : { kind: "all", count: shown.length, to: "/products", tiles: heroTiles };
+
+  // The categories, each shown by its own best-placed product with a picture not yet on the page.
+  const places = [];
+  // A tile's picture: a checked picture first, then the place's own kinds in its order (a kids' set is never the picture
+  // of "home & gadgets" while a lamp or a kitchen tool has one: 6.12's first photograph).
+  const kindRank = (g, p) => { const i = (g.kinds || []).findIndex((k) => k.id === productKind(p)); return i < 0 ? 99 : i; };
+  for (const g of shopGroups(shown)) {
+    const inside = ranked.filter((p) => groupOf(p) === g.id)
+      .map((p, i) => ({ p, i, c: checkedPicture(p) ? 0 : 1, k: kindRank(g, p) }))
+      .sort((a, b) => a.c - b.c || a.k - b.k || a.i - b.i)
+      .map((x) => x.p);
+    let pic = null;
+    for (const p of inside) { pic = take(p); if (pic) break; }
+    if (pic) places.push({ id: g.id, he: g.he, en: g.en, count: g.count, to: g.to, images: pic.images, kinds: g.kinds });
+  }
+
+  // The dupes (Terminal X's ON TREND, with looks in place of brands): one tile per look, its best-placed product's picture.
+  const dupes = [];
+  for (const l of dupeLooks(shown)) {
+    let pic = null;
+    const inLook = ranked.filter((p) => lookOfProduct(p) === l.id);
+    for (const p of [...inLook.filter(checkedPicture), ...inLook.filter((p) => !checkedPicture(p))]) { pic = take(p); if (pic) break; }
+    if (pic) dupes.push({ ...l, images: pic.images });
+  }
+
+  // The jewellery collection: a wide picture, then its kinds (rings, earrings, bracelets, necklaces) as tiles.
+  let jewelry = null;
+  const jg = shopGroups(shown).find((g) => g.id === "jewelry");
+  if (jg && jg.kinds.length >= 2) {
+    const inJewelry = ranked.filter((p) => groupOf(p) === "jewelry");
+    let banner = null;
+    for (const p of [...inJewelry.filter(checkedPicture), ...inJewelry.filter((p) => !checkedPicture(p))]) { banner = take(p); if (banner) break; }
+    const kinds = [];
+    for (const k of jg.kinds) {
+      let pic = null;
+      for (const p of inJewelry.filter((x) => productKind(x) === k.id)) { pic = take(p); if (pic) break; }
+      if (pic) kinds.push({ id: k.id, he: k.he, en: k.en, count: k.count, to: k.to, images: pic.images });
+    }
+    if (kinds.length >= 2) jewelry = { count: jg.count, to: jg.to, images: banner?.images || kinds[0].images, kinds };
+  }
+
+  const deals = ranked.filter((p) => dealPct(p) > 0).sort((a, b) => dealPct(b) - dealPct(a)).slice(0, ROW_MAX);
+  const freshRow = fresh.slice(0, ROW_MAX);
+  const inRows = new Set([...freshRow, ...deals].map((p) => String(p.id)));
+  const picks = ranked.filter((p) => !inRows.has(String(p.id))).slice(0, ROW_MAX);
+
+  return { count: shown.length, hero, places, fresh: freshRow, jewelry, dupes: dupes.length >= 3 ? dupes : [], deals, picks };
+}
+
+/**
+ * The trends page in the same line (the owner, 6.12: "look at the trends page"): the dupes first, every look the shop
+ * carries, each with its own picture; then what just landed and the real deals, as on the home. Pure, display only.
+ */
+export function trendsFront({ products = [], now = Date.now() } = {}) {
+  const shown = (Array.isArray(products) ? products : []).filter((p) => p?.id && showcaseReady(p) && picturesOf(p).length);
+  const ranked = rankTrending(shown, { now });
+  const used = new Set();
+  const dupes = [];
+  for (const l of dupeLooks(shown)) {
+    const inLook = ranked.filter((p) => lookOfProduct(p) === l.id);
+    for (const p of [...inLook.filter(checkedPicture), ...inLook.filter((p) => !checkedPicture(p))]) {
+      const images = picturesOf(p);
+      const first = images.find((u) => !used.has(u));
+      if (!first) continue;
+      used.add(first);
+      dupes.push({ ...l, images: [first, ...images.filter((u) => u !== first)] });
+      break;
+    }
+  }
+  const inLooks = shown.filter((p) => lookOfProduct(p));
+  const fresh = shown.filter((p) => isNewOnShelf(p, now)).sort((a, b) => (joinedAt(b) || 0) - (joinedAt(a) || 0)).slice(0, ROW_MAX);
+  const deals = ranked.filter((p) => dealPct(p) > 0).sort((a, b) => dealPct(b) - dealPct(a)).slice(0, ROW_MAX);
+  return { count: shown.length, dupes, dupeCount: inLooks.length, dupeProducts: rankTrending(inLooks, { now }).slice(0, ROW_MAX), fresh, deals };
+}

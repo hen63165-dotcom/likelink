@@ -1657,6 +1657,7 @@ function RelyToday({ board }) {
           </ul>
         </>
       ) : null}
+      <p className="mt-3 text-[14px]"><a className="font-bold underline" href="/audit">{L("ערכת הבודק: כל טענה עם המספרים והרף שלה, וסקריפט לחישוב מחדש בעצמך", "The reviewer's kit: every statement with its numbers and bar, and a script to recompute it yourself")}</a></p>
     </section>
   );
 }

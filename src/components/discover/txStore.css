@@ -1,0 +1,140 @@
+/* ============================================================
+   The store in a big fashion store's line (the owner, 6.12, with Terminal X's pages beside ours: "the pictures are
+   uneven, one big one small; the filter on the side makes it easy; an ON SALE category; ordered, clear, familiar").
+   One even grid of tall pictures on a quiet grey stage, no box around a product, a second checked picture on hover,
+   the kind above the name, the price under it; the filters in a column at the side (a sheet on a phone); the
+   categories in one row under the header. Everything here is scoped to .lx (the public site) and .tx-* classes.
+   ============================================================ */
+
+/* ---------- The product card ---------- */
+.lx .tx-card,
+.lx[data-theme="dark"] article.tx-card {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+@media (hover: hover) { .lx .tx-card:hover { transform: none; box-shadow: none; } }
+.lx .tx-card .ll-ed-stage { background: #f2f2f3; }
+.lx[data-theme="dark"] .tx-card .ll-ed-stage { background: #1c1c1f; }
+.lx .tx-card .ll-ed-stage::after { box-shadow: none; }
+
+/* The second checked picture, shown on hover (a phone keeps the first). */
+html body .lx .tx-card .ll-ed-stage > img.tx-alt { z-index: 2; opacity: 0 !important; transition: opacity 0.35s ease; }
+@media (hover: hover) {
+  html body .lx .tx-card.has-alt:hover .ll-ed-stage > img.tx-alt { opacity: 1 !important; }
+  html body .lx .tx-card.has-alt:hover .ll-ed-stage > img { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { html body .lx .tx-card .ll-ed-stage > img.tx-alt { transition: none; } }
+
+/* The corners: a square obsidian badge (a real deal, or new on the site) and the heart. */
+.lx .tx-card .ll-card-sale,
+.lx .tx-card .tx-badge {
+  position: absolute; top: 0; right: 0; z-index: 3;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 9px; border: 0; border-radius: 0;
+  background: #09090b; color: #fff;
+  font-size: 11px; font-weight: 800; line-height: 1.2; letter-spacing: 0.01em;
+  box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.lx .tx-card .tx-badge { background: #fff; color: #09090b; box-shadow: inset 0 0 0 1px rgba(9, 9, 11, 0.85); }
+.lx .tx-card .ll-card-heart { top: 8px; left: 8px; border-radius: 0; }
+
+/* The words under the picture: the kind (like a store's brand line), the name on two even lines, the price. */
+.lx .tx-card > div { gap: 3px; padding: 10px 2px 0; }
+/* A card without a kind line keeps its name on the same line as its neighbours'. */
+.lx .tx-card > div > .ll-ed-card-title:first-child { margin-top: 19px; }
+.lx .tx-card .ll-card-kind { min-height: 16px; font-size: 12px; font-weight: 700; letter-spacing: 0; color: var(--lx-mute); }
+.lx .tx-card .ll-ed-card-title,
+.lx[data-theme="dark"] .tx-card .ll-ed-card-title {
+  min-height: calc(2 * 1.4em);
+  font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: 0; color: var(--lx-ink);
+}
+@media (hover: hover) { .lx .tx-card .ll-ed-card-title:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.lx .tx-card .ll-card-foot { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px; padding-top: 4px; border-top: 0; }
+.lx .tx-card .ll-card-price > span > span:first-child { font-size: 15px; font-weight: 800; }
+.lx .tx-card .ll-ed-card-cta,
+.lx[data-theme="dark"] .tx-card .ll-ed-card-cta {
+  flex: none; min-height: 0; margin: 0; padding: 0;
+  background: none; color: var(--lx-ink);
+  font-size: 12px; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(113, 113, 122, 0.6);
+}
+@media (hover: hover) { .lx .tx-card .ll-ed-card-cta:hover { background: none; text-decoration-color: currentColor; } }
+.lx .tx-card .ll-ed-card-cta:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 3px; }
+
+/* ---------- The catalog: filters at the side, the grid beside them ---------- */
+.lx .tx-catalog { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; max-width: 1320px; margin-top: 18px; }
+@media (min-width: 1024px) { .lx .tx-catalog { grid-template-columns: 244px minmax(0, 1fr); gap: 40px; } }
+.lx .tx-catalog .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
+@media (min-width: 768px) { .lx .tx-catalog .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 18px; } }
+@media (min-width: 1280px) { .lx .tx-catalog .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.lx .tx-results-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 14px; border-bottom: 1px solid var(--lx-line); padding-bottom: 10px; }
+.lx .tx-count { font-size: 13px; font-weight: 600; color: var(--lx-mute); }
+.lx .tx-sort { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--lx-ink); }
+.lx .tx-sort select { min-height: 36px; padding: 0 10px; border: 1px solid var(--lx-line); border-radius: 0; background: var(--lx-surface); color: var(--lx-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.lx .tx-open-filters { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--lx-ink); border-radius: 0; background: var(--lx-surface); color: var(--lx-ink); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+@media (min-width: 1024px) { .lx .tx-open-filters { display: none; } }
+
+/* The filter column (a full sheet on a phone, opened by "סינון"). */
+.lx .tx-filters { align-self: start; }
+@media (min-width: 1024px) { .lx .tx-filters { position: sticky; top: 136px; max-height: calc(100vh - 150px); overflow: auto; scrollbar-width: thin; } }
+@media (max-width: 1023px) {
+  .lx .tx-filters { display: none; }
+  .lx .tx-filters.is-open { display: block; position: fixed; inset: 0; z-index: 80; overflow: auto; padding: 18px 18px 96px; background: var(--lx-bg, #fbfbfd); }
+}
+.lx .tx-filters-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--lx-ink); }
+.lx .tx-filters-title { font-size: 17px; font-weight: 800; color: var(--lx-ink); }
+.lx .tx-clear { padding: 0; border: 0; background: none; color: var(--lx-ink); font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lx .tx-close { display: none; }
+@media (max-width: 1023px) {
+  .lx .tx-close { display: block; position: fixed; inset: auto 16px 18px; z-index: 81; min-height: 50px; border: 0; background: #09090b; color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+}
+.lx .tx-facet { border-bottom: 1px solid var(--lx-line); }
+.lx .tx-facet > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; list-style: none; cursor: pointer; font-size: 15px; font-weight: 700; color: var(--lx-ink); }
+.lx .tx-facet > summary::-webkit-details-marker { display: none; }
+.lx .tx-facet > summary::after { content: "+"; font-size: 20px; font-weight: 400; line-height: 1; }
+.lx .tx-facet[open] > summary::after { content: "−"; }
+.lx .tx-facet-list,
+.lx .tx-facet-list .ll-groups { display: flex; flex-direction: column; gap: 2px; padding: 0 0 14px; margin: 0; overflow: visible; }
+.lx .tx-facet-list .ll-groups { padding: 0; }
+/* Each choice: a square box that fills when chosen, the name, the count at the end. */
+.lx .tx-opt,
+.lx .tx-facet-list .ll-group {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0;
+  border: 0; border-radius: 0; background: none; color: var(--lx-ink-2);
+  font: inherit; font-size: 14px; font-weight: 500; text-align: start; white-space: normal; cursor: pointer;
+}
+.lx .tx-opt::before,
+.lx .tx-facet-list .ll-group::before { content: ""; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--lx-ink); background: var(--lx-surface); }
+.lx .tx-opt[aria-pressed="true"],
+.lx .tx-facet-list .ll-group[aria-pressed="true"],
+.lx[data-theme="dark"] .tx-facet-list .ll-group[aria-pressed="true"] { border: 0; background: none; color: var(--lx-ink); font-weight: 800; }
+.lx .tx-opt[aria-pressed="true"]::before,
+.lx .tx-facet-list .ll-group[aria-pressed="true"]::before { background: var(--lx-ink); box-shadow: inset 0 0 0 3px var(--lx-surface); }
+@media (hover: hover) { .lx .tx-opt:hover, .lx .tx-facet-list .ll-group:not([aria-pressed="true"]):hover { color: var(--lx-ink); border: 0; } }
+.lx .tx-opt:focus-visible, .lx .tx-facet-list .ll-group:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+.lx .tx-n { margin-inline-start: auto; font-size: 12px; font-weight: 600; color: var(--lx-mute); font-variant-numeric: tabular-nums; }
+
+/* ---------- The categories in one row under the header (desktop), like a store's top menu ---------- */
+/* On a phone the same row scrolls sideways under the header, as a fashion store's app does (7.12). */
+.lx .tx-catnav { display: block; border-top: 1px solid var(--lx-line); background: var(--lx-bg, #fbfbfd); }
+.lx .tx-catnav ul { display: flex; gap: 2px; margin: 0; padding: 0 10px; list-style: none; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.lx .tx-catnav ul::-webkit-scrollbar { display: none; }
+.lx .tx-catnav a { display: block; padding: 11px 10px 10px; color: var(--lx-ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.lx .tx-catnav a[aria-current="page"] { box-shadow: inset 0 -2px 0 currentColor; }
+.lx .tx-catnav a.is-sale { color: #b91c1c; font-weight: 800; }
+.lx[data-theme="dark"] .tx-catnav a.is-sale { color: #f87171; }
+@media (min-width: 1024px) {
+  .lx .tx-catnav ul { justify-content: center; overflow: visible; }
+  .lx .tx-catnav a[aria-current="page"] { box-shadow: none; }
+  .lx .tx-catnav { position: relative; z-index: 1; display: block; border-top: 1px solid var(--lx-line); background: var(--lx-bg, #fbfbfd); }
+  .lx .tx-catnav ul { display: flex; justify-content: center; gap: 4px; max-width: 1320px; margin: 0 auto; padding: 0 16px; list-style: none; }
+  .lx .tx-catnav a { position: relative; display: block; padding: 13px 14px 12px; color: var(--lx-ink); font-size: 14px; font-weight: 600; letter-spacing: 0.01em; text-decoration: none; white-space: nowrap; }
+  .lx .tx-catnav a::after { content: ""; position: absolute; inset: auto 14px 0; height: 2px; background: currentColor; transform: scaleX(0); transition: transform 0.2s ease; }
+  .lx .tx-catnav a:hover::after, .lx .tx-catnav a[aria-current="page"]::after { transform: scaleX(1); }
+  .lx .tx-catnav a.is-sale { color: #b91c1c; font-weight: 800; }
+  .lx[data-theme="dark"] .tx-catnav a.is-sale { color: #f87171; }
+}
+@media (prefers-reduced-motion: reduce) { .lx .tx-catnav a::after { transition: none; } }

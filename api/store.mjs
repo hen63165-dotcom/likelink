@@ -1114,6 +1114,12 @@ export default async function handler(req, res) {
     const { default: magicHandler } = await import('./_utils/magicHandler.mjs');
     return magicHandler(req, res);
   }
+  // 🔑 The free check key (/keys, src/lib/keys/freeKey.js): one key per account, a daily allowance, the radar's
+  // market rule; the sealed forecasts before they open stay for paying subscribers only.
+  if (new URL(req.url, 'https://x').searchParams.get('mode') === 'keys') {
+    const { default: keysHandler } = await import('./_utils/keysHandler.mjs');
+    return keysHandler(req, res);
+  }
   if (new URL(req.url, 'https://x').searchParams.get('mode') === 'discovery') {
     const { default: discoveryHandler } = await import('./_utils/discoveryHandler.mjs');
     return discoveryHandler(req, res);

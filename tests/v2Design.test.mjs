@@ -272,8 +272,9 @@ test("the stories: the radar's own story first (a number, never the sealed produ
   assert.match(strip, /aria-modal="true"/);
   assert.match(strip, /aria-label=\{L\("סגירה", "Close"\)\}/);
   assert.match(strip, /const truth = storyLabel\(s\);/, "every video story shows its truth label");
-  assert.match(read("src/components/discover/radarHome.jsx"), /<StoryStrip board=\{board\}/);
-  // The radar page is for sellers, brands and importers (the owner, 2.12): the stories stay on the home.
+  // The home opens with the shop since 6.12 (the owner, with Terminal X's pages: "why is there a circle with the radar
+  // and then a circle with earrings at the top — it is not what I asked"); the radar page is for sellers (2.12).
+  assert.doesNotMatch(read("src/components/discover/radarHome.jsx"), /<StoryStrip /);
   assert.doesNotMatch(read("src/components/discover/radar.jsx"), /<StoryStrip /);
 });
 

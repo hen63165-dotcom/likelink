@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { automatedBrowser, cloudForced, sparesCloud } from "../src/lib/automation.js";
-import { loadLiveKeys, CACHE_FILE, CACHE_MS } from "../scripts/catalog/live-catalog.mjs";
+import { buildIdOf, loadLiveKeys, CACHE_FILE, CACHE_MS } from "../scripts/catalog/live-catalog.mjs";
 import { resetSnapshotForTests, snapshotGet, servedFromSnapshot, snapshotTakenAt } from "../src/lib/catalogSnapshot.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -85,6 +85,27 @@ test("a build reads the live catalog once per 20 minutes and a preview build not
   assert.deepEqual(failed, { ok: false, reason: "http_402" });
   assert.equal(existsSync(join(dir, "x.json")), false, "a failed read is never cached");
   assert.match(CACHE_FILE, /node_modules[\\/]\.cache[\\/]likelink[\\/]live-catalog\.json$/, "outside dist/: never shipped");
+});
+
+test("the catalog copy serves only the build that made it (6.12: a build reused the one before it)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "llbuild-"));
+  const cacheFile = join(dir, "live-catalog.json");
+  let calls = 0;
+  let price = 35.54;
+  const fetchImpl = async () => { calls += 1; return { ok: true, json: async () => [{ key: "marketplace:products", value: [{ id: "p1", price }] }, { key: "marketplace:marketers", value: [] }] }; };
+  const cloud = { url: "https://x.supabase.co", anonKey: "anon" };
+  const first = { VERCEL_URL: "likelink2-aaa.vercel.app" };
+  await loadLiveKeys({ fetchImpl, cloud, cacheFile, env: first, now: 1_000_000 });
+  const again = await loadLiveKeys({ fetchImpl, cloud, cacheFile, env: first, now: 1_000_000 + 60_000 });
+  assert.equal(calls, 1, "the same build's second reader reuses the read");
+  assert.equal(again.cached, true);
+  price = 45.59;
+  const next = await loadLiveKeys({ fetchImpl, cloud, cacheFile, env: { VERCEL_URL: "likelink2-bbb.vercel.app" }, now: 1_000_000 + 7 * 60_000 });
+  assert.equal(calls, 2, "the next build reads the cloud itself");
+  assert.equal(next.keys["marketplace:products"][0].price, 45.59);
+  assert.equal(buildIdOf({ VERCEL_DEPLOYMENT_ID: "dpl_1", VERCEL_URL: "x" }), "vercel:dpl_1");
+  assert.equal(buildIdOf({ GITHUB_RUN_ID: "9", GITHUB_RUN_ATTEMPT: "2" }), "gh:9.2");
+  assert.equal(buildIdOf({}), "", "a local build keeps the 20-minute rule");
 });
 
 test("Netlify skips its builds (Vercel is the live site)", () => {

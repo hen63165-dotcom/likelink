@@ -220,7 +220,7 @@ export function refusalOf({ name, key, titles = [], price = null, categoryNames 
   // So every title is read: a brand name in any of them, or a maker's label, a model code or a copy
   // claim in at least half of them, refuses the object.
   const marked = titles.filter((t) => { const r = identityRefusal(t); return r === "brand_or_model" || r === "copy_claim"; }).length;
-  if (id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || titles.some((t) => hasBrandName(t)) || (titles.length > 0 && marked * 2 >= titles.length)) return "brand";
+  if (id === "brand_name" || id === "licensed_character" || id === "brand_or_model" || id === "copy_claim" || titles.some((t) => hasBrandName(t)) || (titles.length > 0 && marked * 2 >= titles.length)) return "brand";
   if (titles.length >= 2 && [...makerMarks(titles).values()].some((n) => n * 2 >= titles.length)) return "brand";
   if (titles.length > 0 && titles.filter((t) => isForBrand(t)).length * 2 >= titles.length) return "for_brand";
   if (id === "unlisted_kind" || titles.some((t) => isNotListedKind(t))) return "unlisted";
@@ -938,7 +938,7 @@ const MADE_TO_ORDER = /\b(?:personali[sz]ed?|personali[sz]able|customi[sz]ed|cus
 export function storyRefusal(title = "") {
   const t = String(title || "");
   const id = identityRefusal(t);
-  if (hasBrandName(t) || id === "brand_name" || id === "brand_or_model" || id === "copy_claim" || FAMOUS.test(t) || FAMOUS_MORE.test(t) || FAMOUS_JA.test(t) || /\b[\w'’.!-]+\s+[x×]\s+[A-Z]/.test(t)) return "brand";
+  if (hasBrandName(t) || id === "brand_name" || id === "licensed_character" || id === "brand_or_model" || id === "copy_claim" || FAMOUS.test(t) || FAMOUS_MORE.test(t) || FAMOUS_JA.test(t) || /\b[\w'’.!-]+\s+[x×]\s+[A-Z]/.test(t)) return "brand";
   if (id === "unlisted_kind" || isNotListedKind(t) || RUDE.test(t)) return "unlisted";
   if (isSeasonal(t) || isWeatherSeasonal(t) || /クリスマス|お正月|年賀|干支|バレンタイン|ハロウィン|\b(?:stocking stuffers?|ugly sweater|advent|xmas|menorah|holidays?|secret santa|black friday|cyber monday|snowflakes?|snowm[ae]n|reindeers?|nutcrackers?|gingerbread|tree ornaments?)\b/i.test(t)) return "seasonal";
   // A thing made to order with the buyer's own name or photo on it is a print shop's service, never a new object.

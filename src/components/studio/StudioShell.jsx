@@ -25,14 +25,16 @@ import {
   LayoutDashboard, Package, Sparkles, Clapperboard, UserCog, FileText,
   Megaphone, TrendingUp, Send, BarChart3, ShieldCheck, Bot, Lightbulb,
   Settings, LogOut, Moon, Sun, Languages, ChevronLeft, Store, Copy,
-  Activity, Menu, Brain, AlertCircle, CheckCircle, MessageCircle, Users, Link2,
+  Activity, Menu, Brain, AlertCircle, CheckCircle, MessageCircle, Users, Link2, Home,
 } from "lucide-react";
+import { HoverTips } from "../HoverTips.jsx";
 import { useI18n } from "../../lib/LangContext";
 import { useTheme } from "../../context/ThemeContext";
 import { useMarketplace } from "../../context/MarketplaceContext";
 import {
   verifyProduct, trustGateReport, TRUST_STATE,
 } from "../../lib/cloud/trustVerification.js";
+import { STATE_HE, trustRowHe, trustSummaryHe } from "../../lib/trustWords.js";
 import { authConfigured, signOutSeller, getSessionToken } from "../../lib/auth.js";
 import { toHebrewError } from "../../lib/errorMessages.js";
 import { buildSocialPack } from "../../lib/media/reelPipeline.js";
@@ -780,7 +782,7 @@ function TrustPanel({ onNavigate }) {
   return (
     <div className="space-y-4">
       <h3 className="text-lg font-bold" style={{ color: "var(--text)" }}>
-        {lang === "he" ? "אמון — אימות מוצרים אמיתי" : "Trust — real product verification"}
+        {lang === "he" ? "אמון: בדיקת המוצרים לפני פיד הקונים" : "Trust — real product verification"}
       </h3>
       <div className="space-y-3">
         {mine.map((p) => {
@@ -794,13 +796,14 @@ function TrustPanel({ onNavigate }) {
                   <div className="truncate text-sm font-bold" style={{ color: "var(--text)" }}>{p.title}</div>
                   {rec && (
                     <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--bg-subtle)", color }}>
-                        {rec.state}
+                      <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--bg-subtle)", color }}
+                        data-tip={lang === "he" ? "התוצאה של בדיקת האמון למוצר הזה" : "This product's trust check result"}>
+                        {lang === "he" ? (STATE_HE[rec.state] || rec.state) : rec.state}
                       </span>
                       <span className="text-xs" style={{ color: report?.eligible ? "var(--success)" : "var(--warning)" }}>
-                        {report?.eligible
-                          ? (lang === "he" ? "זכאי לפיד קונים" : "Eligible for buyer discovery")
-                          : (lang === "he" ? "לא זכאי לפרסום" : "Not eligible")}
+                        {lang === "he"
+                          ? trustSummaryHe(rec, report?.eligible)
+                          : (report?.eligible ? "Eligible for buyer discovery" : "Needs a fix before the buyer feed")}
                       </span>
                     </div>
                   )}
@@ -811,12 +814,29 @@ function TrustPanel({ onNavigate }) {
               </div>
               {rec && report?.details?.length > 0 && (
                 <div className="mt-3 space-y-1.5 border-t pt-3" style={{ borderColor: "var(--border)" }}>
-                  {report.details.map((d, i) => (
-                    <div key={i} className="text-xs" style={{ color: "var(--text-muted)" }}>
-                      <span className="font-bold" dir="ltr">{d.stage}</span> · {String(d.reason || d.status)}
-                      {d.fix ? ` — ${d.fix}` : ""}
-                    </div>
-                  ))}
+                  {report.details.map((d, i) => {
+                    if (lang !== "he") {
+                      return (
+                        <div key={i} className="text-xs" style={{ color: "var(--text-muted)" }}>
+                          <span className="font-bold" dir="ltr">{d.stage}</span> · {String(d.reason || d.status)}
+                          {d.fix ? ` — ${d.fix}` : ""}
+                        </div>
+                      );
+                    }
+                    const row = trustRowHe(d);
+                    return (
+                      <div key={i} className="ll-trust-row text-xs" style={{ color: "var(--text-muted)" }}>
+                        <div><span className="font-bold" style={{ color: "var(--text)" }}>{row.where}:</span> {row.found}</div>
+                        <div className="mt-0.5"><span className="font-bold" style={{ color: "var(--text)" }}>מה לעשות:</span> {row.fix}</div>
+                      </div>
+                    );
+                  })}
+                  {lang === "he" && !report.eligible && (
+                    <button type="button" className="ll-home-link mt-2" onClick={() => onNavigate(VIEW_IDS.ADD_PRODUCT)}
+                      data-tip="פותח את המוצרים שלך, שם אפשר לערוך את השם, התיאור והקישור">
+                      לעריכת המוצרים
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1448,17 +1468,12 @@ export function StudioShell({ view: initialView, onNavigate: externalNavigate })
     <div className="flex h-full flex-col">
       {/* Brand */}
       <div className="flex items-center gap-3 px-3 pb-2 pt-4">
-        <div className="ll-glow flex h-9 w-9 items-center justify-center rounded-xl text-lg" style={{ background: "var(--gradient-brand)" }}>
-          ✦
-        </div>
-        <div className="leading-tight">
-          <div className="text-sm font-extrabold" style={{ color: "var(--text)" }}>
-            LikeLink2 <span className="ll-grad-text">Studio</span>
-          </div>
-          <div className="text-[10px]" style={{ color: "var(--text-faint)" }}>
-            {lang === "he" ? "מרכז הבקרה ליוצרים" : "Creator command center"}
-          </div>
-        </div>
+        {/* The site's own wordmark (the owner, 6.12: "it is not clear how to get back home"): a click goes home. */}
+        <a href={withBase("/")} className="ll-home-brand" aria-label={lang === "he" ? "לדף הבית של LikeLink" : "To the LikeLink home page"}>
+          <span className="ll-home-mark ll-glow" aria-hidden="true">LL</span>
+          <span className="ll-home-word">LIKELINK</span>
+        </a>
+        <span className="ll-home-sub ll-grad-text">{lang === "he" ? "סטודיו" : "Studio"}</span>
       </div>
 
       {/* Seller identity — real account only */}
@@ -1600,9 +1615,11 @@ export function StudioShell({ view: initialView, onNavigate: externalNavigate })
       <div dir={lang === "he" ? "rtl" : "ltr"} className="ll-studio min-h-screen">
         <header className="ll-header sticky top-0 z-40 safe-top">
           <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
-            <a href={withBase("/")} className="text-sm font-extrabold" style={{ color: "var(--text)" }}>
-              LikeLink2 <span className="ll-grad-text">Studio</span>
+            <a href={withBase("/")} className="ll-home-brand" aria-label={lang === "he" ? "לדף הבית של LikeLink" : "To the LikeLink home page"}>
+              <span className="ll-home-mark ll-glow" aria-hidden="true">LL</span>
+              <span className="ll-home-word">LIKELINK</span>
             </a>
+            <span className="ll-home-sub ll-grad-text">{lang === "he" ? "סטודיו" : "Studio"}</span>
             <div className="mr-auto flex items-center gap-2">
               <button
                 onClick={() => setLang(lang === "he" ? "en" : "he")}
@@ -1612,8 +1629,8 @@ export function StudioShell({ view: initialView, onNavigate: externalNavigate })
               >
                 <Languages size={16} />
               </button>
-              <a href={withBase("/")} className="ll-tap rounded-lg px-3 py-2 text-xs font-bold" style={{ background: "var(--bg-subtle)", color: "var(--text-secondary)" }}>
-                {lang === "he" ? "לאתר" : "To the site"}
+              <a href={withBase("/")} className="ll-home-link" data-tip={lang === "he" ? "חזרה לדף הבית של האתר" : "Back to the site's home page"}>
+                <Home size={14} aria-hidden="true" /> {lang === "he" ? "לאתר הראשי" : "To the site"}
               </a>
             </div>
           </div>
@@ -1622,6 +1639,7 @@ export function StudioShell({ view: initialView, onNavigate: externalNavigate })
           <StudioEntrance />
         </main>
         <Toast message={toast?.msg} />
+        <HoverTips />
       </div>
     );
   }
@@ -1655,6 +1673,9 @@ export function StudioShell({ view: initialView, onNavigate: externalNavigate })
             </h1>
           </div>
           <div className="mr-auto flex items-center gap-2">
+            <a href={withBase("/")} className="ll-home-link" data-tip={lang === "he" ? "חזרה לדף הבית של האתר" : "Back to the site's home page"}>
+              <Home size={14} aria-hidden="true" /> <span className="hidden sm:inline">{lang === "he" ? "לאתר הראשי" : "To the site"}</span>
+            </a>
             {/* The one action a creator comes for, on every screen */}
             <button
               type="button"
@@ -1759,6 +1780,7 @@ export function StudioShell({ view: initialView, onNavigate: externalNavigate })
       </div>
 
       <Toast message={toast?.msg} />
+      <HoverTips />
     </div>
   );
 }
