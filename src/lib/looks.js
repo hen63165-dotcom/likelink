@@ -74,6 +74,16 @@ export const STORE_GALLERY_PICKS = Object.freeze({
 const PICK_ORDER = Object.freeze({ worn: 0, held: 1, flat: 2 });
 
 /**
+ * Worn earring photos that are a close-up of an ear (the owner, 7.12: "the picture of the ear with the earring is
+ * still there"): they stay in the product's own gallery, last, and never open a card, a frame or the home page.
+ */
+export const EAR_CLOSEUPS = Object.freeze(new Set([
+  `${KF}S1ce2cdd4d7a846be947e1e00a03ecbacQ.png`,
+  `${KF}Sb09326a7d96b40acbec26c46524e1347w.png`,
+  `${KF}Sbb4689a801fe4d8390a9ef16d482e0891.jpg`,
+]));
+
+/**
  * A product's checked gallery photos that are still in its own gallery, worn
  * first. `images` is the raw record's gallery (or the public graph's
  * media.images); nothing is used without it.
@@ -99,7 +109,7 @@ export function lookOf(productId, base = BASE) {
  * frame, else a checked store photo, or null.
  */
 export function cleanImage(product, base = BASE) {
-  const picks = galleryPicks(product);
+  const picks = galleryPicks(product).filter((p) => !EAR_CLOSEUPS.has(p.url));
   if (picks[0]?.kind === "worn") return { src: picks[0].url, source: "seller_photo" };
   const look = lookOf(product?.id, base);
   if (look) return look;

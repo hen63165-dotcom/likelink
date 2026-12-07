@@ -210,12 +210,14 @@ test("on the site: a lookbook is the seller's media in LikeLink2's edit — neve
   assert.match(FEED_LOOKS.lookbook.note, /המוכר/);
 });
 
-test("the home page and the cards show the item worn by the seller's model, named as the seller's photo", () => {
+test("the home page and the cards show the item worn by the seller's model, named as the seller's photo; never an ear close-up", () => {
   const p5 = byId("p-live-05");
-  assert.deepEqual(cleanImage(p5), { src: STORE_GALLERY_PICKS["p-live-05"][0].url, source: "seller_photo" });
+  // The owner, 7.12: the worn photo of p-live-05 is a close-up of an ear; the card opens on the clean video frame.
+  assert.deepEqual(cleanImage(p5), { src: "/looks/p-live-05.jpg", source: "seller_video" });
+  assert.deepEqual(cleanImage(byId("p-live-02")), { src: STORE_GALLERY_PICKS["p-live-02"][0].url, source: "seller_photo" }, "a worn photo that is no ear close-up still leads");
   assert.equal(cleanImage({ id: "p-live-05" }).source, "seller_video", "without its gallery: the clean video frame");
   const luxe = read("src/components/discover/luxe.jsx");
-  assert.match(luxe, /galleryPicks\(p\)\.filter\(\(g\) => g\.kind !== "flat"/, "the collage is filled with worn and held photos");
+  assert.match(luxe, /galleryPicks\(p\)\.filter\(\(g\) => g\.kind !== "flat" && !EAR_CLOSEUPS/, "the collage is filled with worn and held photos");
   assert.match(read("src/lib/looks.js"), /seller_photo: Object\.freeze\(\{ he: "תמונת המוכר"/);
 });
 

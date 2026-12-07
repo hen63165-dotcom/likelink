@@ -14,7 +14,7 @@
 import { rankTrending, showcaseReady } from "./trendRank.js";
 import { groupOf, imageCandidates } from "./editorial.js";
 import { PHOTO_PICKS } from "./photoPicks.js";
-import { cleanImage, STORE_GALLERY_PICKS } from "../looks.js";
+import { cleanImage, EAR_CLOSEUPS, STORE_GALLERY_PICKS } from "../looks.js";
 import { isNewOnShelf, joinedAt, NEW_DAYS } from "../storeShelf.js";
 import { productKind, shopGroups } from "../siteMap.js";
 import { dupeLooks, lookOfProduct } from "../dupeLooks.js";
@@ -23,10 +23,7 @@ const SAFE_IMG = /^(?:https:\/\/|\/(?!\/))[^\s"'<>]+$/;
 // Pictures kept off the storefront's big frames (the owner, 7.12: the close-up of an ear on the jewellery tile read as
 // a body part, not a piece of jewellery: "find a more professional picture, one that gives a luxurious show").
 // The product keeps them in its own gallery; the storefront takes the next picture or the next product.
-export const SHOWCASE_SKIP = new Set([
-  "https://ae-pic-a1.aliexpress-media.com/kf/S1ce2cdd4d7a846be947e1e00a03ecbacQ.png",
-  "https://ae-pic-a1.aliexpress-media.com/kf/Sb09326a7d96b40acbec26c46524e1347w.png",
-]);
+export const SHOWCASE_SKIP = EAR_CLOSEUPS;
 export const ROW_MAX = 10;
 export const HERO_PICTURES = 3;
 export const SLIDES = 4;
