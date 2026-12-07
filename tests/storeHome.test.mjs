@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { storeHome, ROW_MAX } from "../src/lib/v2/storeHome.js";
+import { storeHome, ROW_MAX, SHOWCASE_SKIP } from "../src/lib/v2/storeHome.js";
 import { NEW_DAYS } from "../src/lib/storeShelf.js";
 
 const read = (f) => readFileSync(f, "utf8");
@@ -131,4 +131,19 @@ test("the big store's opening (7.12): one worn campaign picture, two wearable ba
   assert.match(front, /className="txh-strip"/);
   assert.match(front, /className="txh-campaign"/);
   assert.match(front, /className="txh-overlay-grid"/);
+});
+
+test("the rotating pictures (7.12): each big frame starts with its own picture, a few more after it, none repeated", () => {
+  const s = storeHome({ products: catalog, now: NOW });
+  const frames = [s.campaign, ...s.banners, ...s.places].filter(Boolean);
+  for (const f of frames) {
+    assert.ok(Array.isArray(f.slides) && f.slides.length >= 1 && f.slides.length <= 4);
+    assert.equal(f.slides[0][0], f.images[0], "the frame's own picture comes first");
+    const firsts = f.slides.map((x) => x[0]);
+    assert.equal(new Set(firsts).size, firsts.length);
+  }
+  for (const f of frames) for (const sl of f.slides) for (const u of sl) assert.ok(!SHOWCASE_SKIP.has(u), "the ear close-up stays off the big frames");
+  const front = read("src/components/discover/StoreFront.jsx");
+  assert.match(front, /prefers-reduced-motion: reduce/, "still for reduce motion");
+  assert.match(front, /new IntersectionObserver/, "runs only on the screen");
 });

@@ -20,12 +20,20 @@ import { productKind, shopGroups } from "../siteMap.js";
 import { dupeLooks, lookOfProduct } from "../dupeLooks.js";
 
 const SAFE_IMG = /^(?:https:\/\/|\/(?!\/))[^\s"'<>]+$/;
+// Pictures kept off the storefront's big frames (the owner, 7.12: the close-up of an ear on the jewellery tile read as
+// a body part, not a piece of jewellery: "find a more professional picture, one that gives a luxurious show").
+// The product keeps them in its own gallery; the storefront takes the next picture or the next product.
+export const SHOWCASE_SKIP = new Set([
+  "https://ae-pic-a1.aliexpress-media.com/kf/S1ce2cdd4d7a846be947e1e00a03ecbacQ.png",
+  "https://ae-pic-a1.aliexpress-media.com/kf/Sb09326a7d96b40acbec26c46524e1347w.png",
+]);
 export const ROW_MAX = 10;
 export const HERO_PICTURES = 3;
+export const SLIDES = 4;
 
 /** The product's pictures, cleanest first, only safe addresses. */
 export function picturesOf(product) {
-  return imageCandidates(product).filter((u) => SAFE_IMG.test(String(u || "")));
+  return imageCandidates(product).filter((u) => SAFE_IMG.test(String(u || "")) && !SHOWCASE_SKIP.has(u));
 }
 
 /** True when a person or the photo runner checked this product's first picture (a clean frame or a chosen photo). */
@@ -155,6 +163,34 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
   const strip = deals.length
     ? { kind: "deal", count: deals.length, pct: maxDeal, to: "/products?only=deal" }
     : fresh.length ? { kind: "new", count: fresh.length, days: NEW_DAYS, to: "/products?only=new" } : null;
+
+  // The rotating pictures (the owner, 7.12: "a square with pictures changing on it, like a video, like Terminal X"):
+  // each big frame carries its own first picture and then up to SLIDES-1 more from the same place's products, checked
+  // pictures first, each product's first picture only, never a picture already the first frame of another tile.
+  const firstFrames = new Set([...heroTiles, ...places, ...banners, ...dupes].map((x) => x.images[0]));
+  const slidesFrom = (pool, first) => {
+    const out = [first];
+    const seen = new Set(first);
+    for (const p of [...pool.filter(checkedPicture), ...pool.filter((p) => !checkedPicture(p))]) {
+      if (out.length >= SLIDES) break;
+      const u = picturesOf(p)[0];
+      if (!u || seen.has(u) || firstFrames.has(u)) continue;
+      seen.add(u);
+      out.push([u]);
+    }
+    return out;
+  };
+  const inGroup = (id) => ranked.filter((p) => groupOf(p) === id);
+  if (campaign) {
+    const pool = heroTiles.filter((t) => t.id !== campaign.id).map((t) => shown.find((p) => String(p.id) === t.id)).filter(Boolean);
+    campaign.slides = [campaign.images, ...pool.map((p) => picturesOf(p)).filter((x) => x.length)].slice(0, SLIDES);
+    if (campaign.slides.length < SLIDES) {
+      const more = slidesFrom([...fresh, ...ranked].filter((p) => ["fashion", "accessories", "jewelry", "beauty"].includes(groupOf(p))), campaign.images);
+      for (const sl of more.slice(1)) if (campaign.slides.length < SLIDES && !campaign.slides.some((x) => x[0] === sl[0])) campaign.slides.push(sl);
+    }
+  }
+  for (const b of banners) b.slides = slidesFrom(inGroup(b.id), b.images);
+  for (const g of places) g.slides = slidesFrom(inGroup(g.id), g.images).slice(0, 3);
 
   return { count: shown.length, hero, campaign, banners, strip, places, fresh: freshRow, jewelry, dupes: dupes.length >= 3 ? dupes : [], deals, picks };
 }

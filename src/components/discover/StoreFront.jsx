@@ -2,22 +2,64 @@
 // picture across the top, the categories as big picture tiles, what just landed, a jewellery collection with its kinds,
 // ON SALE). Every picture, count and badge comes from the public graph through src/lib/v2/storeHome.js; the store's own
 // card (kit.jsx ProductCard) draws every product, so a product looks the same here and on /products.
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Go, ProductCard, useGraph, useL } from "./kit";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { storeHome, trendsFront } from "../../lib/v2/storeHome.js";
 import { heCount } from "../../lib/publicDiscovery.js";
 import "./storeFront.css";
 
+/**
+ * Pictures that change by themselves, like a short video (the owner, 7.12, Terminal X's tiles): the first picture is
+ * the frame's own, the next ones cross-fade in every `interval` ms with a slow zoom. It runs only while the frame is on
+ * the screen, starts at its own offset so the tiles never turn together, holds still for "reduce motion", and loads a
+ * picture only when its turn comes (the next one is mounted just before). A picture that fails is skipped.
+ */
+function Rotator({ slides = [], ratio = "4 / 5", minWidth = 240, eager = false, className = "", interval = 4200, offset = 0, onGiveUp = null }) {
+  const list = slides.filter((x) => Array.isArray(x) && x.length);
+  const [i, setI] = useState(0);
+  const [dead, setDead] = useState(() => new Set());
+  const box = useRef(null);
+  useEffect(() => {
+    if (list.length < 2 || typeof window === "undefined") return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+    let timer = 0;
+    let started = 0;
+    let visible = false;
+    const tick = () => setI((x) => x + 1);
+    const start = () => { if (timer || started) return; started = window.setTimeout(() => { started = 0; tick(); timer = window.setInterval(tick, interval); }, Math.max(800, interval - 600 + offset)); };
+    const stop = () => { window.clearTimeout(started); started = 0; window.clearInterval(timer); timer = 0; };
+    const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); else stop(); }, { threshold: 0.25 }) : null;
+    if (io && box.current) io.observe(box.current); else start();
+    return () => { stop(); io?.disconnect(); };
+  }, [list.length, interval, offset]);
+  const alive = list.map((_, k) => k).filter((k) => !dead.has(k));
+  if (!alive.length) return null;
+  const cur = alive[i % alive.length];
+  const nxt = alive[(i + 1) % alive.length];
+  const drop = (k) => setDead((d) => { const n = new Set(d); n.add(k); if (n.size >= list.length && onGiveUp) onGiveUp(); return n; });
+  return (
+    <span ref={box} className={`txh-rot ${className}`} style={{ aspectRatio: ratio }}>
+      {list.map((cands, k) => (k === cur || k === nxt) && !dead.has(k) ? (
+        <span key={k} className={`txh-rot-slide${k === cur ? " is-on" : ""}`} aria-hidden={k === cur ? undefined : "true"}>
+          <EditorialProductImage candidates={cands} alt="" ratio={ratio} minWidth={minWidth} eager={eager && k === 0} cover="plain" onGiveUp={() => drop(k)} />
+        </span>
+      ) : null)}
+    </span>
+  );
+}
+
 /** A picture tile that leaves the page when none of its pictures loads at a real size. */
-function Tile({ to, images, label, count, ratio = "3 / 4", className = "", eager = false, L }) {
+function Tile({ to, images, slides = null, label, count, ratio = "3 / 4", className = "", eager = false, offset = 0, L }) {
   const [gone, setGone] = useState(false);
   const giveUp = useCallback(() => setGone(true), []);
   if (gone) return null;
   return (
     <li className={`txh-tile ${className}`}>
       <Go to={to} className="txh-tile-link">
-        <EditorialProductImage candidates={images} alt="" ratio={ratio} minWidth={200} eager={eager} cover="plain" onGiveUp={giveUp} className="txh-tile-pic" />
+        {slides && slides.length > 1
+          ? <Rotator slides={slides} ratio={ratio} minWidth={200} eager={eager} offset={offset} interval={5200} onGiveUp={giveUp} className="txh-tile-pic" />
+          : <EditorialProductImage candidates={images} alt="" ratio={ratio} minWidth={200} eager={eager} cover="plain" onGiveUp={giveUp} className="txh-tile-pic" />}
         <span className="txh-tile-label">{label}</span>
         {count ? <span className="txh-tile-count">{L(heCount(count, "products"), `${count} products`)}</span> : null}
       </Go>
@@ -123,7 +165,7 @@ export function StoreFront() {
       <section className="txh-campaign-wrap" aria-labelledby="txh-hero-title">
         {campaign ? (
           <Go to={hero.to} className="txh-campaign">
-            <EditorialProductImage candidates={campaign.images} alt="" ratio="4 / 5" minWidth={320} eager cover="plain" className="txh-campaign-pic" />
+            <Rotator slides={campaign.slides || [campaign.images]} ratio="4 / 5" minWidth={320} eager interval={4200} className="txh-campaign-pic" />
             <span className="txh-campaign-text">
               <h1 id="txh-hero-title" className="txh-campaign-title">{heroTitle}</h1>
               <span className="txh-campaign-line">{heroLine}</span>
@@ -139,7 +181,7 @@ export function StoreFront() {
       {s.banners.map((g) => (
         <section key={g.id} className="txh-sec txh-banner-sec" aria-labelledby={`txh-b-${g.id}`}>
           <Go to={g.to} className="txh-banner txh-banner-big">
-            <EditorialProductImage candidates={g.images} alt="" ratio="4 / 5" minWidth={300} cover="plain" className="txh-banner-pic" />
+            <Rotator slides={g.slides || [g.images]} ratio="4 / 5" minWidth={300} interval={4600} offset={900} className="txh-banner-pic" />
             <span className="txh-banner-text is-center">
               <span id={`txh-b-${g.id}`} className="txh-banner-title">{name(g)}</span>
               <span className="txh-banner-count">{L(heCount(g.count, "products"), `${g.count} products`)}</span>
@@ -154,7 +196,7 @@ export function StoreFront() {
         <section className="txh-sec" aria-labelledby="txh-places">
           <Head id="txh-places" title={L("קטגוריות", "Categories")} to="/products" link={L("לכל המוצרים", "All products")} />
           <ul className="txh-tiles txh-grid2">
-            {s.places.map((g, i) => <Tile key={g.id} to={g.to} images={g.images} label={name(g)} count={g.count} eager={i < 4} L={L} />)}
+            {s.places.map((g, i) => <Tile key={g.id} to={g.to} images={g.images} slides={g.slides} label={name(g)} count={g.count} eager={i < 4} offset={i * 1300} L={L} />)}
           </ul>
         </section>
       ) : null}
