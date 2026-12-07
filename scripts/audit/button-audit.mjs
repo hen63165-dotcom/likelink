@@ -76,7 +76,8 @@ for (const path of PAGES) {
   const drawn = await drawnOk(s.page);
   if (drawn.notFound || drawn.boundary || s.errors.length) report.badLinks.push({ from: "(direct)", to: path, why: drawn.boundary ? "error screen" : drawn.notFound ? "not found" : s.errors[0] });
   const found = await s.page.evaluate(() => {
-    const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none"; };
+    // A button inside a closed <details> shows only after its summary is pressed (7.12: the ledger's "more anchored days").
+    const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); const shut = el.closest("details:not([open])"); return !(shut && !el.closest("summary")) && r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none"; };
     const links = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
     const buttons = [...document.querySelectorAll("button, [role=button]")]
       .map((b, i) => ({ i, ok: vis(b) && !b.disabled && b.getAttribute("aria-disabled") !== "true", already: b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-selected") === "true", label: (b.getAttribute("aria-label") || b.innerText || b.getAttribute("data-tip") || "").trim().slice(0, 60) }))
