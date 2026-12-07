@@ -2,11 +2,11 @@
  "pages": [
   {
    "id": "grade-20261203-h3",
-   "sha256": "97685398b740cac2eac6b3c62e5b289afe264f8e2bbde0f090933fbf25610dda"
+   "sha256": "e8df51b314226be3e3826dc0c3ab07614901e7f9b695f526dca5346e3a96fa51"
   },
   {
    "id": "en/grade-20261203-h3",
-   "sha256": "b4a033af07cbcf72402dc6e7748be0032bf750e1ffa2574dffb7ba18732b2664"
+   "sha256": "d12a5be512a119a42e17549623532493264e48fba1af77a0ee8a858d9792241e"
   },
   {
    "id": "seal-20261206",
@@ -42,11 +42,11 @@
   },
   {
    "id": "grade-20261202-h3",
-   "sha256": "9b8fd3d033ae8a1985c5d20b6c9f12108b3a3232308d3422fa445de7cbdb63fe"
+   "sha256": "9b04ffc463f528f4486c0091fd743ac6f4cbf6c3ccef22b08ce10e732908b2f4"
   },
   {
    "id": "en/grade-20261202-h3",
-   "sha256": "887d96390930070b6c0044392293bb4534b487375fa2f3c5a47454d87c6f567b"
+   "sha256": "ab5d626147bc9a2128d204bb6a986401839a064a57612506ede5155b2b16266b"
   },
   {
    "id": "seal-20261205",
@@ -58,11 +58,11 @@
   },
   {
    "id": "grade-20261201-h3",
-   "sha256": "d2f19e537ebc02f86787b0f7cd5e6a4e3a372a3ac019e0794f998c78fad5f3fd"
+   "sha256": "52d04f861de746599c79028e84c1b56090dfd6272155926c0cdefe49baf1583a"
   },
   {
    "id": "en/grade-20261201-h3",
-   "sha256": "26a5c7ef9e9beea9a14b69e704e939e7fb3cf8a729b72d7d46737fa715aa9391"
+   "sha256": "66e1b71ceea51b9bfcb5251f06cd80062454f9545002c60db31af3b8e918b681"
   },
   {
    "id": "seal-20261204",
@@ -111,6 +111,14 @@
   {
    "id": "en/seal-20261130",
    "sha256": "c4af17751b67ffa12d681c5c04fe29bcca31995b516bbdf69ef5cd4384b87792"
+  },
+  {
+   "id": "seal-20261207",
+   "sha256": "76e2223e9fe2233a00b7bf5a257c72a3f86d9c099a26afbf3c11c3b2638ba0ea"
+  },
+  {
+   "id": "en/seal-20261207",
+   "sha256": "d29cd617d9ff6b4c552429678a373c6f14c0dbf0b57574307518d72efaa3430f"
   }
  ]
 }
