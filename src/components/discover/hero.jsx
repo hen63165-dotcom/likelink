@@ -71,6 +71,8 @@ export function SearchBox({ value, onChange, onSubmit, autoFocus = false, big = 
       style={big ? { minHeight: 62 } : undefined}
       onSubmit={(e) => {
         e.preventDefault();
+        // An empty search puts the cursor in the box, so the press always answers.
+        if (!String(value || "").trim()) { ref.current?.focus(); return; }
         onSubmit?.(value);
       }}
     >
