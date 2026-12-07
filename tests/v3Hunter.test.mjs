@@ -631,7 +631,9 @@ test("a maker's label or model in capitals, and an accessory made for one brand,
   const add = (title, vec, shop) => { const k = String(++id); pool[k] = { id: k, title, category: "x", first: day(-3), seen: TODAY, orders: 40, shop: String(shop) }; items[k] = [[TODAY, 40]]; vectors[k] = vec; };
   drill.forEach((t, i) => add(t, axis(0), i + 1));
   for (const s of [4, 5, 6]) add("YINHE SATURN S1 Table Tennis Rubber Sticky Ping Pong Rubber Sheet with Medium Dense Sponge", axis(1), s);
-  for (const s of [7, 8, 9]) add("For Tesla New Model Y Juniper 2026 Car Seat Cover Nappa Leather Anti Fouling", axis(2), s);
+  // 7.12: Tesla joined the store gate's brand names (storeGate.js MORE_BRANDS), so a Tesla accessory is refused as a
+  // brand; an accessory for a maker that list does not name keeps the "made for one brand" reason.
+  for (const s of [7, 8, 9]) add("For Toyota Corolla 2026 Car Seat Cover Nappa Leather Anti Fouling", axis(2), s);
   const h = hunt({ pool, items, vectors }, TODAY);
   assert.deepEqual([h.tally.refused.brand, h.tally.refused.for_brand, h.tally.inBand], [2, 1, 0]);
 });

@@ -35,12 +35,15 @@ export function EditorialProductImage({ candidates = [], alt = "", ratio = "4 / 
   const src = list[i] || null;
   const next = () => { setReady(false); setI((x) => x + 1); };
   const img = useRef(null);
-  // A picture already in the browser's cache can finish before React listens: check it once it is on the page.
+  // A picture already in the browser's cache can finish before React listens: check it once it is on the page. Only a
+  // decoded picture is judged here (7.12: Safari reports a lazy picture it has not started loading as "complete" with
+  // no size, and treating that as broken skipped every picture of a tile off the first screen, so the tiles and cards
+  // of the trends page vanished on an iPhone). A broken picture still moves on through onError.
   useEffect(() => {
     const el = img.current;
-    if (!el || !el.complete) return;
-    if (el.naturalWidth > 0 && usable(el, minWidth)) setReady(true);
-    else if (el.naturalWidth > 0 || el.currentSrc) next();
+    if (!el || !el.complete || !(el.naturalWidth > 0)) return;
+    if (usable(el, minWidth)) setReady(true);
+    else next();
   }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
   const gaveUp = !src;
   useEffect(() => { if (gaveUp && onGiveUp) onGiveUp(); }, [gaveUp, onGiveUp]);

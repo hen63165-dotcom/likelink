@@ -108,10 +108,15 @@ export function characterRefusal(title = "") {
   return null;
 }
 
+// Brand and trademark names the frozen list in deals.js (pinned until 29.12) does not hold. 7.12: the channel's first
+// candidate was "a custom Spotify music player keychain" and an "ipad pro" glass kit; a name here refuses an item the
+// same way the frozen list does. Whole words only, so a plain word ("vans" for vans, "coach" for a bus) is never one.
+export const MORE_BRANDS = /(?<![\p{L}\d])(spotify|ipad|imac|ipod|apple\s*watch|iwatch|airtags?|magsafe|tesla|bmw|mercedes(?:-?benz)?|porsche|ferrari|lamborghini|maserati|bugatti|coca-?\s*cola|pepsi|netflix|red\s*bull|harley(?:-?davidson)?|air\s*jordan|yeezy|moncler|canada\s*goose|valentino|givenchy|dolce\s*(?:&|and)?\s*gabbana|armani|hugo\s*boss|montblanc|mont\s*blanc|kate\s*spade|marc\s*jacobs|vivienne\s*westwood|golden\s*goose|timberland|dr\.?\s*martens|alexander\s*mcqueen|goyard|bape|chrome\s*hearts|carhartt|patagonia|salomon|swatch|tag\s*heuer|cartier|polo\s*ralph|ספוטיפיי|אייפד|אפל\s*ווטש|טסלה|מרצדס|פורשה|פרארי|למבורגיני|קוקה\s*קולה|פפסי|נטפליקס|רד\s*בול|ג'ורדן|מונקלר|ולנטינו|ארמני|מונבלאן|טימברלנד|ד"ר\s*מרטינס|דוקטור\s*מרטינס)(?![\p{L}\d])/iu;
+
 export function identityRefusal(title = "") {
   const t = String(title || "");
   if (!t.trim()) return "no_title";
-  if (hasBrandName(t)) return "brand_name";
+  if (hasBrandName(t) || MORE_BRANDS.test(t)) return "brand_name";
   if (characterRefusal(t)) return "licensed_character";
   if (makerBrand(t) || modelCode(t)) return "brand_or_model";
   if (isNotListedKind(t)) return "unlisted_kind";

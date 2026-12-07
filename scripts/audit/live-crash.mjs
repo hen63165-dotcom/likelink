@@ -16,8 +16,10 @@ const ENGINES = [
   { name: "chromium-android", type: chromium, device: devices["Pixel 7"] },
 ];
 const FORWARD = /^\/(api|radar|media|\.well-known|ledger)\//;
-// SHOTS=<dir>: also photograph each page of the local build (the whole page, phone and computer) for a person's eye.
+// SHOTS=<dir>: also photograph each page (the whole page, phone and computer) for a person's eye; SHOT_BASES picks the
+// sites photographed ("local", "live" or "local,live"; the local build by default).
 const SHOTS = process.env.SHOTS || "";
+const SHOT_BASES = (process.env.SHOT_BASES || "local").split(",").map((s) => s.trim()).filter(Boolean);
 
 const clip = (s, n = 1600) => String(s || "").slice(0, n);
 
@@ -77,15 +79,18 @@ for (const base of bases) {
     }
   }
 }
-if (SHOTS && LOCAL) {
+if (SHOTS) {
   const { mkdirSync } = await import("node:fs");
   mkdirSync(SHOTS, { recursive: true });
   const desk = { name: "desktop", type: chromium, viewport: { width: 1366, height: 900 } };
-  for (const engine of [ENGINES[0], desk]) {
-    for (const path of PAGES) {
-      const file = `${SHOTS}/${engine.name}${path.replace(/[^a-z0-9]+/gi, "_") || "_home"}.png`;
-      const r = await visit(engine, LOCAL, path, file);
-      console.log(`shot ${file}: ${r.boundary ? "ERROR SCREEN" : "drawn"}`);
+  const shotBases = SHOT_BASES.map((b) => (b === "live" ? ["live", LIVE] : b === "local" && LOCAL ? ["local", LOCAL] : null)).filter(Boolean);
+  for (const [tag, base] of shotBases) {
+    for (const engine of [ENGINES[0], desk]) {
+      for (const path of PAGES) {
+        const file = `${SHOTS}/${tag}-${engine.name}${path.replace(/[^a-z0-9]+/gi, "_") || "_home"}.png`;
+        const r = await visit(engine, base, path, file);
+        console.log(`shot ${file}: ${r.boundary ? "ERROR SCREEN" : "drawn"}`);
+      }
     }
   }
 }

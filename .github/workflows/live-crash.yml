@@ -36,7 +36,8 @@ jobs:
           PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
           LOCAL: http://127.0.0.1:4173
           SHOTS: /tmp/shots
-          PAGES: ${{ github.event.inputs.pages || '/,/products' }}
+          SHOT_BASES: live,local
+          PAGES: ${{ github.event.inputs.pages || '/,/products,/trends,/studio' }}
         run: |
           npm ci --no-audit --no-fund >/dev/null
           npx vite build --minify false >/tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }

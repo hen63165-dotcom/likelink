@@ -55,6 +55,14 @@
 @media (min-width: 768px) {
   .lx .txh-tiles { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; overflow: visible; }
 }
+/* The dupes: five across on a computer, sideways on a phone. */
+@media (min-width: 768px) { .lx .txh-dupes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* A page's own head (the trends page), in the storefront's type. */
+.lx .txh-page-head { display: grid; gap: 10px; }
+.lx .txh-page-head .txh-hero-title, .lx .txh-page-head .txh-hero-sub { grid-area: auto; }
+.lx .txh-kicker { margin: 0; font-size: 13px; color: var(--lx-mute); }
+.lx .txh-kicker a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
 /* The kinds of a collection: the product on white, the name under it, centred (a store's "best categories"). */
 .lx .txh-kinds { margin-top: 14px; }
 @media (max-width: 767px) { .lx .txh-kinds { grid-auto-flow: row; grid-template-columns: 1fr 1fr; margin: 14px 0 0; padding: 0; overflow: visible; } }
