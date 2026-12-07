@@ -99,6 +99,17 @@
       ],
       "destination": "https://likelink.ai/:path*",
       "permanent": true
+    },
+    {
+      "source": "/((?!api/|admin|v2-|\\.well-known/|go/|l/|assets/|media/|radar/|proof/|snapshot/)[^.]*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "likelink2.vercel.app"
+        }
+      ],
+      "destination": "https://likelink.ai/$1",
+      "permanent": false
     }
   ],
   "rewrites": [
