@@ -7,11 +7,12 @@
 //   node scripts/radar-v3/money.mjs <radar state dir> <out dir>
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { richFeatures } from "../../src/lib/growth/radarModels.js";
 import { isSeasonal } from "../../src/lib/growth/freshRisers.js";
-import { MONEY, addDuel, addSheet, duelDueIds, duelSheet, dueIds, recordDuel, lastHot, moneyLines, moneySheet, pruneBook, rateOf, recordOutcomes, rememberHot } from "../../radar-v3/lib/money.js";
+import { MONEY, addDuel, addSheet, duelText, duelDueIds, duelSheet, dueIds, recordDuel, lastHot, moneyLines, moneySheet, pruneBook, rateOf, recordOutcomes, rememberHot } from "../../radar-v3/lib/money.js";
 
 export const MONEY_FILE = "money.enc";
 const list = (x) => (Array.isArray(x) ? x : x ? [x] : []);
@@ -86,7 +87,14 @@ async function main() {
     const sheet = moneySheet(today, reads, paces, book.seen || {}, { prev });
     book = rememberHot(addSheet(book, sheet), reads, today);
     // 🥊 The money duel's sheet, the same reads (the whole pool, the same morning).
-    if (!book.duel?.[today] && Object.keys(reads).length >= MONEY.duel.wide) book = addDuel(book, today, duelSheet(reads, paces, { zs }));
+    if (!book.duel?.[today] && Object.keys(reads).length >= MONEY.duel.wide) {
+      const ds = duelSheet(reads, paces, { zs, day: today });
+      // ⚖️ Sealed before any outcome: the sheet's SHA-256 is printed in this public log; the text stays encrypted
+      // in the hunter's state and is revealed with the grades, so anyone can recompute the hash.
+      const hash = createHash("sha256").update(duelText(today, ds)).digest("hex");
+      book = addDuel(book, today, { ...ds, hash });
+      console.log(`money duel sealed ${today}: sha256 ${hash} · sides ${["rank", "money", "noise", "noiseMoney", "random"].filter((k) => Array.isArray(ds[k])).join(", ")} · pool ${ds.pool}`);
+    }
     const c = (t) => sheet.counts[t] || { items: 0, twins: 0, pairs: 0 };
     const hot = Object.values(reads).filter((r) => Number.isFinite(r.hot) && r.hot > 0).length;
     const more = Object.values(reads).filter((r) => Number.isFinite(r.hot) && Number.isFinite(r.rate) && r.hot > r.rate).length;
