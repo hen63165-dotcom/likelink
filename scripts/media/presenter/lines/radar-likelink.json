@@ -1,6 +1,6 @@
 {
  "id": "presenter-radar-likelink",
- "about": "The second trial (the owner, 6.12: \"that he talks about the radar and about LikeLink\"). His real opening stays (\"נמאס לכם לחפש מוצרים בלי תוצאות? במקום לנחש, תכירו את הרדאר של לייקלינק\") and these lines follow it in his cloned voice. Every sentence is what is live today: the morning reading, the market check (saturated / buzz) the magic button and the radar run, the seal in advance with a Bitcoin timestamp and the public grade with the misses, the site where creators recommend products and the buyer buys at the store, the magic button that takes a link, and the comment word the AutoDM rule answers. Lines 1, 2 and 3 are the pilot's, which read back clean on 6.12.",
+ "about": "The second trial (the owner, 6.12: \"that he talks about the radar and about LikeLink\"). His real opening stays (\"נמאס לכם לחפש מוצרים בלי תוצאות? במקום לנחש, תכירו את הרדאר של לייקלינק\") and these lines follow it in his cloned voice. Every sentence is what is live today: the morning reading, the market check (saturated / buzz) the magic button and the radar run, the seal in advance with a Bitcoin timestamp and the public grade with the misses, the site where creators recommend products and the buyer buys at the store, the magic button that takes a link, and the comment word the AutoDM rule answers. Lines 1, 2 and 3 are the pilot's, which read back clean on 6.12. The last line is the pilot's own (7.12: \"רוצים את הקישור? כתבו רדאר\" read back as \"כתבו גדר\" in every take).",
  "lines": [
   {
    "say": "כל בוקר הוא בודק אילו מוצרים מתחילים לרוץ בחנויות.",
@@ -27,8 +27,8 @@
    "show": "ראיתם מוצר ברשת?|הדביקו קישור בכפתור הקסם"
   },
   {
-   "say": "רוצים את הקישור? כתבו רדאר בתגובות.",
-   "show": "רוצים את הקישור?|כתבו \"רדאר\" בתגובות"
+   "say": "רוצים לעקוב? כתבו רדאר בתגובות.",
+   "show": "רוצים לעקוב?|כתבו \"רדאר\" בתגובות"
   }
  ],
  "variants": [
