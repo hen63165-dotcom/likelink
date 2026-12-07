@@ -347,6 +347,10 @@
       "destination": "/"
     },
     {
+      "source": "/signin",
+      "destination": "/"
+    },
+    {
       "source": "/search",
       "destination": "/"
     },

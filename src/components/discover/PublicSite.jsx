@@ -7,6 +7,7 @@ import { PublicShell } from "./PublicShell";
 import { StatusPage } from "./status";
 import { JoinPage } from "./join";
 import { KeysPage } from "./keys";
+import { SignInPage } from "./signin";
 import { MagicPage } from "./magic";
 import { RadarPage } from "./radar";
 // 📖 The open proof ledger (/ledger): its own chunk, loaded only on that page.
@@ -126,6 +127,8 @@ function pageSEO(route, graph, lang) {
       return section("join");
     case "keys":
       return section("keys");
+    case "signin":
+      return { ...page("/signin", he ? "כניסה או הרשמה" : "Sign in or sign up", "כניסה לסטודיו של היוצרים עם מייל, או למנוי הרדאר עם מפתח גישה."), robots: "noindex,follow" };
     case "magic":
       return section("magic");
     case "radar":
@@ -220,6 +223,9 @@ export default function PublicSite({ route, navigate }) {
       break;
     case "keys":
       page = <KeysPage />;
+      break;
+    case "signin":
+      page = <SignInPage />;
       break;
     case "search":
       page = <SearchPage key={route.nav || "search"} graph={graph} />;

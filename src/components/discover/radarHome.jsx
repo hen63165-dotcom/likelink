@@ -4,21 +4,19 @@
 // function's pulse, verify, feed and plans; the existing radar's public board); before the first sealed
 // day the page says when the book opens, never a badge it has not earned. Voice: skill-zero-hype-authority.
 import React, { useEffect, useRef, useState } from "react";
-import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, KeyRound, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
+import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useL } from "./kit";
 import { StoreFront } from "./StoreFront.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { TIPS, statusTip } from "../../lib/v2/tips.js";
 import { CANCEL, GENESIS, HOME, anchorLine, ROUTES, countdown, envelopeSummary, hottestEnvelope, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, sealState, sealStateLine, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
-import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
 import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { CLOUD } from "../../constants/cloud.js";
 import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, lightOf, matchOf, measuredOf, nameStepUrl, nameUrl, nextStepUrl, otherProductLine, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
 import "./radarHome.css";
 import { SectionBoundary as SB } from "../SectionBoundary.jsx";
-import { SIGNIN_ORIGIN } from "../../lib/siteHosts.js";
 
 const nf = new Intl.NumberFormat("he-IL");
 const ils = (n) => `₪${nf.format(n)}`;
@@ -322,46 +320,6 @@ function Plans({ plans, open }) {
   );
 }
 
-function SignIn({ me }) {
-  const { L } = useL();
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
-  const signedIn = me && me.account;
-  const go = async () => {
-    // The passkeys are bound to the sign-in address (src/lib/siteHosts.js SIGNIN_ORIGIN): sign in there.
-    if (typeof window !== "undefined" && window.location.origin !== SIGNIN_ORIGIN && !/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) { window.location.assign(`${SIGNIN_ORIGIN}/v2-account`); return; }
-    if (!passkeysSupported()) { setMsg(L("הדפדפן הזה לא תומך במפתחות גישה. אפשר לפתוח את האתר בדפדפן עדכני.", "This browser does not support passkeys. Please open the site in a current browser.")); return; }
-    setBusy(true); setMsg("");
-    const o = await api("/auth/login/options", { method: "POST", body: {} });
-    if (o.status !== 200) { setBusy(false); setMsg(L("הכניסה לא נפתחה. אפשר לנסות שוב.", "Sign-in did not open. Please try again.")); return; }
-    let credential;
-    try { credential = await signWithPasskey(o.data.publicKey); } catch { setBusy(false); setMsg(L("הכניסה בוטלה.", "Sign-in was cancelled.")); return; }
-    const r = await api("/auth/login/verify", { method: "POST", body: { challengeId: o.data.challengeId, credential } });
-    setBusy(false);
-    if (r.status === 200) { window.location.assign("/v2-account"); return; }
-    setMsg(L("המפתח לא התקבל. אם עוד אין לך חשבון, אפשר לפתוח אחד.", "The passkey was not accepted. If you have no account yet, you can open one."));
-  };
-  return (
-    <section className="v2h-wrap v2h-signin" aria-labelledby="v2h-signin">
-      <div>
-        <h2 id="v2h-signin" className="v2h-h3"><KeyRound size={18} aria-hidden="true" /> {L("כניסה ביומטרית", "Biometric sign-in")}</h2>
-        <p className="v2h-sub">{signedIn
-          ? L(`החשבון שלך מחובר · מסלול ${me.account.tier === "business" ? "Business" : me.account.tier === "pro" ? "Pro" : "Free"}.`, `Your account is signed in · ${me.account.tier} plan.`)
-          : L("טביעת אצבע, זיהוי פנים או קוד המכשיר. בלי סיסמה ובלי מייל.", "Fingerprint, face or the device code. No password, no e-mail.")}</p>
-        {msg ? <p className="v2h-msg" role="status">{msg}</p> : null}
-      </div>
-      <div className="v2h-signin-actions">
-        {signedIn ? <a className="v2h-btn" href="/v2-account">{L("לחשבון שלי", "My account")}</a> : (
-          <>
-            <button type="button" className="v2h-btn" onClick={go} disabled={busy}>{busy ? L("פותח…", "Opening…") : L("כניסה עם Passkey", "Sign in with a passkey")}</button>
-            <a className="v2h-btn is-quiet" href="/v2-account">{L("פתיחת חשבון", "Open an account")}</a>
-          </>
-        )}
-      </div>
-    </section>
-  );
-}
-
 // The live check at the top of the page (the owner, 30.11: "the check box right under the headline, a paste button
 // inside it, a live example, a traffic light in one second"). A name or a link from any store or app (1.12) → the magic button's own
 // rate-limited door → the two measures V2's trap warnings rest on (how many listings already sell its name, whether the
@@ -621,7 +579,6 @@ export function RadarHome() {
   const verify = trustedVerify(rawVerify, latest);
   const board = useJson("/radar/board.json");
   const plans = useJson("/api/v2/plans");
-  const me = useJson("/api/v2/me");
   const [howOpen, setHowOpen] = useState(false);
   const verifyRef = useRef(null);
   const openVerify = () => { const d = verifyRef.current; if (!d) return; if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", ""); d.dispatchEvent(new Event("v2h-open")); };
@@ -663,7 +620,6 @@ export function RadarHome() {
       <SB name="HowItWorks" reset={rk}><HowItWorks pulse={pulse} verify={verify} board={board} open={howOpen} onToggle={setHowOpen} /></SB>
       <VerifyPanel dialogRef={verifyRef} />
       <SB name="Plans" reset={rk}><Plans plans={plans} open={plans?.on === true} /></SB>
-      <SignIn me={me} />
       <section className="v2h-wrap v2h-more-band" aria-labelledby="v2h-shop">
         <h2 id="v2h-shop" className="v2h-h3">{L("LikeLink ליוצרים ולחנויות", "LikeLink for creators and shops")}</h2>
         <p className="v2h-sub">{L("ההמלצות של היוצרים במקום אחד, עם קישור ישיר לחנות וגילוי נאות.", "Creators' picks in one place, with a direct store link and honest disclosure.")}</p>

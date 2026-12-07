@@ -46,7 +46,7 @@ test("home: the exact proof sentence and badge, the spec left to right, no hype"
   assert.match(page, /\{verified\s*\?\s*<button type="button" className="v2h-badge"/);
   assert.match(page, /<dl dir="ltr">/, "the technical spec is isolated left to right");
   assert.match(page, /<summary>\{L\(HOME\.spec/);
-  assert.match(page, /signWithPasskey\(o\.data\.publicKey\)/, "the passkey sign-in runs on the page");
+  assert.match(readFileSync(new URL("../src/components/discover/signin.jsx", import.meta.url), "utf8"), /\/v2-account/, "the passkey sign-in is one click away, on /signin (7.12)");
   assert.match(page, /\/api\/v2\/plans/);
   assert.doesNotMatch(page, /localStorage|sessionStorage/);
 });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { tipForHref } from "../lib/pageTips.js";
 
 /**
  * One explanation layer for the whole site: the public pages (.lx) and the Studio (.ll-studio). Hover (or keyboard focus)
@@ -13,10 +14,16 @@ export function HoverTips() {
 
   useEffect(() => {
     const find = (node) => {
-      const el = node instanceof Element ? node.closest("[data-tip], button[aria-label], a[aria-label]") : null;
+      const el = node instanceof Element ? node.closest("[data-tip], button[aria-label], a[aria-label], a[href]") : null;
       if (!el || !el.closest(".lx, .ll-studio") || el.hasAttribute("title") || el.hasAttribute("data-notip")) return null;
       const explicit = el.getAttribute("data-tip");
       if (explicit) return { el, text: explicit };
+      // A link to one of the site's places explains where it leads (src/lib/pageTips.js), like everywhere on the web.
+      if (el.tagName === "A") {
+        const lang = el.closest("[dir]")?.getAttribute("dir") === "ltr" ? "en" : "he";
+        const place = tipForHref(el.getAttribute("href"), lang);
+        if (place) return { el, text: place };
+      }
       if ((el.innerText || "").trim()) return null;
       const label = el.getAttribute("aria-label");
       return label ? { el, text: label } : null;

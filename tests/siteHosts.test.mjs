@@ -36,9 +36,12 @@ test("on likelink.ai, the passkey pages go to the sign-in address; www goes to t
   assert.ok(!on("likelink2.vercel.app").length, "the sign-in address itself redirects nowhere");
 });
 
-test("the home's passkey sign-in and the Instagram DM bot use the right address", () => {
-  const home = readFileSync("src/components/discover/radarHome.jsx", "utf8");
-  assert.match(home, /window\.location\.origin !== SIGNIN_ORIGIN/);
+test("the sign-in page's passkey door and the Instagram DM bot use the right address", () => {
+  // 7.12, the owner: the big passkey box left the home; the header's "כניסה / הרשמה" opens /signin, whose passkey
+  // door goes to the address the passkeys are bound to.
+  const page = readFileSync("src/components/discover/signin.jsx", "utf8");
+  assert.match(page, /const passkeyHref = `\$\{SIGNIN_ORIGIN\}\/v2-account`;/);
+  assert.doesNotMatch(readFileSync("src/components/discover/radarHome.jsx", "utf8"), /signWithPasskey|<SignIn /);
   const bot = readFileSync("scripts/instagram/comment-bot.mjs", "utf8");
   assert.match(bot, /import \{ SITE_ORIGIN as PRODUCTION_ORIGIN \} from "\.\.\/\.\.\/src\/lib\/siteHosts\.js"/);
 });
