@@ -79,7 +79,10 @@ for (const path of PAGES) {
     return { links, buttons };
   });
   for (const href of found.links) {
-    if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:") || href.startsWith("javascript:")) continue;
+    // Only http(s) and same-site paths are opened; every other scheme (mailto, tel, javascript, data, vbscript, …) is skipped.
+    if (!href || href.startsWith("#")) continue;
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href.trim());
+    if (scheme && !/^https?$/i.test(scheme[1])) continue;
     let u; try { u = new URL(href, `${BASE}${path}`); } catch { report.badLinks.push({ from: path, to: href, why: "unparseable" }); continue; }
     if (u.origin === new URL(BASE).origin) internalLinks.add(`${u.pathname}${u.search}`);
     else report.external.add(u.origin);
