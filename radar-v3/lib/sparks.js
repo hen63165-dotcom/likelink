@@ -13,6 +13,16 @@
 const EN = "abcdefghijklmnopqrstuvwxyz".split("");
 const KO = "가나다라마바사아자차카타파하".split("");
 const JA = "あかさたなはまやらわ".split("");
+const HE = "אבגדהוזחטיכלמנסעפצקרשת".split("");
+
+// 🔎 Google's own search box, in Israel and the world (the owner, 7.12, over a watch every celebrity in Israel wore
+// for weeks before a fan page called it a trend: "the radar must know it was born, like a baby just out of the
+// hospital, long before the whole world — every product, every category"). A thing people start to type shows in the
+// box's completions days before anyone writes about it; the same open host, Google's web box (never YouTube's
+// alone), after each category's opening word, every first letter in turn. The first word only names a category: the
+// thing is what the box adds after it.
+const WEB_HE = ["שעון", "תיק", "נעלי", "צמיד", "שרשרת", "עגילי", "טבעת", "משקפי", "כובע", "מעיל", "סוודר", "פיג'מה", "צעצוע", "מנורה", "כוס", "בושם", "טרנד", "דיופ"];
+const WEB_EN = ["trending", "viral", "watch", "bag", "shoes", "necklace", "earrings", "toy", "lamp", "cup", "dupe"];
 
 /** A maker's or an unboxer's opening words, per country. `kind`: what the completion's rest is expected to name. */
 export const SEEDS = Object.freeze([
@@ -28,6 +38,8 @@ export const SEEDS = Object.freeze([
   { id: "ja-squeeze", hl: "ja", gl: "jp", stem: "スクイーズ ", letters: JA },
   { id: "ja-handmade", hl: "ja", gl: "jp", stem: "手作り ", letters: JA },
   { id: "ja-100yen", hl: "ja", gl: "jp", stem: "100均 ", letters: JA },
+  ...WEB_HE.map((w) => ({ id: `he-web-${w}`, hl: "he", gl: "il", stem: `${w} `, letters: HE, web: true })),
+  ...WEB_EN.map((w) => ({ id: `en-web-${w}`, hl: "en", gl: "us", stem: `${w} `, letters: EN, web: true })),
 ].map(Object.freeze));
 
 export const SPARKS = Object.freeze({
@@ -50,6 +62,8 @@ export const seedQueries = (seed) => seed.letters.map((l) => `${seed.stem}${l}`)
 // Words that say how or where, never what.
 const FILLER_EN = new Set("easy at home step by tutorial for kids beginners video videos shorts short real cheap simple quick fast best new with without out of only and the a an in on to from asmr diy how make making made that works work no glue free ideas idea 2025 2026 2027".split(" "));
 const FILLER_KO = /만들기|만드는\s?법|방법|영상|추천|후기|리뷰|종류|가격|파는\s?곳|구매|쇼츠|asmr/gi;
+// A Hebrew completion's words that say how, where or for whom (never what), and the stores' names (a store is not a thing).
+const FILLER_HE = /(?:^|\s)(?:מחיר|מחירים|זול|זולים|זולה|איפה|לקנות|קונים|באינטרנט|ביקורות|המלצות|המלצה|לנשים|לגברים|לילדים|לילדות|לבנות|לבנים|מקורי|מקוריים|יד\s?שניה|אליאקספרס|עלי\s?אקספרס|שיין|טמו|אמזון|זארה|במבצע|מבצע|חנות|חנויות|סניפים|ב?תל\s?אביב|ב?ירושלים|ב?חיפה|20\d\d)(?=\s|$)/g;
 const FILLER_JA = /作り方|作ってみた|やり方|方法|動画|おすすめ|レビュー|種類|値段|売ってる|どこ|買ってみた|開封|新作|一覧|20\d\d|asmr/gi;
 
 /**
@@ -67,7 +81,7 @@ export function termOf(seed, completion) {
     if (!words.length || words.length > 4 || !words.some((w) => w.length >= 3)) return null;
     return words.join(" ");
   }
-  rest = rest.replace(seed.hl === "ko" ? FILLER_KO : FILLER_JA, " ").replace(/\s+/g, " ").trim();
+  rest = rest.replace(seed.hl === "ko" ? FILLER_KO : seed.hl === "he" ? FILLER_HE : FILLER_JA, " ").replace(/\s+/g, " ").trim();
   if (rest.length < 2 || rest.length > 24) return null;
   return rest;
 }
