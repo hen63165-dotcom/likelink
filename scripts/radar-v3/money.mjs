@@ -70,12 +70,13 @@ async function main() {
   if (!book.sheets?.[today]) {
     const pool = readJson(join(stateDir, "fresh.json"), {});
     const items = readJson(join(stateDir, "items.json"), {});
-    const paces = {};
+    const paces = {}, zs = {};
     for (const [id, e] of Object.entries(pool)) {
       if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(String(e.first || "")) || e.first > today || isSeasonal(e.title)) continue;
       const f = richFeatures(items[id], today);
       if (!f || f.o < MONEY.minOrders || !Number.isFinite(f.pace)) continue;
       paces[id] = f.pace;
+      if (Number.isFinite(f.z)) zs[id] = f.z;
     }
     const max = Number(process.env.MONEY_READ_MAX) || Infinity; // a push reads a small practice sample only
     // The whole pool is read every morning: "joined" needs each item's hot rate on the morning before.
@@ -85,7 +86,7 @@ async function main() {
     const sheet = moneySheet(today, reads, paces, book.seen || {}, { prev });
     book = rememberHot(addSheet(book, sheet), reads, today);
     // 🥊 The money duel's sheet, the same reads (the whole pool, the same morning).
-    if (!book.duel?.[today] && Object.keys(reads).length >= MONEY.duel.wide) book = addDuel(book, today, duelSheet(reads, paces));
+    if (!book.duel?.[today] && Object.keys(reads).length >= MONEY.duel.wide) book = addDuel(book, today, duelSheet(reads, paces, { zs }));
     const c = (t) => sheet.counts[t] || { items: 0, twins: 0, pairs: 0 };
     const hot = Object.values(reads).filter((r) => Number.isFinite(r.hot) && r.hot > 0).length;
     const more = Object.values(reads).filter((r) => Number.isFinite(r.hot) && Number.isFinite(r.rate) && r.hot > r.rate).length;
