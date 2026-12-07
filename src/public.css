@@ -1626,7 +1626,7 @@ body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: #FAF9F7; }
   --lx-live: #10b981;
   --lx-live-on-dark: #34d399;
   --lx-kicker: #71717a;
-  --lx-top-bg: rgba(251, 251, 253, 0.84);
+  --lx-top-bg: rgba(251, 251, 253, 0.97);
   --lx-sky: #f4f4f5;
   --lx-sky-2: #e4e4e7;
   --lx-sky-3: #d4d4d8;
@@ -1650,7 +1650,7 @@ body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: #FAF9F7; }
   --lx-shadow-lift: 0 28px 56px -20px rgba(0, 0, 0, 0.75);
   --lx-cta: #fafafa;
   --lx-kicker: #a1a1aa;
-  --lx-top-bg: rgba(9, 9, 11, 0.82);
+  --lx-top-bg: rgba(9, 9, 11, 0.97);
   --lx-sky: #141417;
   --lx-sky-2: #1c1c20;
   --lx-sky-3: #27272a;
