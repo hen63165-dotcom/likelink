@@ -14,7 +14,7 @@
 import { rankTrending, showcaseReady } from "./trendRank.js";
 import { groupOf, imageCandidates } from "./editorial.js";
 import { PHOTO_PICKS } from "./photoPicks.js";
-import { cleanImage } from "../looks.js";
+import { cleanImage, STORE_GALLERY_PICKS } from "../looks.js";
 import { isNewOnShelf, joinedAt, NEW_DAYS } from "../storeShelf.js";
 import { productKind, shopGroups } from "../siteMap.js";
 import { dupeLooks, lookOfProduct } from "../dupeLooks.js";
@@ -33,7 +33,11 @@ export const SLIDES = 4;
 
 /** The product's pictures, cleanest first, only safe addresses. */
 export function picturesOf(product) {
-  return imageCandidates(product).filter((u) => SAFE_IMG.test(String(u || "")) && !SHOWCASE_SKIP.has(u));
+  // Earrings worn on the model are a close-up of an ear on a big frame (7.12): the held and laid-out photos go first.
+  const worn = productKind(product) === "earrings"
+    ? new Set((STORE_GALLERY_PICKS[product?.id] || []).filter((x) => x.kind === "worn").map((x) => x.url))
+    : null;
+  return imageCandidates(product).filter((u) => SAFE_IMG.test(String(u || "")) && !SHOWCASE_SKIP.has(u) && !(worn && worn.has(u)));
 }
 
 /** True when a person or the photo runner checked this product's first picture (a clean frame or a chosen photo). */
