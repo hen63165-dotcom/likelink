@@ -59,6 +59,7 @@
 @media (min-width: 768px) { .lx .txh-dupes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 /* A page's own head (the trends page), in the storefront's type. */
 .lx .txh-page-head { display: grid; gap: 10px; }
+.lx .txh-page-head .txh-hero-title, .lx .txh-page-head .txh-hero-sub { grid-area: auto; }
 .lx .txh-kicker { margin: 0; font-size: 13px; color: var(--lx-mute); }
 .lx .txh-kicker a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
