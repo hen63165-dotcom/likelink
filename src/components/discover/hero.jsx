@@ -48,6 +48,7 @@ export function SearchBox({ value, onChange, onSubmit, autoFocus = false, big = 
   const ref = useRef(null);
   const fileRef = useRef(null);
   const [listening, setListening] = useState(false);
+  const [emptyHint, setEmptyHint] = useState(false);
   // Voice: the browser's own speech recognition (no provider, no upload by us).
   function listen() {
     if (!SpeechRec || listening) return;
@@ -72,7 +73,8 @@ export function SearchBox({ value, onChange, onSubmit, autoFocus = false, big = 
       onSubmit={(e) => {
         e.preventDefault();
         // An empty search puts the cursor in the box, so the press always answers.
-        if (!String(value || "").trim()) { ref.current?.focus(); return; }
+        if (!String(value || "").trim()) { ref.current?.focus(); setEmptyHint(true); return; }
+        setEmptyHint(false);
         onSubmit?.(value);
       }}
     >
@@ -111,6 +113,7 @@ export function SearchBox({ value, onChange, onSubmit, autoFocus = false, big = 
         <span className="hidden sm:inline">{L("חיפוש", "Search")}</span>
         <span className="sm:hidden"><SearchIcon size={19} /></span>
       </button>
+      {emptyHint && !String(value || "").trim() ? <p className="lx-search-hint" role="status">{L("כתבו שם של מוצר, יוצר או קטגוריה", "Type a product, a creator or a category")}</p> : null}
     </form>
   );
 }

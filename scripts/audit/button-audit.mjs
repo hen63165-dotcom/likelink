@@ -117,7 +117,11 @@ for (const path of PAGES) {
     let chooser = false;
     s.page.once("filechooser", () => { chooser = true; });
     const errsBefore = s.errors.length;
-    try { await el.scrollIntoViewIfNeeded({ timeout: 3000 }); await el.click({ timeout: 4000 }); } catch (e) { report.broken.push({ page: path, button: b.label, why: `click: ${clip(e.message, 120)}` }); await s.context.close(); continue; }
+    try { await el.scrollIntoViewIfNeeded({ timeout: 3000 }); await el.click({ timeout: 4000 }); } catch (e) {
+      // Name the element itself, so a button without a label can be found in the code.
+      const html = await el.evaluate((n) => n.outerHTML.slice(0, 200)).catch(() => "");
+      report.broken.push({ page: path, button: b.label || clip(html, 200), why: `click: ${clip(e.message, 120)}` }); await s.context.close(); continue;
+    }
     await s.page.waitForTimeout(1800);
     report.pressed += 1;
     let after;
