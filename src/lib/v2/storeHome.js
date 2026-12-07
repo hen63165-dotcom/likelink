@@ -14,18 +14,30 @@
 import { rankTrending, showcaseReady } from "./trendRank.js";
 import { groupOf, imageCandidates } from "./editorial.js";
 import { PHOTO_PICKS } from "./photoPicks.js";
-import { cleanImage } from "../looks.js";
+import { cleanImage, STORE_GALLERY_PICKS } from "../looks.js";
 import { isNewOnShelf, joinedAt, NEW_DAYS } from "../storeShelf.js";
 import { productKind, shopGroups } from "../siteMap.js";
 import { dupeLooks, lookOfProduct } from "../dupeLooks.js";
 
 const SAFE_IMG = /^(?:https:\/\/|\/(?!\/))[^\s"'<>]+$/;
+// Pictures kept off the storefront's big frames (the owner, 7.12: the close-up of an ear on the jewellery tile read as
+// a body part, not a piece of jewellery: "find a more professional picture, one that gives a luxurious show").
+// The product keeps them in its own gallery; the storefront takes the next picture or the next product.
+export const SHOWCASE_SKIP = new Set([
+  "https://ae-pic-a1.aliexpress-media.com/kf/S1ce2cdd4d7a846be947e1e00a03ecbacQ.png",
+  "https://ae-pic-a1.aliexpress-media.com/kf/Sb09326a7d96b40acbec26c46524e1347w.png",
+]);
 export const ROW_MAX = 10;
 export const HERO_PICTURES = 3;
+export const SLIDES = 4;
 
 /** The product's pictures, cleanest first, only safe addresses. */
 export function picturesOf(product) {
-  return imageCandidates(product).filter((u) => SAFE_IMG.test(String(u || "")));
+  // Earrings worn on the model are a close-up of an ear on a big frame (7.12): the held and laid-out photos go first.
+  const worn = productKind(product) === "earrings"
+    ? new Set((STORE_GALLERY_PICKS[product?.id] || []).filter((x) => x.kind === "worn").map((x) => x.url))
+    : null;
+  return imageCandidates(product).filter((u) => SAFE_IMG.test(String(u || "")) && !SHOWCASE_SKIP.has(u) && !(worn && worn.has(u)));
 }
 
 /** True when a person or the photo runner checked this product's first picture (a clean frame or a chosen photo). */
@@ -128,7 +140,63 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
   const inRows = new Set([...freshRow, ...deals].map((p) => String(p.id)));
   const picks = ranked.filter((p) => !inRows.has(String(p.id))).slice(0, ROW_MAX);
 
-  return { count: shown.length, hero, places, fresh: freshRow, jewelry, dupes: dupes.length >= 3 ? dupes : [], deals, picks };
+  // The big store's opening (the owner, 7.12, with Terminal X's first screens: "a crazy landing page like theirs, or
+  // better"): one wide campaign picture, and full-width banners of the places that hold the most products. The campaign
+  // is a person wearing it (fashion first, then accessories, jewellery, beauty), never a close-up of an ear (7.12's
+  // screenshot) when a worn look exists; it is the first hero tile's product, so it is never a second picture.
+  const ORDER = ["fashion", "accessories", "jewelry", "beauty"];
+  const rankOf = (t) => { const p = shown.find((x) => String(x.id) === t.id); const i = ORDER.indexOf(groupOf(p)); return i < 0 ? 9 : i; };
+  const campaignTile = [...heroTiles].sort((a, b) => rankOf(a) - rankOf(b))[0] || null;
+  const campaign = campaignTile ? { ...campaignTile, group: groupOf(shown.find((x) => String(x.id) === campaignTile.id)) } : null;
+  // Two banners of the wearable places beside the campaign's own, each with a picture of its own (never a tile's).
+  const BANNER_ORDER = ["jewelry", "fashion", "accessories", "beauty", "home"];
+  const banners = [];
+  for (const id of BANNER_ORDER) {
+    if (banners.length >= 2) break;
+    if (campaign && id === campaign.group) continue;
+    const g = places.find((x) => x.id === id);
+    if (!g) continue;
+    const inside = ranked.filter((p) => groupOf(p) === id);
+    let pic = null;
+    // A banner is a picture a person or the photo runner checked (7.12: a bag's store photo with its size lines drawn
+    // on it filled a whole screen); a place without one has no banner.
+    for (const p of inside.filter(checkedPicture)) { pic = take(p); if (pic) break; }
+    if (pic) banners.push({ id: g.id, he: g.he, en: g.en, count: g.count, to: g.to, images: pic.images });
+  }
+  const maxDeal = deals.length ? Math.round(Math.max(...deals.map(dealPct))) : 0;
+  const strip = deals.length
+    ? { kind: "deal", count: deals.length, pct: maxDeal, to: "/products?only=deal" }
+    : fresh.length ? { kind: "new", count: fresh.length, days: NEW_DAYS, to: "/products?only=new" } : null;
+
+  // The rotating pictures (the owner, 7.12: "a square with pictures changing on it, like a video, like Terminal X"):
+  // each big frame carries its own first picture and then up to SLIDES-1 more from the same place's products, checked
+  // pictures first, each product's first picture only, never a picture already the first frame of another tile.
+  const firstFrames = new Set([...heroTiles, ...places, ...banners, ...dupes].map((x) => x.images[0]));
+  const slidesFrom = (pool, first) => {
+    const out = [first];
+    const seen = new Set(first);
+    for (const p of [...pool.filter(checkedPicture), ...pool.filter((p) => !checkedPicture(p))]) {
+      if (out.length >= SLIDES) break;
+      const u = picturesOf(p)[0];
+      if (!u || seen.has(u) || firstFrames.has(u)) continue;
+      seen.add(u);
+      out.push([u]);
+    }
+    return out;
+  };
+  const inGroup = (id) => ranked.filter((p) => groupOf(p) === id);
+  if (campaign) {
+    const pool = heroTiles.filter((t) => t.id !== campaign.id).map((t) => shown.find((p) => String(p.id) === t.id)).filter(Boolean);
+    campaign.slides = [campaign.images, ...pool.map((p) => picturesOf(p)).filter((x) => x.length)].slice(0, SLIDES);
+    if (campaign.slides.length < SLIDES) {
+      const more = slidesFrom([...fresh, ...ranked].filter((p) => ["fashion", "accessories", "jewelry", "beauty"].includes(groupOf(p))), campaign.images);
+      for (const sl of more.slice(1)) if (campaign.slides.length < SLIDES && !campaign.slides.some((x) => x[0] === sl[0])) campaign.slides.push(sl);
+    }
+  }
+  for (const b of banners) b.slides = slidesFrom(inGroup(b.id), b.images);
+  for (const g of places) g.slides = slidesFrom(inGroup(g.id), g.images).slice(0, 3);
+
+  return { count: shown.length, hero, campaign, banners, strip, places, fresh: freshRow, jewelry, dupes: dupes.length >= 3 ? dupes : [], deals, picks };
 }
 
 /**

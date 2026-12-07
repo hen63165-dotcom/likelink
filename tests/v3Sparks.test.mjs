@@ -16,7 +16,7 @@ const seed = (id) => SEEDS.find((s) => s.id === id);
 
 test("the seeds: makers' and unboxers' opening words in the US, Korea and Japan; no key, never YouTube's API or pages", () => {
   assert.ok(SEEDS.length >= 10);
-  assert.deepEqual([...new Set(SEEDS.map((s) => s.gl))].sort(), ["jp", "kr", "us"]);
+  assert.deepEqual([...new Set(SEEDS.map((s) => s.gl))].sort(), ["il", "jp", "kr", "us"]);
   for (const s of SEEDS) { assert.ok(s.stem.endsWith(" ") && s.letters.length >= 10, s.id); assert.equal(seedQueries(s).length, s.letters.length); }
   assert.equal(seedQueries(seed("en-make"))[1], "how to make a b");
   const src = readFileSync("scripts/radar-v3/sparks.mjs", "utf8") + readFileSync("radar-v3/lib/sparks.js", "utf8");
@@ -81,7 +81,7 @@ test("one morning on the runner: every seed asked through the open box; a half-r
   assert.deepEqual([...new Set(asked.map((u) => `${u.searchParams.get("hl")}-${u.searchParams.get("gl")}`))].sort(), ["en-us", "ko-kr"]);
   assert.deepEqual(mine.sparks.seeds["en-make"].days, [day(0)]);
   assert.ok(Object.keys(mine.sparks.seeds["en-make"].seen).length >= 20);
-  assert.match(logs[0], /^sparks from YouTube's own search box .*seeds 2: read now 2, read earlier today 0, unread 0 .*seeds still filling their memory \(3 mornings\) 2 · new today 0$/);
+  assert.match(logs[0], /^sparks from Google's and YouTube's own search boxes .*seeds 2: read now 2, read earlier today 0, unread 0 .*seeds still filling their memory \(3 mornings\) 2 · new today 0$/);
   assert.ok(!logs.join("\n").includes("zzwobbler"), "a completion in the log");
   // The same morning again: nothing is asked.
   const n = asked.length;
@@ -125,4 +125,27 @@ test("a spark has a name and no picture: the stores' own best seller stands wher
   assert.deepEqual([got[1].verdict, got[1].similar, got[1].p], ["NO_LISTING_HOLDS_THE_NAME", 1, undefined]);
   // Without the eye there is no second key, so nothing is asked.
   assert.deepEqual(await namePass({ mine, things: [{ key: "k", name: "nano tape bubble" }], today: day(0), eye: null, measure }), []);
+});
+
+// 🔎 Google's web box in Israel and the world (the owner, 7.12: "like a baby just born, before the whole world").
+test("Google's web box in Hebrew: every category's first word, the thing it adds, stores and 'how much' dropped", () => {
+  const web = SEEDS.filter((s) => s.web);
+  assert.ok(web.some((s) => s.gl === "il" && s.hl === "he") && web.some((s) => s.gl === "us" && s.hl === "en"));
+  const watch = seed("he-web-שעון");
+  assert.equal(seedQueries(watch).length, 22);
+  assert.equal(termOf(watch, "שעון who cares"), "who cares");
+  assert.equal(termOf(watch, "שעון דלולו מחיר"), "דלולו");
+  assert.equal(termOf(watch, "שעון לבן לנשים זול"), "לבן");
+  assert.equal(termOf(watch, "שעון מחיר"), null);
+  assert.equal(termOf(watch, "תיק שחור"), null); // another category's completion is never this seed's
+});
+
+test("a web seed asks Google's own box, a video seed YouTube's", async () => {
+  const asked = [];
+  const fake = async (url) => { asked.push(String(url)); return String(url).includes("robots.txt") ? new Response("User-agent: *\nAllow: /", { status: 200 }) : new Response(JSON.stringify(["q", []]), { status: 200 }); };
+  const two = SEEDS.filter((s) => s.id === "en-make" || s.id === "he-web-שעון");
+  await sparkPass({ mine: {}, today: "2026-12-07", fetchImpl: fake, seeds: two });
+  const box = asked.filter((u) => !u.includes("robots"));
+  assert.ok(box.some((u) => u.includes("ds=yt") && u.includes("how+to+make")));
+  assert.ok(box.some((u) => !u.includes("ds=") && u.includes("gl=il")));
 });
