@@ -14,6 +14,30 @@
 // Read only: it imports the frozen radar's own proof rule and changes nothing of it. Pure: no network, no file.
 import { provenOf } from "../growth/radarPromise.js";
 
+/**
+ * The radar's own pick in the sealed blind test, by its sealed protocol (radarVersus.js VERSUS_PROTOCOL: "the radar's
+ * pick: each morning the rule with the best graded record so far … the simple ranking when it leads") — the `leader`
+ * row, exactly as the frozen 30-day report reads it (radarScorecard.js: the leader's duel once it has a graded
+ * morning, else the v1 sheets' pick). Never the `radar` row: that is the retired low-end rule ("it orders nothing
+ * since 28.11"); on 6.12 the reviewer's kit showed it as the radar's pick (19% against 32.3%) by mistake.
+ */
+export function radarPickOf(row = {}) {
+  const ld = row.leaderDuel || {};
+  const hasLeader = (Number(ld.wins) || 0) + (Number(ld.losses) || 0) + (Number(ld.ties) || 0) > 0;
+  const rule = hasLeader ? "leader" : "pick";
+  const raw = row[rule] || {};
+  const of = Number.isFinite(raw.of) ? raw.of : 0;
+  const hits = Number.isFinite(raw.hits) ? raw.hits : 0;
+  const d = (hasLeader ? row.leaderDuel : row.pickDuel) || {};
+  const int = (x) => (Number.isInteger(x) ? x : 0);
+  return {
+    rule,
+    side: { hits, of, rate: Number.isFinite(raw.rate) ? raw.rate : of ? Math.round((hits / of) * 1000) / 10 : null },
+    duel: { wins: int(d.wins), losses: int(d.losses), ties: int(d.ties) },
+    leads: Array.isArray(row.leads) ? row.leads.filter((x) => typeof x === "string").slice(-10) : [],
+  };
+}
+
 export const PROVEN_BAR = Object.freeze({
   minGraded: 50, // graded picks a side before momentum is a statement
   p: 0.01, // one-sided Fisher exact test, the ranking above chance
@@ -118,17 +142,19 @@ export function provenFacts(board, { bar = PROVEN_BAR } = {}) {
     else if (below) testing.push({ id: `chance-${c.h}`, he: `הסיכוי ל־${c.h} ימים: על ${he(c.n)} מקרים שקיבלו ציון הוא עדיין פחות מדויק מהשיעור הבסיסי (${fmt(c.baseRate)}%). נמדד כל בוקר.`, en: `The ${c.h}-day chance: over ${en(c.n)} graded cases it is still less accurate than the base rate (${fmt(c.baseRate)}%). Measured every morning.` });
   }
 
-  // 4. The radar's own pick in the sealed blind test, against the simple ranking.
+  // 4. The radar's own pick in the sealed blind test, against the simple ranking: the protocol's pick (radarPickOf).
   const v3 = (Array.isArray(board.versus?.horizons) ? board.versus.horizons : []).find((x) => x?.h === 3);
-  if (num(v3?.pick?.of) > 0 && num(v3?.rank?.of) > 0) {
-    const d = v3.pickDuel || {};
-    const lead = v3.pick.rate > v3.rank.rate ? { he: "הבחירה של הרדאר מובילה כרגע", en: "the radar's pick leads for now" } : v3.pick.rate < v3.rank.rate ? { he: "הדירוג הפשוט מוביל כרגע", en: "the simple ranking leads for now" } : { he: "שוויון כרגע", en: "level for now" };
+  const mine = v3 ? radarPickOf(v3) : null;
+  if (num(mine?.side?.of) > 0 && num(v3?.rank?.of) > 0) {
+    const d = mine.duel;
+    const pr = num(mine.side.rate);
+    const lead = d.wins > d.losses ? { he: "הבחירה של הרדאר מובילה כרגע", en: "the radar's pick leads for now" } : d.wins < d.losses ? { he: "הדירוג הפשוט מוביל כרגע", en: "the simple ranking leads for now" } : { he: "שוויון כרגע", en: "level for now" };
     const report = dm(board.versus?.protocol?.report);
     const reportEn = dmEn(board.versus?.protocol?.report);
     testing.push({
       id: "blind-test",
-      he: `המבחן העיוור, 3 ימים: הבחירה של הרדאר ${fmt(v3.pick.rate)}% מול הדירוג הפשוט ${fmt(v3.rank.rate)}%, ${lead.he} (בקרים: ${d.wins ?? 0} ניצחונות, ${d.losses ?? 0} הפסדים, ${d.ties ?? 0} תיקו).${report ? ` הדוח החתום ב־${report}.` : ""}`,
-      en: `The blind test, 3 days: the radar's pick ${fmt(v3.pick.rate)}% against the simple ranking ${fmt(v3.rank.rate)}%, ${lead.en} (mornings: ${d.wins ?? 0} won, ${d.losses ?? 0} lost, ${d.ties ?? 0} tied).${reportEn ? ` The sealed report on ${reportEn}.` : ""}`,
+      he: `המבחן העיוור, 3 ימים: הבחירה של הרדאר ${fmt(pr)}% מול הדירוג הפשוט ${fmt(v3.rank.rate)}%, ${lead.he} (בקרים: ${d.wins} ניצחונות, ${d.losses} הפסדים, ${d.ties} תיקו).${report ? ` הדוח החתום ב־${report}.` : ""}`,
+      en: `The blind test, 3 days: the radar's pick ${fmt(pr)}% against the simple ranking ${fmt(v3.rank.rate)}%, ${lead.en} (mornings: ${d.wins} won, ${d.losses} lost, ${d.ties} tied).${reportEn ? ` The sealed report on ${reportEn}.` : ""}`,
     });
   }
 

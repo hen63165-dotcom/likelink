@@ -1,0 +1,61 @@
+name: Live crash probe
+# Opens the live site in WebKit (an iPhone) and Chromium (an Android phone), and an unminified build of the branch
+# whose data reads are answered by the live site, and prints what breaks a page (scripts/audit/live-crash.mjs).
+# Read only: nothing is clicked, written or posted.
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: "Comma-separated paths"
+        default: "/,/products"
+  push:
+    branches: ["claude/likelink2-design-execution-f0ga6q"]
+    paths: ["scripts/audit/live-crash.mjs", ".github/workflows/live-crash.yml", "src/components/discover/StoreFront.jsx", "src/components/discover/storeFront.css", "src/lib/v2/storeHome.js"]
+permissions:
+  # write: the branch's page photographs go to the ops/page-shots branch (overwritten each run)
+  contents: write
+concurrency:
+  group: live-crash-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    # Playwright's own image: WebKit and Chromium with their libraries (the runner's newer Ubuntu has no WebKit deps).
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the Playwright module (the browsers come with the image)
+        run: npm install --prefix /tmp/pw --no-audit --no-fund playwright@1.56.1 >/dev/null
+      - name: Build this branch unminified, serve it on the runner, and probe (one step, so the server lives)
+        env:
+          PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
+          LOCAL: http://127.0.0.1:4173
+          SHOTS: /tmp/shots
+          SHOT_BASES: live,local
+          PAGES: ${{ github.event.inputs.pages || '/,/products,/trends,/studio' }}
+        run: |
+          npm ci --no-audit --no-fund >/dev/null
+          npx vite build --minify false >/tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+          npx vite preview --port 4173 --strictPort --host 127.0.0.1 >/tmp/preview.log 2>&1 &
+          node -e 'const t=Date.now();(async function w(){try{await fetch("http://127.0.0.1:4173/");}catch{if(Date.now()-t<30000)return setTimeout(w,500);}})()'
+          node scripts/audit/live-crash.mjs
+      - name: Publish the branch's page photographs to the ops/page-shots branch
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          [ -d /tmp/shots ] && [ -n "$(ls -A /tmp/shots)" ] || exit 0
+          cd /tmp/shots
+          printf 'Photographs of the branch build by the Live crash probe, run %s (%s). Overwritten on every run.\n' "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > README.md
+          git init -q -b ops/page-shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Page photographs, run $GITHUB_RUN_ID"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ops/page-shots

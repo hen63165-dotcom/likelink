@@ -22,6 +22,8 @@ export function parsePath(pathname) {
   if (parts[0] === "size") return { type: "size" };
   if (parts[0] === "status") return { type: "status" };
   if (parts[0] === "join") return { type: "join" };
+  if (parts[0] === "keys") return { type: "keys" };
+  if (parts[0] === "signin") return { type: "signin" };
   if (parts[0] === "search") return { type: "search" };
   if (parts[0] === "saved") return { type: "saved" };
   if (parts[0] === "wish") return { type: "wish" };

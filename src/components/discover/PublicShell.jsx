@@ -3,14 +3,17 @@
 // every page in plain words, a quiet dock on mobile and a light footer. Light
 // and carbon-dark themes follow the device until the visitor picks one. The
 // Studio is a separate, dark surface — the header only links to it.
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CirclePlus, CircleUserRound, Home, Menu, Moon, Radar, ScanSearch, Search, ShoppingBag, Sun, X, Languages } from "lucide-react";
 import { Go, HoverTips, useL } from "./kit";
 import { withBase } from "../../lib/basePath.js";
 import { PREFERRED_SOURCE, preferredSourceLive } from "../../lib/growth/preferredSource.js";
 import { socialProfiles } from "../../lib/growth/socialAccounts.js";
-import { visibleMenu } from "../../lib/siteMap.js";
+import { shopGroups, shopKinds, visibleMenu } from "../../lib/siteMap.js";
 import { HeaderBag, HeaderSaved, SavedDrawer } from "./AuraDrawers.jsx";
+import { editorialTitle } from "../../lib/v2/editorial.js";
+import { isNewOnShelf, isRealDeal } from "../../lib/storeShelf.js";
+import { dupeLooks } from "../../lib/dupeLooks.js";
 
 const THEME_KEY = "ll_theme";
 const PAPER = { light: "#fbfbfd", dark: "#09090b" }; // the editorial canvas (public.css --lx-paper)
@@ -120,9 +123,25 @@ function LangToggle() {
   );
 }
 
-function HeaderSearch({ navigate }) {
-  const { L } = useL();
+// Suggestions while typing (the owner, 7.12: "typing words and completing words, easy and clear"): the kinds of item
+// the shop holds and its products' own names, offered by the browser's native list as the visitor types.
+export function searchSuggestions(products = [], he = true, max = 120) {
+  const out = new Set();
+  for (const k of shopKinds(products)) out.add(he ? k.he : k.en);
+  for (const g of shopGroups(products)) out.add(he ? g.he : g.en);
+  for (const p of Array.isArray(products) ? products : []) {
+    if (out.size >= max) break;
+    let t = "";
+    try { t = String(editorialTitle(p) || "").trim(); } catch { t = ""; }
+    if (t && t.length <= 60) out.add(t);
+  }
+  return [...out].filter(Boolean);
+}
+
+function HeaderSearch({ navigate, graph }) {
+  const { L, he } = useL();
   const [q, setQ] = useState("");
+  const options = useMemo(() => searchSuggestions(graph?.products || [], he), [graph, he]);
   return (
     <form
       role="search"
@@ -134,7 +153,8 @@ function HeaderSearch({ navigate }) {
     >
       <Search size={17} aria-hidden="true" />
       <label className="lx-sr" htmlFor="lx-header-q">{L("חיפוש", "Search")}</label>
-      <input id="lx-header-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש מוצרים ויוצרים", "Search products and creators")} enterKeyHint="search" />
+      <input id="lx-header-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש מוצרים ויוצרים", "Search products and creators")} enterKeyHint="search" list="lx-header-q-list" autoComplete="off" data-tip={L("מקלידים שם של מוצר או סוג, ומופיעות השלמות מהחנות", "Type a product or a kind and the shop's completions appear")} />
+      <datalist id="lx-header-q-list">{options.map((o) => <option key={o} value={o} />)}</datalist>
     </form>
   );
 }
@@ -351,6 +371,34 @@ function useSearchShortcut(navigate) {
   }, [navigate]);
 }
 
+/**
+ * The store's categories in one row under the header, like a big fashion store's top menu (the owner, 6.12,
+ * Terminal X: "JUST LANDED · ON SALE · women · men · kids…"). Desktop only (a phone has the side drawer). A link is
+ * listed only when it opens products: "חדש באתר" with products added in the last 14 days, "מבצעים" with a real deal by
+ * the radar's own price record, each category with the products it holds.
+ */
+function CategoryNav({ graph }) {
+  const { L, he } = useL();
+  const products = graph?.products || [];
+  if (!products.length) return null;
+  const here = typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "";
+  const items = [];
+  if (products.some((p) => isNewOnShelf(p))) items.push({ to: "/products?only=new", he: "חדש באתר", en: "New in" });
+  if (products.some((p) => isRealDeal(p))) items.push({ to: "/products?only=deal", he: "מבצעים", en: "On sale", sale: true });
+  if (dupeLooks(products).length >= 3) items.push({ to: "/trends", he: "דיופים", en: "Dupes" });
+  for (const g of shopGroups(products)) items.push({ to: g.to, he: g.he, en: g.en });
+  items.push({ to: "/radar", he: "הרדאר", en: "The radar" });
+  return (
+    <nav className="tx-catnav" aria-label={L("קטגוריות החנות", "Shop categories")}>
+      <ul>
+        {items.map((it) => (
+          <li key={it.to}><Go to={it.to} className={it.sale ? "is-sale" : undefined} aria-current={here.endsWith(it.to) ? "page" : undefined}>{he ? it.he : it.en}</Go></li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export function PublicShell({ routeType, navigate, children, immersive = false, graph = null }) {
   const { L, he } = useL();
   const [menu, setMenu] = useState(false);
@@ -363,7 +411,7 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
   useEffect(() => { setMenu(false); setSaved(false); }, [routeType]);
   const scrolled = useScrolled();
   useSearchShortcut(navigate);
-  const authTip = L("הסטודיו של מי שממליץ על מוצרים, בחינם. הקנייה פתוחה לכולם, גם בלי חשבון.", "The Studio for people who recommend products, free. Shopping is open to everyone, account or none.");
+  const authTip = L("כניסה או הרשמה: לסטודיו עם מייל, או למנוי הרדאר עם מפתח גישה. הקנייה פתוחה לכולם, גם בלי חשבון.", "Sign in or sign up: the Studio with e-mail, or the radar subscription with a passkey. Shopping is open to everyone, account or none.");
 
   return (
     <div className="lx" dir={he ? "rtl" : "ltr"} data-theme={theme}>
@@ -374,10 +422,10 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
       <header className="lx-top" data-scrolled={scrolled ? "1" : undefined}>
         <div className="lx-top-bar">
           <Logo />
-          <HeaderSearch navigate={navigate} />
+          <HeaderSearch navigate={navigate} graph={graph} />
           <div className="lx-top-actions">
             <Go to="/search" className="lx-top-round" aria-label={L("חיפוש", "Search")}><Search size={21} strokeWidth={1.75} /></Go>
-            <Go to={STUDIO_LOGIN} className="lx-top-btn lx-top-btn-line lx-top-wide" data-tip={authTip}>{L("כניסה", "Log in")}</Go>
+            <Go to="/signin" className="lx-top-btn lx-top-btn-line lx-top-signin" data-tip={authTip}><CircleUserRound size={18} strokeWidth={1.75} aria-hidden="true" /><span>{L("כניסה", "Sign in")}</span><span className="lx-top-wide-txt">{L(" / הרשמה", " / up")}</span></Go>
             <HeaderSaved graph={graph} open={saved} opener={savedOpener} onToggle={() => { setMenu(false); setSaved((v) => !v); }} />
             <HeaderBag />
             <button ref={opener} type="button" className="lx-top-icon" data-notip onClick={() => { setSaved(false); setMenu((m) => !m); }} aria-label={menu ? L("סגירת התפריט", "Close menu") : L("תפריט", "Menu")} aria-expanded={menu} aria-controls="lx-menu">
@@ -385,6 +433,7 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
             </button>
           </div>
         </div>
+        {!immersive ? <CategoryNav graph={graph} /> : null}
         <MenuPanel open={menu} onClose={closeMenu} routeType={routeType} theme={theme} onTheme={toggle} opener={opener} graph={graph} />
       </header>
 

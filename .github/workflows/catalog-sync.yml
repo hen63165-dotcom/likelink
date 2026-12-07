@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["claude/likelink2-design-execution-f0ga6q"]
-    paths: ["scripts/catalog/sync-aliexpress.mjs", ".github/workflows/catalog-sync.yml"]
+    paths: ["scripts/catalog/price-sync.mjs", "scripts/catalog/cloud-prices.mjs", ".github/workflows/catalog-sync.yml"]
 permissions:
   contents: write
 concurrency:
@@ -41,8 +41,10 @@ jobs:
       - name: OCR for choosing the cleanest store photo
         run: sudo apt-get -qq update && sudo apt-get -qq install -y tesseract-ocr
       - name: Read prices, photos and videos from AliExpress
+        # In batches of 20 (6.12: one request for the whole catalog returned 45 of 145). The frozen sync script stays
+        # as pinned until 29.12; price-sync.mjs imports its helpers read only.
         run: |
-          node scripts/catalog/sync-aliexpress.mjs $WRITE | tee /tmp/sync.json
+          node scripts/catalog/price-sync.mjs $WRITE | tee /tmp/sync.json
           { echo "### Catalog sync"; echo '```json'; cat /tmp/sync.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Check the copy (the site's own rules)
         if: env.WRITE != ''
@@ -64,3 +66,10 @@ jobs:
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
         run: node scripts/catalog/push-prices.mjs
+      - name: Store prices for the products only the cloud lists
+        # 6.12: ten cloud-only products kept a catalog price (one ₪35.54 where the store said ₪45.59): the copy's sync
+        # never reached them. The same server door and rules as the step above, price fields only. A branch push runs
+        # it as a report (reads the store, prints what it would send, sends nothing).
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: node scripts/catalog/cloud-prices.mjs $WRITE

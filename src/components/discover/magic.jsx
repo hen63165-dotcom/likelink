@@ -18,6 +18,7 @@ import { Go, Img, ProductCard, ShareButton, Spinner, TelegramJoin, useL } from "
 import { loadBoard } from "./radarLoad.js";
 import { radarForItem, siteHotFor } from "../../lib/growth/radarBoard.js";
 import { DealCompass } from "./DealCompass.jsx";
+import { MerchantUnit } from "./MerchantUnit.jsx";
 import { hypeShareText } from "../../lib/growth/hypeMeter.js";
 import { oneAnswer } from "../../lib/growth/oneAnswer.js";
 import { PRICES_HOME, dealLines, dealShareText, dealVerdict, priceShard } from "../../lib/growth/realDeal.js";
@@ -33,8 +34,8 @@ const STEPS = [
 
 const ERRORS = {
   no_link: ["לא מצאנו קישור במה שהודבק. מעתיקים מהאפליקציה „שיתוף” ← „העתקת קישור” ומדביקים כאן.", "No link in what was pasted. In the app: Share → Copy link, then paste here."],
-  not_aliexpress: ["בכתובת הזאת שם המוצר מוסתר. כתבי את שם המוצר בלשונית „מצאי לי באלי”, והרדאר יבדוק אותו.", "This address keeps the product's name hidden. Type its name in \"Find it on AliExpress\", and the radar checks it."],
-  social_link: ["זה קישור לסרטון או לפוסט. כתבי את שם המוצר שראית בו בלשונית „מצאי לי באלי”, או העלי צילום מסך בלשונית „יש לי צילום מסך”.", "This is a link to a video or a post. Type the product's name in \"Find it on AliExpress\", or upload a screenshot in \"I have a screenshot\"."],
+  not_aliexpress: ["בכתובת הזאת שם המוצר מוסתר. כתבי את שם המוצר בלשונית „חיפוש לפי שם המוצר”, והרדאר יבדוק אותו.", "This address keeps the product's name hidden. Type its name in \"Find it on AliExpress\", and the radar checks it."],
+  social_link: ["זה קישור לסרטון או לפוסט. כתבי את שם המוצר שראית בו בלשונית „חיפוש לפי שם המוצר”, או העלי צילום מסך בלשונית „יש לי צילום מסך”.", "This is a link to a video or a post. Type the product's name in \"Find it on AliExpress\", or upload a screenshot in \"I have a screenshot\"."],
   no_item: ["לא הצלחנו לזהות לאיזה מוצר הקישור מוביל. נסי להעתיק אותו שוב מעמוד המוצר עצמו.", "We couldn't tell which product the link opens. Copy it again from the product page itself."],
   store_not_returned: ["החנות לא החזירה את המוצר הזה. אולי הקישור ישן, או שהמוצר לא נשלח לישראל.", "The store didn't return this product. The link may be old, or it doesn't ship to Israel."],
   rate_limited: ["הרבה בדיקות ברצף. נסי שוב בעוד דקה.", "Many checks in a row. Try again in a minute."],
@@ -396,7 +397,7 @@ function OneAnswer({ report, deal, hype }) {
   return (
     <div className="mt-3 rounded-2xl p-4" style={{ background: t.bg, color: t.fg }} aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12.5px] font-bold">התשובה של הראדאר</p>
+        <p className="text-[12.5px] font-bold">התשובה של הרדאר</p>
         <div role="group" aria-label="בשביל מה בודקים" className="inline-flex gap-1 rounded-full p-1" style={{ background: "rgba(255,255,255,0.7)" }}>
           {[["buy", "לקנייה"], ["sell", "למכירה"]].map(([id, label]) => (
             <button key={id} type="button" aria-pressed={role === id} onClick={() => setRole(id)} className="rounded-full px-3 text-[13px] font-bold" style={{ minHeight: 36, background: role === id ? "#15161A" : "transparent", color: role === id ? "#fff" : "#15161A" }}>{label}</button>
@@ -416,7 +417,7 @@ function OneAnswer({ report, deal, hype }) {
           );
         })}
       </ul>
-      <p className="mt-2 text-[11.5px]" style={{ color: t.fg }}>כל מספר כאן נמדד עכשיו או נרשם בבקרים של הראדאר, והפירוט המלא מופיע למטה.</p>
+      <p className="mt-2 text-[11.5px]" style={{ color: t.fg }}>כל מספר כאן נמדד עכשיו או נרשם בבקרים של הרדאר, והפירוט המלא מופיע למטה.</p>
     </div>
   );
 }
@@ -530,13 +531,13 @@ function MagicLens() {
       {st.preview ? <div style={{ width: 120, height: 160, borderRadius: 14, overflow: "hidden", border: "1px solid var(--lx-line)" }}><Img src={st.preview} alt={L("צילום המסך שבחרת", "Your screenshot")} style={{ width: 120, height: 160, objectFit: "cover" }} /></div> : null}
       {st.phase === "loading" ? <p className="text-[14px] font-bold">{L("טוענת את הבינה המלאכותית לטלפון…", "Loading the AI onto your phone…")}</p> : null}
       {st.phase === "reading" ? <p className="text-[14px] font-bold">{L("מסתכלת על התמונה…", "Looking at the picture…")}</p> : null}
-      {st.phase === "error" ? <p className="text-[14px] font-bold" style={{ color: "#b91c1c" }}>{L("הבדיקה נעצרה באמצע. נסי שוב, או כתבי במילים מה המוצר בלשונית ״מצאי לי באלי״.", "The check stopped halfway. Try again, or describe the product in the “Find it on AliExpress” tab.")}</p> : null}
+      {st.phase === "error" ? <p className="text-[14px] font-bold" style={{ color: "#b91c1c" }}>{L("הבדיקה נעצרה באמצע. נסי שוב, או כתבי במילים מה המוצר בלשונית ״חיפוש לפי שם המוצר״.", "The check stopped halfway. Try again, or describe the product in the “Search by name” tab.")}</p> : null}
       {st.phase === "done" && top ? (
         <div className="rounded-[14px] p-4 text-[15px] leading-7" style={{ background: "var(--lx-sky-50, #eef6fb)" }}>
           {r.verdict === "UNSURE" ? (
             <>
               <p className="font-extrabold">{L("הבינה המלאכותית עוד מתלבטת.", "The AI is still unsure.")}</p>
-              <p>{L(`הכי קרוב: ${r.kinds.map((k) => k.he).join(" / ")}. אפשר לכתוב במילים מה המוצר:`, `Closest: ${r.kinds.map((k) => k.he).join(" / ")}. Describe it in words:`)} <Go to="/magic?q=" className="underline font-bold">{L("מצאי לי באלי", "Find it on AliExpress")}</Go></p>
+              <p>{L(`הכי קרוב: ${r.kinds.map((k) => k.he).join(" / ")}. אפשר לכתוב במילים מה המוצר:`, `Closest: ${r.kinds.map((k) => k.he).join(" / ")}. Describe it in words:`)} <Go to="/magic?q=" className="underline font-bold">{L("חיפוש לפי שם המוצר", "Search by name")}</Go></p>
             </>
           ) : (
             <>
@@ -570,7 +571,23 @@ export function MagicPage({ graph }) {
   async function check(raw) {
     const link = firstLink(raw);
     setText(link || String(raw || ""));
-    if (!link) { setState({ phase: "error", reason: "no_link" }); return; }
+    if (!link) {
+      // One box for everything (the owner, 7.12): words without a link are a product's name, searched and measured.
+      const words = String(raw || "").trim();
+      if (/[\p{L}]{2}/u.test(words)) {
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.delete("u");
+          u.searchParams.set("q", words.slice(0, 80));
+          window.history.replaceState(window.history.state, "", u.toString());
+        } catch { /* the address stays as it was */ }
+        setState({ phase: "idle" });
+        setTab("find");
+        return;
+      }
+      setState({ phase: "error", reason: "no_link" });
+      return;
+    }
     if (!isStoreLink(link) || /aliexpress\.[a-z.]+\/(?:w|wholesale|af|category|gcp|ssr)\//i.test(link)) {
       // Every link, from anywhere (the owner, 1.12): another store's address names the product, so the radar finds
       // the same kind on AliExpress and measures it ("מצאי לי באלי" with those words); a short link is read by the
@@ -667,7 +684,7 @@ export function MagicPage({ graph }) {
           <p className="lx-kicker mb-3"><Sparkles size={14} aria-hidden="true" /> {L("חדש ב־LikeLink2 · בחינם, בלי הרשמה", "New on LikeLink2 · free, no sign-up")}</p>
           <h1 className="lx-profile-name">{L("כפתור הקסם ✨", "The magic button ✨")}</h1>
           <div role="tablist" aria-label={L("מה עושים", "What to do")} className="mt-4 flex flex-wrap gap-2">
-            {[["link", L("🔗 יש לי קישור", "🔗 I have a link")], ["lens", L("📸 יש לי צילום מסך", "📸 I have a screenshot")], ["find", L("🔎 מצאי לי באלי", "🔎 Find it on AliExpress")]].map(([id, label]) => (
+            {[["link", L("🔗 קישור מכל חנות בעולם", "🔗 A link from any store")], ["find", L("🔎 חיפוש לפי שם המוצר", "🔎 Search by name")], ["lens", L("📸 צילום מסך", "📸 A screenshot")]].map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`lx-btn ${tab === id ? "lx-btn-ink" : "lx-btn-ghost"}`} style={{ minHeight: 44 }}>{label}</button>
             ))}
           </div>
@@ -681,13 +698,13 @@ export function MagicPage({ graph }) {
           ) : tab === "find" ? (
             <>
               <p className="lx-profile-bio mt-4" style={{ fontSize: 16, maxWidth: "56ch" }}>
-                {L("כתבי בעברית מה את מחפשת, ואפשר גם תקציב. נחפש באליאקספרס ונראה רק מוצרים שעוברים את הכללים שלנו: הרבה הזמנות, שביעות רצון גבוהה ובלי חיקויים.", "Write in Hebrew what you're looking for, with a budget if you like. We'll search AliExpress and show only items that pass our rules: many orders, high satisfaction, no imitations.")}
+                {L("כתבו את שם המוצר בעברית או באנגלית, ואפשר גם תקציב. הרדאר מחפש אותו בחנות שהוא מודד כל בוקר, ומראה רק מוצרים שעוברים את הכללים: הרבה הזמנות, שביעות רצון גבוהה ובלי חיקויים.", "Write the product's name in Hebrew or English, with a budget if you like. The radar searches the store it measures every morning and shows only items that pass the rules: many orders, high satisfaction, no imitations.")}
               </p>
               <FindOnAli />
             </>
           ) : (<>
           <p className="lx-profile-bio mt-4" style={{ fontSize: 16, maxWidth: "56ch" }}>
-            {L("ראית מוצר באליאקספרס, באמזון, בטמו, בשיין או בכל חנות ואפליקציה אחרת? הדביקי כאן את הקישור. קישור מאליאקספרס מקבל תוך שניות את המחיר בחנות עכשיו, מה לבדוק לפני שקונים, ואם זה כנראה חיקוי של מותג. קישור מכל חנות אחרת: הרדאר קורא את שם המוצר מהכתובת, מוצא את אותו סוג מוצר ומודד אותו.", "Saw a product on AliExpress, Amazon, Temu, Shein or any other store or app? Paste the link here. An AliExpress link gets, in seconds, the store's price now, what to check before buying, and whether it's likely a brand imitation. A link from any other store: the radar reads the product's name in the address, finds the same kind and measures it.")}
+            {L("ראיתם מוצר באמזון, בטמו, בשיין, באטסי, באיביי, באליאקספרס, בטיקטוק או בכל חנות ואפליקציה בעולם? הדביקו כאן את הקישור, או כתבו את שם המוצר. קישור מאליאקספרס מקבל תוך שניות את המחיר בחנות עכשיו, מה לבדוק לפני שקונים, ואם זה כנראה חיקוי של מותג. קישור מכל חנות אחרת: הרדאר קורא את שם המוצר מהכתובת, מוצא את אותו סוג מוצר ומודד אותו.", "Saw a product on AliExpress, Amazon, Temu, Shein or any other store or app? Paste the link here. An AliExpress link gets, in seconds, the store's price now, what to check before buying, and whether it's likely a brand imitation. A link from any other store: the radar reads the product's name in the address, finds the same kind and measures it.")}
           </p>
 
           <div className="mt-6 grid max-w-xl gap-3">
@@ -699,17 +716,17 @@ export function MagicPage({ graph }) {
               className="flex gap-2"
               onSubmit={(e) => { e.preventDefault(); check(text); }}
             >
-              <label htmlFor="magic-link" className="sr-only">{L("קישור מכל חנות", "A link from any store")}</label>
+              <label htmlFor="magic-link" className="sr-only">{L("קישור מכל חנות, או שם של מוצר", "A link from any store, or a product's name")}</label>
               <input
                 id="magic-link"
                 ref={input}
-                dir="ltr"
-                inputMode="url"
+                dir="auto"
+                inputMode="text"
                 autoComplete="off"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onPaste={(e) => { const v = e.clipboardData?.getData("text"); if (v && firstLink(v)) { e.preventDefault(); check(v); } }}
-                placeholder="https://…"
+                placeholder={L("קישור מכל חנות, או שם של מוצר", "A link from any store, or a product's name")}
                 className="lx-input min-w-0 flex-1"
                 style={{ minHeight: 48, borderRadius: 999, padding: "0 18px", border: "1px solid var(--lx-line)", background: "var(--lx-bg, #fff)" }}
               />
@@ -777,6 +794,10 @@ export function MagicPage({ graph }) {
 
               <RadarHint item={report.item} />
               <MagicCompass item={report.item} hype={state.hype} verdict={report.verdict} />
+              {/* 🧮 The merchant unit for a clean check only (a brand name or a stopped kind never goes into a store file). */}
+              {report.verdict === "OK" && report.item?.id && report.item.currency === "ILS" && report.item.price > 0 ? (
+                <div className="mt-4"><MerchantUnit product={{ id: String(report.item.id), title: report.item.title, cost: Number(report.item.price), image: report.item.image, images: report.item.images }} signal={null} deal={state.deal?.verdict || null} confirmed /></div>
+              ) : null}
 
               {listed ? (
                 <p className="mt-4 rounded-[14px] p-3 text-[14px] font-bold" style={{ background: "var(--lx-sky-50, #eef6fb)" }}>

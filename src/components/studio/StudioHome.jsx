@@ -269,6 +269,8 @@ export default function StudioHome({ onNavigate }) {
   }, []);
   const heroProduct = live[0] || list[0] || null;
   const [ugc, setUgc] = useState(null);
+  // A stored video that no longer loads (its file is gone) gives way to the product's photo, never a dead player.
+  const [heroVideoBroken, setHeroVideoBroken] = useState(false);
   useEffect(() => {
     if (!currentMarketer || !heroProduct?.id) { setUgc(null); return undefined; }
     let cancelled = false;
@@ -376,8 +378,8 @@ export default function StudioHome({ onNavigate }) {
       <div className="sh-grid sh-row1">
         <section className="sh-hero">
           <div className="sh-hero-media">
-            {ugc?.videoUrl ? (
-              <video src={ugc.videoUrl} controls playsInline autoPlay muted loop preload="metadata" aria-label={t("וידאו UGC", "UGC video")} />
+            {ugc?.videoUrl && !heroVideoBroken ? (
+              <video src={ugc.videoUrl} controls playsInline autoPlay muted loop preload="metadata" aria-label={t("סרטון המוצר", "The product's video")} onError={() => setHeroVideoBroken(true)} />
             ) : ugc?.imageUrl ? (
               <img src={ugc.imageUrl} alt={heroProduct?.title || ""} />
             ) : heroProduct?.image ? (
@@ -386,8 +388,8 @@ export default function StudioHome({ onNavigate }) {
               <div className="sh-hero-fallback"><Sparkles size={34} /></div>
             )}
             <span className="sh-badge">
-              {ugc?.videoUrl ? t("וידאו UGC אמיתי", "Real UGC video")
-                : ugc?.imageUrl ? t("תמונת UGC אמיתית", "Real UGC image")
+              {ugc?.videoUrl && !heroVideoBroken ? t("סרטון המוצר", "The product's video")
+                : ugc?.imageUrl ? t("תמונה שנוצרה למוצר", "An image made for the product")
                 : t("עדיין לא נוצר UGC", "No UGC yet")}
             </span>
           </div>

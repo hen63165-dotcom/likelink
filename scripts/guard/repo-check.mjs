@@ -53,10 +53,15 @@ const home = await get(`${SITE}/`);
 check("site_home", home.status === 200, `HTTP ${home.status}`);
 const radar = await get(`${SITE}/radar`);
 check("site_radar", radar.status === 200, `HTTP ${radar.status}`);
-const ver = await get(`${SITE}/version.json?t=${Date.now()}`);
-let live = "";
-try { live = JSON.parse(ver.text).commit || ""; } catch { live = ""; }
-if (process.env.GITHUB_REF === "refs/heads/main") check("site_serves_main", live === head, `live ${live.slice(0, 7) || "?"} · main ${head.slice(0, 7)}`);
+// Right after a push the host is still building the new commit (about a minute or two): wait for it, up to 8 minutes,
+// before judging (6.12: an outside audit read the push-time lag as a fault, and a real lag is reported as one).
+const liveCommit = async () => { const v = await get(`${SITE}/version.json?t=${Date.now()}`); try { return JSON.parse(v.text).commit || ""; } catch { return ""; } };
+let live = await liveCommit();
+if (process.env.GITHUB_REF === "refs/heads/main") {
+  const waitUntil = Date.now() + (process.env.GITHUB_EVENT_NAME === "push" ? 8 * 60_000 : 0);
+  while (live !== head && Date.now() < waitUntil) { await new Promise((r) => setTimeout(r, 30_000)); live = await liveCommit(); }
+  check("site_serves_main", live === head, `live ${live.slice(0, 7) || "?"} · main ${head.slice(0, 7)}`);
+}
 const status = await get(`${API}/autopilot?mode=status`);
 check("api_answers", status.status === 200, `HTTP ${status.status}`);
 const board = await get(`${SITE}/radar/board.json?t=${Date.now()}`);
@@ -84,4 +89,6 @@ if (secret) {
   console.log(`report sent: HTTP ${sent.status}`);
 }
 console.log(`GUARD_REPO ${JSON.stringify({ passed: results.length - failed.length, failed })}`);
-process.exit(failed.some((f) => ["frozen_engine_intact", "rule_tests", "vercel_functions"].includes(f.check)) ? 1 : 0);
+// Green only when every check passed (6.12, an outside audit: "the guardian can finish green while checks fail"). A
+// failed check makes the run red, so a stale Edge bundle or a site behind main is seen, never hidden behind a tick.
+process.exit(failed.length ? 1 : 0);

@@ -15,7 +15,8 @@
 // what is missing. Tokens never reach logs (Authorization header only).
 import { appendFileSync, readFileSync } from "node:fs";
 import { GUIDE_KEYWORD, guideMessage } from "../../src/lib/guide.js";
-import { PRODUCTION_ORIGIN } from "../../src/constants/domain.js";
+// The address people see (likelink.ai, src/lib/siteHosts.js; the owner, 6.12).
+import { SITE_ORIGIN as PRODUCTION_ORIGIN } from "../../src/lib/siteHosts.js";
 
 export const KEYWORDS = ["רוצה", "לינק", "קישור", "link"];
 export const WINDOW_DAYS = 7; // Instagram's private-reply window

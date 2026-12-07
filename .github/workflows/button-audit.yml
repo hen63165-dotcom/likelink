@@ -1,0 +1,42 @@
+name: Button audit
+# Every button pressed and every internal link opened, on a phone, on an unminified build of this branch whose data
+# reads are answered by the live site (scripts/audit/button-audit.mjs). Read only: every request other than GET/HEAD is
+# refused in the browser, so nothing is written, paid, posted or signed in.
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: "Comma-separated paths (empty: the default list)"
+        default: ""
+  push:
+    branches: ["claude/likelink2-design-execution-f0ga6q"]
+    paths: ["scripts/audit/button-audit.mjs", ".github/workflows/button-audit.yml", "src/components/**", "src/lib/pageTips.js"]
+permissions:
+  contents: read
+concurrency:
+  group: button-audit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the Playwright module (the browsers come with the image)
+        run: npm install --prefix /tmp/pw --no-audit --no-fund playwright@1.56.1 >/dev/null
+      - name: Build this branch, serve it on the runner, press every button
+        env:
+          PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
+          LOCAL: http://127.0.0.1:4173
+          PAGES: ${{ github.event.inputs.pages }}
+        run: |
+          npm ci --no-audit --no-fund >/dev/null
+          npx vite build --minify false >/tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+          npx vite preview --port 4173 --strictPort --host 127.0.0.1 >/tmp/preview.log 2>&1 &
+          node -e 'const t=Date.now();(async function w(){try{await fetch("http://127.0.0.1:4173/");}catch{if(Date.now()-t<30000)return setTimeout(w,500);}})()'
+          node scripts/audit/button-audit.mjs | tee -a "$GITHUB_STEP_SUMMARY"

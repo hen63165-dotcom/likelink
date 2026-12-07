@@ -7,6 +7,8 @@ import { PublicShell } from "./PublicShell";
 import { LAZY_PAGE_TYPES, pageExport, preloadRoute, savesData } from "./pageChunks.js";
 import { parsePath } from "../../utils/routing.js";
 import { stripBase } from "../../lib/basePath.js";
+import { KeysPage } from "./keys";
+import { SignInPage } from "./signin";
 // 📖 The open proof ledger (/ledger): its own chunk, loaded only on that page.
 const LedgerPage = lazy(() => import("./openLedger.jsx"));
 // AURA phase 1: the heavy pages are their own chunks too (pageChunks.js), so the home, the shop
@@ -128,6 +130,10 @@ function pageSEO(route, graph, lang) {
       return { ...page("/status", he ? "מצב האתר ומה כל תווית אומרת" : "Site status and what each label means", "מה נבדק בקטלוג, מתי, ומה עוד חסר: קישורים, מחירים, התאמת תמונות וסרטונים למוצרים."), robots: "noindex,follow" };
     case "join":
       return section("join");
+    case "keys":
+      return section("keys");
+    case "signin":
+      return { ...page("/signin", he ? "כניסה או הרשמה" : "Sign in or sign up", "כניסה לסטודיו של היוצרים עם מייל, או למנוי הרדאר עם מפתח גישה."), robots: "noindex,follow" };
     case "magic":
       return section("magic");
     case "radar":
@@ -272,6 +278,12 @@ export default function PublicSite({ route, navigate }) {
       break;
     case "join":
       page = <JoinPage graph={graph} />;
+      break;
+    case "keys":
+      page = <KeysPage />;
+      break;
+    case "signin":
+      page = <SignInPage />;
       break;
     case "search":
       page = <SearchPage key={route.nav || "search"} graph={graph} />;

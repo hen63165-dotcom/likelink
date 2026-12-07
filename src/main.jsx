@@ -13,6 +13,8 @@ import './studio-home.css'
 import './public.css'
 // AURA phase 1: the shell's additions (the saved drawer, the header's counts, the top line), after the editorial look.
 import './aura.css'
+// The Studio in the site's editorial line (the owner, 6.12): last, so it wins over the dark Studio sheets above.
+import './studioEditorial.css'
 // Auto-Heal runtime — catches errors, repairs corrupt storage, and keeps
 // the app booting cleanly on every visit (self-updating, self-repairing).
 import { installGlobalErrorHealing } from './lib/autoHeal.js'

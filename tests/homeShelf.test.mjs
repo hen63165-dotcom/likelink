@@ -53,12 +53,14 @@ test("an empty catalog shows nothing (never an empty frame)", () => {
   assert.deepEqual(homeShelf(), []);
 });
 
-test("the radar home carries the shelf right after the three paths, with a link to every product", () => {
+test("the home's deals live in the storefront, in the store's own card; the older shelf left the home (7.12)", () => {
+  // 7.12: the home showed "real deals" twice, the second time further down in an older card, and the owner asked for
+  // one line on every page. The storefront (StoreFront.jsx) carries the deals and what is new in the store's card.
   const home = read("src/components/discover/radarHome.jsx");
-  const at = home.indexOf("<Router />");
-  assert.ok(at > 0 && home.indexOf('<SB name="Shelf" reset={rk}><Shelf /></SB>') > at);
-  assert.match(home, /<Go to="\/shop" className="v2h-text-link">/);
-  assert.match(home, /homeShelf\(\{ products: graph\?\.products, reels: graph\?\.reels \}\)/);
+  assert.doesNotMatch(home, /<Shelf \/>/);
+  assert.ok(home.indexOf("<StoreFront />") > 0 && home.indexOf("<Router />") > home.indexOf("<StoreFront />"));
+  const front = read("src/components/discover/StoreFront.jsx");
+  assert.match(front, /id="txh-deals"/);
 });
 
 test("each shelf card says what the product is from its own title, never its category's name", async () => {
@@ -75,8 +77,10 @@ test("each shelf card says what the product is from its own title, never its cat
     "חליפת פעוטות לגילאי 0-4 שנים חורף פלנל": "חליפת פעוטות",
   };
   for (const [title, he] of Object.entries(names)) assert.equal(storyName({ title, kind: "home" }), he, title);
-  const home = read("src/components/discover/radarHome.jsx");
-  assert.match(home, /deals \? L\("מבצעים אמיתיים היום"/, "the heading names real deals only when the row has one");
+  // The deals row's heading lives in the storefront now (7.12): it shows only when the radar's record holds a deal.
+  const front = read("src/components/discover/StoreFront.jsx");
+  assert.match(front, /products=\{s\.deals\}/);
+  assert.match(read("src/components/discover/StoreFront.jsx"), /if \(!products\.length\) return null;/, "an empty row is never drawn");
 });
 
 test("the store card: the kind its own title names, one foot under a hairline with the price and the button", async () => {

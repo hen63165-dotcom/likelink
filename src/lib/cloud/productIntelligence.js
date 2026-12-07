@@ -134,7 +134,7 @@ function generateHooks({ title, price, category, sellingPoints }) {
   const hooks = [];
   if (title) hooks.push(`הבחירה שלנו: ${title}`);
   if (price > 0) hooks.push(`רק ₪${price} — מחיר מיוחד`);
-  hooks.push(`מומלף בקטגוריית ${category}`);
+  hooks.push(`מומלץ בקטגוריית ${category}`);
   return hooks.slice(0, 4);
 }
 

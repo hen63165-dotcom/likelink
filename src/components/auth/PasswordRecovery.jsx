@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { supabase, supabaseConfigured } from "../../lib/supabaseClient.js";
 import { authErrorHe } from "../../lib/errorMessages.js";
+import { checkNewPassword } from "../../lib/passwordGuard.js";
 
 // Completes the "forgot password" flow. The reset e-mail link lands on the
 // site with a recovery session (#…type=recovery); Supabase then fires
@@ -27,9 +28,11 @@ export default function PasswordRecovery() {
 
   async function save() {
     setError("");
-    if (password.length < 6) return setError("הסיסמה צריכה להכיל לפחות 6 תווים");
     if (password !== confirm) return setError("שתי הסיסמאות לא זהות");
     setBusy(true);
+    // A new password: at least 10 characters and never one from a known breach (checked in this browser only).
+    const pw = await checkNewPassword(password);
+    if (!pw.ok) { setBusy(false); return setError(pw.message); }
     try {
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) {

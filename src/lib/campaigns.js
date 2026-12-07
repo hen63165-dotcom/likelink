@@ -29,7 +29,7 @@ export const CAMPAIGN_TEMPLATES = {
   },
   REELS: {
     id: 'reels',
-    name: 'רילס/סירטון',
+    name: 'רילס/סרטון',
     icon: '🎬',
     templates: [
       {
@@ -57,7 +57,7 @@ export const CAMPAIGN_TEMPLATES = {
       {
         id: 'sale_limited',
         name: 'מלאי מוגבל',
-        text: '🚨 עוד לא נשאר הרבה! 🚨\n\n[שם מוצר] — [מחיר] ₪\n\nהמלאי מתאזל וזה עובד מהר!\n\nתקנו עכשיו בקישור:\n[קישור]\n\n#Likelink #מלאי_מוגבל',
+        text: '🚨 עוד לא נשאר הרבה! 🚨\n\n[שם מוצר] — [מחיר] ₪\n\nהמלאי אוזל וזה עובד מהר!\n\nתקנו עכשיו בקישור:\n[קישור]\n\n#Likelink #מלאי_מוגבל',
       },
     ],
   },

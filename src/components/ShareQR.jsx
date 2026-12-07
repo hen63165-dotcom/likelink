@@ -56,7 +56,7 @@ export default function ShareQR({ url, title, marketerName, showToast, onClose }
       a.href = qrDataUrl;
       a.download = `likelink-qr-${Date.now()}.png`;
       a.click();
-      showToast?.("הקוד QR התוודר בהצלחה 🔽");
+      showToast?.("קוד ה־QR הורד בהצלחה 🔽");
     } catch {
       showToast?.("לא הצלחנו להוריד — נסי שוב");
     }

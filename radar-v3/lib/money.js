@@ -48,6 +48,21 @@ export const MONEY = Object.freeze({
   slack: 1,
   keepDays: 30,
   p: 0.05,
+  // 🥊 The money duel (the owner, 7.12: "how does the radar beat the simple ranking, for real, without lies"),
+  // written before its first sheet: the duel's own question on the same pool — 20 picks a morning, +10% in 3
+  // days, +25% in 7 — the simple ranking's top 20 by pace against the same ranking told one thing it cannot see:
+  // within its top 40, the products whose seller pays more for promotion come first (pace order kept on each
+  // side), then the rest; the first 20. Won only with more graded mornings won than lost, two-sided sign test
+  // p ≤ 0.05, and a higher hit share; ties and losses printed.
+  duel: Object.freeze({ k: 20, wide: 40 }),
+  // ⚖️ The decisive forward test (the owner, 7.12: "every forecast sealed before the outcome, every method on the
+  // same pool and the same dates: 3, 7 and 14 days, categories and markets, every miss kept, significant"), written
+  // before the duel's first sheet: the duel's own lines plus 14 days (+50%, the new products' line); a chance side
+  // (the day's hash order); each pick's top category; the sheet's SHA-256 printed in the public run log before any
+  // outcome; per side and line a sign test over mornings AND a one-sided Fisher test over all picks; a category is
+  // judged only with `catMin` graded picks a side.
+  duelLines: Object.freeze([Object.freeze({ h: 3, line: 10 }), Object.freeze({ h: 7, line: 25 }), Object.freeze({ h: 14, line: 50 })]),
+  catMin: 20,
 });
 
 /** A store answer's rate ("7.0%", "7", 7) as a number, or null. */
@@ -174,7 +189,9 @@ export function pruneBook(book = {}, today, { rules = MONEY } = {}) {
   const sheets = {}, seen = {};
   for (const [d, s] of Object.entries(book.sheets || {})) if (DAY.test(d) && dayNum(today) - dayNum(d) <= rules.keepDays) sheets[d] = s;
   for (const [id, d] of Object.entries(book.seen || {})) if (DAY.test(d) && dayNum(today) - dayNum(d) <= rules.keepDays) seen[id] = d;
-  return { ...book, sheets, seen };
+  const duel = {};
+  for (const [d, x] of Object.entries(book.duel || {})) if (DAY.test(d) && dayNum(today) - dayNum(d) <= rules.keepDays) duel[d] = x;
+  return { ...book, sheets, seen, ...(book.duel ? { duel } : {}) };
 }
 
 /** One test at one line, over every sheet: wins (the item hit, its twin missed) against losses, sign test. */
@@ -197,6 +214,119 @@ export function moneyVerdict(book = {}, test, { h, line }, { rules = MONEY } = {
   return { pairs, graded, hits, twinHits, wins, losses, p, leads: wins > losses && p !== null && p <= rules.p };
 }
 
+/**
+ * 🥊 The money duel's sheet for one morning: ranking = the pool by weekly pace (ties by item number); money = the
+ * ranking's top `wide`, the sellers who pay more first, then the rest, the first `k`. base = each pick's orders.
+ * From the sheet of 8.12 (written 7.12, before the duel's first sheet; the owner: "find a way it does win, without
+ * lying"), two more sides when the run passes each item's noise z (radarModels.js richFeatures `z`, the growth that
+ * beats the counting noise — the existing radar's own 7-day leader since 3.12): `noise` = the pool by that z, the
+ * first `k`; `noiseMoney` = its top `wide`, the sellers who pay more first, the first `k`. Same pool, same reads,
+ * same lines, each graded against the same simple ranking by the same rule.
+ */
+export function duelSheet(reads = {}, paces = {}, { rules = MONEY, zs = null, day = "" } = {}) {
+  const pool = Object.keys(reads).filter((id) => Number.isFinite(paces[id]) && reads[id]?.o >= rules.minOrders)
+    .sort((a, b) => paces[b] - paces[a] || (a < b ? -1 : 1));
+  const { k, wide } = rules.duel;
+  const payFirst = (ids) => [...ids.filter((id) => paysMore(reads[id])), ...ids.filter((id) => !paysMore(reads[id]))];
+  const rank = pool.slice(0, k);
+  const top = pool.slice(0, wide);
+  const money = payFirst(top).slice(0, k);
+  const out = { rank, money };
+  if (zs && typeof zs === "object") {
+    const byZ = pool.filter((id) => Number.isFinite(zs[id])).sort((a, b) => zs[b] - zs[a] || paces[b] - paces[a] || (a < b ? -1 : 1));
+    if (byZ.length >= wide) { out.noise = byZ.slice(0, k); out.noiseMoney = payFirst(byZ.slice(0, wide)).slice(0, k); }
+  }
+  if (day) out.random = [...pool].sort((a, b) => mix(`${day}|${a}`) - mix(`${day}|${b}`) || (a < b ? -1 : 1)).slice(0, k);
+  const base = {}, cat = {};
+  for (const ids of Object.values(out)) for (const id of ids) { base[id] = reads[id].o; if (reads[id].cat1) cat[id] = String(reads[id].cat1).slice(0, 40); }
+  return { ...out, base, cat, paying: top.filter((id) => paysMore(reads[id])).length, pool: pool.length };
+}
+
+/** The duel's challengers, in the order they are printed (random is the chance yardstick). */
+export const DUEL_SIDES = Object.freeze(["money", "noise", "noiseMoney", "random"]);
+
+/** The exact text whose SHA-256 is printed before any outcome: day, then each side's item numbers, then the bases. */
+export function duelText(day, sheet) {
+  const sides = ["rank", ...DUEL_SIDES].filter((k) => Array.isArray(sheet?.[k]));
+  const lines = [`duel|${day}`, ...sides.map((k) => `${k}|${sheet[k].join(",")}`)];
+  for (const id of Object.keys(sheet?.base || {}).sort()) lines.push(`base|${id}|${sheet.base[id]}`);
+  return lines.join("\n");
+}
+
+/** One-sided Fisher exact test: P(the side's hits ≥ a) under no difference. */
+export function fisherGreater(a, n1, b, n2) {
+  const N = n1 + n2, K = a + b;
+  if (!n1 || !n2) return null;
+  const lf = (n) => { let x = 0; for (let i = 2; i <= n; i++) x += Math.log(i); return x; };
+  const lc = (n, k) => lf(n) - lf(k) - lf(n - k);
+  let p = 0;
+  for (let x = a; x <= Math.min(n1, K); x++) p += Math.exp(lc(n1, x) + lc(n2, K - x) - lc(N, K));
+  return Math.min(1, p);
+}
+
+/** Adds the morning's duel sheet. */
+export function addDuel(book = {}, day, sheet) {
+  return { ...book, duel: { ...(book.duel || {}), [day]: { ...sheet, y: {} } } };
+}
+
+/** The duel's picks due today or yesterday and still unread. */
+export function duelDueIds(book = {}, today, { rules = MONEY } = {}) {
+  const ids = new Set();
+  for (const [day, s] of Object.entries(book.duel || {})) {
+    for (const { h } of rules.duelLines || rules.lines) {
+      const late = dayNum(today) - (dayNum(day) + h);
+      if (late < 0 || late > rules.slack) continue;
+      for (const id of Object.keys(s.base || {})) if (!Number.isFinite(s.y?.[h]?.[id])) ids.add(id);
+    }
+  }
+  return [...ids].sort();
+}
+
+/** This morning's readings written into the duel's due picks. */
+export function recordDuel(book = {}, orders = {}, today, { rules = MONEY } = {}) {
+  const duel = {};
+  for (const [day, s] of Object.entries(book.duel || {})) {
+    const y = { ...(s.y || {}) };
+    for (const { h } of rules.duelLines || rules.lines) {
+      const late = dayNum(today) - (dayNum(day) + h);
+      if (late < 0 || late > rules.slack) continue;
+      const row = { ...(y[h] || {}) };
+      for (const id of Object.keys(s.base || {})) if (!Number.isFinite(row[id]) && Number.isFinite(orders[id])) row[id] = orders[id];
+      y[h] = row;
+    }
+    duel[day] = { ...s, y };
+  }
+  return { ...book, duel };
+}
+
+/** The duel at one line: per graded morning the hits of a side against the simple ranking's (a pick read on its day), mornings won/lost, sign test. */
+export function duelVerdict(book = {}, { h, line }, { rules = MONEY, side = "money", today = null } = {}) {
+  let mornings = 0, wins = 0, losses = 0, ties = 0, rank = 0, rankOf = 0, money = 0, moneyOf = 0, same = 0, unread = 0;
+  const cats = {};
+  for (const [day, s] of Object.entries(book.duel || {})) {
+    const y = s.y?.[h];
+    if (today && DAY.test(day) && dayNum(today) - dayNum(day) > h + rules.slack) {
+      for (const id of [...(s[side] || []), ...(s.rank || [])]) if (!Number.isFinite(y?.[id])) unread++;
+    }
+    if (!y || !Object.keys(y).length || !Array.isArray(s[side])) continue;
+    const score = (ids, who) => { let hits = 0, of = 0; for (const id of ids) { if (!Number.isFinite(y[id])) continue; of++; const hit = reached(s.base[id], y[id], line); if (hit) hits++; const c = s.cat?.[id] || "?"; const e = (cats[c] ||= { side: 0, sideOf: 0, rank: 0, rankOf: 0 }); e[who + "Of"]++; if (hit) e[who]++; } return { hits, of }; };
+    const a = score(s[side], "side"), b = score(s.rank, "rank");
+    if (!a.of || !b.of) continue;
+    mornings++;
+    money += a.hits; moneyOf += a.of; rank += b.hits; rankOf += b.of;
+    if (s[side].join() === s.rank.join()) same++;
+    if (a.hits > b.hits) wins++; else if (a.hits < b.hits) losses++; else ties++;
+  }
+  const p = signTest(wins, losses);
+  const rate = (x, n) => (n ? Math.round((x / n) * 1000) / 10 : null);
+  const leads = wins > losses && p !== null && p <= rules.p && rate(money, moneyOf) > rate(rank, rankOf);
+  const fisher = fisherGreater(money, moneyOf, rank, rankOf);
+  const byCat = Object.entries(cats).filter(([, e]) => e.sideOf >= rules.catMin && e.rankOf >= rules.catMin)
+    .map(([c, e]) => ({ cat: c, side: e.side, sideOf: e.sideOf, rank: e.rank, rankOf: e.rankOf, ahead: e.side / e.sideOf > e.rank / e.rankOf }))
+    .sort((a, b) => b.sideOf - a.sideOf);
+  return { side, mornings, wins, losses, ties, same, money, moneyOf, rank, rankOf, moneyRate: rate(money, moneyOf), rankRate: rate(rank, rankOf), p, leads, fisher, unread, byCat };
+}
+
 /** The log's lines: counts only, never an item number or a title. */
 export function moneyLines(book = {}, today, { rules = MONEY } = {}) {
   const out = [];
@@ -213,6 +343,14 @@ export function moneyLines(book = {}, today, { rules = MONEY } = {}) {
   for (const s of Object.values(book.sheets || {})) for (const p of s.pairs) for (const side of [p.a, p.b]) {
     if (!Number.isFinite(side.r) || !Number.isFinite(side.rate0)) continue;
     read++; if (side.r !== side.rate0) moved++;
+  }
+  const dd = Object.keys(book.duel || {}).sort();
+  out.push(`money duel: ${dd.length} sheets (${dd[0] || "-"} … ${dd.at(-1) || "-"}) · the ranking's top ${rules.duel.k} against the same ranking with the sellers who pay more first (within its top ${rules.duel.wide})${dd.length ? ` · paying in the top ${rules.duel.wide} this morning ${book.duel[dd.at(-1)].paying}` : ""}`);
+  const NAME = { money: "the money pick", noise: "the noise pick", noiseMoney: "the noise + money pick", random: "the random pick" };
+  for (const side of DUEL_SIDES) for (const ln of rules.duelLines || rules.lines) {
+    const v = duelVerdict(book, ln, { rules, side, today });
+    if (side !== "money" && !v.mornings && !dd.some((d) => Array.isArray(book.duel[d][side]))) continue;
+    out.push(`money duel ${side} ${ln.h} days +${ln.line}%: ${v.mornings ? `${v.mornings} mornings graded (${v.same} with identical picks) · ${NAME[side]} ${v.money}/${v.moneyOf} (${v.moneyRate}%) against the simple ranking ${v.rank}/${v.rankOf} (${v.rankRate}%) · mornings ${v.wins}-${v.losses}-${v.ties} (p ${v.p === null ? "-" : Math.round(v.p * 1000) / 1000}) · pooled Fisher p ${v.fisher === null ? "-" : Math.round(v.fisher * 1000) / 1000} · unread ${v.unread} · categories judged ${v.byCat.length}, ahead in ${v.byCat.filter((c) => c.ahead).length} · ${v.leads ? `${NAME[side].toUpperCase()} LEADS` : "no lead shown"}` : "waiting for its first due day"}`);
   }
   if (read) out.push(`money: the rate read again on its due day for ${read} items, changed since the base on ${moved} (a description, never a result)`);
   return out;

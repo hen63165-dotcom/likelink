@@ -4,19 +4,17 @@
 // function's pulse, verify, feed and plans; the existing radar's public board); before the first sealed
 // day the page says when the book opens, never a badge it has not earned. Voice: skill-zero-hype-authority.
 import React, { useEffect, useRef, useState } from "react";
-import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, KeyRound, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
-import { Go, useGraph, useL } from "./kit";
-import { StoryStrip } from "./StoryStrip.jsx";
+import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
+import { Go, useL } from "./kit";
+import { StoreFront } from "./StoreFront.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { TIPS, statusTip } from "../../lib/v2/tips.js";
 import { CANCEL, GENESIS, HOME, anchorLine, ROUTES, countdown, envelopeSummary, hottestEnvelope, dmy, genesisOf, hashGroups, ilTime, liveLine, nextLock, noLockText, plansFrom, priceNote, runningList, sealState, sealStateLine, trustLine, trustedPulse, trustedVerify, waitingLine } from "../../lib/v2Home.js";
-import { api, passkeysSupported, usePasskey as signWithPasskey } from "../../lib/v2/passkey.js";
 import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { CLOUD } from "../../constants/cloud.js";
 import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, lightOf, matchOf, measuredOf, nameStepUrl, nameUrl, nextStepUrl, otherProductLine, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
-import { homeShelf } from "../../lib/v2/homeShelf.js";
 import "./radarHome.css";
 import { SectionBoundary as SB } from "../SectionBoundary.jsx";
 
@@ -322,44 +320,6 @@ function Plans({ plans, open }) {
   );
 }
 
-function SignIn({ me }) {
-  const { L } = useL();
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
-  const signedIn = me && me.account;
-  const go = async () => {
-    if (!passkeysSupported()) { setMsg(L("הדפדפן הזה לא תומך במפתחות גישה. אפשר לפתוח את האתר בדפדפן עדכני.", "This browser does not support passkeys. Please open the site in a current browser.")); return; }
-    setBusy(true); setMsg("");
-    const o = await api("/auth/login/options", { method: "POST", body: {} });
-    if (o.status !== 200) { setBusy(false); setMsg(L("הכניסה לא נפתחה. אפשר לנסות שוב.", "Sign-in did not open. Please try again.")); return; }
-    let credential;
-    try { credential = await signWithPasskey(o.data.publicKey); } catch { setBusy(false); setMsg(L("הכניסה בוטלה.", "Sign-in was cancelled.")); return; }
-    const r = await api("/auth/login/verify", { method: "POST", body: { challengeId: o.data.challengeId, credential } });
-    setBusy(false);
-    if (r.status === 200) { window.location.assign("/v2-account"); return; }
-    setMsg(L("המפתח לא התקבל. אם עוד אין לך חשבון, אפשר לפתוח אחד.", "The passkey was not accepted. If you have no account yet, you can open one."));
-  };
-  return (
-    <section className="v2h-wrap v2h-signin" aria-labelledby="v2h-signin">
-      <div>
-        <h2 id="v2h-signin" className="v2h-h3"><KeyRound size={18} aria-hidden="true" /> {L("כניסה ביומטרית", "Biometric sign-in")}</h2>
-        <p className="v2h-sub">{signedIn
-          ? L(`החשבון שלך מחובר · מסלול ${me.account.tier === "business" ? "Business" : me.account.tier === "pro" ? "Pro" : "Free"}.`, `Your account is signed in · ${me.account.tier} plan.`)
-          : L("טביעת אצבע, זיהוי פנים או קוד המכשיר. בלי סיסמה ובלי מייל.", "Fingerprint, face or the device code. No password, no e-mail.")}</p>
-        {msg ? <p className="v2h-msg" role="status">{msg}</p> : null}
-      </div>
-      <div className="v2h-signin-actions">
-        {signedIn ? <a className="v2h-btn" href="/v2-account">{L("לחשבון שלי", "My account")}</a> : (
-          <>
-            <button type="button" className="v2h-btn" onClick={go} disabled={busy}>{busy ? L("פותח…", "Opening…") : L("כניסה עם Passkey", "Sign in with a passkey")}</button>
-            <a className="v2h-btn is-quiet" href="/v2-account">{L("פתיחת חשבון", "Open an account")}</a>
-          </>
-        )}
-      </div>
-    </section>
-  );
-}
-
 // The live check at the top of the page (the owner, 30.11: "the check box right under the headline, a paste button
 // inside it, a live example, a traffic light in one second"). A name or a link from any store or app (1.12) → the magic button's own
 // rate-limited door → the two measures V2's trap warnings rest on (how many listings already sell its name, whether the
@@ -486,46 +446,6 @@ function Router() {
         return r.page ? <a key={r.id} href={r.to} className="v2h-route">{inner}</a> : <Go key={r.id} to={r.to} className="v2h-route">{inner}</Go>;
       })}
     </nav>
-  );
-}
-
-/**
- * From the videos to the shop (the owner, 4.12: "everything connected"): the products the reels show, one tap
- * each to its own page, where the disclosure, the store's dated price and the store link are. Only what the
- * public graph lists (src/lib/v2/homeShelf.js); nothing at all until a product with a clean picture is there.
- */
-function Shelf() {
-  const { L } = useL();
-  const graph = useGraph();
-  const items = homeShelf({ products: graph?.products, reels: graph?.reels });
-  if (!items.length) return null;
-  // The heading says what the row holds today: real deals only when the radar's price record found one.
-  const deals = items.some((x) => x.deal);
-  return (
-    <section className="v2h-wrap v2h-shelf" aria-labelledby="v2h-shelf-title">
-      <div className="v2h-shelf-head">
-        <h2 id="v2h-shelf-title" className="v2h-h2">{deals ? L("מבצעים אמיתיים היום", "Real deals today") : L("מהסרטונים לחנות", "From the videos to the shop")}</h2>
-        <Go to="/shop" className="v2h-text-link">{L("לכל המוצרים", "All the products")}</Go>
-      </div>
-      <p className="v2h-sub">{deals
-        ? L("מחירים שהראדאר רשם היום מתחת למחיר הרגיל שלהם, לפי הרישום היומי שלו. אחריהם המוצרים מהסרטונים. כל אחד בדף משלו, עם המחיר בחנות והקישור אליה.", "Prices the radar recorded today under their usual price, by its own daily record. Then the products from the videos. Each on its own page, with the store's price and link.")
-        : L("המוצרים מהסרטונים, כל אחד בדף משלו, עם המחיר בחנות והקישור אליה.", "The products from the videos, each on its own page, with the store's price and link.")}</p>
-      <ul className="v2h-shelf-row">
-        {items.map((x) => (
-          <li key={x.id}>
-            <Go to={x.to} className="v2h-shelf-item" data-product={x.id}>
-              {/* The radar's own price record calls this price a real deal today (publicDiscovery.dealOf). */}
-              {x.deal ? <span className="v2h-shelf-deal">{L(`${x.deal.pct}% מתחת לרגיל`, `${x.deal.pct}% under usual`)}</span> : null}
-              <EditorialProductImage candidates={x.images} ratio="1 / 1" minWidth={200} cover="plain" className="v2h-shelf-pic" />
-              <span className="v2h-shelf-name">{x.he}</span>
-              {/* The price and its check day, each kept whole on its own line. */}
-              {x.status ? <span className="v2h-shelf-status">{L(x.status.he, x.status.en).split(" · ").map((part, i) => <span key={i}>{part}</span>)}</span> : null}
-            </Go>
-          </li>
-        ))}
-      </ul>
-      <p className="v2h-fine">{L("#פרסומת · קישורי שותפים בדף של כל מוצר", "#ad · affiliate links on each product's page")}</p>
-    </section>
   );
 }
 
@@ -659,7 +579,6 @@ export function RadarHome() {
   const verify = trustedVerify(rawVerify, latest);
   const board = useJson("/radar/board.json");
   const plans = useJson("/api/v2/plans");
-  const me = useJson("/api/v2/me");
   const [howOpen, setHowOpen] = useState(false);
   const verifyRef = useRef(null);
   const openVerify = () => { const d = verifyRef.current; if (!d) return; if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", ""); d.dispatchEvent(new Event("v2h-open")); };
@@ -672,22 +591,22 @@ export function RadarHome() {
   const rk = `${board?.at || ""}|${pulse?.latest?.d || ""}|${pulse ? 1 : 0}`;
   return (
     <div className="v2h">
-      {/* 1. Above the fold: the headline, one trust line, the live check and its traffic light. */}
-      <SB name="StoryStrip" reset={rk}><StoryStrip board={board} className="v2h-stories" /></SB>
+      {/* 1. Above the fold: the shop, the way a big fashion store opens (the owner, 6.12, with Terminal X's pages:
+          "why is there a circle with the radar and then a circle with earrings at the top — it is not what I asked").
+          The story circles left the home; the radar's check follows the shop as its own band. */}
+      <SB name="StoreFront" reset={rk}><StoreFront /></SB>
       <section className="v2h-wrap v2h-hero" aria-labelledby="v2h-title">
         {/* The badge opens "how it works" once the server itself recomputed V2's chain; before that it is a plain pill. */}
         <SmartTip text={L(TIPS.verified.he, TIPS.verified.en)} className="v2h-badge-tip" label={L("מה זה אומר?", "What does it mean?")}>
           {verified ? <button type="button" className="v2h-badge" onClick={openHow} aria-controls="spec"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</button> : <span className="v2h-badge is-static"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</span>}
         </SmartTip>
-        <h1 id="v2h-title">{L(HOME.title, HOME.titleEn)}</h1>
+        <h2 id="v2h-title" className="v2h-hero-h">{L(HOME.title, HOME.titleEn)}</h2>
         <HeroCheck />
       </section>
       {/* 1b. The frosted envelope: one number, one click. */}
       <SB name="EnvelopeCard" reset={rk}><EnvelopeCard board={board} pulse={pulse} /></SB>
       {/* 2. The three paths. */}
       <Router />
-      {/* 2b. From the videos to the shop: the products the reels show, one tap each to its own page. */}
-      <SB name="Shelf" reset={rk}><Shelf /></SB>
       {/* 3. Live today: the gold envelope, what is running, the day's seal. */}
       <section className="v2h-wrap v2h-today" aria-labelledby="v2h-today-title">
         <h2 id="v2h-today-title" className="v2h-h2">{L("חי היום", "Live today")}</h2>
@@ -701,7 +620,6 @@ export function RadarHome() {
       <SB name="HowItWorks" reset={rk}><HowItWorks pulse={pulse} verify={verify} board={board} open={howOpen} onToggle={setHowOpen} /></SB>
       <VerifyPanel dialogRef={verifyRef} />
       <SB name="Plans" reset={rk}><Plans plans={plans} open={plans?.on === true} /></SB>
-      <SignIn me={me} />
       <section className="v2h-wrap v2h-more-band" aria-labelledby="v2h-shop">
         <h2 id="v2h-shop" className="v2h-h3">{L("LikeLink ליוצרים ולחנויות", "LikeLink for creators and shops")}</h2>
         <p className="v2h-sub">{L("ההמלצות של היוצרים במקום אחד, עם קישור ישיר לחנות וגילוי נאות.", "Creators' picks in one place, with a direct store link and honest disclosure.")}</p>

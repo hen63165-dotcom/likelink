@@ -1,5 +1,5 @@
 // ✨ One answer in one click (the owner, 6.12: "a result, the problem and its solution, in one click, loyal,
-// professional, understood by everyone"; the design "הראדאר בקליק אחד"). The magic button already measures three
+// professional, understood by everyone"; the design "הרדאר בקליק אחד"). The magic button already measures three
 // things about a checked item, each in its own box: the price against the radar's own daily record (realDeal.js
 // dealVerdict), the market (hypeMeter.js: listings for its name and the buzz in Google's suggestions), and, when the
 // radar follows the item, its weekly order pace. This puts them into one sentence and three lights at the top of the
@@ -13,14 +13,14 @@ const signed = (n) => `${n > 0 ? "+" : ""}${n}%`;
 /** The price light, from dealVerdict's answer (null while it is read). */
 export function priceLight(deal) {
   const s = deal?.state;
-  if (!deal) return { id: "price", tone: "pending", label: "מחיר", text: "נבדק מול הרישום של הראדאר…" };
-  if (s === "REAL_LOW" || s === "LOWER") return { id: "price", tone: "good", label: "מחיר: מתחת לרגיל", text: `₪${ils(deal.now)} מול ₪${ils(deal.usual)} שהראדאר רשם כרגיל מאז ${dm(deal.since)}` };
+  if (!deal) return { id: "price", tone: "pending", label: "מחיר", text: "נבדק מול הרישום של הרדאר…" };
+  if (s === "REAL_LOW" || s === "LOWER") return { id: "price", tone: "good", label: "מחיר: מתחת לרגיל", text: `₪${ils(deal.now)} מול ₪${ils(deal.usual)} שהרדאר רשם כרגיל מאז ${dm(deal.since)}` };
   if (s === "RAISED") return { id: "price", tone: "warn", label: "מחיר: הנחה אחרי העלאה", text: `ה"הנחה" מחזירה מחיר שעלה, ו־₪${ils(deal.now)} עדיין מעל ₪${ils(deal.usual)} הרגיל` };
-  if (s === "HIGHER") return { id: "price", tone: "warn", label: "מחיר: מעל הרגיל", text: `₪${ils(deal.now)}, גבוה ב־${deal.vsUsual}% מהרגיל שהראדאר רשם מאז ${dm(deal.since)}` };
-  if (s === "SAME") return { id: "price", tone: "fair", label: "מחיר: הרגיל", text: `₪${ils(deal.now)}, כמו המחיר שהראדאר רושם מאז ${dm(deal.since)}` };
+  if (s === "HIGHER") return { id: "price", tone: "warn", label: "מחיר: מעל הרגיל", text: `₪${ils(deal.now)}, גבוה ב־${deal.vsUsual}% מהרגיל שהרדאר רשם מאז ${dm(deal.since)}` };
+  if (s === "SAME") return { id: "price", tone: "fair", label: "מחיר: הרגיל", text: `₪${ils(deal.now)}, כמו המחיר שהרדאר רושם מאז ${dm(deal.since)}` };
   if (s === "DROPPED") return { id: "price", tone: "fair", label: "מחיר: ירד ונשאר", text: `מ־${dm(deal.fell)} בערך ₪${ils(deal.now)}, ${deal.steady} בקרים ברצף` };
-  if (s === "SHORT") return { id: "price", tone: "pending", label: "מחיר: במעקב", text: `הראדאר רושם את המחיר כל בוקר מ־${dm(deal.since)}` };
-  return { id: "price", tone: "pending", label: "מחיר: נבדק עכשיו בחנות", text: "הרישום היומי של הראדאר מתחיל מהבדיקה הזאת" };
+  if (s === "SHORT") return { id: "price", tone: "pending", label: "מחיר: במעקב", text: `הרדאר רושם את המחיר כל בוקר מ־${dm(deal.since)}` };
+  return { id: "price", tone: "pending", label: "מחיר: נבדק עכשיו בחנות", text: "הרישום היומי של הרדאר מתחיל מהבדיקה הזאת" };
 }
 
 /** The market light, from the hype meter (null while it is measured). */
@@ -39,7 +39,7 @@ export function marketLight(hype, { role = "buy" } = {}) {
 
 /** The direction light, from the item's own weekly order pace on the radar (null: the radar has not read it). */
 export function directionLight(weekPct) {
-  if (!Number.isFinite(weekPct)) return { id: "direction", tone: "pending", label: "כיוון", text: "נמדד ברגע שהראדאר עוקב אחרי המוצר" };
+  if (!Number.isFinite(weekPct)) return { id: "direction", tone: "pending", label: "כיוון", text: "נמדד ברגע שהרדאר עוקב אחרי המוצר" };
   if (weekPct >= 10) return { id: "direction", tone: "good", label: "כיוון: עולה", text: `${signed(weekPct)} בהזמנות בשבוע` };
   if (weekPct <= -5) return { id: "direction", tone: "warn", label: "כיוון: נחלש", text: `${signed(weekPct)} בהזמנות בשבוע` };
   return { id: "direction", tone: "fair", label: "כיוון: יציב", text: `${signed(weekPct)} בהזמנות בשבוע` };
@@ -63,8 +63,8 @@ export function oneAnswer({ verdict = "OK", deal = null, hype = null, weekPct = 
     if (market.label === "שוק: הבאז מתחיל") return { tone: "good", title: "הבאז מתחיל", line: "החלון פתוח עכשיו, והוא נסגר כשמוכרים מצטרפים.", lights };
     return { tone: "good", title: "השוק פתוח", line: "מעט מוכרים, והרשתות שקטות סביבו.", lights };
   }
-  if (price.tone === "good") return { tone: "good", title: "שווה לקנות עכשיו", line: "המחיר היום מתחת למחיר הרגיל שהראדאר רשם.", lights };
-  if (price.tone === "warn") return { tone: "warn", title: "כדאי לחכות", line: "המחיר היום מעל המחיר הרגיל שהראדאר רשם.", lights };
-  if (price.tone === "fair") return { tone: "fair", title: "המחיר הרגיל", line: "אפשר לקנות בנחת: זה המחיר שהראדאר רושם בדרך כלל.", lights };
-  return { tone: "pending", title: "המחיר נבדק עכשיו בחנות", line: "הראדאר רושם את המחיר מכאן והלאה, כדי שבבדיקה הבאה תדעו אם הוא ירד.", lights };
+  if (price.tone === "good") return { tone: "good", title: "שווה לקנות עכשיו", line: "המחיר היום מתחת למחיר הרגיל שהרדאר רשם.", lights };
+  if (price.tone === "warn") return { tone: "warn", title: "כדאי לחכות", line: "המחיר היום מעל המחיר הרגיל שהרדאר רשם.", lights };
+  if (price.tone === "fair") return { tone: "fair", title: "המחיר הרגיל", line: "אפשר לקנות בנחת: זה המחיר שהרדאר רושם בדרך כלל.", lights };
+  return { tone: "pending", title: "המחיר נבדק עכשיו בחנות", line: "הרדאר רושם את המחיר מכאן והלאה, כדי שבבדיקה הבאה תדעו אם הוא ירד.", lights };
 }

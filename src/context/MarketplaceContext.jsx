@@ -142,6 +142,8 @@ const toNum = (v, fb = 0) => {
   } catch { return fb; }
 };
 
+export const LOAD_CAP_MS = 6000;
+
 export function MarketplaceProvider({ children }) {
   const { t, lang } = useI18n();
   const [loading, setLoading] = useState(true);
@@ -204,7 +206,16 @@ export function MarketplaceProvider({ children }) {
   }, [applyStudioData]);
 
   useEffect(() => {
+    // Never a spinner forever (7.12: the owner opened the site from Instagram on a weak line and it stayed on
+    // "טוען…"): the first paint is released after LOAD_CAP_MS even if the cloud is still answering (the data fills
+    // in when it arrives), and an error anywhere in the load still releases it.
+    // The Studio and the room keep waiting for the signed-in identity (up to its own 12 s bound), so a creator never
+    // sees the signed-out entrance flash; the public site is released after LOAD_CAP_MS.
+    const path = typeof window !== "undefined" ? window.location.pathname : "/";
+    const privatePath = /^\/(?:likelink\/)?(?:studio|sell|admin|owner)(?:\/|$)/.test(path);
+    const cap = setTimeout(() => setLoading(false), privatePath ? 30_000 : LOAD_CAP_MS);
     (async () => {
+      try {
       const wantStudio = studioDataWantedHere();
       if (wantStudio) studioLoaded.current = true;
       const [m, p, c, s, st, sess, fav, intro, cols, follow, po, ch, nt] = await Promise.all([
@@ -332,8 +343,14 @@ export function MarketplaceProvider({ children }) {
       );
       setFollowing(toArr(follow));
       if (wantStudio) applyStudioData(po, ch, nt);
-      setLoading(false);
+      } catch (err) {
+        console.warn("[Likelink] first load failed", err?.message || err);
+      } finally {
+        clearTimeout(cap);
+        setLoading(false);
+      }
     })();
+    return () => clearTimeout(cap);
   }, [applyStudioData]);
 
   // A login (or a session resolved after load) brings the Studio-only data in.

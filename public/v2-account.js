@@ -184,13 +184,15 @@ $("[data-signup]").addEventListener("submit", async (e) => {
   load();
 });
 
+const IN_APP = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|BytedanceWebview|Line\/|Snapchat|Pinterest/i;
+
 $("[data-login]").addEventListener("click", async () => {
   if (!window.PublicKeyCredential) return msg("הדפדפן הזה לא תומך במפתחות גישה.");
   msg("");
   const o = await api("/auth/login/options", { method: "POST", body: {} });
   if (o.status !== 200) return msg(why(o));
   let credential;
-  try { credential = await useKey(o.data.publicKey); } catch { return msg("הכניסה בוטלה."); }
+  try { credential = await useKey(o.data.publicKey); } catch { return msg(IN_APP.test(navigator.userAgent || "") ? "בתוך אפליקציה (כמו אינסטגרם) מפתח גישה לא נפתח. לוחצים על ⋯ למעלה, בוחרים ״פתיחה בדפדפן״, ונכנסים שוב." : "הכניסה לא הושלמה. אפשר ללחוץ שוב ולאשר בטביעת אצבע, בזיהוי פנים או בקוד המכשיר."); }
   const r = await api("/auth/login/verify", { method: "POST", body: { challengeId: o.data.challengeId, credential } });
   if (r.status !== 200) return msg(why(r));
   msg("");

@@ -38,6 +38,10 @@ import { MEDIA_TRUTH, MEDIA_TRUTH_LABEL } from "../../lib/discovery/mediaTruth.j
 import { AFFILIATE_DISCLOSURE_HE, saleModelOf } from "../../lib/discovery/surfaces.js";
 import { cleanImage, lookLabel, lookOf } from "../../lib/looks.js";
 import { EditorialProductImage } from "./EditorialImage.jsx";
+import { hoverPicture, isNewOnShelf } from "../../lib/storeShelf.js";
+// The store's shelf in a big fashion store's line (the owner, 6.12, Terminal X): tall even pictures, a second
+// checked picture on hover, the kind above the name, the price under it.
+import "./txStore.css";
 import { dealBadge, editorialTitle, imageCandidates } from "../../lib/v2/editorial.js";
 import { circleOf } from "../../lib/homeShowcase.js";
 import { resolveDestinationUrl, buildAffiliateUrl } from "../../utils/helpers.js";
@@ -418,98 +422,7 @@ export function Disclosure({ product }) {
 
 /* ------------------------------------------------------------ hover tips */
 
-/**
- * One explanation layer for the whole public site. Hover (or keyboard focus)
- * over an icon-only button shows its name; any element with data-tip shows
- * that explanation (a badge, a price note). On a phone, tapping an explained
- * badge shows it. Never on top of a native title (no double tooltips).
- */
-export function HoverTips() {
-  const [tip, setTip] = useState(null);
-  const active = useRef(null);
-  const timer = useRef(0);
-
-  useEffect(() => {
-    const find = (node) => {
-      const el = node instanceof Element ? node.closest("[data-tip], button[aria-label], a[aria-label]") : null;
-      if (!el || !el.closest(".lx") || el.hasAttribute("title") || el.hasAttribute("data-notip")) return null;
-      const explicit = el.getAttribute("data-tip");
-      if (explicit) return { el, text: explicit };
-      if ((el.innerText || "").trim()) return null;
-      const label = el.getAttribute("aria-label");
-      return label ? { el, text: label } : null;
-    };
-    const hide = () => {
-      clearTimeout(timer.current);
-      active.current = null;
-      setTip(null);
-    };
-    const show = ({ el, text }) => {
-      const r = el.getBoundingClientRect();
-      if (!r.width && !r.height) return;
-      const below = r.top < 64;
-      const vw = window.innerWidth;
-      const half = Math.min(130, vw / 2 - 8);
-      const x = Math.min(Math.max(r.left + r.width / 2, half + 8), vw - half - 8);
-      setTip({ text, x, y: below ? r.bottom + 8 : r.top - 8, below });
-    };
-    const onOver = (e) => {
-      if (e.pointerType === "touch") return;
-      const hit = find(e.target);
-      if (hit && hit.el === active.current) return;
-      hide();
-      if (!hit) return;
-      active.current = hit.el;
-      timer.current = setTimeout(() => show(hit), 280);
-    };
-    const onFocus = (e) => {
-      const hit = find(e.target);
-      let keyboard = false;
-      try { keyboard = e.target.matches(":focus-visible"); } catch { keyboard = false; }
-      if (!hit || !keyboard) return;
-      hide();
-      active.current = hit.el;
-      show(hit);
-    };
-    const onClick = (e) => {
-      const el = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
-      // Buttons and links act on a tap; only plain explained text toggles a tip.
-      if (!el || el.closest("a,button")) {
-        if (active.current) hide();
-        return;
-      }
-      if (active.current === el) return hide();
-      hide();
-      active.current = el;
-      show({ el, text: el.getAttribute("data-tip") });
-    };
-    const onKey = (e) => e.key === "Escape" && hide();
-    document.addEventListener("pointerover", onOver);
-    document.addEventListener("focusin", onFocus);
-    document.addEventListener("focusout", hide);
-    document.addEventListener("click", onClick);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", hide, { passive: true, capture: true });
-    window.addEventListener("resize", hide);
-    return () => {
-      clearTimeout(timer.current);
-      document.removeEventListener("pointerover", onOver);
-      document.removeEventListener("focusin", onFocus);
-      document.removeEventListener("focusout", hide);
-      document.removeEventListener("click", onClick);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", hide, { capture: true });
-      window.removeEventListener("resize", hide);
-    };
-  }, []);
-
-  if (!tip) return null;
-  return (
-    <div role="tooltip" className={`lx-tip ${tip.below ? "is-below" : ""}`} style={{ left: tip.x, top: tip.y }}>
-      {tip.text}
-    </div>
-  );
-}
+export { HoverTips } from "../HoverTips.jsx";
 
 /* ---------------------------------------------------------------- actions */
 
@@ -881,7 +794,7 @@ export function PriceLine({ product, large = false }) {
   const when = checked ? new Date(checked).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric" }) : "";
   const tip = checked
     ? product.priceReadBy === "radar"
-      ? L(`המחיר בחנות נקרא מ־AliExpress בקריאת הבוקר של הראדאר ב־${when} · הוא משתנה לפי האפשרות שבוחרים (מידה, צבע)`, `Store price read from AliExpress in the radar's morning reading on ${when} · it depends on the option you pick`)
+      ? L(`המחיר בחנות נקרא מ־AliExpress בקריאת הבוקר של הרדאר ב־${when} · הוא משתנה לפי האפשרות שבוחרים (מידה, צבע)`, `Store price read from AliExpress in the radar's morning reading on ${when} · it depends on the option you pick`)
       : L(`המחיר בחנות נבדק ב־${when} מול AliExpress · הוא משתנה לפי האפשרות שבוחרים (מידה, צבע)`, `Store price checked with AliExpress on ${when} · it depends on the option you pick`)
     : L("מחיר מהקטלוג · המחיר הסופי מופיע בחנות", "Catalog price · the final price is at the store");
   return (
@@ -917,16 +830,22 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
   // One compact sale pill in the top-right corner (the heart sits top-left); the media-truth badge lives where the
   // video plays (the product page and /reels), so a photo card carries no label over its picture.
   const pct = sale ? sale.pct : product.deal ? product.deal.discountPct : null;
-  const badges = pct ? <span className="ll-card-sale" aria-label={L(`מבצע אמיתי: ${pct}% מתחת למחיר הרגיל שהראדאר רשם`, `Real deal: ${pct}% under the usual price the radar recorded`)} data-tip={product.deal ? dealLine(product.deal, lang) : undefined}>{L("מבצע אמיתי", "Real deal")} <span dir="ltr">−{pct}%</span></span> : null;
+  const fresh = !pct && isNewOnShelf(product);
+  const badges = pct ? <span className="ll-card-sale" aria-label={L(`מבצע אמיתי: ${pct}% מתחת למחיר הרגיל שהרדאר רשם`, `Real deal: ${pct}% under the usual price the radar recorded`)} data-tip={product.deal ? dealLine(product.deal, lang) : undefined}>{L("מבצע אמיתי", "Real deal")} <span dir="ltr">−{pct}%</span></span> : fresh ? <span className="tx-badge" data-tip={L("נוסף לאתר בשבועיים האחרונים", "Added to the site in the last two weeks")}>{L("חדש באתר", "New")}</span> : null;
+  // A second picture on hover, only one a person or the photo runner checked for this product (storeShelf.js).
+  const alt = ratio === "9 / 16" ? null : hoverPicture(product, look?.src || null);
   return (
-    <article className="lx-card ll-ed-card flex h-full flex-col">
+    <article className={`lx-card ll-ed-card tx-card flex h-full flex-col${alt ? " has-alt" : ""}`}>
       <Go to={to} aria-label={title} className="block">
         {/* Cards stay photo-first; a reel exists → truth badge, playback in /reels and on the product page. */}
         {ratio === "9 / 16" ? (
           <Media src={look?.src || product.media.image} video={product.media.video} poster={product.media.poster} alt={title} ratio={ratio} eager={eager} label={title}>{badges}</Media>
         ) : (
           <span className="block" data-tip={look ? lookLabel(look.source, lang) : undefined}>
-            <EditorialProductImage candidates={imageCandidates(product)} alt={title} ratio="1 / 1" eager={eager} cover="plain" onGiveUp={giveUp}>{badges}</EditorialProductImage>
+            <EditorialProductImage candidates={imageCandidates(product)} alt={title} ratio="3 / 4" eager={eager} cover="plain" onGiveUp={giveUp}>
+              {alt ? <img className="tx-alt" src={alt} alt="" aria-hidden="true" loading="lazy" decoding="async" onError={(e) => e.currentTarget.remove()} /> : null}
+              {badges}
+            </EditorialProductImage>
           </span>
         )}
       </Go>

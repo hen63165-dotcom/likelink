@@ -138,6 +138,6 @@ export function dealLine(deal, lang = "he") {
       : `${deal.discountPct}% under the usual price the radar recorded since ${since} (₪${shekel(deal.was)})`;
   }
   return deal.state === "REAL_LOW"
-    ? `המחיר הכי נמוך שהראדאר רשם מאז ${since}: ${deal.discountPct}% מתחת למחיר הרגיל ₪${shekel(deal.was)}`
-    : `${deal.discountPct}% מתחת למחיר הרגיל שהראדאר רשם מאז ${since} (₪${shekel(deal.was)})`;
+    ? `המחיר הכי נמוך שהרדאר רשם מאז ${since}: ${deal.discountPct}% מתחת למחיר הרגיל ₪${shekel(deal.was)}`
+    : `${deal.discountPct}% מתחת למחיר הרגיל שהרדאר רשם מאז ${since} (₪${shekel(deal.was)})`;
 }
