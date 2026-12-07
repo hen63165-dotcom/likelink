@@ -57,6 +57,8 @@ import { enginePicksFrom } from "../../lib/growth/enginePicks.js";
 import { imageHandoff, SearchBox } from "./hero";
 import { LuxeHome } from "./luxe";
 import { RadarHome } from "./radarHome";
+import { TrendsFront } from "./StoreFront.jsx";
+import { dupeLook, lookOfProduct } from "../../lib/dupeLooks.js";
 import { STORE_GALLERY_PICKS, lookLabel, lookOf } from "../../lib/looks.js";
 import { rankProducts } from "../../lib/skills/catalogRules.js";
 import { SELLER_REVIEWED } from "../../lib/reelsFeed.js";
@@ -372,6 +374,9 @@ export function ProductsPage({ graph, category }) {
   const [only, setOnly] = useQueryParam("only");
   const [kind, setKind] = useQueryParam("kind");
   const [group, setGroup] = useQueryParam("group");
+  // A dupe's look (/products?look=tennis-bracelet, from the dupes tiles): the products that carry it (dupeLooks.js).
+  const [look, setLook] = useQueryParam("look");
+  const lookNow = dupeLook(look);
   // The place first (תכשיטים, אופנה ונעליים…), then the kinds under it (6.12, the owner: "a category, jewellery, and
   // under it ring, earrings"). A kind's address (/products?kind=rings, from the menu) opens inside its own place.
   const groupNow = CATEGORY_GROUPS.find((g) => g.id !== "all" && g.id === (group || groupOfKind(kind))) || null;
@@ -399,7 +404,7 @@ export function ProductsPage({ graph, category }) {
   const videoOnly = only === "video";
   // The shelf's quick filters (storeShelf.js): real deals by the radar's price record, new on the site, with video.
   const quick = SHELF_FILTERS.some((f) => f.id === only) ? only : "";
-  const inKind = inCategory.filter((p) => !kindNow || productKind(p) === kindNow.id);
+  const inKind = inCategory.filter((p) => (!kindNow || productKind(p) === kindNow.id) && (!lookNow || lookOfProduct(p) === lookNow.id));
   const counts = shelfCounts(inKind, { withVideo });
   let list = inKind.filter((p) => (!band || band.test(Number(p.price))) && keepsFilter(quick, p, { withVideo }));
   const videoCount = counts.video;
@@ -412,19 +417,19 @@ export function ProductsPage({ graph, category }) {
   if (sort === "new") list = [...list].sort((a, b) => (joinedAt(b) || 0) - (joinedAt(a) || 0));
   // The filter column opens as a full sheet on a phone (the button "סינון"), and sits at the side on a computer.
   const [sheet, setSheet] = useState(false);
-  const filtered = !!(groupNow || kindNow || band || quick);
-  const clearAll = () => { setPrice(""); setOnly(""); setKind(""); setGroup(""); };
+  const filtered = !!(groupNow || kindNow || band || quick || lookNow);
+  const clearAll = () => { setPrice(""); setOnly(""); setKind(""); setGroup(""); setLook(""); };
   const groupCount = (g) => (g.id === "all" ? shelf.length : shelf.filter((p) => groupOf(p) === g.id).length);
   const bandCount = (b) => inKind.filter((p) => b.test(Number(p.price)) && keepsFilter(quick, p, { withVideo })).length;
-  const where = kindNow ? (lang === "he" ? kindNow.he : kindNow.en) : groupNow ? (lang === "he" ? groupNow.he : groupNow.en) : category ? categoryName(category, lang) : null;
+  const where = lookNow ? (lang === "he" ? lookNow.he : lookNow.en) : kindNow ? (lang === "he" ? kindNow.he : kindNow.en) : groupNow ? (lang === "he" ? groupNow.he : groupNow.en) : category ? categoryName(category, lang) : null;
   const quickNow = SHELF_FILTERS.find((f) => f.id === quick) || null;
 
   return (
     <>
       <PageHero
-        kicker={<><Go to="/" className="hover:underline">{L("דף הבית", "Home")}</Go> / <Go to="/products" className="hover:underline">{L("חנות", "Shop")}</Go>{groupNow && kindNow ? <> / {lang === "he" ? groupNow.he : groupNow.en}</> : null}</>}
+        kicker={<><Go to="/" className="hover:underline">{L("דף הבית", "Home")}</Go> / <Go to="/products" className="hover:underline">{L("חנות", "Shop")}</Go>{lookNow ? <> / <Go to="/trends" className="hover:underline">{L("דיופים", "Dupes")}</Go></> : groupNow && kindNow ? <> / {lang === "he" ? groupNow.he : groupNow.en}</> : null}</>}
         title={quickNow && !where ? L(quickNow.he, quickNow.en) : where || L("כל המוצרים", "All products")}
-        sub={quickNow ? L(quickNow.tip.he, quickNow.tip.en) : null}
+        sub={lookNow ? L("דיופ: הלוק של פריט מוכר מעולם המותגים, במחיר של החנות", "A dupe: the look of a well-known item from the brands, at the shop's price") : quickNow ? L(quickNow.tip.he, quickNow.tip.en) : null}
       />
       <section className="lx-wrap tx-catalog">
         <aside className={`tx-filters${sheet ? " is-open" : ""}`} aria-label={L("סינון", "Filters")} id="tx-filters">
@@ -986,42 +991,19 @@ export function ReelsPage({ graph }) {
 /* ------------------------------------------------------------------- trends */
 
 export function TrendsPage({ graph }) {
-  const { L, lang } = useL();
+  const { L } = useL();
+  // The trends page in the store's line (the owner, 6.12: "look at the trends page"; 7.12: "you didn't do it"): the
+  // dupes, the products that carry them, what just landed and the real deals (StoreFront.jsx TrendsFront). The products
+  // visitors really opened this fortnight stay as their own row, from recorded views and clicks only.
   return (
-    <>
-      <PageHero kicker={<><Flame size={14} /> {L("טרנדים", "Trends")}</>} title={L("מה מעניין עכשיו", "What's catching on")} sub={L(`Luna מזהה טרנד רק כשיש ראיות: לפחות ${TREND_MIN_EVENTS} צפיות או קליקים שנרשמו בקטגוריה ב־${TREND_WINDOW_DAYS} הימים האחרונים.`, `Luna calls a trend only with evidence: at least ${TREND_MIN_EVENTS} recorded views or clicks in a category in the last ${TREND_WINDOW_DAYS} days.`)} />
-      <section className="lx-wrap mt-8">
-        {graph.trends.length ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{graph.trends.map((t) => <TrendCard key={t.category} trend={t} graph={graph} />)}</div>
-        ) : (
-          <EmptyState icon={TrendingUp} title={L("עוד אין מספיק נתונים כדי לקרוא לזה טרנד", "Not enough data to call a trend yet")} body={L("במקום להמציא „טרנדים”, נחכה לצפיות וקליקים אמיתיים. בינתיים — אפשר לגלות לפי קטגוריה.", "Rather than invent “trends”, we wait for real views and clicks. Meanwhile, explore by category.")}>
-            <Go to="/discover" className="lx-btn lx-btn-primary lx-btn-sm">{L("לגילוי", "Discover")}</Go>
-          </EmptyState>
-        )}
-      </section>
+    <TrendsFront>
       {graph.attention.length ? (
-        <Section>
-          <SectionHead title={L("מוצרים שמקבלים תשומת לב", "Products getting attention")} />
-          <Rail item="minmax(176px, 210px)">{graph.attention.slice(0, 12).map((p) => <ProductCard key={p.id} product={p} creator={graph.creatorById.get(p.marketerId)} />)}</Rail>
-        </Section>
+        <section className="txh-sec" aria-labelledby="txh-attention">
+          <div className="txh-head"><div><h2 id="txh-attention" className="txh-title">{L("מה שהגולשים פתחו לאחרונה", "What visitors opened lately")}</h2><p className="txh-sub">{L(`לפי צפיות וקליקים שנרשמו באתר ב־${TREND_WINDOW_DAYS} הימים האחרונים`, `By views and clicks recorded on the site in the last ${TREND_WINDOW_DAYS} days`)}</p></div></div>
+          <ul className="txh-row">{graph.attention.slice(0, 10).map((p) => <li key={p.id}><ProductCard product={p} creator={graph.creatorById.get(p.marketerId)} showCreator={false} /></li>)}</ul>
+        </section>
       ) : null}
-      <Section>
-        <SectionHead title={L("לגלות לפי קטגוריה", "Explore by category")} sub={L("קטגוריות מהקטלוג — לא טרנדים", "Catalog categories — not trends")} />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {graph.categories.map((c) => (
-            <Go key={c.id} to={`/discover/${encodeURIComponent(c.id)}`} className="lx-card block">
-              <Media src={c.cover} alt={categoryName(c.id, lang)} ratio="1 / 1" width={360}>
-                <div className="lx-reel-shade" />
-                <div className="absolute inset-x-0 bottom-0 p-3 text-white">
-                  <p className="lx-display text-[20px]">{categoryName(c.id, lang)}</p>
-                  <p className="text-[12px] opacity-85">{L(heCount(c.count, "products"), enCount(c.count, "products"))}</p>
-                </div>
-              </Media>
-            </Go>
-          ))}
-        </div>
-      </Section>
-    </>
+    </TrendsFront>
   );
 }
 

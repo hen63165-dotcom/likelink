@@ -17,6 +17,7 @@ import { PHOTO_PICKS } from "./photoPicks.js";
 import { cleanImage } from "../looks.js";
 import { isNewOnShelf, joinedAt, NEW_DAYS } from "../storeShelf.js";
 import { productKind, shopGroups } from "../siteMap.js";
+import { dupeLooks, lookOfProduct } from "../dupeLooks.js";
 
 const SAFE_IMG = /^(?:https:\/\/|\/(?!\/))[^\s"'<>]+$/;
 export const ROW_MAX = 10;
@@ -42,6 +43,8 @@ const dealPct = (p) => Number(p?.deal?.discountPct) || 0;
  * - places: the shop's places that hold products, each with one picture { id, he, en, count, to, images }.
  * - fresh / deals / picks: products (the page draws each with the store's own card), at most ROW_MAX each.
  * - jewelry: { count, to, images, kinds: [{ id, he, en, count, to, images }] } when two or more kinds have a picture.
+ * - dupes: the looks the shop carries (dupeLooks.js), each with one picture { id, he, en, count, to, images }, when
+ *   three or more have one; else [].
  */
 export function storeHome({ products = [], now = Date.now() } = {}) {
   const shown = (Array.isArray(products) ? products : []).filter((p) => p?.id && showcaseReady(p) && picturesOf(p).length);
@@ -95,6 +98,15 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
     if (pic) places.push({ id: g.id, he: g.he, en: g.en, count: g.count, to: g.to, images: pic.images, kinds: g.kinds });
   }
 
+  // The dupes (Terminal X's ON TREND, with looks in place of brands): one tile per look, its best-placed product's picture.
+  const dupes = [];
+  for (const l of dupeLooks(shown)) {
+    let pic = null;
+    const inLook = ranked.filter((p) => lookOfProduct(p) === l.id);
+    for (const p of [...inLook.filter(checkedPicture), ...inLook.filter((p) => !checkedPicture(p))]) { pic = take(p); if (pic) break; }
+    if (pic) dupes.push({ ...l, images: pic.images });
+  }
+
   // The jewellery collection: a wide picture, then its kinds (rings, earrings, bracelets, necklaces) as tiles.
   let jewelry = null;
   const jg = shopGroups(shown).find((g) => g.id === "jewelry");
@@ -116,5 +128,31 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
   const inRows = new Set([...freshRow, ...deals].map((p) => String(p.id)));
   const picks = ranked.filter((p) => !inRows.has(String(p.id))).slice(0, ROW_MAX);
 
-  return { count: shown.length, hero, places, fresh: freshRow, jewelry, deals, picks };
+  return { count: shown.length, hero, places, fresh: freshRow, jewelry, dupes: dupes.length >= 3 ? dupes : [], deals, picks };
+}
+
+/**
+ * The trends page in the same line (the owner, 6.12: "look at the trends page"): the dupes first, every look the shop
+ * carries, each with its own picture; then what just landed and the real deals, as on the home. Pure, display only.
+ */
+export function trendsFront({ products = [], now = Date.now() } = {}) {
+  const shown = (Array.isArray(products) ? products : []).filter((p) => p?.id && showcaseReady(p) && picturesOf(p).length);
+  const ranked = rankTrending(shown, { now });
+  const used = new Set();
+  const dupes = [];
+  for (const l of dupeLooks(shown)) {
+    const inLook = ranked.filter((p) => lookOfProduct(p) === l.id);
+    for (const p of [...inLook.filter(checkedPicture), ...inLook.filter((p) => !checkedPicture(p))]) {
+      const images = picturesOf(p);
+      const first = images.find((u) => !used.has(u));
+      if (!first) continue;
+      used.add(first);
+      dupes.push({ ...l, images: [first, ...images.filter((u) => u !== first)] });
+      break;
+    }
+  }
+  const inLooks = shown.filter((p) => lookOfProduct(p));
+  const fresh = shown.filter((p) => isNewOnShelf(p, now)).sort((a, b) => (joinedAt(b) || 0) - (joinedAt(a) || 0)).slice(0, ROW_MAX);
+  const deals = ranked.filter((p) => dealPct(p) > 0).sort((a, b) => dealPct(b) - dealPct(a)).slice(0, ROW_MAX);
+  return { count: shown.length, dupes, dupeCount: inLooks.length, dupeProducts: rankTrending(inLooks, { now }).slice(0, ROW_MAX), fresh, deals };
 }

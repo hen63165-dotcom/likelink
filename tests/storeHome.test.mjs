@@ -69,9 +69,50 @@ test("the home opens with the shop: the storefront first, the radar's check afte
   assert.doesNotMatch(home, /<StoryStrip /);
   assert.equal((home.match(/<h1 /g) || []).length, 0, "the page's one h1 is the storefront's");
   const front = read("src/components/discover/StoreFront.jsx");
-  assert.equal((front.match(/<h1 /g) || []).length, 1);
+  // The file holds the home's storefront and the trends page's front (7.12): one h1 in each.
+  const front1 = front.slice(front.indexOf("export function StoreFront"));
+  const trends = front.slice(front.indexOf("export function TrendsFront"), front.indexOf("export function StoreFront"));
+  assert.equal((front1.match(/<h1 /g) || []).length, 1);
+  assert.equal((trends.match(/<h1 /g) || []).length, 1);
   assert.match(front, /<ProductCard /, "a product looks the same here and on /products");
   // Public words: what IS, never "לא"/"אין"/"ללא" (the owner, 16.11).
   for (const t of [...front.matchAll(/L\("((?:\\.|[^"\\])*)"/g)].map((m) => m[1])) assert.doesNotMatch(t, /(^|[\s(])(לא|אין|ללא)([\s,.)]|$)/, t);
   assert.match(front, /#פרסומת · כל קישור לחנות הוא קישור שותפים/);
+});
+
+test("the dupes: fixed looks read on the product's own title, no brand named, one picture each (7.12)", async () => {
+  const { DUPE_LOOKS, dupeLooks, lookOfProduct } = await import("../src/lib/dupeLooks.js");
+  const { MORE_BRANDS } = await import("../src/lib/growth/storeGate.js");
+  const { hasBrandName } = await import("../src/lib/growth/deals.js");
+  for (const l of DUPE_LOOKS) {
+    assert.ok(!hasBrandName(l.he) && !hasBrandName(l.en) && !MORE_BRANDS.test(l.he) && !MORE_BRANDS.test(l.en), `a look names no brand: ${l.id}`);
+    assert.doesNotMatch(l.he, /(^|\s)(לא|אין|ללא)(\s|$)/);
+  }
+  // The rules that misread by words alone on 7.12 stay out.
+  assert.equal(lookOfProduct({ title: "נירוסטה שמן עמיד רשת בישול נגד התזות מגן" }), null);
+  assert.equal(lookOfProduct({ title: "עגילים · תליון" }), null);
+  assert.equal(lookOfProduct({ title: "צמיד טניס · זרקון · קריסטלים" }), "tennis-bracelet");
+  assert.equal(lookOfProduct({ title: "עגילים · פנינים · חישוק · מינימליסטי" }), "pearl-earrings", "one look per product, in the list's order");
+  const looks = dupeLooks(catalog);
+  assert.ok(looks.length >= 3, "the catalog copy carries three looks or more");
+  for (const l of looks) assert.match(l.to, /^\/products\?look=[a-z-]+$/);
+  const s = storeHome({ products: catalog, now: NOW });
+  assert.ok(s.dupes.length >= 3);
+  const firsts = [...s.hero.tiles, ...s.places, ...s.dupes, ...(s.jewelry ? s.jewelry.kinds : [])].map((t) => t.images[0]);
+  assert.equal(new Set(firsts).size, firsts.length, "a dupe's picture is shown once on the page");
+});
+
+test("the trends page is the store's line: dupes, new, deals; the old empty box and old categories are gone", async () => {
+  const { trendsFront } = await import("../src/lib/v2/storeHome.js");
+  const t = trendsFront({ products: catalog, now: NOW });
+  assert.ok(t.dupes.length >= 3 && t.dupeCount >= t.dupes.length);
+  const pages = read("src/components/discover/pages.jsx");
+  const trends = pages.slice(pages.indexOf("export function TrendsPage"), pages.indexOf("/* -------------------------------------------------------------- collections */"));
+  assert.match(trends, /<TrendsFront>/);
+  assert.doesNotMatch(trends, /EmptyState|לא טרנדים|אין מספיק/);
+  assert.match(pages, /const \[look, setLook\] = useQueryParam\("look"\)/, "a dupe tile opens its own products");
+  const shell = read("src/components/discover/PublicShell.jsx");
+  assert.match(shell, /to: "\/trends", he: "דיופים"/);
+  const css = read("src/components/discover/txStore.css");
+  assert.match(css, /\.lx \.tx-catnav \{ display: block;/, "the category row shows on a phone too");
 });

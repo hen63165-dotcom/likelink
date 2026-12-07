@@ -185,3 +185,12 @@ test("licensed characters in Hebrew, and collectible PVC figures, are refused", 
     assert.equal(characterRefusal(t), null, t);
   }
 });
+
+test("brand names the frozen list lacks are refused too (7.12: a Spotify keychain and an iPad kit led the channel's queue)", async () => {
+  const { identityRefusal, MORE_BRANDS } = await import("../src/lib/growth/storeGate.js");
+  for (const t of ["מחזיק מפתחות מותאם אישית של Spotify Music Player תמונה", "ערכת יישור זכוכית מחוסמת עבור ipad pro 11", "מכשירי איתור Airtag Bluetooth עמידים במים", "Magsafe wireless charger case", "כיסוי לאפל ווטש"]) {
+    assert.equal(identityRefusal(t), "brand_name", t);
+  }
+  // Whole words only: a plain word that happens to share letters is never a brand.
+  for (const t of ["Vans for kids", "coach bus toy", "Silver tag necklace", "טבעת כסף עדינה", "צמיד פנינים"]) assert.doesNotMatch(t, MORE_BRANDS, t);
+});

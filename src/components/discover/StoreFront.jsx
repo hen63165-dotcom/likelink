@@ -5,7 +5,7 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { Go, ProductCard, useGraph, useL } from "./kit";
 import { EditorialProductImage } from "./EditorialImage.jsx";
-import { storeHome } from "../../lib/v2/storeHome.js";
+import { storeHome, trendsFront } from "../../lib/v2/storeHome.js";
 import { heCount } from "../../lib/publicDiscovery.js";
 import "./storeFront.css";
 
@@ -51,6 +51,44 @@ function Row({ id, title, sub, to, link, products, graph }) {
   );
 }
 
+const DUPES_SUB = ["הלוק של פריטים מוכרים מעולם המותגים, במחיר של החנות", "The look of well-known items from the brands, at the shop's price"];
+
+function Dupes({ id, dupes, L, name, all = false }) {
+  if (!dupes.length) return null;
+  return (
+    <section className="txh-sec" aria-labelledby={id}>
+      <Head id={id} title={L("דיופים", "Dupes")} sub={L(...DUPES_SUB)} to={all ? null : "/trends"} link={L("לכל הדיופים", "All dupes")} />
+      <ul className="txh-tiles txh-dupes">
+        {dupes.map((d, i) => <Tile key={d.id} to={d.to} images={d.images} label={name(d)} count={d.count} eager={all && i < 4} L={L} />)}
+      </ul>
+    </section>
+  );
+}
+
+/** The trends page in the store's line: the dupes, the products that carry them, what just landed, the real deals. */
+export function TrendsFront({ children = null }) {
+  const { L, lang } = useL();
+  const graph = useGraph();
+  const s = useMemo(() => trendsFront({ products: graph?.products }), [graph?.products]);
+  if (!graph) return null;
+  const name = (x) => (lang === "he" ? x.he : x.en);
+  return (
+    <div className="txh">
+      <section className="txh-sec txh-page-head" aria-labelledby="txh-trends-title">
+        <p className="txh-kicker"><Go to="/">{L("דף הבית", "Home")}</Go> / {L("טרנדים", "Trends")}</p>
+        <h1 id="txh-trends-title" className="txh-hero-title">{L("טרנדים ודיופים", "Trends & dupes")}</h1>
+        <p className="txh-hero-sub">{L("הלוק של פריטים מוכרים מעולם המותגים, מה שנוסף לחנות עכשיו, ומבצעים לפי רישום המחירים של הרדאר.", "The look of well-known items from the brands, what just joined the shop, and deals by the radar's own price record.")}</p>
+      </section>
+      <Dupes id="txh-dupes" dupes={s.dupes} L={L} name={name} all />
+      <Row id="txh-dupe-products" title={L("כל הדיופים בחנות", "Every dupe in the shop")} sub={L(heCount(s.dupeCount, "products"), `${s.dupeCount} products`)} products={s.dupeProducts} graph={graph} />
+      <Row id="txh-new" title={L("חדש באתר", "Just landed")} to="/products?only=new" link={L("לכל החדשים", "All new")} products={s.fresh} graph={graph} />
+      <Row id="txh-deals" title={L("מבצעים אמיתיים", "Real deals")} sub={L("מחיר שנמוך לפחות ב־5% מהמחיר הרגיל שהרדאר רושם כל בוקר", "A price at least 5% under the usual price the radar records every morning")} to="/products?only=deal" link={L("לכל המבצעים", "All deals")} products={s.deals} graph={graph} />
+      {children}
+      <p className="txh-fine">{L("#פרסומת · כל קישור לחנות הוא קישור שותפים, והמחיר שלכם נשאר אותו מחיר", "#ad · every store link is an affiliate link, and your price stays the same")}</p>
+    </div>
+  );
+}
+
 export function StoreFront() {
   const { L, lang } = useL();
   const graph = useGraph();
@@ -89,6 +127,9 @@ export function StoreFront() {
           </ul>
         </section>
       ) : null}
+
+      {/* 2b. The dupes, where a fashion store shows its brands: the look of well-known items, sold under no brand name. */}
+      <Dupes id="txh-dupes" dupes={s.dupes.slice(0, 10)} L={L} name={name} />
 
       {/* 3. What just landed. */}
       <Row id="txh-new" title={L("חדש באתר", "Just landed")} to="/products?only=new" link={L("לכל החדשים", "All new")} products={s.fresh} graph={graph} />
