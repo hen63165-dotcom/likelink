@@ -128,7 +128,33 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
   const inRows = new Set([...freshRow, ...deals].map((p) => String(p.id)));
   const picks = ranked.filter((p) => !inRows.has(String(p.id))).slice(0, ROW_MAX);
 
-  return { count: shown.length, hero, places, fresh: freshRow, jewelry, dupes: dupes.length >= 3 ? dupes : [], deals, picks };
+  // The big store's opening (the owner, 7.12, with Terminal X's first screens: "a crazy landing page like theirs, or
+  // better"): one wide campaign picture, and full-width banners of the places that hold the most products. The campaign
+  // is a person wearing it (fashion first, then accessories, jewellery, beauty), never a close-up of an ear (7.12's
+  // screenshot) when a worn look exists; it is the first hero tile's product, so it is never a second picture.
+  const ORDER = ["fashion", "accessories", "jewelry", "beauty"];
+  const rankOf = (t) => { const p = shown.find((x) => String(x.id) === t.id); const i = ORDER.indexOf(groupOf(p)); return i < 0 ? 9 : i; };
+  const campaignTile = [...heroTiles].sort((a, b) => rankOf(a) - rankOf(b))[0] || null;
+  const campaign = campaignTile ? { ...campaignTile, group: groupOf(shown.find((x) => String(x.id) === campaignTile.id)) } : null;
+  // Two banners of the wearable places beside the campaign's own, each with a picture of its own (never a tile's).
+  const BANNER_ORDER = ["jewelry", "fashion", "accessories", "beauty", "home"];
+  const banners = [];
+  for (const id of BANNER_ORDER) {
+    if (banners.length >= 2) break;
+    if (campaign && id === campaign.group) continue;
+    const g = places.find((x) => x.id === id);
+    if (!g) continue;
+    const inside = ranked.filter((p) => groupOf(p) === id);
+    let pic = null;
+    for (const p of [...inside.filter(checkedPicture), ...inside.filter((p) => !checkedPicture(p))]) { pic = take(p); if (pic) break; }
+    if (pic) banners.push({ id: g.id, he: g.he, en: g.en, count: g.count, to: g.to, images: pic.images });
+  }
+  const maxDeal = deals.length ? Math.round(Math.max(...deals.map(dealPct))) : 0;
+  const strip = deals.length
+    ? { kind: "deal", count: deals.length, pct: maxDeal, to: "/products?only=deal" }
+    : fresh.length ? { kind: "new", count: fresh.length, days: NEW_DAYS, to: "/products?only=new" } : null;
+
+  return { count: shown.length, hero, campaign, banners, strip, places, fresh: freshRow, jewelry, dupes: dupes.length >= 3 ? dupes : [], deals, picks };
 }
 
 /**

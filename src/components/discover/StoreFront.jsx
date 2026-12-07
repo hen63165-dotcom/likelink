@@ -95,60 +95,89 @@ export function StoreFront() {
   const s = useMemo(() => storeHome({ products: graph?.products }), [graph?.products]);
   if (!graph || !s.count) return null;
   const name = (x) => (lang === "he" ? x.he : x.en);
-  const { hero } = s;
+  const { hero, campaign, strip } = s;
+  const heroTitle = hero.kind === "new" ? L("חדש באתר", "New in") : L("החנות", "The shop");
+  const heroLine = hero.kind === "new"
+    ? L(`${heCount(hero.count, "products")} נוספו ב־${hero.days} הימים האחרונים`, `${hero.count} products joined in the last ${hero.days} days`)
+    : L(`${heCount(hero.count, "products")} בחנות`, `${hero.count} products in the shop`);
   return (
     <div className="txh">
-      {/* 1. The campaign picture: the newest products' own pictures, and where they lead. */}
-      <section className="txh-hero" aria-labelledby="txh-hero-title">
-        {hero.tiles.length ? (
-          <div className={`txh-hero-pics n${hero.tiles.length}`}>
-            {hero.tiles.map((t, i) => (
-              <Go key={t.id} to={t.to} className="txh-hero-pic" aria-label={L("לעמוד המוצר", "To the product")}>
-                <EditorialProductImage candidates={t.images} alt="" ratio={i === 0 ? "3 / 4" : "1 / 1"} minWidth={240} eager cover="plain" />
-              </Go>
-            ))}
-          </div>
-        ) : null}
-        <div className="txh-hero-text">
-          <h1 id="txh-hero-title" className="txh-hero-title">{hero.kind === "new" ? L("חדש באתר", "New on the site") : L("החנות", "The shop")}</h1>
-          <p className="txh-hero-sub">{hero.kind === "new"
-            ? L(`${heCount(hero.count, "products")} נוספו לחנות ב־${hero.days} הימים האחרונים, כל אחד עם המחיר בחנות והקישור אליה.`, `${hero.count} products joined the shop in the last ${hero.days} days, each with the store's price and link.`)
-            : L(`${heCount(hero.count, "products")} בחנות, כל אחד עם המחיר בחנות והקישור אליה.`, `${hero.count} products in the shop, each with the store's price and link.`)}</p>
-          <Go to={hero.to} className="txh-btn">{hero.kind === "new" ? L("לכל החדשים", "See what's new") : L("לכל המוצרים", "See every product")}</Go>
-        </div>
+      {/* 0. The strip under the header (a big store's promo bar): only what the records say today. */}
+      {strip ? (
+        <Go to={strip.to} className="txh-strip">
+          {strip.kind === "deal" ? (
+            <>
+              <span className="txh-strip-big">{L(`עד ${strip.pct}% מתחת למחיר הרגיל`, `Up to ${strip.pct}% under the usual price`)}</span>
+              <span className="txh-strip-small">{L(`${heCount(strip.count, "products")} במבצע אמיתי לפי רישום המחירים היומי של הרדאר`, `${strip.count} products on a real deal by the radar's daily price record`)}</span>
+            </>
+          ) : (
+            <>
+              <span className="txh-strip-big">{L("חדש באתר", "New in")}</span>
+              <span className="txh-strip-small">{L(`${heCount(strip.count, "products")} נוספו ב־${strip.days} הימים האחרונים · קונים ישר מהחנות, בלי הרשמה`, `${strip.count} products added in the last ${strip.days} days · buy straight from the store, no sign-up`)}</span>
+            </>
+          )}
+        </Go>
+      ) : null}
+
+      {/* 1. One campaign picture across the page, its words on the picture (Terminal X's WINTER COLLECTION). */}
+      <section className="txh-campaign-wrap" aria-labelledby="txh-hero-title">
+        {campaign ? (
+          <Go to={hero.to} className="txh-campaign">
+            <EditorialProductImage candidates={campaign.images} alt="" ratio="4 / 5" minWidth={320} eager cover="plain" className="txh-campaign-pic" />
+            <span className="txh-campaign-text">
+              <h1 id="txh-hero-title" className="txh-campaign-title">{heroTitle}</h1>
+              <span className="txh-campaign-line">{heroLine}</span>
+              <span className="txh-campaign-cta">{hero.kind === "new" ? L("לכל החדשים", "See what's new") : L("לכל המוצרים", "See every product")}</span>
+            </span>
+          </Go>
+        ) : (
+          <div className="txh-hero-text"><p id="txh-hero-title" className="txh-hero-title">{heroTitle}</p><p className="txh-hero-sub">{heroLine}</p></div>
+        )}
       </section>
 
-      {/* 2. The categories, each by its own picture. */}
+      {/* 2. Full-width banners of the places that hold the most (MANGO / WINTER SALE in their line). */}
+      {s.banners.map((g) => (
+        <section key={g.id} className="txh-sec txh-banner-sec" aria-labelledby={`txh-b-${g.id}`}>
+          <Go to={g.to} className="txh-banner txh-banner-big">
+            <EditorialProductImage candidates={g.images} alt="" ratio="4 / 5" minWidth={300} cover="plain" className="txh-banner-pic" />
+            <span className="txh-banner-text is-center">
+              <span id={`txh-b-${g.id}`} className="txh-banner-title">{name(g)}</span>
+              <span className="txh-banner-count">{L(heCount(g.count, "products"), `${g.count} products`)}</span>
+              <span className="txh-banner-cta">{L("לקולקציה", "Shop the collection")}</span>
+            </span>
+          </Go>
+        </section>
+      ))}
+
+      {/* 3. The categories, a grid of picture tiles with the name under each (BEST CATEGORIES). */}
       {s.places.length ? (
         <section className="txh-sec" aria-labelledby="txh-places">
           <Head id="txh-places" title={L("קטגוריות", "Categories")} to="/products" link={L("לכל המוצרים", "All products")} />
-          <ul className="txh-tiles">
-            {s.places.map((g, i) => <Tile key={g.id} to={g.to} images={g.images} label={name(g)} count={g.count} eager={i < 3} L={L} />)}
+          <ul className="txh-tiles txh-grid2">
+            {s.places.map((g, i) => <Tile key={g.id} to={g.to} images={g.images} label={name(g)} count={g.count} eager={i < 4} L={L} />)}
           </ul>
         </section>
       ) : null}
 
-      {/* 2b. The dupes, where a fashion store shows its brands: the look of well-known items, sold under no brand name. */}
-      <Dupes id="txh-dupes" dupes={s.dupes.slice(0, 10)} L={L} name={name} />
+      {/* 4. The dupes as big tiles with the look's name on the picture, where a fashion store shows its brands. */}
+      {s.dupes.length ? (
+        <section className="txh-sec" aria-labelledby="txh-dupes">
+          <Head id="txh-dupes" title={L("דיופים", "Dupes")} sub={L(...DUPES_SUB)} to="/trends" link={L("לכל הדיופים", "All dupes")} />
+          <ul className="txh-overlay-grid">
+            {s.dupes.slice(0, 6).map((d) => (
+              <li key={d.id}>
+                <Go to={d.to} className="txh-overlay">
+                  <EditorialProductImage candidates={d.images} alt="" ratio="3 / 4" minWidth={200} cover="plain" className="txh-overlay-pic" />
+                  <span className="txh-overlay-label">{name(d)}</span>
+                </Go>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {/* 3. What just landed. */}
       <Row id="txh-new" title={L("חדש באתר", "Just landed")} to="/products?only=new" link={L("לכל החדשים", "All new")} products={s.fresh} graph={graph} />
-
-      {/* 4. The jewellery collection, then its kinds. */}
-      {s.jewelry ? (
-        <section className="txh-sec" aria-labelledby="txh-jewelry">
-          <Go to={s.jewelry.to} className="txh-banner" aria-labelledby="txh-jewelry">
-            <EditorialProductImage candidates={s.jewelry.images} alt="" ratio="16 / 9" minWidth={300} cover="plain" className="txh-banner-pic" />
-            <span className="txh-banner-text">
-              <span id="txh-jewelry" className="txh-banner-title">{L("קולקציית תכשיטים", "The jewelry collection")}</span>
-              <span className="txh-banner-cta">{L("לכל התכשיטים", "All jewelry")}</span>
-            </span>
-          </Go>
-          <ul className="txh-tiles txh-kinds">
-            {s.jewelry.kinds.map((k) => <Tile key={k.id} to={k.to} images={k.images} label={name(k)} ratio="1 / 1" className="is-kind" L={L} />)}
-          </ul>
-        </section>
-      ) : null}
 
       {/* 5. ON SALE: only a price the radar's own daily record calls a real deal. */}
       <Row id="txh-deals" title={L("מבצעים אמיתיים", "Real deals")} sub={L("מחיר שנמוך לפחות ב־5% מהמחיר הרגיל שהרדאר רושם כל בוקר", "A price at least 5% under the usual price the radar records every morning")} to="/products?only=deal" link={L("לכל המבצעים", "All deals")} products={s.deals} graph={graph} />

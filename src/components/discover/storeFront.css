@@ -97,3 +97,49 @@
 .lx[data-theme="dark"] .txh-banner { background: #1c1c1f; }
 .lx[data-theme="dark"] .txh-tile.is-kind .txh-tile-pic { background: #f4f4f5; }
 .lx[data-theme="dark"] .txh a.txh-btn { background: #fafafa; color: #09090b !important; }
+
+/* ============================================================
+   The big store's opening (7.12, the owner with Terminal X's first screens): a black strip with the day's true line in
+   yellow and white, one campaign picture across the page with its words on it, full-width banners, a two-column
+   category grid, and the dupes as big tiles with the look's name on the picture.
+   ============================================================ */
+.lx .txh a.txh-strip { display: grid; justify-items: center; gap: 4px; padding: 14px 16px 13px; background: #09090b; color: #fff; text-align: center; text-decoration: none; }
+.lx .txh-strip-big { font-size: clamp(19px, 5.6vw, 30px); font-weight: 900; line-height: 1.05; color: #facc15; letter-spacing: -0.01em; }
+.lx .txh-strip-small { font-size: 12.5px; font-weight: 600; line-height: 1.45; color: #fafafa; opacity: 0.92; }
+
+.lx .txh-campaign-wrap { max-width: 1280px; margin: 0 auto; }
+.lx .txh a.txh-campaign { position: relative; display: block; overflow: hidden; background: #f2f2f3; color: #fff; text-decoration: none; }
+.lx .txh-campaign-pic { display: block; }
+@media (min-width: 900px) { .lx .txh-campaign-wrap { padding: 0 32px; } .lx .txh-campaign-pic { aspect-ratio: 16 / 9 !important; } }
+.lx .txh a.txh-campaign::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to top, rgba(9, 9, 11, 0.72), rgba(9, 9, 11, 0.08) 52%, rgba(9, 9, 11, 0) 70%); }
+.lx .txh-campaign-text { position: absolute; inset-inline: 0; bottom: 0; z-index: 2; display: grid; gap: 8px; padding: 22px 20px 26px; }
+.lx .txh .txh-campaign-title { margin: 0; max-width: none; font-family: inherit; font-size: clamp(46px, 13vw, 104px); font-weight: 900; line-height: 0.92; letter-spacing: -0.03em; color: #fff; text-align: start; }
+.lx .txh-campaign-line { font-size: 15px; font-weight: 600; color: #fafafa; }
+.lx .txh-campaign-cta { justify-self: start; margin-top: 6px; padding: 12px 22px; background: #fff; color: #09090b; font-size: 14.5px; font-weight: 800; }
+@media (hover: hover) { .lx .txh a.txh-campaign:hover .txh-campaign-cta { background: #facc15; } }
+
+.lx .txh-banner-sec { padding-top: 14px; }
+@media (min-width: 768px) { .lx .txh-banner-sec { padding-top: 24px; } }
+.lx .txh-banner-big .txh-banner-pic { display: block; }
+@media (max-width: 767px) { .lx .txh-banner-big .txh-banner-pic { aspect-ratio: 4 / 5 !important; } }
+@media (min-width: 768px) { .lx .txh-banner-big .txh-banner-pic { aspect-ratio: 21 / 9 !important; } }
+.lx .txh-banner-text.is-center { inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.lx .txh-banner-big::after { background: linear-gradient(to top, rgba(9, 9, 11, 0.55), rgba(9, 9, 11, 0.25)); }
+.lx .txh-banner-big .txh-banner-title { font-size: clamp(40px, 12vw, 88px); text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35); }
+.lx .txh-banner-count { font-size: clamp(18px, 5vw, 26px); font-weight: 900; color: #facc15; }
+.lx .txh-banner-big .txh-banner-cta { margin-top: 6px; padding: 10px 20px; background: #fff; color: #09090b; text-decoration: none; }
+
+/* The categories: two across on a phone (no sideways scroll), the picture on grey, the name centred under it. */
+@media (max-width: 767px) { .lx .txh-grid2 { grid-auto-flow: row; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; overflow: visible; gap: 10px; } }
+.lx .txh-grid2 .txh-tile-label, .lx .txh-grid2 .txh-tile-count { text-align: center; }
+.lx .txh-grid2 .txh-tile-label { font-size: 17px; letter-spacing: 0.01em; }
+
+/* The dupes: big tiles, the look's name in white on the picture. */
+.lx .txh-overlay-grid { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; }
+@media (min-width: 768px) { .lx .txh-overlay-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+.lx .txh a.txh-overlay { position: relative; display: block; overflow: hidden; background: #f2f2f3; text-decoration: none; }
+.lx .txh a.txh-overlay::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to top, rgba(9, 9, 11, 0.6), rgba(9, 9, 11, 0) 55%); }
+.lx .txh-overlay-label { position: absolute; inset-inline: 0; bottom: 0; z-index: 2; padding: 14px 12px; text-align: center; font-size: clamp(17px, 4.6vw, 24px); font-weight: 900; line-height: 1.1; color: #fff; }
+@media (hover: hover) { .lx .txh a.txh-overlay:hover .txh-overlay-label { text-decoration: underline; text-underline-offset: 5px; } }
+.lx .txh a.txh-campaign:focus-visible, .lx .txh a.txh-overlay:focus-visible, .lx .txh a.txh-strip:focus-visible { outline: 3px solid #facc15; outline-offset: -3px; }
+.lx[data-theme="dark"] .txh a.txh-campaign, .lx[data-theme="dark"] .txh a.txh-overlay { background: #1c1c1f; }

@@ -116,3 +116,19 @@ test("the trends page is the store's line: dupes, new, deals; the old empty box 
   const css = read("src/components/discover/txStore.css");
   assert.match(css, /\.lx \.tx-catnav \{ display: block;/, "the category row shows on a phone too");
 });
+
+test("the big store's opening (7.12): one worn campaign picture, two wearable banners, a true strip", () => {
+  const s = storeHome({ products: catalog, now: NOW });
+  assert.ok(s.campaign && s.campaign.images.length, "a campaign picture");
+  assert.equal(s.campaign.id, s.hero.tiles.find((t) => t.id === s.campaign.id)?.id, "the campaign is one of the hero's own products");
+  assert.ok(["fashion", "accessories", "jewelry", "beauty"].includes(s.campaign.group), "a worn look leads the page");
+  assert.ok(s.banners.length >= 1 && s.banners.length <= 2);
+  for (const b of s.banners) assert.notEqual(b.id, s.campaign.group);
+  const firsts = [...s.hero.tiles, ...s.places, ...s.banners].map((x) => x.images[0]);
+  assert.equal(new Set(firsts).size, firsts.length, "a banner never repeats a tile's picture");
+  if (s.strip) assert.ok(s.strip.kind === "deal" ? s.deals.length > 0 : s.fresh.length > 0, "the strip says only what the rows hold");
+  const front = read("src/components/discover/StoreFront.jsx");
+  assert.match(front, /className="txh-strip"/);
+  assert.match(front, /className="txh-campaign"/);
+  assert.match(front, /className="txh-overlay-grid"/);
+});
