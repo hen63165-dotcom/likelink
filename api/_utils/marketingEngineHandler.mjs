@@ -146,8 +146,11 @@ export function createMarketingEngineHandler({
         for (const [id, e] of Object.entries(cur)) if (Date.parse(e?.at || "") >= keep) next[id] = e;
         for (const [id, e] of Object.entries(body.photos || {}).slice(0, 80)) {
           if (!/^\d{6,20}$/.test(id)) continue;
-          const url = /^https:\/\/[a-z0-9.-]*(?:alicdn|aliexpress-media|aliexpress)\.com\//i.test(String(e?.url || "")) ? String(e.url) : null;
-          next[id] = { url, at: new Date(now()).toISOString(), reason: url ? null : String(e?.reason || "no_clean_photo").slice(0, 40) };
+          const store = (u) => /^https:\/\/[a-z0-9.-]*(?:alicdn|aliexpress-media|aliexpress)\.com\//i.test(String(u || "")) && String(u).length <= 500;
+          const url = store(e?.url) ? String(e.url) : null;
+          // Every clean photo of the item (up to 6, the album of a deals-group post), store hosts only.
+          const urls = url ? [...new Set([url, ...(Array.isArray(e?.urls) ? e.urls : []).filter(store).map(String)])].slice(0, 6) : [];
+          next[id] = { url, urls, at: new Date(now()).toISOString(), reason: url ? null : String(e?.reason || "no_clean_photo").slice(0, 40) };
         }
         await kvSet("channel:photos", next);
         json(res, { ok: true, saved: Object.keys(next).length, clean: Object.values(next).filter((e) => e.url).length }, 200, req);

@@ -192,19 +192,24 @@ async function main() {
       const f = facts.get(c.itemId);
       const list = f?.photos?.length ? f.photos : photoList(c.image);
       const labels = labelWords(f?.title || "", dict);
-      let chosen = null; let printed = []; const why = [];
+      // Every clean photo, up to 6 (the owner, 7.12: the post is an album like a deals group's — worn, every
+      // colour, close up); the first one stays the card's photo.
+      const clean = []; let printed = []; const why = [];
       for (const u of list) {
+        if (clean.length >= 6) break;
         const r = readPhoto(u, dir, { dict, labels });
         if (r.ok) {
-          chosen = u; printed = r.printed || [];
-          // A copy of the chosen photo for a person's eye (the workflow uploads the folder as a short-lived artifact).
-          if (process.env.CHANNEL_PHOTOS_OUT) { try { mkdirSync(process.env.CHANNEL_PHOTOS_OUT, { recursive: true }); copyFileSync(join(dir, "p.img.png"), join(process.env.CHANNEL_PHOTOS_OUT, `${c.itemId}.png`)); } catch { /* the copy is only for the eye */ } }
-          break;
+          if (!clean.length) printed = r.printed || [];
+          // A copy of each chosen photo for a person's eye (the workflow uploads the folder as a short-lived artifact).
+          if (process.env.CHANNEL_PHOTOS_OUT) { try { mkdirSync(process.env.CHANNEL_PHOTOS_OUT, { recursive: true }); copyFileSync(join(dir, "p.img.png"), join(process.env.CHANNEL_PHOTOS_OUT, `${c.itemId}-${clean.length + 1}.png`)); } catch { /* the copy is only for the eye */ } }
+          clean.push(u);
+          continue;
         }
         why.push(r.words?.length ? `${r.reason}[${r.words.join(" ")}]` : r.reason);
       }
-      photos[c.itemId] = chosen ? { url: chosen } : { url: null, reason: String(why[0] || "no_photo").replace(/\[.*$/, "") };
-      console.log(`PHOTO ${c.itemId} ${chosen ? `clean (${list.indexOf(chosen) + 1} of ${list.length})${printed.length ? ` printed: ${printed.join(" ")}` : ""} ${chosen}` : `refused: ${why.join(", ") || "no_photo"}`}`);
+      const chosen = clean[0] || null;
+      photos[c.itemId] = chosen ? { url: chosen, urls: clean } : { url: null, reason: String(why[0] || "no_photo").replace(/\[.*$/, "") };
+      console.log(`PHOTO ${c.itemId} ${chosen ? `clean ${clean.length} of ${list.length}${printed.length ? ` printed: ${printed.join(" ")}` : ""} ${chosen}` : `refused: ${why.join(", ") || "no_photo"}`}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
   if (process.env.CHANNEL_PHOTOS_SAVE !== "1") { console.log(`dry run: ${Object.values(photos).filter((p) => p.url).length} clean of ${todo.length} (main saves)`); return; }
