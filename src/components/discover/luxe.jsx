@@ -14,7 +14,7 @@ import { BookOpen, Compass, Heart, Home, Lock, Play, Ruler, Search, Send, Shoppi
 import { REEL_STYLE_LABELS } from "../../lib/publicDiscovery.js";
 import { creatorPath, productPath } from "../../lib/acquisition.js";
 import { curatedProducts, footageByProduct, shopCircles, spotlight } from "../../lib/homeShowcase.js";
-import { cleanImage, galleryPicks, lookLabel, lookOf } from "../../lib/looks.js";
+import { cleanImage, EAR_CLOSEUPS, galleryPicks, lookLabel, lookOf } from "../../lib/looks.js";
 import { GUIDE, GUIDE_PATH } from "../../lib/guide.js";
 import { SIZE_PATH } from "../../lib/sizeTool.js";
 import { activeSeasons, salePath } from "../../lib/saleSeason.js";
@@ -170,7 +170,7 @@ function Hero({ items, featured, reel }) {
   // The items worn by the sellers' models (checked by eye, src/lib/looks.js)
   // fill the rest of the collage; a light-blue tile only when none is left.
   const shown = new Set(tiles.map((p) => cleanImage(p)?.src));
-  const models = items.flatMap((p) => galleryPicks(p).filter((g) => g.kind !== "flat" && !shown.has(g.url)).map((g) => ({ p, url: g.url })));
+  const models = items.flatMap((p) => galleryPicks(p).filter((g) => g.kind !== "flat" && !EAR_CLOSEUPS.has(g.url) && !shown.has(g.url)).map((g) => ({ p, url: g.url })));
   let next = 0;
   const sky = (key, tone = "") => {
     const m = models[next++];
