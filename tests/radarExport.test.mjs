@@ -11,7 +11,8 @@ import { sanitizeBoard } from "../src/lib/growth/radarBoard.js";
 import { MODALYST_URL, WIX_PRODUCTS_URL, searchWords, watchOf } from "../src/lib/growth/wixRadar.js";
 
 const IMG = "https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg";
-const find = { id: "1005013201890326", title: 'FSLE Women\'s Wide-leg, "Slim" Pants', image: IMG, price: 172.03 };
+// The find's own title, without the seller's label: since 6.12 a title that carries one ("FSLE …") stays out of the file.
+const find = { id: "1005013201890326", title: 'Women\'s Wide-leg, "Slim" Pants', image: IMG, price: 172.03 };
 
 test("Wix's columns, in Wix's order, with every mandatory field and the numbered option groups", () => {
   for (const c of ["handleId", "fieldType", "name", "price", "productImageUrl", "visible", "cost"]) assert.ok(WIX_COLUMNS.includes(c), c);
@@ -41,12 +42,13 @@ test("the file quotes what it must, skips what it cannot carry, and never repeat
   assert.equal(csvCell("plain"), "plain");
   assert.equal(exportable({ ...find, price: null }), false);
   assert.equal(exportable({ ...find, id: "x" }), false);
+  assert.equal(exportable({ ...find, title: 'FSLE Women\'s Wide-leg, "Slim" Pants' }), false, "a seller's label in the title");
   const { csv, count } = wixCsv([find, find, { ...find, id: "1005000000000001", price: 0 }], { markup: 2 });
   assert.equal(count, 1);
   const lines = csv.trim().split("\r\n");
   assert.equal(lines[0], WIX_COLUMNS.join(","));
   assert.equal(lines.length, 2);
-  assert.match(lines[1], /^radar-1005013201890326,Product,"FSLE Women's Wide-leg, ""Slim"" Pants",/);
+  assert.match(lines[1], /^radar-1005013201890326,Product,"Women's Wide-leg, ""Slim"" Pants",/);
 });
 
 test("the exit signal comes from the find's own numbers: running, slowing, or time to exit", () => {

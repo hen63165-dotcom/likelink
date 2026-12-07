@@ -40,6 +40,7 @@ import { CONTACT_EMAIL } from "../../constants/contact.js";
 import { recomputeCases } from "../../lib/growth/radarBacktest.js";
 import { keptOut } from "../../lib/growth/callGate.js";
 import { identityRefusal } from "../../lib/growth/storeGate.js";
+import { PROMOTING } from "../../lib/growth/radarOpportunity.js";
 import { EXPORT, exportable, wixCsv } from "../../lib/growth/radarExport.js";
 import { WIX_PRODUCTS_URL } from "../../lib/growth/wixRadar.js";
 import { COUNTRY_NAMES, MEASURES, israelDay, israelTime, receiptTotals, searchCountries } from "../../lib/growth/runReceipt.js";
@@ -334,9 +335,22 @@ const BUZZ_HE = { tiktok: "טיקטוק/ויראלי", amazon: "אמזון", dou
 const FINISH_LINES_ORDER = ["buzz", "israel", "trends", "wide", "ads"];
 const FINISH_HE = { buzz: "הבאז ברשתות", israel: "החיפושים בעברית בארץ", trends: "החיפושים החמים של גוגל", wide: "החיפוש בהרבה מדינות", ads: "הפרסומות של המוכרים" };
 
+/** A store title the page may print and link: no brand, maker's label, model or copy claim (storeGate's identity
+ * check, the audit of 6.12). A title that fails is never printed, linked or exported. */
+export const cleanTitle = (title) => Boolean(String(title || "").trim()) && !identityRefusal(title);
+
+/** The kind's buy pick may carry a store button only when its own name is clean, the call gate keeps the kind in, and
+ * the card's action promotes it (radarOpportunity.js PROMOTING): never under SATURATED, NOT_NOW, WAIT or WATCH. */
+export function pickState(c = {}) {
+  if (!c.pick) return null;
+  if (!cleanTitle(c.pick.title)) return "named";
+  return !keptOut(c) && PROMOTING.includes(c.action) ? "buy" : "measure";
+}
+
 export function ConceptCard({ c }) {
   const { L } = usePlainL();
   const strong = c.stage === "EMERGING" || c.stage === "RISING";
+  const pick = pickState(c);
   return (
     <li id={c.id} className="lx-card p-4 md:p-5" style={{ scrollMarginTop: 90, boxShadow: "none", border: `1px solid ${strong ? "#bbf7d0" : "var(--lx-line)"}` }}>
       <div className="flex items-start justify-between gap-3">
@@ -366,7 +380,9 @@ export function ConceptCard({ c }) {
       <Everywhere q={c.en} />
       <AlphaBlock c={c} />
       {c.actionHe ? <p className="mt-3 text-[15px] font-extrabold">👉 {c.actionHe}{c.action === "WAIT" && c.measured ? L(` (${dm(nextDay(c.since))})`, "") : ""}</p> : null}
-      {c.pick ? (
+      {pick === "named" ? (
+        <p className="mt-3 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("הפריט המוביל בסוג הזה נושא שם של מותג או של מוכר, ולכן מוצגת כאן רק המדידה של הסוג.", "The kind's top item carries a brand or seller name, so only the kind's measurement is shown here.")}</p>
+      ) : c.pick ? (
         <div className="mt-4 flex items-center gap-3 rounded-2xl p-3" style={{ background: "var(--lx-sky)" }}>
           {c.pick.image ? <div style={{ width: 64, height: 64, flex: "0 0 64px", borderRadius: 12, overflow: "hidden", background: "#fff" }}><Img src={c.pick.image} alt={c.pick.title} loading="lazy" style={{ width: 64, height: 64, objectFit: "cover" }} /></div> : null}
           <div className="min-w-0 flex-1">
@@ -374,11 +390,15 @@ export function ConceptCard({ c }) {
             {c.pick.price ? <p className="text-[13px]" style={{ color: "var(--lx-muted)" }}>{L(`מ־₪${c.pick.price} בחנות · נבדק ב־${dm(c.pick.checkedAt)}`, `from ₪${c.pick.price} · checked ${dm(c.pick.checkedAt)}`)}</p> : null}
             {c.pick.momentum ? <p className="text-[12px] font-bold" style={{ color: c.pick.momentum.state === "HOT" ? "#166534" : "var(--lx-muted)" }}>{c.pick.momentum.state === "HOT" ? "🔥 " : ""}{c.pick.momentum.he}{Number.isFinite(c.pick.momentum.weekPct) ? ` (${c.pick.momentum.weekPct > 0 ? "+" : ""}${c.pick.momentum.weekPct}%${L(" בשבוע", " a week")})` : ""}</p> : null}
           </div>
-          <div className="flex flex-col gap-1.5">
-            <a href={c.pick.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit(c.id, c.pick.buy)} className="lx-btn lx-btn-ink" style={{ minHeight: 38, padding: "6px 14px", fontSize: 13 }}>
-              {L("לחנות", "Store")} <ExternalLink size={13} aria-hidden="true" />
-            </a>
-          </div>
+          {pick === "buy" ? (
+            <div className="flex flex-col gap-1.5">
+              <a href={c.pick.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit(c.id, c.pick.buy)} className="lx-btn lx-btn-ink" style={{ minHeight: 38, padding: "6px 14px", fontSize: 13 }}>
+                {L("לחנות", "Store")} <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            </div>
+          ) : (
+            <p className="max-w-[120px] text-[11px] leading-4" style={{ color: "var(--lx-muted)" }}>{L("כפתור החנות מופיע כשהסוג פתוח בשוק לפי השער של הרדאר", "The store button appears once the radar's gate finds the kind open")}</p>
+          )}
         </div>
       ) : c.stage !== "UNVERIFIED" ? (
         <p className="mt-3 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("פריט יופיע כאן כשיעבור את הכללים שלנו: 95% שביעות רצון, 300 הזמנות, מוצר מקורי.", "No item passes our rules yet (95% satisfaction, 300 orders, no imitations).")}</p>
@@ -1298,7 +1318,7 @@ function Takeoff({ t, gated = false }) {
                   <p className="text-[13px] leading-6">{L(`נחתם ב־${dm(x.called)} עם ${x.base} הזמנות · ${x.on ? `ב־${dm(x.on)}: ${x.orders}` : "נקרא שוב מחר"} · יום ${x.dayN} מתוך 7 · הציון ב־${dm(x.due)}`, `Sealed ${dm(x.called)} at ${x.base} orders · ${x.on ? `on ${dm(x.on)}: ${x.orders}` : "not read again yet"} · day ${x.dayN} of 7 · graded ${dm(x.due)}`)}</p>
                   {x.phrase && !x.brand && !identityRefusal(x.title) && !identityRefusal(x.phrase) ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`השם שנבדק: `, `Name checked: `)}<span dir="ltr">{x.phrase}</span>{Number.isFinite(x.similar) ? L(` · ${x.similar} מודעות בעולם`, ` · ${x.similar} listings worldwide`) : ""}</p> : null}
                   {x.brand ? <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("בכותרת שם של מותג: נשאר בספר החתום ומקבל ציון כמו כל בחירה, בלי כפתור לחנות. מהיום שם של מותג נשאר מחוץ לבחירות.", "A brand's name in the title: kept in the sealed book and graded like every pick, with no store button. From today a brand's name stays out of the picks.")}</p> : null}
-                  {x.buy ? (
+                  {x.buy && cleanTitle(x.title) ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <a href={x.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit("takeoff", x.buy)} className="lx-btn lx-btn-ink" style={{ minHeight: 34, padding: "4px 12px", fontSize: 12 }}>{L("לחנות", "Store")} <ExternalLink size={12} aria-hidden="true" /></a>
                     </div>
@@ -1344,10 +1364,10 @@ function FreshRisers({ fresh, world = null, gap = null, day = null }) {
                     pctNote={L("בשבוע", "a week")}
                     kicker={L(AREA_HE[r.category], null) || L("מוצר חדש של השנה", "A new listing this year")}
                     title={L(cardTitle(r.title, AREA_HE[r.category]), enCardTitle(r.title))}
-                    cta={<a href={r.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit(`fresh-${r.category || "new"}`, r.buy)} className="lx-ed-cta">{L("לחנות", "Store")}<span className="lx-ed-ad">{L("פרסומת", "Ad")}</span></a>}
+                    cta={cleanTitle(r.title) ? <a href={r.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit(`fresh-${r.category || "new"}`, r.buy)} className="lx-ed-cta">{L("לחנות", "Store")}<span className="lx-ed-ad">{L("פרסומת", "Ad")}</span></a> : null}
                     drawerLabel={L("המספרים, החתימה ושם המוכר", "The numbers, the seal and the seller's name")}
                   >
-                    <p className="lx-ed-seller">{L("השם של המוכר באליאקספרס:", "The seller's name on AliExpress:")}<span dir="ltr">{r.title}</span></p>
+                    {cleanTitle(r.title) ? <p className="lx-ed-seller">{L("השם של המוכר באליאקספרס:", "The seller's name on AliExpress:")}<span dir="ltr">{r.title}</span></p> : <p className="lx-ed-seller">{L("בכותרת של המוכר יש שם של מותג או של מוכר: נשאר בספר החתום ומקבל ציון כמו כל ממצא, בלי כפתור לחנות.", "The seller's title names a brand or a seller: it stays in the sealed book and is graded like every find, with no store button.")}</p>}
                     <FindFacts f={r} kind="fresh" day={day} />
                     <div className="mt-2 flex flex-wrap gap-1.5">
                     </div>
@@ -1397,7 +1417,7 @@ function NewKinds({ kinds, day = null }) {
                   <p className="text-[12px] font-bold" style={{ color: "var(--lx-muted)" }}>{k.via === "look" ? L("👁️ נמצא לפי המראה בתמונות החנות: אותו עיצוב בכמה מודעות", "👁️ Found by look in the store photos: the same design across listings") : L("🧬 נמצא לפי המשמעות של השמות", "🧬 Found by the meaning of the titles")}</p>
                   <FindFacts f={k} kind="kinds" day={day} />
                   <div className="mt-2 grid grid-cols-3 gap-2">
-                    {k.samples.map((m) => (
+                    {k.samples.filter((m) => cleanTitle(m.title)).map((m) => (
                       <a key={m.id} href={m.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit(`kind-${k.category || "new"}`, m.buy)} title={m.title} style={{ display: "block", borderRadius: 10, overflow: "hidden", border: "1px solid var(--lx-line)" }}>
                         <div style={{ width: "100%", aspectRatio: "1 / 1", background: "#fff" }}><Img src={m.image} alt={m.title} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>
                         <span className="block px-1 py-0.5 text-center text-[11px] font-bold">{m.weekPct !== null ? `+${m.weekPct}%` : ""} <ExternalLink size={10} aria-hidden="true" /></span>
@@ -1444,10 +1464,10 @@ function FindsWatch({ watch = [] }) {
                 pctNote={L("מאז שנמצא", "since found")}
                 kicker={L(`יום ${w.dayN} מתוך 14`, `Day ${w.dayN} of 14`)}
                 title={L(cardTitle(w.title), enCardTitle(w.title))}
-                cta={/^\d{6,20}$/.test(String(w.id || "")) ? <a href={`https://www.aliexpress.com/item/${w.id}.html`} target="_blank" rel="noopener noreferrer" className="lx-ed-cta">{L("למודעה", "Listing")}</a> : null}
+                cta={/^\d{6,20}$/.test(String(w.id || "")) && cleanTitle(w.title) ? <a href={`https://www.aliexpress.com/item/${w.id}.html`} target="_blank" rel="noopener noreferrer" className="lx-ed-cta">{L("למודעה", "Listing")}</a> : null}
                 drawerLabel={L("המספרים ושם המוכר", "The numbers and the seller's name")}
               >
-                <p className="lx-ed-seller">{L("השם של המוכר באליאקספרס:", "The seller's name on AliExpress:")}<span dir="ltr">{w.title}</span></p>
+                {cleanTitle(w.title) ? <p className="lx-ed-seller">{L("השם של המוכר באליאקספרס:", "The seller's name on AliExpress:")}<span dir="ltr">{w.title}</span></p> : <p className="lx-ed-seller">{L(`פריט ${w.id} · בכותרת של המוכר יש שם של מותג או של מוכר, ולכן היא מוסתרת`, `Item ${w.id} · the seller's title names a brand or a seller, so it stays hidden`)}</p>}
                 <p className="lx-ed-seller">{L(`נמצא ב־${dm(w.called)}`, `Found ${dm(w.called)}`)}{w.weekPct !== null ? L(` · קצב \u2066${w.weekPct > 0 ? "+" : ""}${w.weekPct}%\u2069 בשבוע`, ` · pace ${w.weekPct > 0 ? "+" : ""}${w.weekPct}% a week`) : ""}{w.why ? ` · ${L(EXIT_WHY[w.why].he, EXIT_WHY[w.why].en)}` : ""}</p>
               </EditorialCard>
             </li>
@@ -2586,7 +2606,7 @@ function Waves({ waves }) {
               {w.yt ? <p className="text-[12px]">{L(`▶️ ביוטיוב: ${w.yt.videos} סרטונים קצרים חדשים ב־${w.yt.days} ימים${w.yt.views ? `, ${w.yt.views.toLocaleString("he-IL")} צפיות` : ""}`, `▶️ YouTube: ${w.yt.videos} new short videos in ${w.yt.days} days${w.yt.views ? `, ${w.yt.views.toLocaleString("en-US")} views` : ""}`)}</p> : null}
               {w.ig ? <p className="text-[12px]">{L(`📸 באינסטגרם: ${w.ig.capped ? "50+" : w.ig.posts} פוסטים עם #${w.token.replace(/[^a-z0-9]/gi, "")} ב־24 השעות האחרונות`, `📸 Instagram: ${w.ig.capped ? "50+" : w.ig.posts} posts on #${w.token.replace(/[^a-z0-9]/gi, "")} in the last 24 hours`)}</p> : null}
               {w.firstSeen ? <p className="text-[11px]" style={{ color: "var(--lx-muted)" }}>{L(`הרדאר מודד את הגל מ־${dm(w.firstSeen)}`, `Measured since ${dm(w.firstSeen)}`)}</p> : null}
-              {w.alt ? (
+              {w.alt && cleanTitle(w.alt.title) ? (
                 <div className="mt-2 flex gap-2 rounded-xl p-2" style={{ background: "#f0fdf4" }}>
                   <div style={{ width: 64, height: 64, flex: "0 0 64px", borderRadius: 10, overflow: "hidden" }}><Img src={w.alt.image} alt={w.alt.title} loading="lazy" style={{ width: 64, height: 64, objectFit: "cover" }} /></div>
                   <div className="min-w-0 flex-1">
@@ -2762,12 +2782,12 @@ function Crowd({ crowd }) {
                 <li key={c.id} className="lx-card flex gap-3 p-3" style={{ boxShadow: "none", border: "1px solid var(--lx-line)", background: "#fff" }}>
                   <div style={{ width: 76, height: 76, flex: "0 0 76px", borderRadius: 12, overflow: "hidden" }}><Img src={c.image} alt={c.title} loading="lazy" style={{ width: 76, height: 76, objectFit: "cover" }} /></div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-bold leading-5">{c.title}</p>
+                    <p className="text-[13px] font-bold leading-5">{cleanTitle(c.title) ? c.title : L(cardTitle(c.title), enCardTitle(c.title))}</p>
                     <p className="mt-1 text-[15px] font-black" style={{ color: "#a16207" }}>{L(`👥 ${c.people} אנשים שונים בדקו אותו ב־${crowd.days} ימים`, `👥 ${c.people} different people checked it in ${crowd.days} days`)}</p>
                     {c.momentum ? <p className="text-[12px]">{L(`באליאקספרס: ${c.momentum.weekPct > 0 ? "+" : ""}${c.momentum.weekPct}% הזמנות בשבוע`, `On AliExpress: ${c.momentum.weekPct > 0 ? "+" : ""}${c.momentum.weekPct}% orders a week`)}</p> : null}
                     {c.blocked ? <p className="text-[12px] font-bold" style={{ color: "#b91c1c" }}>{L(c.blocked === "TOOL" ? "🔒 כלי להעתקת כרטיסים ושלטים: מקדמים רק חלופה חוקית" : "🔒 שם של מותג או דמות: מקדמים רק חלופה חוקית", c.blocked === "TOOL" ? "🚫 Not promoted: a card and remote copying tool" : "🚫 Not promoted: a brand or character name")}</p> : null}
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {c.buy ? <a href={c.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit("crowd", c.buy)} className="lx-btn lx-btn-ink" style={{ minHeight: 32, padding: "2px 12px", fontSize: 12 }}>{L("לחנות", "Store")} <ExternalLink size={12} aria-hidden="true" /></a> : null}
+                      {c.buy && cleanTitle(c.title) ? <a href={c.buy} target="_blank" rel="noopener sponsored" onClick={() => recordExit("crowd", c.buy)} className="lx-btn lx-btn-ink" style={{ minHeight: 32, padding: "2px 12px", fontSize: 12 }}>{L("לחנות", "Store")} <ExternalLink size={12} aria-hidden="true" /></a> : null}
                       <Go to={c.check} className="lx-btn lx-btn-ghost" style={{ minHeight: 32, padding: "2px 12px", fontSize: 12 }}>{L("מה לבדוק", "What to check")}</Go>
                     </div>
                   </div>

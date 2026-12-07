@@ -17,7 +17,7 @@
 // "QCY Crossky C50i") has the model as its most specific name, and few sellers write a model, so a projector sold by
 // thousands read as 17 similar listings and was posted on 26.11. A brand or model code in the title is refused
 // before the market is read (`brand_or_model`), the same way a famous brand is.
-import { hasBrandName, isNotListedKind } from "./deals.js";
+import { brandWord, hasBrandName, isNotListedKind } from "./deals.js";
 import { isMass, SATURATION } from "./saturation.js";
 import { distinctPhrase, growthEvidence, phraseCounts, unknownCheck } from "./freshRisers.js";
 import { HOT, itemMomentum } from "./radarOpportunity.js";
@@ -31,12 +31,12 @@ export const STORE_GATE = Object.freeze({
 });
 
 // A copy claim, in English or Hebrew ("1:1", "replica", "original", "אחד לאחד"): a counterfeit, never listed.
-export const COPY_CLAIM = /(?<![\p{L}\d])(1\s*:\s*1|replica|copy|dupe|original|authentic|designer|luxury\s*brand|top\s*quality\s*brand|aaa|super\s*copy|mirror\s*quality|אחד\s*לאחד|רפליקה|העתק|מקורי)(?![\p{L}\d])/iu;
+export const COPY_CLAIM = /(?<![\p{L}\d])(1\s*:\s*1|replica|copy|dupe|original|authentic|designer|luxury\s*brand|top\s*quality\s*brand|aaa|super\s*copy|mirror\s*quality|אחד\s*לאחד|רפליקה|העתק|מקורי(?:ת|ים|ות)?|אותנטי(?:ת|ים|ות)?)(?![\p{L}\d])/iu;
 
 // Makers' own brands that AliExpress listings carry in the title (electronics, watches, cameras). They are real brands,
 // not imitations, but a post never names a brand, and their model is the only "most specific name" the market check
 // would read. Lower case; Latin and the Hebrew spellings the store's translation used.
-const MAKER_BRANDS = /(?<![\p{L}\d])(magcubic|qcy|crossky|baseus|ugreen|anker|soundcore|haylou|soundpeats|edifier|hoco|remax|joyroom|orico|vention|essager|toocki|blitzwolf|colmi|kospet|zeblaze|kieslect|mibro|imilab|lige|curren|naviforce|poedagar|skmei|olevs|pagani\s*design|cadisen|benyar|megir|transpeed|wanbo|hongtop|dreame|roborock|ecovacs|ulanzi|neewer|godox|boya|insta360|dji|hollyland|jisulife|tinsol|thinkplus|awei|tronsmart|bluedio|havit|onikuma|aula|redragon|royal\s*kludge|epomaker|ajazz|machenike|fifine|maono|lenovo|מגקוביק|תינסול|לנובו)(?![\p{L}\d])/iu;
+const MAKER_BRANDS = /(?<![\p{L}\d])(magcubic|qcy|crossky|baseus|ugreen|anker|soundcore|haylou|soundpeats|edifier|hoco|remax|joyroom|orico|vention|essager|toocki|blitzwolf|colmi|kospet|zeblaze|kieslect|mibro|imilab|lige|curren|naviforce|poedagar|skmei|olevs|pagani\s*design|cadisen|benyar|megir|transpeed|wanbo|hongtop|dreame|roborock|ecovacs|ulanzi|neewer|godox|boya|insta360|dji|hollyland|jisulife|tinsol|thinkplus|awei|tronsmart|bluedio|havit|onikuma|aula|redragon|royal\s*kludge|epomaker|ajazz|machenike|fifine|maono|lenovo|gamesir|golden\s*camel|sumuyoo|birdtree|moko|chic\s*ven|smyoue|attagems|histello|soisou|eilieck|iyeal|dukeen|htmck|jsptec|laxasfit|fsle|ivmi|מגקוביק|תינסול|לנובו)(?![\p{L}\d])/iu;
 
 // A model code: letters then digits ("HY300", "LP40", "AX210"), two letters or more with two digits or more, or three
 // digits or more. Material, safety and socket codes every seller writes are never a model.
@@ -93,14 +93,202 @@ export function marketPhrase(title = "", pool = marketPool([])) {
   return distinctPhrase(withoutSellerLabel(title, pool.words), pool.df);
 }
 
+// ── The audit of 6.12 (the owner: "every product it checks … reliable, verified, with no faults or weaknesses, a
+// supreme value"). The identity check let through names the frozen famous-brand list (deals.js) does not hold: a
+// Spotify keychain and a "Chainsaw Man" collectible figure ranked for the channel; an iPad screen protector, a Switch 2
+// dock and an iWatch charger offered as the waves' legal alternative; a Tesla door bin, Vaseline and Rhode Skin as the
+// kinds' picks; and the sellers' own labels (HTMCK, HH, Dukeen, Smyoue) on products the site lists. Three more
+// readings close them, beside the frozen list, which stays exactly as sealed:
+//   • more famous names, in English and in the Hebrew spellings the store's translation writes, the device a listing
+//     is "for" included (a listing that names the iPad sells on the brand);
+//   • a collectible figure, or a character named in quotes or by its series: a licensed character, almost always;
+//   • a seller's or maker's label: in a Hebrew title, a Latin word the translation kept as a name (a lone capitalised
+//     word, a word in capitals, a word with a capital inside, or a word after "של / מבית / מאת"); in an English
+//     title, a word in capitals of four letters or more, or with a capital inside — each unless it is a material,
+//     size, technology, style or product word every seller writes (GENERIC_LATIN).
+
+// Hebrew letters a word can carry in front of it (ו ה ל ב כ מ ש), at most two.
+const HE_PREFIX = "[והלבכמש]{0,2}";
+const MORE_BRANDS_EN = [
+  // devices and platforms a listing is sold "for"
+  "spotify", "i-?phone\\d\\w*", "ipads?", "ipod", "i-?watch", "apple\\s*(?:watch|pencil|tv)", "air\\s*tags?", "mag\\s*safe", "imac", "homepod",
+  "galaxy\\s*(?:s\\d{1,2}|z\\s*(?:flip|fold)\\s*\\d*|a\\d{2}|note\\s*\\d*|tab|buds|watch)", "google\\s*(?:pixel|nest|home)", "pixel\\s*\\d{1,2}(?:\\s*(?:pro|a))?",
+  "switch\\s*2(?!\\s*(?:gang|ways?|pcs|pack|pieces|buttons?|keys?|channels?|positions?|pins?|holes?))", "switch2", "switch\\s*(?:oled|lite)", "joy-?cons?", "steam\\s*deck", "dualsense", "dualshock", "ps[345]",
+  "alexa", "echo\\s*dot", "chromecast", "roku", "fire\\s*tv",
+  // cars
+  "tesla", "bmw", "mercedes(?:-?benz)?", "porsche", "ferrari", "lamborghini", "audi", "toyota", "volkswagen", "hyundai", "land\\s*rover", "range\\s*rover", "harley(?:-?davidson)?",
+  // beauty
+  "vaseline", "cerave", "cosrx", "medicube", "anua", "beauty\\s*of\\s*joseon", "skin1004", "innisfree", "sulwhasoo", "olaplex", "moroccanoil", "k[eé]rastase", "maybelline",
+  "l'?or[eé]al", "nivea", "clinique", "lanc[oô]me", "est[eé]e\\s*lauder", "urban\\s*decay", "too\\s*faced", "nyx", "revlon", "rimmel", "sephora", "the\\s*ordinary",
+  "la\\s*roche-?posay", "kiehl'?s", "bioderma", "mac\\s*cosmetics", "summer\\s*fridays", "tatcha",
+  // fashion, shoes, bags, drinkware
+  "uniqlo", "levi'?s", "wrangler", "carhartt", "bape", "palm\\s*angels", "timberland", "dr\\.?\\s*martens", "doc\\s*martens", "golden\\s*goose", "valentino", "givenchy",
+  "moncler", "canada\\s*goose", "stone\\s*island", "fila", "umbro", "kate\\s*spade", "marc\\s*jacobs", "tory\\s*burch", "goyard", "pol[eè]ne", "jw\\s*pei", "telfar",
+  "owala", "hydro\\s*flask", "jibbitz", "salomon", "oakley", "mizuno", "saucony", "skechers",
+  // tech and home appliances
+  "logitech", "razer", "corsair", "steelseries", "hyperx", "oppo", "realme", "motorola", "nokia", "oura", "canon", "nikon", "fujifilm", "instax", "polaroid",
+  "sennheiser", "marshall", "bang\\s*&?\\s*olufsen", "skullcandy", "philips", "braun", "bosch", "makita", "dewalt", "ryobi", "black\\s*\\+?\\s*decker", "k[aä]rcher",
+  "nutribullet", "keurig", "de'?longhi", "smeg", "kitchenaid", "le\\s*creuset", "tupperware", "ikea",
+  // networks, food and drink, sport
+  "tik\\s*tok", "youtube", "instagram", "facebook", "whatsapp", "netflix", "mcdonald'?s", "coca-?cola", "pepsi", "red\\s*bull", "monster\\s*energy",
+  "nba", "nfl", "fifa", "real\\s*madrid", "manchester\\s*united", "messi", "ronaldo", "juventus", "lakers",
+  // characters, series, games and collectible toys
+  "re\\s*:?\\s*zero", "demon\\s*slayer", "kimetsu", "jujutsu(?:\\s*kaisen)?", "dragon\\s*ball", "goku", "sailor\\s*moon", "ghibli", "totoro", "spirited\\s*away",
+  "attack\\s*on\\s*titan", "my\\s*hero\\s*academia", "death\\s*note", "hunter\\s*x\\s*hunter", "genshin", "honkai", "league\\s*of\\s*legends", "valorant", "fortnite",
+  "roblox", "among\\s*us", "five\\s*nights", "fnaf", "squid\\s*game", "wednesday\\s*addams", "stranger\\s*things", "batman", "superman", "wonder\\s*woman",
+  "avengers", "iron\\s*man", "hulk", "captain\\s*america", "deadpool", "groot", "baby\\s*yoda", "grogu", "mandalorian", "darth\\s*vader", "minions?",
+  "despicable\\s*me", "sponge\\s*bob", "patrick\\s*star", "bluey", "cocomelon", "toy\\s*story", "buzz\\s*lightyear", "lilo", "mickey(?:\\s*mouse)?", "minnie(?:\\s*mouse)?",
+  "winnie\\s*the\\s*pooh", "snoopy", "garfield", "pompompurin", "pochacco", "keroppi", "hangyodon", "badtz-?maru", "super\\s*mario", "mario\\s*(?:kart|bros)", "luigi",
+  "zelda", "kirby", "yu-?gi-?oh", "digimon", "tamagotchi", "care\\s*bears", "smurfs?", "bratz", "lol\\s*surprise", "polly\\s*pocket", "hot\\s*wheels",
+  "optimus\\s*prime", "transformers?\\s*(?:toys?|robots?|figures?|movie)", "gundam", "power\\s*rangers", "ninja\\s*turtles", "tmnt", "hogwarts", "lord\\s*of\\s*the\\s*rings",
+  "game\\s*of\\s*thrones", "simpsons", "rick\\s*and\\s*morty", "south\\s*park", "shrek", "pop\\s*mart", "skullpanda", "jellycat", "squishmallows?", "sonny\\s*angels?",
+  "smiski", "be@?rbrick", "kaws", "hirono", "dimoo", "funko", "nendoroid", "figma\\s*(?:figure|action)", "pixar", "marvel\\s*legends",
+  "nee\\s*doh", "schylling", "monchhichi", "fugglers?",
+  "love\\s*and\\s*deep\\s*space", "deepspace", "blue\\s*lock", "haikyuu", "spy\\s*x\\s*family", "frieren", "tokyo\\s*revengers", "oshi\\s*no\\s*ko", "evangelion",
+  "hatsune\\s*miku", "vocaloid", "hololive", "arknights", "zenless", "wuthering\\s*waves", "honor\\s*of\\s*kings",
+];
+const MORE_BRANDS_HE = [
+  "ספוטיפיי?", "אייפונים", "אייפדים", "אייפד", "איי\\s*פד", "אייפוד", "אייווטש", "אייוואץ'?", "אפל\\s*ווטש", "איירטאג", "אייר\\s*טאג", "מגסייף", "מג\\s*סייף", "גוגל\\s*פיקסל",
+  "נינטנדו", "סוויץ'?\\s*(?:2|OLED|לייט)", "סוויטץ'?\\s*2", "ג'וי\\s*קון", "סטים\\s*דק", "דואלסנס", "דואל\\s*סנס",
+  "טסלה", "מרצדס", "פורשה", "פרארי", "למבורגיני", "אאודי", "טויוטה", "פולקסווגן", "יונדאי", "ב\\.מ\\.וו",
+  "ווזלין", "וזלין", "רוד\\s*(?:סקין|ביוטי|פוקט)", "סראווה", "סרווה", "קוסרקס", "ניוואה", "לוריאל", "מייבלין", "קליניק", "לנקום", "אסתי\\s*לאודר", "אולפלקס",
+  "פראדה", "פנדי", "ורסאצ'ה", "בלנסיאגה", "סן\\s*לורן", "מייקל\\s*קורס", "הרמס", "ואן\\s*קליף", "ג'יבנשי", "ולנטינו", "מונקלר", "בורברי",
+  "סלין", "בוטגה", "ז'קמוס", "לונגשאן", "לקוסט", "קונברס", "קרוקס", "הוקה", "נורת'\\s*פייס", "סטוסי", "גוצי", "פומה", "אנדר\\s*ארמור", "ג'ימשארק", "אלו\\s*יוגה",
+  "ג'י\\s*שוק", "דייסון", "סטנלי", "לגו", "יוניקלו", "ליוויס", "טימברלנד", "ד\"ר\\s*מרטינס", "דוקטור\\s*מרטינס", "סקצ'רס", "קנדה\\s*גוס",
+  "לוג'יטק", "פיליפס", "מקיטה", "דיוולט", "קרשר", "נוטריבולט", "דלונגי", "קיצ'נאייד", "טאפרוור", "איקאה", "קאנון", "ניקון", "פוג'יפילם", "אינסטקס", "פולארויד",
+  "טיק\\s*טוק", "טיקטוק", "יוטיוב", "אינסטגרם", "פייסבוק", "וואטסאפ", "נטפליקס", "מקדונלדס", "קוקה\\s*קולה", "פפסי", "רד\\s*בול",
+  "מסי", "רונאלדו", "ריאל\\s*מדריד", "מנצ'סטר\\s*יונייטד", "יובנטוס",
+  "איש\\s*המסור", "נארוטו", "וואן\\s*פיס", "דר[א]?גון\\s*בול", "גוקו", "סיילור\\s*מון", "קוטל\\s*השדים", "ג'וג'וטסו", "ג'וג'וצו", "טוטורו", "ג'?יבלי",
+  "התקפת\\s*הטיטאנים", "ב[א]?טמן", "סופרמן", "וונדר\\s*וומן", "הנוקמים", "איירון\\s*מן", "האלק", "קפטן\\s*אמריקה", "דדפול", "בייבי\\s*יודה", "דארת'\\s*ויידר",
+  "מיניונים", "גנוב\\s*על\\s*הירח", "בוב\\s*?ספוג", "בלואי", "קוקומלון", "צעצוע\\s*של\\s*סיפור", "באז\\s*שנות\\s*אור", "מיני\\s*מאוס", "פו\\s*הדב", "וויני\\s*הפו",
+  "סנופי", "גארפילד", "סופר\\s*מריו", "מריו\\s*קארט", "קירבי", "יו-?גי-?הו", "דיג'ימון", "טמגוצ'י", "דובוני\\s*אכפת\\s*לי", "ה?דרדסים", "בראץ", "הוט\\s*ווילס",
+  "רובוטריקים", "גאנדם", "פאוור\\s*ריינג'רס", "צבי\\s*הנינג'ה", "הוגוורטס", "שר\\s*הטבעות", "משחקי\\s*הכס", "הסימפסונים", "ריק\\s*ומורטי", "פופ\\s*מארט",
+  "ג'ליקאט", "סקווישמלו", "סוני\\s*אנג'ל", "סמיסקי", "קאווס", "פאנקו", "רובלוקס", "פורטנייט", "מיינקר[א]?פט", "אמונג\\s*אס", "משחקי\\s*הדיונון", "וו?נסדיי",
+  "דברים\\s*מוזרים", "רה\\s*זירו", "ריזירו", "מארוול", "פיקסאר", "מלחמת\\s*הכוכבים", "סטאר\\s*וורס", "מונצ'יצ'י", "פוגלר", "פאגלר",
+];
+const MORE_BRANDS = new RegExp(
+  `(?<![\\p{L}\\d])(?:(?:${MORE_BRANDS_EN.join("|")})|${HE_PREFIX}(?:${MORE_BRANDS_HE.join("|")}))(?![\\p{L}\\d])`,
+  "iu",
+);
+// A collectible figure, or a character named in quotes or by its series ("דמות "שרשרת איש" … סדרת "ריזה ארק"").
+const CHARACTER_MERCH = /(?<![\p{L}\d])(?:(?:anime|manga|pvc|action|collectible|collectable|collector'?s?|gk)\s*(?:figures?|figurines?|statues?|model\s*(?:kits?|toys?))|nendoroid|figma)(?![\p{L}\d])|(?<![\p{L}\d])(?:פסלוני?\s*(?:ה)?אספנות|(?:דמות|דמויות|בובת|בובות)\s*(?:ה)?אספנות|(?:דגם|דמות|פסלון)\s*PVC|(?:דמות|דמויות|פסלון|פסלוני|בובת|פיגורת|פיגורות)\s*(?:ה)?(?:אנימה|מנגה|אקשן)|(?:דמות|דמויות)\s*["“”״]|(?:מסדרת|מהסדרה|סדרת|הסדרה)\s*["“”״][^"“”״]{1,40}["“”״][^]{0,80}?(?:פסלון|פסלוני|דמות|דמויות|בובת|אספנות|PVC))/iu;
+
+/** A famous name the frozen list misses, a licensed character or a collectible figure (lower case), or null. */
+export function moreBrandName(title = "") {
+  const t = norm(title);
+  const m = t.match(MORE_BRANDS) || t.match(CHARACTER_MERCH);
+  return m ? m[0].toLowerCase().replace(/\s+/g, " ").trim() : null;
+}
+
+// Words every seller writes in Latin letters, which never name a maker: materials, sizes, units, technologies,
+// standards, styles, and product words the store's translation sometimes keeps. Lower case, letters only.
+const GENERIC_LATIN = new Set(`usb led leds uv uva uvb uvc ai pu pc pvc abs eva tpr tpu tpe epe pp pe pet petg pla ps pa pmma pom nbr gps rgb rgbw rgbic hd uhd fhd
+  hdr lcd oled amoled qled ips tft tws anc enc nfc sd tf id otg aux dc ac pd qc eu us uk il xs xl xxl xxxl xxxxl cm mm ml kg pcs diy ins asmr rfid hdmi wifi wi fi bt
+  ble ios android windows linux ce fda spf upf bpa tv dj vr ar abc sos ok vip cpu gpu ram rom ssd hdd pir ir sim esim aa hifi rf smd cob cnc oem odm mdf pcb lte ecg
+  ems tens ipl ph ppm atx itx mah kwh db mw kw mhz ghz hz ipx ip ntc ptc mos mosfet dac adc mcu cctv ptz nvr dvr ahd poe wan lan ups mppt pwm bms ev obd obdii sae iso
+  ansi din sus aisi rohs fcc ul etl gmp ccc kc ukca cb qi ssr hepa ptfe tpee nmn jk dk dk
+  type typec bluetooth kawaii boho bohemian vintage retro chic bling punk gothic goth lolita harajuku emo preppy aesthetic cottagecore streetwear techwear grunge
+  steampunk unisex oversize oversized plus size mini maxi midi pro max lite ultra smart magic love happy mom dad baby kids girl girls boy boys women woman men man
+  ladies lady sexy cute fashion style styles premium sport sports fitness yoga gym pilates new hot sale free best top gift gifts set sets pack lot super mega
+  wireless portable home kitchen outdoor indoor winter summer spring autumn fall black white pink red blue green gold silver rose beige brown grey gray purple
+  yellow orange nude khaki navy simple classic elegant luxury quality high hiphop hip hop rock disco party wedding powerbank soundbar ebook esports ndfeb lipo
+  nimh nicd lifepo montessori fidget squishy mochi jelly matcha boba nano air pop it scrunchie scrunchies crop tops tee tees hoodie hoodies jogger joggers
+  legging leggings sneaker sneakers tote clutch choker beanie balaclava cardigan blazer jumpsuit romper bodysuit bralette bikini tankini kimono poncho caftan
+  sarong halter strappy bra shorts selfie vlog blogger influencer stem steam arrival arrivals limited edition genuine warm soft thick thin long short
+  large small big wholesale fast express shipping seller official brand handmade custom trendy trend viral popular unique special exclusive`.trim().split(/\s+/));
+
+const HEB_LETTER = /[א-ת]/;
+const LATIN_TOKEN = /^[A-Za-z][A-Za-z'’&.-]*[A-Za-z]$/;
+const norm = (t) => String(t || "").replace(/[׳’‘`´]/g, "'").replace(/[״“”]/g, '"');
+const isGeneric = (word) => {
+  const key = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (GENERIC_LATIN.has(key)) return true;
+  const parts = word.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  return parts.length > 0 && parts.every((p) => p.length < 2 || GENERIC_LATIN.has(p));
+};
+const letters = (word) => word.replace(/[^A-Za-z]/g, "");
+const isCaps = (word) => /^[A-Z]{2,}$/.test(letters(word));
+const isCamel = (word) => /[a-z][A-Z]/.test(word);
+// A word after "של / מבית / מאת / מתוצרת / מהמותג" names who made it.
+const LABEL_AFTER = /(?:^|[\s,(–-])(?:של|מבית|מאת|מתוצרת|מהמותג|המותג|מותג)\s+["“”״']?([A-Za-z][A-Za-z&'’.-]*[A-Za-z])/u;
+
+/**
+ * A seller's or maker's own label in a title (as written), or null. Pure. In a Hebrew title the store's translation
+ * keeps a name in Latin letters; in an English title every word is capitalised, so only a word in capitals of four
+ * letters or more ("LAXASFIT", "FSLE") or with a capital inside ("GameSir") is read as a label, and a title written
+ * mostly in capitals is read by its capital-inside words only.
+ */
+export function makerLabel(title = "") {
+  const t = norm(title);
+  const tokens = t.split(/\s+/).map((w) => w.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "")).filter(Boolean);
+  const kind = (w) => (HEB_LETTER.test(w) ? "he" : LATIN_TOKEN.test(w) ? "latin" : "other");
+  const kinds = tokens.map(kind);
+  const hebrew = (t.match(/[א-ת]/g) || []).length >= 3;
+  if (hebrew) {
+    const after = LABEL_AFTER.exec(t);
+    if (after && !isGeneric(after[1])) return after[1];
+    for (let i = 0; i < tokens.length; i++) {
+      const w = tokens[i];
+      if (kinds[i] !== "latin" || isGeneric(w)) continue;
+      if (isCaps(w) || isCamel(w)) return w;
+      const alone = kinds[i - 1] !== "latin" && kinds[i + 1] !== "latin";
+      if (alone && /^[A-Z][a-z]/.test(w)) return w;
+    }
+    return null;
+  }
+  const latin = tokens.filter((w, i) => kinds[i] === "latin");
+  const mostlyCaps = latin.filter(isCaps).length * 2 >= latin.length;
+  // A seller's label leads the title ("CHIC VEN New Women …", "IVMI 2026 …"): a word in capitals among its first three.
+  const lead = tokens.slice(0, 3).filter((w, i) => kinds[i] === "latin");
+  for (const w of latin) {
+    if (isGeneric(w) || isGeneric(w.replace(/([a-z])([A-Z])/g, "$1 $2"))) continue;
+    if (isCamel(w)) return w;
+    if (!mostlyCaps && isCaps(w) && (letters(w).length >= 4 || lead.includes(w))) return w;
+  }
+  return null;
+}
+
+// The frozen list reads some names as parts of longer words ("מיו מיו" inside "יומיומיות", "אפל" inside "אפליקציה",
+// "sonic" inside "ultrasonic", "rapper" inside "wrapper"). A name counts here only as a word of its own: in Hebrew with
+// up to two prefix letters (לאייפון) and a plural or possessive ending (אייפונים); in Latin letters with an "s" or "es".
+const HE_ENDING = /^(?:ים|ות|ית|י|ה)?$/u;
+const LATIN_ENDING = /^(?:s|es|'s)?$/iu;
+/** The frozen famous-brand list (deals.js, read only) with names inside longer words left out. */
+export function frozenBrandName(title = "") {
+  let t = String(title || "");
+  for (let i = 0; i < 8 && hasBrandName(t); i++) {
+    const word = brandWord(t);
+    const at = word ? t.toLowerCase().search(new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s*"), "u")) : -1;
+    if (at < 0) return word || "brand";
+    const end = at + t.slice(at).toLowerCase().match(new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s*"), "u"))[0].length;
+    const before = /[\p{L}\d]+$/u.exec(t.slice(0, at))?.[0] || "";
+    const after = /^[\p{L}\d'’]+/u.exec(t.slice(end))?.[0] || "";
+    const hebrew = HEB_LETTER.test(word);
+    const whole = hebrew ? /^[והלבכמש]{0,2}$/u.test(before) && HE_ENDING.test(after) : !before && LATIN_ENDING.test(after);
+    if (whole) return word;
+    t = `${t.slice(0, at)}${" ".repeat(end - at)}${t.slice(end)}`;
+  }
+  return null;
+}
+
+// The frozen list of kinds the site never lists reads "gun" / "אקדח" as a weapon; a spray, steam, glue, heat, massage
+// or nail gun is a tool (the audit of 6.12: a disinfection spray gun on the site read as a weapon). Those phrases are
+// taken out before the frozen check; every other reading of the word stays a weapon.
+const TOOL_GUN = /(?<![\p{L}\d])(?:(?:spray|steam|glue|hot\s*glue|heat|massage|massager|nail|caulking|caulk|paint|foam|staple|soldering|airbrush|fascia|percussion)\s*guns?|guns?\s*(?:spray|sprayer|massager))(?![\p{L}\d])|(?<![\p{L}\d])[והלבכמש]{0,2}אקדח\s*(?:ה)?(?:ריסוס|קיטור|דבק|הדבקה|חום|עיסוי|סיליקון|מסמרים|סיכות|קצף|צבע|הלחמה|חיטוי)|(?:ריסוס|חיטוי|קיטור|עיסוי|דבק)(?:\s+\S+){0,2}?\s+אקדח(?![\p{L}\d])/giu;
+/** The frozen unlisted-kind check (deals.js, read only) with tool guns taken out first. */
+export function notListedKind(title = "") {
+  const t = String(title || "");
+  return isNotListedKind(t) && isNotListedKind(t.replace(TOOL_GUN, " "));
+}
+
 /** Why a title can never be listed or posted, or null: brand, maker's brand or model, unlisted kind, copy claim. */
 export function identityRefusal(title = "") {
   const t = String(title || "");
   if (!t.trim()) return "no_title";
-  if (hasBrandName(t)) return "brand_name";
-  if (makerBrand(t) || modelCode(t)) return "brand_or_model";
-  if (isNotListedKind(t)) return "unlisted_kind";
-  if (COPY_CLAIM.test(t)) return "copy_claim";
+  if (frozenBrandName(t) || moreBrandName(t)) return "brand_name";
+  if (makerBrand(t) || modelCode(t) || makerLabel(t)) return "brand_or_model";
+  if (notListedKind(t)) return "unlisted_kind";
+  if (COPY_CLAIM.test(norm(t))) return "copy_claim";
   return null;
 }
 

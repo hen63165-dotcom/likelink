@@ -14,6 +14,7 @@
 //   - name/description = the seller's own words (the store's title); images = the seller's photos.
 //   - sku AE-<item id>, so every product can be traced back to the item the radar measured.
 // Pure: the page builds the file in the browser from the sanitized board.
+import { identityRefusal } from "./storeGate.js";
 
 export const WIX_COLUMNS = Object.freeze([
   "handleId", "fieldType", "name", "description", "productImageUrl", "collection", "sku", "ribbon", "price", "surcharge",
@@ -36,7 +37,8 @@ export function csvCell(v) {
 
 /** A find the file can carry: a real item id, a title, a store price in shekels. */
 export function exportable(f) {
-  return Boolean(f && ITEM.test(String(f.id || "")) && String(f.title || "").trim() && Number.isFinite(f.price) && f.price > 0);
+  // A title with a brand, a seller's label, a model or a copy claim never goes into a store (storeGate.js, 6.12).
+  return Boolean(f && ITEM.test(String(f.id || "")) && String(f.title || "").trim() && !identityRefusal(f.title) && Number.isFinite(f.price) && f.price > 0);
 }
 
 /** One Wix product row (an object keyed by WIX_COLUMNS) from a radar find. */

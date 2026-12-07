@@ -9,7 +9,7 @@
 //   • guard:readings, guard:report, guard:log — its own state.
 // The store is read at most once a day (productdetail.get, 20 a request; the market read ≤ 24 a day, the radar's own
 // limit). `GUARD_FIX=0` in the function's environment makes every run a dry run (findings only).
-import { GUARD, applyGuard, boardFindings, channelFindings, finding, guardedProducts, importFindings, productVerdict, report, storeDecisions, withStoreReadings } from "../guard/guardian.js";
+import { GUARD, applyGuard, boardFindings, channelFindings, finding, guardedProducts, identityVerdict, importFindings, itemOf, productVerdict, report, storeDecisions, withStoreReadings } from "../guard/guardian.js";
 import { marketPhrase, marketPool } from "../growth/storeGate.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../growth/israelGap.js";
 import { client as catalogKv } from "./catalogArchive.js";
@@ -88,11 +88,14 @@ export async function runGuard({ kvGet, kvSet, env = process.env, fetchImpl = gl
       findings.push(finding("store", "catalog_unread", { severity: "medium" }));
     } else {
       const guarded = guardedProducts(arr(cat.value), { ownerId });
+      // Only a product with an item number is read at the store; every one meets the identity check (below).
+      const measured = guarded.filter((p) => itemOf(p));
       checked.store = guarded.length;
+      checked.storeUnmeasured = guarded.length - measured.length;
       let readings = (await kvGet(GUARD.readingsKey, null)) || { items: {}, misses: {} };
       // The store is read once a day, and again when the radar's board changed (its own reads come in with it).
-      if ((readings.at !== today || readings.boardAt !== (board?.at || null)) && guarded.length) {
-        const ids = guarded.map((p) => p.id.slice(3));
+      if ((readings.at !== today || readings.boardAt !== (board?.at || null)) && measured.length) {
+        const ids = measured.map((p) => itemOf(p));
         const got = await storeFacts(ids, { env, fetchImpl, now });
         if (!got.read) {
           findings.push(finding("store", "store_unread_today", { severity: "medium", fix: { kind: "retry", auto: true } }));
@@ -106,8 +109,8 @@ export async function runGuard({ kvGet, kvSet, env = process.env, fetchImpl = gl
           const pool = marketPool([...facts.values()].map((f) => f.title));
           const verdicts = {};
           const due = [];
-          for (const p of guarded) {
-            const id = p.id.slice(3);
+          for (const p of measured) {
+            const id = itemOf(p);
             const h = hot.get(p.id);
             const v = productVerdict(p, { facts: facts.get(id) || null, series: readings.items?.[id] || [], missed: readings.misses?.[id] || 0, boardMarket: h?.market || null, boardState: h ? "HOT" : cooling.has(p.id) ? "COOLING" : null });
             verdicts[p.id] = v;
@@ -116,10 +119,10 @@ export async function runGuard({ kvGet, kvSet, env = process.env, fetchImpl = gl
           if (due.length) {
             const canSuggest = await suggestAllowed(fetchImpl);
             for (const p of due.slice(0, GUARD.marketReads)) {
-              const f = facts.get(p.id.slice(3));
+              const f = facts.get(itemOf(p));
               const phrase = marketPhrase(f.title, pool);
               const m = phrase ? await marketRead(phrase, { env, fetchImpl, now, canSuggest }) : { phrase: null, similar: null, suggestions: null };
-              verdicts[p.id] = productVerdict(p, { facts: f, series: readings.items?.[p.id.slice(3)] || [], market: m });
+              verdicts[p.id] = productVerdict(p, { facts: f, series: readings.items?.[itemOf(p)] || [], market: m });
             }
           }
           readings = { ...readings, boardAt: board?.at || null, verdicts };
@@ -128,6 +131,11 @@ export async function runGuard({ kvGet, kvSet, env = process.env, fetchImpl = gl
       }
       // Every run applies the day's verdicts (idempotent: only a status that differs from its verdict changes).
       const verdicts = new Map(Object.entries(readings.at === today ? readings.verdicts || {} : {}));
+      // A name needs no store read: the identity verdict is applied on every run, whether or not the store answered.
+      for (const p of guarded) {
+        const v = identityVerdict(p);
+        if (v) verdicts.set(String(p.id), v);
+      }
       checked.storeVerdicts = verdicts.size;
       const decisions = storeDecisions(guarded, verdicts);
       for (const d of decisions) findings.push(finding("store", d.action === "archive" ? d.reason : "back_on_the_gate", { id: d.id, severity: d.action === "archive" ? "high" : "info", fix: { kind: d.action, auto: true } }));
