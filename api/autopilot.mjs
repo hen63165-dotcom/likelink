@@ -1214,6 +1214,18 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   const dupeRoom = dupesToday(hist.value, { now }) < DUPE_LANE.perDay;
   for (const c of dupe.ranked) { const why = gateOf(c) || (blocked.has(String(c.itemId)) ? "guard_blocked" : null) || (!cleanPhotoOf(photos, c.itemId, { now }) ? "photo_unchecked" : null); if (why) tried.push({ itemId: c.itemId, reason: `dupe:${why}` }); }
   let dupes = dupeRoom ? dupe.ranked.filter((c) => !gateOf(c) && !blocked.has(String(c.itemId)) && cleanPhotoOf(photos, c.itemId, { now })) : [];
+  // 👶→🛍️ The hunter's birth dupes (the hunter's birthDupe.js): a newborn thing's look-alike, measured rising over days
+  // by the hunter, after the dupe lane's own candidates and under the same daily cap, identity check and clean photo.
+  if (dupeRoom) {
+    const { channelCandidate } = await import("../src/lib/growth/birthDupeLane.js");
+    const { identityRefusal } = await import("../src/lib/growth/storeGate.js");
+    const born = ((await kvGet("hunter:birth-dupes").catch(() => null))?.items || []).map(channelCandidate).filter(Boolean);
+    for (const c of born) {
+      const why = identityRefusal(c.title) || (blocked.has(String(c.itemId)) ? "guard_blocked" : null) || (!cleanPhotoOf(photos, c.itemId, { now }) ? "photo_unchecked" : null);
+      if (why) { tried.push({ itemId: c.itemId, reason: `birth:${why}` }); continue; }
+      if (!dupes.some((d) => String(d.itemId) === c.itemId)) dupes.push(c);
+    }
+  }
   // 📦 The Instagram package is prepared from the SAME gated list. planChannels picks before the store's gate, so
   // the package kept in the plan named a maker's brand and model ("Magcubic HY300 Pro", found 3.12). Still
   // PREPARED only: nothing is sent to Instagram from here.
