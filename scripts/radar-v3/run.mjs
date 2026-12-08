@@ -512,7 +512,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const countryOfDoor = (id) => LAUNCHES.doors.find((d) => d.id === id)?.country || null;
   const birthSignals = [
     // A door is its box and its country: Google's web box and YouTube's box are two doors (birth.js).
-    ...(sk.sparks || []).map((x) => ({ name: birthName(x), door: x.box === "web" ? "spark-web" : "spark-yt", country: x.gl || null, first: x.first })),
+    ...(sk.sparks || []).map((x) => ({ name: birthName(x), door: `spark-${x.box === "web" || x.box === "shop" ? x.box : "yt"}`, country: x.gl || null, first: x.first })),
     ...lc.rows.map((r) => ({ name: r.name, door: "maker", country: countryOfDoor(r.door), first: r.seen })),
     ...(sp.rows || []).map((r) => ({ name: r.name, door: "story", country: countryOfDoor(r.door), first: r.d })),
   ].filter((x) => x.name);

@@ -32,7 +32,7 @@ export async function sparkPass({ mine, today, fetchImpl = globalThis.fetch, log
       while (k < qs.length && !stopped) {
         const q = qs[k++];
         tally.asked++;
-        const got = await askBox(fetchImpl, q, { hl: seed.hl, gl: seed.gl, video: !seed.web });
+        const got = await askBox(fetchImpl, q, { hl: seed.hl, gl: seed.gl, video: !seed.web, shop: Boolean(seed.shop) });
         if (got) { ok++; tally.answered++; failRun = 0; all.push(...got); } else if (++failRun >= rules.maxFailures) stopped = true;
         if (polite) await pause(polite);
       }

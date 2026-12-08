@@ -65,6 +65,11 @@ export const SEEDS = Object.freeze([
   // YouTube's box in Israel after the same Hebrew words: a second door in Israel that knows nothing of Google's web
   // box (what people look for to watch, not to buy), so one thing typed into both in the same week can be born.
   ...WEB_HE.map((w) => ({ id: `he-yt-${w}`, hl: "he", gl: "il", stem: `${w} `, letters: HE, web: false, en: CATEGORY_EN[w] || null })),
+  // 🛒 Google's shopping box (8.12, the owner: "so it never happens again like the watch"): what people type when they
+  // already look to BUY it — a third door beside the web box and YouTube's, in Israel and the US after the same
+  // category words. A thing typed into the web box and the shopping box in the same week is born even in one country.
+  ...WEB_HE.filter((w) => CATEGORY_EN[w]).map((w) => ({ id: `he-sh-${w}`, hl: "he", gl: "il", stem: `${w} `, letters: HE, web: true, shop: true, en: CATEGORY_EN[w] })),
+  ...WEB_EN.filter((w) => CATEGORY_EN[w]).map((w) => ({ id: `en-sh-${w}`, hl: "en", gl: "us", stem: `${w} `, letters: EN, web: true, shop: true, en: CATEGORY_EN[w] })),
   ...WEB_WORLD.flatMap((c) => Object.entries(c.words).map(([w, en]) => ({ id: `${c.hl}-${c.cc}-web-${w}`, hl: c.hl, gl: c.cc, stem: `${w} `, letters: c.hl === "ko" ? KO : c.hl === "ja" ? JA : EN, web: true, en }))),
 ].map(Object.freeze));
 
@@ -143,7 +148,7 @@ export function sparksOf(seed, memory, today, { rules = SPARKS } = {}) {
   for (const [term, v] of Object.entries(memory?.seen || {})) {
     if (v.last !== today || v.n < rules.holdDays || daysBetween(v.first, today) > rules.newDays) continue;
     if (days.filter((d) => d < v.first).length < rules.seedDays) continue; // the seed was still filling its memory
-    out.push({ seed: seed.id, hl: seed.hl, gl: seed.gl, box: seed.web ? "web" : "yt", en: seed.en || null, term, first: v.first, n: v.n });
+    out.push({ seed: seed.id, hl: seed.hl, gl: seed.gl, box: seed.shop ? "shop" : seed.web ? "web" : "yt", en: seed.en || null, term, first: v.first, n: v.n });
   }
   return out.sort((a, b) => b.n - a.n || (a.term < b.term ? -1 : 1));
 }
