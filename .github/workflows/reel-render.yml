@@ -1,0 +1,40 @@
+# 🎬 Renders a reel page (marketing/reel-render/<page>.html, window.render(t)) to a 9:16 MP4 on a runner,
+# where the store's photo CDN is reachable. A working-branch push renders it; nothing is posted.
+name: Reel render
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - marketing/reel-render/**
+      - .github/workflows/reel-render.yml
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Chromium and ffmpeg
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y ffmpeg >/dev/null
+      - name: Render the ballet-flats reel
+        working-directory: marketing/reel-render
+        env:
+          IMG: https://ae-pic-a1.aliexpress-media.com/kf/S2d62e6be1e4247b7a4937b05d579e3140.jpg
+        run: |
+          NODE_PATH=$GITHUB_WORKSPACE/node_modules node render.cjs flats.html 20 "$IMG"
+          ffmpeg -y -loglevel error -framerate 30 -i frames/%04d.png -f lavfi -i anullsrc=r=48000:cl=stereo -shortest \
+            -c:v libx264 -pix_fmt yuv420p -preset slow -crf 18 -c:a aac -b:a 128k -movflags +faststart reel.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 reel.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: marketing/reel-render/reel.mp4
+          retention-days: 7
