@@ -53,8 +53,8 @@ export const SALE_SEASONS = Object.freeze({
     title: { he: "12.12 באליאקספרס: מבצע אמיתי או מזויף?", en: "12.12 on AliExpress: a real sale or a fake one?" },
     kicker: { he: "לפני 12.12", en: "Before 12.12" },
     intro: {
-      he: "עונת מבצעים נוספת של אליאקספרס. הרדאר של LikeLink רושם כל בוקר את המחיר של עשרות אלפי מוצרים, ולכן אפשר לראות אם המבצע מוריד את המחיר מתחת למחיר הרגיל או רק מחזיר מחיר שעלה קודם. כאן: הדוח של הבוקר, ובדיקות לפני שממלאים עגלה.",
-      en: "Another AliExpress sale season. LikeLink's radar records the price of tens of thousands of products every morning, so you can see whether a discount takes the price under its usual level or only undoes an earlier raise. Here: the morning's report, and the checks before you fill your cart.",
+      he: "עונת מבצעים נוספת של אליאקספרס. הרדאר של LikeLink רושם כל בוקר את המחיר של אלפי מוצרים, ולכן אפשר לראות אם המבצע מוריד את המחיר מתחת למחיר הרגיל או רק מחזיר מחיר שעלה קודם. כאן: הדוח של הבוקר, ובדיקות לפני שממלאים עגלה.",
+      en: "Another AliExpress sale season. LikeLink's radar records the price of thousands of products every morning, so you can see whether a discount takes the price under its usual level or only undoes an earlier raise. Here: the morning's report, and the checks before you fill your cart.",
     },
     checks: Object.freeze(["real-sale", "link-check", "protection", "ring-size", "gift"]),
     // Only products the radar measures hot belong here; none are chosen in advance.
