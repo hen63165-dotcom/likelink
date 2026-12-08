@@ -181,3 +181,18 @@ test("the whole world (8.12): Google's web box in 13 countries, each word to one
   assert.equal(termOf(fr, "montre casio vintage pas cher"), "casio vintage");
   assert.equal(new Set(SEEDS.map((s) => s.id)).size, SEEDS.length, "every seed has its own id");
 });
+
+test("the shopping box is a third door (8.12, the watch): typed to buy in the same week as on the web is born in one country", async () => {
+  const shop = SEEDS.filter((s) => s.shop);
+  assert.ok(shop.some((s) => s.gl === "il") && shop.some((s) => s.gl === "us"));
+  for (const s of shop) assert.ok(s.web && s.en, s.id);
+  const { birthsOf, BIRTH } = await import("../radar-v3/lib/birth.js");
+  const D = "2026-12-08";
+  const r = birthsOf([
+    { name: "watch casio vintage", door: "spark-web", country: "il", first: D },
+    { name: "watch casio vintage", door: "spark-shop", country: "il", first: D },
+  ], D, { rules: { ...BIRTH, vocabulary: 1e9 } });
+  assert.equal(r.births.length, 1, "web and shopping box in Israel: two kinds of door");
+  const sparksSrc = (await import("node:fs")).readFileSync("scripts/radar-v3/sparks.mjs", "utf8");
+  assert.match(sparksSrc, /shop: Boolean\(seed\.shop\)/, "the shopping box is really asked");
+});
