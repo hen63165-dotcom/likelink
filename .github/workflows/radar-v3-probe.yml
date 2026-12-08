@@ -35,6 +35,8 @@ on:
       - radar-v3/lib/ignitionLab.js
       - scripts/radar-v3/promo-probe.mjs
       - scripts/radar-v3/money-probe.mjs
+      - scripts/radar-v3/customs.mjs
+      - radar-v3/lib/customs.js
 permissions:
   contents: write
 concurrency:
@@ -61,6 +63,7 @@ jobs:
           echo "replay=$(echo "$files" | grep -c -e 'scripts/radar-v3/replay-eval.mjs' -e 'radar-v3/lib/replay.js' -e 'radar-v3/lib/cohort.js' || true)" >> "$GITHUB_OUTPUT"
           echo "promo=$(echo "$files" | grep -c 'scripts/radar-v3/promo-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "money=$(echo "$files" | grep -c 'scripts/radar-v3/money-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "customs=$(echo "$files" | grep -cE 'scripts/radar-v3/customs.mjs|radar-v3/lib/customs.js' || true)" >> "$GITHUB_OUTPUT"
       - name: The open models' library
         run: |
           for i in 1 2 3; do
@@ -94,7 +97,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -121,6 +124,11 @@ jobs:
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
         run: node scripts/radar-v3/money-probe.mjs hunter-in
+      # 🛃 The customs echo, looked back (radar-v3/lib/customs.js): do kinds whose goods doubled at the EU, UK or US
+      # customs grow more on AliExpress the next week? A look back over the radar's own readings, counts only.
+      - name: The customs echo (look back)
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.customs != '0' }}
+        run: node scripts/radar-v3/customs.mjs lab hunter-in hunter-out
       # 🧭 The edge lab (radar-v3/lib/edgeLab.js): does a listing's store or kind, starting to run, pick the
       # products that take off better than the simple ranking? A look back, read only, totals only.
       - name: The edge lab
