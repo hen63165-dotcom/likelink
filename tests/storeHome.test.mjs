@@ -203,3 +203,12 @@ test("a category gets a tile only with enough products, and the campaign only a 
   const src = read("src/lib/v2/storeHome.js");
   assert.match(src, /const heroOrder = heroPool\.filter\(checkedPicture\);/);
 });
+
+test("a seller's long title becomes a short name that does not hang (8.12, the live shop's names)", async () => {
+  const { editorialTitle } = await import("../src/lib/v2/editorial.js");
+  const name = (title) => editorialTitle({ title });
+  assert.equal(name("מצלמת מיני WiFi החדשה ביותר לשנת 2026. כולל צפייה חיה מרחוק"), "מצלמת מיני");
+  assert.equal(name("קוצץ  קסם למטבח לכל סוגי הירקות שום בצל מקציף"), "קוצץ קסם למטבח");
+  assert.equal(name("380ML חשמלי ננו כחול אור כחול תרסיס קיטור K5 אלחוטי"), "תרסיס קיטור");
+  assert.equal(name("מצלמת כיס מיני עם מסך, מקליט נייד, הקלטת אודיו ווידאו"), "מצלמת כיס מיני עם מסך");
+});

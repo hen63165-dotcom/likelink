@@ -12,6 +12,8 @@ const BRANDS_HE = ["נייקי", "נייק", "אדידס", "גוצ'י", "גוצ�
 const BRAND_PAIRS = ["ראלף לורן", "ניו באלאנס", "ניו בלאנס", "איב סן לורן", "לואי ויטון", "דוקטור מרטינס", "מייקל קורס", "קלווין קליין", "טומי הילפיגר", "מיו מיו"];
 const UNITS = new Set(["קראט", "ס\"מ", "מ\"מ", "מ\"ל", "גרם", "ליטר", "יחידות", "יח'"]);
 const BEFORE_NUMBER = new Set(["לשנת", "שנת", "דגם", "מידה", "גודל", "גרסה", "מודל", "בתקן"]);
+// Words that leave a name hanging when it ends on them ("קוצץ קסם למטבח לכל", "מצלמת מיני החדשה ביותר כולל": 8.12).
+const HANGING = new Set(["לכל", "כולל", "ביותר", "הקטן", "הגדול", "החדש", "החדשה", "החדשים", "בעולם", "לשנת", "מקצועי", "סוגי"]);
 const CONNECTORS = new Set(["עם", "של", "את", "על", "או", "גם", "עבור", "בשביל", "ו", "ב", "ל", "מ", "ה", "בסגנון", "בצבע", "בעיצוב", "בגודל", "מסוג", "בדגם"]);
 
 // What a product is, as people say it (the start of a clean title, or the whole name when the seller's words wander).
@@ -21,7 +23,7 @@ export const PHRASES = Object.freeze([
   ["שעון", "שעון"], ["תיק", "תיק"], ["ארנק", "ארנק"], ["נעליים", "נעליים"], ["נעלי", "נעליים"], ["סניקרס", "סניקרס"], ["מגפיים", "מגפיים"], ["מגפוני", "מגפונים"],
   ["כובע", "כובע"], ["צעיף", "צעיף"], ["קרדיגן", "קרדיגן"], ["סוודר", "סוודר"], ["חגורה", "חגורה"], ["חגורת", "חגורה"], ["משקפי שמש", "משקפי שמש"],
   ["מרסס", "מרסס שמן"], ["מנורה", "מנורה"], ["בקבוק", "בקבוק"], ["ספל", "ספל"], ["כרית", "כרית"], ["צעצועי", "צעצועים"], ["צעצוע", "צעצוע"],
-  ["אוזניות", "אוזניות"], ["מטען", "מטען"], ["כיסוי", "כיסוי"], ["קרם", "קרם"], ["סרום", "סרום"], ["שפתון", "שפתון"], ["מברשת", "מברשת"], ["מסרק", "מסרק"],
+  ["אוזניות", "אוזניות"], ["מטען", "מטען"], ["כיסוי", "כיסוי"], ["קרם", "קרם"], ["סרום", "סרום"], ["שפתון", "שפתון"], ["מברשת", "מברשת"], ["מסרק", "מסרק"], ["תרסיס קיטור", "תרסיס קיטור"],
 ]);
 
 const hebrewWord = (w) => /^[א-ת][א-ת"״׳'־]*$/.test(w) && w.length >= 2;
@@ -72,6 +74,9 @@ const untangle = (t) => MISTRANSLATED.reduce((x, [bad, good]) => x.split(bad).jo
 
 export function editorialTitle(product) {
   let raw = untangle(product?.displayTitle || product?.title || "");
+  // A seller's long title is a sentence; its name is the first clause ("מצלמת מיני WiFi החדשה ביותר לשנת 2026. כולל…").
+  const clause = raw.split(/[.,]\s/)[0];
+  if (clause !== raw && titleWords(clause).length >= 2) raw = clause;
   // A bare kind word ("תיק") says nothing: the store's own fuller title is used when it opens with what the thing is.
   if (titleWords(raw).length <= 1 && product?.storeTitle) {
     const store = untangle(product.storeTitle);
@@ -99,9 +104,15 @@ export function editorialTitle(product) {
   }
   if (found?.first || (words.length && !found)) {
     let pick = words.slice(0, 5);
-    while (pick.length > 2 && (CONNECTORS.has(pick[pick.length - 1]) || /י$/.test(pick[pick.length - 1]) && pick.length > 3)) pick = pick.slice(0, -1);
+    while (pick.length > 2 && (CONNECTORS.has(pick[pick.length - 1]) || HANGING.has(pick[pick.length - 1]) || /י$/.test(pick[pick.length - 1]) && pick.length > 3)) pick = pick.slice(0, -1);
     if (pick.length >= 2) return pick.join(" ");
     if (pick.length === 1 && !found) return pick[0];
+  }
+  // The thing named later in the title ("חשמלי ננו כחול… תרסיס קיטור אלחוטי"): its own words from there, else its kind.
+  if (found && !found.first && found.say === words[words.indexOf(found.say)]) {
+    let pick = words.slice(words.indexOf(found.say), words.indexOf(found.say) + 3);
+    while (pick.length > 1 && (CONNECTORS.has(pick[pick.length - 1]) || HANGING.has(pick[pick.length - 1]))) pick = pick.slice(0, -1);
+    if (pick.length >= 2) return pick.join(" ");
   }
   if (found) return found.say;
   return circleOf(product)?.he || "מוצר מהמדף";

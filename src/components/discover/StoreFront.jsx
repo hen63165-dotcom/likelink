@@ -152,9 +152,11 @@ export function StoreFront() {
             <span className="txh-strip-small">{L(`${heCount(strip.count, "products")} במבצע אמיתי לפי רישום המחירים היומי של הרדאר`, `${strip.count} products on a real deal by the radar's daily price record`)}</span>
           </Go>
         ) : null}
+        {/* Terminal X's line under the header: one plain promise of how buying works, then the heading and the grid. */}
+        <p className="txh-small-promise">{L("קונים ישר מהחנות · בלי הרשמה · המחיר נבדק בחנות", "Buy straight from the store · no sign-up · the price checked at the store")}</p>
         <section className="txh-sec txh-small-head" aria-labelledby="txh-hero-title">
-          <h1 id="txh-hero-title" className="txh-small-title">{L("החנות", "The shop")}</h1>
-          <p className="txh-small-sub">{L(`${heCount(s.count, "products")} שעברו את הבדיקות של הרדאר · קונים ישר מהחנות, בלי הרשמה`, `${s.count} products that passed the radar's checks · bought straight from the store, no sign-up`)}</p>
+          <h1 id="txh-hero-title" className="txh-small-title">{L("כל המוצרים", "Every product")}</h1>
+          <p className="txh-small-sub">{L(`${heCount(s.count, "products")} שעברו את הבדיקות של הרדאר`, `${s.count} products that passed the radar's checks`)}</p>
         </section>
         <section className="txh-sec" aria-label={L("כל המוצרים", "Every product")}>
           <ul className="txh-small-grid">
