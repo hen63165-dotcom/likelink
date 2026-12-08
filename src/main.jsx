@@ -11,6 +11,8 @@ import './studio.css'
 import './studio-home.css'
 // LikeLink2 public site — editorial commerce design system (scoped to .lx).
 import './public.css'
+// AURA phase 1: the shell's additions (the saved drawer, the header's counts, the top line), after the editorial look.
+import './aura.css'
 // The Studio in the site's editorial line (the owner, 6.12): last, so it wins over the dark Studio sheets above.
 import './studioEditorial.css'
 // Auto-Heal runtime — catches errors, repairs corrupt storage, and keeps

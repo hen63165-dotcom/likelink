@@ -15,7 +15,7 @@ import { firstCheckThisSession } from "../../lib/growth/crowdSensor.js";
 import { landingAttribution } from "../../lib/attribution.js";
 import { storage } from "../../lib/storage.js";
 import { Go, Img, ProductCard, ShareButton, Spinner, TelegramJoin, useL } from "./kit";
-import { loadBoard } from "./radar.jsx";
+import { loadBoard } from "./radarLoad.js";
 import { radarForItem, siteHotFor } from "../../lib/growth/radarBoard.js";
 import { DealCompass } from "./DealCompass.jsx";
 import { MerchantUnit } from "./MerchantUnit.jsx";

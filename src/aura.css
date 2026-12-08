@@ -1,0 +1,187 @@
+/* ==========================================================================
+   AURA phase 1 — the shell's additions, on top of the editorial look (public.css).
+   Every colour, line and shadow is a --lx-* variable, so light and dark follow the site's own theme.
+   Corners stay sharp (public.css "Sharp corners"); motion stops under prefers-reduced-motion.
+   ========================================================================== */
+
+/* While a page's own chunk loads: the header and footer stay, the page's place keeps its height. */
+.lx .aura-page-loading {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+  color: var(--lx-mute);
+}
+
+/* One quiet line above the header on the pages where people shop. It scrolls away; the header stays. */
+.lx .aura-topline {
+  margin: 0;
+  padding: 7px 16px;
+  background: var(--lx-obsidian, #09090b);
+  color: #fafafa;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+.lx[data-theme="dark"] .aura-topline {
+  background: var(--lx-sunk);
+  color: var(--lx-ink-2);
+  border-bottom: 1px solid var(--lx-line);
+}
+@media (max-width: 379px) { .lx .aura-topline { font-size: 11.5px; padding-inline: 10px; } }
+
+/* The frosted header: a hairline at the top of the page, a soft shadow once the page scrolls under it. */
+.lx .lx-top { transition: box-shadow 0.25s var(--lx-ease, ease); }
+.lx .lx-top[data-scrolled="1"] { box-shadow: 0 12px 32px -24px rgba(9, 9, 11, 0.4); }
+.lx[data-theme="dark"] .lx-top[data-scrolled="1"] { box-shadow: 0 12px 32px -20px rgba(0, 0, 0, 0.85); }
+
+/* The heart and the bag in the header, each with a small square count. */
+.lx .aura-top-icon { position: relative; }
+.lx .aura-count {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  background: var(--lx-ink);
+  color: var(--lx-paper);
+  font: 800 10.5px/17px var(--lx-num);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+@media (max-width: 379px) {
+  .lx .aura-top-icon { width: 38px; }
+}
+
+/* The saved-items drawer: from the end side (the left in Hebrew), opposite the menu. */
+.lx .aura-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(9, 9, 11, 0.38);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: aura-fade 0.2s ease-out both;
+}
+.lx .aura-drawer {
+  position: fixed;
+  z-index: 81;
+  top: 0;
+  bottom: 0;
+  inset-inline-end: 0;
+  inset-inline-start: auto;
+  display: flex;
+  flex-direction: column;
+  width: min(92vw, 420px);
+  background: var(--lx-surface);
+  border-inline-start: 1px solid var(--lx-line);
+  box-shadow: 0 0 64px -16px rgba(0, 0, 0, 0.4);
+  animation: aura-drawer-from-left 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.lx[dir="ltr"] .aura-drawer { animation-name: aura-drawer-from-right; }
+@keyframes aura-drawer-from-left { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes aura-drawer-from-right { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes aura-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.lx .aura-drawer-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 64px;
+  padding-top: env(safe-area-inset-top);
+  padding-inline: 22px 12px;
+  border-bottom: 1px solid var(--lx-line);
+}
+.lx .aura-drawer-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  color: var(--lx-ink);
+}
+.lx .aura-drawer-n {
+  min-width: 22px;
+  padding: 1px 6px;
+  background: var(--lx-sunk);
+  color: var(--lx-ink-2);
+  font: 800 12px/20px var(--lx-num);
+  text-align: center;
+}
+.lx .aura-drawer-close { display: grid; place-items: center; width: 44px; height: 44px; color: var(--lx-ink); }
+@media (hover: hover) { .lx .aura-drawer-close:hover { background: var(--lx-sunk); } }
+
+.lx .aura-drawer-list {
+  flex: 1;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lx .aura-saved-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--lx-line);
+}
+.lx .aura-saved-pic { display: block; width: 76px; height: 76px; overflow: hidden; background: var(--lx-sunk); }
+.lx .aura-saved-text { display: grid; gap: 4px; min-width: 0; }
+.lx .aura-saved-name { font-size: 14.5px; font-weight: 700; line-height: 1.35; color: var(--lx-ink); }
+@media (hover: hover) { .lx .aura-saved-name:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.lx .aura-saved-price { font-size: 13px; color: var(--lx-ink-2); }
+.lx .aura-saved-remove { display: grid; place-items: center; width: 40px; height: 40px; color: var(--lx-mute); }
+@media (hover: hover) { .lx .aura-saved-remove:hover { background: var(--lx-sunk); color: var(--lx-ink); } }
+
+.lx .aura-drawer-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: auto 0;
+  padding: 32px 28px;
+  text-align: center;
+  color: var(--lx-mute);
+}
+.lx .aura-drawer-empty-title { margin: 6px 0 0; font-size: 17px; font-weight: 800; color: var(--lx-ink); }
+.lx .aura-drawer-empty-body { margin: 0; max-width: 280px; font-size: 14.5px; line-height: 1.55; }
+
+.lx .aura-drawer-foot {
+  display: grid;
+  gap: 10px;
+  flex: none;
+  padding: 16px 20px calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--lx-line);
+}
+.lx .aura-drawer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding-inline: 20px;
+  background: var(--lx-cta, var(--lx-ink));
+  color: var(--lx-on-ink, var(--lx-paper));
+  font-size: 15px;
+  font-weight: 800;
+  transition: opacity 0.2s;
+}
+@media (hover: hover) { .lx .aura-drawer-btn:hover { opacity: 0.86; } }
+.lx .aura-drawer-empty .aura-drawer-btn { margin-top: 8px; min-width: 180px; }
+.lx .aura-drawer-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--lx-mute); text-align: center; }
+
+/* A section that rises into place once (use with the reveal hook in later phases). */
+.lx .aura-reveal { animation: aura-reveal 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes aura-reveal { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lx .aura-scrim, .lx .aura-drawer, .lx .aura-reveal { animation: none; }
+  .lx .lx-top { transition: none; }
+}

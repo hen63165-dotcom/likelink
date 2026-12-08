@@ -10,6 +10,7 @@ import { withBase } from "../../lib/basePath.js";
 import { PREFERRED_SOURCE, preferredSourceLive } from "../../lib/growth/preferredSource.js";
 import { socialProfiles } from "../../lib/growth/socialAccounts.js";
 import { shopGroups, shopKinds, visibleMenu } from "../../lib/siteMap.js";
+import { HeaderBag, HeaderSaved, SavedDrawer } from "./AuraDrawers.jsx";
 import { editorialTitle } from "../../lib/v2/editorial.js";
 import { isNewOnShelf, isRealDeal } from "../../lib/storeShelf.js";
 import { dupeLooks } from "../../lib/dupeLooks.js";
@@ -337,6 +338,39 @@ function MenuPanel({ open, onClose, routeType, theme, onTheme, opener, graph }) 
   );
 }
 
+// AURA phase 1: the pages where people shop get one quiet line above the header (it scrolls away; the header stays).
+const SHOP_ROUTES = new Set(["shop", "products", "product", "deals", "discover", "collections", "creators", "creator", "saved", "search", "trends"]);
+
+/** True once the page has scrolled past the header's own height (the header's hairline turns into a soft shadow). */
+function useScrolled(limit = 8) {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    let raf = 0;
+    const read = () => { raf = 0; setScrolled(window.scrollY > limit); };
+    const onScroll = () => { if (!raf) raf = window.requestAnimationFrame(read); };
+    read();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); if (raf) window.cancelAnimationFrame(raf); };
+  }, [limit]);
+  return scrolled;
+}
+
+/** Ctrl+K / ⌘K: the header's search field where it shows (from 768px), else the search page. */
+function useSearchShortcut(navigate) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || String(e.key).toLowerCase() !== "k") return;
+      e.preventDefault();
+      const field = document.querySelector(".lx-top-search input");
+      if (field && field.offsetParent !== null) { field.focus(); field.select?.(); return; }
+      if (typeof navigate === "function") navigate("/search");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigate]);
+}
+
 /**
  * The store's categories in one row under the header, like a big fashion store's top menu (the owner, 6.12,
  * Terminal X: "JUST LANDED · ON SALE · women · men · kids…"). Desktop only (a phone has the side drawer). A link is
@@ -368,23 +402,33 @@ function CategoryNav({ graph }) {
 export function PublicShell({ routeType, navigate, children, immersive = false, graph = null }) {
   const { L, he } = useL();
   const [menu, setMenu] = useState(false);
+  const [saved, setSaved] = useState(false);
   const { theme, toggle } = useTheme();
   const opener = useRef(null);
+  const savedOpener = useRef(null);
   const closeMenu = useCallback(() => setMenu(false), []);
-  useEffect(() => setMenu(false), [routeType]);
+  const closeSaved = useCallback(() => setSaved(false), []);
+  useEffect(() => { setMenu(false); setSaved(false); }, [routeType]);
+  const scrolled = useScrolled();
+  useSearchShortcut(navigate);
   const authTip = L("כניסה או הרשמה: לסטודיו עם מייל, או למנוי הרדאר עם מפתח גישה. הקנייה פתוחה לכולם, גם בלי חשבון.", "Sign in or sign up: the Studio with e-mail, or the radar subscription with a passkey. Shopping is open to everyone, account or none.");
 
   return (
     <div className="lx" dir={he ? "rtl" : "ltr"} data-theme={theme}>
       <a href="#lx-main" className="lx-sr lx-skip">{L("דילוג לתוכן", "Skip to content")}</a>
-      <header className="lx-top">
+      {SHOP_ROUTES.has(routeType) ? (
+        <p className="aura-topline">{L("כל מוצר נקנה ישירות בחנות המקורית שלו · הקנייה פתוחה לכולם", "Every product is bought straight from its original store · open to everyone")}</p>
+      ) : null}
+      <header className="lx-top" data-scrolled={scrolled ? "1" : undefined}>
         <div className="lx-top-bar">
           <Logo />
           <HeaderSearch navigate={navigate} graph={graph} />
           <div className="lx-top-actions">
             <Go to="/search" className="lx-top-round" aria-label={L("חיפוש", "Search")}><Search size={21} strokeWidth={1.75} /></Go>
             <Go to="/signin" className="lx-top-btn lx-top-btn-line lx-top-signin" data-tip={authTip}><CircleUserRound size={18} strokeWidth={1.75} aria-hidden="true" /><span>{L("כניסה", "Sign in")}</span><span className="lx-top-wide-txt">{L(" / הרשמה", " / up")}</span></Go>
-            <button ref={opener} type="button" className="lx-top-icon" data-notip onClick={() => setMenu((m) => !m)} aria-label={menu ? L("סגירת התפריט", "Close menu") : L("תפריט", "Menu")} aria-expanded={menu} aria-controls="lx-menu">
+            <HeaderSaved graph={graph} open={saved} opener={savedOpener} onToggle={() => { setMenu(false); setSaved((v) => !v); }} />
+            <HeaderBag />
+            <button ref={opener} type="button" className="lx-top-icon" data-notip onClick={() => { setSaved(false); setMenu((m) => !m); }} aria-label={menu ? L("סגירת התפריט", "Close menu") : L("תפריט", "Menu")} aria-expanded={menu} aria-controls="lx-menu">
               {menu ? <X size={26} strokeWidth={1.5} /> : <Menu size={26} strokeWidth={1.5} />}
             </button>
           </div>
@@ -392,6 +436,8 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
         {!immersive ? <CategoryNav graph={graph} /> : null}
         <MenuPanel open={menu} onClose={closeMenu} routeType={routeType} theme={theme} onTheme={toggle} opener={opener} graph={graph} />
       </header>
+
+      <SavedDrawer open={saved} onClose={closeSaved} graph={graph} opener={savedOpener} />
 
       <main id="lx-main" className={immersive ? "" : "lx-main"}>{children}</main>
 
