@@ -54,3 +54,16 @@ test("the main home (StoreFront) links the sale report while its season is open"
   const src = readFileSync(new URL("../src/components/discover/StoreFront.jsx", import.meta.url), "utf8");
   assert.match(src, /activeSeasons\(\)\.filter\(\(x\) => x\.report\)/);
 });
+
+test("the home's first screen: the morning's measured problem in one look, from the record only", async () => {
+  const { saleTruthHero } = await import("../src/lib/growth/saleReport.js");
+  const h = saleTruthHero(saleReport(INDEX));
+  assert.equal(h.big, "547 מתוך 1,061");
+  assert.match(h.line, /בבוקר 8\.12 רק החזירו מחיר שעלה קודם/);
+  assert.equal(h.real, "498 היו מבצע אמיתי.");
+  assert.match(h.proof, /נרשם הבוקר: 17,590 מוצרים/);
+  for (const l of Object.values(h)) assert.doesNotMatch(l, /(^|[\s"'(])(לא|אין|ללא)(?=[\s.,:!?)"']|$)/, l);
+  assert.equal(saleTruthHero(null), null);
+  const home = readFileSync(new URL("../src/components/discover/radarHome.jsx", import.meta.url), "utf8");
+  assert.ok(home.indexOf("<SaleTruth />") > 0 && home.indexOf("<SaleTruth />") < home.indexOf("<StoreFront />"), "first on the home");
+});
