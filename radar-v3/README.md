@@ -746,7 +746,7 @@ exactly that, forward, every morning, for all three sides alike:
   measures that forward. Its rule, written before its first sheet: since it picks more than the ranking's five, it is
   judged by its SHARE of hits against the simple ranking's share of all its hits — more graded mornings won than lost
   (a morning where either side has nothing graded is left out), two-sided sign test p ≤ 0.05, and a higher pooled
-  share; beside it the pooled Fisher reading. Look only; first 7-day grades a week after its first sheet.
+  share; beside it the pooled Fisher reading. Look only; its first sheet is the morning of 9.12, first 7-day grades on 16.12.
 
 ## 🏛️ The giants lab: the lenses united, on the radar's real history (5.12 evening, run 47565028848)
 
