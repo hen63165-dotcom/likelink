@@ -8,6 +8,7 @@ import { EditorialProductImage } from "./EditorialImage.jsx";
 import { storeHome, trendsFront } from "../../lib/v2/storeHome.js";
 import { heCount } from "../../lib/publicDiscovery.js";
 import { activeSeasons, salePath, seasonName } from "../../lib/saleSeason.js";
+import { DupeClock } from "./DupeClock.jsx";
 import "./storeFront.css";
 
 /**
@@ -122,6 +123,7 @@ export function TrendsFront({ children = null }) {
         <h1 id="txh-trends-title" className="txh-hero-title">{L("טרנדים ודיופים", "Trends & dupes")}</h1>
         <p className="txh-hero-sub">{L("הלוק של פריטים מוכרים מעולם המותגים, מה שנוסף לחנות עכשיו, ומבצעים לפי רישום המחירים של הרדאר.", "The look of well-known items from the brands, what just joined the shop, and deals by the radar's own price record.")}</p>
       </section>
+      <DupeClock />
       <Dupes id="txh-dupes" dupes={s.dupes} L={L} name={name} all />
       <Row id="txh-dupe-products" title={L("כל הדיופים בחנות", "Every dupe in the shop")} sub={L(heCount(s.dupeCount, "products"), `${s.dupeCount} products`)} products={s.dupeProducts} graph={graph} />
       <Row id="txh-new" title={L("חדש באתר", "Just landed")} to="/products?only=new" link={L("לכל החדשים", "All new")} products={s.fresh} graph={graph} />

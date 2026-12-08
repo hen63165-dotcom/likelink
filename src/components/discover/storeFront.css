@@ -195,3 +195,10 @@
 .st-foot { margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--lx-mute, #71717a); }
 .st-foot a { color: var(--lx-ink, #18181b); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 :root[data-theme="dark"] .st-row button { background: #fafafa; color: #09090b; }
+
+/* ⏱️ The dupe clock (DupeClock.jsx) */
+.txh-dupeclock { max-width: 900px; }
+.txh-dupeclock-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.txh-dupeclock-list li { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; border-top: 1px solid var(--lx-line, #e4e4e7); padding-top: 8px; font-size: 14px; }
+.txh-dupeclock-look { font-weight: 800; font-size: 16px; }
+.txh-dupeclock-open { color: #047857; font-weight: 700; }

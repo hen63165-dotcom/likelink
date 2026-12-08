@@ -9,7 +9,7 @@ on:
     branches: [main]
   # New reels (luna-reels and reels releases) and synced store prices reach the site right away.
   workflow_run:
-    workflows: ["Luna reels", "Catalog sync", "Product video reels", "Creative engine", "Add trend products", "Studio videos", "3D studio", "Trend radar", "TikTok results"]
+    workflows: ["Luna reels", "Catalog sync", "Product video reels", "Creative engine", "Add trend products", "Studio videos", "3D studio", "Trend radar", "Radar dupe clock", "TikTok results"]
     types: [completed]
   # Every morning (06:40 Israel summer time): a fresh daily drop with today's trends.
   schedule:
@@ -206,6 +206,8 @@ jobs:
           gh release download radar --pattern backtest-public.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/backtest-public.json dist/radar/backtest.json || echo "::notice::no public backtest yet"
           # 📜 Ten years back (radarHistory.js): the early-alarm rule on Wikimedia's public pageviews.
           gh release download radar --pattern history-public.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/history-public.json dist/radar/history.json || echo "::notice::no public history yet"
+          # ⏱️ The dupe clock (radar-dupe/, its own radar): the looks it sealed, for /trends.
+          gh release download radar-dupe --pattern dupe-public.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/dupe-public.json dist/radar/dupe.json || echo "::notice::no dupe clock yet"
           # The promotion kits (alpha.js kitOf) → /radar/kits/, only while the trial is open.
           rm -rf /tmp/radar-kits && mkdir -p /tmp/radar-kits
           if gh release download radar --pattern briefs-public.json --dir /tmp/radar-kits --clobber; then
