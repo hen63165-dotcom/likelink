@@ -885,6 +885,19 @@ registerJob("radar-guard", {
   },
 });
 
+// 👀 The watch list (api/_utils/watchHandler.mjs): once a day, every followed product's store price, and one alert when
+// it is really under the usual price the radar recorded (never a seller's "before" price).
+registerJob("watch-alerts", {
+  description: "Watch list: read every followed product's price and alert on a real deal by the radar's own record",
+  intervalMs: 24 * 60 * 60 * 1000,
+  maxDurationMs: 60000,
+  async fn({ kvGet, kvSet, now }) {
+    const { runWatchAlerts } = await import("../../../api/_utils/watchHandler.mjs");
+    const r = await runWatchAlerts({ kvGet, kvSet, now });
+    return { ok: r.ok, cycle: "watch-alerts", timestamp: now, products: r.products, read: r.read, alerts: r.alerts, sent: r.sent };
+  },
+});
+
 registerJob("marketing-engine", {
   description: "Autonomous marketing engine: opportunity → creative → video → distribution → proof → learning",
   intervalMs: 8 * 60 * 60 * 1000,

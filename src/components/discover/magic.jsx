@@ -771,6 +771,7 @@ export function MagicPage({ graph }) {
               <OneAnswer report={report} deal={state.deal} hype={state.hype} />
               <PriceMemory memory={state.memory} saved={state.saved} price={report.item.price} />
               <RealDeal deal={state.deal} title={report.item.title} link={state.link} />
+              {report.item.id ? <Go to={`/watch?u=${encodeURIComponent(state.link)}`} className="lx-btn lx-btn-ghost mt-3" style={{ display: "inline-flex" }}>{L("👀 הוספה למעקב מחיר: הודעה לטלפון כשהמחיר יורד באמת", "👀 Follow the price: a phone alert when it really drops")}</Go> : null}
               <HypeMeter hype={state.hype} title={report.item.title} link={state.link} />
 
               {report.verdict === "LOOK" ? <p className="mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[13.5px] font-extrabold" style={{ background: "#fef0c7", color: "#7a2e0e" }}><AlertTriangle size={15} aria-hidden="true" /> {L("כדאי לשים לב", "Worth a closer look")}</p> : null}

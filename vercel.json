@@ -358,6 +358,10 @@
       "destination": "/"
     },
     {
+      "source": "/watch",
+      "destination": "/"
+    },
+    {
       "source": "/signin",
       "destination": "/"
     },

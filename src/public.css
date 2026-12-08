@@ -1834,3 +1834,28 @@ body:has(#rdr-tabs) .lx[data-theme="dark"] { background: var(--lx-paper); }
 
 /* An empty search says what to type, under the box (hero.jsx SearchBox). */
 .lx .lx-search-hint { position: absolute; inset-inline-start: 18px; top: calc(100% + 6px); margin: 0; font-size: 13px; color: var(--lx-ink-soft, #52525b); }
+
+/* 👀 /watch (watch.jsx) */
+.ll-watch { max-width: 760px; padding-block: 28px 48px; }
+.ll-watch h1 { font-size: 28px; font-weight: 800; margin: 0 0 10px; }
+.ll-watch-lead { line-height: 1.7; margin: 0 0 18px; }
+.ll-watch-add { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.ll-watch-add label { grid-column: 1 / -1; font-weight: 700; font-size: 14px; }
+.ll-watch-add input { min-height: 46px; padding: 0 12px; border: 1px solid #d4d4d8; direction: ltr; text-align: left; font-size: 15px; }
+.ll-watch-add button, .ll-watch-alerts { min-height: 46px; padding: 0 18px; background: #09090b; color: #fff; font-weight: 700; border: 0; cursor: pointer; }
+.ll-watch-add button:disabled { opacity: .5; cursor: default; }
+.ll-watch-alerts { margin-top: 12px; background: #fff; color: #09090b; border: 1px solid #09090b; }
+.ll-watch-on, .ll-watch-note { margin: 12px 0 0; font-weight: 600; }
+.ll-watch-list { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 14px; }
+.ll-watch-row { display: grid; grid-template-columns: 84px 1fr; gap: 14px; border-top: 1px solid #e4e4e7; padding-top: 14px; }
+.ll-watch-row .ll-thumb { --thumb: 84px; width: 84px !important; height: 84px; aspect-ratio: 1 !important; object-fit: cover; }
+.ll-watch-title { font-weight: 700; margin: 0 0 6px; line-height: 1.4; }
+.ll-watch-deal, .ll-watch-chance { margin: 0 0 6px; line-height: 1.6; font-size: 14.5px; }
+.ll-watch-deal.is-good strong { color: #047857; }
+.ll-watch-deal.is-warn strong { color: #b45309; }
+.ll-watch-actions { display: flex; gap: 14px; font-size: 14px; }
+.ll-watch-actions button { background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 0; color: inherit; }
+.ll-watch-empty { margin-top: 22px; }
+.ll-watch-how { margin-top: 32px; border-top: 1px solid #e4e4e7; padding-top: 18px; }
+.ll-watch-how h2 { font-size: 18px; font-weight: 800; }
+.ll-watch-how ul { padding-inline-start: 18px; line-height: 1.8; }
