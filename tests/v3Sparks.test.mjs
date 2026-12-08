@@ -16,7 +16,7 @@ const seed = (id) => SEEDS.find((s) => s.id === id);
 
 test("the seeds: makers' and unboxers' opening words in the US, Korea and Japan; no key, never YouTube's API or pages", () => {
   assert.ok(SEEDS.length >= 10);
-  assert.deepEqual([...new Set(SEEDS.map((s) => s.gl))].sort(), ["il", "jp", "kr", "us"]);
+  assert.deepEqual([...new Set(SEEDS.map((s) => s.gl))].sort(), ["au", "br", "de", "es", "fr", "gb", "il", "in", "it", "jp", "kr", "mx", "us"]);
   for (const s of SEEDS) { assert.ok(s.stem.endsWith(" ") && s.letters.length >= 10, s.id); assert.equal(seedQueries(s).length, s.letters.length); }
   assert.equal(seedQueries(seed("en-make"))[1], "how to make a b");
   const src = readFileSync("scripts/radar-v3/sparks.mjs", "utf8") + readFileSync("radar-v3/lib/sparks.js", "utf8");
@@ -167,4 +167,17 @@ test("Israel's sparks can meet the world's in the birth certificate (8.12, the w
     { name: birthName({ hl: "en", en: "watch", term: "casio vintage" }), door: "spark-web", country: "us", first: D },
   ], D, { rules: { ...(await import("../radar-v3/lib/birth.js")).BIRTH, vocabulary: 1e9 } });
   assert.equal(r.births.length, 1, "the same watch typed in Israel and in the US is one thing, born");
+});
+
+test("the whole world (8.12): Google's web box in 13 countries, each word to one English category, Latin languages cut into words", async () => {
+  const { birthName, termOf } = await import("../radar-v3/lib/sparks.js");
+  const web = SEEDS.filter((s) => s.web);
+  assert.ok(new Set(web.map((s) => s.gl)).size >= 12);
+  for (const s of web) if (!["trending", "viral"].includes(s.stem.trim()) && s.stem.trim() !== "טרנד") assert.ok(s.en, `${s.id} names its category in English`);
+  const de = SEEDS.find((s) => s.id === "de-de-web-uhr");
+  assert.equal(termOf(de, "uhr casio vintage damen"), "casio vintage", "who it is for is never the thing");
+  assert.equal(birthName({ hl: "de", en: "watch", term: "casio vintage" }), "watch casio vintage", "meets the same watch typed in the US");
+  const fr = SEEDS.find((s) => s.id === "fr-fr-web-montre");
+  assert.equal(termOf(fr, "montre casio vintage pas cher"), "casio vintage");
+  assert.equal(new Set(SEEDS.map((s) => s.id)).size, SEEDS.length, "every seed has its own id");
 });

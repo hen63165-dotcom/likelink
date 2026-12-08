@@ -27,6 +27,23 @@ const WEB_EN = ["trending", "viral", "watch", "bag", "shoes", "necklace", "earri
 // birth certificate (8.12, the owner: "the watch — check it is connected as we spoke, not left in the air"): Hebrew
 // words never meet English ones, so an Israeli spark is named by its category in English and the Latin words the
 // box completed (a brand-free model or look written in Latin letters), else its Hebrew words as they are.
+// 🌍 The whole world (8.12, the owner: "these are births from the world, not from Israel"): Google's web box after
+// each country's own category words in Europe, Latin America, Asia and India, beside the US and Israel. Every word
+// maps to the same English category, so the same thing typed in two countries meets in the birth certificate.
+const WEB_WORLD = Object.freeze([
+  { cc: "gb", hl: "en", words: { watch: "watch", bag: "bag", trainers: "shoes", necklace: "necklace", earrings: "earrings", toy: "toy", lamp: "lamp", mug: "cup" } },
+  { cc: "in", hl: "en", words: { watch: "watch", bag: "bag", shoes: "shoes", necklace: "necklace", earrings: "earrings", toy: "toy", lamp: "lamp" } },
+  { cc: "au", hl: "en", words: { watch: "watch", bag: "bag", sneakers: "shoes", necklace: "necklace", toy: "toy", lamp: "lamp" } },
+  { cc: "de", hl: "de", words: { uhr: "watch", tasche: "bag", schuhe: "shoes", kette: "necklace", ohrringe: "earrings", spielzeug: "toy", lampe: "lamp", becher: "cup" } },
+  { cc: "fr", hl: "fr", words: { montre: "watch", sac: "bag", chaussures: "shoes", collier: "necklace", "boucles d'oreilles": "earrings", jouet: "toy", lampe: "lamp", tasse: "cup" } },
+  { cc: "es", hl: "es", words: { reloj: "watch", bolso: "bag", zapatillas: "shoes", collar: "necklace", pendientes: "earrings", juguete: "toy", "lámpara": "lamp", taza: "cup" } },
+  { cc: "it", hl: "it", words: { orologio: "watch", borsa: "bag", scarpe: "shoes", collana: "necklace", orecchini: "earrings", giocattolo: "toy", lampada: "lamp", tazza: "cup" } },
+  { cc: "br", hl: "pt", words: { "relógio": "watch", bolsa: "bag", "tênis": "shoes", colar: "necklace", brinco: "earrings", brinquedo: "toy", "luminária": "lamp", copo: "cup" } },
+  { cc: "mx", hl: "es", words: { reloj: "watch", bolsa: "bag", tenis: "shoes", collar: "necklace", aretes: "earrings", juguete: "toy", "lámpara": "lamp", termo: "cup" } },
+  { cc: "kr", hl: "ko", words: { "시계": "watch", "가방": "bag", "신발": "shoes", "목걸이": "necklace", "귀걸이": "earrings", "장난감": "toy", "조명": "lamp", "텀블러": "cup" } },
+  { cc: "jp", hl: "ja", words: { "時計": "watch", "バッグ": "bag", "スニーカー": "shoes", "ネックレス": "necklace", "ピアス": "earrings", "おもちゃ": "toy", "ライト": "lamp", "マグカップ": "cup" } },
+]);
+
 export const CATEGORY_EN = Object.freeze({ "שעון": "watch", "תיק": "bag", "נעלי": "shoes", "צמיד": "bracelet", "שרשרת": "necklace", "עגילי": "earrings", "טבעת": "ring", "משקפי": "glasses", "כובע": "hat", "מעיל": "coat", "סוודר": "sweater", "פיג'מה": "pajamas", "צעצוע": "toy", "מנורה": "lamp", "כוס": "cup", "בושם": "perfume", "דיופ": "dupe", watch: "watch", bag: "bag", shoes: "shoes", necklace: "necklace", earrings: "earrings", toy: "toy", lamp: "lamp", cup: "cup", dupe: "dupe" });
 
 /** A maker's or an unboxer's opening words, per country. `kind`: what the completion's rest is expected to name. */
@@ -48,6 +65,7 @@ export const SEEDS = Object.freeze([
   // YouTube's box in Israel after the same Hebrew words: a second door in Israel that knows nothing of Google's web
   // box (what people look for to watch, not to buy), so one thing typed into both in the same week can be born.
   ...WEB_HE.map((w) => ({ id: `he-yt-${w}`, hl: "he", gl: "il", stem: `${w} `, letters: HE, web: false, en: CATEGORY_EN[w] || null })),
+  ...WEB_WORLD.flatMap((c) => Object.entries(c.words).map(([w, en]) => ({ id: `${c.hl}-${c.cc}-web-${w}`, hl: c.hl, gl: c.cc, stem: `${w} `, letters: c.hl === "ko" ? KO : c.hl === "ja" ? JA : EN, web: true, en }))),
 ].map(Object.freeze));
 
 export const SPARKS = Object.freeze({
@@ -67,6 +85,10 @@ const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.pa
 /** The questions of one seed: its opening words and each first letter. */
 export const seedQueries = (seed) => seed.letters.map((l) => `${seed.stem}${l}`);
 
+// Languages written in Latin letters: their completions are cut into words like English ones.
+const LATIN_HL = new Set(["en", "de", "fr", "es", "it", "pt"]);
+// Words that say for whom, how much or where to buy, in those languages, and the big stores' names (never a thing).
+const FILLER_LATIN = new Set("damen herren kinder günstig kaufen preis billig original femme homme enfant prix pas cher acheter mujer hombre niña niño niños barato precio comprar donna uomo bambini prezzo economico comprare feminino masculino infantil barata preço comprar onde amazon shein temu aliexpress zara primark decathlon mercado livre mercadolibre ikea action lidl flipkart myntra meesho walmart target kmart rakuten coupang musinsa daiso".split(" "));
 // Words that say how or where, never what.
 const FILLER_EN = new Set("easy at home step by tutorial for kids beginners video videos shorts short real cheap simple quick fast best new with without out of only and the a an in on to from asmr diy how make making made that works work no glue free ideas idea 2025 2026 2027".split(" "));
 const FILLER_KO = /만들기|만드는\s?법|방법|영상|추천|후기|리뷰|종류|가격|파는\s?곳|구매|쇼츠|asmr/gi;
@@ -84,8 +106,8 @@ export function termOf(seed, completion) {
   const stem = norm(seed.stem);
   if (!c.startsWith(stem) || c.length <= stem.length) return null;
   let rest = c.slice(stem.length).trim();
-  if (seed.hl === "en") {
-    const words = rest.split(/[^a-z0-9']+/).filter((w) => w && !FILLER_EN.has(w) && !/^\d+$/.test(w));
+  if (LATIN_HL.has(seed.hl)) {
+    const words = rest.split(/[^\p{L}0-9']+/u).filter((w) => w && !FILLER_EN.has(w) && !FILLER_LATIN.has(w) && !/^\d+$/.test(w));
     if (!words.length || words.length > 4 || !words.some((w) => w.length >= 3)) return null;
     return words.join(" ");
   }
