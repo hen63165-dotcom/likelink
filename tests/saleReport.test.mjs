@@ -48,3 +48,8 @@ test("12.12: a season page with the report, no picks chosen in advance, open 1.1
   const page = readFileSync(new URL("../src/components/discover/pages.jsx", import.meta.url), "utf8");
   assert.match(page, /season\.priceMemory \? <SaleReport \/>/);
 });
+
+test("the main home (StoreFront) links the sale report while its season is open", () => {
+  const src = readFileSync(new URL("../src/components/discover/StoreFront.jsx", import.meta.url), "utf8");
+  assert.match(src, /activeSeasons\(\)\.filter\(\(x\) => x\.report\)/);
+});
