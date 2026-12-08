@@ -32,13 +32,13 @@ jobs:
           NODE_PATH=$GITHUB_WORKSPACE/node_modules node sheet.cjs
           gh release view reel-preview >/dev/null 2>&1 || gh release create reel-preview --prerelease --title "Reel previews" --notes "Rendered reels for the owner's review. Nothing here is posted."
           gh release upload reel-preview candidates.png --clobber
-      - name: Render the ballet-flats reel
+      - name: Render the reel named in RENDER
         if: ${{ hashFiles('marketing/reel-render/RENDER') != '' }}
         working-directory: marketing/reel-render
-        env:
-          IMG: https://ae-pic-a1.aliexpress-media.com/kf/S2d62e6be1e4247b7a4937b05d579e3140.jpg
         run: |
-          NODE_PATH=$GITHUB_WORKSPACE/node_modules node render.cjs flats.html 20 "$IMG"
+          read -r PAGE SECS IMG IMG2 OUT < RENDER
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+          NODE_PATH=$GITHUB_WORKSPACE/node_modules node render.cjs "$PAGE" "$SECS" "$IMG" "$IMG2"
           ffmpeg -y -loglevel error -framerate 30 -i frames/%04d.png -f lavfi -i anullsrc=r=48000:cl=stereo -shortest \
             -c:v libx264 -pix_fmt yuv420p -preset slow -crf 18 -c:a aac -b:a 128k -movflags +faststart reel.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 reel.mp4
@@ -48,5 +48,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view reel-preview >/dev/null 2>&1 || gh release create reel-preview --prerelease --title "Reel previews" --notes "Rendered reels for the owner's review. Nothing here is posted."
-          cp marketing/reel-render/reel.mp4 likelink-reel-flats.mp4
-          gh release upload reel-preview likelink-reel-flats.mp4 --clobber
+          cp marketing/reel-render/reel.mp4 "$OUT"
+          gh release upload reel-preview "$OUT" --clobber
