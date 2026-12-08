@@ -110,6 +110,8 @@ export function marketPhrase(title = "", pool = marketPool([])) {
 // Hebrew letters a word can carry in front of it (ו ה ל ב כ מ ש), at most two.
 const HE_PREFIX = "[והלבכמש]{0,2}";
 const MORE_BRANDS_EN = [
+  // dolls and toy lines (the owner, 8.12: "תוסיף את Bratz לרשימה")
+  "bratz",
   // devices and platforms a listing is sold "for"
   "spotify", "i-?phone\\d\\w*", "ipads?", "ipod", "i-?watch", "apple\\s*(?:watch|pencil|tv)", "air\\s*tags?", "mag\\s*safe", "imac", "homepod",
   "galaxy\\s*(?:s\\d{1,2}|z\\s*(?:flip|fold)\\s*\\d*|a\\d{2}|note\\s*\\d*|tab|buds|watch)", "google\\s*(?:pixel|nest|home)", "pixel\\s*\\d{1,2}(?:\\s*(?:pro|a))?",
@@ -148,6 +150,7 @@ const MORE_BRANDS_EN = [
   "hatsune\\s*miku", "vocaloid", "hololive", "arknights", "zenless", "wuthering\\s*waves", "honor\\s*of\\s*kings",
 ];
 const MORE_BRANDS_HE = [
+  "ברץ",
   "ספוטיפיי?", "אייפונים", "אייפדים", "אייפד", "איי\\s*פד", "אייפוד", "אייווטש", "אייוואץ'?", "אפל\\s*ווטש", "איירטאג", "אייר\\s*טאג", "מגסייף", "מג\\s*סייף", "גוגל\\s*פיקסל",
   "נינטנדו", "סוויץ'?\\s*(?:2|OLED|לייט)", "סוויטץ'?\\s*2", "ג'וי\\s*קון", "סטים\\s*דק", "דואלסנס", "דואל\\s*סנס",
   "טסלה", "מרצדס", "פורשה", "פרארי", "למבורגיני", "אאודי", "טויוטה", "פולקסווגן", "יונדאי", "ב\\.מ\\.וו",

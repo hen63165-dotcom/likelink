@@ -31,6 +31,7 @@ import { aeBanSeconds, aeCall, aeEnv, aeErrorCode, aeStatus } from "./aliexpress
 import { classifyAgent, clientIp, createRateLimiter } from "./botGuard.mjs";
 import { brandTitle, firstLink, isCreatorLink, isStoreLink, itemIdIn, magicReport, storePage } from "../../src/lib/growth/magic.js";
 import { guessCategory, hasBrandName, isNotListedKind } from "../../src/lib/growth/deals.js";
+import { moreBrandName } from "../../src/lib/growth/storeGate.js";
 import { findAttempts, findResults, parseFind } from "../../src/lib/growth/findOnAli.js";
 import { hypeOf, hypePhrase } from "../../src/lib/growth/hypeMeter.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
@@ -320,7 +321,8 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
         remember(itemKey, store);
       }
       const title = String(store.x.product_title || "");
-      const brand = hasBrandName(brandTitle(title));
+      // The frozen list first, then the names it lacks (storeGate.js moreBrandName: Bratz and more).
+      const brand = hasBrandName(brandTitle(title)) || Boolean(moreBrandName(title));
       const notListed = isNotListedKind(title);
       // LikeLink2's own link only when it will be offered (a plain link, nothing to warn about).
       if (!resolved.creator && !brand && !notListed && !store.ownLink) {

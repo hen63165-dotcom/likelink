@@ -194,3 +194,11 @@ test("brand names the frozen list lacks are refused too (7.12: a Spotify keychai
   // Whole words only: a plain word that happens to share letters is never a brand.
   for (const t of ["Vans for kids", "coach bus toy", "Silver tag necklace", "טבעת כסף עדינה", "צמיד פנינים"]) assert.doesNotMatch(t, MORE_BRANDS, t);
 });
+
+test("Bratz is a brand, in English and Hebrew, and the magic button warns on it (the owner, 8.12)", async () => {
+  const { moreBrandName, identityRefusal } = await import("../src/lib/growth/storeGate.js");
+  assert.equal(moreBrandName("Bratz Charmz fashion doll"), "bratz");
+  assert.ok(identityRefusal("סדרת ברץ צ'ארמז מקורית בובת אופנה"));
+  const src = (await import("node:fs")).readFileSync(new URL("../api/_utils/magicHandler.mjs", import.meta.url), "utf8");
+  assert.match(src, /hasBrandName\(brandTitle\(title\)\) \|\| Boolean\(moreBrandName\(title\)\)/);
+});
