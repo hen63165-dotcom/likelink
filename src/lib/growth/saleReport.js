@@ -16,6 +16,8 @@ export function saleReport(index) {
     day: t.d, sales: t.sales, real, raised, dropped, other,
     realPct: pct(real, t.sales), raisedPct: pct(raised, t.sales),
     items: Number(index.items || 0), since: index.first || null, days: Number(index.days || 0),
+    // How many items the radar read that very morning (the day's sealed price text), apart from all ever recorded.
+    today: Number(index.seals?.[t.d]?.n || 0),
   };
 }
 
@@ -28,7 +30,12 @@ export function saleReportLines(r) {
     `⚠️ ${n(r.raised)} מהם (${r.raisedPct}%) מבצע מזויף: המחיר עלה קודם, וה"הנחה" רק מחזירה אותו למה שהיה.`,
   ];
   if (r.dropped) lines.push(`↘️ ${n(r.dropped)} ירדו כבר לפני כמה ימים ונשארו במחיר הזה.`);
-  if (r.items) lines.push(`הבדיקה רצה על ${n(r.items)} מוצרים${r.since ? ` שנרשמים כל בוקר מאז ${dm(r.since)}` : ""}. רישום המחירים חתום בביטקוין, וכל אחד יכול לבדוק אותו.`);
+  if (r.today || r.items) {
+    const parts = [];
+    if (r.today) parts.push(`באותו בוקר הרדאר רשם את המחיר של ${n(r.today)} מוצרים`);
+    if (r.items) parts.push(`${r.today ? "ובסך הכול " : ""}נרשמו ${n(r.items)} מוצרים${r.since ? ` מאז ${dm(r.since)}` : ""}`);
+    lines.push(`${parts.join(", ")}. רישום המחירים חתום בביטקוין, וכל אחד יכול לבדוק אותו.`);
+  }
   return lines;
 }
 

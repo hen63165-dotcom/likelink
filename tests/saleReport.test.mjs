@@ -7,7 +7,7 @@ import { saleReport, saleReportLines, saleReportPost } from "../src/lib/growth/s
 import { honestTally } from "../src/lib/growth/realDeal.js";
 import { saleSeason, activeSeasons } from "../src/lib/saleSeason.js";
 
-const INDEX = { at: "2026-12-08", first: "2026-11-16", items: 76946, days: 23, tally: { d: "2026-12-08", sales: 1061, real: 498, raised: 547, dropped: 16 } };
+const INDEX = { at: "2026-12-08", first: "2026-11-16", items: 76946, days: 23, tally: { d: "2026-12-08", sales: 1061, real: 498, raised: 547, dropped: 16 }, seals: { "2026-12-08": { n: 17590 } } };
 
 test("the report says the tally as it is", () => {
   const r = saleReport(INDEX);
@@ -18,7 +18,8 @@ test("the report says the tally as it is", () => {
   assert.match(lines[1], /498 .*\(47%\) מבצע אמיתי/);
   assert.match(lines[2], /547 .*\(52%\) מבצע מזויף/);
   assert.match(lines[3], /16 ירדו/);
-  assert.match(lines[4], /76,946 מוצרים שנרשמים כל בוקר מאז 16\.11/);
+  assert.match(lines[4], /באותו בוקר הרדאר רשם את המחיר של 17,590 מוצרים, ובסך הכול נרשמו 76,946 מוצרים מאז 16\.11/);
+  assert.doesNotMatch(lines.join(" "), /76,946 מוצרים שנרשמים כל בוקר/, "the total is never said as every morning's");
   for (const l of [...lines, saleReportPost(r, "12.12")]) assert.doesNotMatch(l, /(^|[\s"'(])(לא|אין|ללא)(?=[\s.,:!?)"']|$)/, l);
 });
 
