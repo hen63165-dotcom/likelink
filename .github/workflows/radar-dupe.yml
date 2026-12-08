@@ -1,0 +1,54 @@
+# ⏱️ The dupe clock (radar-dupe/, scripts/radar-dupe/run.mjs): a radar of its own, touching none of the others.
+# Every morning: the fashion press's feeds → the looks born this morning → their AliExpress listings → sealed
+# (SHA-256 in this log, OpenTimestamps) → graded at 7 and 14 days. Its own encrypted state and public file live
+# on the `radar-dupe` pre-release; the site's /trends reads the public file through GitHub Pages.
+# Only the scheduled run on main keeps (DUPE_WRITE=1); a push to a working branch reads and logs only.
+name: Radar dupe clock
+on:
+  schedule:
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - radar-dupe/**
+      - scripts/radar-dupe/**
+      - .github/workflows/radar-dupe.yml
+permissions:
+  contents: write
+concurrency:
+  group: radar-dupe
+  cancel-in-progress: false
+jobs:
+  clock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The clock's own state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dupe-in dupe-out
+          gh release download radar-dupe --pattern dupe.enc --dir dupe-in --clobber 2>/dev/null || echo "first morning: no state yet"
+      - name: Read, seal, grade
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          DUPE_WRITE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && '1' || '' }}
+        run: node scripts/radar-dupe/run.mjs dupe-in dupe-out
+      - name: Keep (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view radar-dupe >/dev/null 2>&1 || gh release create radar-dupe --prerelease --target "${{ github.sha }}" --title "Radar dupe clock" --notes "The dupe clock's encrypted state and its public file (looks, grades, seals)."
+          files=(dupe-out/dupe-public.json)
+          [ -s dupe-out/dupe.enc ] && files+=(dupe-out/dupe.enc)
+          gh release upload radar-dupe "${files[@]}" --clobber
