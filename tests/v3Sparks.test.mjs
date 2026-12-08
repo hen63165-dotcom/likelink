@@ -50,7 +50,7 @@ test("a spark: a thing the box did not offer on any earlier morning, offered on 
   assert.deepEqual(sparksOf(s, m, day(-1)), []);
   // Offered again the next morning, in other words: the same thing, a spark. The flicker is gone.
   m = mergeSeed(s, m, day(0), ["how to make a paper airplane", "how to make a nano tape bubble"]);
-  assert.deepEqual(sparksOf(s, m, day(0)), [{ seed: "en-make", hl: "en", gl: "us", term: "nano tape bubble", first: day(-1), n: 2 }]);
+  assert.deepEqual(sparksOf(s, m, day(0)), [{ seed: "en-make", hl: "en", gl: "us", box: "yt", en: null, term: "nano tape bubble", first: day(-1), n: 2 }]);
   // What the box always offered is never a spark; a thing new a week ago is no longer new.
   assert.ok(!sparksOf(s, m, day(0)).some((x) => x.term === "paper airplane"));
   for (const n of [1, 2, 3, 4]) m = mergeSeed(s, m, day(n), ["how to make a paper airplane", "how to make a nano tape bubble"]);
@@ -148,4 +148,23 @@ test("a web seed asks Google's own box, a video seed YouTube's", async () => {
   const box = asked.filter((u) => !u.includes("robots"));
   assert.ok(box.some((u) => u.includes("ds=yt") && u.includes("how+to+make")));
   assert.ok(box.some((u) => !u.includes("ds=") && u.includes("gl=il")));
+});
+
+test("Israel's sparks can meet the world's in the birth certificate (8.12, the watch): a category in English, Latin words kept", async () => {
+  const { birthName, CATEGORY_EN } = await import("../radar-v3/lib/sparks.js");
+  assert.equal(CATEGORY_EN["שעון"], "watch");
+  assert.equal(birthName({ hl: "he", en: "watch", term: "casio vintage" }), "watch casio vintage");
+  assert.equal(birthName({ hl: "he", en: "watch", term: "קסיו מוזהב" }), "watch קסיו מוזהב");
+  assert.equal(birthName({ hl: "en", en: "watch", term: "casio vintage" }), "watch casio vintage");
+  assert.equal(birthName({ hl: "en", en: null, term: "paper squishy" }), "paper squishy");
+  const yt = SEEDS.filter((s) => s.id.startsWith("he-yt-"));
+  assert.equal(yt.length, SEEDS.filter((s) => s.id.startsWith("he-web-")).length, "YouTube's box in Israel after the same words: a second Israeli door");
+  for (const s of yt) assert.equal(s.web, false);
+  const { birthsOf } = await import("../radar-v3/lib/birth.js");
+  const D = "2026-12-08";
+  const r = birthsOf([
+    { name: birthName({ hl: "he", en: "watch", term: "casio vintage" }), door: "spark-web", country: "il", first: D },
+    { name: birthName({ hl: "en", en: "watch", term: "casio vintage" }), door: "spark-web", country: "us", first: D },
+  ], D, { rules: { ...(await import("../radar-v3/lib/birth.js")).BIRTH, vocabulary: 1e9 } });
+  assert.equal(r.births.length, 1, "the same watch typed in Israel and in the US is one thing, born");
 });
