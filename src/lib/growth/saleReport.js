@@ -45,3 +45,17 @@ export function saleReportPost(r, seasonName = "") {
   const head = seasonName ? `🏷️ לפני ${seasonName}: מה הרדאר מצא הבוקר` : "🏷️ מה הרדאר מצא הבוקר במבצעים";
   return [head, "", ...saleReportLines(r), "", "בודקים מוצר לפני שקונים: כפתור הקסם באתר של LikeLink."].join("\n");
 }
+
+/**
+ * The home's first screen in one look (pure; null without a report): the problem as the radar measured it this
+ * morning, in a number anyone reads at once, and where to check one's own product. Only the record's numbers.
+ */
+export function saleTruthHero(r) {
+  if (!r || !(r.raised > 0)) return null;
+  return {
+    big: `${n(r.raised)} מתוך ${n(r.sales)}`,
+    line: `"מבצעים" באליאקספרס שהרדאר בדק בבוקר ${dm(r.day)} רק החזירו מחיר שעלה קודם.`,
+    real: `${n(r.real)} היו מבצע אמיתי.`,
+    proof: `${r.today ? `נרשם הבוקר: ${n(r.today)} מוצרים · ` : ""}רישום המחירים חתום בביטקוין`,
+  };
+}

@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useL } from "./kit";
 import { StoreFront } from "./StoreFront.jsx";
+import { SaleTruth } from "./SaleTruth.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { TIPS, statusTip } from "../../lib/v2/tips.js";
@@ -594,6 +595,7 @@ export function RadarHome() {
       {/* 1. Above the fold: the shop, the way a big fashion store opens (the owner, 6.12, with Terminal X's pages:
           "why is there a circle with the radar and then a circle with earrings at the top — it is not what I asked").
           The story circles left the home; the radar's check follows the shop as its own band. */}
+      <SB name="SaleTruth" reset={rk}><SaleTruth /></SB>
       <SB name="StoreFront" reset={rk}><StoreFront /></SB>
       <section className="v2h-wrap v2h-hero" aria-labelledby="v2h-title">
         {/* The badge opens "how it works" once the server itself recomputed V2's chain; before that it is a plain pill. */}
