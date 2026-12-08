@@ -17,6 +17,7 @@ import { storage } from "../../lib/storage.js";
 import { Go, Img, ProductCard, ShareButton, Spinner, TelegramJoin, useL } from "./kit";
 import { loadBoard } from "./radarLoad.js";
 import { radarForItem, siteHotFor } from "../../lib/growth/radarBoard.js";
+import { chanceOf } from "../../lib/growth/watchlist.js";
 import { DealCompass } from "./DealCompass.jsx";
 import { MerchantUnit } from "./MerchantUnit.jsx";
 import { hypeShareText } from "../../lib/growth/hypeMeter.js";
@@ -352,6 +353,29 @@ function MagicCompass({ item, hype, verdict }) {
       <summary className="ll-cmp-fold-sum"><Compass size={17} aria-hidden="true" /> מצפן העסקה ומכונת התרחישים</summary>
       <DealCompass item={one} kind={concept ? "concept" : "find"} measuredNow={!concept} />
     </details>
+  );
+}
+
+/**
+ * 🎯 The calibrated chance for this very item, only when the radar's board carries it with a record that proved
+ * its level (watchlist.js chanceOf: the board's new-product card, `rec` kept by the sanitizer only when proven).
+ * Most items have none, and then nothing is shown: never a chance borrowed from another item or a kind.
+ */
+function ProvenChance({ item }) {
+  const { L } = useL();
+  const [c, setC] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setC(null);
+    boardOnce = boardOnce || loadBoard().catch(() => null);
+    boardOnce.then((b) => { if (live && b) setC(chanceOf(b, item?.id)); });
+    return () => { live = false; };
+  }, [item?.id]);
+  if (!c) return null;
+  return (
+    <p className="mt-3 text-[14px] leading-6" data-proven-chance="">
+      🎯 {L(`הסיכוי שההזמנות של הפריט יעלו ב־${c.line}% תוך ${c.h} ימים: ${c.p}%. הציון הזה עבר את הבדיקה על ${c.rec.n} מקרים שנבדקו.`, `The chance this item's orders grow ${c.line}% within ${c.h} days: ${c.p}%. This score passed its check on ${c.rec.n} graded cases.`)}
+    </p>
   );
 }
 
@@ -769,6 +793,7 @@ export function MagicPage({ graph }) {
                 <p className="mt-2 text-[22px] font-extrabold">{L(`מ־₪${shekel(report.item.price)}`, `from ₪${shekel(report.item.price)}`)} <span className="lx-mute text-[13px] font-normal">{L("נבדק עכשיו בחנות", "checked just now")}</span></p>
               ) : <p className="lx-mute mt-2 text-[14px]">{L("המחיר המעודכן בחנות", "See the price in the store")}</p>}
               <OneAnswer report={report} deal={state.deal} hype={state.hype} />
+              {report.verdict === "OK" ? <ProvenChance item={report.item} /> : null}
               <PriceMemory memory={state.memory} saved={state.saved} price={report.item.price} />
               <RealDeal deal={state.deal} title={report.item.title} link={state.link} />
               {report.item.id ? <Go to={`/watch?u=${encodeURIComponent(state.link)}`} className="lx-btn lx-btn-ghost mt-3" style={{ display: "inline-flex" }}>{L("👀 הוספה למעקב מחיר: הודעה לטלפון כשהמחיר יורד באמת", "👀 Follow the price: a phone alert when it really drops")}</Go> : null}

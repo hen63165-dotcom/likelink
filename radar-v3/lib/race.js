@@ -69,6 +69,14 @@
 // same as the gated ranking's: its hits (all early) must beat ALL the simple ranking's hits on more graded mornings
 // than they lose, two-sided sign test p ≤ 0.05; beside it, the pooled reading and its mornings against the
 // radar's way. Its own reading clock (councilBudgetMs) leaves every other side reading what it read before.
+// 🎥 The seventh side, the creators' side (added 8.12, before its first sheet and before any grade; the owner:
+// "כן תתחיל עם הכל בלי לשקר"): only names a creator's haul video showed in the last two weeks, or a door outside
+// the marketplace named (the creators lens, lenses.js lensContext, vote 1), in the ranking's order (fastest now first), read the same way and kept only early — up to
+// twenty a morning (creatorsK), so its record grows four times faster. ITS RULE, written before the first sheet:
+// it picks more than the ranking's five, so counting hits would win by size alone; it leads only when its SHARE of
+// hits beats the simple ranking's share of ALL its hits on more graded mornings than it loses (a morning where
+// either side has nothing graded is left out), two-sided sign test p ≤ 0.05; beside it the pooled reading
+// (Fisher's exact test, one-sided). Its own reading clock (creatorsBudgetMs).
 // Look only (the hunter's own state, never sealed or posted): a practice record until the owner says otherwise.
 // Pure: no network, no file.
 import { LENS, fusionScore, lensContext, lensScore, localVotes, memoryOf, netVotes } from "./lenses.js";
@@ -98,11 +106,15 @@ export const RACE = Object.freeze({
   budgetMs: 15 * 60_000, // the morning's sheet never reads past this (v2)
   gatedBudgetMs: 6 * 60_000, // the ranking gated early reads for at most this long, on its own clock
   councilBudgetMs: 6 * 60_000, // the lens council reads for at most this long, on its own clock
+  creatorsK: 20, // the creators' side keeps up to this many early names a morning
+  creatorsBudgetMs: 6 * 60_000, // the creators' side reads for at most this long, on its own clock
 });
-export const SIDES = Object.freeze(["radar", "rank", "chance", "doors", "gated", "council"]);
+export const SIDES = Object.freeze(["radar", "rank", "chance", "doors", "gated", "council", "creators"]);
 // The sides with the strict rule: their hits against ALL the simple ranking's hits.
-export const STRICT_SIDES = Object.freeze(["gated", "council"]);
-const triedKey = { gated: "triedGated", council: "triedCouncil" };
+export const STRICT_SIDES = Object.freeze(["gated", "council", "creators"]);
+// The strict sides judged by their share of hits (they pick more than the ranking's five).
+export const SHARE_SIDES = Object.freeze(["creators"]);
+const triedKey = { gated: "triedGated", council: "triedCouncil", creators: "triedCreators" };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -142,6 +154,8 @@ export function racePools(state = {}, today, { race = RACE, weights = {}, doorKe
     gated: rows.filter((r) => r.key).sort(byPace).slice(0, race.tries),
     council: councilRows.filter((r) => !r.known).sort((a, b) => b.fscore - a.fscore || byPace(a, b)).slice(0, race.tries),
     councilSkipped: councilRows.filter((r) => r.known).length,
+    // 🎥 The creators' side: names a creator's haul video showed (the creators lens votes 1), fastest first.
+    creators: rows.filter((r) => r.key && r.lens?.creators === 1 && !r.known).sort(byPace).slice(0, race.tries),
     weights: { ...weights },
     chance: [...rows].sort((a, b) => mix(`race|${today}|${a.id}`) - mix(`race|${today}|${b.id}`) || (a.id < b.id ? -1 : 1)).slice(0, race.k),
   };
@@ -183,7 +197,7 @@ export function reasonOf(g = {}) {
  * The morning's sheet. `read(row)` → { market, worldWhy } for a name (the runner's network; a row without a
  * name reads as unread). The radar's way walks its order and keeps the first `k` read early.
  */
-export async function raceSheet(pools, today, read, { race = RACE, stop = () => false, stopGated = stop, stopCouncil = stop, lens = LENS } = {}) {
+export async function raceSheet(pools, today, read, { race = RACE, stop = () => false, stopGated = stop, stopCouncil = stop, stopCreators = stop, lens = LENS } = {}) {
   const cache = new Map();
   const readOnce = async (r) => {
     if (!r.key) return { market: null, worldWhy: "WORLD_UNREAD" };
@@ -251,7 +265,20 @@ export async function raceSheet(pools, today, read, { race = RACE, stop = () => 
   }
   early.sort((a, b) => b.score - a.score || b.pace - a.pace || (a.p.id < b.p.id ? -1 : 1));
   for (const x of early.slice(0, race.k)) picks.push({ ...x.p, score: x.score });
-  return { d: today, v: race.v, n: pools.n, nNew: pools.nNew, tried, read: whys, ...(pools.doors ? { doors: (pools.doors || []).length, triedDoors, readDoors: doorWhys } : {}), ...(pools.gated ? { triedGated, readGated: gatedWhys, ...(stoppedGated ? { stoppedGated: true } : {}) } : {}), ...(pools.council ? { triedCouncil, readCouncil: councilWhys, councilEarly: early.length, ...(Number.isFinite(pools.councilSkipped) ? { councilSkipped: pools.councilSkipped } : {}), weights: { ...(pools.weights || {}) }, ...(stoppedCouncil ? { stoppedCouncil: true } : {}) } : {}), ...(stopped ? { stopped: true } : {}), picks };
+  // 🎥 The creators' side: shown in a haul video, fastest first, kept only early, up to creatorsK, its own clock.
+  let triedCreators = 0;
+  let stoppedCreators = false;
+  const creatorsWhys = {};
+  for (const r of pools.creators || []) {
+    if (picks.filter((p) => p.side === "creators").length >= (race.creatorsK ?? race.k)) break;
+    if (stopCreators()) { stoppedCreators = true; break; }
+    triedCreators++;
+    const p = await pick("creators", r);
+    const why = reasonOf(await readOnce(r));
+    creatorsWhys[why] = (creatorsWhys[why] || 0) + 1;
+    if (p.early === true) picks.push(p);
+  }
+  return { d: today, v: race.v, n: pools.n, nNew: pools.nNew, tried, read: whys, ...(pools.doors ? { doors: (pools.doors || []).length, triedDoors, readDoors: doorWhys } : {}), ...(pools.gated ? { triedGated, readGated: gatedWhys, ...(stoppedGated ? { stoppedGated: true } : {}) } : {}), ...(pools.council ? { triedCouncil, readCouncil: councilWhys, councilEarly: early.length, ...(Number.isFinite(pools.councilSkipped) ? { councilSkipped: pools.councilSkipped } : {}), weights: { ...(pools.weights || {}) }, ...(stoppedCouncil ? { stoppedCouncil: true } : {}) } : {}), ...(pools.creators ? { creators: pools.creators.length, triedCreators, readCreators: creatorsWhys, ...(stoppedCreators ? { stoppedCreators: true } : {}) } : {}), ...(stopped ? { stopped: true } : {}), picks };
 }
 
 /** Today's book: a new sheet once per reading day, readings for due picks kept, sheets past keepDays dropped. */
@@ -422,7 +449,13 @@ export function raceTables(book = {}, today, { race = RACE } = {}) {
         const t = strict[x];
         t.mornings++;
         const g = per[x].hits;
-        if (g > br) t.wins++; else if (g < br) t.losses++; else t.ties++;
+        if (SHARE_SIDES.includes(x)) {
+          // By share: a morning where either side has nothing graded says nothing.
+          if (per[x].graded && per.rank.graded) {
+            const a1 = g / per[x].graded, b1 = br / per.rank.graded;
+            if (a1 > b1) t.wins++; else if (a1 < b1) t.losses++; else t.ties++;
+          } else { t.mornings--; continue; }
+        } else if (g > br) t.wins++; else if (g < br) t.losses++; else t.ties++;
         if (g > ar) t.vsRadar.wins++; else if (g < ar) t.vsRadar.losses++; else t.vsRadar.ties++;
         t.hits += g; t.of += per[x].graded; t.rankHits += br; t.rankOf += per.rank.graded;
       }
@@ -442,19 +475,19 @@ export function raceTables(book = {}, today, { race = RACE } = {}) {
     const later = lead.filter((x) => x !== null && x > 0).sort((a, b) => a - b);
     const vsRanking = { same: lead.filter((x) => x === 0).length, later: later.length, medianDays: later.length ? later[later.length >> 1] : null, never: lead.filter((x) => x === null).length };
     const pooledP = fisherGreater(side.radar.earlyHits, side.radar.graded, side.rank.earlyHits, side.rank.graded);
-    const strictOut = (t) => { const sp = signTest(t.wins, t.losses); return { mornings: t.mornings, wins: t.wins, losses: t.losses, ties: t.ties, p: r4(sp), vsRadar: t.vsRadar,
+    const strictOut = (t, byShare = false) => { const sp = signTest(t.wins, t.losses); return { mornings: t.mornings, wins: t.wins, losses: t.losses, ties: t.ties, p: r4(sp), vsRadar: t.vsRadar,
       pooled: { hits: t.hits, of: t.of, rank: t.rankHits, rankOf: t.rankOf, p: r4(fisherGreater(t.hits, t.of, t.rankHits, t.rankOf)) },
-      leads: ruled && t.mornings > 0 && t.wins > t.losses && sp !== null && sp <= 0.05 }; };
+      leads: ruled && t.mornings > 0 && t.wins > t.losses && sp !== null && sp <= 0.05 && (!byShare || (t.of > 0 && t.rankOf > 0 && t.hits / t.of > t.rankHits / t.rankOf)) }; };
     const ruled = (race.ruled || race.horizons).includes(h);
     out[h] = { h, line: race.line[h], ruled, side, mornings, early: { wins, losses, ties, p: r4(p) }, raw: { wins: rawWins, losses: rawLosses, ties: rawTies, p: r4(signTest(rawWins, rawLosses)) },
       pooled: { radar: side.radar.earlyHits, of: side.radar.graded, rank: side.rank.earlyHits, rankOf: side.rank.graded, p: r4(pooledP) }, vsRanking,
       leads: ruled && mornings > 0 && wins > losses && p !== null && p <= 0.05,
-      gated: strictOut(strict.gated), council: strictOut(strict.council) };
+      gated: strictOut(strict.gated), council: strictOut(strict.council), creators: strictOut(strict.creators, true) };
   }
   return out;
 }
 
-const SIDE_NAME = Object.freeze({ radar: "the radar's way (new, the market open, the world quiet)", rank: "the simple ranking (fastest now)", chance: "chance", doors: "the doors outside the marketplace (makers, press, YouTube's box)", gated: "the ranking gated early (its order over the whole pool, kept only early)", council: "the lens council (every giant's lens votes, weighted by the record, kept only early)" });
+const SIDE_NAME = Object.freeze({ radar: "the radar's way (new, the market open, the world quiet)", rank: "the simple ranking (fastest now)", chance: "chance", doors: "the doors outside the marketplace (makers, press, YouTube's box)", gated: "the ranking gated early (its order over the whole pool, kept only early)", council: "the lens council (every giant's lens votes, weighted by the record, kept only early)", creators: "the creators' side (shown in a haul video or named by a door outside, fastest first, kept only early, up to twenty)" });
 
 /** The sheet's own lines: counts only, never a name or an item number. */
 export function sheetLines(sheet, { race = RACE } = {}) {
@@ -473,6 +506,7 @@ export function sheetLines(sheet, { race = RACE } = {}) {
     }
     if (sheet.triedGated !== undefined) out.push(`race ${sheet.d} gated: the ranking's order over the whole pool read ${sheet.triedGated} names and kept ${by("gated").length} early · why ${tally(sheet.readGated || {})}${sheet.stoppedGated ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
     if (sheet.triedCouncil !== undefined) out.push(`race ${sheet.d} council: read ${sheet.triedCouncil} names in the fusion's order (the pace times every voting lens's lift)${Number.isFinite(sheet.councilSkipped) ? ` (skipped ${sheet.councilSkipped} the radar itself measured saturated or buzzing this week)` : ""}, ${sheet.councilEarly ?? 0} early, kept ${by("council").length} · why ${tally(sheet.readCouncil || {})} · weights ${Object.entries(sheet.weights || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}${sheet.stoppedCouncil ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
+    if (sheet.triedCreators !== undefined) out.push(`race ${sheet.d} creators: ${sheet.creators ?? 0} names a haul video or a door outside showed, read ${sheet.triedCreators} fastest first, kept ${by("creators").length} early (up to ${race.creatorsK ?? race.k}) · why ${tally(sheet.readCreators || {})}${sheet.stoppedCreators ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
     if (sheet.stopped) out.push(`race ${sheet.d}: the race's time budget ran out before every name was read (the sheet keeps what was read)`);
   }
   return out;
@@ -511,7 +545,7 @@ export function raceLines(sheet, tables, { race = RACE, world = null } = {}) {
   for (const h of race.horizons) {
     const t = tables[h];
     const strictPart = (g, label, LEAD) => (g ? ` · ${label} against ALL the ranking's hits, mornings ${g.wins}-${g.losses}-${g.ties} (p ${g.p ?? "-"}) · pooled ${g.pooled.hits}/${g.pooled.of} against ${g.pooled.rank}/${g.pooled.rankOf} (Fisher p ${g.pooled.p ?? "-"}) · against the radar's way ${g.vsRadar.wins}-${g.vsRadar.losses}-${g.vsRadar.ties} · ${g.leads ? LEAD : `${label}: no lead shown`}` : "");
-    const gatedPart = strictPart(t.gated, "the ranking gated early", "THE GATED RANKING LEADS").replace("the ranking gated early: no lead shown", "the gated ranking: no lead shown") + strictPart(t.council, "the lens council", "THE LENS COUNCIL LEADS");
+    const gatedPart = strictPart(t.gated, "the ranking gated early", "THE GATED RANKING LEADS").replace("the ranking gated early: no lead shown", "the gated ranking: no lead shown") + strictPart(t.council, "the lens council", "THE LENS COUNCIL LEADS") + strictPart(t.creators, "the creators' side by share", "THE CREATORS' SIDE LEADS");
     const beside = t.ruled === false ? " [beside the rules: no lead is read from this line]" : "";
     out.push(`race ${h} days (${h === 7 ? "doubled" : `+${race.line[h]}%`})${beside}: ${SIDES.filter((s) => s !== "doors").map((s) => `${name[s]} ${t.side[s].hits}/${t.side[s].graded} hits, early hits ${t.side[s].earlyHits} (open ${t.side[s].open}, unread ${t.side[s].unread})`).join(" · ")} · mornings the radar's early hits beat the ranking's ${t.early.wins}-${t.early.losses}-${t.early.ties} (p ${t.early.p ?? "-"}) · raw hits ${t.raw.wins}-${t.raw.losses}-${t.raw.ties} · pooled beside the rule: early hits ${t.pooled.radar}/${t.pooled.of} against the ranking's ${t.pooled.rank}/${t.pooled.rankOf} (Fisher p ${t.pooled.p ?? "-"}) · the radar's early hits in the ranking's five: the same morning ${t.vsRanking.same}, later ${t.vsRanking.later} (median ${t.vsRanking.medianDays ?? "-"} days), never ${t.vsRanking.never} · ${t.leads ? "THE RADAR LEADS" : "no lead shown"}${gatedPart}`);
   }
