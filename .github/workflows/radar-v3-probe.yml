@@ -100,7 +100,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -130,7 +130,7 @@ jobs:
       # 🛃 The customs echo, looked back (radar-v3/lib/customs.js): do kinds whose goods doubled at the EU, UK or US
       # customs grow more on AliExpress the next week? A look back over the radar's own readings, counts only.
       - name: The customs echo (look back)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.customs != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' }}
         run: node scripts/radar-v3/customs.mjs lab hunter-in hunter-out
       # 🧭 The edge lab (radar-v3/lib/edgeLab.js): does a listing's store or kind, starting to run, pick the
       # products that take off better than the simple ranking? A look back, read only, totals only.
