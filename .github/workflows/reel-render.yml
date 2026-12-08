@@ -24,7 +24,16 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.49.1
           npx playwright install --with-deps chromium
           sudo apt-get install -y ffmpeg >/dev/null
+      - name: A contact sheet of the candidate products
+        working-directory: marketing/reel-render
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NODE_PATH=$GITHUB_WORKSPACE/node_modules node sheet.cjs
+          gh release view reel-preview >/dev/null 2>&1 || gh release create reel-preview --prerelease --title "Reel previews" --notes "Rendered reels for the owner's review. Nothing here is posted."
+          gh release upload reel-preview candidates.png --clobber
       - name: Render the ballet-flats reel
+        if: ${{ hashFiles('marketing/reel-render/RENDER') != '' }}
         working-directory: marketing/reel-render
         env:
           IMG: https://ae-pic-a1.aliexpress-media.com/kf/S2d62e6be1e4247b7a4937b05d579e3140.jpg
@@ -34,6 +43,7 @@ jobs:
             -c:v libx264 -pix_fmt yuv420p -preset slow -crf 18 -c:a aac -b:a 128k -movflags +faststart reel.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 reel.mp4
       - name: Keep it on the reel-preview pre-release (never posted)
+        if: ${{ hashFiles('marketing/reel-render/RENDER') != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
