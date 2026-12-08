@@ -27,6 +27,8 @@ on:
       - radar-v3/lib/replay.js
       - radar-v3/lib/cohort.js
       - scripts/radar-v3/edge-eval.mjs
+      - scripts/radar-v3/age-eval.mjs
+      - radar-v3/lib/ageLab.js
       - radar-v3/lib/edgeLab.js
       - radar-v3/lib/leadLab.js
       - radar-v3/lib/raceLab.js
@@ -64,6 +66,7 @@ jobs:
           echo "promo=$(echo "$files" | grep -c 'scripts/radar-v3/promo-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "money=$(echo "$files" | grep -c 'scripts/radar-v3/money-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "customs=$(echo "$files" | grep -cE 'scripts/radar-v3/customs.mjs|radar-v3/lib/customs.js' || true)" >> "$GITHUB_OUTPUT"
+          echo "age=$(echo "$files" | grep -cE 'scripts/radar-v3/age-eval.mjs|radar-v3/lib/ageLab.js' || true)" >> "$GITHUB_OUTPUT"
       - name: The open models' library
         run: |
           for i in 1 2 3; do
@@ -131,6 +134,10 @@ jobs:
         run: node scripts/radar-v3/customs.mjs lab hunter-in hunter-out
       # 🧭 The edge lab (radar-v3/lib/edgeLab.js): does a listing's store or kind, starting to run, pick the
       # products that take off better than the simple ranking? A look back, read only, totals only.
+      # 🕰️ The age lab (radar-v3/lib/ageLab.js): does the item number keep the listing order? Totals only.
+      - name: The age lab
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.age != '0' }}
+        run: node scripts/radar-v3/age-eval.mjs hunter-in
       - name: The edge lab
         if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.edge != '0' }}
         run: node scripts/radar-v3/edge-eval.mjs hunter-in
