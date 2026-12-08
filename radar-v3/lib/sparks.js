@@ -23,6 +23,11 @@ const HE = "אבגדהוזחטיכלמנסעפצקרשת".split("");
 // thing is what the box adds after it.
 const WEB_HE = ["שעון", "תיק", "נעלי", "צמיד", "שרשרת", "עגילי", "טבעת", "משקפי", "כובע", "מעיל", "סוודר", "פיג'מה", "צעצוע", "מנורה", "כוס", "בושם", "טרנד", "דיופ"];
 const WEB_EN = ["trending", "viral", "watch", "bag", "shoes", "necklace", "earrings", "toy", "lamp", "cup", "dupe"];
+// The category word in English, so a thing typed in Israel and the same thing typed in the world can meet in the
+// birth certificate (8.12, the owner: "the watch — check it is connected as we spoke, not left in the air"): Hebrew
+// words never meet English ones, so an Israeli spark is named by its category in English and the Latin words the
+// box completed (a brand-free model or look written in Latin letters), else its Hebrew words as they are.
+export const CATEGORY_EN = Object.freeze({ "שעון": "watch", "תיק": "bag", "נעלי": "shoes", "צמיד": "bracelet", "שרשרת": "necklace", "עגילי": "earrings", "טבעת": "ring", "משקפי": "glasses", "כובע": "hat", "מעיל": "coat", "סוודר": "sweater", "פיג'מה": "pajamas", "צעצוע": "toy", "מנורה": "lamp", "כוס": "cup", "בושם": "perfume", "דיופ": "dupe", watch: "watch", bag: "bag", shoes: "shoes", necklace: "necklace", earrings: "earrings", toy: "toy", lamp: "lamp", cup: "cup", dupe: "dupe" });
 
 /** A maker's or an unboxer's opening words, per country. `kind`: what the completion's rest is expected to name. */
 export const SEEDS = Object.freeze([
@@ -38,8 +43,11 @@ export const SEEDS = Object.freeze([
   { id: "ja-squeeze", hl: "ja", gl: "jp", stem: "スクイーズ ", letters: JA },
   { id: "ja-handmade", hl: "ja", gl: "jp", stem: "手作り ", letters: JA },
   { id: "ja-100yen", hl: "ja", gl: "jp", stem: "100均 ", letters: JA },
-  ...WEB_HE.map((w) => ({ id: `he-web-${w}`, hl: "he", gl: "il", stem: `${w} `, letters: HE, web: true })),
-  ...WEB_EN.map((w) => ({ id: `en-web-${w}`, hl: "en", gl: "us", stem: `${w} `, letters: EN, web: true })),
+  ...WEB_HE.map((w) => ({ id: `he-web-${w}`, hl: "he", gl: "il", stem: `${w} `, letters: HE, web: true, en: CATEGORY_EN[w] || null })),
+  ...WEB_EN.map((w) => ({ id: `en-web-${w}`, hl: "en", gl: "us", stem: `${w} `, letters: EN, web: true, en: CATEGORY_EN[w] || null })),
+  // YouTube's box in Israel after the same Hebrew words: a second door in Israel that knows nothing of Google's web
+  // box (what people look for to watch, not to buy), so one thing typed into both in the same week can be born.
+  ...WEB_HE.map((w) => ({ id: `he-yt-${w}`, hl: "he", gl: "il", stem: `${w} `, letters: HE, web: false, en: CATEGORY_EN[w] || null })),
 ].map(Object.freeze));
 
 export const SPARKS = Object.freeze({
@@ -113,10 +121,24 @@ export function sparksOf(seed, memory, today, { rules = SPARKS } = {}) {
   for (const [term, v] of Object.entries(memory?.seen || {})) {
     if (v.last !== today || v.n < rules.holdDays || daysBetween(v.first, today) > rules.newDays) continue;
     if (days.filter((d) => d < v.first).length < rules.seedDays) continue; // the seed was still filling its memory
-    out.push({ seed: seed.id, hl: seed.hl, gl: seed.gl, term, first: v.first, n: v.n });
+    out.push({ seed: seed.id, hl: seed.hl, gl: seed.gl, box: seed.web ? "web" : "yt", en: seed.en || null, term, first: v.first, n: v.n });
   }
   return out.sort((a, b) => b.n - a.n || (a.term < b.term ? -1 : 1));
 }
 
 /** How far a seed's memory is: still filling, or reading. */
 export const seedState = (memory, { rules = SPARKS } = {}) => ((memory?.days || []).length > rules.seedDays ? "READING" : "FILLING");
+
+/**
+ * A spark's name for the birth certificate: the category in English with the Latin words the box completed
+ * ("שעון" + "casio vintage" → "watch casio vintage", meeting the same thing typed in the US), else the category with
+ * its own words ("watch קסיו מוזהב": it meets only the same Hebrew words, from YouTube's box in Israel). A spark with
+ * no category is its own words.
+ */
+export function birthName(spark) {
+  const term = String(spark?.term || "").trim();
+  if (!term) return "";
+  if (!spark.en) return term;
+  const latin = term.split(/\s+/).filter((w) => /^[a-z0-9][a-z0-9'-]*$/i.test(w) && /[a-z]/i.test(w));
+  return `${spark.en} ${spark.hl === "he" && latin.length ? latin.join(" ") : term}`;
+}

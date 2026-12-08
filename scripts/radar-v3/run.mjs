@@ -35,7 +35,7 @@ import { birthsOf, recordBirths, birthText, doorWeights, controlsOf, recordContr
 import { birthDupePass } from "./birthDupes.mjs";
 import { worldReader, boxDoor } from "./world.mjs";
 import { racePass, readCore } from "./race.mjs";
-import { SPARKS } from "../../radar-v3/lib/sparks.js";
+import { SPARKS, birthName } from "../../radar-v3/lib/sparks.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
@@ -511,7 +511,8 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   // encrypted state keeps the book, the log prints counts and the day's SHA-256.
   const countryOfDoor = (id) => LAUNCHES.doors.find((d) => d.id === id)?.country || null;
   const birthSignals = [
-    ...(sk.sparks || []).map((x) => ({ name: x.term, door: "spark", country: x.gl || null, first: x.first })),
+    // A door is its box and its country: Google's web box and YouTube's box are two doors (birth.js).
+    ...(sk.sparks || []).map((x) => ({ name: birthName(x), door: x.box === "web" ? "spark-web" : "spark-yt", country: x.gl || null, first: x.first })),
     ...lc.rows.map((r) => ({ name: r.name, door: "maker", country: countryOfDoor(r.door), first: r.seen })),
     ...(sp.rows || []).map((r) => ({ name: r.name, door: "story", country: countryOfDoor(r.door), first: r.d })),
   ].filter((x) => x.name);
