@@ -2,19 +2,19 @@
  "pages": [
   {
    "id": "grade-20261204-h3",
-   "sha256": "ed39fb10686cc18904b6c3b9263ecac9117b8ce88362daecfdd80cf47013c904"
+   "sha256": "eeca2ac3b547b16aa27d6d11054a3f0f3b939b3139053a6a4589a7ee020fe0a0"
   },
   {
    "id": "en/grade-20261204-h3",
-   "sha256": "faee05ffeea3ff7c4a9bdec8cdb6455e8359bc06ffa16efa9ff2272647c24976"
+   "sha256": "f8435fb15633f8cff2dc93b31624710d9c1a6adbbdc0f7a1adcdfec1dbace0f9"
   },
   {
    "id": "grade-20261130-h7",
-   "sha256": "2f78a6459c3e7a79a9d1ffe3f8417744298b6d99196839f4fb3068a619032a7a"
+   "sha256": "9c18ff1bf39cd8275c190cfda4ac0a716dbe889b1b93560d29aea126f921103b"
   },
   {
    "id": "en/grade-20261130-h7",
-   "sha256": "25357dc2c6125383e40e63ed762423fd5c29cbc0d7cb9093cbffb866a8038c69"
+   "sha256": "8c29215c2243c759aaa1e39139be21b57028e5a4b70381765edbb7e1dedc7b16"
   },
   {
    "id": "seal-20261207",
@@ -26,11 +26,11 @@
   },
   {
    "id": "grade-20261203-h3",
-   "sha256": "e8df51b314226be3e3826dc0c3ab07614901e7f9b695f526dca5346e3a96fa51"
+   "sha256": "0578e027c3a74dbe125d345522ea550405af6aae95b287335765402e578b713d"
   },
   {
    "id": "en/grade-20261203-h3",
-   "sha256": "d12a5be512a119a42e17549623532493264e48fba1af77a0ee8a858d9792241e"
+   "sha256": "6159289a119b7884dc7e2d12450db15be3ea00a24553996fb2230f21d61752db"
   },
   {
    "id": "seal-20261206",
@@ -66,11 +66,11 @@
   },
   {
    "id": "grade-20261202-h3",
-   "sha256": "9b04ffc463f528f4486c0091fd743ac6f4cbf6c3ccef22b08ce10e732908b2f4"
+   "sha256": "78238ad636cb7518e2feab0080e1a48a9b25b15b8efa8f65663d1b67c933dd0f"
   },
   {
    "id": "en/grade-20261202-h3",
-   "sha256": "ab5d626147bc9a2128d204bb6a986401839a064a57612506ede5155b2b16266b"
+   "sha256": "db65f0da433126e3a70d23f4dd7b56fbec1f6f7ece71377849a3e9aab404876a"
   },
   {
    "id": "seal-20261205",
@@ -135,6 +135,14 @@
   {
    "id": "en/seal-20261130",
    "sha256": "c4af17751b67ffa12d681c5c04fe29bcca31995b516bbdf69ef5cd4384b87792"
+  },
+  {
+   "id": "seal-20261208",
+   "sha256": "09e4eec25f7d9460f45e2c1f3f28d29a9d74900cfd5426286d2880e236528908"
+  },
+  {
+   "id": "en/seal-20261208",
+   "sha256": "8a28d365647ff9f916f05b0892b78646991f1b5465779e401b12ac2ec07cc3c6"
   }
  ]
 }
