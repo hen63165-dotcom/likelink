@@ -113,6 +113,9 @@ export async function run({ inDir, outDir, env = process.env, today = new Date()
     log(`dupe clock: ${id} · ${list.length} stories (${list.map((x) => x.day).sort()[0] || "-"} to ${today}) · ${n} look mentions`);
   }
   log(`dupe clock: ${read} of ${FEEDS.length} feeds read · ${stories} stories · ${named} look mentions · ${Object.keys(memory.looks || {}).length} looks in memory since ${memory.started || today}`);
+  // The looks in memory, most outlets first (look words only; never a story's text or a brand), for a person's eye.
+  const top = Object.entries(memory.looks || {}).map(([k, e]) => [k, new Set(Object.values(e.days || {}).flat()).size, e.first]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 40);
+  log(`dupe clock: looks in memory: ${top.map(([k, n, f]) => `${k} (${n}, first ${f})`).join(" · ") || "-"}`);
 
   // 2. Born this morning, and the control; measured, sealed before any outcome.
   const e = aeEnv(env);
