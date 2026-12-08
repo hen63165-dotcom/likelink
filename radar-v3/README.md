@@ -738,6 +738,15 @@ exactly that, forward, every morning, for all three sides alike:
   from the next morning the council skips those too. On 5.12's real pool (practice run 47559563815, kept nowhere) the
   council read 60 names and found 2 early; with that morning's readings as memory it skips 78, reads 60 others and
   finds 7 early (kept 5). That counts early names reached, never hits. Every other side reads what it read before.
+- **🎥 The seventh side, the creators' side (added 8.12, before its first sheet and before any grade; the owner:
+  "כן תתחיל עם הכל בלי לשקר"; `race.js` `creators`, `tests/v3RaceCreators.test.mjs`).** Only names a creator's haul
+  video showed in the last two weeks, or a door outside the marketplace named (the creators lens votes 1), in the
+  simple ranking's order, read the same way and kept only early, up to twenty a morning (`creatorsK`), on its own
+  6-minute clock. The giants lab (5.12) found a haul video lifted the 3-day hit share 2.4× on the history; this side
+  measures that forward. Its rule, written before its first sheet: since it picks more than the ranking's five, it is
+  judged by its SHARE of hits against the simple ranking's share of all its hits — more graded mornings won than lost
+  (a morning where either side has nothing graded is left out), two-sided sign test p ≤ 0.05, and a higher pooled
+  share; beside it the pooled Fisher reading. Look only; first 7-day grades a week after its first sheet.
 
 ## 🏛️ The giants lab: the lenses united, on the radar's real history (5.12 evening, run 47565028848)
 
