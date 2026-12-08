@@ -1859,3 +1859,6 @@ body:has(#rdr-tabs) .lx[data-theme="dark"] { background: var(--lx-paper); }
 .ll-watch-how { margin-top: 32px; border-top: 1px solid #e4e4e7; padding-top: 18px; }
 .ll-watch-how h2 { font-size: 18px; font-weight: 800; }
 .ll-watch-how ul { padding-inline-start: 18px; line-height: 1.8; }
+.ll-watch-rec { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; font-size: 14.5px; font-weight: 600; flex-wrap: wrap; }
+.ll-watch-spark { color: #18181b; flex: none; }
+:root[data-theme="dark"] .ll-watch-spark { color: #fafafa; }

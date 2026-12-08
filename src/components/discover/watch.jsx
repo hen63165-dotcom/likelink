@@ -3,7 +3,10 @@
 // api/_utils/watchHandler.mjs). No sign-up form: the device keeps its own key (src/lib/watchClient.js).
 import { useEffect, useState } from "react";
 import { PRICES_HOME, priceShard, dealVerdict, dealLines } from "../../lib/growth/realDeal.js";
-import { mergeSeries, chanceOf, WATCH } from "../../lib/growth/watchlist.js";
+import { mergeSeries, chanceOf, recordState, sparkPoints, WATCH } from "../../lib/growth/watchlist.js";
+
+const dmy = (d) => (d ? `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}` : "");
+const shk = (n) => (Number.isInteger(n) ? String(n) : Number(n).toFixed(2));
 import { watchList, watchAdd, watchRemove, watchAlertsOn } from "../../lib/watchClient.js";
 import { loadBoard } from "./radarLoad.js";
 import { Go } from "./kit.jsx";
@@ -25,12 +28,16 @@ const ADD_ERRORS = {
 
 function Row({ item, board, onRemove }) {
   const [deal, setDeal] = useState(null);
+  const [rec, setRec] = useState(null);
   useEffect(() => {
     let live = true;
     shard(item.id).then((s) => {
       if (!live) return;
       const series = mergeSeries(s?.[item.id], item.own);
-      setDeal(dealLines(dealVerdict(series, { today: today() })));
+      const st = recordState(series, today());
+      setRec({ ...st, line: sparkPoints(series) });
+      if (st.ready) setDeal(dealLines(dealVerdict(series, { today: today() })));
+      else setDeal(null);
     });
     return () => { live = false; };
   }, [item.id, item.own]);
@@ -40,9 +47,18 @@ function Row({ item, board, onRemove }) {
       {item.image ? <img className="ll-thumb" src={item.image} alt="" loading="lazy" /> : null}
       <div className="ll-watch-body">
         <p className="ll-watch-title">{item.title || `מוצר ${item.id}`}</p>
-        {deal ? (
-          <p className={`ll-watch-deal is-${deal.tone}`}><strong>{deal.title}</strong> {deal.text}</p>
-        ) : <p className="ll-watch-deal">קוראת את רישום המחירים…</p>}
+        {rec === null ? <p className="ll-watch-deal">קוראת את רישום המחירים…</p> : null}
+        {rec && rec.n > 0 ? (
+          <p className="ll-watch-rec">
+            {rec.line ? <svg className="ll-watch-spark" viewBox="0 0 160 40" width="160" height="40" aria-hidden="true"><polyline points={rec.line} fill="none" stroke="currentColor" strokeWidth="2" /></svg> : null}
+            <span>עכשיו ₪{shk(rec.now)} · נרשם מ־{dmy(rec.first)}, {rec.n === 1 ? "קריאה אחת" : `${rec.n} קריאות`}</span>
+          </p>
+        ) : null}
+        {rec && rec.n === 0 ? <p className="ll-watch-deal">הקריאה הראשונה של המחיר תיכנס ברישום של מחר בבוקר.</p> : null}
+        {deal ? <p className={`ll-watch-deal is-${deal.tone}`}><strong>{deal.title}</strong> {deal.text}</p> : null}
+        {rec && rec.n > 0 && !rec.ready ? (
+          <p className="ll-watch-deal">⏳ "מבצע אמיתי" נקבע רק מול מחיר רגיל של כמה ימים. אם המחיר נקרא כל בוקר, התשובה הראשונה תגיע בערך ב־{dmy(rec.readyBy)}, וההתראה תגיע לטלפון לבד.</p>
+        ) : null}
         {chance ? (
           <p className="ll-watch-chance">
             🎯 הסיכוי שההזמנות שלו יעלו ב־{chance.line}% תוך {chance.h} ימים: {chance.p}% · הציון הזה עבר את הבדיקה על {chance.rec.n} מקרים שנבדקו

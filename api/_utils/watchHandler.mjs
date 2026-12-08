@@ -112,6 +112,15 @@ export function createWatchHandler({ kvGet, kvSet, sendPush, env = process.env, 
         const r = addItem(me.items, body, now());
         if (!r.ok) return json({ ok: false, error: r.error }, 400);
         all[who.key] = { ...me, items: r.list };
+        // The first reading is taken now (the store's own price, read by the server, never the browser's), so the
+        // product's record starts today, not tomorrow morning.
+        const id = String(body.itemId);
+        const day = israelDay(now());
+        const book = await prices();
+        if (!(book[id] || []).some((x) => x[0] === day)) {
+          const facts = await aliexpressItemFacts(id, { env, fetchImpl, now: now() }).catch(() => null);
+          if (facts?.price > 0) { book[id] = addReading(book[id], day, facts.price); await kvSet(PRICES_KEY, book); }
+        }
       } else if (op === "remove") {
         all[who.key] = { ...me, items: removeItem(me.items, body.itemId) };
       } else if (op === "subscribe") {
@@ -121,7 +130,8 @@ export function createWatchHandler({ kvGet, kvSet, sendPush, env = process.env, 
       } else return json({ ok: false, error: "not_found" }, 404);
       await kvSet(LISTS_KEY, all);
       const back = obj((await lists())[who.key]);
-      return json({ ok: true, items: back.items || [], alerts: (back.subs || []).length > 0 });
+      const book = await prices();
+      return json({ ok: true, items: (back.items || []).map((x) => ({ ...x, own: book[x.id] || [] })), alerts: (back.subs || []).length > 0 });
     } catch {
       return json({ ok: false, error: "internal_server_error" }, 500);
     }
