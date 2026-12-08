@@ -31,10 +31,10 @@ import { loadEye } from "./eye.mjs";
 import { controlPass, lookPass, namePass, readAgain, storyPass } from "./look.mjs";
 import { loadNamer } from "./namer.mjs";
 import { sparkPass } from "./sparks.mjs";
-import { birthsOf, recordBirths, birthText, doorWeights } from "../../radar-v3/lib/birth.js";
+import { birthsOf, recordBirths, birthText, doorWeights, controlsOf, recordControls, birthDue, recordBirthWorld, birthTables, birthLines } from "../../radar-v3/lib/birth.js";
 import { birthDupePass } from "./birthDupes.mjs";
-import { worldReader } from "./world.mjs";
-import { racePass } from "./race.mjs";
+import { worldReader, boxDoor } from "./world.mjs";
+import { racePass, readCore } from "./race.mjs";
 import { SPARKS } from "../../radar-v3/lib/sparks.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -518,6 +518,24 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const bornToday = birthsOf(birthSignals, today, { weights: doorWeights(mine.birth?.book || {}) });
   mine.birth = { book: recordBirths(mine.birth?.book || {}, bornToday.births, today), v: 1 };
   log(`births (the birth certificate: one thing named by unrelated doors in the same week, rarity computed): signals ${bornToday.tally.signals}, new this week ${bornToday.tally.fresh}, doors ${bornToday.tally.doors}, things ${bornToday.tally.things}, born today ${bornToday.tally.births}, in the book ${Object.keys(mine.birth.book).length}${bornToday.births.length ? ` · sha256 ${sha256(birthText(bornToday.births, today))}` : ""}`);
+  // 🎓 The grade (birth.js): today's control (things only one door named), then every birth and control due for a
+  // world reading (its birth day, 7, 14, 28 days) read from the 13 core countries' search box. Counts only in the log.
+  const birthControls = controlsOf(bornToday.singles, bornToday.births, today);
+  mine.birth.book = recordControls(mine.birth.book, birthControls, today);
+  if (net && env.HUNTER_BIRTH_GRADE !== "0") {
+    const due = birthDue(mine.birth.book, today).slice(0, 40);
+    if (due.length && (await boxDoor(fetchImpl))) {
+      const readings = {};
+      const polite = fetchImpl === globalThis.fetch ? 300 : 0;
+      for (const x of due) {
+        const w = await readCore(fetchImpl, x.key, today, { polite, shop: false });
+        if (w && Number.isFinite(w.searched)) readings[x.key] = { searched: w.searched };
+      }
+      mine.birth.book = recordBirthWorld(mine.birth.book, readings, today);
+      log(`births' world readings today: due ${due.length}, read from the 13 countries ${Object.keys(readings).length} · controls added today ${birthControls.length}`);
+    } else if (due.length) log(`births' world readings today: due ${due.length}: the suggestion host's own rules are closed or unread, read again tomorrow within their slack`);
+  }
+  for (const line of birthLines(birthTables(mine.birth.book, today))) log(line);
   const bd = net && env.HUNTER_BIRTH_DUPES !== "0" ? await birthDupePass({ mine, today, env, fetchImpl, log }) : { tally: null, ready: [] };
   // HUNTER_RACE=0 turns the race off (its reads are its own: the hunter's other passes are unchanged by it).
   const raceT = env.HUNTER_RACE === "0" ? null : await racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames, practice: env.HUNTER_RACE_PRACTICE === "1" });

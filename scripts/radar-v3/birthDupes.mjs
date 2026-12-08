@@ -14,7 +14,7 @@ export async function birthDupePass({ mine, today, env = process.env, fetchImpl 
   const call = (method, biz) => aeCall(method, { target_currency: "ILS", target_language: "EN", tracking_id: e.ALIEXPRESS_TRACKING_ID, ...biz }, { env: e, fetchImpl, now: Date.now() });
   const book = mine.birth?.book || {};
   const st = (mine.birthDupes ||= { book: {}, searched: {} });
-  const recent = Object.entries(book).filter(([, v]) => daysBetween(v.born, today) <= 7).slice(0, rules.maxBirths);
+  const recent = Object.entries(book).filter(([, v]) => v.role !== "control" && daysBetween(v.born, today) <= 7).slice(0, rules.maxBirths);
   tally.births = recent.length;
   const found = [];
   for (const [key] of recent) {
