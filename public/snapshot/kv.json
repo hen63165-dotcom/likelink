@@ -5790,6 +5790,43 @@
     },
     "importSource": "aliexpress-trend-board",
     "originalPrice": 55.32
+   },
+   {
+    "id": "ae-1005009117876250",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "טבעת",
+    "storeTitle": "טבעות אירוסין בחיתוך סגלגל של 3/6 קראט מויסנייט 3 אבנים מעבדה יהלום 925 כסף סטרלינג טבעות נישואין לנשים תכשיטים יוקרתיים",
+    "category": "Accessories",
+    "kind": "rings",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/S7ac46249a4b544a5a7981a66be35f6bew.jpg",
+    "affiliateUrl": "https://s.click.aliexpress.com/e/_c3Pv5tSl",
+    "aliexpressId": "1005009117876250",
+    "price": 137.99,
+    "currency": "ILS",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-08T19:32:45.596Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/S7ac46249a4b544a5a7981a66be35f6bew.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S01a0cef7bd444050ae54ba88357312b1g.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S104cf936423a4da08d6551e507fdb060o.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sab2c35bf53d6428e863e7e553811afa9w.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S09834436508c4531ad7bfae918d55e63g.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S67f5722aa7484d81a9483fd5ef2c66c52.jpg"
+    ],
+    "createdAt": 1796758365596,
+    "updatedAt": 1796758365596,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005009117876250",
+     "itemUrl": "https://he.aliexpress.com/item/1005009117876250.html?pdp_npi=6%40dis%21ILS%21263.68%21137.99%21%21%21520.08%21272.16%21%402140d36117967583673857722e0d98%2112000053161385557%21affd%21%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-08T19:32:45.596Z"
+    },
+    "importSource": "aliexpress-owner-link",
+    "originalPrice": 263.68
    }
   ],
   "marketplace:marketers": [
