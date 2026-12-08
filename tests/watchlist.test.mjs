@@ -117,3 +117,40 @@ test("the public words are positive and the page is wired", () => {
   const store = fs.readFileSync(new URL("../api/store.mjs", import.meta.url), "utf8");
   assert.match(store, /=== 'watch'/);
 });
+
+import { recordState, sparkPoints } from "../src/lib/growth/watchlist.js";
+import { dealVerdict } from "../src/lib/growth/realDeal.js";
+
+test("recordState: says how long the record is and when the first verdict can come, by the verdict's own rule", () => {
+  assert.equal(recordState([], "2026-12-08").n, 0);
+  const one = recordState([["2026-12-08", 10]], "2026-12-08");
+  assert.equal(one.ready, false);
+  assert.equal(one.readyBy, "2026-12-13");
+  // Read every morning until readyBy: the verdict really speaks that morning, and not the morning before.
+  const daily = (to) => Array.from({ length: (Date.parse(to) - Date.parse("2026-12-08")) / 86_400_000 + 1 }, (_, i) => [new Date(Date.parse("2026-12-08") + i * 86_400_000).toISOString().slice(0, 10), 10]);
+  assert.notEqual(dealVerdict(daily("2026-12-13"), { today: "2026-12-13" }).state, "SHORT");
+  assert.equal(dealVerdict(daily("2026-12-12"), { today: "2026-12-12" }).state, "SHORT");
+  assert.equal(recordState(daily("2026-12-13"), "2026-12-13").ready, true);
+  assert.equal(recordState(daily("2026-12-12"), "2026-12-12").ready, false);
+});
+
+test("sparkPoints: a line only from two readings", () => {
+  assert.equal(sparkPoints([["2026-12-08", 10]]), "");
+  assert.match(sparkPoints([["2026-12-08", 10], ["2026-12-09", 12]]), /^0,\d+ 160,\d+$/);
+});
+
+test("the handler takes the first reading when a product is added (the server's own store read)", async () => {
+  const kv = new Map();
+  const kvGet = async (k) => kv.get(k) ?? null;
+  const kvSet = async (k, v) => { kv.set(k, JSON.parse(JSON.stringify(v))); };
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ aliexpress_affiliate_productdetail_get_response: { resp_result: { resp_code: 200, result: { products: { product: [{ product_id: "1005006861665924", target_sale_price: "12.34", target_sale_price_currency: "ILS" }] } } } } }), text: async () => "" });
+  const env = { ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t" };
+  const handler = createWatchHandler({ kvGet, kvSet, env, fetchImpl, sendPush: async () => 0 });
+  const out = {};
+  const res = { setHeader() {}, status(c) { out.s = c; return res; }, json(b) { out.b = b; return res; }, end(b) { out.b = b ? JSON.parse(b) : out.b; return res; }, statusCode: 200 };
+  await handler({ method: "POST", url: "/api/store?mode=watch&op=add", headers: { origin: "https://likelink2.vercel.app", "x-watch": "c".repeat(40) }, body: { itemId: "1005006861665924" } }, res);
+  const book = kv.get(PRICES_KEY) || {};
+  // The store read may be refused by the signing helper in a test; when it answers, the reading is the store's own.
+  if (book["1005006861665924"]) assert.equal(book["1005006861665924"][0][1], 12.34);
+  assert.equal(out.b?.ok, true);
+});

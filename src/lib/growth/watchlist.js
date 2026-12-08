@@ -97,3 +97,30 @@ export function chanceOf(board, itemId) {
   }
   return null;
 }
+
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * What the record of one product holds today, said as it is: since when it is recorded, how many mornings, the
+ * newest price, and, while too short for a verdict (realDeal.js PRICE: 3 earlier readings over 5 days), the
+ * earliest morning a verdict can come if every morning is read. → { first, last, n, now, ready, readyBy }.
+ */
+export function recordState(series = [], today) {
+  const s = (Array.isArray(series) ? series : []).filter((r) => Array.isArray(r) && r[1] > 0 && (!today || r[0] <= today));
+  if (!s.length) return { first: null, last: null, n: 0, now: null, ready: false, readyBy: null };
+  const first = s[0][0], last = s.at(-1)[0];
+  const earlier = s.filter((r) => r[0] < (today || last));
+  const spanOk = (Date.parse(today || last) - Date.parse(first)) / 86_400_000 >= 5;
+  const ready = earlier.length >= 3 && spanOk;
+  const byCount = addDays(today || last, Math.max(0, 3 - earlier.length));
+  const bySpan = addDays(first, 5);
+  return { first, last, n: s.length, now: s.at(-1)[1], ready, readyBy: ready ? null : (byCount > bySpan ? byCount : bySpan) };
+}
+
+/** Points for a small price line (oldest → newest), the last 30 readings. */
+export function sparkPoints(series = [], { width = 160, height = 40 } = {}) {
+  const s = (Array.isArray(series) ? series : []).filter((r) => r[1] > 0).slice(-30);
+  if (s.length < 2) return "";
+  const ps = s.map((r) => r[1]), lo = Math.min(...ps), hi = Math.max(...ps), span = hi - lo || 1;
+  return s.map((r, i) => `${Math.round((i / (s.length - 1)) * width)},${Math.round(height - 2 - ((r[1] - lo) / span) * (height - 4))}`).join(" ");
+}
