@@ -31,9 +31,9 @@ test("its only doors: three run lists and one start, of the hunter alone, never 
   ]);
   assert.doesNotMatch(sql, /trend-radar\.yml|radar-v2\.yml\/dispatches|\/cancel|net\.http_delete|method := 'DELETE'/);
   assert.match(sql, /base constant text := 'https:\/\/api\.github\.com\/repos\/hen63165-dotcom\/likelink\/actions'/);
-  // The hunter it starts is the look-only run: workflow_dispatch exists on it and nothing is stamped.
+  // The hunter it starts can be dispatched; since 8.12 (the owner's yes) it seals its sheets.
   assert.match(wf, /^\s*workflow_dispatch:/m);
-  assert.equal(mode.seal, false);
+  assert.equal(mode.seal, true);
 });
 
 test("only after V2 succeeded and ended, once a day (a second try two hours later only when the first did not succeed)", () => {

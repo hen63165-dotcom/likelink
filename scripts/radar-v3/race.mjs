@@ -3,9 +3,10 @@
 // (the store's listings for its own name and Google's US suggestions: the radar's unknown check) and the world
 // (Google's search box from the main radar's 13 countries) — and graded later by the store's own 30-day
 // orders, read by its item number. Look only: kept in the hunter's own encrypted state; the log prints counts.
+import { createHash } from "node:crypto";
 import { GAP_CORE } from "../../src/lib/growth/worldGap.js";
 import { worldReading, worldVerdict } from "../../radar-v3/lib/world.js";
-import { RACE, addSheet, doorPool, dueIds, lensRecord, raceLines, racePools, raceSheet, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
+import { RACE, addSheet, doorPool, dueIds, lensRecord, raceLines, racePools, raceSheet, raceSheetText, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
 import { LENS, lensLines, lensWeights, rememberReads } from "../../radar-v3/lib/lenses.js";
 import { keyOf } from "../../src/lib/growth/beforeNoise.js";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
@@ -62,7 +63,7 @@ export async function readCore(fetchImpl, key, today, { polite = 300, shop = tru
  * for the early ones), today's sheet (once a reading day), the record. `doorNames`: [{ name, door, seen }]
  * from the hunter's own doors outside the marketplace (makers' shops, the press, YouTube's box).
  */
-export async function racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames = null, race = RACE, practice = false }) {
+export async function racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames = null, race = RACE, practice = false, seal = false, stamp = null }) {
   let book = mine.race && Array.isArray(mine.race.sheets) ? mine.race : { v: race.v, sheets: [] };
   const polite = fetchImpl === globalThis.fetch ? 300 : 0;
   let door = null;
@@ -118,7 +119,16 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
       const reads = {};
       const readKept = async (r) => { const g = await read(r); if (r.key && g?.market) reads[r.key] = g.market; return g; };
       const made = await raceSheet(pools, today, readKept, { race, stop: () => Date.now() > deadline, stopGated, stopCouncil, stopCreators });
+      // 🔏 The sheet's fingerprint, printed before any outcome; sent to the Bitcoin calendars when the hunter seals.
+      const sha = createHash("sha256").update(raceSheetText(made)).digest("hex");
       if (!has) {
+        made.sha = sha;
+        if (seal && typeof stamp === "function") {
+          let proofs = [];
+          try { proofs = await stamp(sha); } catch { proofs = []; }
+          made.ots = proofs;
+        }
+        log(`race sealed ${today}: sha256 ${sha} · ${made.picks.length} picks · ${seal ? `bitcoin calendars answered ${(made.ots || []).length}` : "fingerprint only (the hunter is look only)"}`);
         sheet = made;
         book = addSheet(book, sheet, { race });
         book = { ...book, memory: rememberReads(book.memory, reads, today) };
@@ -126,6 +136,7 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
         log(`race memory: ${mem.length} names read in ${LENS.memDays} days, ${mem.filter((v) => v.reason !== "UNKNOWN").length} of them saturated or buzzing (the council skips those)`);
       } else {
         for (const line of sheetLines(made, { race })) log(`practice, kept nowhere: ${line}`);
+        log(`practice, kept nowhere: this sheet would be sha256 ${sha} (today's kept sheet: ${book.sheets.find((x) => x.d === today)?.sha || "made before fingerprints"})`);
         const would = rememberReads(book.memory, reads, today);
         log(`practice, kept nowhere: race memory would hold ${Object.keys(would).length} names, ${Object.values(would).filter((v) => v.reason !== "UNKNOWN").length} saturated or buzzing`);
         // The next morning's council, looked at today: this morning's readings as if they were yesterday's memory,

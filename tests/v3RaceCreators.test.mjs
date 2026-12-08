@@ -83,3 +83,13 @@ test("the magic check shows an item's calibrated chance only from the board's pr
   assert.equal(chanceOf({ fresh: { all: [{ id: "1", promise: { h: 3, chance: { p: 61, line: 10 } } }] } }, "1"), null, "no proven record, no chance");
   assert.deepEqual(chanceOf({ fresh: { all: [{ id: "1", promise: { h: 3, chance: { p: 61, line: 10, rec: { n: 1724 } } } }] } }, "1"), { h: 3, line: 10, p: 61, rec: { n: 1724 } });
 });
+
+test("the race sheet's sealed text: every pick by side, item number, base and early, never a name", async () => {
+  const { raceSheetText } = await import("../radar-v3/lib/race.js");
+  const t = raceSheetText({ d: "2026-12-09", v: 2, picks: [{ side: "rank", id: "1", name: "secret name", base: 40, early: false }, { side: "doors", key: "capybara|squishy", base: null, early: true }, { side: "chance", id: "2", base: 12, early: null }] });
+  assert.equal(t, "race|2026-12-09|v2\nrank|1|40|not\ndoors|k:capybara|squishy||early\nchance|2|12|unread");
+  assert.doesNotMatch(t, /secret name/);
+  const src = (await import("node:fs")).readFileSync(new URL("../scripts/radar-v3/race.mjs", import.meta.url), "utf8");
+  assert.match(src, /race sealed \$\{today\}: sha256 \$\{sha\}/, "printed in the public log the morning it is made");
+  assert.match(src, /if \(seal && typeof stamp === "function"\)/, "sent to the calendars only when the hunter seals");
+});

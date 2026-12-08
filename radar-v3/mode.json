@@ -1,9 +1,10 @@
 {
-  "seal": false,
+  "seal": true,
   "trial": [
     "2026-12-03"
   ],
   "note": "Look only until the owner has seen the hunter's output with her own eyes and says yes. The sheet of 2026-12-03 (no call, two controls) was sealed by the first run before she saw anything: a trial, kept and graded, outside the record.",
   "dry": false,
-  "dryNote": "A dry run shows its view and keeps nothing (set true on a working branch while something new is being read by eye). 4.12: two dry runs read the eye's first real output; their findings and the fixes are in the README. 5.12: six dry runs read gate 5, the makers' doors, the sparks and the naming model by eye; the last one (47465213901) wrote nothing false, so the hunter keeps its state again."
+  "dryNote": "A dry run shows its view and keeps nothing (set true on a working branch while something new is being read by eye). 4.12: two dry runs read the eye's first real output; their findings and the fixes are in the README. 5.12: six dry runs read gate 5, the makers' doors, the sparks and the naming model by eye; the last one (47465213901) wrote nothing false, so the hunter keeps its state again.",
+  "sealNote": "8.12, the owner: \"תבצע את 2 האפשרויות\" — the hunter seals from the next morning: its day's sheet and the early race's sheet go to the OpenTimestamps calendars, and every race sheet's SHA-256 is printed in the public run log before any outcome. Sheets written before 9.12 stay practice records, graded apart."
 }
