@@ -87,7 +87,8 @@ test("the shop's categories: jewellery is its own place, with ring, earrings, br
     P("o1", "מקליט קול דיגיטלי", "Other"),
   ];
   const groups = shopGroups(mixed);
-  assert.deepEqual(groups.map((g) => [g.he, g.count]), [["תכשיטים", 6], ["אופנה ונעליים", 1], ["תיקים ואקססוריז", 2]]);
+  // A recorder is a gadget whatever its category (8.12, editorial.js DEVICE_WORDS).
+  assert.deepEqual(groups.map((g) => [g.he, g.count]), [["תכשיטים", 6], ["אופנה ונעליים", 1], ["תיקים ואקססוריז", 2], ["בית וגאדג'טים", 1]]);
   assert.deepEqual(groups[0].kinds.map((k) => [k.he, k.count]), [["טבעות", 1], ["עגילים", 1], ["צמידים", 3], ["שרשראות", 1]], "the place's own order, real counts");
   assert.deepEqual(groups[2].kinds.map((k) => k.he), ["תיקים", "שעונים"], "bags and watches stay together, jewellery left");
   assert.equal(groupOfKind("rings"), "jewelry");

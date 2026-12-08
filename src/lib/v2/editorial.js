@@ -119,6 +119,8 @@ export const CATEGORY_GROUPS = Object.freeze([
   { id: "home", he: "בית וגאדג'טים", en: "Home & gadgets", allHe: "כל הבית והגאדג'טים", allEn: "All home & gadgets", kinds: ["Kitchen", "Home", "Gadgets", "Headphones", "Car", "Pets", "Kids", "Gaming"], words: ["מטבח", "בית", "גאדג", "kitchen", "home", "gadget", "electronic"] },
 ]);
 
+const DEVICE_WORDS = /מצלמ|מקליט|רמקול|מטען|סוללה ניידת|\bcamera|\bwebcam|recorder|speaker|power ?bank|charger/i;
+
 /** The group a product belongs to (by its own kind, else its category's words), or null (then only "הכל"). */
 export function groupOf(product) {
   const kind = circleOf(product)?.en;
@@ -126,6 +128,9 @@ export function groupOf(product) {
     const g = CATEGORY_GROUPS.find((x) => x.kinds?.includes(kind));
     if (g) return g.id;
   }
+  // A device is a gadget whatever category it was imported under (8.12, the owner's screenshots: two mini cameras
+  // imported as "Fashion" made the fashion tile a camera).
+  if (DEVICE_WORDS.test(`${product?.title || ""} ${product?.displayTitle || ""}`)) return "home";
   const cat = ` ${String(product?.category || "")} ${String(product?.kind || "")} `.toLowerCase();
   const g = CATEGORY_GROUPS.find((x) => x.words?.some((w) => cat.includes(w.toLowerCase())));
   return g ? g.id : null;
