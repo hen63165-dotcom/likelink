@@ -47,6 +47,8 @@ import {
 import { creatorPath, productPath } from "../../lib/acquisition.js";
 import { GUIDE, GUIDE_PATH, guideCheck, guideCheckPath, guideExamples } from "../../lib/guide.js";
 import { saleChecks, salePath, salePicks, saleSeason, seasonName } from "../../lib/saleSeason.js";
+import { saleReport, saleReportLines } from "../../lib/growth/saleReport.js";
+import { PRICES_HOME } from "../../lib/growth/realDeal.js";
 import { GIFT_BUDGETS, finderQuery, giftGroups, giftMatches, parseFinder } from "../../lib/giftFinder.js";
 import { NAME_MAX, WISH_MAX, parseWish, whatsappShare, wishMessage, wishUrl } from "../../lib/wishlist.js";
 import { braceletFromWrist, CARD_MM, CARD_PX, pxPerMm, RING_DIAMETER_MM, ringFromCircumference, ringFromDiameter, SIZE_PAGE, SIZE_PATH, sizeProducts } from "../../lib/sizeTool.js";
@@ -1226,6 +1228,32 @@ function GiftFinder({ graph, path }) {
   );
 }
 
+/** The radar's morning report of real and fake sales (saleReport.js), read from its public price index. */
+function SaleReport() {
+  const [r, setR] = useState(undefined);
+  useEffect(() => {
+    let live = true;
+    fetch(`${PRICES_HOME}/index.json`).then((x) => (x.ok ? x.json() : null)).catch(() => null).then((j) => { if (live) setR(saleReport(j)); });
+    return () => { live = false; };
+  }, []);
+  if (!r) return null;
+  const lines = saleReportLines(r);
+  return (
+    <Section>
+      <div className="lx-card p-5" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }} dir="rtl">
+        <h2 className="text-[22px] font-extrabold">הדוח של הבוקר: מבצע אמיתי או מזויף</h2>
+        <p className="mt-3 text-[15px] leading-7">{lines[0]}</p>
+        <ul className="mt-2 grid gap-1 text-[15px] leading-7">{lines.slice(1, -1).map((l) => <li key={l}>{l}</li>)}</ul>
+        <p className="lx-mute mt-3 text-[13px] leading-6">{lines[lines.length - 1]}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Go to="/watch" className="lx-btn lx-btn-ink">👀 מעקב מחיר עם התראה לטלפון</Go>
+          <Go to={MAGIC_PATH} className="lx-btn lx-btn-ghost">בדיקת מוצר אחד עכשיו</Go>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 export function SalePage({ graph, id }) {
   const { L, lang } = useL();
   const t = (x) => (lang === "he" ? x.he : x.en);
@@ -1243,6 +1271,7 @@ export function SalePage({ graph, id }) {
           <ShareButton path={salePath(season.id)} title={`${t(season.title)} | LikeLink2`} variant="button" />
         </div>
       </PageHero>
+      {season.priceMemory ? <SaleReport /> : null}
       {season.finder ? <GiftFinder graph={graph} path={salePath(season.id)} /> : null}
       <Section>
         <ol className="grid gap-3 md:grid-cols-2">

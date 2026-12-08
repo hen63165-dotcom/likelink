@@ -61,13 +61,13 @@ test("every season: the guide's own checks, its FAQ is what the page shows, and 
     assert.equal(seo.canonical, `https://likelink2.vercel.app/${id}`);
     const faq = seo.jsonLd.find((j) => j["@type"] === "FAQPage");
     assert.deepEqual(faq.mainEntity.map((q) => [q.name, q.acceptedAnswer.text]), checks.map((c) => [c.q.he, c.body.he]));
-    const words = JSON.stringify([s.title, s.intro, s.kicker, s.note || ""]).replaceAll("11.11", "");
+    const words = JSON.stringify([s.title, s.intro, s.kicker, s.note || ""]).replaceAll(seasonName(s, "he"), "");
     assert.doesNotMatch(words, /₪|%|הנחה|רק היום|נשאר|מהרו|הכי|ביקורות|כוכבים|\d{1,2}\.\d{1,2}/, `${id}: no price, discount, urgency or date`);
     assert.ok(seasonName(s, "he") && seasonName(s, "en"), `${id}: a name in both languages`);
     assert.equal(new Set(s.picks).size, s.picks.length, `${id}: no pick twice`);
     assert.deepEqual(parsePath(`/${id}`), { type: "sale", id });
   }
-  assert.deepEqual(SALE_PATHS, ["/11-11", "/black-friday", "/hanukkah-gifts"]);
+  assert.deepEqual(SALE_PATHS, ["/11-11", "/black-friday", "/12-12", "/hanukkah-gifts"]);
   assert.equal(parsePath("/black-friday/x").type === "sale", false, "only the season's own path");
   assert.equal(parsePath("/constructor").type === "sale", false, "an Object prototype name is not a season");
 });

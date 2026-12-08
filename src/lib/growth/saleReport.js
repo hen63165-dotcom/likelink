@@ -1,0 +1,40 @@
+// 🏷️ The morning's sale report (pure): the radar's own honest tally of one day (realDeal.js honestTally, published
+// in /radar/prices/index.json by scripts/catalog/price-ledger.mjs) said in plain Hebrew, for the sale pages (/12-12,
+// /11-11, /black-friday) and the post before every sale. Only what the record holds: a missing or empty tally says
+// nothing. A "sale" is the radar's own definition: today's price at least 13% under its high of the last 14 days.
+const dm = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}` : "");
+const n = (x) => Number(x || 0).toLocaleString("en-US");
+const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
+
+/** The report's facts, or null when the index carries no tally with sales. */
+export function saleReport(index) {
+  const t = index?.tally;
+  if (!t || !(t.sales > 0) || !dm(t.d)) return null;
+  const real = Number(t.real || 0), raised = Number(t.raised || 0), dropped = Number(t.dropped || 0);
+  const other = Math.max(0, t.sales - real - raised - dropped);
+  return {
+    day: t.d, sales: t.sales, real, raised, dropped, other,
+    realPct: pct(real, t.sales), raisedPct: pct(raised, t.sales),
+    items: Number(index.items || 0), since: index.first || null, days: Number(index.days || 0),
+  };
+}
+
+/** The report in Hebrew lines (pure; empty without a report). */
+export function saleReportLines(r) {
+  if (!r) return [];
+  const lines = [
+    `בבוקר ${dm(r.day)} הרדאר מצא ${n(r.sales)} מוצרים שהמחיר שלהם נראה כמו מבצע: לפחות 13% מתחת למחיר הגבוה שלהם בשבועיים האחרונים.`,
+    `✅ ${n(r.real)} מהם (${r.realPct}%) מבצע אמיתי: המחיר מתחת למחיר הרגיל שהרדאר רשם.`,
+    `⚠️ ${n(r.raised)} מהם (${r.raisedPct}%) מבצע מזויף: המחיר עלה קודם, וה"הנחה" רק מחזירה אותו למה שהיה.`,
+  ];
+  if (r.dropped) lines.push(`↘️ ${n(r.dropped)} ירדו כבר לפני כמה ימים ונשארו במחיר הזה.`);
+  if (r.items) lines.push(`הבדיקה רצה על ${n(r.items)} מוצרים${r.since ? ` שנרשמים כל בוקר מאז ${dm(r.since)}` : ""}. רישום המחירים חתום בביטקוין, וכל אחד יכול לבדוק אותו.`);
+  return lines;
+}
+
+/** One short text for the channel the morning before a sale (pure; the owner approves every post). */
+export function saleReportPost(r, seasonName = "") {
+  if (!r) return "";
+  const head = seasonName ? `🏷️ לפני ${seasonName}: מה הרדאר מצא הבוקר` : "🏷️ מה הרדאר מצא הבוקר במבצעים";
+  return [head, "", ...saleReportLines(r), "", "בודקים מוצר לפני שקונים: כפתור הקסם באתר של LikeLink."].join("\n");
+}
