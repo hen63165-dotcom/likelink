@@ -27,7 +27,7 @@ export function DupeClock() {
       {!v.looks.length ? (
         <p className="txh-fine">{v.warmUntil && v.warmUntil > v.updated
           ? L(`עוד שקט: הזיכרון של השעון נבנה עד ${dm(v.warmUntil)}, ומאז ייכנס כל לוק חדש. ${v.looksKnown} לוקים נקראו עד עכשיו.`, `Quiet for now: the clock's memory builds until ${dm(v.warmUntil)}; from then every new look enters. ${v.looksKnown} looks read so far.`)
-          : L(`עוד שקט: הבוקר ${dm(v.updated)} אף לוק חדש עוד לא נכתב בשני אתרים. ${v.looksKnown} לוקים בזיכרון.`, `Quiet: this morning (${dm(v.updated)}) no new look was written about by two sites yet. ${v.looksKnown} looks in memory.`)}</p>
+          : L(`הבוקר ${dm(v.updated)} עוד שקט: לוק חדש נכנס ביום שאתר אופנה שני כותב עליו. ${v.looksKnown} לוקים בזיכרון.`, `Quiet: this morning (${dm(v.updated)}) no new look was written about by two sites yet. ${v.looksKnown} looks in memory.`)}</p>
       ) : (
         <ul className="txh-dupeclock-list">
           {v.looks.slice(0, 12).map((x) => (
