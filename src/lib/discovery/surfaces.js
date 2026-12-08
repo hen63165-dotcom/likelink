@@ -11,6 +11,14 @@ import {
 import { isPublicCatalogProduct } from "../cloud/catalog.js";
 import { productMediaTruth, MEDIA_TRUTH } from "./mediaTruth.js";
 import { INDEX_ROBOTS, isIndexable } from "../../constants/seo.js";
+import { EAR_CLOSEUPS } from "../looks.js";
+
+// The picture a share preview, JSON-LD and the static page show: never an ear close-up (the owner, 7.12); the
+// product's next store photo takes its place.
+function shownImage(product) {
+  const all = [product?.image, ...(Array.isArray(product?.images) ? product.images : [])].map((u) => String(u || "").trim()).filter((u) => isAbsoluteHttpUrl(u));
+  return all.find((u) => !EAR_CLOSEUPS.has(u)) || all[0] || "";
+}
 
 const VIDEO_LABEL_HE = { [MEDIA_TRUTH.SYNTHETIC_ANIMATION]: "אנימציה ממוחשבת של המוצר — לא צילום", [MEDIA_TRUTH.REAL_VIDEO]: "סרטון של המוצר" };
 
@@ -63,7 +71,7 @@ export function canonicalProduct(product = {}, marketer = null, origin = ORIGIN)
     description: clean(product.description),
     price: price > 0 ? price : null,
     currency: toText(product.currency, "ILS"),
-    image: isAbsoluteHttpUrl(product.image) ? String(product.image).trim() : "",
+    image: shownImage(product),
     category: clean(product.category),
     brand: clean(product.brand),
     affiliateUrl: isAbsoluteHttpUrl(product.affiliateUrl) ? String(product.affiliateUrl).trim() : "",

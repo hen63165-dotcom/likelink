@@ -4,7 +4,7 @@
 import { trustedDeal } from "../growth/dealTruth.js";
 import { PHOTO_PICKS } from "./photoPicks.js";
 import { circleOf } from "../homeShowcase.js";
-import { cleanImage, STORE_GALLERY_PICKS } from "../looks.js";
+import { cleanImage, EAR_CLOSEUPS, STORE_GALLERY_PICKS } from "../looks.js";
 
 const NEGATIVE = /^[ושכלבמה]{0,2}(?:לא|אין)$/;
 // Registered luxury and sportswear houses, as Israelis write them in Hebrew. A Latin word never reaches a title.
@@ -153,7 +153,8 @@ export function imageCandidates(product) {
   add(product?.media?.image);
   add(product?.image);
   for (const u of Array.isArray(product?.images) ? product.images : []) add(u);
-  return out;
+  // A close-up of an ear never opens a card (7.12): it stays in the gallery, last.
+  return [...out.filter((u) => !EAR_CLOSEUPS.has(u)), ...out.filter((u) => EAR_CLOSEUPS.has(u))];
 }
 
 /** "מבצע פעיל" only from the store's own previous price, checked by the store sync; never a guessed discount. */

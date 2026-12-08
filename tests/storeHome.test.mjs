@@ -147,3 +147,26 @@ test("the rotating pictures (7.12): each big frame starts with its own picture, 
   assert.match(front, /prefers-reduced-motion: reduce/, "still for reduce motion");
   assert.match(front, /new IntersectionObserver/, "runs only on the screen");
 });
+
+test("an ear close-up never opens a store card, a hover picture or a clean image (the owner, 7.12)", async () => {
+  const { EAR_CLOSEUPS, cleanImage, STORE_GALLERY_PICKS } = await import("../src/lib/looks.js");
+  const { imageCandidates } = await import("../src/lib/v2/editorial.js");
+  const { hoverPicture } = await import("../src/lib/storeShelf.js");
+  for (const id of ["p-live-01", "p-live-05"]) {
+    const images = STORE_GALLERY_PICKS[id].map((x) => x.url);
+    const product = { id, title: "עגילים", image: images[0], images, media: { images } };
+    assert.ok(!EAR_CLOSEUPS.has(imageCandidates(product)[0]), `${id}: the card opens on the earrings`);
+    assert.ok(!EAR_CLOSEUPS.has(cleanImage(product)?.src), `${id}: the clean image`);
+    assert.ok(!EAR_CLOSEUPS.has(hoverPicture(product)), `${id}: the hover picture`);
+    assert.ok(imageCandidates(product).some((u) => EAR_CLOSEUPS.has(u)), `${id}: the photo stays in the gallery, last`);
+  }
+});
+
+test("a share preview never opens on an ear close-up (the owner, 7.12)", async () => {
+  const { EAR_CLOSEUPS } = await import("../src/lib/looks.js");
+  const { canonicalProduct } = await import("../src/lib/discovery/surfaces.js");
+  const ear = [...EAR_CLOSEUPS][2];
+  const other = "https://ae-pic-a1.aliexpress-media.com/kf/Sa4800bae5e614986a5701ccd3e482ca4h.jpg";
+  const c = canonicalProduct({ id: "p-live-05", title: "עגילים", image: ear, images: [ear, other], status: "approved" });
+  assert.equal(c.image, other);
+});

@@ -4,7 +4,7 @@
 // changes a product, a price, a deal or an order of the radar.
 import { dealBadge } from "./v2/editorial.js";
 import { PHOTO_PICKS } from "./v2/photoPicks.js";
-import { STORE_GALLERY_PICKS, cleanImage } from "./looks.js";
+import { EAR_CLOSEUPS, STORE_GALLERY_PICKS, cleanImage } from "./looks.js";
 
 const DAY = 86_400_000;
 /** "חדש באתר": the product joined the site in the last 14 days (its own createdAt), never a guess. */
@@ -54,7 +54,7 @@ export function hoverPicture(product, shown = null) {
   const pick = PHOTO_PICKS[product?.id];
   if (pick && own.includes(pick)) add(pick);
   add(cleanImage(product)?.src);
-  for (const p of STORE_GALLERY_PICKS[product?.id] || []) add(p.url);
+  for (const p of STORE_GALLERY_PICKS[product?.id] || []) if (!EAR_CLOSEUPS.has(p.url)) add(p.url);
   const first = shown || checked[0] || product?.media?.image || product?.image || null;
   return checked.find((u) => u !== first) || null;
 }
