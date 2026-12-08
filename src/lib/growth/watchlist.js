@@ -36,6 +36,8 @@ export const COUNTRIES = Object.freeze({
   AU: Object.freeze({ cur: "AUD", sym: "A$", he: "אוסטרליה", en: "Australia" }),
   BR: Object.freeze({ cur: "BRL", sym: "R$", he: "ברזיל", en: "Brazil" }),
   MX: Object.freeze({ cur: "MXN", sym: "MX$", he: "מקסיקו", en: "Mexico" }),
+  KR: Object.freeze({ cur: "KRW", sym: "₩", he: "קוריאה", en: "South Korea" }),
+  JP: Object.freeze({ cur: "JPY", sym: "¥", he: "יפן", en: "Japan" }),
 });
 export const countryOf = (c) => (Object.hasOwn(COUNTRIES, String(c || "")) ? String(c) : "IL");
 /** One followed product in one country: the item number alone for Israel (the radar's own record), else item|country. */

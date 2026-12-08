@@ -170,6 +170,7 @@ test("🌍 worldwide: a product follows the price of the shopper's own country, 
   assert.match(t.body, /^€9\.50: 21%/);
   assert.equal(t.url, "/watch?i=1%7CDE");
   for (const c of Object.values(COUNTRIES)) assert.ok(c.cur && c.sym && c.he && c.en);
+  assert.ok(COUNTRIES.KR && COUNTRIES.JP, "Korea and Japan, where many trends start");
 });
 
 test("🌍 the store's price for another country is read in its own currency, and a price in another currency is never kept", async () => {
