@@ -29,8 +29,24 @@ async function call(op, { method = "GET", body = null } = {}) {
 }
 
 export const watchList = () => call("list");
-export const watchAdd = (item) => call("add", { method: "POST", body: { itemId: item.id, title: item.title || "", image: item.image || null } });
-export const watchRemove = (itemId) => call("remove", { method: "POST", body: { itemId } });
+export const watchAdd = (item) => call("add", { method: "POST", body: { itemId: item.id, title: item.title || "", image: item.image || null, country: item.country || "IL" } });
+export const watchRemove = (key) => call("remove", { method: "POST", body: { key, itemId: String(key || "").split("|")[0] } });
+
+/** The country whose price the person follows: her own last choice, else her browser's region, else Israel. */
+const COUNTRY_KEY = "ll.watch.country";
+export function savedCountry(known = []) {
+  try {
+    const had = localStorage.getItem(COUNTRY_KEY);
+    if (had && known.includes(had)) return had;
+    const region = String(new Intl.Locale(navigator.language || "he-IL").maximize().region || "");
+    return known.includes(region) ? region : "IL";
+  } catch {
+    return "IL";
+  }
+}
+export function saveCountry(c) {
+  try { localStorage.setItem(COUNTRY_KEY, c); } catch { /* the choice stays for this visit */ }
+}
 
 /** Turns on this phone's alerts (the site's own service worker and VAPID key). */
 export async function watchAlertsOn() {
