@@ -47,6 +47,24 @@ export const SALE_SEASONS = Object.freeze({
     // Every year, computed: 12.11 until Cyber Monday (three days after Black Friday).
     when: "black-friday",
   }),
+  "12-12": Object.freeze({
+    id: "12-12",
+    name: "12.12",
+    title: { he: "12.12 באליאקספרס: מבצע אמיתי או מזויף?", en: "12.12 on AliExpress: a real sale or a fake one?" },
+    kicker: { he: "לפני 12.12", en: "Before 12.12" },
+    intro: {
+      he: "עונת מבצעים נוספת של אליאקספרס. הרדאר של LikeLink רושם כל בוקר את המחיר של עשרות אלפי מוצרים, ולכן אפשר לראות אם המבצע מוריד את המחיר מתחת למחיר הרגיל או רק מחזיר מחיר שעלה קודם. כאן: הדוח של הבוקר, ובדיקות לפני שממלאים עגלה.",
+      en: "Another AliExpress sale season. LikeLink's radar records the price of tens of thousands of products every morning, so you can see whether a discount takes the price under its usual level or only undoes an earlier raise. Here: the morning's report, and the checks before you fill your cart.",
+    },
+    checks: Object.freeze(["real-sale", "link-check", "protection", "ring-size", "gift"]),
+    // Only products the radar measures hot belong here; none are chosen in advance.
+    picks: Object.freeze([]),
+    priceMemory: true,
+    // The radar's own morning report of real and raised sales (saleReport.js) leads the page.
+    report: true,
+    // Every year, computed: 1.12 until 12.12.
+    when: "12-12",
+  }),
   "hanukkah-gifts": Object.freeze({
     id: "hanukkah-gifts",
     name: { he: "חנוכה", en: "Hanukkah" },
@@ -93,6 +111,7 @@ function hanukkahStart(y) {
 /** A season's window in a given year (Israel dates, YYYY-MM-DD), computed every year; null when unknown. */
 export function seasonWindow(season, y) {
   if (season?.when === "11-11") return { from: `${y}-10-20`, to: `${y}-11-11` };
+  if (season?.when === "12-12") return { from: `${y}-12-01`, to: `${y}-12-12` };
   if (season?.when === "black-friday") return { from: `${y}-11-12`, to: iso(blackFriday(y) + 3 * DAY) };
   if (season?.when === "hanukkah") {
     const start = hanukkahStart(y);

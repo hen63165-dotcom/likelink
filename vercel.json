@@ -314,6 +314,10 @@
       "destination": "/"
     },
     {
+      "source": "/12-12",
+      "destination": "/"
+    },
+    {
       "source": "/hanukkah-gifts",
       "destination": "/"
     },
