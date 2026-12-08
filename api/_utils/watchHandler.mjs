@@ -18,9 +18,9 @@ import { jsonCors, isApprovedOrigin } from "./cors.js";
 import { readBody } from "./readBody.mjs";
 import { isAuthorizedCron } from "./cronAuth.mjs";
 import { createRateLimiter } from "./botGuard.mjs";
-import { aliexpressItemFacts } from "./aliexpressAffiliate.mjs";
+import { aliexpressItemFacts, aeCall } from "./aliexpressAffiliate.mjs";
 import { PRICES_HOME, priceShard } from "../../src/lib/growth/realDeal.js";
-import { WATCH, addItem, removeItem, addReading, mergeSeries, alertFor, alertText, addSub } from "../../src/lib/growth/watchlist.js";
+import { WATCH, COUNTRIES, addItem, removeItem, addReading, mergeSeries, alertFor, alertText, addSub, countryOf, watchKey, keyOfItem } from "../../src/lib/growth/watchlist.js";
 
 export const LISTS_KEY = "watch:lists";
 export const PRICES_KEY = "watch:prices";
@@ -35,7 +35,31 @@ export const userKey = (secret) => crypto.createHash("sha256").update(`likelink-
 const israelDay = (t) => new Date(t + 2 * 3_600_000).toISOString().slice(0, 10);
 const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 
-export function createWatchHandler({ kvGet, kvSet, sendPush, env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now(), limiter = createRateLimiter({ windowMs: 60_000, max: 30 }) } = {}) {
+/**
+ * The store's price of one item for one country, in that country's currency (the owner's affiliate account,
+ * AliExpress's official productdetail.get with the country and currency). Israel goes through the same reading
+ * the rest of the site uses; another country is read the same way with its own country and currency. A price in
+ * another currency than asked is never kept. → number | null.
+ */
+export async function storePrice(id, c, { env = process.env, fetchImpl = globalThis.fetch, now = Date.now(), readIl = aliexpressItemFacts, call = aeCall } = {}) {
+  const country = countryOf(c);
+  if (country === "IL") {
+    const facts = await readIl(id, { env, fetchImpl, now }).catch(() => null);
+    return facts?.price > 0 ? facts.price : null;
+  }
+  const cur = COUNTRIES[country].cur;
+  const json = await call("aliexpress.affiliate.productdetail.get", {
+    product_ids: String(id), target_currency: cur, target_language: "EN", country, tracking_id: String(env.ALIEXPRESS_TRACKING_ID || "").trim(),
+  }, { env, fetchImpl, now }).catch(() => null);
+  const result = json?.aliexpress_affiliate_productdetail_get_response?.resp_result;
+  if (!result || Number(result.resp_code) !== 200) return null;
+  const list = result.result?.products?.product;
+  const x = (Array.isArray(list) ? list : list ? [list] : []).find((p) => String(p?.product_id) === String(id));
+  const price = Number(x?.target_sale_price);
+  return price > 0 && String(x?.target_sale_price_currency || "") === cur ? Math.round(price * 100) / 100 : null;
+}
+
+export function createWatchHandler({ kvGet, kvSet, sendPush, env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now(), limiter = createRateLimiter({ windowMs: 60_000, max: 30 }), readPrice = (id, c, t) => storePrice(id, c, { env, fetchImpl, now: t }) } = {}) {
   const lists = async () => obj(await kvGet(LISTS_KEY));
   const prices = async () => obj(await kvGet(PRICES_KEY));
 
@@ -51,12 +75,13 @@ export function createWatchHandler({ kvGet, kvSet, sendPush, env = process.env, 
     const day = israelDay(t);
     const all = await lists();
     const book = await prices();
-    const ids = [...new Set(Object.values(all).flatMap((u) => (u.items || []).map((x) => x.id)))];
-    const tally = { people: Object.keys(all).length, products: ids.length, read: 0, alerts: 0, sent: 0 };
-    for (const id of ids) {
-      if ((book[id] || []).some((r) => r[0] === day)) continue;
-      const facts = await aliexpressItemFacts(id, { env, fetchImpl, now: t }).catch(() => null);
-      if (facts?.price > 0) { book[id] = addReading(book[id], day, facts.price); tally.read++; }
+    const wanted = new Map();
+    for (const u of Object.values(all)) for (const x of u.items || []) wanted.set(keyOfItem(x), x);
+    const tally = { people: Object.keys(all).length, products: wanted.size, read: 0, alerts: 0, sent: 0 };
+    for (const [key, x] of wanted) {
+      if ((book[key] || []).some((r) => r[0] === day)) continue;
+      const price = await readPrice(x.id, x.c, t).catch(() => null);
+      if (price > 0) { book[key] = addReading(book[key], day, price); tally.read++; }
     }
     await kvSet(PRICES_KEY, book);
     // The radar's own sealed public record joins each product's series (read only, one shard per two last digits).
@@ -69,11 +94,13 @@ export function createWatchHandler({ kvGet, kvSet, sendPush, env = process.env, 
     for (const [key, u] of Object.entries(all)) {
       const last = obj(u.last);
       for (const item of u.items || []) {
-        const series = mergeSeries((await shard(item.id))?.[item.id], book[item.id]);
-        const a = alertFor(series, day, last[item.id]);
+        const key = keyOfItem(item);
+        // The radar's sealed public record is in shekels shipped to Israel: it joins only an Israeli product.
+        const series = mergeSeries(item.c ? [] : (await shard(item.id))?.[item.id], book[key]);
+        const a = alertFor(series, day, last[key]);
         if (!a.send) continue;
         tally.alerts++;
-        last[item.id] = { d: day, price: a.verdict.now };
+        last[key] = { d: day, price: a.verdict.now };
         const n = sendPush ? await sendPush(u.subs || [], alertText(item, a.verdict)).catch(() => 0) : 0;
         tally.sent += n;
       }
@@ -103,7 +130,7 @@ export function createWatchHandler({ kvGet, kvSet, sendPush, env = process.env, 
       const me = { items: [], subs: [], last: {}, ...obj(all[who.key]) };
       if (op === "list" && req.method === "GET") {
         const book = await prices();
-        const items = (me.items || []).map((x) => ({ ...x, own: book[x.id] || [] }));
+        const items = (me.items || []).map((x) => ({ ...x, own: book[keyOfItem(x)] || [] }));
         return json({ ok: true, items, alerts: (me.subs || []).length > 0, max: WATCH.maxItems });
       }
       if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
@@ -115,14 +142,16 @@ export function createWatchHandler({ kvGet, kvSet, sendPush, env = process.env, 
         // The first reading is taken now (the store's own price, read by the server, never the browser's), so the
         // product's record starts today, not tomorrow morning.
         const id = String(body.itemId);
+        const c = countryOf(body.country);
+        const key = watchKey(id, c);
         const day = israelDay(now());
         const book = await prices();
-        if (!(book[id] || []).some((x) => x[0] === day)) {
-          const facts = await aliexpressItemFacts(id, { env, fetchImpl, now: now() }).catch(() => null);
-          if (facts?.price > 0) { book[id] = addReading(book[id], day, facts.price); await kvSet(PRICES_KEY, book); }
+        if (!(book[key] || []).some((x) => x[0] === day)) {
+          const price = await readPrice(id, c, now()).catch(() => null);
+          if (price > 0) { book[key] = addReading(book[key], day, price); await kvSet(PRICES_KEY, book); }
         }
       } else if (op === "remove") {
-        all[who.key] = { ...me, items: removeItem(me.items, body.itemId) };
+        all[who.key] = { ...me, items: removeItem(me.items, body.key || body.itemId) };
       } else if (op === "subscribe") {
         const r = addSub(me.subs, body.subscription);
         if (!r.ok) return json({ ok: false, error: "bad_subscription" }, 400);
@@ -131,7 +160,7 @@ export function createWatchHandler({ kvGet, kvSet, sendPush, env = process.env, 
       await kvSet(LISTS_KEY, all);
       const back = obj((await lists())[who.key]);
       const book = await prices();
-      return json({ ok: true, items: (back.items || []).map((x) => ({ ...x, own: book[x.id] || [] })), alerts: (back.subs || []).length > 0 });
+      return json({ ok: true, items: (back.items || []).map((x) => ({ ...x, own: book[keyOfItem(x)] || [] })), alerts: (back.subs || []).length > 0 });
     } catch {
       return json({ ok: false, error: "internal_server_error" }, 500);
     }

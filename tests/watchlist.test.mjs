@@ -154,3 +154,36 @@ test("the handler takes the first reading when a product is added (the server's 
   if (book["1005006861665924"]) assert.equal(book["1005006861665924"][0][1], 12.34);
   assert.equal(out.b?.ok, true);
 });
+
+test("🌍 worldwide: a product follows the price of the shopper's own country, kept apart from Israel's sealed record", async () => {
+  const { addItem, keyOfItem, removeItem, watchKey, countryOf, alertText, COUNTRIES } = await import("../src/lib/growth/watchlist.js");
+  assert.equal(watchKey("1005", "IL"), "1005");
+  assert.equal(watchKey("1005", "US"), "1005|US");
+  assert.equal(countryOf("XX"), "IL", "an unknown country is Israel's");
+  let r = addItem([], { itemId: "1005006103815000", country: "US" }, 0);
+  assert.equal(r.list[0].c, "US");
+  r = addItem(r.list, { itemId: "1005006103815000", country: "IL" }, 0);
+  assert.equal(r.list.length, 2, "the same product in two countries is two records");
+  assert.equal(r.list[0].c, undefined, "Israel carries no country field (the radar's own record)");
+  assert.equal(removeItem(r.list, "1005006103815000|US").map(keyOfItem).join(), "1005006103815000");
+  const t = alertText({ id: "1", c: "DE", title: "x" }, { state: "LOWER", now: 9.5, usual: 12, vsUsual: -21 });
+  assert.match(t.body, /^€9\.50: 21%/);
+  assert.equal(t.url, "/watch?i=1%7CDE");
+  for (const c of Object.values(COUNTRIES)) assert.ok(c.cur && c.sym && c.he && c.en);
+});
+
+test("🌍 the store's price for another country is read in its own currency, and a price in another currency is never kept", async () => {
+  const { storePrice } = await import("../api/_utils/watchHandler.mjs");
+  const asked = [];
+  const call = async (method, biz) => {
+    asked.push(biz);
+    return { aliexpress_affiliate_productdetail_get_response: { resp_result: { resp_code: 200, result: { products: { product: [{ product_id: biz.product_ids, target_sale_price: "4.79", target_sale_price_currency: biz.target_currency }] } } } } };
+  };
+  assert.equal(await storePrice("1005006103815000", "US", { env: { ALIEXPRESS_TRACKING_ID: " likelink " }, call }), 4.79);
+  assert.equal(asked[0].country, "US");
+  assert.equal(asked[0].target_currency, "USD");
+  assert.equal(asked[0].tracking_id, "likelink");
+  const wrong = async () => ({ aliexpress_affiliate_productdetail_get_response: { resp_result: { resp_code: 200, result: { products: { product: [{ product_id: "1", target_sale_price: "4", target_sale_price_currency: "USD" }] } } } } });
+  assert.equal(await storePrice("1", "DE", { call: wrong }), null, "dollars asked as euros: kept out");
+  assert.equal(await storePrice("1", "IL", { readIl: async () => ({ price: 15.79 }) }), 15.79);
+});

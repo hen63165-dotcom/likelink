@@ -1841,6 +1841,8 @@ body:has(#rdr-tabs) .lx[data-theme="dark"] { background: var(--lx-paper); }
 .ll-watch-lead { line-height: 1.7; margin: 0 0 18px; }
 .ll-watch-add { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .ll-watch-add label { grid-column: 1 / -1; font-weight: 700; font-size: 14px; }
+.ll-watch-add select { min-height: 46px; padding: 0 10px; border: 1px solid #d4d4d8; background: var(--lx-surface, #fff); color: inherit; font-size: 15px; }
+.ll-watch-country { font-weight: 500; color: var(--lx-mute, #71717a); font-size: 13px; }
 .ll-watch-add input { min-height: 46px; padding: 0 12px; border: 1px solid #d4d4d8; direction: ltr; text-align: left; font-size: 15px; }
 .ll-watch-add button, .ll-watch-alerts { min-height: 46px; padding: 0 18px; background: #09090b; color: #fff; font-weight: 700; border: 0; cursor: pointer; }
 .ll-watch-add button:disabled { opacity: .5; cursor: default; }

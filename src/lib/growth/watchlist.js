@@ -15,20 +15,52 @@ export const WATCH = Object.freeze({
 });
 
 const ITEM_ID = /^\d{6,20}$/;
+
+/**
+ * 🌍 Where the store's price is read (the owner, 8.12: "the radar worldwide, no door closed"): AliExpress's own
+ * official affiliate API answers a product's price for the buyer's country in its currency, so a shopper anywhere
+ * follows the price she really pays. Israel stays first and joins the radar's sealed public record; every other
+ * country builds its own record from the day the product is followed.
+ */
+export const COUNTRIES = Object.freeze({
+  IL: Object.freeze({ cur: "ILS", sym: "₪", he: "ישראל", en: "Israel" }),
+  US: Object.freeze({ cur: "USD", sym: "$", he: "ארצות הברית", en: "United States" }),
+  GB: Object.freeze({ cur: "GBP", sym: "£", he: "בריטניה", en: "United Kingdom" }),
+  DE: Object.freeze({ cur: "EUR", sym: "€", he: "גרמניה", en: "Germany" }),
+  FR: Object.freeze({ cur: "EUR", sym: "€", he: "צרפת", en: "France" }),
+  ES: Object.freeze({ cur: "EUR", sym: "€", he: "ספרד", en: "Spain" }),
+  IT: Object.freeze({ cur: "EUR", sym: "€", he: "איטליה", en: "Italy" }),
+  NL: Object.freeze({ cur: "EUR", sym: "€", he: "הולנד", en: "Netherlands" }),
+  PL: Object.freeze({ cur: "PLN", sym: "zł", he: "פולין", en: "Poland" }),
+  CA: Object.freeze({ cur: "CAD", sym: "C$", he: "קנדה", en: "Canada" }),
+  AU: Object.freeze({ cur: "AUD", sym: "A$", he: "אוסטרליה", en: "Australia" }),
+  BR: Object.freeze({ cur: "BRL", sym: "R$", he: "ברזיל", en: "Brazil" }),
+  MX: Object.freeze({ cur: "MXN", sym: "MX$", he: "מקסיקו", en: "Mexico" }),
+});
+export const countryOf = (c) => (Object.hasOwn(COUNTRIES, String(c || "")) ? String(c) : "IL");
+/** One followed product in one country: the item number alone for Israel (the radar's own record), else item|country. */
+export const watchKey = (id, c) => (countryOf(c) === "IL" ? String(id || "") : `${String(id || "")}|${countryOf(c)}`);
+export const symOf = (c) => COUNTRIES[countryOf(c)].sym;
 const safeImage = (u) => (/^https:\/\/[^\s"'<>]+$/.test(String(u || "")) ? String(u) : null);
 
 /** A person's list after adding one product (an AliExpress item number), newest first; refuses past the limit. */
-export function addItem(list = [], { itemId, title = "", image = null } = {}, now = Date.now(), { rules = WATCH } = {}) {
+export function addItem(list = [], { itemId, title = "", image = null, country = "IL" } = {}, now = Date.now(), { rules = WATCH } = {}) {
   const id = String(itemId || "");
   if (!ITEM_ID.test(id)) return { ok: false, error: "bad_item", list };
+  const c = countryOf(country);
   const items = Array.isArray(list) ? list : [];
-  if (items.some((x) => x.id === id)) return { ok: true, list: items };
+  if (items.some((x) => keyOfItem(x) === watchKey(id, c))) return { ok: true, list: items };
   if (items.length >= rules.maxItems) return { ok: false, error: "list_full", list: items };
   const item = { id, title: String(title || "").trim().slice(0, 140), image: safeImage(image), addedAt: new Date(now).toISOString() };
+  if (c !== "IL") item.c = c;
   return { ok: true, list: [item, ...items] };
 }
 
-export const removeItem = (list = [], itemId) => (Array.isArray(list) ? list : []).filter((x) => x.id !== String(itemId || ""));
+/** A followed product's key (its item number, and its country when that is not Israel). */
+export const keyOfItem = (x) => watchKey(x?.id, x?.c);
+
+/** The list without one followed product, named by its key (item number, or item|country). */
+export const removeItem = (list = [], key) => (Array.isArray(list) ? list : []).filter((x) => keyOfItem(x) !== String(key || ""));
 
 /** One morning's price joins a product's own series (one per day, the newest kept), at most keepDays. */
 export function addReading(series = [], d, price, { rules = WATCH } = {}) {
@@ -64,10 +96,12 @@ const dm = (d) => (typeof d === "string" && d.length >= 10 ? `${Number(d.slice(8
 export function alertText(item = {}, verdict = {}) {
   const name = String(item.title || "המוצר שבמעקב").slice(0, 60);
   const pct = Math.abs(Number(verdict.vsUsual) || 0);
+  const m = symOf(item.c);
   const body = verdict.state === "REAL_LOW"
-    ? `₪${shekel(verdict.now)}: המחיר הכי נמוך שהרדאר רשם מאז ${dm(verdict.since)}, ${pct}% מתחת למחיר הרגיל (₪${shekel(verdict.usual)})`
-    : `₪${shekel(verdict.now)}: ${pct}% מתחת למחיר הרגיל שהרדאר רשם (₪${shekel(verdict.usual)})`;
-  return { title: `מבצע אמיתי: ${name}`, body, url: `/watch?i=${encodeURIComponent(item.id || "")}`, tag: `watch-${item.id || ""}` };
+    ? `${m}${shekel(verdict.now)}: המחיר הכי נמוך שהרדאר רשם מאז ${dm(verdict.since)}, ${pct}% מתחת למחיר הרגיל (${m}${shekel(verdict.usual)})`
+    : `${m}${shekel(verdict.now)}: ${pct}% מתחת למחיר הרגיל שהרדאר רשם (${m}${shekel(verdict.usual)})`;
+  const key = keyOfItem(item);
+  return { title: `מבצע אמיתי: ${name}`, body, url: `/watch?i=${encodeURIComponent(key)}`, tag: `watch-${key}` };
 }
 
 /** A device for her alerts: an https push endpoint, at most maxSubs, the newest kept. */
