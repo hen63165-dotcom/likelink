@@ -142,6 +142,33 @@ export function StoreFront() {
   const heroLine = hero.kind === "new"
     ? L(`${heCount(hero.count, "products")} נוספו ב־${hero.days} הימים האחרונים`, `${hero.count} products joined in the last ${hero.days} days`)
     : L(`${heCount(hero.count, "products")} בחנות`, `${hero.count} products in the shop`);
+  if (s.small) {
+    // A small shop: one line of what the shop is, then every product once, in one grid (storeHome.js SMALL_SHOP).
+    return (
+      <div className="txh">
+        {strip ? (
+          <Go to={strip.to} className="txh-strip">
+            <span className="txh-strip-big">{L(`עד ${strip.pct}% מתחת למחיר הרגיל`, `Up to ${strip.pct}% under the usual price`)}</span>
+            <span className="txh-strip-small">{L(`${heCount(strip.count, "products")} במבצע אמיתי לפי רישום המחירים היומי של הרדאר`, `${strip.count} products on a real deal by the radar's daily price record`)}</span>
+          </Go>
+        ) : null}
+        {/* Terminal X's line under the header: one plain promise of how buying works, then the heading and the grid. */}
+        <p className="txh-small-promise">{L("קונים ישר מהחנות · בלי הרשמה · המחיר נבדק בחנות", "Buy straight from the store · no sign-up · the price checked at the store")}</p>
+        <section className="txh-sec txh-small-head" aria-labelledby="txh-hero-title">
+          <h1 id="txh-hero-title" className="txh-small-title">{L("כל המוצרים", "Every product")}</h1>
+          <p className="txh-small-sub">{L(`${heCount(s.count, "products")} שעברו את הבדיקות של הרדאר`, `${s.count} products that passed the radar's checks`)}</p>
+        </section>
+        <section className="txh-sec" aria-label={L("כל המוצרים", "Every product")}>
+          <ul className="txh-small-grid">
+            {s.picks.map((p, i) => (
+              <li key={p.id}><ProductCard product={p} creator={graph.creatorById.get(p.marketerId)} showCreator={false} eager={i < 4} /></li>
+            ))}
+          </ul>
+        </section>
+        <p className="txh-fine">{L("#פרסומת · כל קישור לחנות הוא קישור שותפים, והמחיר שלכם נשאר אותו מחיר", "#ad · every store link is an affiliate link, and your price stays the same")}</p>
+      </div>
+    );
+  }
   return (
     <div className="txh">
       {/* 0. The strip under the header (a big store's promo bar): only what the records say today. */}

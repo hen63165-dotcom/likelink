@@ -154,3 +154,21 @@
 @keyframes txh-drift { from { transform: scale(1); } to { transform: scale(1.07); } }
 @media (prefers-reduced-motion: reduce) { .lx .txh-rot-slide { transition: none; } .lx .txh-rot-slide.is-on img { animation: none; } }
 .lx[data-theme="dark"] .txh-rot { background: #1c1c1f; }
+
+/* A small shop (storeHome.js SMALL_SHOP), in Terminal X's order: a grey promise strip, a big start-aligned heading with
+   its count under it, then a tight two-column grid of tall pictures (three and four columns on wider screens). */
+.lx .txh-small-promise { margin: 0; padding: 11px 16px; background: #eeeeef; color: var(--lx-ink); font-size: 14px; font-weight: 600; line-height: 1.4; text-align: center; }
+.lx .txh-small-head { padding-top: 26px; padding-bottom: 6px; }
+.lx .txh .txh-small-title { margin: 0; font-size: clamp(30px, 8vw, 48px); font-weight: 900; line-height: 1.05; letter-spacing: -0.01em; color: var(--lx-ink); text-align: start; }
+.lx .txh-small-sub { margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: var(--lx-ink-2); }
+.lx .txh-small-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 8px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 768px) { .lx .txh-small-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 14px; } }
+@media (min-width: 1200px) { .lx .txh-small-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Every card in the small grid the same height: the kind line is the header's category row's job here, the name
+   keeps two lines' room, and the price row sits at the card's foot. */
+.lx .txh-small-grid > li { display: flex; }
+.lx .txh-small-grid > li > article { flex: 1 1 auto; }
+.lx .txh-small-grid .ll-card-kind { display: none; }
+.lx .txh-small-grid .ll-ed-card-title { min-height: 2.9em; }
+.lx .txh-small-grid .ll-card-foot { margin-top: auto; }
+.lx .txh-small-grid .tx-card > div > .ll-ed-card-title:first-child { margin-top: 0; }
