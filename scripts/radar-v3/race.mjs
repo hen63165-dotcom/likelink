@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { GAP_CORE } from "../../src/lib/growth/worldGap.js";
 import { worldReading, worldVerdict } from "../../radar-v3/lib/world.js";
+import { israelLines, israelOf, israelTables } from "../../radar-v3/lib/race.js";
 import { RACE, addSheet, doorPool, dueIds, lensRecord, raceLines, racePools, raceSheet, raceSheetText, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
 import { LENS, lensLines, lensWeights, rememberReads } from "../../radar-v3/lib/lenses.js";
 import { keyOf } from "../../src/lib/growth/beforeNoise.js";
@@ -58,6 +59,13 @@ export async function readCore(fetchImpl, key, today, { polite = 300, shop = tru
   return w.state === "UNMEASURED" ? null : w;
 }
 
+/** 🇮🇱 Google's search box and shopping box asked from Israel with the name (race.js israelOf), or null. */
+export async function readIsrael(fetchImpl, key, today) {
+  const web = await askBox(fetchImpl, key, { hl: "he", gl: "il" });
+  const shop = await askBox(fetchImpl, key, { hl: "he", gl: "il", shop: true });
+  return israelOf(key, web, shop, today);
+}
+
 /**
  * The morning's race: readings for the due picks (the store's orders by item number; the world's search box
  * for the early ones), today's sheet (once a reading day), the record. `doorNames`: [{ name, door, seen }]
@@ -81,7 +89,7 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
       const readings = {};
       for (const x of due) {
         const w = await readCore(fetchImpl, x.key, today, { polite, shop: false });
-        if (w) readings[x.key] = { searched: w.searched, measured: w.measured, state: w.state };
+        if (w) readings[x.key] = { searched: w.searched, measured: w.measured, state: w.state, il: await readIsrael(fetchImpl, x.key, today) };
       }
       book = recordWorld(book, readings, today, { race });
       log(`race: early names due for the world's grade today ${due.length}, read from the 13 countries ${Object.keys(readings).length}`);
@@ -99,7 +107,10 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
         const m = await measure(r.name, { suggest: true });
         if (m?.check?.unknown !== true) return { market: m?.check ?? null, worldWhy: m?.check && m.check.reason !== "NOT_CHECKED" ? "MARKET_CLOSED" : "WORLD_UNREAD" };
         const w = await readCore(fetchImpl, r.key, today, { polite });
-        return { market: m.check, worldWhy: w ? worldVerdict(w) : "WORLD_UNREAD", searched: Number.isFinite(w?.searched) ? w.searched : null };
+        const worldWhy = w ? worldVerdict(w) : "WORLD_UNREAD";
+        // 🇮🇱 An early name is also read in Israel on its sheet day (race.js israelOf).
+        const il = worldWhy === null ? await readIsrael(fetchImpl, r.key, today) : null;
+        return { market: m.check, worldWhy, searched: Number.isFinite(w?.searched) ? w.searched : null, ...(il ? { il } : {}) };
       };
       const deadline = Date.now() + race.budgetMs;
       // The ranking gated early reads on its own clock, started at its first name, so the other sides read what they read before.
@@ -128,6 +139,8 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
           try { proofs = await stamp(sha); } catch { proofs = []; }
           made.ots = proofs;
         }
+        const ilRead = made.picks.filter((p) => p.early === true && p.il);
+        log(`race israel ${today}: early picks ${made.picks.filter((p) => p.early === true).length}, read in Israel ${ilRead.length}, already searched or shopped there ${ilRead.filter((p) => p.il.has).length}`);
         log(`race sealed ${today}: sha256 ${sha} · ${made.picks.length} picks · ${seal ? `bitcoin calendars answered ${(made.ots || []).length}` : "fingerprint only (the hunter is look only)"}`);
         sheet = made;
         book = addSheet(book, sheet, { race });
@@ -136,6 +149,7 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
         log(`race memory: ${mem.length} names read in ${LENS.memDays} days, ${mem.filter((v) => v.reason !== "UNKNOWN").length} of them saturated or buzzing (the council skips those)`);
       } else {
         for (const line of sheetLines(made, { race })) log(`practice, kept nowhere: ${line}`);
+        { const e = made.picks.filter((p) => p.early === true), r = e.filter((p) => p.il); log(`practice, kept nowhere: israel: early ${e.length}, read in Israel ${r.length}, already searched or shopped there ${r.filter((p) => p.il.has).length} (web ${r.filter((p) => p.il.web).length}, shopping ${r.filter((p) => p.il.shop).length})`); }
         log(`practice, kept nowhere: this sheet would be sha256 ${sha} (today's kept sheet: ${book.sheets.find((x) => x.d === today)?.sha || "made before fingerprints"})`);
         const would = rememberReads(book.memory, reads, today);
         log(`practice, kept nowhere: race memory would hold ${Object.keys(would).length} names, ${Object.values(would).filter((v) => v.reason !== "UNKNOWN").length} saturated or buzzing`);
@@ -155,6 +169,7 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
   const tables = raceTables(book, today, { race });
   const world = worldTables(book, today, { race });
   for (const line of raceLines(sheet, tables, { race, world })) log(line);
+  for (const line of israelLines(israelTables(book, today, { race }))) log(line);
   const rec = lensRecord(book, today, { race });
   for (const line of lensLines(rec, lensWeights(rec))) log(line);
   return { ...tables, world };

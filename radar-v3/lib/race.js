@@ -206,7 +206,7 @@ export async function raceSheet(pools, today, read, { race = RACE, stop = () => 
   };
   const pick = async (side, r) => {
     const g = await readOnce(r);
-    return { side, id: r.id, name: r.name, key: r.key, ...(r.door ? { door: r.door } : {}), ...(r.lens ? { lens: { ...r.lens, ...netVotes(g, { lens }) } } : {}), base: Number.isFinite(r.o) ? r.o : null, pace: Number.isFinite(r.pace) ? Math.round(r.pace * 1000) / 1000 : null, early: earlyOf(g.market, g.worldWhy), market: g.market?.reason ?? "NOT_CHECKED", similar: Number.isFinite(g.market?.similar) ? g.market.similar : null, world: g.worldWhy ?? "BEFORE_THE_WORLD", at: {}, w: {} };
+    return { side, id: r.id, name: r.name, key: r.key, ...(r.door ? { door: r.door } : {}), ...(r.lens ? { lens: { ...r.lens, ...netVotes(g, { lens }) } } : {}), base: Number.isFinite(r.o) ? r.o : null, pace: Number.isFinite(r.pace) ? Math.round(r.pace * 1000) / 1000 : null, early: earlyOf(g.market, g.worldWhy), market: g.market?.reason ?? "NOT_CHECKED", similar: Number.isFinite(g.market?.similar) ? g.market.similar : null, world: g.worldWhy ?? "BEFORE_THE_WORLD", ...(g.il ? { il: g.il } : {}), at: {}, w: {} };
   };
   const picks = [];
   for (const r of pools.rank) picks.push(await pick("rank", r));
@@ -349,7 +349,7 @@ export function recordWorld(book = {}, readings = {}, today, { race = RACE } = {
       const due = addDays(s.d, h);
       if (w[h] || due > today || today > addDays(due, race.slack)) continue;
       const r = readings[key];
-      if (Number.isFinite(r.searched)) w[h] = { d: today, searched: r.searched, measured: r.measured ?? null, state: r.state || null };
+      if (Number.isFinite(r.searched)) w[h] = { d: today, searched: r.searched, measured: r.measured ?? null, state: r.state || null, ...(r.il ? { il: r.il } : {}) };
     }
     return { ...p, w };
   }) }));
@@ -562,4 +562,70 @@ export function raceLines(sheet, tables, { race = RACE, world = null } = {}) {
     out.push(`race world ${h} days (searched in ${race.worldLine}+ of the 13 countries): ${SIDES.map((s) => `${name[s]} early ${t.side[s].early}, reached ${t.side[s].reached}/${t.side[s].graded} (open ${t.side[s].open}, unread ${t.side[s].unread})`).join(" · ")} · mornings against the ranking: ${Object.entries(t.against).map(([s, v]) => `${s} ${v.wins}-${v.losses}-${v.ties} (p ${v.p ?? "-"})${v.leads ? " LEADS" : ""}`).join(", ")}`);
   }
   return out;
+}
+
+/**
+ * 🇮🇱 Israel, measured (8.12, written before the first world grade; the owner, over an outside audit: "a gap in
+ * Israel from autocomplete is no proof"). For every early pick, Google's own search box and its shopping box
+ * (`ds=sh`) asked from Israel (hl=he, gl=il) with the pick's own name, on its sheet day and again at the world's
+ * horizons. A box "has it" when one of its completions holds every word of the name. Shoppers typing it to buy
+ * in Israel is the closest open, legal reading of "sold in Israel"; it is said as what it is, never as sales.
+ * The rule, written before the first grade: a side is ahead in Israel only when its early picks that were quiet
+ * in Israel on their sheet day and then reached Israel beat the simple ranking's on more graded mornings than
+ * they lose, two-sided sign test p ≤ 0.05; already in Israel on the sheet day = NOT_BEFORE_ISRAEL, never counted.
+ */
+export function israelHas(key, suggestions) {
+  if (!Array.isArray(suggestions)) return null;
+  const words = String(key || "").toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return null;
+  return suggestions.some((x) => { const t = String(x || "").toLowerCase(); return words.every((w) => t.includes(w.replace(/s$/, ""))); });
+}
+export function israelOf(key, web, shop, d) {
+  const a = israelHas(key, web), b = israelHas(key, shop);
+  if (a === null && b === null) return null;
+  return { d, web: a, shop: b, has: a === true || b === true };
+}
+export function israelGradeOf(p, d, h, today, { race = RACE } = {}) {
+  if (p.early !== true) return "NOT_EARLY";
+  if (!p.il || p.il.d !== d) return "UNREAD";
+  if (p.il.has) return "NOT_BEFORE_ISRAEL";
+  const due = addDays(d, h);
+  if (today < due) return "OPEN";
+  const r = p.w?.[h]?.il;
+  if (r && r.d >= due) return r.has ? "ARRIVED" : "QUIET";
+  return today > addDays(due, race.slack) ? "UNREAD" : "OPEN";
+}
+export function israelTables(book = {}, today, { race = RACE } = {}) {
+  const out = {};
+  for (const h of race.worldHorizons) {
+    const side = Object.fromEntries(SIDES.map((s) => [s, { early: 0, before: 0, graded: 0, arrived: 0, already: 0, unread: 0 }]));
+    const vs = Object.fromEntries(SIDES.filter((s) => s !== "rank").map((s) => [s, { wins: 0, losses: 0, ties: 0 }]));
+    let mornings = 0;
+    for (const s of book.sheets || []) {
+      const per = Object.fromEntries(SIDES.map((x) => [x, 0]));
+      let open = false;
+      for (const p of s.picks || []) {
+        const t = side[p.side];
+        if (!t) continue;
+        const g = israelGradeOf(p, s.d, h, today, { race });
+        if (g === "NOT_EARLY") continue;
+        t.early++;
+        if (g === "NOT_BEFORE_ISRAEL") { t.already++; continue; }
+        if (g === "UNREAD") { t.unread++; continue; }
+        t.before++;
+        if (g === "OPEN") { open = true; continue; }
+        t.graded++;
+        if (g === "ARRIVED") { t.arrived++; per[p.side]++; }
+      }
+      if (open || today < addDays(s.d, h)) continue;
+      mornings++;
+      for (const x of Object.keys(vs)) { if (per[x] > per.rank) vs[x].wins++; else if (per[x] < per.rank) vs[x].losses++; else vs[x].ties++; }
+    }
+    const against = Object.fromEntries(Object.entries(vs).map(([x, v]) => { const p = signTest(v.wins, v.losses); return [x, { ...v, p: p === null ? null : Math.round(p * 10_000) / 10_000, leads: mornings > 0 && v.wins > v.losses && p !== null && p <= 0.05 }]; }));
+    out[h] = { h, side, mornings, against };
+  }
+  return out;
+}
+export function israelLines(tables) {
+  return Object.values(tables).map((t) => `race israel ${t.h} days (Google's search or shopping box in Israel completes the name): ${SIDES.map((s) => `${SIDE_NAME[s]} early ${t.side[s].early}, quiet in Israel on the sheet day ${t.side[s].before}, already there ${t.side[s].already}, arrived ${t.side[s].arrived}/${t.side[s].graded} (unread ${t.side[s].unread})`).join(" · ")} · mornings against the ranking: ${Object.entries(t.against).map(([s, v]) => `${s} ${v.wins}-${v.losses}-${v.ties} (p ${v.p ?? "-"})${v.leads ? " AHEAD" : ""}`).join(", ")}`);
 }
