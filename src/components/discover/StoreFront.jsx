@@ -7,6 +7,7 @@ import { Go, ProductCard, useGraph, useL } from "./kit";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { storeHome, trendsFront } from "../../lib/v2/storeHome.js";
 import { heCount } from "../../lib/publicDiscovery.js";
+import { activeSeasons, salePath, seasonName } from "../../lib/saleSeason.js";
 import "./storeFront.css";
 
 /**
@@ -139,6 +140,9 @@ function WatchBand() {
       <h2 id="txh-watch-title">{L("מבצע אמיתי או מזויף?", "A real deal or a fake one?")}</h2>
       <p>{L("תפסיקי ליפול על מבצעים מזויפים. הרדאר רושם כל בוקר את המחיר האמיתי, וחותם אותו כך שאי אפשר לשנות אותו. הוסיפי מוצר למעקב, והטלפון שלך יקבל הודעה ברגע שהמחיר יורד באמת.", "Stop falling for fake sales. The radar records the real price every morning and seals it so it cannot change. Follow a product and your phone hears the moment its price really drops.")}</p>
       <Go to="/watch" className="txh-watch-btn">{L("לרשימת המעקב שלי", "My watch list")}</Go>
+      {activeSeasons().filter((x) => x.report).map((x) => (
+        <Go key={x.id} to={salePath(x.id)} className="txh-watch-btn txh-watch-season">{L(`הדוח לפני ${seasonName(x, "he")}`, `The report before ${seasonName(x, "en")}`)}</Go>
+      ))}
     </section>
   );
 }
