@@ -143,3 +143,20 @@ jobs:
           if [ "$MONEY_WRITE" = "1" ] && [ -s hunter-out/money.enc ]; then
             gh release upload radar-v3 hunter-out/money.enc --clobber
           fi
+      # 🛃 The customs echo, forward (radar-v3/lib/customs.js): each morning the kinds whose goods doubled at the EU,
+      # UK or US customs and a control of as many other kinds, sealed (SHA-256 in this log) before the outcome and
+      # graded at 7 days by the radar's own readings. Look only, encrypted; only a morning run keeps it.
+      - name: The customs echo
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          CUSTOMS_WRITE: ${{ github.event_name != 'push' && '1' || '' }}
+        run: |
+          gh release download radar-v3 --dir hunter-out --pattern customs.enc --clobber || echo "customs: no file of its own yet"
+          node scripts/radar-v3/customs.mjs morning hunter-in hunter-out
+          if [ "$CUSTOMS_WRITE" = "1" ] && [ -s hunter-out/customs.enc ]; then
+            gh release upload radar-v3 hunter-out/customs.enc --clobber
+          fi
