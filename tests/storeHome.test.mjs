@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { storeHome, ROW_MAX, SHOWCASE_SKIP } from "../src/lib/v2/storeHome.js";
+import { storeHome, ROW_MAX, SHOWCASE_SKIP, SMALL_SHOP, MIN_PLACE } from "../src/lib/v2/storeHome.js";
 import { NEW_DAYS } from "../src/lib/storeShelf.js";
 
 const read = (f) => readFileSync(f, "utf8");
@@ -16,6 +16,9 @@ const raw = kv.keys["marketplace:products"];
 const catalog = (typeof raw === "string" ? JSON.parse(raw) : raw).filter((p) => p.status === "approved");
 
 const product = (id, extra = {}) => ({ id, title: "טבעת כסף עדינה", image: `https://ae-pic-a1.aliexpress-media.com/kf/${id}.jpg`, images: [`https://ae-pic-a1.aliexpress-media.com/kf/${id}-2.jpg`], category: "jewelry", createdAt: NOW - 40 * DAY, ...extra });
+
+// A shop big enough for the full storefront: the products under test plus older plain ones (SMALL_SHOP).
+const padded = (ps) => [...ps, ...Array.from({ length: SMALL_SHOP }, (_, i) => product(`pad${i}`))];
 
 test("on the real catalog copy: a campaign picture, the five places, what is new, the jewellery kinds", () => {
   const s = storeHome({ products: catalog, now: NOW });
@@ -36,7 +39,7 @@ test("one picture is never shown twice among the campaign, the tiles and the col
 });
 
 test("new is the product's own createdAt within the window; the hero says so only with three new products", () => {
-  const old = [product("a"), product("b"), product("c")];
+  const old = padded([product("a"), product("b"), product("c")]);
   let s = storeHome({ products: old, now: NOW });
   assert.equal(s.fresh.length, 0);
   assert.equal(s.hero.kind, "all");
@@ -51,7 +54,7 @@ test("new is the product's own createdAt within the window; the hero says so onl
 
 test("a deal only from the radar's price record, deepest first; the picks leave out what the rows above hold", () => {
   const ps = [product("a", { deal: { discountPct: 8 } }), product("b", { deal: { discountPct: 21 } }), product("c", { originalPrice: 99, price: 10 }), product("d")];
-  const s = storeHome({ products: ps, now: NOW });
+  const s = storeHome({ products: padded(ps), now: NOW });
   assert.deepEqual(s.deals.map((p) => p.id), ["b", "a"], "a seller's list price is never a deal");
   for (const p of s.picks) assert.ok(!s.deals.includes(p));
 });
@@ -72,7 +75,8 @@ test("the home opens with the shop: the storefront first, the radar's check afte
   // The file holds the home's storefront and the trends page's front (7.12): one h1 in each.
   const front1 = front.slice(front.indexOf("export function StoreFront"));
   const trends = front.slice(front.indexOf("export function TrendsFront"), front.indexOf("export function StoreFront"));
-  assert.equal((front1.match(/<h1 /g) || []).length, 1);
+  // Two branches that never render together (the small shop's grid, the full storefront): one h1 each.
+  assert.equal((front1.match(/<h1 /g) || []).length, 2);
   assert.equal((trends.match(/<h1 /g) || []).length, 1);
   assert.match(front, /<ProductCard /, "a product looks the same here and on /products");
   // Public words: what IS, never "לא"/"אין"/"ללא" (the owner, 16.11).
@@ -169,4 +173,42 @@ test("a share preview never opens on an ear close-up (the owner, 7.12)", async (
   const other = "https://ae-pic-a1.aliexpress-media.com/kf/Sa4800bae5e614986a5701ccd3e482ca4h.jpg";
   const c = canonicalProduct({ id: "p-live-05", title: "עגילים", image: ear, images: [ear, other], status: "approved" });
   assert.equal(c.image, other);
+});
+
+test("a small shop is one clean grid (the owner, 8.12): every product once, no tiles, no campaign, no empty frame", () => {
+  const ps = [product("r1"), product("r2", { deal: { discountPct: 12 } }), product("cam", { title: "מצלמת כיס מיני עם מסך", category: "Fashion" }), product("rec", { title: "מקליט קול דיגיטלי", category: "Tech" })];
+  const s = storeHome({ products: ps, now: NOW });
+  assert.equal(s.small, true);
+  assert.equal(s.campaign, null);
+  assert.deepEqual([s.places.length, s.banners.length, s.dupes.length, s.fresh.length, s.deals.length], [0, 0, 0, 0, 0]);
+  assert.equal(s.jewelry, null);
+  assert.deepEqual(s.picks.map((p) => p.id).sort(), ["cam", "r1", "r2", "rec"], "every product, once");
+  assert.equal(s.strip.kind, "deal", "a real deal still says so");
+  const front = read("src/components/discover/StoreFront.jsx");
+  assert.match(front, /if \(s\.small\)/);
+  assert.match(front, /className="txh-small-grid"/);
+});
+
+test("a device is a gadget whatever category it was imported under (8.12: two cameras under fashion)", async () => {
+  const { groupOf } = await import("../src/lib/v2/editorial.js");
+  assert.equal(groupOf({ title: "מצלמת מיני WiFi החדשה ביותר", category: "Fashion" }), "home");
+  assert.equal(groupOf({ title: "מצלמת כיס מיני עם מסך, מקליט נייד", category: "Fashion" }), "home");
+  assert.equal(groupOf({ title: "מקליט קול מקצועי דיגיטלי", category: "Tech" }), "home");
+  assert.equal(groupOf({ title: "טבעת זירקון מרקיזה קלאסית", category: "Fashion" }), "jewelry");
+});
+
+test("a category gets a tile only with enough products, and the campaign only a checked picture (8.12)", () => {
+  const s = storeHome({ products: catalog, now: NOW });
+  for (const g of s.places) assert.ok(g.count >= MIN_PLACE, g.id);
+  const src = read("src/lib/v2/storeHome.js");
+  assert.match(src, /const heroOrder = heroPool\.filter\(checkedPicture\);/);
+});
+
+test("a seller's long title becomes a short name that does not hang (8.12, the live shop's names)", async () => {
+  const { editorialTitle } = await import("../src/lib/v2/editorial.js");
+  const name = (title) => editorialTitle({ title });
+  assert.equal(name("מצלמת מיני WiFi החדשה ביותר לשנת 2026. כולל צפייה חיה מרחוק"), "מצלמת מיני");
+  assert.equal(name("קוצץ  קסם למטבח לכל סוגי הירקות שום בצל מקציף"), "קוצץ קסם למטבח");
+  assert.equal(name("380ML חשמלי ננו כחול אור כחול תרסיס קיטור K5 אלחוטי"), "תרסיס קיטור");
+  assert.equal(name("מצלמת כיס מיני עם מסך, מקליט נייד, הקלטת אודיו ווידאו"), "מצלמת כיס מיני עם מסך");
 });

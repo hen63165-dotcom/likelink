@@ -27,6 +27,12 @@ export const SHOWCASE_SKIP = EAR_CLOSEUPS;
 export const ROW_MAX = 10;
 export const HERO_PICTURES = 3;
 export const SLIDES = 4;
+// A shop this small is one clean grid (8.12, the owner's screenshots of 7 products: a grey empty frame, categories of
+// "one product", the same chopper three times, a recorder's packaging text across a whole screen). Below it the page
+// shows every product once, in the shop's order; the campaign, banners and category tiles come back by themselves.
+export const SMALL_SHOP = 24;
+// A category gets a tile only with this many products.
+export const MIN_PLACE = 4;
 
 /** The product's pictures, cleanest first, only safe addresses. */
 export function picturesOf(product) {
@@ -58,6 +64,16 @@ const dealPct = (p) => Number(p?.deal?.discountPct) || 0;
 export function storeHome({ products = [], now = Date.now() } = {}) {
   const shown = (Array.isArray(products) ? products : []).filter((p) => p?.id && showcaseReady(p) && picturesOf(p).length);
   const ranked = rankTrending(shown, { now });
+  if (shown.length < SMALL_SHOP) {
+    const deals = ranked.filter((p) => dealPct(p) > 0);
+    const maxDeal = deals.length ? Math.round(Math.max(...deals.map(dealPct))) : 0;
+    return {
+      count: shown.length, small: true,
+      hero: { kind: "all", count: shown.length, to: "/products", tiles: [] }, campaign: null, banners: [],
+      strip: deals.length ? { kind: "deal", count: deals.length, pct: maxDeal, to: "/products?only=deal" } : null,
+      places: [], fresh: [], jewelry: null, dupes: [], deals: [], picks: ranked,
+    };
+  }
   const used = new Set();
   const usedIds = new Set();
   // One product, and one picture, shows once among the campaign, the tiles and the collection.
@@ -79,7 +95,9 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
   const allPool = [...(fresh.length >= HERO_PICTURES ? fresh : []), ...ranked];
   const wearPool = allPool.filter((p) => WEARABLE.has(groupOf(p)));
   const heroPool = new Set(wearPool.map((p) => String(p.id))).size >= HERO_PICTURES ? wearPool : allPool;
-  const heroOrder = [...heroPool.filter(checkedPicture), ...heroPool.filter((p) => !checkedPicture(p))];
+  // The campaign across the whole screen is only a picture a person or the photo runner checked (8.12: a recorder's
+  // packaging text filled a screen); without one the page opens on its words.
+  const heroOrder = heroPool.filter(checkedPicture);
   const heroTiles = [];
   const heroIds = new Set();
   for (const p of heroOrder) {
@@ -98,6 +116,7 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
   // of "home & gadgets" while a lamp or a kitchen tool has one: 6.12's first photograph).
   const kindRank = (g, p) => { const i = (g.kinds || []).findIndex((k) => k.id === productKind(p)); return i < 0 ? 99 : i; };
   for (const g of shopGroups(shown)) {
+    if (g.count < MIN_PLACE) continue;
     const inside = ranked.filter((p) => groupOf(p) === g.id)
       .map((p, i) => ({ p, i, c: checkedPicture(p) ? 0 : 1, k: kindRank(g, p) }))
       .sort((a, b) => a.c - b.c || a.k - b.k || a.i - b.i)
@@ -135,7 +154,7 @@ export function storeHome({ products = [], now = Date.now() } = {}) {
   const deals = ranked.filter((p) => dealPct(p) > 0).sort((a, b) => dealPct(b) - dealPct(a)).slice(0, ROW_MAX);
   const freshRow = fresh.slice(0, ROW_MAX);
   const inRows = new Set([...freshRow, ...deals].map((p) => String(p.id)));
-  const picks = ranked.filter((p) => !inRows.has(String(p.id))).slice(0, ROW_MAX);
+  const picks = ranked.filter((p) => !inRows.has(String(p.id)) && !usedIds.has(String(p.id))).slice(0, ROW_MAX);
 
   // The big store's opening (the owner, 7.12, with Terminal X's first screens: "a crazy landing page like theirs, or
   // better"): one wide campaign picture, and full-width banners of the places that hold the most products. The campaign
