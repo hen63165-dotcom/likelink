@@ -539,7 +539,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   for (const line of birthLines(birthTables(mine.birth.book, today))) log(line);
   const bd = net && env.HUNTER_BIRTH_DUPES !== "0" ? await birthDupePass({ mine, today, env, fetchImpl, log }) : { tally: null, ready: [] };
   // HUNTER_RACE=0 turns the race off (its reads are its own: the hunter's other passes are unchanged by it).
-  const raceT = env.HUNTER_RACE === "0" ? null : await racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames, practice: env.HUNTER_RACE_PRACTICE === "1" });
+  const raceT = env.HUNTER_RACE === "0" ? null : await racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames, practice: env.HUNTER_RACE_PRACTICE === "1", seal: sealing, stamp: net ? (sha) => stamp(sha, fetchImpl) : null });
 
   // The market's own answer, for the candidates and as many of the control pool as the sheet may need.
   let checks = {};

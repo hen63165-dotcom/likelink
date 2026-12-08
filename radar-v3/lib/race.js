@@ -77,7 +77,7 @@
 // hits beats the simple ranking's share of ALL its hits on more graded mornings than it loses (a morning where
 // either side has nothing graded is left out), two-sided sign test p ≤ 0.05; beside it the pooled reading
 // (Fisher's exact test, one-sided). Its own reading clock (creatorsBudgetMs).
-// Look only (the hunter's own state, never sealed or posted): a practice record until the owner says otherwise.
+// Kept in the hunter's own state, never posted; from 8.12 (the owner's yes) every sheet's SHA-256 is printed in the public log and, while the hunter seals (mode.json), sent to the OpenTimestamps calendars.
 // Pure: no network, no file.
 import { LENS, fusionScore, lensContext, lensScore, localVotes, memoryOf, netVotes } from "./lenses.js";
 import { richFeatures } from "../../src/lib/growth/radarModels.js";
@@ -287,6 +287,14 @@ export function addSheet(book = {}, sheet, { race = RACE } = {}) {
   if (!sheets.some((s) => s.d === sheet.d)) sheets.push(sheet);
   return { ...book, v: race.v, sheets: sheets.sort((a, b) => (a.d < b.d ? -1 : 1)) };
 }
+
+/**
+ * 🔏 The sheet's exact text (the owner, 8.12: "תבצע את 2 האפשרויות"): every pick of every side, in the sheet's own
+ * order, by side, item number (or a door's name key), base orders and whether it was early at the seal. Its SHA-256
+ * is printed in the public run log the morning it is made and, when the hunter seals, sent to the OpenTimestamps
+ * calendars, so nobody can change a pick after the outcome. Names never enter it (the log stays counts only).
+ */
+export const raceSheetText = (sheet = {}) => [`race|${sheet.d}|v${sheet.v ?? ""}`, ...(sheet.picks || []).map((p) => `${p.side}|${p.id || `k:${p.key || ""}`}|${Number.isFinite(p.base) ? p.base : ""}|${p.early === true ? "early" : p.early === false ? "not" : "unread"}`)].join("\n");
 
 /** The item numbers whose grade is due and still unread today. */
 export function dueIds(book = {}, today, { race = RACE } = {}) {

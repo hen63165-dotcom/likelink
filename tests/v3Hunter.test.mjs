@@ -429,7 +429,8 @@ test("the gate reads every title: the first real run's drill by maker and model,
 });
 
 test("look only until the owner says yes: nothing is sealed, nothing reaches the calendars, a trial sheet stays outside the record", async () => {
-  assert.equal(JSON.parse(readFileSync("radar-v3/mode.json", "utf8")).seal, false, "sealing is on before the owner saw the hunter's output");
+  // 8.12, the owner: "תבצע את 2 האפשרויות" — the hunter seals from then on; the look-only path below stays tested.
+  assert.equal(JSON.parse(readFileSync("radar-v3/mode.json", "utf8")).seal, true, "sealing is on by the owner's yes of 8.12");
   // By itself it runs only on main, after both radars finished their morning (V2 starts when the radar
   // ends, the hunter when V2 ends), never on a clock of its own, and only to look: the sheet of such a
   // run is a practice sheet.
