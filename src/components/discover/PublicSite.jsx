@@ -8,6 +8,7 @@ import { LAZY_PAGE_TYPES, pageExport, preloadRoute, savesData } from "./pageChun
 import { parsePath } from "../../utils/routing.js";
 import { stripBase } from "../../lib/basePath.js";
 import { KeysPage } from "./keys";
+import { WatchPage } from "./watch";
 import { SignInPage } from "./signin";
 // 📖 The open proof ledger (/ledger): its own chunk, loaded only on that page.
 const LedgerPage = lazy(() => import("./openLedger.jsx"));
@@ -132,6 +133,8 @@ function pageSEO(route, graph, lang) {
       return section("join");
     case "keys":
       return section("keys");
+    case "watch":
+      return section("watch");
     case "signin":
       return { ...page("/signin", he ? "כניסה או הרשמה" : "Sign in or sign up", "כניסה לסטודיו של היוצרים עם מייל, או למנוי הרדאר עם מפתח גישה."), robots: "noindex,follow" };
     case "magic":
@@ -281,6 +284,9 @@ export default function PublicSite({ route, navigate }) {
       break;
     case "keys":
       page = <KeysPage />;
+      break;
+    case "watch":
+      page = <WatchPage />;
       break;
     case "signin":
       page = <SignInPage />;

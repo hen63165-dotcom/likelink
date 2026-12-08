@@ -131,6 +131,18 @@ export function TrendsFront({ children = null }) {
   );
 }
 
+/** 👀 The watch list's band (watch.jsx): one plain promise and the way in. */
+function WatchBand() {
+  const { L } = useL();
+  return (
+    <section className="txh-sec txh-watch" aria-labelledby="txh-watch-title">
+      <h2 id="txh-watch-title">{L("מבצע אמיתי או מזויף?", "A real deal or a fake one?")}</h2>
+      <p>{L("תפסיקי ליפול על מבצעים מזויפים. הרדאר רושם כל בוקר את המחיר האמיתי, וחותם אותו כך שאי אפשר לשנות אותו. הוסיפי מוצר למעקב, והטלפון שלך יקבל הודעה ברגע שהמחיר יורד באמת.", "Stop falling for fake sales. The radar records the real price every morning and seals it so it cannot change. Follow a product and your phone hears the moment its price really drops.")}</p>
+      <Go to="/watch" className="txh-watch-btn">{L("לרשימת המעקב שלי", "My watch list")}</Go>
+    </section>
+  );
+}
+
 export function StoreFront() {
   const { L, lang } = useL();
   const graph = useGraph();
@@ -165,6 +177,7 @@ export function StoreFront() {
             ))}
           </ul>
         </section>
+        <WatchBand />
         <p className="txh-fine">{L("#פרסומת · כל קישור לחנות הוא קישור שותפים, והמחיר שלכם נשאר אותו מחיר", "#ad · every store link is an affiliate link, and your price stays the same")}</p>
       </div>
     );
@@ -253,6 +266,7 @@ export function StoreFront() {
 
       {/* 6. The rest, in the shop's own order. */}
       <Row id="txh-picks" title={L("המומלצים של החנות", "The shop's picks")} sub={L("בסדר של החנות: חדשים, תמונה נקייה ומחיר שנבדק בחנות", "In the shop's order: new, a clean picture and a price checked at the store")} to="/products" link={L("לכל המוצרים", "All products")} products={s.picks} graph={graph} />
+      <WatchBand />
       <p className="txh-fine">{L("#פרסומת · כל קישור לחנות הוא קישור שותפים, והמחיר שלכם נשאר אותו מחיר", "#ad · every store link is an affiliate link, and your price stays the same")}</p>
     </div>
   );

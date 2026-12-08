@@ -172,3 +172,11 @@
 .lx .txh-small-grid .ll-ed-card-title { min-height: 2.9em; }
 .lx .txh-small-grid .ll-card-foot { margin-top: auto; }
 .lx .txh-small-grid .tx-card > div > .ll-ed-card-title:first-child { margin-top: 0; }
+
+/* 👀 The watch list's band. */
+.txh-watch { border: 1px solid var(--lx-line, #e4e4e7); padding: 20px 18px; display: grid; gap: 10px; max-width: 720px; }
+.txh-watch h2 { font-size: 20px; font-weight: 800; margin: 0; }
+.txh-watch p { margin: 0; line-height: 1.6; color: var(--lx-ink2, #3f3f46); }
+.txh-watch-btn { justify-self: start; background: #09090b; color: #fff; padding: 10px 18px; font-weight: 700; text-decoration: none; }
+.txh-watch-btn:focus-visible { outline: 2px solid #09090b; outline-offset: 3px; }
+:root[data-theme="dark"] .txh-watch-btn { background: #fafafa; color: #09090b; }
