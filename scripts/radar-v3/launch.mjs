@@ -26,6 +26,8 @@ export const NEWS_QUERIES = Object.freeze([
   '(launches OR unveils OR debuts) (perfume OR fragrance OR palette OR highlighter)',
   '"new collection" (bag OR shoes OR blush OR jewelry)',
   '(collaboration OR collab OR "teams up") (doll OR charm OR bag OR sneakers OR blush)',
+  // The first public sign of a collaboration is the tease, weeks before the release and the wave of posts.
+  '(teases OR "sneak peek" OR "coming soon" OR "first look") (collaboration OR collab OR doll OR bag OR blush OR sneakers)',
 ]);
 
 /** The last week's launch articles from GDELT: [{ title, domain, d }], or null when no question got a valid answer. */
