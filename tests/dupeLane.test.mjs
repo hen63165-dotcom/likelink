@@ -56,7 +56,9 @@ test("two a day at most (Israel time), and ≥ 95% satisfaction read at send", (
   const at = (iso, lane = "dupe", state = "SENT") => ({ channel: "telegram", lane, state, at: iso });
   const h = [at("2026-12-06T07:00:00Z"), at("2026-12-06T09:00:00Z", "main"), at("2026-12-05T22:30:00Z"), at("2026-12-05T21:59:00Z", "dupe", "FAILED")];
   assert.equal(dupesToday(h, { now: NOW }), 2, "22:30 UTC on 5.12 is already 6.12 in Israel; a failed send counts nothing");
-  assert.ok(dupesToday(h, { now: NOW }) >= DUPE_LANE.perDay);
+  // 9.12 (the owner: the channel is dupes only): up to four a day.
+  assert.equal(DUPE_LANE.perDay, 4);
+  assert.ok(dupesToday(h, { now: NOW }) < DUPE_LANE.perDay);
   assert.equal(dupesToday(h, { now: Date.parse("2026-12-07T08:00:00Z") }), 0);
   assert.equal(dupeSatisfied({ sat: "97+" }), true);
   assert.equal(dupeSatisfied({ sat: "95+" }), true);
@@ -71,10 +73,13 @@ test("the post says it is a dupe, and nothing about the market being open", () =
   assert.doesNotMatch(card.lines.join("\n"), /פתוח|רווי|מודעות דומות/);
 });
 
-test("wired: the runner tries the lane after the main lane, marks the claim, checks satisfaction; the photo check reads dupes", () => {
+test("wired (9.12: dupes only, dupes first): the runner tries the lane before the main lane, marks the claim, checks satisfaction; the photo check reads dupes", () => {
   const run = readFileSync("api/autopilot.mjs", "utf8");
-  assert.match(run, /import \{ DUPE_LANE, dupePlan, dupeSatisfied, dupesToday \} from "\.\.\/src\/lib\/growth\/dupeLane\.js"/);
-  assert.match(run, /if \(!sel\.pick && sel\.reason !== "too_soon" && dupes\.length\)/, "the main lane first; never inside the 90-minute gap");
+  assert.match(run, /import \{ DUPE_LANE, dupePlan, dupeSatisfied, dupesToday, isDupe \} from "\.\.\/src\/lib\/growth\/dupeLane\.js"/);
+  assert.match(run, /let sel = dupes\.length \? selectNext\(dupes,/, "dupes first");
+  assert.match(run, /if \(!sel\.pick && sel\.reason !== "too_soon"\)/, "never inside the 90-minute gap");
+  assert.match(run, /ranked = ranked\.filter\(isDupe\);/, "the main lane holds only dupes");
+  assert.match(run, /kvGet\("shelf:dupes"\)/, "the trend shelf's dupes of the morning");
   assert.match(run, /pick\.lane === "dupe" && !dupeSatisfied\(facts\) \? "dupe_satisfaction_at_send"/);
   assert.match(run, /lane: pick\.lane === "dupe" \? "dupe" : "main"/);
   assert.match(run, /dupesToday\(hist\.value, \{ now \}\) < DUPE_LANE\.perDay/);

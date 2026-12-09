@@ -18,3 +18,14 @@ export function channelCandidate(d = {}) {
     heat: { score: null }, buy: { score: null }, of: 1,
   };
 }
+
+/**
+ * A trend-shelf dupe of the morning (kv `shelf:dupes`, op=shelf-dupes; the owner, 9.12) as the channel engine's
+ * candidate: the same fields as a birth dupe, its trend the look itself, so two posts in a row are two looks.
+ */
+export function shelfCandidate(d = {}) {
+  const c = channelCandidate(d);
+  if (!c) return null;
+  const look = String(d.look || "").replace(/[^a-z0-9-]/gi, "").slice(0, 40);
+  return { ...c, source: "shelf_dupe", trend: { key: `look:${look || c.itemId}` }, lookHe: d.lookHe ? String(d.lookHe).slice(0, 60) : null };
+}

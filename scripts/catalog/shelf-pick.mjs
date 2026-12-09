@@ -50,7 +50,7 @@ export const SHELF = Object.freeze({
 
 // The site's dupe lane: the channel lane's own numbers (DUPE_LANE), never looser.
 export const SHELF_DUPES = Object.freeze({
-  perDay: DUPE_LANE.perDay,
+  perDay: 2, // the site adds at most two a day (the channel posts up to DUPE_LANE.perDay)
   minWeekPct: DUPE_LANE.minWeekPct,
   minOrders: DUPE_LANE.minOrders,
   // Only the market's refusals: everything else (identity, mass, cooling, noise) already refused it before.
@@ -102,6 +102,25 @@ export function chooseDupes(dupes = [], { picks = [], onSite = new Set(), withTe
   const room = Math.max(0, Math.min(rules.perDay, shelf.perDay - picks.length));
   const pool = dupes.filter((c) => !taken.has(c.look) && !ids.has(String(c.id)));
   return choose(pool, { onSite, withText, rules: { ...shelf, perDay: room } }).map((c) => ({ ...c, lane: "dupe" }));
+}
+
+/**
+ * Pure: the channel's dupes of the morning (the owner, 9.12: "לא רק ברנד דיופ אלא כל דיופ בעולם שהוא טרנד חם ולהיט וכל
+ * פעם משודרג בהתאם ליום ולטרנד"): every look-alike that passed the gate's checks before the market (identity, under
+ * 5,000 orders, hot by two readings, beyond noise), at the dupe lane's bar, at or under its look's median price —
+ * open or saturated alike — the two fastest of each look, the fastest first, ≤ `max`. The channel screens the photos.
+ */
+export function channelDupes(ok = [], medians = new Map(), { rules = SHELF_DUPES, max = 20, perLook = 2 } = {}) {
+  const byLook = new Map();
+  const out = [];
+  for (const c of [...ok].sort((a, b) => (b.rise || 0) - (a.rise || 0))) {
+    if (out.length >= max) break;
+    if (!(Number(c.rise) >= rules.minWeekPct && Number(c.orders) >= rules.minOrders && worthwhile(c, medians))) continue;
+    if ((byLook.get(c.look) || 0) >= perLook) continue;
+    byLook.set(c.look, (byLook.get(c.look) || 0) + 1);
+    out.push({ itemId: String(c.id), title: String(c.title || "").slice(0, 160), image: c.image || null, look: c.look, lookHe: c.he || null, weekPct: c.rise, orders: c.orders });
+  }
+  return out;
 }
 
 /** Pure: the median shekel price of each look's listings (the quality floor already passed in look-candidates.mjs). */
@@ -254,8 +273,21 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     dupeCandidates: dupeCands.length,
     chosen: picks.map((p) => ({ id: p.id, look: p.look, lane: p.lane || "main", orders: p.orders, weekPct: p.rise, from: p.momentum?.from, ordersBefore: p.momentum?.ordersBefore, similar: p.market?.similar, phrase: p.market?.phrase })),
   };
+  // The channel's dupes of the morning, to the server from main only (op=shelf-dupes, AUTOPILOT_SECRET).
+  const forChannel = channelDupes(ok, medians);
+  report.channelDupes = forChannel.length;
+  if (process.env.GITHUB_REF === "refs/heads/main" && process.env.AUTOPILOT_SECRET) {
+    try {
+      const r = await fetch("https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=growth-engine&op=shelf-dupes", {
+        method: "POST", headers: { authorization: `Bearer ${process.env.AUTOPILOT_SECRET}`, "content-type": "application/json" },
+        body: JSON.stringify({ items: forChannel }), signal: AbortSignal.timeout(20_000),
+      });
+      report.channelDupesSent = r.ok ? forChannel.length : `http_${r.status}`;
+    } catch (err) { report.channelDupesSent = String(err?.message || err).slice(0, 40); }
+  }
   writeFileSync(process.env.SHELF_OUT || "shelf-picks.json", JSON.stringify(picks, null, 1));
   writeFileSync(process.env.SHELF_REPORT || "shelf-report.json", JSON.stringify(report, null, 1));
+  console.error(`channel dupes of the morning: ${forChannel.length}${report.channelDupesSent === undefined ? " (sent from main only)" : ` · sent: ${report.channelDupesSent}`}`);
   console.error(`shelf ${today}: ${cands.length} candidates, ${fresh.length} new to the shop · ${JSON.stringify(report.verdicts)} · ${picks.length} chosen (${dupePicks.length} by the dupe lane of ${dupeCands.length})${picks.length ? `: ${picks.map((p) => `${p.look}${p.lane === "dupe" ? " (dupe)" : ""} +${p.rise}%/wk`).join(", ")}` : " (עוד שקט)"}`);
   console.log(picks.map((p) => p.id).join(","));
 }

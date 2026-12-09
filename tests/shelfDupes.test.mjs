@@ -10,7 +10,7 @@ import { DUPE_LANE } from "../src/lib/growth/dupeLane.js";
 test("the site's dupe lane uses the channel lane's own numbers, never looser", () => {
   assert.equal(SHELF_DUPES.minWeekPct, DUPE_LANE.minWeekPct);
   assert.equal(SHELF_DUPES.minOrders, DUPE_LANE.minOrders);
-  assert.equal(SHELF_DUPES.perDay, DUPE_LANE.perDay);
+  assert.equal(SHELF_DUPES.perDay, 2, "the site adds two a day; the channel posts up to DUPE_LANE.perDay");
   assert.deepEqual([...SHELF_DUPES.marketReasons].sort(), ["already_buzzing", "kind_saturated", "saturated_sellers"]);
 });
 
@@ -48,4 +48,12 @@ test("the shelf runs the dupe lane through the same price and photo checks", () 
   assert.match(src, /dupe_price_above_look_median/);
   assert.match(src, /screenListing\(c, \{ marks: SHELF\.needsHerEye/);
   assert.match(src, /chooseDupes\(dupeScreened, \{ picks: mainPicks/);
+});
+
+test("the channel's dupes of the morning: hot, at the lane's bar, at or under the look's median, two a look", async () => {
+  const { channelDupes } = await import("../scripts/catalog/shelf-pick.mjs");
+  const med = new Map([["hoops", 20], ["claw", 10]]);
+  const c = (id, look, rise, orders, price) => ({ id, look, rise, orders, price, title: `t${id}` });
+  const out = channelDupes([c("1", "hoops", 90, 900, 18), c("2", "hoops", 80, 900, 19), c("3", "hoops", 70, 900, 15), c("4", "claw", 60, 900, 12), c("5", "claw", 50, 400, 9), c("6", "claw", 15, 900, 9)], med);
+  assert.deepEqual(out.map((x) => x.itemId), ["1", "2"], "two a look; over the median, under 500 orders or under +20% never");
 });

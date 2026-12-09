@@ -5,7 +5,7 @@ import { freshForChannel, hotOnlyPool, lookPool } from "../src/lib/growth/hotGat
 import { ENGINE, claimOf, hebrewName, instagramPackage, planChannels, selectNext, settleClaim, withClaim } from "../src/lib/growth/channelEngine.js";
 import { CARD, channelCard, cleanPhotoOf } from "../src/lib/growth/channelCard.js";
 import { dealsPost, cleanPhotosOf } from "../src/lib/growth/dealsPost.js";
-import { DUPE_LANE, dupePlan, dupeSatisfied, dupesToday } from "../src/lib/growth/dupeLane.js";
+import { DUPE_LANE, dupePlan, dupeSatisfied, dupesToday, isDupe } from "../src/lib/growth/dupeLane.js";
 import { identityRefusal } from "../src/lib/growth/storeGate.js";
 import { DAYLIGHT, QUIET_NOTE, nextOpenSlot, quietNow } from "../src/lib/growth/quietHours.js";
 import { aliexpressItemFacts, aliexpressShortLink } from "./_utils/aliexpressAffiliate.mjs";
@@ -1207,7 +1207,11 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   // word on it (coupons, banners, a seller's text) — the map `channel:photos`, written by Actions → "Channel photos".
   const photos = await kvGet("channel:photos").catch(() => null);
   for (const c of plan.ranked) if (!gateOf(c) && !blocked.has(String(c.itemId)) && !cleanPhotoOf(photos, c.itemId, { now })) tried.push({ itemId: c.itemId, reason: "photo_unchecked" });
+  // ✨ The owner's channel posts dupes only (the owner, 9.12: "זה לא דיופים זה לא מושך… לא רק ברנד דיופ אלא כל דיופ בעולם
+  // שהוא טרנד חם ולהיט"): a main-lane candidate that is not a look-alike (a soap dispenser, a gadget) stays out.
+  for (const c of plan.ranked) if (!isDupe(c)) tried.push({ itemId: c.itemId, reason: "not_a_dupe" });
   let ranked = plan.ranked.filter((c) => !gateOf(c) && !blocked.has(String(c.itemId)) && cleanPhotoOf(photos, c.itemId, { now }));
+  ranked = ranked.filter(isDupe);
   // ✨ The dupe lane (dupeLane.js, the owner, 6.12): look-alikes the market check refused as saturated, back at the
   // highest bar, through the same identity check, blocklist and clean photo; two a day at most, after the main lane.
   const dupe = dupePlan(board, products, { now, siteOrigin: origin });
@@ -1218,8 +1222,11 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   // by the hunter, after the dupe lane's own candidates and under the same daily cap, identity check and clean photo.
   if (dupeRoom) {
     const { channelCandidate } = await import("../src/lib/growth/birthDupeLane.js");
+    const { shelfCandidate } = await import("../src/lib/growth/birthDupeLane.js");
     const { identityRefusal } = await import("../src/lib/growth/storeGate.js");
-    const born = ((await kvGet("hunter:birth-dupes").catch(() => null))?.items || []).map(channelCandidate).filter(Boolean);
+    // The trend shelf's dupes of the morning (68 looks read every day) first, then the hunter's birth dupes.
+    const shelf = ((await kvGet("shelf:dupes").catch(() => null))?.items || []).map(shelfCandidate).filter(Boolean);
+    const born = [...shelf, ...((await kvGet("hunter:birth-dupes").catch(() => null))?.items || []).map(channelCandidate).filter(Boolean)];
     for (const c of born) {
       const why = identityRefusal(c.title) || (blocked.has(String(c.itemId)) ? "guard_blocked" : null) || (!cleanPhotoOf(photos, c.itemId, { now }) ? "photo_unchecked" : null);
       if (why) { tried.push({ itemId: c.itemId, reason: `birth:${why}` }); continue; }
@@ -1233,10 +1240,11 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   const gated = { ...plan, instagram: { ...ig, pkg: ig.pick ? instagramPackage(ig.pick) : null } };
   gated.dupe = { version: dupe.version, room: dupeRoom, counts: dupe.counts, ready: dupes.length, ranked: dupe.ranked, rejected: dupe.rejected };
   for (let attempt = 0; attempt < 3; attempt++) {
-    let sel = selectNext(ranked, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
-    if (!sel.pick && sel.reason !== "too_soon" && dupes.length) {
-      const d = selectNext(dupes, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
-      if (d.pick) sel = d;
+    // Dupes first (the owner, 9.12): the dupe lane's look-alikes, then the main lane's (which holds only dupes now).
+    let sel = dupes.length ? selectNext(dupes, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now }) : { pick: null, reason: "no_dupe" };
+    if (!sel.pick && sel.reason !== "too_soon") {
+      const m = selectNext(ranked, Array.isArray(hist.value) ? hist.value : [], { channel: "telegram", now });
+      if (m.pick || m.reason === "too_soon") sel = m;
     }
     if (!sel.pick) {
       await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(gated, { tried, sent: null })).catch(() => {});
