@@ -1,0 +1,81 @@
+name: Jewel render
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/marketing/jewel-render/**', '.github/workflows/jewel-render.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jewel-render-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/marketing/jewel-render
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Blender as a Python module
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 >/dev/null
+          pip install -q bpy==5.3.1 scipy numpy
+      - name: Render this part's frames
+        working-directory: scripts/marketing/jewel-render
+        run: |
+          read RES SAMPLES TOTAL PARTS < <(python -c "import json;j=json.load(open('job.json'));print(j['res'],j['samples'],j['total'],j['parts'])")
+          LIST=$(python -c "print(','.join(str(f) for f in range(1,$TOTAL+1) if (f-1)%$PARTS==${{ matrix.part }}))")
+          python scene.py res=$RES samples=$SAMPLES total=$TOTAL frames=$LIST out=$GITHUB_WORKSPACE/frames 2>&1 | grep -E "^frame |tilt|Error|Traceback"
+          ls $GITHUB_WORKSPACE/frames | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.part }}
+          path: frames
+          retention-days: 3
+
+  reel:
+    needs: frames
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/marketing/jewel-render
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q numpy scipy pillow
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: frames
+      - name: Make the reel
+        run: |
+          NAME=$(python -c "import json;print(json.load(open('scripts/marketing/jewel-render/job.json'))['name'])")
+          echo "NAME=$NAME" >> $GITHUB_ENV
+          ls frames | wc -l
+          python scripts/marketing/jewel-render/post.py frames "$NAME.mp4" scripts/marketing/jewel-render/endcard.png
+          ffprobe -v error -show_entries format=duration:stream=codec_name,width,height -of compact "$NAME.mp4"
+          ffmpeg -v error -i "$NAME.mp4" -vf "fps=1,scale=216:-1,tile=8x2" -frames:v 1 "$NAME-sheet.jpg"
+          tar -cf "$NAME-frames.tar" -C frames .
+      - name: Put it on the preview release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view jewel-render-preview >/dev/null 2>&1 || gh release create jewel-render-preview --prerelease --title "Jewel render preview" --notes "3D render reels for review. Nothing here is posted."
+          gh release upload jewel-render-preview "$NAME.mp4" "$NAME-sheet.jpg" "$NAME-frames.tar" --clobber
