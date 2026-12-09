@@ -628,12 +628,15 @@ export function RadarHome() {
       {/* 0. The upgrade from the owner's prototype (9.12): the trust strip and the switch that decides which half
           opens first — the shop for buyers, the radar for merchants (HomeUpgrade.jsx). */}
       <TrustStrip pulse={pulse} board={board} />
+      {/* The answer to "why here and not straight at the store" comes first (9.12, the owner: "what is missing for
+          people to stay and buy"; 7 visitors from the Instagram bio, 0 checks): the radar's daily price record and
+          the check of a link, before the switch and the shop. */}
+      <SB name="SaleTruth" reset={rk}><SaleTruth /></SB>
       <div className="hu-top"><ModeSwitch mode={mode} onChange={setMode} /></div>
       {mode === "merchants" ? radarPart : null}
       {/* 1. Above the fold: the shop, the way a big fashion store opens (the owner, 6.12, with Terminal X's pages:
           "why is there a circle with the radar and then a circle with earrings at the top — it is not what I asked").
           The story circles left the home; the radar's check follows the shop as its own band. */}
-      <SB name="SaleTruth" reset={rk}><SaleTruth /></SB>
       <SB name="StoreFront" reset={rk}><StoreFront /></SB>
       <SB name="Collection" reset={rk}><Collection /></SB>
       {mode === "merchants" ? null : radarPart}
