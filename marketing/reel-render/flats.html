@@ -68,7 +68,9 @@ html,body{width:1080px;height:1920px;overflow:hidden;font-family:H,sans-serif;ba
 <div class="flash" id="flash"></div>
 <div class="tag"><span>מחירים בשקלים לפי רישום הראדאר · #פרסומת · קישור שותפים</span><span class="logo">LIKELINK</span></div>
 <script>
-const IMG=new URLSearchParams(location.search).get("img")||"";
+// Only a store photo over https (the render passes the product's own AliExpress picture).
+const safeImg=(u)=>{try{const x=new URL(String(u||""));return x.protocol==="https:"&&/(^|\.)(aliexpress-media\.com|alicdn\.com)$/.test(x.hostname)?x.href:"";}catch(e){return "";}};
+const IMG=safeImg(new URLSearchParams(location.search).get("img"));
 document.getElementById("img").src=IMG;
 const DATA=[["26.11",48.77],["27.11",47.92],["28.11",47.92],["29.11",47.86],["30.11",47.92],["1.12",47.92],["2.12",47.71],["3.12",47.46],["4.12",60.9],["5.12",60.9],["6.12",60.9],["7.12",55.39],["8.12",52.4]];
 const SC=[["a",0,3.4],["b",3.4,9.6],["c",9.6,13.0],["d",13.0,16.4],["e",16.4,20]];

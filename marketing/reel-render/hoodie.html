@@ -68,7 +68,9 @@ html,body{width:1080px;height:1920px;overflow:hidden;font-family:H,sans-serif;ba
 <div class="flash" id="flash"></div>
 <div class="tag"><span>מחירים בשקלים לפי רישום הראדאר · #פרסומת · קישור שותפים</span><span class="logo">LIKELINK</span></div>
 <script>
-const Q=new URLSearchParams(location.search);document.getElementById("img").src=Q.get("img")||"";document.getElementById("img2").src=Q.get("img2")||"";
+// Only a store photo over https (the render passes the product's own AliExpress pictures).
+const safeImg=(u)=>{try{const x=new URL(String(u||""));return x.protocol==="https:"&&/(^|\.)(aliexpress-media\.com|alicdn\.com)$/.test(x.hostname)?x.href:"";}catch(e){return "";}};
+const Q=new URLSearchParams(location.search);document.getElementById("img").src=safeImg(Q.get("img"));document.getElementById("img2").src=safeImg(Q.get("img2"));
 const DATA=[["26.11",188.69],["27.11",185.39],["28.11",185.39],["29.11",185.39],["30.11",185.39],["1.12",185.39],["2.12",184.69],["3.12",183.9],["4.12",227.99],["5.12",227.69],["6.12",227.69],["7.12",197.9],["8.12",199.39]];
 const SC=[["a",0,3.4],["b",3.4,9.6],["c",9.6,13.0],["d",13.0,16.4],["e",16.4,20]];
 const ease=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3);
