@@ -5826,6 +5826,41 @@
     },
     "importSource": "aliexpress-owner-link",
     "originalPrice": 263.68
+   },
+   {
+    "id": "ae-1005010285569235",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "כובע באלקלבה קוריאני לנשים, כובע גרב, צעיף, כיסוי ראש, חם ומעובה, מגן צוואר, אביזרי חורף, סרוג",
+    "price": 19.79,
+    "currency": "ILS",
+    "category": "Other",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/S58aecb17519d4ef3a9c34af4f77ef8c4Q.jpg",
+    "affiliateUrl": "https://s.click.aliexpress.com/s/pyFri10M6ltAv61YZY9TfrxiDaaFXRreuZWJMeLtD8jig1wPxn51K2eq59ds8iT5Wl5L3w5KJyrl7SjOO3B0oJ0Xjwnc7n8AQA7gf5qnT4sCyU05LNms9JvyWQNFHNKtzBcoBpSguMg3UBR1FOODkmGTloXosMhqhnKgzzuJPYPxewVvzupiAiKSJA5SK0iQRxmaQ7UPG0AP2HC7uLitVpvXIfjMl7RnsnN7B8FrGfP9TWP7emQeaXV90Bp9fLEiLe5mOF3ZxRkgXTxDel4NhdR1WLVYSoygR9Mm1fajL9UmwmCVRVHwLPp0N3Co8MdQ5zuuwVPR9Lwd2WxPBvHUegOldC6SBEgXrFf6GQ4dV66drOHHf2AhmJ3Xa00W600b1KuRGyx8vn5L2CwTAG9tVBfSXGzU8TOUJyZwXhzjIh8WvQiwULfeMmXcOesunA1LqSiZUYpTZwKvqg19rc5rIekz8lU6f9wnqmFqSN0TGFfL8DJC8QknLcOlnahmzUA073r6ZtupAiJeglfexnqBF3g5H9aY89IBA93a14wnyzOYeMpDolElUD64v7Gxv5BFWAQiHocSbNyUCChRUK22K44Yw0L4QIQlVy1fq2auMNLlEG5wPbitnmIpkWBp8jFA7A9ELj5lKPFCYYqYunPTHkhrkg0PxaAt3NJEk7DeWyXQtbrq2Wv8LP1F9ISZFYXWZj1Xbd6KkyHtUZAGpPlq2RPk4rQN36WnkfJ3sZ7MmNSuOgXZM8DTuAlIJHM69sKC4BUUc3q9lyi8pz6GTcid61TxW41xePJ5OSugAArA6O6y2d29w7z2zWdnfTrUHKljWhknaimgiNmkdhOIpkNfuFZrU1PdV2P16KIa7uM3MGU1y1EPYue5cO2K1MV76aOw7ma38YnguCr5NvaxNDegKlqXdNqp6k4M5kZsdvFtxlGdDo4y8cvT2h4Dj6CIFy8muzXNJQoc507MHMxEo6NYOT0aGysT8xxAd6PTWwt1hOr8Kp3nY00mouNhROa1HJs41YKyStzT",
+    "createdAt": 1796845915667,
+    "updatedAt": 1796845915667,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005010285569235",
+     "itemUrl": "https://he.aliexpress.com/item/1005010285569235.html?pdp_npi=6%40dis%21ILS%2140.80%2119.79%21%21%2181.80%2139.68%21%402140d36117968459164417565e0fa6%2112000051791766799%21affd%21%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-09T19:51:55.667Z"
+    },
+    "importSource": "aliexpress-trend-board",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-09T19:51:55.667Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/S58aecb17519d4ef3a9c34af4f77ef8c4Q.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sc62a71d8ecbf4aea9aa247fa1c93f7429.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S2c9c2a2f0fde4280a0f5ea3f58ef2516N.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sd752bc41d79849b88dd98d71d5eab3e8o.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S460fe690adc64fabbf3cab5896b73993E.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S3f3ffbbd37c54e2c96cfe836ddd78a6dX.jpg"
+    ],
+    "originalPrice": 40.8,
+    "aliexpressId": "1005010285569235"
    }
   ],
   "marketplace:marketers": [
