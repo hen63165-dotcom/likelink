@@ -178,6 +178,10 @@ export function find(outDir, words, { env = process.env } = {}) {
   const hunterFile = join(outDir, "hunter.enc");
   if (existsSync(hunterFile)) {
     const mine = JSON.parse(openAny(readFileSync(hunterFile), keys).files["hunter.json"] || "{}");
+    const births = Object.keys(mine.birth?.book || {}).length;
+    const picks = (mine.sheets || []).reduce((n, sh) => n + (sh.picks || []).length, 0);
+    const named = (mine.sheets || []).reduce((n, sh) => n + (sh.picks || []).filter((p) => p.name).length, 0);
+    console.log(`find: scanned ${births} births, ${(mine.sheets || []).length} sheets with ${picks} picks (${named} with a name); hunter keys: ${Object.keys(mine).join(", ")}`);
     for (const [k, b] of Object.entries(mine.birth?.book || {})) if (has(`${k} ${b.name || ""}`)) hits.push({ where: "birth", d: b.born, name: b.name || k, more: `${(b.doors || []).length} doors${b.grade ? ` · ${b.grade}` : ""}` });
     for (const sh of mine.sheets || []) for (const pk of sh.picks || []) if (has(`${pk.key} ${pk.name || ""}`)) hits.push({ where: sh.trial ? "practice sheet" : "sealed sheet", d: sh.d, name: pk.name || pk.key, more: `${pk.role || ""}${pk.grade ? ` · ${pk.grade}` : ""}` });
   } else console.log("find: the hunter's own file was not downloaded");
