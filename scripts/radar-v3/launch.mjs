@@ -205,8 +205,10 @@ export function find(outDir, words, { env = process.env } = {}) {
   for (const h of hits) { const k = `${h.where}|${h.name}`; if (!uniq.has(k) || uniq.get(k).d > h.d) uniq.set(k, h); }
   hits.splice(0, hits.length, ...uniq.values());
   hits.sort((a, b) => (a.d < b.d ? -1 : 1));
+  // The run log is public: each hit says its day, its book and a 12-hex fingerprint of its name (SHA-256), never the
+  // name itself or its look (the hunter's rule: counts and fingerprints only). The words asked are the asker's own.
   console.log(`find "${words}": ${hits.length} sealed`);
-  for (const h of hits.slice(0, 40)) console.log(`  ${h.d} · ${h.where} · ${h.name} · ${h.more}`);
+  for (const h of hits.slice(0, 40)) console.log(`  ${h.d} · ${h.where} · name ${createHash("sha256").update(String(h.name)).digest("hex").slice(0, 12)}`);
   return hits;
 }
 
