@@ -25,7 +25,22 @@ import { unknownCheck } from "../../src/lib/growth/freshRisers.js";
 import { ASIA } from "../../src/lib/growth/asiaSignal.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
 import { OTS_CALENDARS, hexBytes, otsProof, toBase64 } from "../../src/lib/growth/radarSeal.js";
-import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
+import { aeBanSeconds, aeCall as aeCallRaw, aeEnv, aeErrorCode } from "../../api/_utils/aliexpressAffiliate.mjs";
+
+// 🧾 The store's answers this run, by outcome (9.12: every market read of the morning failed and nothing said why).
+// A short frequency ban that names its seconds (≤ 10) is waited out and asked again, twice at most, like the
+// radar's own run; every other refusal keeps its code. Counts only, never a key.
+export const STORE_ASKS = { answered: 0, empty: 0, refused: {} };
+const refuse = (code) => { STORE_ASKS.refused[code] = (STORE_ASKS.refused[code] || 0) + 1; };
+async function aeCall(method, biz, opts) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await aeCallRaw(method, biz, opts); } catch (err) {
+      const ban = aeBanSeconds(err);
+      if (ban === null || ban > 10 || attempt >= 2) { refuse(aeErrorCode(err)); throw err; }
+      await new Promise((ok) => setTimeout(ok, Math.max(1, ban) * 1000 + 500));
+    }
+  }
+}
 import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { loadEye } from "./eye.mjs";
 import { controlPass, lookPass, namePass, readAgain, storyPass } from "./look.mjs";
@@ -146,9 +161,9 @@ export async function measureName(name, { e, suggest, fetchImpl, pages = 1 }) {
     try {
       const res = await aeCall(SEARCH, { keywords: name, tracking_id: e.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "50", ...(page > 1 ? { page_no: String(page) } : {}), sort: "LAST_VOLUME_DESC" }, { env: e, fetchImpl, now: Date.now() });
       const rr = res?.aliexpress_affiliate_product_query_response?.resp_result;
-      if (Number(rr?.resp_code) === 200) { if (page === 1) similar = Number(rr.result?.total_record_count); const raw = rr.result?.products?.product; all.push(...(Array.isArray(raw) ? raw : raw ? [raw] : [])); read = page; }
-      else if (Number(rr?.resp_code) === 405) { if (page === 1) similar = 0; read = page; break; }
-      else break;
+      if (Number(rr?.resp_code) === 200) { STORE_ASKS.answered++; if (page === 1) similar = Number(rr.result?.total_record_count); const raw = rr.result?.products?.product; all.push(...(Array.isArray(raw) ? raw : raw ? [raw] : [])); read = page; }
+      else if (Number(rr?.resp_code) === 405) { STORE_ASKS.empty++; if (page === 1) similar = 0; read = page; break; }
+      else { refuse(rr ? `resp_${Number(rr.resp_code) || "x"}` : "no_answer"); break; }
     } catch { break; }
     // A further page is asked only while the store matched more than the pages already read hold.
     if (!Number.isFinite(similar) || similar <= page * AHEAD.pageSize) break;
@@ -540,6 +555,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const bd = net && env.HUNTER_BIRTH_DUPES !== "0" ? await birthDupePass({ mine, today, env, fetchImpl, log }) : { tally: null, ready: [] };
   // HUNTER_RACE=0 turns the race off (its reads are its own: the hunter's other passes are unchanged by it).
   const raceT = env.HUNTER_RACE === "0" ? null : await racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames, practice: env.HUNTER_RACE_PRACTICE === "1", seal: sealing, stamp: net ? (sha) => stamp(sha, fetchImpl) : null });
+  if (net) log(`store asks so far: answered ${STORE_ASKS.answered} · empty ${STORE_ASKS.empty} · refused ${Object.entries(STORE_ASKS.refused).map(([k, v]) => `${k} ${v}`).join(", ") || "0"}`);
 
   // The market's own answer, for the candidates and as many of the control pool as the sheet may need.
   let checks = {};
