@@ -522,7 +522,7 @@
       ]
     },
     {
-      "source": "/audit",
+      "source": "/(audit|five)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -539,7 +539,7 @@
       ]
     },
     {
-      "source": "/audit.(json|py)",
+      "source": "/(audit.json|audit.py|five.json)",
       "headers": [
         {
           "key": "Access-Control-Allow-Origin",

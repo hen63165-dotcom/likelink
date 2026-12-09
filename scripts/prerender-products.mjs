@@ -231,6 +231,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const kit = auditKit(radarBoard, { v2, v2Bundle });
     writeFileSync(join(ROOT, "dist/audit.json"), `${JSON.stringify(kit, null, 1)}\n`);
     writeFileSync(join(ROOT, "dist/audit.html"), auditHtml(kit));
+    // 🏁 The five conditions (src/lib/radar/fiveConditions.js; the owner, 9.12): each condition an outside audit named
+    // for leading the market, measured from the same board and Radar 2's public seat counter; an unread counter is
+    // "in test", never a pass.
+    const { fiveConditions, fiveHtml } = await import("../src/lib/radar/fiveConditions.js");
+    let plans = null;
+    try {
+      const res = await fetch(`${PRODUCTION_ORIGIN}/api/v2/plans`, { signal: AbortSignal.timeout(8000) });
+      if (res.ok) plans = await res.json();
+    } catch { /* condition 5 stays in test */ }
+    const five = fiveConditions(radarBoard, { plans });
+    writeFileSync(join(ROOT, "dist/five.json"), `${JSON.stringify(five, null, 1)}\n`);
+    writeFileSync(join(ROOT, "dist/five.html"), fiveHtml(five));
   }
   // /llms.txt carries the radar's record as of this build (radarDataset.js auditLines); without a
   // readable board the marker line is simply removed.
