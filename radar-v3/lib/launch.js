@@ -58,6 +58,9 @@ export const HOUSES = Object.freeze([
   "laneige", "dyson", "stanley", "skims", "zara", "h&m", "mango", "uniqlo", "nike", "adidas", "new balance", "on running", "hoka",
   "lululemon", "alo yoga", "crocs", "ugg", "birkenstock", "pandora", "swarovski", "tiffany", "cartier", "van cleef", "rolex", "casio",
   "le creuset", "smeg", "apple", "samsung",
+  // collectible and toy lines whose launches and collaborations go viral (the owner, 9.12: a fashion house's doll
+  // collaboration). Their characters are never a dupe (storeGate characterRefusal); only a plain look is ever named.
+  "cult gaia", "bratz", "barbie", "pop mart", "labubu", "jellycat", "sonny angel", "smiski", "squishmallows", "owala", "stanley cup",
 ].map((h) => h.toLowerCase()));
 
 // The kinds of thing a look-alike can be made of (singular and plural forms read alike).
@@ -68,7 +71,7 @@ export const NOUNS = Object.freeze([
   "slipper", "ballet flat", "mule", "heel", "clog", "sunglasses", "glasses", "watch", "bracelet", "necklace", "earring", "ring",
   "charm", "keychain", "hair clip", "claw clip", "headband", "scarf", "beanie", "cap", "hat", "jacket", "coat", "cardigan",
   "sweater", "hoodie", "dress", "skirt", "jeans", "trousers", "pants", "leggings", "tumbler", "bottle", "mug", "lamp", "candle",
-  "phone case", "earbuds", "headphones",
+  "phone case", "earbuds", "headphones", "doll", "bag charm", "plush", "figure", "blind box",
 ]);
 
 // Plain describing words a look can be told by: colours, finishes, materials, shapes. A phrase keeps only these.
@@ -82,6 +85,7 @@ export const DESCRIBERS = Object.freeze([
   "zebra", "cow", "animal print", "liquid", "cream", "stick", "balm", "gel", "tinted", "color changing", "colour changing", "ph",
   "mood", "glow", "dewy", "jelly", "cloud", "pillow", "platform", "wedge", "pointed", "slingback", "mesh", "strappy", "cargo", "wide",
   "barrel", "flared", "cropped", "pleated", "ribbed", "cable", "charm", "chain", "hoop", "pendant", "tennis", "signet", "stackable",
+  "fuzzy", "furry", "plushie", "wooden", "bamboo", "rattan", "acrylic", "beaded",
   "newspaper", "print", "printed", "rosy", "rose", "blushing", "sheer", "frosted", "crystal", "studded", "beaded", "raffia", "straw",
 ]);
 
@@ -319,5 +323,6 @@ export function launchLeads(book = {}, { rules = LAUNCH } = {}) {
 // caught, never only by its own picks. Data, read by the tests and the run's log.
 export const MISSES = Object.freeze([
   Object.freeze({ seen: "2026-12-09", what: "a luxury house's blue blush, viral on Instagram", radar: "no sealed call; 15 plain blush listings, none blue or colour-changing", door: "launch" }),
+  Object.freeze({ seen: "2026-12-09", what: "a fashion house's collaboration with a doll line: fuzzy fashion dolls sold as the next big collectible", radar: "no sealed call; no plain fashion-doll charm on AliExpress (8.12 search)", door: "launch (collaborations)" }),
   Object.freeze({ seen: "2026-12-07", what: "a watch every celebrity in Israel wore for weeks before a fan page called it a trend", radar: "no sealed call", door: "birth (Israel's boxes, 8.12)" }),
 ]);

@@ -25,6 +25,7 @@ export const NEWS_QUERIES = Object.freeze([
   '(launches OR unveils OR debuts) (sunglasses OR watch OR bracelet OR earrings)',
   '(launches OR unveils OR debuts) (perfume OR fragrance OR palette OR highlighter)',
   '"new collection" (bag OR shoes OR blush OR jewelry)',
+  '(collaboration OR collab OR "teams up") (doll OR charm OR bag OR sneakers OR blush)',
 ]);
 
 /** The last week's launch articles from GDELT: [{ title, domain, d }], or null when no question got a valid answer. */
