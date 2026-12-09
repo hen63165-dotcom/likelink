@@ -12,6 +12,8 @@
 # The API (Supabase Edge Function "api", which runs the api/*.mjs handlers).
 # Proxied so the site stays first-party: same origin, same /r tracking links.
 /api/*           https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/:splat   200
+# The channel's buy button: counts a person's press, then forwards to that post's own store link (clickLedger.js).
+/out/*           https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=out&p=:splat   200
 # /r is a static, server-free forwarder (public/r.html + r.js): it reads the
 # catalog copy the site ships and forwards only to a catalog product link, so a
 # shared link reaches the store even while the cloud is unavailable.

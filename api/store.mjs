@@ -1120,6 +1120,11 @@ export default async function handler(req, res) {
     const { default: keysHandler } = await import('./_utils/keysHandler.mjs');
     return keysHandler(req, res);
   }
+  // 🖱️ The channel's buy button (/out/<post id>, src/lib/growth/clickLedger.js): a person's press counted, then forwarded.
+  if (new URL(req.url, 'https://x').searchParams.get('mode') === 'out') {
+    const { default: outHandler } = await import('./_utils/outHandler.mjs');
+    return outHandler(req, res);
+  }
   // 👀 The watch list (/watch, src/lib/growth/watchlist.js): a real deal or a fake one, by the radar's own price record.
   if (new URL(req.url, 'https://x').searchParams.get('mode') === 'watch') {
     const { default: watchHandler } = await import('./_utils/watchHandler.mjs');
