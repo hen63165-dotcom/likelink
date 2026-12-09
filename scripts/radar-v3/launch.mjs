@@ -110,6 +110,19 @@ export async function main(outDir = "hunter-out", { env = process.env, fetchImpl
   // The register: every launch read, its full name, from one source up; the morning's new names sealed together.
   const reg = registerTrends(book.register || {}, trendMentions({ articles: news || [], boxes: boxes || [] }), today);
   book.register = reg.register;
+  // Before the market fills: every new name with a look gets the store's listing count for that look on its first day.
+  const looks = [...new Set(reg.fresh.map((n) => book.register[n]?.look).filter(Boolean))].slice(0, 40);
+  const lookCounts = looks.length ? await counts(looks, env) : {};
+  let open = 0, full = 0;
+  for (const n of reg.fresh) {
+    const look = book.register[n]?.look;
+    const c = look ? lookCounts[look] : undefined;
+    if (Number.isFinite(Number(c)) && c !== null) {
+      book.register[n] = { ...book.register[n], base: Number(c) };
+      if (Number(c) <= LAUNCH.saturated) open += 1; else full += 1;
+    }
+  }
+  console.log(`trends: of today's new names with a look, ${open} sealed before the market filled (≤ ${LAUNCH.saturated} listings), ${full} after it`);
   console.log(`trends sealed ${today}: sha256 ${createHash("sha256").update(registerSealText(today, reg.fresh)).digest("hex")} · ${reg.fresh.length} new names today · ${Object.keys(book.register).length} in the register`);
   const fresh = launchSignals({ articles: news || [], boxes: boxes || [] });
   book.signals = mergeSignals(book.signals, fresh, today);
@@ -154,7 +167,7 @@ export function find(outDir, words, { env = process.env } = {}) {
   const book = JSON.parse(openAny(readFileSync(file), stateKeys(env)).files["launch.json"] || "{}");
   const hits = findTrend(book.register || {}, words);
   console.log(`find "${words}": ${hits.length} in a register of ${Object.keys(book.register || {}).length}`);
-  for (const h of hits.slice(0, 30)) console.log(`  sealed ${h.first} · ${h.name} · ${h.sources} sources${h.look ? ` · the look: ${h.look}` : ""}`);
+  for (const h of hits.slice(0, 30)) console.log(`  sealed ${h.first} · ${h.name} · ${h.sources} sources${h.look ? ` · the look: ${h.look}` : ""}${Number.isFinite(h.base) ? ` · ${h.base} listings that day (${h.base <= LAUNCH.saturated ? "before the market filled" : "the market was already full"})` : ""}`);
   return hits;
 }
 

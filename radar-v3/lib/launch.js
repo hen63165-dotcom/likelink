@@ -212,7 +212,7 @@ export function findTrend(register = {}, words = "") {
   if (!want.length) return [];
   return Object.entries(register || {})
     .filter(([name]) => want.every((w) => name.includes(w)))
-    .map(([name, r]) => ({ name, first: r.first, sources: r.sources.length, look: r.look }))
+    .map(([name, r]) => ({ name, first: r.first, sources: r.sources.length, look: r.look, base: Number.isFinite(r.base) ? r.base : null }))
     .sort((a, b) => (a.first < b.first ? -1 : 1));
 }
 
