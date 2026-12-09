@@ -57,3 +57,10 @@ test("the channel's dupes of the morning: hot, at the lane's bar, at or under th
   const out = channelDupes([c("1", "hoops", 90, 900, 18), c("2", "hoops", 80, 900, 19), c("3", "hoops", 70, 900, 15), c("4", "claw", 60, 900, 12), c("5", "claw", 50, 400, 9), c("6", "claw", 15, 900, 9)], med);
   assert.deepEqual(out.map((x) => x.itemId), ["1", "2"], "two a look; over the median, under 500 orders or under +20% never");
 });
+
+test("the pick step carries the server secret, so the channel's dupes are sent, never only counted (9.12)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const wf = readFileSync(new URL("../.github/workflows/trend-shelf.yml", import.meta.url), "utf8");
+  const step = wf.slice(wf.indexOf("id: pick"), wf.indexOf("node scripts/catalog/shelf-pick.mjs", wf.indexOf("id: pick")));
+  assert.match(step, /AUTOPILOT_SECRET: \$\{\{ secrets\.AUTOPILOT_SECRET \}\}/);
+});

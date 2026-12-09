@@ -69,6 +69,10 @@ jobs:
       - name: Today's look candidates and the gate's choice
         if: steps.day.outputs.skip == '0'
         id: pick
+        # The channel's dupes of the morning go to the server from this step (shelf-pick.mjs, op=shelf-dupes);
+        # 9.12: without the secret here they were counted and never sent.
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
         run: |
           LOOK_OUT="$RUNNER_TEMP/looks" node scripts/catalog/look-candidates.mjs
           SAMPLE=0; [ "$MAIN" = "true" ] || SAMPLE=12
