@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   HOUSES, LAUNCH, MISSES, dupePhrase, gradeLaunches, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals,
-  launchTables, mergeSignals, namesHouse,
+  launchTables, mergeSignals, namesHouse, launchLeads,
 } from "../radar-v3/lib/launch.js";
 
 const D = "2026-12-09";
@@ -59,7 +59,7 @@ test("the sheet: the store's base, a saturated phrase is never a call, an unread
 
 test("the grade: arrived at max(1.5 × base, base + 30), unread past the slack, never edited", () => {
   let book = { sheets: { [D]: { d: D, version: LAUNCH.version, entries: [{ key: "blue blush", role: "call", base: 12 }, { key: "woven tote", role: "control", base: 100 }] } } };
-  assert.deepEqual(launchDue(book, "2026-12-22"), []);
+  assert.deepEqual(launchDue(book, "2026-12-12"), [], "nothing due in the first days");
   assert.deepEqual(launchDue(book, "2026-12-23").sort(), ["blue blush", "woven tote"]);
   book = gradeLaunches(book, { "blue blush": 42, "woven tote": 149 }, "2026-12-23");
   assert.equal(book.sheets[D].entries[0].grades[14].g, "ARRIVED");
@@ -95,4 +95,20 @@ test("the runner logs no phrase or house and touches neither frozen radar", () =
 test("a box completion that asks for a dupe is its own source; a print look is a look", () => {
   const s = launchSignals({ boxes: [{ d: D, completions: ["dior newspaper bag", "dior blue blush dupe"] }] });
   assert.deepEqual(s.map((x) => `${x.key}|${x.source}`), ["newspaper bag|box", "blue blush|box-dupe"]);
+});
+
+test("the lead to saturation: read weekly after the seal, the crossing day stamped once", () => {
+  let book = { sheets: { [D]: { d: D, version: LAUNCH.version, entries: [{ key: "blue blush", role: "call", base: 12 }, { key: "pink bag", role: "call", base: 900 }] } } };
+  assert.deepEqual(launchDue(book, "2026-12-15"), []);
+  assert.deepEqual(launchDue(book, "2026-12-16").sort(), ["blue blush", "pink bag"]);
+  book = gradeLaunches(book, { "blue blush": 150, "pink bag": 1000 }, "2026-12-16");
+  assert.deepEqual(launchDue(book, "2026-12-20"), [], "read this week already");
+  book = gradeLaunches(book, { "blue blush": 2500 }, "2026-12-30");
+  assert.equal(book.sheets[D].entries[0].saturatedOn, "2026-12-30");
+  book = gradeLaunches(book, { "blue blush": 9000 }, "2027-01-06");
+  assert.equal(book.sheets[D].entries[0].saturatedOn, "2026-12-30", "stamped once");
+  const lead = launchLeads(book);
+  assert.equal(lead.atBirth, 1, "a 900-listing base is not a birth");
+  assert.equal(lead.saturated, 1);
+  assert.equal(lead.median, 21);
 });

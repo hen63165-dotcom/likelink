@@ -37,6 +37,9 @@ export const LAUNCH = Object.freeze({
   minGraded: 20,
   p: 0.05,
   keepDays: 120,
+  watchEvery: 7, // after a seal, each phrase is read again every week until the market fills (the lead to saturation)
+  watchDays: 90,
+  birthBase: 200, // a seal whose base is under this many listings was sealed at birth
 });
 
 // The houses whose launches the door reads. Recognised only: a house's name is never kept in a phrase, the book, the
@@ -207,6 +210,10 @@ export function launchDue(book = {}, today, { rules = LAUNCH } = {}) {
         const late = daysBetween(due, today);
         if (late >= 0 && late <= rules.slack && !(e.grades && e.grades[h])) out.add(e.key);
       }
+      // The weekly watch until the market fills: the day the listings cross the saturation line is the lead's end.
+      const age = daysBetween(sh.d, today);
+      const lastRead = e.lastRead || sh.d;
+      if (!e.saturatedOn && age > 0 && age <= rules.watchDays && daysBetween(lastRead, today) >= rules.watchEvery) out.add(e.key);
     }
   }
   return [...out];
@@ -234,7 +241,10 @@ export function gradeLaunches(book = {}, readings = {}, today, { rules = LAUNCH 
         if (g) grades[h] = { g, n: Number(readings[e.key]), d: today };
         else if (late > rules.slack) grades[h] = { g: "UNREAD", d: today };
       }
-      return { ...e, grades };
+      const n = readings[e.key];
+      const read = Number.isFinite(Number(n)) && n !== null;
+      const saturatedOn = e.saturatedOn || (read && Number(n) > rules.saturated ? today : null);
+      return { ...e, grades, ...(read ? { lastRead: today, last: Number(n) } : {}), ...(saturatedOn ? { saturatedOn } : {}) };
     }) };
   }
   return { ...book, sheets };
@@ -265,6 +275,28 @@ export function launchTables(book = {}, { rules = LAUNCH } = {}) {
     out[h] = { ...t, p, works: Boolean(enough && larger && p !== null && p <= rules.p), enough };
   }
   return out;
+}
+
+/**
+ * The lead, measured: for every call sealed at birth (base under birthBase listings) whose phrase later crossed the
+ * saturation line, the days from the seal to the first weekly reading over the line (a floor: the crossing happened
+ * within the week before). Calls still under the line are counted apart, never given a lead.
+ */
+export function launchLeads(book = {}, { rules = LAUNCH } = {}) {
+  const leads = [];
+  let atBirth = 0;
+  let open = 0;
+  for (const sh of Object.values(book?.sheets || {})) {
+    for (const e of sh.entries || []) {
+      if (e.role !== "call" || !(Number(e.base) < rules.birthBase)) continue;
+      atBirth += 1;
+      if (e.saturatedOn) leads.push(daysBetween(sh.d, e.saturatedOn));
+      else open += 1;
+    }
+  }
+  leads.sort((a, b) => a - b);
+  const median = leads.length ? (leads.length % 2 ? leads[(leads.length - 1) / 2] : (leads[leads.length / 2 - 1] + leads[leads.length / 2]) / 2) : null;
+  return { atBirth, saturated: leads.length, open, median };
 }
 
 // 📒 The misses ledger (יומן הפספוסים): every trend the owner saw that the radar had not sealed, kept with the day she

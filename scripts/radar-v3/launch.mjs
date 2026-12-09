@@ -12,7 +12,7 @@ import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { aeCall } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { NEWS } from "../../src/lib/growth/newsSignal.js";
 import { askBox, boxDoor } from "./world.mjs";
-import { HOUSES, LAUNCH, MISSES, gradeLaunches, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals, launchTables, mergeSignals, pruneLaunches } from "../../radar-v3/lib/launch.js";
+import { HOUSES, LAUNCH, MISSES, gradeLaunches, launchLeads, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals, launchTables, mergeSignals, pruneLaunches } from "../../radar-v3/lib/launch.js";
 
 export const LAUNCH_FILE = "launch.enc";
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
@@ -123,6 +123,8 @@ export async function main(outDir = "hunter-out", { env = process.env, fetchImpl
     const x = t[h];
     console.log(`launch ${h}d: calls ${x.call.arrived}/${x.call.graded} arrived · control ${x.control.arrived}/${x.control.graded} · p ${x.p === null ? "—" : x.p.toFixed(3)} · ${x.works ? "WORKS by the rule" : x.enough ? "no lead by the rule" : `measuring (≥ ${LAUNCH.minGraded} a side)`}`);
   }
+  const lead = launchLeads(book);
+  console.log(`launch lead: ${lead.atBirth} calls sealed at birth (under ${LAUNCH.birthBase} listings) · ${lead.saturated} reached the saturation line, median ${lead.median === null ? "—" : `${lead.median} days`} after the seal · ${lead.open} still under it`);
   console.log(`launch: misses ledger ${MISSES.length} (${MISSES.filter((m) => m.door === "launch").length} this door is for)`);
   if (!write) { console.log("launch: not a morning run, nothing kept"); return book; }
   const text = JSON.stringify(book);
