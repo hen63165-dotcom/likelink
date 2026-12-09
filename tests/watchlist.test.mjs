@@ -98,8 +98,10 @@ test("the handler: the run alerts once for a real deal by the merged record", as
   const { kv, handler } = harness();
   const key = userKey("b".repeat(40));
   kv.set(LISTS_KEY, { [key]: { items: [{ id: "1234567" }], subs: [{ endpoint: "https://push.example/1", keys: { p256dh: "a", auth: "b" } }] } });
-  const today = new Date().toISOString().slice(0, 10);
-  const base = days(10, 30, new Date(Date.now() - 11 * 86_400_000).toISOString().slice(0, 10));
+  // The handler counts the day in Israel (UTC+2); the test does the same, so it holds at any hour.
+  const ilDay = (t) => new Date(t + 2 * 3_600_000).toISOString().slice(0, 10);
+  const today = ilDay(Date.now());
+  const base = days(10, 30, ilDay(Date.now() - 11 * 86_400_000));
   kv.set(PRICES_KEY, { 1234567: [...base, [today, 24]] });
   const r = await handler.run();
   assert.equal(r.alerts, 1);
