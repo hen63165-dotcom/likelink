@@ -70,7 +70,8 @@ test("every clean image ships with the site, is a real JPEG and is named as the 
 });
 
 test("the reels feed is read from the site's own address first, then GitHub Pages", async () => {
-  assert.deepEqual(reelsFeedUrls("", "https://likelink2.vercel.app"), ["https://likelink2.vercel.app/media/reels/index.json", REELS_FEED_HOME]);
+  // 9.12: github.io first, so the videos never pass through the host's proxy (Vercel's transfer limit); the host's route second.
+  assert.deepEqual(reelsFeedUrls("", "https://likelink2.vercel.app"), [REELS_FEED_HOME, "https://likelink2.vercel.app/media/reels/index.json"]);
   assert.deepEqual(reelsFeedUrls("/likelink", "https://hen63165-dotcom.github.io"), [REELS_FEED_HOME]);
   assert.match(read("public/_redirects"), /^\/media\/reels\/\*\s+https:\/\/hen63165-dotcom\.github\.io\/likelink\/media\/reels\/:splat\s+200$/m);
   const asked = [];

@@ -60,13 +60,16 @@ export function reelsFeedUrl(base = BASE, origin = typeof location !== "undefine
 }
 
 /**
- * Where to read the feed, in order: the site's own address first (the main
- * host's project route, or public/_redirects on Netlify), so no cross-site
- * request can fail; then GitHub Pages itself.
+ * Where to read the feed, in order: GitHub Pages itself first, so every video
+ * then plays straight from github.io and never through the host's proxy (9.12:
+ * Vercel blocked the account after 135 GB of transfer in 30 days, the free
+ * limit 100 GB; the reels on the home played through its /media route); then
+ * the site's own address (the host's route), for a browser that cannot read
+ * github.io.
  */
 export function reelsFeedUrls(base = BASE, origin = typeof location !== "undefined" ? location.origin : "") {
   const own = origin ? `${origin}${base}/media/reels/index.json` : "";
-  return [...new Set([own, REELS_FEED_HOME].filter(Boolean))];
+  return [...new Set([REELS_FEED_HOME, own].filter(Boolean))];
 }
 
 /** index.json → marketplace:videos-shaped records (synthetic, public, product-tagged). */
