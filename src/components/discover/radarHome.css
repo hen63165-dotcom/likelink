@@ -903,7 +903,7 @@
   border-color: transparent;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
 }
-.v2h :is(.v2h-btn, .v2h-badge, .v2h-pill, .v2h-mono-tag, .v2h-plan-tag, .v2h-env-sealtag, .v2h-env-surge, .v2h-cancel, .v2h-period, .v2h-paste, .v2h-check-field, .v2h-seal-link, .v2h-text-link) { border-radius: 9999px; }
+.v2h :is(.v2h-seal-day, .v2h-btn, .v2h-badge, .v2h-pill, .v2h-mono-tag, .v2h-plan-tag, .v2h-env-sealtag, .v2h-env-surge, .v2h-cancel, .v2h-period, .v2h-paste, .v2h-check-field, .v2h-seal-link, .v2h-text-link) { border-radius: 9999px; }
 .v2h :is(.v2h-sample-pic, .v2h-env-bar, .v2h-env-barfill, .v2h-hash, .v2h-cli) { border-radius: 12px; }
 .v2h :is(.v2h-lamp, .v2h-env-dot, .v2h-dot, .v2h-trust-dot) { border-radius: 9999px; }
 .v2h-dialog { border-radius: 24px; }
