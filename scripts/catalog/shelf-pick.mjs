@@ -23,12 +23,22 @@
 // Shoes and bags join only when the image model screened them (it loaded and found no logo); otherwise they wait for
 // her eye, as before. New to the shop, one per look, at most 8, the fastest rise first, never the biggest seller. A
 // morning where nothing passes adds nothing ("עוד שקט"). The report counts every refusal by its reason.
+//
+// ✨ The dupe lane on the site (the owner, 9.12: "כן למסלול דיופים גם באתר באיכות הכי גבוהה בעולם"; the channel's lane
+// of 6.12, dupeLane.js, read only): from 2 to 8.12 the shelf chose nothing every morning — the looks people buy are
+// exactly the ones thousands of sellers copy (a hair claw 6,961 listings, Mary Janes 21,971). A candidate that passed
+// every check but the market's (its look or its own name read saturated, or buzzing) joins the shop through this lane
+// only above the channel lane's own bar: rising ≥ +20% a week beyond counting noise, ≥ 500 orders in 30 days (still
+// under 5,000), ≥ 95% satisfaction (the look candidates' floor), no brand, maker's brand, model code, character or
+// copy claim, a price at or under the look's median, every photo screened. Unread is never a dupe. At most two a day,
+// one per look, after the main lane (a look the market has not filled always goes first).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { addItemReading } from "../../src/lib/growth/radarOpportunity.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
 import { beforeMarket, marketPhrase, marketPool, storeVerdict, tally } from "../../src/lib/growth/storeGate.js";
 import { screenListing } from "./logo-check.mjs";
+import { DUPE_LANE } from "../../src/lib/growth/dupeLane.js";
 
 export const SHELF = Object.freeze({
   perDay: 8,
@@ -36,6 +46,15 @@ export const SHELF = Object.freeze({
   marketReads: 24, // the radar's own daily limit for this check (FRESH.checkUpTo)
   keepDays: 21, // an item no look returned for three weeks leaves the history
   needsHerEye: /boots|slippers|sneaker|flats|loafers|mary-janes|bag|sneakerina/,
+});
+
+// The site's dupe lane: the channel lane's own numbers (DUPE_LANE), never looser.
+export const SHELF_DUPES = Object.freeze({
+  perDay: DUPE_LANE.perDay,
+  minWeekPct: DUPE_LANE.minWeekPct,
+  minOrders: DUPE_LANE.minOrders,
+  // Only the market's refusals: everything else (identity, mass, cooling, noise) already refused it before.
+  marketReasons: Object.freeze(["kind_saturated", "saturated_sellers", "already_buzzing"]),
 });
 
 const DAY = 86_400_000;
@@ -68,6 +87,21 @@ export function choose(passed = [], { onSite = new Set(), withText = new Set(), 
     out.push(c);
   }
   return out;
+}
+
+/** Pure: a candidate the market's read alone refused, hot enough for the dupe lane. Unread is never a dupe. */
+export function dupeEligible(c = {}, verdict = null, { rules = SHELF_DUPES } = {}) {
+  if (!verdict || verdict.ok || !rules.marketReasons.includes(verdict.reason)) return false;
+  return Number(c.rise) >= rules.minWeekPct && Number(c.orders) >= rules.minOrders;
+}
+
+/** Pure: the day's dupes after the main lane's picks — one per look, a look the main lane took is skipped, ≤ perDay. */
+export function chooseDupes(dupes = [], { picks = [], onSite = new Set(), withText = new Set(), rules = SHELF_DUPES, shelf = SHELF } = {}) {
+  const taken = new Set(picks.map((p) => p.look));
+  const ids = new Set(picks.map((p) => String(p.id)));
+  const room = Math.max(0, Math.min(rules.perDay, shelf.perDay - picks.length));
+  const pool = dupes.filter((c) => !taken.has(c.look) && !ids.has(String(c.id)));
+  return choose(pool, { onSite, withText, rules: { ...shelf, perDay: room } }).map((c) => ({ ...c, lane: "dupe" }));
 }
 
 /** Pure: the median shekel price of each look's listings (the quality floor already passed in look-candidates.mjs). */
@@ -165,8 +199,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     verdicts.set(String(c.id), v);
     if (v.ok) passed.push({ ...c, market: v.market });
   }
-  // Read but beyond today's market reads: they wait for tomorrow, never assumed open.
-  for (const c of ok) if (verdicts.get(String(c.id))?.ok && !passed.some((p) => p.id === c.id)) verdicts.set(String(c.id), { ok: false, reason: "market_read_tomorrow" });
+  // Read but beyond today's market reads: a look read saturated needs no further read; the rest wait for tomorrow,
+  // never assumed open.
+  for (const c of ok) {
+    const v = verdicts.get(String(c.id));
+    if (!v?.ok || passed.some((p) => p.id === c.id)) continue;
+    verdicts.set(String(c.id), Number.isFinite(c.listings) && c.listings > 2000 ? { ok: false, reason: "kind_saturated" } : { ok: false, reason: "market_read_tomorrow" });
+  }
+  // The dupe lane's candidates: refused by the market's read alone, above the lane's bar.
+  const dupeCands = ok.filter((c) => dupeEligible(c, verdicts.get(String(c.id))));
 
   // The iron rule: a worthwhile price, then every photo screened (words and logos).
   const medians = lookMedians(cands);
@@ -187,7 +228,20 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
     sample.push({ id: c.id, look: c.look, clean: sc.clean, reason: sc.reason, marks: sc.marks, logo: sc.logo, words: sc.words });
   }
-  const picks = choose(passed, { onSite, withText });
+  const mainPicks = choose(passed, { onSite, withText });
+  // The dupe lane: the same price and photo checks, then at most two looks the main lane left.
+  const dupeScreened = [];
+  for (const c of dupeCands) {
+    if (!worthwhile(c, medians)) { verdicts.set(String(c.id), { ok: false, reason: "dupe_price_above_look_median" }); continue; }
+    const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
+    c.screen = sc;
+    screened.push({ id: c.id, look: c.look, lane: "dupe", ...sc });
+    if (!sc.clean) { verdicts.set(String(c.id), { ok: false, reason: `dupe_${sc.reason}` }); continue; }
+    dupeScreened.push(c);
+  }
+  const dupePicks = chooseDupes(dupeScreened, { picks: mainPicks, onSite, withText });
+  for (const d of dupePicks) verdicts.set(String(d.id), { ok: true, reason: null, lane: "dupe" });
+  const picks = [...mainPicks, ...dupePicks];
   const report = {
     day: today,
     candidates: cands.length,
@@ -197,10 +251,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     refusedAtPhotoOrPrice: withText.size,
     screened,
     logoSample: sample,
-    chosen: picks.map((p) => ({ id: p.id, look: p.look, orders: p.orders, weekPct: p.rise, from: p.momentum?.from, ordersBefore: p.momentum?.ordersBefore, similar: p.market?.similar, phrase: p.market?.phrase })),
+    dupeCandidates: dupeCands.length,
+    chosen: picks.map((p) => ({ id: p.id, look: p.look, lane: p.lane || "main", orders: p.orders, weekPct: p.rise, from: p.momentum?.from, ordersBefore: p.momentum?.ordersBefore, similar: p.market?.similar, phrase: p.market?.phrase })),
   };
   writeFileSync(process.env.SHELF_OUT || "shelf-picks.json", JSON.stringify(picks, null, 1));
   writeFileSync(process.env.SHELF_REPORT || "shelf-report.json", JSON.stringify(report, null, 1));
-  console.error(`shelf ${today}: ${cands.length} candidates, ${fresh.length} new to the shop · ${JSON.stringify(report.verdicts)} · ${picks.length} chosen${picks.length ? `: ${picks.map((p) => `${p.look} +${p.rise}%/wk`).join(", ")}` : " (עוד שקט)"}`);
+  console.error(`shelf ${today}: ${cands.length} candidates, ${fresh.length} new to the shop · ${JSON.stringify(report.verdicts)} · ${picks.length} chosen (${dupePicks.length} by the dupe lane of ${dupeCands.length})${picks.length ? `: ${picks.map((p) => `${p.look}${p.lane === "dupe" ? " (dupe)" : ""} +${p.rise}%/wk`).join(", ")}` : " (עוד שקט)"}`);
   console.log(picks.map((p) => p.id).join(","));
 }
