@@ -1,10 +1,9 @@
-/* Sharp 0px luxury geometry matching likelink-demo.html */
+/* Rounded, soft geometry (the owner, 9.12): corners are set per part below. */
 .hu-strip, .hu-strip *,
 .hu-top, .hu-top *,
 .hu-shop, .hu-shop *,
 .hu-qv, .hu-qv *,
 .hu-tl, .hu-tl * {
-  border-radius: 0px !important;
   box-sizing: border-box;
 }
 
@@ -580,3 +579,59 @@
   opacity: 0.72;
   margin: 0;
 }
+
+/* ── Rounded, soft editorial (the owner, 9.12): white cards on a light ground, 20px corners, one soft shadow,
+   pill buttons and tags, round floating heart and eye on the picture. Only the data's own status gets a pill. ── */
+.hu-shop { background: #F8F8F6; }
+.hu-strip-dot, .hu-tl-dot, .hu-card-pill-dot { border-radius: 9999px; }
+.hu-switch { border-radius: 9999px; border-color: #E5E5E5; padding: 3px; }
+.hu-switch-btn { border-radius: 9999px; }
+.hu-tab { border-radius: 9999px; padding: 8px 18px; }
+.hu-hero-cta, .hu-more, .hu-qv-go, .hu-qv-badge { border-radius: 9999px; }
+.hu-card {
+  position: relative;
+  border: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.hu-card:hover { border-color: transparent; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.09); }
+.hu-card-media { border-bottom: 0; border-radius: 20px 20px 0 0; }
+/* The heart and the eye: round white buttons floating at the picture's top left. */
+.hu-card-fabs { position: absolute; top: 10px; left: 10px; z-index: 2; display: flex; flex-direction: column; gap: 8px; }
+.hu-card-fabs .hu-card-save,
+.hu-card-eye {
+  position: static;
+  width: 36px; height: 36px; min-width: 36px; min-height: 36px;
+  display: grid; place-items: center;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 9999px !important;
+  background: #FFFFFF !important;
+  color: #111111;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+.hu-card-eye:hover, .hu-card-fabs .hu-card-save:hover { background: #111111 !important; color: #FFFFFF; }
+.hu-card-eye:focus-visible { outline: 2px solid #111111; outline-offset: 2px; }
+/* The status pill at the picture's top right: black with a green dot (a real deal), white for new on the site. */
+.hu-card-pill {
+  position: absolute; top: 10px; right: 10px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background: #FFFFFF; color: #111111;
+  font: 600 11px/1.2 'Heebo', sans-serif;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+.hu-card-pill.is-deal { background: #111111; color: #FFFFFF; }
+.hu-card-pill-dot { width: 6px; height: 6px; background: #111111; }
+.hu-card-pill.is-deal .hu-card-pill-dot { background: #34D399; }
+.hu-card-kicker { font-size: 11px; color: #8A8A8A; letter-spacing: 0; }
+.hu-card-title { font-weight: 700; }
+.hu-qv { border-radius: 24px 24px 0 0; }
+@media (min-width: 768px) { .hu-qv { border-radius: 24px; } }
+.hu-qv-pic { border-radius: 18px; overflow: hidden; }
+.hu-qv-close, .hu-qv-save { border-radius: 9999px; }
+.hu-qv-why-box { border-radius: 16px; }

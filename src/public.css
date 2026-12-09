@@ -1658,11 +1658,7 @@ body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: #FAF9F7; }
 }
 .lx:not([data-theme="dark"]), body:has(#rdr-tabs) .lx:not([data-theme="dark"]) { background: var(--lx-paper); }
 
-/* Sharp corners, everywhere a corner is a choice. */
-.lx :is(div, section, article, aside, header, footer, nav, main, figure, picture, details, summary, dialog, form, fieldset, ul, ol, li, dl, dt, dd, table, p, span, a, button, label, input, select, textarea, img, video, iframe, canvas):not(:is(.lx-avatar, .lx-avatars, .lx-avatar-ring, .sh-avatar, .sh-creator-face, .lx-st-face, .lx-st-ring, .lx-st-close, .lx-st-radar, .lx-rdr-scope, .lx-rdr-sweep, .lx-rdr-core, .v2h-lamp, .v2h-env-art, .ll-tip-i, .ll-cmp-switch, .is-round, .lx-circle, .lx-circle-img, .lx-phone, .lx-hv-phone, .lx-why-phone, .rs-btc-icon, .lx-luna-dot, .v2h-trust-dot, .rs-chart-dot-s, .rs-chart-dot-d), :is(.lx-avatar, .lx-avatars, .lx-avatar-ring, .sh-avatar, .sh-creator-face, .lx-st-face, .lx-st-ring, .lx-st-radar, .lx-rdr-scope, .v2h-env-art, .is-round, .lx-circle, .lx-phone, .lx-hv-phone, .lx-why-phone, .ll-cmp-switch) *) {
-  border-radius: 0 !important;
-}
-.lx .lx-dot, .lx .v2h-dot, .lx .ll-cmp-dot, .lx [class*="-dot"]::before { border-radius: 0 !important; }
+/* Corners: the rounded editorial layer at the end of this file (the owner, 9.12) sets them. */
 
 /* Type: Heebo for words, its heaviest weight for headlines; Inter with tabular figures for every number. */
 .lx :is(h1, h2) { font-weight: 900; letter-spacing: -0.025em; }
@@ -1873,3 +1869,24 @@ body:has(#rdr-tabs) .lx[data-theme="dark"] { background: var(--lx-paper); }
 .lx .lx-price-answer-head { font-weight: 800; font-size: 16px; }
 .lx .lx-price-answer-line { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--lx-ink-2); }
 .lx .lx-price-answer-acts { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── Rounded, soft editorial (the owner, 9.12, replacing the square look of 6.12): a light ground, white cards with
+   18–20px corners and one soft shadow, pill buttons and tags, a rounded LL mark, round floating buttons on pictures.
+   Avatars, stories and the radar's scope keep their own round shapes. ── */
+.lx:not([data-theme="dark"]) { --lx-paper: #F8F8F6; }
+.lx .lx-logo-mark { border-radius: 9px; }
+.lx :is(.lx-card, .ll-ed-card, .tx-card) {
+  border-radius: 20px;
+  overflow: hidden;
+  border-color: transparent;
+  background: var(--lx-surface);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+}
+.lx[data-theme="dark"] :is(.lx-card, .ll-ed-card, .tx-card) { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); }
+.lx :is(.lx-btn, .lx-badge, .lx-live, .lx-ed-pill, .ll-card-sale, .tx-badge, .ll-ed-card-cta, .lx-top-btn, .lx-top-btn-dark, .lx-chip, .tx-open-filters, .tx-sort select) { border-radius: 9999px !important; }
+.lx .tx-card .ll-card-heart, .lx .ll-ed-card .ll-card-heart, .lx .aura-top-icon, .lx .lx-top-round { border-radius: 9999px !important; }
+.lx .ll-ed-card .ll-card-heart { border: 0; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); }
+.lx .aura-count { border-radius: 9999px; background: #e11d48; color: #fff; }
+.lx .lx-live::before, .lx .ll-ed-card .ll-card-sale::before, .lx .lx-dot, .lx .v2h-dot, .lx [class*="-dot"]::before { border-radius: 9999px; }
+.lx .lx-top-search { border-radius: 9999px; }
+.lx .lx-dock-tab[aria-current="page"]::before { border-radius: 16px; }

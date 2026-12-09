@@ -807,7 +807,7 @@ export function PriceLine({ product, large = false }) {
 
 /** The kind of thing a card shows: the kind its own title names (a pair of ballet shoes imported under "home" reads
  *  as shoes), else the kind the import gave it, else none. */
-function cardKind(product) {
+export function cardKind(product) {
   return circleOf({ title: product?.displayTitle || product?.title || "" }) || circleOf(product);
 }
 

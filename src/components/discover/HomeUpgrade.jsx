@@ -2,8 +2,9 @@
 // switch, one collection with tabs and a quick-view drawer, and the hottest envelope's timeline. Every product, line and
 // number is the site's own (public graph, board, pulse); nothing here is a sample.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Go, PriceLine, SaveButton, useGraph, useL } from "./kit";
+import { cardKind, Go, PriceLine, SaveButton, useGraph, useL } from "./kit";
 import { EditorialProductImage } from "./EditorialImage.jsx";
+import { Eye } from "lucide-react";
 import { editorialTitle, imageCandidates } from "../../lib/v2/editorial.js";
 import { dealLine } from "../../lib/growth/dealTruth.js";
 import { isNewOnShelf } from "../../lib/storeShelf.js";
@@ -90,7 +91,7 @@ function QuickView({ product, onClose }) {
       onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}
     >
       <div className="hu-qv-head">
-        <span className="hu-qv-kicker">QUICK VIEW</span>
+        <span className="hu-qv-kicker">{L("הצצה מהירה", "Quick look")}</span>
         <button type="button" className="hu-qv-close" onClick={() => ref.current?.close()} aria-label={L("סגירה", "Close")}>✕</button>
       </div>
       <div className="hu-qv-body">
@@ -178,11 +179,9 @@ export function Collection({ onHowRadar = null }) {
             const title = editorialTitle(p);
             const isDeal = Boolean(p.deal);
             const isNew = !isDeal && isNewOnShelf(p);
-            const kicker = isDeal
-              ? L("מבצע אמיתי", "Real deal")
-              : isNew
-                ? L("חדש באתר", "New in")
-                : L(cur.he, cur.en);
+            // The grey line under the picture names the kind of thing (the status lives in the pill on the picture).
+            const kind = cardKind(p);
+            const kicker = kind && kind.he !== title ? L(kind.he, kind.en) : L(cur.he, cur.en);
 
             return (
               <li key={p.id} className="hu-cell">
@@ -203,11 +202,23 @@ export function Collection({ onHowRadar = null }) {
                         cover="plain"
                       />
                     </button>
-                    <SaveButton productId={p.id} className="hu-card-save" />
+                    {/* A status pill only from the data: a real deal by the radar's price record, or new on the site. */}
+                    {isDeal || isNew ? (
+                      <span className={`hu-card-pill${isDeal ? " is-deal" : ""}`}>
+                        <span className="hu-card-pill-dot" aria-hidden="true" />
+                        {isDeal ? L("מבצע אמיתי", "Real deal") : L("חדש באתר", "New in")}
+                      </span>
+                    ) : null}
+                    <div className="hu-card-fabs">
+                      <SaveButton productId={p.id} className="hu-card-save" />
+                      <button type="button" className="hu-card-eye" onClick={() => setQuick(p)} aria-label={L(`הצצה מהירה: ${title}`, `Quick look: ${title}`)}>
+                        <Eye size={17} strokeWidth={1.8} aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="hu-card-body" onClick={() => setQuick(p)}>
-                    <div className={`hu-card-kicker${isDeal || isNew ? " is-ok" : ""}`}>{kicker}</div>
+                    <div className="hu-card-kicker">{kicker}</div>
                     <h3 className="hu-card-title">{title}</h3>
                     <div className="hu-card-price"><PriceLine product={p} /></div>
                   </div>

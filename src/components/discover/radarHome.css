@@ -1,6 +1,5 @@
-/* Sharp 0px luxury geometry & light Apple/Bento palette matching likelink-demo.html */
+/* Rounded, soft geometry (the owner, 9.12): corners are set per part below. */
 .v2h, .v2h *, .v2h-dialog, .v2h-dialog * {
-  border-radius: 0px !important;
   box-sizing: border-box;
 }
 
@@ -893,3 +892,18 @@
   gap: 10px;
   margin-top: 14px;
 }
+
+/* ── Rounded, soft editorial (the owner, 9.12): the radar's cards white with 20px corners and one soft shadow on a
+   light ground, buttons, tags and fields as pills. ── */
+.v2h { background: #F8F8F6; }
+.v2h :is(.v2h-today-card, .v2h-env, .v2h-plan, .v2h-seal, .v2h-light, .v2h-how, .v2h-route, .v2h-bento-sec, .v2h-bento-side, .v2h-check, .v2h-run, .v2h-sample, .v2h-proof-band, .v2h-hero-band, .v2h-dialog) {
+  border-radius: 20px;
+}
+.v2h :is(.v2h-today-card, .v2h-env, .v2h-plan, .v2h-seal, .v2h-light, .v2h-route, .v2h-bento-sec, .v2h-check, .v2h-sample) {
+  border-color: transparent;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+}
+.v2h :is(.v2h-btn, .v2h-badge, .v2h-pill, .v2h-mono-tag, .v2h-plan-tag, .v2h-env-sealtag, .v2h-env-surge, .v2h-cancel, .v2h-period, .v2h-paste, .v2h-check-field, .v2h-seal-link, .v2h-text-link) { border-radius: 9999px; }
+.v2h :is(.v2h-sample-pic, .v2h-env-bar, .v2h-env-barfill, .v2h-hash, .v2h-cli) { border-radius: 12px; }
+.v2h :is(.v2h-lamp, .v2h-env-dot, .v2h-dot, .v2h-trust-dot) { border-radius: 9999px; }
+.v2h-dialog { border-radius: 24px; }
