@@ -1,0 +1,93 @@
+// 🚀 The launch door (radar-v3/lib/launch.js; the owner, 9.12, over a luxury house's blue blush the radar never saw).
+// A house's name is recognised and never kept; a call needs two sources; the base is the store's listing count; a
+// saturated phrase is never a call; the grade and the rule were written before the first sheet; the misses are kept.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  HOUSES, LAUNCH, MISSES, dupePhrase, gradeLaunches, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals,
+  launchTables, mergeSignals, namesHouse,
+} from "../radar-v3/lib/launch.js";
+
+const D = "2026-12-09";
+
+test("a launch title gives the look in plain words, never the house's name", () => {
+  assert.equal(dupePhrase("Dior launches a blue blush that changes colour"), "blue blush");
+  assert.equal(dupePhrase("Dior Rosy Glow Ice Blue Blush is everywhere"), "ice blue blush");
+  assert.equal(dupePhrase("Miu Miu jelly sandals are back"), "jelly sandal");
+  assert.equal(dupePhrase("Prada unveils woven leather tote"), "woven leather tote");
+  for (const t of ["Dior launches a blue blush", "Miu Miu jelly sandals", "Prada woven leather tote"]) {
+    const p = dupePhrase(t);
+    assert.ok(p && !namesHouse(p), p);
+    for (const h of HOUSES) assert.ok(!new RegExp(`\\b${h}\\b`, "i").test(p), `${h} in ${p}`);
+  }
+});
+
+test("too wide, or no house: no phrase", () => {
+  assert.equal(dupePhrase("The viral Dior blush"), null, "a bare kind is too wide to be a look");
+  assert.equal(dupePhrase("Chanel new lipstick"), null);
+  assert.equal(dupePhrase("blue blush trend"), null, "no house: not a launch");
+  assert.equal(dupePhrase(""), null);
+});
+
+test("a call needs two different sources in the window; one source is the control pool", () => {
+  const sig = launchSignals({
+    articles: [
+      { title: "Dior launches a blue blush", domain: "vogue.com", d: D },
+      { title: "The Dior blue blush everyone wants", domain: "allure.com", d: D },
+      { title: "Prada woven leather tote unveiled", domain: "vogue.com", d: D },
+    ],
+    boxes: [{ q: "dior new", completions: ["dior blue blush", "dior new perfume"], d: D }],
+  });
+  const kept = mergeSignals([], sig, D);
+  const c = launchCandidates(kept, {}, D);
+  assert.deepEqual(c.calls.map((x) => x.key), ["blue blush"]);
+  assert.equal(c.calls[0].sources, 3);
+  assert.deepEqual(c.singles, ["woven leather tote"]);
+  // older than the window drops
+  assert.equal(mergeSignals([{ key: "x y", source: "box", d: "2026-11-01" }], [], D).length, 0);
+});
+
+test("the sheet: the store's base, a saturated phrase is never a call, an unread base waits", () => {
+  const sh = launchSheet(D, { calls: [{ key: "blue blush", sources: 3 }, { key: "pink blush", sources: 2 }, { key: "red bag", sources: 2 }], singles: ["woven tote"] },
+    { "blue blush": 12, "pink blush": 9000, "red bag": null, "woven tote": 40 });
+  assert.deepEqual(sh.entries.map((e) => `${e.role}:${e.key}:${e.base}`), ["call:blue blush:12", "control:woven tote:40"]);
+  assert.equal(sh.saturated, 1);
+  assert.equal(sh.unread, 1);
+  assert.match(launchSheetText(sh), /^launch\|2026-12-09\|launch-1\.0\ncall\|blue blush\|12\ncontrol\|woven tote\|40$/);
+});
+
+test("the grade: arrived at max(1.5 × base, base + 30), unread past the slack, never edited", () => {
+  let book = { sheets: { [D]: { d: D, version: LAUNCH.version, entries: [{ key: "blue blush", role: "call", base: 12 }, { key: "woven tote", role: "control", base: 100 }] } } };
+  assert.deepEqual(launchDue(book, "2026-12-22"), []);
+  assert.deepEqual(launchDue(book, "2026-12-23").sort(), ["blue blush", "woven tote"]);
+  book = gradeLaunches(book, { "blue blush": 42, "woven tote": 149 }, "2026-12-23");
+  assert.equal(book.sheets[D].entries[0].grades[14].g, "ARRIVED");
+  assert.equal(book.sheets[D].entries[1].grades[14].g, "QUIET");
+  const again = gradeLaunches(book, { "blue blush": 0 }, "2026-12-24");
+  assert.equal(again.sheets[D].entries[0].grades[14].g, "ARRIVED", "a grade is never edited");
+  const late = gradeLaunches(book, {}, "2027-01-11");
+  assert.equal(late.sheets[D].entries[0].grades[28].g, "UNREAD");
+});
+
+test("the rule: works only with 20 a side, a larger share and Fisher p ≤ 0.05", () => {
+  const mk = (role, arrived, n) => Array.from({ length: n }, (_, i) => ({ key: `${role}${i}`, role, base: 1, grades: { 14: { g: i < arrived ? "ARRIVED" : "QUIET" } } }));
+  const small = launchTables({ sheets: { [D]: { d: D, entries: [...mk("call", 5, 5), ...mk("control", 0, 5)] } } });
+  assert.equal(small[14].works, false, "five a side is measuring");
+  const big = launchTables({ sheets: { [D]: { d: D, entries: [...mk("call", 15, 20), ...mk("control", 3, 20)] } } });
+  assert.equal(big[14].works, true);
+  assert.ok(big[14].p <= 0.05);
+  const even = launchTables({ sheets: { [D]: { d: D, entries: [...mk("call", 6, 20), ...mk("control", 6, 20)] } } });
+  assert.equal(even[14].works, false);
+});
+
+test("the misses ledger keeps the blue blush and the watch, each with its door", () => {
+  assert.ok(MISSES.some((m) => m.seen === "2026-12-09" && m.door === "launch"));
+  assert.ok(MISSES.every((m) => /^\d{4}-\d{2}-\d{2}$/.test(m.seen) && m.door));
+});
+
+test("the runner logs no phrase or house and touches neither frozen radar", () => {
+  const src = readFileSync("scripts/radar-v3/launch.mjs", "utf8");
+  assert.doesNotMatch(src, /console\.log\([^)]*\b(key|phrase|title|house)\b[^)]*\)/, "the log prints counts and the hash only");
+  assert.doesNotMatch(src, /radar-v2\/|writeFileSync\([^)]*state\.enc/);
+});
