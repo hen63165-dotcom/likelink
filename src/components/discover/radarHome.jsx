@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useL } from "./kit";
 import { StoreFront } from "./StoreFront.jsx";
+import { Collection, EnvelopeTimeline, ModeSwitch, TrustStrip, useHomeMode } from "./HomeUpgrade.jsx";
 import { SaleTruth } from "./SaleTruth.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
@@ -506,6 +507,7 @@ function EnvelopeCard({ board, pulse }) {
           ) : <span className="v2h-env-line">{L(g.he, g.en)}</span>}
           <a className="v2h-btn is-quiet v2h-env-cta" href="/radar#envelopes">{L("לכל המעטפות החתומות", "All the sealed envelopes")}</a>
           {hot?.due ? <span className="v2h-env-fine">{L(`התוכן נפתח לכולם ב־${dmy(hot.due).replace(/\.\d{4}$/, "")}, פגיעה או החטאה`, `It opens to everyone on ${hot.due}, hit or miss`)}</span> : null}
+          {hot ? <EnvelopeTimeline env={hot} measuredOn={String(board?.at || "").slice(0, 10) || null} /> : null}
         </div>
       </div>
     </section>
@@ -590,13 +592,10 @@ export function RadarHome() {
     requestAnimationFrame(() => document.getElementById("spec")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   const rk = `${board?.at || ""}|${pulse?.latest?.d || ""}|${pulse ? 1 : 0}`;
-  return (
-    <div className="v2h">
-      {/* 1. Above the fold: the shop, the way a big fashion store opens (the owner, 6.12, with Terminal X's pages:
-          "why is there a circle with the radar and then a circle with earrings at the top — it is not what I asked").
-          The story circles left the home; the radar's check follows the shop as its own band. */}
-      <SB name="SaleTruth" reset={rk}><SaleTruth /></SB>
-      <SB name="StoreFront" reset={rk}><StoreFront /></SB>
+  const [mode, setMode] = useHomeMode();
+  // The radar half, drawn once: first for merchants, after the shop for buyers.
+  const radarPart = (
+    <>
       <section className="v2h-wrap v2h-hero" aria-labelledby="v2h-title">
         {/* The badge opens "how it works" once the server itself recomputed V2's chain; before that it is a plain pill. */}
         <SmartTip text={L(TIPS.verified.he, TIPS.verified.en)} className="v2h-badge-tip" label={L("מה זה אומר?", "What does it mean?")}>
@@ -622,6 +621,22 @@ export function RadarHome() {
       <SB name="HowItWorks" reset={rk}><HowItWorks pulse={pulse} verify={verify} board={board} open={howOpen} onToggle={setHowOpen} /></SB>
       <VerifyPanel dialogRef={verifyRef} />
       <SB name="Plans" reset={rk}><Plans plans={plans} open={plans?.on === true} /></SB>
+    </>
+  );
+  return (
+    <div className="v2h">
+      {/* 0. The upgrade from the owner's prototype (9.12): the trust strip and the switch that decides which half
+          opens first — the shop for buyers, the radar for merchants (HomeUpgrade.jsx). */}
+      <TrustStrip pulse={pulse} board={board} />
+      <div className="hu-top"><ModeSwitch mode={mode} onChange={setMode} /></div>
+      {mode === "merchants" ? radarPart : null}
+      {/* 1. Above the fold: the shop, the way a big fashion store opens (the owner, 6.12, with Terminal X's pages:
+          "why is there a circle with the radar and then a circle with earrings at the top — it is not what I asked").
+          The story circles left the home; the radar's check follows the shop as its own band. */}
+      <SB name="SaleTruth" reset={rk}><SaleTruth /></SB>
+      <SB name="StoreFront" reset={rk}><StoreFront /></SB>
+      <SB name="Collection" reset={rk}><Collection /></SB>
+      {mode === "merchants" ? null : radarPart}
       <section className="v2h-wrap v2h-more-band" aria-labelledby="v2h-shop">
         <h2 id="v2h-shop" className="v2h-h3">{L("LikeLink ליוצרים ולחנויות", "LikeLink for creators and shops")}</h2>
         <p className="v2h-sub">{L("ההמלצות של היוצרים במקום אחד, עם קישור ישיר לחנות וגילוי נאות.", "Creators' picks in one place, with a direct store link and honest disclosure.")}</p>
