@@ -2,13 +2,15 @@
 // it?"). Reads the unpacked encrypted state and prints, for the words asked, only dates, counts and stages: when the
 // radar first saw a matching listing, how its orders moved, and whether any sealed call (stage, new product, new kind)
 // named it. Never a title, link or item number. Nothing is written.
-//   node scripts/catalog/radar-ask.mjs <state-dir> "<regex>" ["<narrower regex>"]
+//   node scripts/catalog/radar-ask.mjs <state-dir> "<words|or words>" ["<narrower words>"]
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 const [dir = "lab-state", pat = "blush", narrow = ""] = process.argv.slice(2);
-const re = new RegExp(pat, "i");
-const nre = narrow ? new RegExp(narrow, "i") : null;
+// The words asked are plain words, "|" between alternatives; every other character is taken literally.
+const literal = (w) => new RegExp(String(w).split("|").map((x) => x.trim().replace(/[.*+?^${}()[\]\\]/g, "\\$&")).filter(Boolean).join("|") || "(?!)", "i");
+const re = literal(pat);
+const nre = narrow ? literal(narrow) : null;
 const read = (f, d) => { const p = join(dir, f); if (!existsSync(p)) return d; try { return JSON.parse(readFileSync(p, "utf8")); } catch { return d; } };
 const text = (x) => JSON.stringify(x || "");
 
