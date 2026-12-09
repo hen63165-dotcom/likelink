@@ -138,9 +138,11 @@ test("the pages' sitemap carries each page's own day, hreflang for the blind tes
   writeFileSync(join(dist, "en", "blindtest.html"), read(PAGE_FILES.en));
   // The reviewer's kit (6.12) carries its own day, written by the build from the board it read.
   writeFileSync(join(dist, "audit.html"), '<p><time datetime="2026-12-06" data-updated>2026-12-06</time></p>');
+  // The five conditions (9.12) carry their own day the same way.
+  writeFileSync(join(dist, "five.html"), '<p><time datetime="2026-12-09" data-updated>2026-12-09</time></p>');
   const entries = pageEntries(dist, { today: "2026-12-05", git: () => null });
   const day = pageUpdated(read(PAGE_FILES.he));
-  assert.deepEqual(entries.map((e) => [e.path, e.lastmod]), [["/", "2026-12-05"], ["/en", null], ["/blindtest", day], ["/en/blindtest", day], ["/audit", "2026-12-06"]]);
+  assert.deepEqual(entries.map((e) => [e.path, e.lastmod]), [["/", "2026-12-05"], ["/en", null], ["/blindtest", day], ["/en/blindtest", day], ["/audit", "2026-12-06"], ["/five", "2026-12-09"]]);
   const xml = pagesSitemapXml(entries);
   assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
   assert.ok(xml.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));

@@ -23,6 +23,7 @@ export const PAGES = Object.freeze([
   { path: "/blindtest", file: "blindtest.html", lastmod: "page", alternates: BLINDTEST },
   { path: "/en/blindtest", file: "en/blindtest.html", lastmod: "page", alternates: BLINDTEST },
   { path: "/audit", file: "audit.html", lastmod: "page" },
+  { path: "/five", file: "five.html", lastmod: "page" },
 ]);
 
 /** The day a page says it was last updated: <time datetime="YYYY-MM-DD" data-updated>. */
