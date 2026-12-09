@@ -12,7 +12,7 @@ import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { aeCall } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { NEWS } from "../../src/lib/growth/newsSignal.js";
 import { askBox, boxDoor } from "./world.mjs";
-import { HOUSES, LAUNCH, MISSES, gradeLaunches, launchLeads, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals, launchTables, mergeSignals, pruneLaunches } from "../../radar-v3/lib/launch.js";
+import { HOUSES, LAUNCH, MISSES, gradeLaunches, housesFor, launchLeads, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals, launchTables, mergeSignals, pruneLaunches } from "../../radar-v3/lib/launch.js";
 
 export const LAUNCH_FILE = "launch.enc";
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
@@ -56,14 +56,18 @@ export async function launchNews(fetchImpl = globalThis.fetch, { log = () => {} 
 }
 
 /** Google's box after each house's name ("<house> new", "<house> blush"…): [{ q, completions, d }]. */
-export async function launchBoxes(fetchImpl, today, { houses = HOUSES, suffixes = ["new", "viral", "dupe"] } = {}) {
+export async function launchBoxes(fetchImpl, today, { suffixes = ["new", "viral", "dupe"], budgetMs = 9 * 60_000 } = {}) {
   if (!(await boxDoor(fetchImpl))) return null;
   const out = [];
-  for (const h of houses) {
-    for (const s of suffixes) {
-      const completions = await askBox(fetchImpl, `${h} ${s}`, { hl: "en", gl: "us" });
-      if (completions) out.push({ q: `${h} ${s}`, completions, d: today });
-      await pause(250);
+  const t0 = Date.now();
+  for (const gl of LAUNCH.countries) {
+    for (const h of housesFor(gl, today)) {
+      for (const s of suffixes) {
+        if (Date.now() - t0 > budgetMs) return out;
+        const completions = await askBox(fetchImpl, `${h} ${s}`, { hl: "en", gl });
+        if (completions) out.push({ q: `${h} ${s}`, gl, completions, d: today });
+        await pause(200);
+      }
     }
   }
   return out;
@@ -98,7 +102,7 @@ export async function main(outDir = "hunter-out", { env = process.env, fetchImpl
 
   const news = await launchNews(fetchImpl, { log: console.log });
   const boxes = await launchBoxes(fetchImpl, today);
-  console.log(`launch: news ${news === null ? "unread" : `${news.length} articles`} · box ${boxes === null ? "closed or unread" : `${boxes.length} answers`}`);
+  console.log(`launch: news ${news === null ? "unread" : `${news.length} articles`} · box ${boxes === null ? "closed or unread" : `${boxes.length} answers from ${new Set(boxes.map((b) => b.gl)).size} countries`}`);
   const fresh = launchSignals({ articles: news || [], boxes: boxes || [] });
   book.signals = mergeSignals(book.signals, fresh, today);
   const phrasesToday = new Set(fresh.map((s) => s.key));

@@ -112,3 +112,14 @@ test("the lead to saturation: read weekly after the seal, the crossing day stamp
   assert.equal(lead.saturated, 1);
   assert.equal(lead.median, 21);
 });
+
+test("worldwide: every house in the US daily, a rotating quarter elsewhere; two countries are two sources", async () => {
+  const { housesFor } = await import("../radar-v3/lib/launch.js");
+  assert.equal(housesFor("us", D).length, HOUSES.length);
+  const seen = new Set();
+  for (let i = 0; i < LAUNCH.slices; i += 1) for (const h of housesFor("kr", new Date(Date.parse(`${D}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10))) seen.add(h);
+  assert.equal(seen.size, HOUSES.length, "every house in every country within four days");
+  const s = launchSignals({ boxes: [{ d: D, gl: "us", completions: ["dior blue blush"] }, { d: D, gl: "kr", completions: ["dior blue blush"] }] });
+  const c = launchCandidates(mergeSignals([], s, D), {}, D);
+  assert.deepEqual(c.calls.map((x) => `${x.key}:${x.sources}`), ["blue blush:2"]);
+});

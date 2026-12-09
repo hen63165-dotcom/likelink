@@ -39,6 +39,11 @@ export const LAUNCH = Object.freeze({
   keepDays: 120,
   watchEvery: 7, // after a seal, each phrase is read again every week until the market fills (the lead to saturation)
   watchDays: 90,
+  // Google's box is asked in every country where trends start or land (the owner, 9.12: "worldwide, so we never see
+  // such posts again before the radar"): the US every morning for every house, the others each morning for a quarter
+  // of the houses in turn, so every house is asked in every country every four days.
+  countries: Object.freeze(["us", "gb", "fr", "it", "de", "es", "kr", "jp", "br", "ae", "il", "au", "in"]),
+  slices: 4,
   birthBase: 200, // a seal whose base is under this many listings was sealed at birth
 });
 
@@ -132,10 +137,20 @@ export function launchSignals({ articles = [], boxes = [] } = {}) {
     for (const c of Array.isArray(b?.completions) ? b.completions : []) {
       const key = dupePhrase(c);
       // A completion that asks for a dupe is people already looking for the look-alike: its own source.
-      if (key && DAY.test(String(b?.d))) out.push({ key, source: /\bdupes?\b/i.test(String(c)) ? "box-dupe" : "box", d: b.d });
+      // Each country's box is its own source, so the same look typed in two countries is two sources.
+      const where = b?.gl && b.gl !== "us" ? `:${String(b.gl).toLowerCase()}` : "";
+      if (key && DAY.test(String(b?.d))) out.push({ key, source: `${/\bdupes?\b/i.test(String(c)) ? "box-dupe" : "box"}${where}`, d: b.d });
     }
   }
   return out;
+}
+
+/** The houses a country's box is asked about today: all of them in the US, a rotating quarter elsewhere. */
+export function housesFor(gl, today, { rules = LAUNCH, houses = HOUSES } = {}) {
+  if (gl === "us") return [...houses];
+  const day = Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000);
+  const part = ((day % rules.slices) + rules.slices) % rules.slices;
+  return houses.filter((_, i) => i % rules.slices === part);
 }
 
 /** Signals kept for the window (the book's `signals`), newest first, older than the window dropped. */
