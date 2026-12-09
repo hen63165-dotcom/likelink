@@ -126,7 +126,7 @@ function QuickView({ product, onClose }) {
 }
 
 /** One collection with tabs: every product, new in, real deals and each category, in the shop's own order. */
-export function Collection({ onHowRadar = null }) {
+export function Collection({ onHowRadar = null, sub = false }) {
   const { L } = useL();
   const graph = useGraph();
   const tabs = useMemo(() => collectionTabs({ products: graph?.products }), [graph?.products]);
@@ -142,9 +142,16 @@ export function Collection({ onHowRadar = null }) {
       <div className="hu-hero">
         <div className="hu-hero-in">
           <div className="hu-hero-copy">
-            <h1 id="hu-coll-title" className="hu-coll-title">
-              {L("מוצרים שנבדקו. מחירים שנקראים מהחנות.", "Checked products. Prices read from the store.")}
-            </h1>
+            {/* Under the storefront (whose campaign title is the page's h1) this title is an h2. */}
+            {sub ? (
+              <h2 id="hu-coll-title" className="hu-coll-title">
+                {L("מוצרים שנבדקו. מחירים שנקראים מהחנות.", "Checked products. Prices read from the store.")}
+              </h2>
+            ) : (
+              <h1 id="hu-coll-title" className="hu-coll-title">
+                {L("מוצרים שנבדקו. מחירים שנקראים מהחנות.", "Checked products. Prices read from the store.")}
+              </h1>
+            )}
             <p className="hu-coll-sub">
               {L("קונים ישר מהחנות · בלי הרשמה · המחיר נבדק כל בוקר", "Buy straight from the store · no sign-up · checked every morning")}
             </p>

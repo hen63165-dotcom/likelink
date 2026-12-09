@@ -68,7 +68,9 @@ test("the home opens with the shop: the storefront first, the radar's check afte
   const home = read("src/components/discover/radarHome.jsx");
   // 9.12 (the owner's Gemini design, her approval to update this test): one half at a time. Buyers, the default,
   // get the collection; the radar half (its check first) only in its own mode. One h1 in each half.
-  assert.ok(home.indexOf('mode === "buyers"') > 0 && home.indexOf("<Collection ") > home.indexOf('mode === "buyers"'), "buyers open on the collection");
+  // 9.12 later (the owner: "where are all the trends and products?"): buyers open on the whole storefront, then the collection.
+  assert.ok(home.indexOf('mode === "buyers"') > 0 && home.indexOf("<StoreFront />") > home.indexOf('mode === "buyers"'), "buyers open on the storefront");
+  assert.ok(home.indexOf("<Collection sub") > home.indexOf("<StoreFront />"), "the collection follows the storefront");
   assert.ok(home.indexOf("<HeroCheck />") > home.indexOf("<Collection "), "the check opens the radar half");
   assert.match(home, /modeOf|useHomeMode/);
   assert.doesNotMatch(home, /<StoryStrip /);
