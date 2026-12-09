@@ -64,3 +64,9 @@ test("the pick step carries the server secret, so the channel's dupes are sent, 
   const step = wf.slice(wf.indexOf("id: pick"), wf.indexOf("node scripts/catalog/shelf-pick.mjs", wf.indexOf("id: pick")));
   assert.match(step, /AUTOPILOT_SECRET: \$\{\{ secrets\.AUTOPILOT_SECRET \}\}/);
 });
+
+test("the channel reads the shop's own dupes too, so a dupe added to the site stays on the channel's list (9.12)", () => {
+  const src = readFileSync(new URL("../scripts/catalog/shelf-pick.mjs", import.meta.url), "utf8");
+  assert.match(src, /cands\.filter\(\(x\) => onSite\.has\(String\(x\.id\)\)\)/);
+  assert.match(src, /channelDupes\(okForChannel, medians\)/);
+});
