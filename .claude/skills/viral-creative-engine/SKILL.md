@@ -161,6 +161,12 @@ cost, `PAID_GENERATION=enabled`, and a reviewed integration for that provider.
   non-followers, so every ending asks to send it to someone ([Buffer](https://buffer.com/resources//instagram-algorithms/),
   [Later](https://later.com/blog/instagram-reels-algorithm/)).
 
+- 9.12 check: nothing dated this week was found; the guides still agree on a 1–3 s hook (a bold claim, a question,
+  or the "after" first), POV and demo/proof structures, and testing two hooks a week by 24 h reach and completion.
+  The format stays ([Opus](https://www.opus.pro/blog/instagram-reels-hook-formulas),
+  [SocialPilot](https://www.socialpilot.co/instagram-marketing/instagram-reel-hooks),
+  [Shopify](https://www.shopify.com/blog/tiktok-made-me-buy-it)).
+
 ## The audit of 29.11 (what was weak, and the fix)
 
 1. **Links and UTM in post bodies** — the V2 feed's posts to Bluesky, Mastodon and Threads ended with the link;
