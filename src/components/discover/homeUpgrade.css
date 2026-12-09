@@ -1,0 +1,59 @@
+/* The home's upgrade from the owner's prototype, in the site's editorial look (public.css): near-white ground,
+   obsidian actions, sharp corners, Heebo for words, tabular figures for numbers. */
+.hu-strip{margin:0;padding:8px 16px;background:#09090b;color:#fafafa;font-size:12.5px;line-height:1.5;text-align:center;letter-spacing:.01em}
+.hu-top{display:flex;justify-content:center;padding:14px 16px 4px}
+.hu-switch{display:inline-flex;border:1px solid #09090b}
+.hu-switch-btn{min-height:40px;padding:0 18px;background:#fff;color:#18181b;font-size:14px;font-weight:700;border:0}
+.hu-switch-btn+.hu-switch-btn{border-inline-start:1px solid #09090b}
+.hu-switch-btn.is-on{background:#09090b;color:#fff}
+.hu-switch-btn:focus-visible,.hu-tab:focus-visible,.hu-quick:focus-visible{outline:2px solid #09090b;outline-offset:2px}
+
+.hu-coll{max-width:1240px;margin:0 auto;padding:40px 16px 24px}
+.hu-coll-kicker{margin:0 0 6px;color:#71717a;font-size:13px}
+.hu-coll-title{margin:0;max-width:16ch;font-size:clamp(30px,6vw,52px);font-weight:900;line-height:1.05;letter-spacing:-.02em;color:#18181b}
+.hu-tabs{display:flex;gap:22px;margin:24px 0 18px;overflow-x:auto;border-bottom:1px solid #e4e4e7;scrollbar-width:none}
+.hu-tabs::-webkit-scrollbar{display:none}
+.hu-tab{flex:0 0 auto;padding:0 0 10px;background:none;border:0;border-bottom:2px solid transparent;color:#71717a;font-size:14px;font-weight:600;white-space:nowrap}
+.hu-tab.is-on{color:#09090b;border-bottom-color:#09090b}
+.hu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px;margin:0;padding:0;list-style:none}
+@media (min-width:768px){.hu-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 20px}}
+.hu-cell{position:relative;display:flex;flex-direction:column}
+.hu-quick{margin-top:8px;min-height:36px;background:#fff;border:1px solid #d4d4d8;color:#18181b;font-size:13px;font-weight:600}
+.hu-quick:hover{border-color:#09090b}
+.hu-more{display:inline-block;margin-top:24px;padding:12px 22px;background:#09090b;color:#fff;font-weight:700;font-size:14px}
+
+.hu-qv{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:0;border:0;background:#fff;color:#18181b}
+.hu-qv::backdrop{background:rgba(9,9,11,.55)}
+.hu-qv-body{position:relative;display:grid;gap:20px;padding:20px}
+@media (min-width:700px){.hu-qv-body{grid-template-columns:1fr 1fr;padding:28px}}
+.hu-qv-close{position:absolute;top:8px;inset-inline-end:10px;z-index:2;width:36px;height:36px;background:#fff;border:0;font-size:26px;line-height:1}
+.hu-qv-text{display:flex;flex-direction:column;gap:12px}
+.hu-qv-title{margin:0;font-size:24px;font-weight:900;line-height:1.2}
+.hu-qv-why-h{margin:8px 0 0;font-size:13px;font-weight:700;color:#52525b}
+.hu-qv-why{margin:0;padding-inline-start:18px;font-size:14px;line-height:1.6}
+.hu-qv-actions{display:flex;align-items:center;gap:10px;margin-top:auto}
+.hu-qv-go{flex:1;padding:14px 18px;background:#09090b;color:#fff;font-weight:700;text-align:center}
+.hu-qv-save{position:static}
+.hu-qv-fine{margin:0;color:#71717a;font-size:12px}
+
+.hu-tl{margin-top:14px;border-top:1px solid rgba(255,255,255,.18);padding-top:10px}
+.hu-tl summary{cursor:pointer;font-size:13px;font-weight:700}
+.hu-tl-list{position:relative;margin:12px 0 0;padding:0;list-style:none}
+.hu-tl-stop{position:relative;display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13.5px}
+.hu-tl-dot{flex:0 0 auto;width:9px;height:9px;background:currentColor}
+.hu-tl-stop.is-opens .hu-tl-dot{background:transparent;border:1.5px solid currentColor}
+.hu-tl-change{margin-inline-start:auto;font-variant-numeric:tabular-nums;font-weight:800}
+.hu-tl-fine{margin:8px 0 0;font-size:12px;opacity:.75}
+
+html[data-public-theme="dark"] .hu-switch-btn{background:#141417;color:#fafafa}
+html[data-public-theme="dark"] .hu-switch-btn.is-on{background:#fafafa;color:#09090b}
+html[data-public-theme="dark"] .hu-coll-title,html[data-public-theme="dark"] .hu-tab.is-on{color:#fafafa;border-bottom-color:#fafafa}
+html[data-public-theme="dark"] .hu-quick,html[data-public-theme="dark"] .hu-qv{background:#141417;color:#fafafa;border-color:#27272a}
+html[data-public-theme="dark"] .hu-qv-close{background:#141417;color:#fafafa}
+html[data-public-theme="dark"] .hu-qv-go,html[data-public-theme="dark"] .hu-more{background:#fafafa;color:#09090b}
+@media (prefers-reduced-motion:no-preference){.hu-switch-btn,.hu-tab{transition:background-color .15s,color .15s,border-color .15s}}
+/* A card whose picture fails leaves the grid (kit.jsx ProductCard); its quick-view button leaves with it. */
+.hu-cell:not(:has(.tx-card)){display:none}
+/* The site's link colour rules reach this button; its words stay white on obsidian. */
+.v2h a.hu-more,.v2h a.hu-more:visited,.hu-qv a.hu-qv-go{color:#fff}
+html[data-public-theme="dark"] .v2h a.hu-more,html[data-public-theme="dark"] .hu-qv a.hu-qv-go{color:#09090b}

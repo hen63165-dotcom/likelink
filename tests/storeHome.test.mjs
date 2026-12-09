@@ -67,8 +67,12 @@ test("nothing to show without products or pictures", () => {
 test("the home opens with the shop: the storefront first, the radar's check after it, no story circles", () => {
   const home = read("src/components/discover/radarHome.jsx");
   const shop = home.indexOf("<StoreFront />");
-  const check = home.indexOf('className="v2h-wrap v2h-hero"');
+  // 9.12: the radar half (its check first) is drawn once as radarPart and placed by the buyers/merchants switch; for
+  // buyers, the default, it comes after the shop.
+  const check = home.indexOf('{mode === "merchants" ? null : radarPart}');
   assert.ok(shop > 0 && check > shop, "the shop comes before the radar's check");
+  assert.ok(home.indexOf('className="v2h-wrap v2h-hero"') > home.indexOf("const radarPart"), "the check opens the radar half");
+  assert.match(home, /modeOf|useHomeMode/);
   assert.doesNotMatch(home, /<StoryStrip /);
   assert.equal((home.match(/<h1 /g) || []).length, 0, "the page's one h1 is the storefront's");
   const front = read("src/components/discover/StoreFront.jsx");

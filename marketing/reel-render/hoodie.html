@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<!-- Two real price stories from the radar's own daily record (gh-pages radar/prices/*.json, site.json of 8.12):
+     a women's zip hoodie 1005013461862167 (3.12 ₪183.90 → 4.12 ₪227.99 → 8.12 ₪199.39, usual ₪185.39, RAISED)
+     and a hair claw clip 1005010044191013 (usual ₪17.49 → 8.12 ₪8.59, LOWER, 51% under the usual price). -->
+<style>
+@font-face{font-family:H;font-weight:900;src:url(fonts/heebo-hebrew-900-normal.woff2)}
+@font-face{font-family:H;font-weight:900;src:url(fonts/heebo-latin-900-normal.woff2);unicode-range:U+0000-00FF}
+@font-face{font-family:H;font-weight:800;src:url(fonts/heebo-hebrew-800-normal.woff2)}
+@font-face{font-family:H;font-weight:800;src:url(fonts/heebo-latin-800-normal.woff2);unicode-range:U+0000-00FF}
+@font-face{font-family:H;font-weight:500;src:url(fonts/heebo-hebrew-500-normal.woff2)}
+@font-face{font-family:H;font-weight:500;src:url(fonts/heebo-latin-500-normal.woff2);unicode-range:U+0000-00FF}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;font-family:H,sans-serif;background:#05080A;color:#fff}
+.scene{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:80px 50px 200px;text-align:center}
+.t1{font-weight:900;font-size:128px;line-height:1.02}
+.t2{font-weight:800;font-size:84px;line-height:1.12}
+.t3{font-weight:500;font-size:40px;opacity:.75}
+.red{color:#FF453A}.grn{color:#30D158}.yel{color:#FFD60A}
+.num{direction:ltr;unicode-bidi:isolate;display:inline-block}
+#scope{position:relative;width:960px;height:960px;margin:40px 0}
+#scope svg{position:absolute;inset:0}
+#photo{position:absolute;left:50%;top:50%;width:470px;height:470px;transform:translate(-50%,-50%);border-radius:36px;overflow:hidden;border:6px solid #30D158;box-shadow:0 0 60px rgba(48,209,88,.5);background:#fff}
+#photo img{width:100%;height:100%;object-fit:cover}
+#sticker{position:absolute;top:90px;right:60px;background:#FF453A;color:#fff;font-weight:900;font-size:76px;padding:12px 36px;border-radius:20px;transform:rotate(10deg);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#lock{position:absolute;left:50%;top:50%;width:560px;height:560px;transform:translate(-50%,-50%);border:8px solid #FF453A;border-radius:44px;opacity:0}
+#chart{width:980px;height:900px;margin:30px 0;direction:ltr}
+.lbl{font-weight:900;font-family:H}
+#photo2{position:relative;width:560px;height:560px;border-radius:40px;overflow:hidden;border:8px solid #30D158;box-shadow:0 0 70px rgba(48,209,88,.55);margin:40px 0 30px;background:#fff}#photo2 img{width:100%;height:100%;object-fit:cover}#ok{position:absolute;left:0;right:0;bottom:0;background:#30D158;color:#05080A;font-weight:900;font-size:58px;padding:16px}.verdict{background:#111;border:6px solid #FFD60A;border-radius:40px;padding:50px 40px;margin:50px 0}
+.cta{margin-top:56px;background:#30D158;color:#05080A;border-radius:999px;padding:44px 90px;font-weight:900;font-size:84px}
+.url{margin-top:40px;font-weight:900;font-size:76px;direction:ltr;color:#FFD60A}
+.tag{position:absolute;left:40px;right:40px;bottom:60px;display:flex;justify-content:space-between;font-weight:500;font-size:30px;opacity:.7}
+.logo{font-weight:900;letter-spacing:6px;direction:ltr}
+.flash{position:absolute;inset:0;background:#fff;pointer-events:none;opacity:0}
+</style></head><body>
+<div class="scene" id="a">
+  <div class="t1">ה"מבצע" הזה</div>
+  <div id="scope">
+    <svg viewBox="0 0 960 960" id="scopeSvg"></svg>
+    <div id="photo"><img id="img" alt=""></div>
+    <div id="lock"></div>
+    <div id="sticker">מבצע</div>
+  </div>
+  <div class="t1" id="a2"><span class="red">יקר יותר</span><br>משבוע שעבר</div>
+</div>
+<div class="scene" id="b">
+  <div class="t2">מה הראדאר רשם<br>כל בוקר:</div>
+  <svg id="chart" viewBox="0 0 980 900"></svg>
+  <div class="t2" id="b2" style="font-size:76px">קפץ ב־24%, ואז "ירד".<br><span class="red">ועדיין יקר מהרגיל.</span></div>
+</div>
+<div class="scene" id="c">
+  <div class="t2">ואת זה הראדאר<br>תפס <span class="grn">בירוק:</span></div>
+  <div id="photo2"><img id="img2" alt=""><div id="ok">✓ מבצע אמיתי</div></div>
+  <div class="t1" style="font-size:150px"><span class="num grn">₪8.59</span></div>
+  <div class="t2" style="font-size:64px">במקום <span class="num">₪17.49</span>, המחיר שנרשם<br>במשך שבועות</div>
+</div>
+<div class="scene" id="d">
+  <svg viewBox="0 0 400 400" width="380" height="380" id="mini"></svg>
+  <div class="t2" style="margin-top:40px">הראדאר של <span class="logo" style="font-size:80px">LIKELINK</span><br>רושם מחירים <span class="grn">כל בוקר</span></div>
+  <div class="t2" style="font-size:66px;margin-top:40px">מדביקים קישור<br>ויודעים אם זה <span class="yel">מבצע אמיתי</span></div>
+</div>
+<div class="scene" id="e">
+  <div class="t1">לפני שקונים<br><span class="grn">בודקים.</span></div>
+  <div class="cta" id="cta">בודקים בחינם ←</div>
+  <div class="url">likelink.ai/magic</div>
+  <div class="t3" style="margin-top:40px">שמרו את הסרטון לקנייה הבאה</div>
+</div>
+<div class="flash" id="flash"></div>
+<div class="tag"><span>מחירים בשקלים לפי רישום הראדאר · #פרסומת · קישור שותפים</span><span class="logo">LIKELINK</span></div>
+<script>
+// Only a store photo over https (the render passes the product's own AliExpress pictures).
+const safeImg=(u)=>{try{const x=new URL(String(u||""));return x.protocol==="https:"&&/(^|\.)(aliexpress-media\.com|alicdn\.com)$/.test(x.hostname)?x.href:"";}catch(e){return "";}};
+const Q=new URLSearchParams(location.search);document.getElementById("img").src=safeImg(Q.get("img"));document.getElementById("img2").src=safeImg(Q.get("img2"));
+const DATA=[["26.11",188.69],["27.11",185.39],["28.11",185.39],["29.11",185.39],["30.11",185.39],["1.12",185.39],["2.12",184.69],["3.12",183.9],["4.12",227.99],["5.12",227.69],["6.12",227.69],["7.12",197.9],["8.12",199.39]];
+const SC=[["a",0,3.4],["b",3.4,9.6],["c",9.6,13.0],["d",13.0,16.4],["e",16.4,20]];
+const ease=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3);
+const NS="http://www.w3.org/2000/svg";
+const mk=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e};
+// radar scope
+function scope(svg,size){const c=size/2;for(const r of [0.98,0.75,0.52,0.29])mk("circle",{cx:c,cy:c,r:c*r,fill:"none",stroke:"#30D158","stroke-opacity":.45,"stroke-width":size/240},svg);
+  mk("line",{x1:c,y1:size*0.01,x2:c,y2:size*0.99,stroke:"#30D158","stroke-opacity":.3,"stroke-width":size/320},svg);mk("line",{x1:size*0.01,y1:c,x2:size*0.99,y2:c,stroke:"#30D158","stroke-opacity":.3,"stroke-width":size/320},svg);
+  const defs=mk("defs",{},svg);const g=mk("linearGradient",{id:"sw"+size,x1:"0",y1:"0",x2:"1",y2:"0"},defs);mk("stop",{offset:"0","stop-color":"#30D158","stop-opacity":"0"},g);mk("stop",{offset:"1","stop-color":"#30D158","stop-opacity":".55"},g);
+  const sweep=mk("path",{d:`M${c},${c} L${c+c*0.98},${c} A${c*0.98},${c*0.98} 0 0,0 ${c+c*0.98*Math.cos(-0.7)},${c+c*0.98*Math.sin(-0.7)} Z`,fill:`url(#sw${size})`},svg);return sweep;}
+const sweepA=scope(document.getElementById("scopeSvg"),960);
+const sweepM=scope(document.getElementById("mini"),400);
+// chart
+const ch=document.getElementById("chart");const X=i=>70+i*(840/(DATA.length-1));const Y=v=>720-(v-175)*(560/(235-175));
+mk("line",{x1:60,y1:Y(185.39),x2:930,y2:Y(185.39),stroke:"#30D158","stroke-dasharray":"14 12","stroke-width":4,"stroke-opacity":.7},ch);
+const usualT=mk("text",{x:70,y:Y(185.39)-28,fill:"#30D158","font-size":36,"text-anchor":"start",class:"lbl"},ch);usualT.textContent="המחיר הרגיל: 185.39₪";usualT.setAttribute("direction","rtl");usualT.setAttribute("text-anchor","end");
+const path=mk("polyline",{points:"",fill:"none",stroke:"#fff","stroke-width":9,"stroke-linejoin":"round","stroke-linecap":"round"},ch);
+const dots=DATA.map(([d,v],i)=>mk("circle",{cx:X(i),cy:Y(v),r:13,fill:i>=8?"#FF453A":"#fff",opacity:0},ch));
+const ann=(i,txt,dy,color)=>{const t=mk("text",{x:X(i),y:Y(DATA[i][1])+dy,fill:color,"font-size":46,"text-anchor":"middle",class:"lbl",opacity:0},ch);t.textContent=txt;return t};
+const a1=ann(7,"₪183.90 · 3.12",70,"#30D158"),a2=ann(8,"₪227.99 · 4.12",-36,"#FF453A"),a3=ann(12,"₪199.39 · 8.12",78,"#FFD60A");
+for(const t of [a3])t.setAttribute("text-anchor","end");
+window.render=t=>{
+  let cur;for(const [id,a,b] of SC){const el=document.getElementById(id);const on=t>=a&&t<b;el.style.display=on?"flex":"none";if(on)cur=[id,a];}
+  const [id,a]=cur,s=t-a,el=document.getElementById(id);
+  const since=Math.min(...SC.map(x=>t>=x[1]?t-x[1]:99));document.getElementById("flash").style.opacity=t<0.05?0:Math.max(0,0.45-since*3.5);
+  [...el.children].forEach((k,i)=>{if(["a2","b2"].includes(k.id))return;const q=ease((s-i*0.12)*5);k.style.opacity=q;k.style.transform=`translateY(${(1-q)*40}px)`;});
+  const rot=deg=>`rotate(${deg} 480 480)`;
+  if(id==="a"){sweepA.setAttribute("transform",rot((s*220)%360));const hit=s>1.3;const L=document.getElementById("lock");L.style.opacity=hit?(0.6+0.4*Math.sin(s*20)):0;L.style.transform=`translate(-50%,-50%) scale(${hit?1+0.15*Math.max(0,1-(s-1.3)*3):1.3})`;
+    const st=document.getElementById("sticker");st.style.transform=`rotate(${10+Math.sin(s*12)*4}deg)`;
+    const a2=document.getElementById("a2");const q=ease((s-1.5)*4);a2.style.opacity=q;a2.style.transform=`scale(${1.4-0.4*q})`;}
+  if(id==="b"){const n=Math.min(DATA.length,Math.floor(Math.max(0,s-0.5)/0.28)+1);path.setAttribute("points",DATA.slice(0,n).map(([d,v],i)=>`${X(i)},${Y(v)}`).join(" "));
+    dots.forEach((d,i)=>d.setAttribute("opacity",i<n?1:0));a1.setAttribute("opacity",n>7?1:0);a2.setAttribute("opacity",n>8?1:0);a3.setAttribute("opacity",n>12?1:0);
+    const b2=document.getElementById("b2");const q=ease((s-4.3)*4);b2.style.opacity=q;b2.style.transform=`translateY(${(1-q)*40}px)`;}
+  if(id==="d"){sweepM.setAttribute("transform",`rotate(${(s*220)%360} 200 200)`);}
+  if(id==="e"){const c=document.getElementById("cta");const p=(s*1.4)%1;c.style.boxShadow=`0 0 0 ${p*50}px rgba(48,209,88,${0.55*(1-p)})`;c.style.transform=`scale(${1+0.04*Math.sin(s*7)})`;}
+};
+window.render(0);
+</script></body></html>

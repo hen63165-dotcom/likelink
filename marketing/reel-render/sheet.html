@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff;font:bold 22px sans-serif;display:grid;grid-template-columns:repeat(6,300px);gap:6px;padding:6px;width:1836px}div{position:relative}img{width:300px;height:300px;object-fit:cover;display:block}span{position:absolute;top:4px;left:4px;background:#000;color:#fff;padding:2px 8px}</style></head><body><script>
+// Built with DOM nodes (never document.write), and only https store photos.
+const safeImg=(u)=>{try{const x=new URL(String(u||""));return x.protocol==="https:"&&/(^|\.)(aliexpress-media\.com|alicdn\.com)$/.test(x.hostname)?x.href:"";}catch(e){return "";}};
+let c=[];try{c=JSON.parse(decodeURIComponent(location.hash.slice(1)));}catch(e){}
+for(const x of Array.isArray(c)?c:[]){const d=document.createElement("div");const im=document.createElement("img");im.src=safeImg(x&&x.img);const sp=document.createElement("span");sp.textContent=String(x&&x.i!=null?x.i:"");d.append(im,sp);document.body.append(d);}
+</script></body></html>
