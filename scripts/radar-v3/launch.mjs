@@ -47,7 +47,7 @@ export async function launchNews(fetchImpl = globalThis.fetch, { log = () => {} 
         let j;
         try { j = JSON.parse(t); } catch { log(`launch news: not JSON (${t.slice(0, 80).replace(/\s+/g, " ")})`); break; }
         got = Array.isArray(j?.articles) ? j.articles : (j && typeof j === "object" && !Object.keys(j).length ? [] : null);
-      } catch (e) { log(`launch news: ${String(e?.name || e).slice(0, 40)}`); await pause(5000); }
+      } catch (e) { log(`launch news: ${String(e?.name || e).slice(0, 40)}${e?.cause?.code ? ` (${String(e.cause.code).slice(0, 30)})` : ""}, try ${i + 1} of 3`); await pause(NEWS.backoffMs * (i + 1)); }
     }
     if (got !== null) answered += 1;
     for (const a of got || []) {
