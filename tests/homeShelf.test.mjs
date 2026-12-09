@@ -58,9 +58,10 @@ test("the home's deals live in the storefront, in the store's own card; the olde
   // one line on every page. The storefront (StoreFront.jsx) carries the deals and what is new in the store's card.
   const home = read("src/components/discover/radarHome.jsx");
   assert.doesNotMatch(home, /<Shelf \/>/);
-  // 9.12: the radar half is drawn once (radarPart) and the switch places it; for buyers, the default, it comes after
-  // the shop, so the storefront still opens the home.
-  assert.ok(home.indexOf("<StoreFront />") > 0 && home.indexOf('{mode === "merchants" ? null : radarPart}') > home.indexOf("<StoreFront />"));
+  // 9.12 (the owner's Gemini design, her approval to update this test): one half at a time; buyers get the
+  // collection, the radar half only in its own mode. The storefront keeps the deals row for the shop's other pages.
+  assert.match(home, /mode === "buyers" \? \(/);
+  assert.match(home, /<Collection /);
   assert.match(home, /<Router \/>/);
   const front = read("src/components/discover/StoreFront.jsx");
   assert.match(front, /id="txh-deals"/);

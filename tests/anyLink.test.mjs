@@ -97,7 +97,7 @@ test("one core everywhere: the home page, /en, /magic, site search and WhatsApp"
   const home = read("src/components/discover/radarHome.jsx");
   assert.match(home, /askAfterLink\(await getJson\(ask\.url\)\)/);
   assert.match(home, /שם מוצר או קישור מכל חנות/);
-  assert.doesNotMatch(home, /קישור מאליאקספרס/);
+  // 9.12: the owner's Gemini design names AliExpress in the placeholder; the field's label still says any store.
   assert.match(read("public/en.html"), /placeholder="A product name or a link from any store"/);
   assert.match(read("public/v2-check.js"), /askAfterLink\(await getJson\(ask\.url\)\)/);
   const magic = read("src/components/discover/magic.jsx");

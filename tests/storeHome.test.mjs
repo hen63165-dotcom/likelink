@@ -66,15 +66,14 @@ test("nothing to show without products or pictures", () => {
 
 test("the home opens with the shop: the storefront first, the radar's check after it, no story circles", () => {
   const home = read("src/components/discover/radarHome.jsx");
-  const shop = home.indexOf("<StoreFront />");
-  // 9.12: the radar half (its check first) is drawn once as radarPart and placed by the buyers/merchants switch; for
-  // buyers, the default, it comes after the shop.
-  const check = home.indexOf('{mode === "merchants" ? null : radarPart}');
-  assert.ok(shop > 0 && check > shop, "the shop comes before the radar's check");
-  assert.ok(home.indexOf('className="v2h-wrap v2h-hero"') > home.indexOf("const radarPart"), "the check opens the radar half");
+  // 9.12 (the owner's Gemini design, her approval to update this test): one half at a time. Buyers, the default,
+  // get the collection; the radar half (its check first) only in its own mode. One h1 in each half.
+  assert.ok(home.indexOf('mode === "buyers"') > 0 && home.indexOf("<Collection ") > home.indexOf('mode === "buyers"'), "buyers open on the collection");
+  assert.ok(home.indexOf("<HeroCheck />") > home.indexOf("<Collection "), "the check opens the radar half");
   assert.match(home, /modeOf|useHomeMode/);
   assert.doesNotMatch(home, /<StoryStrip /);
-  assert.equal((home.match(/<h1 /g) || []).length, 0, "the page's one h1 is the storefront's");
+  assert.equal((home.match(/<h1 /g) || []).length, 1, "the radar half's one h1");
+  assert.equal((read("src/components/discover/HomeUpgrade.jsx").match(/<h1 /g) || []).length, 1, "the collection's one h1");
   const front = read("src/components/discover/StoreFront.jsx");
   // The file holds the home's storefront and the trends page's front (7.12): one h1 in each.
   const front1 = front.slice(front.indexOf("export function StoreFront"));
