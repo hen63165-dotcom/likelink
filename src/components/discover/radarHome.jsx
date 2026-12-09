@@ -4,6 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useL } from "./kit";
+import { StoreFront } from "./StoreFront.jsx";
 import { Collection, EnvelopeTimeline, ModeSwitch, TrustStrip, useHomeMode } from "./HomeUpgrade.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
@@ -599,10 +600,15 @@ export function RadarHome() {
       </div>
 
       {/* MODE 1: BUYERS ("קונים") — Clean Editorial Shop & Collection */}
+      {/* Buyers get the whole shop first (9.12, the owner: "where are all the trends and products?"): the storefront —
+          campaign, categories, new in, dupes and trends, real deals — then the collection with its tabs. */}
       {mode === "buyers" ? (
-        <SB name="Collection" reset={rk}>
-          <Collection onHowRadar={() => setMode("merchants")} />
-        </SB>
+        <>
+          <SB name="StoreFront" reset={rk}><StoreFront /></SB>
+          <SB name="Collection" reset={rk}>
+            <Collection sub onHowRadar={() => setMode("merchants")} />
+          </SB>
+        </>
       ) : (
         /* MODE 2: RADAR & SELLERS ("רדאר וסוחרים") — Light Hero Checker + Bento Envelopes + Bitcoin Proof + Plans */
         <>
