@@ -2,6 +2,7 @@
 // (src/lib/publicDiscovery.js); every section that lacks real evidence shows
 // an honest state instead of a filler.
 import { dealLine } from "../../lib/growth/dealTruth.js";
+import { priceAnswer } from "../../lib/growth/priceAnswer.js";
 import { CATEGORY_GROUPS, groupOf } from "../../lib/v2/editorial.js";
 import { rankTrending, seasonOf, showcaseReady, wavesOn } from "../../lib/v2/trendRank.js";
 import { SHELF_FILTERS, joinedAt, keepsFilter, shelfCounts } from "../../lib/storeShelf.js";
@@ -689,6 +690,23 @@ export function CreatorPage({ graph, slug, navigate }) {
 
 /* ------------------------------------------------------------------ product */
 
+/** At the buy button: is this price good today by the radar's own record, and the alert for the morning it drops. */
+function PriceAnswer({ product }) {
+  const { L, lang } = useL();
+  const a = priceAnswer(product, lang);
+  if (!a) return null;
+  return (
+    <div className={`lx-price-answer is-${a.tone}`} role="note">
+      <p className="lx-price-answer-head">{a.head}</p>
+      <p className="lx-price-answer-line">{a.line}</p>
+      <div className="lx-price-answer-acts">
+        <Go to={a.watchTo} className="lx-btn lx-btn-primary lx-btn-sm">🔔 {L("התראה כשהמחיר יורד", "Alert me when it drops")}</Go>
+        <Go to={a.checkTo} className="lx-btn lx-btn-ghost lx-btn-sm">{L("בדיקה מלאה של המוצר", "Full product check")}</Go>
+      </div>
+    </div>
+  );
+}
+
 export function ProductPage({ graph, id, navigate }) {
   const { L, lang } = useL();
   const { recordProductView, marketers } = useMarketplace();
@@ -775,6 +793,7 @@ export function ProductPage({ graph, id, navigate }) {
               <SaveButton productId={product.id} className="!h-11 !w-11" />
               <ShareButton path={productPath(product.id)} title={`${product.displayTitle} | LikeLink2`} image={product.media?.image || ""} productId={product.id} marketerId={creator.id} className="!h-11 !w-11" />
             </div>
+            <PriceAnswer product={product} />
             <div className="mt-3"><Disclosure product={product} /></div>
             {sizeProducts([product], "ring").length || sizeProducts([product], "bracelet").length ? (
               <Go to={SIZE_PATH} className="lx-chip mt-3 inline-flex items-center gap-1.5">

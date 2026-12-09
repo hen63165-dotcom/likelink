@@ -1864,3 +1864,12 @@ body:has(#rdr-tabs) .lx[data-theme="dark"] { background: var(--lx-paper); }
 .ll-watch-rec { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; font-size: 14.5px; font-weight: 600; flex-wrap: wrap; }
 .ll-watch-spark { color: #18181b; flex: none; }
 :root[data-theme="dark"] .ll-watch-spark { color: #fafafa; }
+
+/* The product page's price answer (9.12): one plain answer at the buy button from the radar's own price record. */
+.lx .lx-price-answer { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--lx-line); background: var(--lx-card, #fff); }
+.lx .lx-price-answer.is-good { border-color: var(--lx-mint); box-shadow: inset 4px 0 0 var(--lx-mint); background: var(--lx-mint-soft); }
+.lx .lx-price-answer.is-wait { box-shadow: inset 4px 0 0 #f59e0b; }
+.lx .lx-price-answer.is-usual, .lx .lx-price-answer.is-tracking { box-shadow: inset 4px 0 0 var(--lx-ink); }
+.lx .lx-price-answer-head { font-weight: 800; font-size: 16px; }
+.lx .lx-price-answer-line { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--lx-ink-2); }
+.lx .lx-price-answer-acts { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
