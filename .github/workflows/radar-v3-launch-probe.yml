@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["claude/**"]
-    paths: [scripts/radar-v3/launch-probe.mjs, .github/workflows/radar-v3-launch-probe.yml]
+    paths: [scripts/radar-v3/launch-probe.mjs, scripts/radar-v3/launch.mjs, .github/workflows/radar-v3-launch-probe.yml]
 permissions:
   contents: read
 jobs:
@@ -15,4 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/radar-v3/launch.mjs press
       - run: node scripts/radar-v3/launch-probe.mjs
+        continue-on-error: true

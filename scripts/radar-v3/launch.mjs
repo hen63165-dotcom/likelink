@@ -13,6 +13,8 @@ import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { aeCall } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { NEWS } from "../../src/lib/growth/newsSignal.js";
 import { askBox, boxDoor } from "./world.mjs";
+import { robotsAllows } from "../../src/lib/growth/israelGap.js";
+import { parseLaunches } from "../../radar-v3/lib/hunter.js";
 import { HOUSES, LAUNCH, MISSES, findTrend, gradeLaunches, housesFor, launchLeads, registerSealText, registerTrends, trendMentions, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals, launchTables, mergeSignals, pruneLaunches } from "../../radar-v3/lib/launch.js";
 
 export const LAUNCH_FILE = "launch.enc";
@@ -32,10 +34,12 @@ export const NEWS_QUERIES = Object.freeze([
 ]);
 
 /** The last week's launch articles from GDELT: [{ title, domain, d }], or null when no question got a valid answer. */
-export async function launchNews(fetchImpl = globalThis.fetch, { log = () => {} } = {}) {
+export async function launchNews(fetchImpl = globalThis.fetch, { log = () => {}, budgetMs = 6 * 60_000 } = {}) {
   const all = [];
   let answered = 0;
+  const t0 = Date.now();
   for (const q of NEWS_QUERIES) {
+    if (Date.now() - t0 > budgetMs) { log(`launch news: GDELT's ${Math.round(budgetMs / 60_000)}-minute budget ended; the press feeds carry the morning`); break; }
     const params = new URLSearchParams({ query: `${q} sourcelang:english`, mode: "artlist", maxrecords: "100", timespan: "7d", sort: "datedesc", format: "json" });
     let got = null;
     for (let i = 0; i < 3 && got === null; i += 1) {
@@ -57,6 +61,69 @@ export async function launchNews(fetchImpl = globalThis.fetch, { log = () => {} 
     await pause(NEWS.politeMs);
   }
   return answered ? all : null;
+}
+
+// 📰 The trade press's own feeds (9.12, the owner: "a door that answers on time, every morning"). GDELT is one server
+// that throttles the runners' shared addresses (9.12: connection timeouts, 27 then 9 articles); the houses' launches
+// are first written up by the beauty, fashion, sneaker and toy press, each of which publishes a feed for automated
+// readers. Many small independent hosts, asked in parallel, each after its own robots.txt: one that fails is one row
+// in the log, never the door. Only an entry's title, link and day are kept.
+export const PRESS_FEEDS = Object.freeze([
+  ["wwd", "https://wwd.com", "/feed/"],
+  ["allure", "https://www.allure.com", "/feed/rss"],
+  ["vogue", "https://www.vogue.com", "/feed/rss"],
+  ["teenvogue", "https://www.teenvogue.com", "/feed/rss"],
+  ["glamour", "https://www.glamour.com", "/feed/rss"],
+  ["elle", "https://www.elle.com", "/rss/all.xml/"],
+  ["bazaar", "https://www.harpersbazaar.com", "/rss/all.xml/"],
+  ["cosmo", "https://www.cosmopolitan.com", "/rss/all.xml/"],
+  ["hypebeast", "https://hypebeast.com", "/feed"],
+  ["highsnobiety", "https://www.highsnobiety.com", "/feed/"],
+  ["fashionista", "https://fashionista.com", "/.rss/full/"],
+  ["glossy", "https://www.glossy.co", "/feed/"],
+  ["thecut", "https://www.thecut.com", "/rss/index.xml"],
+  ["refinery29", "https://www.refinery29.com", "/en-us/rss.xml"],
+  ["temptalia", "https://www.temptalia.com", "/feed/"],
+  ["sneakernews", "https://sneakernews.com", "/feed/"],
+  ["nicekicks", "https://www.nicekicks.com", "/feed/"],
+  ["solecollector", "https://solecollector.com", "/feed"],
+  ["toybook", "https://toybook.com", "/feed/"],
+  ["toyworld", "https://toyworldmag.co.uk", "/feed/"],
+  ["popculture", "https://www.thetoyinsider.com", "/feed/"],
+  ["beautymatter", "https://beautymatter.com", "/feed/"],
+  ["cosmeticsbiz", "https://www.cosmeticsbusiness.com", "/rss"],
+  ["fashionunited", "https://fashionunited.com", "/rss-news"],
+]);
+
+async function robotsOf(fetchImpl, site) {
+  try {
+    const r = await fetchImpl(`${site}/robots.txt`, { headers: { "user-agent": UA, accept: "text/plain" }, signal: AbortSignal.timeout(10_000) });
+    const text = r.status === 200 ? await r.text() : "";
+    if (/^\s*<(?:!doctype\s+html|html)[\s>]/i.test(text)) return null; // a web page is no rules file
+    return { status: r.status, text };
+  } catch { return null; }
+}
+
+/** One morning of the press feeds: { articles: [{ title, domain, d }], doors: [{ id, state, entries }] }. */
+export async function launchPress(fetchImpl = globalThis.fetch, today, { feeds = PRESS_FEEDS, days = LAUNCH.windowDays, parallel = 8 } = {}) {
+  const cut = new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+  const doors = [];
+  const articles = [];
+  const one = async ([id, site, path]) => {
+    const rb = await robotsOf(fetchImpl, site);
+    if (!rb || !robotsAllows(rb.status, rb.text, path)) return doors.push({ id, state: rb ? "CLOSED_BY_ITS_RULES" : "RULES_UNREAD" });
+    try {
+      const r = await fetchImpl(`${site}${path}`, { headers: { "user-agent": UA, accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(15_000) });
+      if (r.status !== 200) return doors.push({ id, state: `HTTP_${r.status}` });
+      const entries = parseLaunches(await r.text(), today).filter((e) => e.d >= cut && e.d <= today);
+      for (const e of entries) articles.push({ title: e.title, domain: new URL(site).hostname.replace(/^www\./, ""), d: e.d });
+      doors.push({ id, state: entries.length ? "OK" : "EMPTY", entries: entries.length });
+    } catch (e) { doors.push({ id, state: String(e?.name || "FAILED").slice(0, 24) }); }
+  };
+  const queue = [...feeds];
+  await Promise.all(Array.from({ length: Math.min(parallel, queue.length) }, async () => { while (queue.length) await one(queue.shift()); }));
+  doors.sort((a, b) => a.id.localeCompare(b.id));
+  return { articles, doors };
 }
 
 /** Google's box after each house's name ("<house> new", "<house> blush"…): [{ q, completions, d }]. */
@@ -104,11 +171,18 @@ export async function main(outDir = "hunter-out", { env = process.env, fetchImpl
   }
   book = pruneLaunches(book, today);
 
-  const news = await launchNews(fetchImpl, { log: console.log });
-  const boxes = await launchBoxes(fetchImpl, today);
-  console.log(`launch: news ${news === null ? "unread" : `${news.length} articles`} · box ${boxes === null ? "closed or unread" : `${boxes.length} answers from ${new Set(boxes.map((b) => b.gl)).size} countries`}`);
+  // The press feeds and GDELT read at the same time as the boxes: a slow server never holds the others back.
+  const [press, gdelt, boxes] = await Promise.all([launchPress(fetchImpl, today), launchNews(fetchImpl, { log: console.log }), launchBoxes(fetchImpl, today)]);
+  const news = [...press.articles, ...(gdelt || [])];
+  const ok = press.doors.filter((d) => d.state === "OK").length;
+  console.log(`launch press: ${ok} of ${press.doors.length} feeds answered with this week's entries, ${press.articles.length} entries · ${press.doors.map((d) => `${d.id} ${d.state}${d.entries ? ` ${d.entries}` : ""}`).join(" · ")}`);
+  console.log(`launch: news ${press.articles.length} press entries + ${gdelt === null ? "GDELT unread" : `${gdelt.length} GDELT articles`} · box ${boxes === null ? "closed or unread" : `${boxes.length} answers from ${new Set(boxes.map((b) => b.gl)).size} countries`}`);
   // The register: every launch read, its full name, from one source up; the morning's new names sealed together.
-  const reg = registerTrends(book.register || {}, trendMentions({ articles: news || [], boxes: boxes || [] }), today);
+  const mentions = trendMentions({ articles: news, boxes: boxes || [] });
+  const fromNews = new Set(mentions.filter((m) => m.source.startsWith("news:")).map((m) => m.name)).size;
+  const fromBox = new Set(mentions.filter((m) => m.source.startsWith("box:")).map((m) => m.name)).size;
+  console.log(`trends: names read today, from the news ${fromNews}, from the boxes ${fromBox}`);
+  const reg = registerTrends(book.register || {}, mentions, today);
   book.register = reg.register;
   // Before the market fills: every new name with a look gets the store's listing count for that look on its first day.
   const looks = [...new Set(reg.fresh.map((n) => book.register[n]?.look).filter(Boolean))].slice(0, 40);
@@ -214,5 +288,14 @@ export function find(outDir, words, { env = process.env } = {}) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (process.argv[2] === "find") find(process.argv[3] || "hunter-out", process.argv.slice(4).join(" "));
+  else if (process.argv[2] === "press") {
+    // A read-only probe of the press door: each feed's state and how many of its entries name a house's launch (counts only).
+    const today = new Date().toISOString().slice(0, 10);
+    const t0 = Date.now();
+    const press = await launchPress(globalThis.fetch, today);
+    const named = new Set(trendMentions({ articles: press.articles }).map((m) => m.name)).size;
+    console.log(`press probe: ${press.doors.filter((d) => d.state === "OK").length} of ${press.doors.length} feeds OK, ${press.articles.length} entries this week, ${named} launch names, ${Math.round((Date.now() - t0) / 1000)} s`);
+    for (const d of press.doors) console.log(`  ${d.id}: ${d.state}${d.entries ? ` (${d.entries})` : ""}`);
+  }
   else await main(process.argv[2] || "hunter-out");
 }

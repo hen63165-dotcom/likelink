@@ -148,3 +148,25 @@ test("find prints a day, a book and a fingerprint per hit, never the name (the r
   assert.ok(!/h\.name\}|h\.more\}/.test(prints[0]), "no name or look in the public log");
   assert.ok(/sha256/.test(prints[0]));
 });
+
+test("the press door: each feed after its own robots.txt, in parallel; one that fails or is closed is one row, never the door", async () => {
+  const { launchPress } = await import("../scripts/radar-v3/launch.mjs");
+  const rss = (t, d) => `<rss><channel><item><title>${t}</title><link>https://a.example/x</link><pubDate>${d}</pubDate></item></channel></rss>`;
+  const feeds = [["open", "https://open.example", "/feed"], ["closed", "https://closed.example", "/feed"], ["down", "https://down.example", "/feed"], ["old", "https://old.example", "/feed"]];
+  const f = async (url) => {
+    const u = String(url);
+    if (u === "https://closed.example/robots.txt") return new Response("User-agent: *\nDisallow: /", { status: 200 });
+    if (u.endsWith("/robots.txt")) return new Response("", { status: 404 });
+    if (u.startsWith("https://down.example")) throw new TypeError("fetch failed");
+    if (u.startsWith("https://old.example")) return new Response(rss("Dior unveils a blue blush", "Mon, 01 Jan 2024 10:00:00 GMT"), { status: 200 });
+    return new Response(rss("Dior unveils a new blue blush", "Wed, 09 Dec 2026 08:00:00 GMT"), { status: 200 });
+  };
+  const got = await launchPress(f, "2026-12-09", { feeds });
+  const st = Object.fromEntries(got.doors.map((d) => [d.id, d.state]));
+  assert.equal(st.open, "OK");
+  assert.equal(st.closed, "CLOSED_BY_ITS_RULES");
+  assert.equal(st.down, "TypeError");
+  assert.equal(st.old, "EMPTY", "an entry older than the window is no news this week");
+  assert.equal(got.articles.length, 1);
+  assert.equal(got.articles[0].domain, "open.example");
+});
