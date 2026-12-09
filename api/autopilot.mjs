@@ -4,6 +4,7 @@ import { isPromotable, sharedAffiliateLinks, isRealProductPhoto } from "../src/l
 import { freshForChannel, hotOnlyPool, lookPool } from "../src/lib/growth/hotGate.js";
 import { ENGINE, claimOf, hebrewName, instagramPackage, planChannels, selectNext, settleClaim, withClaim } from "../src/lib/growth/channelEngine.js";
 import { CARD, channelCard, cleanPhotoOf } from "../src/lib/growth/channelCard.js";
+import { forwardable } from "../src/lib/growth/clickLedger.js";
 import { dealsPost, cleanPhotosOf } from "../src/lib/growth/dealsPost.js";
 import { DUPE_LANE, dupePlan, dupeSatisfied, dupesToday, isDupe } from "../src/lib/growth/dupeLane.js";
 import { identityRefusal } from "../src/lib/growth/storeGate.js";
@@ -1132,7 +1133,7 @@ export const CHANNEL_HISTORY_KEY = (id) => `channel:history:${id}`;
 export const CHANNEL_PLAN_KEY = (id) => `channel:plan:${id}`;
 
 /** One kv row with its version (updated_at), strictly: a failed read is { ok:false }. */
-async function kvReadVersioned(key) {
+export async function kvReadVersioned(key) {
   if (!SB_URL || !SB_KEY) return { ok: false };
   let res;
   try {
@@ -1146,7 +1147,7 @@ async function kvReadVersioned(key) {
 }
 
 /** Compare-and-swap: written only while the row is still at `version` (or, with none, still missing). */
-async function kvSwapVersioned(key, value, version) {
+export async function kvSwapVersioned(key, value, version) {
   assertKvWritable(key);
   const h = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "content-type": "application/json" };
   const res = version
@@ -1259,7 +1260,14 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
     if (bad) { tried.push({ itemId: pick.itemId, reason: bad }); ranked = drop(ranked); dupes = drop(dupes); continue; }
     pick.verified = facts;
     const short = pick.linkKind === "store" ? await aliexpressShortLink(pick.itemId, { env }).catch(() => null) : null;
-    const link = pick.linkKind === "site" ? trackLink(pick.link, "telegram", pick.productId) : short || pick.link;
+    const storeLink = pick.linkKind === "site" ? trackLink(pick.link, "telegram", pick.productId) : short || pick.link;
+    // 🖱️ The buy button opens the site's own /out/<post id> (clickLedger.js; the owner, 9.12): a person's press is
+    // counted, then forwarded to this very store link, kept on the post's record. A link the door cannot forward
+    // (a site link) goes out as it was.
+    const claim = { ...claimOf(pick, { channel: "telegram", now: Date.now() }), lane: pick.lane === "dupe" ? "dupe" : "main" };
+    const outLink = forwardable(storeLink) ? `${CARD.site}/out/${claim.id}` : null;
+    if (outLink) claim.out = storeLink;
+    const link = outLink || storeLink;
     const joinTg = /^https:\/\//.test(String(cfg.joinLinks?.telegram || "")) ? cfg.joinLinks.telegram : CARD.join;
     // The deals-group post (the owner, 7.12: an album of the store's clean photos, a personal opening, the store's
     // own dated proof, "לרכישה 👇" and the link; dealsPost.js). The four-line card stays the fallback when the store's
@@ -1270,7 +1278,6 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
       : { album: deals.photos, caption: deals.caption, lines: deals.lines };
     if (card.refused) { tried.push({ itemId: pick.itemId, reason: deals.refused ? `${deals.refused}+${card.refused}` : card.refused }); ranked = drop(ranked); dupes = drop(dupes); continue; }
     const post = { text: card.lines.join("\n") };
-    const claim = { ...claimOf(pick, { channel: "telegram", now: Date.now() }), lane: pick.lane === "dupe" ? "dupe" : "main" };
     const held = await updateChannelHistory(historyKey, (list) => withClaim(list, claim, { now: Date.now() }));
     if (!held.ok) { note(false, held.error === "slot_taken" ? "another run holds the slot: nothing sent" : held.error); return { ok: false, error: held.error }; }
     const media = { id: pick.productId || `ae-${pick.itemId}`, title: hebrewName(pick) || pick.title, image: facts.image || pick.image, images: facts.images || [] };

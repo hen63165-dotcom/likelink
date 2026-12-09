@@ -233,6 +233,17 @@ export function createMarketingEngineHandler({
         return;
       }
 
+      // 🖱️ The channel's real clicks (src/lib/growth/clickLedger.js; the owner, 9.12): every sent post with the time it
+      // went out, what the radar measured then, its presses at 1/3/7 days and the item's orders in the store's report.
+      if (req.method === "GET" && op === "channel-results") {
+        if (!who || !(who.admin || who.platformOwner)) { json(res, { ok: false, error: who ? "owner_only" : "authentication_required" }, who ? 403 : 401, req); return; }
+        const { channelResults } = await import("../../src/lib/growth/clickLedger.js");
+        const owner = env.MARKETPLACE_SINGLE_OWNER_ID || "msd6go4kff49s5";
+        const [history, ledger, earnings] = await Promise.all([kvGet(`channel:history:${owner}`, []), kvGet("channel:clicks", {}), kvGet("affiliate:earnings", null)]);
+        json(res, { ok: true, posts: channelResults(history, ledger, earnings, { now: now() }) }, 200, req);
+        return;
+      }
+
       // Per-product numbers (src/lib/growth/productTelemetry.js): views, visits, exits, video plays and
       // completions, shares, saves, real orders and the store's estimated commission; what is not on
       // our servers (likes/comments/views on the networks) is BLOCKED with the missing connection.

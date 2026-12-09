@@ -186,6 +186,10 @@
       "destination": "/api/google-feed?kind=story&id=:id"
     },
     {
+      "source": "/out/:id",
+      "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=out&p=:id"
+    },
+    {
       "source": "/api/push",
       "destination": "/api/store?mode=push"
     },
