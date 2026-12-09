@@ -184,7 +184,26 @@ export function find(outDir, words, { env = process.env } = {}) {
     console.log(`find: scanned ${births} births, ${(mine.sheets || []).length} sheets with ${picks} picks (${named} with a name); hunter keys: ${Object.keys(mine).join(", ")}`);
     for (const [k, b] of Object.entries(mine.birth?.book || {})) if (has(`${k} ${b.name || ""}`)) hits.push({ where: "birth", d: b.born, name: b.name || k, more: `${(b.doors || []).length} doors${b.grade ? ` · ${b.grade}` : ""}` });
     for (const sh of mine.sheets || []) for (const pk of sh.picks || []) if (has(`${pk.key} ${pk.name || ""}`)) hits.push({ where: sh.trial ? "practice sheet" : "sealed sheet", d: sh.d, name: pk.name || pk.key, more: `${pk.role || ""}${pk.grade ? ` · ${pk.grade}` : ""}` });
+    // Every other book the hunter keeps (makers' launches, sparks, the race, the cohort, the world's readings): any
+    // record holding a name, title or key and a day, walked generically, never more than 200,000 nodes.
+    let nodes = 0;
+    const DAYRE = /^\d{4}-\d{2}-\d{2}/;
+    const walk = (x, where, depth = 0) => {
+      if (!x || typeof x !== "object" || depth > 6 || nodes > 200_000) return;
+      nodes += 1;
+      if (!Array.isArray(x)) {
+        const text = [x.name, x.title, x.key, x.term].filter((v) => typeof v === "string").join(" ");
+        const d = [x.first, x.born, x.seen, x.d, x.at, x.day].find((v) => typeof v === "string" && DAYRE.test(v));
+        if (text && d && has(text)) hits.push({ where, d: d.slice(0, 10), name: (x.name || x.title || x.key).slice(0, 90), more: x.door || x.source || x.role || "" });
+      }
+      for (const v of Array.isArray(x) ? x : Object.values(x)) if (v && typeof v === "object") walk(v, where, depth + 1);
+    };
+    for (const sec of ["launches", "sparks", "race", "cohort", "world", "birthDupes", "aheadReads"]) walk(mine[sec], sec);
+    console.log(`find: walked ${nodes} records in the other books`);
   } else console.log("find: the hunter's own file was not downloaded");
+  const uniq = new Map();
+  for (const h of hits) { const k = `${h.where}|${h.name}`; if (!uniq.has(k) || uniq.get(k).d > h.d) uniq.set(k, h); }
+  hits.splice(0, hits.length, ...uniq.values());
   hits.sort((a, b) => (a.d < b.d ? -1 : 1));
   console.log(`find "${words}": ${hits.length} sealed`);
   for (const h of hits.slice(0, 40)) console.log(`  ${h.d} · ${h.where} · ${h.name} · ${h.more}`);
