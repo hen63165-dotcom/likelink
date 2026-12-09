@@ -15,7 +15,7 @@ import { NEWS } from "../../src/lib/growth/newsSignal.js";
 import { askBox, boxDoor } from "./world.mjs";
 import { robotsAllows } from "../../src/lib/growth/israelGap.js";
 import { parseLaunches } from "../../radar-v3/lib/hunter.js";
-import { HOUSES, LAUNCH, MISSES, findTrend, gradeLaunches, housesFor, launchLeads, registerSealText, registerTrends, trendMentions, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals, launchTables, mergeSignals, pruneLaunches } from "../../radar-v3/lib/launch.js";
+import { HOUSES, LAUNCH, LOOK_WATCH, MISSES, findTrend, lookLeads, looksDue, recordLooks, syncLooks, gradeLaunches, housesFor, launchLeads, registerSealText, registerTrends, trendMentions, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals, launchTables, mergeSignals, pruneLaunches } from "../../radar-v3/lib/launch.js";
 
 export const LAUNCH_FILE = "launch.enc";
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
@@ -194,6 +194,13 @@ export async function main(outDir = "hunter-out", { env = process.env, fetchImpl
   }
   console.log(`trends: of today's new names with a look, ${open} sealed before the market filled (≤ ${LAUNCH.saturated} listings), ${full} after it`);
   console.log(`trends sealed ${today}: sha256 ${createHash("sha256").update(registerSealText(today, reg.fresh)).digest("hex")} · ${reg.fresh.length} new names today · ${Object.keys(book.register).length} in the register`);
+  // ⏱️ The register's own clock: every look sealed under the line, read again every few days until the market fills.
+  book.looks = syncLooks(book.looks || {}, book.register);
+  const dueLooks = looksDue(book.looks, today);
+  const lookReads = dueLooks.length ? await counts(dueLooks, env) : {};
+  book.looks = recordLooks(book.looks, lookReads, today);
+  const ll = lookLeads(book.looks, today);
+  console.log(`trends clock: ${ll.followed} looks sealed under the line followed · read today ${Object.values(lookReads).filter((n) => n !== null).length} of ${dueLooks.length} due · crossed the line ${ll.crossed}${ll.median === null ? "" : `, median ${ll.median} days after the seal`} · still under ${ll.under} · past ${LOOK_WATCH.days} days ${ll.ended}`);
   const fresh = launchSignals({ articles: news || [], boxes: boxes || [] });
   book.signals = mergeSignals(book.signals, fresh, today);
   const phrasesToday = new Set(fresh.map((s) => s.key));

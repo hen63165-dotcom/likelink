@@ -385,6 +385,62 @@ export function launchLeads(book = {}, { rules = LAUNCH } = {}) {
   return { atBirth, saturated: leads.length, open, median };
 }
 
+// ⏱️ The register's own clock (9.12, the owner: "make it happen from now"): a lead can only be measured after the
+// market fills, so the more looks the radar follows, the sooner it is measured. Every look the register sealed with
+// its base at or under the saturation line is read again every `everyDays` days (oldest first, ≤ `perRun` a morning,
+// ≤ `days` after its seal), and the first day its listings pass the line is stamped once: the measured days the radar
+// had it before the market filled. A look already over the line on its first day is never counted (it was late).
+export const LOOK_WATCH = Object.freeze({ everyDays: 3, perRun: 25, days: 90, keepReads: 30 });
+
+/** The looks to follow, from the register: { look: { first, base, reads: [{ d, n }], fullOn } }. */
+export function syncLooks(looks = {}, register = {}, { rules = LAUNCH } = {}) {
+  const out = { ...(looks && typeof looks === "object" ? looks : {}) };
+  for (const v of Object.values(register || {})) {
+    const look = v?.look;
+    if (!look || out[look] || !Number.isFinite(Number(v.base)) || Number(v.base) > rules.saturated) continue;
+    out[look] = { first: v.first, base: Number(v.base), reads: [], fullOn: null };
+  }
+  return out;
+}
+
+/** The looks due a reading today, oldest reading first. */
+export function looksDue(looks = {}, today, { watch = LOOK_WATCH } = {}) {
+  return Object.entries(looks || {})
+    .filter(([, v]) => !v.fullOn && daysBetween(v.first, today) <= watch.days)
+    .map(([look, v]) => ({ look, last: v.reads?.length ? v.reads[v.reads.length - 1].d : v.first }))
+    .filter((x) => daysBetween(x.last, today) >= watch.everyDays)
+    .sort((a, b) => (a.last < b.last ? -1 : a.last > b.last ? 1 : a.look.localeCompare(b.look)))
+    .slice(0, watch.perRun)
+    .map((x) => x.look);
+}
+
+/** Today's readings in; the crossing day stamped once. An unread look (null) waits for the next morning. */
+export function recordLooks(looks = {}, counts = {}, today, { rules = LAUNCH, watch = LOOK_WATCH } = {}) {
+  const out = { ...looks };
+  for (const [look, n] of Object.entries(counts || {})) {
+    const v = out[look];
+    if (!v || !Number.isFinite(Number(n)) || n === null) continue;
+    const reads = [...(v.reads || []).filter((r) => r.d !== today), { d: today, n: Number(n) }].slice(-watch.keepReads);
+    out[look] = { ...v, reads, fullOn: v.fullOn || (Number(n) > rules.saturated ? today : null) };
+  }
+  return out;
+}
+
+/** The measured lead: looks followed, crossed (with the median days from the seal), still under, past the watch. */
+export function lookLeads(looks = {}, today, { watch = LOOK_WATCH } = {}) {
+  const days = [];
+  let under = 0, ended = 0, read = 0;
+  for (const v of Object.values(looks || {})) {
+    if (v.reads?.length) read += 1;
+    if (v.fullOn) days.push(daysBetween(v.first, v.fullOn));
+    else if (daysBetween(v.first, today) > watch.days) ended += 1;
+    else under += 1;
+  }
+  days.sort((a, b) => a - b);
+  const median = days.length ? (days.length % 2 ? days[(days.length - 1) / 2] : (days[days.length / 2 - 1] + days[days.length / 2]) / 2) : null;
+  return { followed: Object.keys(looks || {}).length, read, crossed: days.length, median, under, ended };
+}
+
 // 📒 The misses ledger (יומן הפספוסים): every trend the owner saw that the radar had not sealed, kept with the day she
 // saw it, what the radar had, and the door that should have named it. A door is judged by the misses it would have
 // caught, never only by its own picks. Data, read by the tests and the run's log.

@@ -170,3 +170,27 @@ test("the press door: each feed after its own robots.txt, in parallel; one that 
   assert.equal(got.articles.length, 1);
   assert.equal(got.articles[0].domain, "open.example");
 });
+
+test("the register's clock: looks sealed under the line are followed every few days; the crossing day is stamped once; a late look is never counted", async () => {
+  const { syncLooks, looksDue, recordLooks, lookLeads, LOOK_WATCH } = await import("../radar-v3/lib/launch.js");
+  const register = {
+    "dior blue blush": { first: "2026-12-01", look: "blue blush", base: 120 },
+    "house x bag": { first: "2026-12-01", look: "fuzzy bag", base: 5000 },
+    "no look": { first: "2026-12-01", look: null, base: 3 },
+  };
+  let looks = syncLooks({}, register);
+  assert.deepEqual(Object.keys(looks), ["blue blush"], "only a look sealed at or under the line");
+  assert.deepEqual(looksDue(looks, "2026-12-02"), [], "not before every few days");
+  assert.deepEqual(looksDue(looks, "2026-12-04"), ["blue blush"]);
+  looks = recordLooks(looks, { "blue blush": null }, "2026-12-04");
+  assert.equal(looks["blue blush"].reads.length, 0, "an unread look waits");
+  looks = recordLooks(looks, { "blue blush": 900 }, "2026-12-04");
+  looks = recordLooks(looks, { "blue blush": 2500 }, "2026-12-10");
+  looks = recordLooks(looks, { "blue blush": 3000 }, "2026-12-13");
+  assert.equal(looks["blue blush"].fullOn, "2026-12-10", "stamped once, never moved");
+  assert.deepEqual(looksDue(looks, "2026-12-20"), [], "a look past the line is not read again");
+  const l = lookLeads(looks, "2026-12-20");
+  assert.equal(l.crossed, 1);
+  assert.equal(l.median, 9);
+  assert.equal(LOOK_WATCH.perRun, 25);
+});
