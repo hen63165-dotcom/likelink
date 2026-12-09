@@ -148,3 +148,49 @@ test("find prints a day, a book and a fingerprint per hit, never the name (the r
   assert.ok(!/h\.name\}|h\.more\}/.test(prints[0]), "no name or look in the public log");
   assert.ok(/sha256/.test(prints[0]));
 });
+
+test("the press door: each feed after its own robots.txt, in parallel; one that fails or is closed is one row, never the door", async () => {
+  const { launchPress } = await import("../scripts/radar-v3/launch.mjs");
+  const rss = (t, d) => `<rss><channel><item><title>${t}</title><link>https://a.example/x</link><pubDate>${d}</pubDate></item></channel></rss>`;
+  const feeds = [["open", "https://open.example", "/feed"], ["closed", "https://closed.example", "/feed"], ["down", "https://down.example", "/feed"], ["old", "https://old.example", "/feed"]];
+  const f = async (url) => {
+    const u = new URL(String(url));
+    if (u.hostname === "closed.example" && u.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /", { status: 200 });
+    if (u.pathname === "/robots.txt") return new Response("", { status: 404 });
+    if (u.hostname === "down.example") throw new TypeError("fetch failed");
+    if (u.hostname === "old.example") return new Response(rss("Dior unveils a blue blush", "Mon, 01 Jan 2024 10:00:00 GMT"), { status: 200 });
+    return new Response(rss("Dior unveils a new blue blush", "Wed, 09 Dec 2026 08:00:00 GMT"), { status: 200 });
+  };
+  const got = await launchPress(f, "2026-12-09", { feeds });
+  const st = Object.fromEntries(got.doors.map((d) => [d.id, d.state]));
+  assert.equal(st.open, "OK");
+  assert.equal(st.closed, "CLOSED_BY_ITS_RULES");
+  assert.equal(st.down, "TypeError");
+  assert.equal(st.old, "EMPTY", "an entry older than the window is no news this week");
+  assert.equal(got.articles.length, 1);
+  assert.equal(got.articles[0].domain, "open.example");
+});
+
+test("the register's clock: looks sealed under the line are followed every few days; the crossing day is stamped once; a late look is never counted", async () => {
+  const { syncLooks, looksDue, recordLooks, lookLeads, LOOK_WATCH } = await import("../radar-v3/lib/launch.js");
+  const register = {
+    "dior blue blush": { first: "2026-12-01", look: "blue blush", base: 120 },
+    "house x bag": { first: "2026-12-01", look: "fuzzy bag", base: 5000 },
+    "no look": { first: "2026-12-01", look: null, base: 3 },
+  };
+  let looks = syncLooks({}, register);
+  assert.deepEqual(Object.keys(looks), ["blue blush"], "only a look sealed at or under the line");
+  assert.deepEqual(looksDue(looks, "2026-12-02"), [], "not before every few days");
+  assert.deepEqual(looksDue(looks, "2026-12-04"), ["blue blush"]);
+  looks = recordLooks(looks, { "blue blush": null }, "2026-12-04");
+  assert.equal(looks["blue blush"].reads.length, 0, "an unread look waits");
+  looks = recordLooks(looks, { "blue blush": 900 }, "2026-12-04");
+  looks = recordLooks(looks, { "blue blush": 2500 }, "2026-12-10");
+  looks = recordLooks(looks, { "blue blush": 3000 }, "2026-12-13");
+  assert.equal(looks["blue blush"].fullOn, "2026-12-10", "stamped once, never moved");
+  assert.deepEqual(looksDue(looks, "2026-12-20"), [], "a look past the line is not read again");
+  const l = lookLeads(looks, "2026-12-20");
+  assert.equal(l.crossed, 1);
+  assert.equal(l.median, 9);
+  assert.equal(LOOK_WATCH.perRun, 25);
+});
