@@ -138,3 +138,13 @@ test("the trend register keeps every launch, the house included, from one source
   assert.deepEqual(findTrend(r.register, "blue blush").map((x) => x.first), [D]);
   assert.equal(registerSealText(D, ["b", "a"]), `trends|${D}\na\nb`);
 });
+
+test("find prints a day, a book and a fingerprint per hit, never the name (the run log is public)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../scripts/radar-v3/launch.mjs", import.meta.url), "utf8");
+  const body = src.slice(src.indexOf("export function find("));
+  const prints = body.match(/console\.log\(`  \$\{h\.d\}[^\n]*/g) || [];
+  assert.equal(prints.length, 1);
+  assert.ok(!/h\.name\}|h\.more\}/.test(prints[0]), "no name or look in the public log");
+  assert.ok(/sha256/.test(prints[0]));
+});

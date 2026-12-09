@@ -47,7 +47,7 @@ export async function launchNews(fetchImpl = globalThis.fetch, { log = () => {} 
         let j;
         try { j = JSON.parse(t); } catch { log(`launch news: not JSON (${t.slice(0, 80).replace(/\s+/g, " ")})`); break; }
         got = Array.isArray(j?.articles) ? j.articles : (j && typeof j === "object" && !Object.keys(j).length ? [] : null);
-      } catch (e) { log(`launch news: ${String(e?.name || e).slice(0, 40)}`); await pause(5000); }
+      } catch (e) { log(`launch news: ${String(e?.name || e).slice(0, 40)}${e?.cause?.code ? ` (${String(e.cause.code).slice(0, 30)})` : ""}, try ${i + 1} of 3`); await pause(NEWS.backoffMs * (i + 1)); }
     }
     if (got !== null) answered += 1;
     for (const a of got || []) {
@@ -205,8 +205,10 @@ export function find(outDir, words, { env = process.env } = {}) {
   for (const h of hits) { const k = `${h.where}|${h.name}`; if (!uniq.has(k) || uniq.get(k).d > h.d) uniq.set(k, h); }
   hits.splice(0, hits.length, ...uniq.values());
   hits.sort((a, b) => (a.d < b.d ? -1 : 1));
+  // The run log is public: each hit says its day, its book and a 12-hex fingerprint of its name (SHA-256), never the
+  // name itself or its look (the hunter's rule: counts and fingerprints only). The words asked are the asker's own.
   console.log(`find "${words}": ${hits.length} sealed`);
-  for (const h of hits.slice(0, 40)) console.log(`  ${h.d} · ${h.where} · ${h.name} · ${h.more}`);
+  for (const h of hits.slice(0, 40)) console.log(`  ${h.d} · ${h.where} · name ${createHash("sha256").update(String(h.name)).digest("hex").slice(0, 12)}`);
   return hits;
 }
 
