@@ -419,13 +419,9 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
       {SHOP_ROUTES.has(routeType) ? (
         <p className="aura-topline">{L("כל מוצר נקנה ישירות בחנות המקורית שלו · הקנייה פתוחה לכולם", "Every product is bought straight from its original store · open to everyone")}</p>
       ) : null}
-      {/* The home draws its trust strip and its buyers / radar switch into these slots (radarHome.jsx), above the header
-          and inside it, as in the owner's demo (9.12). Empty on every other page. */}
-      <div id="lx-strip-slot" />
       <header className="lx-top" data-scrolled={scrolled ? "1" : undefined}>
         <div className="lx-top-bar">
           <Logo />
-          <div id="lx-top-slot" className="lx-top-slot" />
           <HeaderSearch navigate={navigate} graph={graph} />
           <div className="lx-top-actions">
             <Go to="/search" className="lx-top-round" aria-label={L("חיפוש", "Search")}><Search size={21} strokeWidth={1.75} /></Go>
@@ -437,7 +433,7 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
             </button>
           </div>
         </div>
-        {!immersive && routeType !== "landing" ? <CategoryNav graph={graph} /> : null}
+        {!immersive ? <CategoryNav graph={graph} /> : null}
         <MenuPanel open={menu} onClose={closeMenu} routeType={routeType} theme={theme} onTheme={toggle} opener={opener} graph={graph} />
       </header>
 

@@ -131,8 +131,6 @@ export function Collection({ onHowRadar = null }) {
   const tabs = useMemo(() => collectionTabs({ products: graph?.products }), [graph?.products]);
   const [tab, setTab] = useState("all");
   const [quick, setQuick] = useState(null);
-  // A product whose every picture fails to load leaves the grid: never an empty square (the owner, 9.12).
-  const [gone, setGone] = useState(() => new Set());
 
   if (!graph || !tabs.length) return null;
   const cur = tabs.find((t) => t.id === tab) || tabs[0];
@@ -170,13 +168,13 @@ export function Collection({ onHowRadar = null }) {
               className={`hu-tab${t.id === cur.id ? " is-on" : ""}`}
               onClick={() => setTab(t.id)}
             >
-              {L(t.he, t.en)}{t.id === "all" ? <span className="hu-tab-n"> ({t.count})</span> : null}
+              {L(t.he, t.en)}
             </button>
           ))}
         </div>
 
         <ul className="hu-grid" role="tabpanel" aria-label={L(cur.he, cur.en)}>
-          {cur.items.filter((p) => !gone.has(p.id)).map((p, i) => {
+          {cur.items.map((p, i) => {
             const title = editorialTitle(p);
             const isDeal = Boolean(p.deal);
             const isNew = !isDeal && isNewOnShelf(p);
@@ -203,7 +201,6 @@ export function Collection({ onHowRadar = null }) {
                         minWidth={200}
                         eager={i < 4}
                         cover="plain"
-                        onGiveUp={() => setGone((g) => new Set([...g, p.id]))}
                       />
                     </button>
                     <SaveButton productId={p.id} className="hu-card-save" />

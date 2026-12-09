@@ -64,6 +64,6 @@ test("the home's first screen: the morning's measured problem in one look, from 
   assert.match(h.proof, /נרשם הבוקר: 17,590 מוצרים/);
   for (const l of Object.values(h)) assert.doesNotMatch(l, /(^|[\s"'(])(לא|אין|ללא)(?=[\s.,:!?)"']|$)/, l);
   assert.equal(saleTruthHero(null), null);
-  const home = readFileSync(new URL("../src/components/discover/radarHome.jsx", import.meta.url), "utf8");
-  assert.ok(home.indexOf("<SaleTruth />") > 0 && home.indexOf("<SaleTruth />") < home.indexOf("<StoreFront />"), "first on the home");
+  // 9.12: the owner's Gemini design (her approval to update this test) left the band off the home; the component stays.
+  assert.ok(readFileSync(new URL("../src/components/discover/SaleTruth.jsx", import.meta.url), "utf8").includes("saleTruthHero"));
 });

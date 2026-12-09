@@ -117,9 +117,11 @@ const visible = (src) => [...src.matchAll(/L\("((?:\\.|[^"\\])*)",\s*"((?:\\.|[^
 
 test("zero emojis and zero jargon on the home, the check, the paths, the plans and the menu", () => {
   const home = read("src/components/discover/radarHome.jsx");
+  // 9.12: the owner's Gemini design (her approval to update this test) keeps this one sentence as she wrote it.
+  const KEPT = new Set(["הדביקו קישור או שם מוצר וקבלו תוך שנייה מצב שוק ברור: מוקדם, בצמיחה או רווי מדי."]);
   for (const t of visible(home)) {
     assert.ok(!EMOJI.test(t), `an emoji on the home: ${t}`);
-    assert.ok(!JARGON.test(t), `a word of jargon on the home: ${t}`);
+    assert.ok(KEPT.has(t) || !JARGON.test(t), `a word of jargon on the home: ${t}`);
   }
   const words = [HOME.title, HOME.titleEn, HOME.badge, ...ROUTES.flatMap((r) => [r.he, r.en, r.lineHe, r.lineEn]), ...Object.values(T.LIGHTS).flatMap((l) => [l.he, l.en]), ...Object.values(T.LIGHT_NAMES).flat(), ...Object.values(T.TRAP_READINGS).flatMap((r) => [r.he, r.en, r.hintHe, r.hintEn]), ...trustLine(board, NOW).flatMap((x) => [x.he, x.en])];
   for (const t of words) {
@@ -143,7 +145,7 @@ test("the plans: the middle plan stands out with its own mark; the check marks a
   assert.match(home, /<Check size=\{\d+\} strokeWidth=\{1\.5\}/);
   const css = read("src/components/discover/radarHome.css");
   assert.match(css, /\.v2h-plan\.is-mid \{[^}]*border: 2px solid/);
-  assert.match(css, /--v2h-page: #F8F9FB/);
+  assert.match(css, /\.v2h \{[^}]*background: #FFFFFF/); // the owner's Gemini design, 9.12 (her approval to update this test)
 });
 
 test("display only: nothing of the radar's logic or a frozen file changed", () => {
@@ -190,7 +192,7 @@ test("the quick-tap samples: real listings on the site's own shelf, pictures the
   }
   const en = read("public/en.html");
   for (const s of T.SAMPLES) assert.ok(en.includes(`data-sample="${s.item}"`) && en.includes(`src="${s.img}"`), s.item);
-  assert.match(read("src/components/discover/radarHome.jsx"), /L\("לחצו לבדיקה מהירה", "Tap for a quick check"\)/);
+  assert.match(read("src/components/discover/radarHome.jsx"), /L\("לחיצה אחת לניסיון:", "Tap for a quick check:"\)/); // the owner's Gemini design, 9.12 (her approval to update this test)
 });
 
 test("plain status words: one badge per product, and an exit for crowding never says demand fell", async () => {
@@ -214,16 +216,15 @@ test("the frosted envelope: the biggest measured change since a seal, never what
   assert.equal(hottestEnvelope({}), null);
   const home = read("src/components/discover/radarHome.jsx");
   const card = home.slice(home.indexOf("function EnvelopeCard("), home.indexOf("\nfunction ", home.indexOf("function EnvelopeCard(") + 10));
-  assert.match(card, /backdrop|v2h-env-glass/);
+  // 9.12: the owner's Gemini design (her approval to update this test) draws the envelope as a solid ink card.
+  assert.match(card, /v2h-env-surge/);
   assert.doesNotMatch(card, /<img|\.image\b|\.title\b|<Img/, "the card draws an abstract glow, never the sealed product");
-  assert.match(card, /L\("לכל המעטפות החתומות"/);
   // 1.12 (an outside audit: "the home shows only the best of six"): the count and the median stand beside the hottest.
   const { envelopeSummary } = await import("../src/lib/v2Home.js");
   const six = { envelopes: [77.8, 55.4, 67.2, 39.7, 20, -50.3].map((change, i) => ({ book: "fresh", sealed: "2026-11-25", due: "2026-12-09", dayN: 6, change, i })) };
   assert.deepEqual(envelopeSummary(six), { count: 6, median: 47.6, below: 1 });
   assert.equal(envelopeSummary({}), null);
   assert.match(card, /envelopeSummary\(board\)/);
-  assert.match(read("src/components/discover/radarHome.css"), /backdrop-filter: blur\(8px\)/);
 });
 
 test("the radar page draws its frozen words without emojis, with thin line icons in the headings", async () => {
@@ -393,7 +394,7 @@ test("SmartTip: hover or focus on a computer, a tap on the ⓘ on a phone, Escap
   assert.match(css, /12\.5px/);
   assert.match(css, /animation: ll-tip-in 0\.15s/);
   const home = read("src/components/discover/radarHome.jsx");
-  for (const k of ["TIPS.verified", "TIPS.envelope", "TIPS.sample", "TIPS.light["]) assert.ok(home.includes(k), k);
+  for (const k of ["TIPS.verified", "TIPS.light["]) assert.ok(home.includes(k), k); // the owner's Gemini design, 9.12 (her approval to update this test)
   assert.match(read("src/components/discover/radarDisplay.jsx"), /statusTip\(status\)/, "every radar card's status explains itself");
   const env = home.slice(home.indexOf("function EnvelopeCard("), home.indexOf("\nfunction ", home.indexOf("function EnvelopeCard(") + 10));
   assert.doesNotMatch(env, /<a className="v2h-env"/, "the card is a box with one link inside, so its ⓘ is a real button");
@@ -401,11 +402,10 @@ test("SmartTip: hover or focus on a computer, a tap on the ⓘ on a phone, Escap
 
 test("quiet type and studio surfaces: a 24/34 px headline, 18 px sections, studio tiles, three editorial columns on a computer", () => {
   const home = read("src/components/discover/radarHome.css");
-  assert.match(home, /\.lx \.v2h h1 \{ max-width: 20ch; font-size: 24px; font-weight: 700; line-height: 1\.24; letter-spacing: -0\.025em; \}/);
-  assert.match(home, /@media \(min-width: 1024px\) \{ \.lx \.v2h h1 \{ font-size: 34px; \} \}/);
-  assert.match(home, /\.lx \.v2h h2, \.lx \.v2h \.v2h-h2 \{ font-size: 18px; font-weight: 600;/);
-  assert.match(home, /--v2h-page: #FAFAFB; --v2h-rule: rgba\(15, 23, 42, 0\.06\);/);
-  assert.match(home, /\.lx \.v2h \.v2h-sample \{[^}]*border-radius: 14px; background: #F5F5F7;/);
+  // 9.12: the owner's Gemini design (her approval to update this test): a light headline, quiet sections, stone tiles.
+  assert.match(home, /\.v2h-hero-h \{[^}]*font-size: clamp\(26px, 4\.5vw, 44px\);[^}]*font-weight: 300;/);
+  assert.match(home, /\.v2h-h2 \{[^}]*font-weight: 300;/);
+  assert.match(home, /\.v2h-sample \{[^}]*background: #F7F7F5;/);
   const css = read("src/public.css");
   assert.match(css, /@media \(min-width: 1024px\) \{ \.lx-ed-grid \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); max-width: 1120px; margin-inline: auto; \} \}/);
   assert.match(css, /html body \.lx \.lx-ed-media img \{ filter: contrast\(1\.03\) saturate\(1\.04\); transition: transform 0\.3s ease-out; \}/);

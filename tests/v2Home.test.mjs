@@ -43,7 +43,7 @@ test("home: the exact proof sentence and badge, the spec left to right, no hype"
     assert.doesNotMatch(strings, HYPE, `${name}: no exclamation mark or hype word in what the page says`);
   }
   assert.match(page, /const verified = Number\(pulse\?\.sealedDays\) > 0 && pulse\?\.chainOk === true;/, "the badge only after the server recomputed the chain");
-  assert.match(page, /\{verified\s*\?\s*<button type="button" className="v2h-badge"/);
+  assert.match(page, /\{verified\s*\?\s*\(?\s*<button type="button" className="v2h-badge"/); // the owner's Gemini design, 9.12 (her approval to update this test)
   assert.match(page, /<dl dir="ltr">/, "the technical spec is isolated left to right");
   assert.match(page, /<summary>\{L\(HOME\.spec/);
   assert.match(readFileSync(new URL("../src/components/discover/signin.jsx", import.meta.url), "utf8"), /\/v2-account/, "the passkey sign-in is one click away, on /signin (7.12)");

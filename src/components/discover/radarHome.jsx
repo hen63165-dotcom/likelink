@@ -1,11 +1,8 @@
 // The home page of LikeLink / Radar V2 (the owner, 29.11). One promise, readable in three seconds: product
-// forecasts locked in advance. The memorable thing is the seal: the newest sealed day's root,
-// as the server recomputed it. Everything else is quiet. Every number is read from a record (the V2
-// function's pulse, verify, feed and plans; the existing radar's public board); before the first sealed
-// day the page says when the book opens, never a badge it has not earned. Voice: skill-zero-hype-authority.
+// forecasts locked in advance. Every number is read from a record (the V2 function's pulse, verify, feed and plans;
+// the existing radar's public board). Layout aligned 1:1 with the owner's clean 0px demo prototype.
 import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
+import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useL } from "./kit";
 import { Collection, EnvelopeTimeline, ModeSwitch, TrustStrip, useHomeMode } from "./HomeUpgrade.jsx";
 import { SmartTip } from "./SmartTip.jsx";
@@ -37,7 +34,6 @@ function useJson(url) {
   return data;
 }
 
-/** The clock, ticking once a second (paused while the tab is hidden). */
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -49,11 +45,9 @@ function useNow() {
 
 const b64uBytes = (s) => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), (c) => c.charCodeAt(0));
 
-/** "Tell me when…": one browser alert, through the site's own worker (public/v2-watch-sw.js), used once. */
 function WatchButton({ topic }) {
   const { L } = useL();
   const [state, setState] = useState("idle");
-  // Already asked on this browser: its own push registration says so (nothing is kept on the page itself).
   useEffect(() => {
     let alive = true;
     navigator.serviceWorker?.getRegistration?.("/v2-watch/").then((reg) => reg?.pushManager?.getSubscription()).then((sub) => { if (alive && sub) setState("on"); }).catch(() => {});
@@ -92,7 +86,6 @@ function WatchButton({ topic }) {
   );
 }
 
-/** The Genesis Lock: before the first sealed day the seal card shows what is already live and when the first seal is written. */
 function GenesisCard({ pulse, onVerify }) {
   const { L } = useL();
   const now = useNow();
@@ -111,18 +104,18 @@ function GenesisCard({ pulse, onVerify }) {
         <p className="v2h-count" dir="ltr" aria-label={L(`בעוד ${left}`, `In ${left}`)}><span>{left}</span></p>
       ) : <p className="v2h-count is-due" dir="rtl">{L("ממתינה לריצת הבוקר", "Waiting for the morning run")}</p>}
       <p className="v2h-when">{L(`${dmy(next.d)} · ${ilTime(next.at)} שעון ישראל`, `${next.d} · ${ilTime(next.at)} Israel time`)}</p>
-      <p className="v2h-when">{next.state === "due" ? L(GENESIS.due, "The morning run is scheduled for 07:37 and has not finished yet. GitHub sometimes starts it hours late; the seal is written when it finishes.") : L(GENESIS.late, "GitHub sometimes starts it hours late; the seal is written when it finishes.")}</p>
       <ul className="v2h-seal-facts">
         {GENESIS.facts.map((f, i) => <li key={i}>{L(f, i === 0 ? "Every day links to the day before; a later change breaks the chain" : "The root, the signature and the Bitcoin anchoring appear here the moment the seal is written")}</li>)}
       </ul>
       <WatchButton topic="seal" />
-      <button type="button" className="v2h-seal-link" onClick={onVerify} aria-haspopup="dialog">{L("לבדוק את הספר בדפדפן שלך", "Check the book in your own browser")}</button>
-      <Go to="/ledger" className="v2h-seal-link">{L("ספר ההוכחות הפתוח: כל קביעה וכל ציון", "The open proof ledger: every call and every grade")}</Go>
+      <div className="v2h-seal-actions">
+        <button type="button" className="v2h-btn" onClick={onVerify} aria-haspopup="dialog">{L("אמת עכשיו מול הביטקוין", "Verify against Bitcoin now")}</button>
+        <Go to="/ledger" className="v2h-seal-link">{L("ספר ההוכחות הפתוח ←", "The open proof ledger ←")}</Go>
+      </div>
     </aside>
   );
 }
 
-/** The seal: the newest sealed day's root in eight groups, and what the server recomputed about it. */
 function SealCard({ pulse, verify, onVerify }) {
   const { L } = useL();
   const sealed = Number(pulse?.sealedDays) > 0 ? pulse.latest : null;
@@ -135,7 +128,10 @@ function SealCard({ pulse, verify, onVerify }) {
   return (
     <aside className="v2h-seal" aria-labelledby="v2h-seal-title" aria-live="polite">
       <div className="v2h-seal-head">
-        <h2 id="v2h-seal-title">{L("ספר החתימות", "The sealed book")}</h2>
+        <div>
+          <span className="v2h-mono-kicker">CRYPTOGRAPHIC PROOF</span>
+          <h2 id="v2h-seal-title">{L("אימות עצמאי מול הבלוקצ'יין של ביטקוין", "Independent Bitcoin blockchain verification")}</h2>
+        </div>
         <span className="v2h-seal-day">{sealed ? <Ltr>{dmy(sealed.d)}</Ltr> : dayLabel}</span>
       </div>
       <p className="v2h-seal-label">{L("החותם של היום", "The day's seal")} <Ltr>SHA-256</Ltr></p>
@@ -150,14 +146,14 @@ function SealCard({ pulse, verify, onVerify }) {
               : L("בחישוב האחרון השרשרת יצאה שונה מהרשום. הפרטים בדף האימות.", "In the latest recomputation the chain differs from its record. The details are on the verification page.")}</li>
             <li>{noLock
               ? L(`${noLockText(sealed.lockCode)}: היום נחתם בשרשרת בלי תחזיות ובלי ציונים`, `${sealed.lockCode === "stale_input" ? "NO-LOCK (stale input)" : "NO-LOCK (partial input)"}: the day is in the chain with no forecast and no grade`)
-              : L(`${nf.format(sealed.claims || 0)} תחזיות ננעלו ביום הזה`, `${sealed.claims || 0} forecasts sealed that day`)}</li>
+              : L(`${nf.format(sealed.claims || 0)} תחזיות ננעלו ביום הזה`, `${sealed.claims} forecasts sealed that day`)}</li>
             <li>{sealed.signed ? L("נחתם בחתימה דיגיטלית", "Signed with a digital signature") : L("החתימה הדיגיטלית בדרך", "The digital signature is on its way")}{sealed.bitcoin && anchor?.d !== sealed.d ? L(` · נשלח לעיגון בביטקוין (${nf.format(sealed.bitcoin)})`, ` · sent to Bitcoin anchoring (${sealed.bitcoin})`) : ""}</li>
             {anchor ? <li className="v2h-anchor"><a href={anchor.href} target="_blank" rel="noopener noreferrer">{L(anchor.he, anchor.en)}</a></li> : null}
           </>
         ) : stateLine ? (
           <li>{L(stateLine.he, stateLine.en)}</li>
         ) : (
-          <li>{L(`${waitingLine(pulse).he}. ${HOME.runNote} מאותו בוקר כל יום נקשר לקודם לו, וכל שינוי בדיעבד שובר את השרשרת.`, `${waitingLine(pulse).en}. The lock happens every morning after the radar's scan (around 07:37 Israel time, sometimes later). From then on every day links to the one before, and any later change breaks the chain.`)}</li>
+          <li>{L(`${waitingLine(pulse).he}. ${HOME.runNote}`, `${waitingLine(pulse).en}.`)}</li>
         )}
       </ul>
       {sealed && genesisOf(pulse) === "grade" ? (
@@ -166,8 +162,10 @@ function SealCard({ pulse, verify, onVerify }) {
           <WatchButton topic="grade" />
         </div>
       ) : null}
-      <button type="button" className="v2h-seal-link" onClick={onVerify} aria-haspopup="dialog">{L("לבדוק את הספר בדפדפן שלך", "Check the book in your own browser")}</button>
-      <Go to="/ledger" className="v2h-seal-link">{L("ספר ההוכחות הפתוח: כל קביעה וכל ציון", "The open proof ledger: every call and every grade")}</Go>
+      <div className="v2h-seal-actions">
+        <button type="button" className="v2h-btn" onClick={onVerify} aria-haspopup="dialog">{L("אמת עכשיו מול הביטקוין", "Verify against Bitcoin now")}</button>
+        <Go to="/ledger" className="v2h-seal-link">{L("ספר ההוכחות הפתוח ←", "The open proof ledger ←")}</Go>
+      </div>
     </aside>
   );
 }
@@ -176,7 +174,6 @@ const CHAIN_HE = { OK: "תקינה", BROKEN: "נשברה", EMPTY: "הספר עו
 const SIG_HE = { OK: "תקינה", BAD: "שונה מהמפתח שנחתם ביום הראשון", OTHER_KEY: "חתומה במפתח אחר", NO_SIG: "ליום הזה אין חתימה", NO_KEY: "מפתח החתימה עוד בטעינה", UNSUPPORTED: "את Ed25519 בודקים בכרום, ספארי או פיירפוקס עדכניים" };
 const BTC_HE = { ANCHORED: "מעוגן בבלוק של ביטקוין", PENDING: "נשלח ליומני הזמן; העיגון בבלוק בדרך", NONE: "עוד אין הוכחת זמן" };
 
-/** The zero-trust check, in the visitor's own browser: the public rows, recomputed here (src/lib/v2/verify.js). */
 function VerifyPanel({ dialogRef }) {
   const { L } = useL();
   const [res, setRes] = useState(null);
@@ -219,12 +216,10 @@ function VerifyPanel({ dialogRef }) {
         <button type="button" className="v2h-btn" onClick={copy}>{copied ? L("הועתק", "Copied") : L("העתקת פקודת אימות עצמאית", "Copy the independent check")}</button>
         <a className="v2h-btn is-quiet" href="/v2">{L("לבדיקה המלאה", "The full check")}</a>
       </div>
-      <p className="v2h-fine">{L("השורה הראשונה והשלישית שמחושבות חייבות להיות זהות לשורש ולחוליה הרשומים. לא נדרש שום פרט על אופן הבחירה.", "The first and third computed lines must equal the recorded root and chain. Nothing about how picks are made is needed.")}</p>
     </dialog>
   );
 }
 
-/** The verified numbers: each only from a graded record, each with where it comes from. */
 function Metrics({ board }) {
   const { L } = useL();
   const ch = Array.isArray(board?.promise?.chance) ? board.promise.chance.find((c) => c?.h === 3) : null;
@@ -291,8 +286,8 @@ function Plans({ plans, open }) {
     <section className="v2h-wrap v2h-plans" id="plans" aria-labelledby="v2h-plans">
       <div className="v2h-plans-head">
         <div>
-          <h2 id="v2h-plans" className="v2h-h2">{L("מסלולים", "Plans")}</h2>
-          <p className="v2h-sub">{L(`בשקלים, כולל הכול. ${HOME.cap}.`, "In shekels, everything included. First access cycle — limited to 100 active accounts.")}</p>
+          <h2 id="v2h-plans" className="v2h-h2">{L("מסלולי גישה לרדאר", "Plans")}</h2>
+          <p className="v2h-sub">{L(`בשקלים, כולל הכול. ${HOME.cap}.`, "In shekels, everything included.")}</p>
           <p className="v2h-cancel"><Check size={16} strokeWidth={2} aria-hidden="true" /><span>{L(CANCEL.badge, CANCEL.badgeEn)}</span></p>
         </div>
         <div className="v2h-period" role="group" aria-label={L("תקופת חיוב", "Billing period")}>
@@ -309,7 +304,7 @@ function Plans({ plans, open }) {
             <p className="v2h-per">{L(priceNote(plan, period), plan.m > 0 ? (period === "m" ? "a month · renews monthly until cancelled" : "a year · one 12-month term, no automatic renewal") : "No payment, no card")}</p>
             <ul className="v2h-plan-list">{plan.gets.map((g) => <li key={g}><Check size={16} strokeWidth={1.5} aria-hidden="true" /><span>{g}</span></li>)}</ul>
             <a className={`v2h-btn${key === "free" ? " is-quiet" : ""}`} href={key === "free" ? "/v2-account" : `/v2-account?plan=${key}_${period}#plans`}>
-              {key === "free" ? L("פתיחת חשבון חינם", "Open a free account") : L(`בחירת ${plan.name}`, `Choose ${plan.name}`)}
+              {key === "free" ? L("התחלה בחינם", "Open a free account") : L(`הצטרפות למסלול ${plan.name}`, `Choose ${plan.name}`)}
             </a>
           </article>
         ))}
@@ -321,14 +316,11 @@ function Plans({ plans, open }) {
   );
 }
 
-// The live check at the top of the page (the owner, 30.11: "the check box right under the headline, a paste button
-// inside it, a live example, a traffic light in one second"). A name or a link from any store or app (1.12) → the magic button's own
-// rate-limited door → the two measures V2's trap warnings rest on (how many listings already sell its name, whether the
-// world searches it with a buzz word), measured now. A measurement of this moment; the sealed forecasts are in the book.
 async function getJson(url) {
   const r = await fetch(url, { headers: { accept: "application/json" }, credentials: "same-origin", cache: "no-store" });
   try { return await r.json(); } catch { return null; }
 }
+
 function HeroCheck() {
   const { L } = useL();
   const [text, setText] = useState("");
@@ -340,13 +332,11 @@ function HeroCheck() {
     if (ask.kind !== "link" && ask.kind !== "words" && ask.kind !== "short_link") { setSt({ phase: "stop", stop: stopOf(null, ask) }); return; }
     setSt({ phase: "busy" });
     try {
-      // A short link (amzn.to, temu.to…): the server reads only its redirect's address, then the check runs on it.
       if (ask.kind === "short_link") {
         const after = askAfterLink(await getJson(ask.url));
         if (!after) { setSt({ phase: "stop", stop: stopOf(null, ask) }); return; }
         ask = after;
       }
-      // A name is measured by itself first (its own phrase: sellers and buzz); the store's search is the fallback.
       const byName = nameUrl(ask) ? await getJson(nameUrl(ask)) : null;
       if (byName?.ok && byName.hype) {
         setSt({ phase: "done", reading: readingOf(byName), next: nameStepUrl(ask), byName: true, named: ask.named || "", from: ask.from || "" });
@@ -356,7 +346,6 @@ function HeroCheck() {
       const m = measuredOf(first, ask);
       if (!m) { setSt({ phase: "stop", stop: stopOf(first, ask) }); return; }
       const reading = readingOf(await getJson(hypeUrl(m.id)));
-      // A reading of another product than the one typed gets no light: the visitor reads what was found instead.
       if (m.sure === false || matchOf(reading, ask) === false) { setSt({ phase: "stop", stop: otherProductLine(m, reading) }); return; }
       setSt({ phase: "done", reading, id: m.id, title: m.title, named: ask.named || "", from: ask.from || "" });
     } catch { setSt({ phase: "stop", stop: stopOf(null, ask) }); }
@@ -366,12 +355,11 @@ function HeroCheck() {
     try {
       const t = await navigator.clipboard.readText();
       if (t) { setText(t.slice(0, 600)); run(t); return; }
-    } catch { /* the browser asks the visitor to paste herself */ }
+    } catch { /* fallback to manual focus */ }
     input.current?.focus();
     setHint(L("לחיצה ארוכה בתוך התיבה ואז ״הדבקה״.", "Long-press inside the box, then Paste."));
   };
   const [picked, setPicked] = useState(null);
-  // A tile whose picture fails to load leaves the row: only real, loaded pictures are shown.
   const [noTile, setNoTile] = useState(() => new Set());
   const tap = (s) => { const link = sampleLink(s.item); setPicked(s.item); setText(link); run(link); };
   const r = st.reading;
@@ -381,21 +369,19 @@ function HeroCheck() {
       <form className="v2h-check-form" onSubmit={(e) => { e.preventDefault(); run(text); }}>
         <label className="v2h-sr" htmlFor="v2h-check-in">{L("שם מוצר או קישור מכל חנות", "A product name or a link from any store")}</label>
         <div className="v2h-check-field">
-          <input ref={input} id="v2h-check-in" className="v2h-check-in" type="text" inputMode="search" autoComplete="off" enterKeyHint="go" maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder={L("שם מוצר או קישור מכל חנות", "A product name or a link from any store")} />
-          <button type="button" className="v2h-paste" onClick={paste}><ClipboardPaste size={16} aria-hidden="true" /> {L("הדבקה", "Paste")}</button>
+          <input ref={input} id="v2h-check-in" className="v2h-check-in" type="text" inputMode="search" autoComplete="off" enterKeyHint="go" maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder={L("הדביקו קישור מאליאקספרס או הקלידו שם מוצר...", "A product name or a link from any store...")} />
+          <button type="button" className="v2h-paste" onClick={paste}><ClipboardPaste size={15} aria-hidden="true" /> {L("הדבקה", "Paste")}</button>
         </div>
         <button className="v2h-btn v2h-check-go" type="submit" disabled={st.phase === "busy"}>{st.phase === "busy" ? L("בודקת…", "Checking…") : L("בדיקה", "Check")}</button>
       </form>
       <div className="v2h-samples" role="group" aria-labelledby="v2h-samples-label">
-        <p id="v2h-samples-label" className="v2h-samples-label">{L("לחצו לבדיקה מהירה", "Tap for a quick check")}</p>
+        <p id="v2h-samples-label" className="v2h-samples-label">{L("לחיצה אחת לניסיון:", "Tap for a quick check:")}</p>
         <div className="v2h-samples-row">
           {SAMPLES.filter((s) => !noTile.has(s.item)).map((s) => (
-            <SmartTip key={s.item} text={L(TIPS.sample.he, TIPS.sample.en)} hoverOnly className="v2h-sample-tip">
-              <button type="button" className={`v2h-sample${picked === s.item ? " is-picked" : ""}`} onClick={() => tap(s)} disabled={st.phase === "busy"} aria-pressed={picked === s.item}>
-                <EditorialProductImage candidates={[s.img]} ratio="1 / 1" minWidth={200} eager cover="plain" onGiveUp={() => setNoTile((g) => new Set([...g, s.item]))} className="v2h-sample-pic" />
-                <span className="v2h-sample-name">{L(s.he, s.en)}</span>
-              </button>
-            </SmartTip>
+            <button key={s.item} type="button" className={`v2h-sample${picked === s.item ? " is-picked" : ""}`} onClick={() => tap(s)} disabled={st.phase === "busy"} aria-pressed={picked === s.item}>
+              <EditorialProductImage candidates={[s.img]} ratio="1 / 1" minWidth={100} eager cover="plain" onGiveUp={() => setNoTile((g) => new Set([...g, s.item]))} className="v2h-sample-pic" />
+              <span className="v2h-sample-name">{L(s.he, s.en)}</span>
+            </button>
           ))}
         </div>
       </div>
@@ -420,14 +406,12 @@ function HeroCheck() {
   );
 }
 
-/** The verification badge's words: every part backed by a fresh record (src/lib/v2Home.js trustLine). */
 function badgeText(board, L) {
   return trustLine(board).map((t) => L(t.he, t.en)).join(" · ");
 }
 
 const ROUTE_ICONS = { bag: ShoppingBag, store: Store, shield: ShieldCheck };
 
-/** The three paths, one click each. */
 function Router() {
   const { L } = useL();
   return (
@@ -435,7 +419,7 @@ function Router() {
       {ROUTES.map((r) => {
         const inner = (
           <>
-            <span className="v2h-route-icon" aria-hidden="true">{(() => { const I = ROUTE_ICONS[r.icon] || ShieldCheck; return <I size={22} strokeWidth={1.5} />; })()}</span>
+            <span className="v2h-route-icon" aria-hidden="true">{(() => { const I = ROUTE_ICONS[r.icon] || ShieldCheck; return <I size={20} strokeWidth={1.5} />; })()}</span>
             <span className="v2h-route-text">
               <span className="v2h-route-title">{L(r.he, r.en)}</span>
               <span className="v2h-route-line">{L(r.lineHe, r.lineEn)}</span>
@@ -443,84 +427,87 @@ function Router() {
             <ChevronLeft className="v2h-route-arrow" size={18} aria-hidden="true" />
           </>
         );
-        // A static page (the proof book at /v2) is a full page load; the app's own routes stay in the app.
         return r.page ? <a key={r.id} href={r.to} className="v2h-route">{inner}</a> : <Go key={r.id} to={r.to} className="v2h-route">{inner}</Go>;
       })}
     </nav>
   );
 }
 
-// The gold envelope of the newest sealed day: its shop area, its window and its seal, never the product.
 function GoldCard({ pulse }) {
   const { L } = useL();
   const g = goldLine(pulse?.gold, dmy);
   const area = g?.area ? AREA_HE[g.area] || null : null;
   return (
     <article className={`v2h-today-card v2h-gold is-${g?.state || "waiting"}`} aria-labelledby="v2h-gold">
-      <h3 id="v2h-gold" className="v2h-today-title"><Award size={18} strokeWidth={1.5} aria-hidden="true" /> {L("מעטפת הזהב", "The gold envelope")}</h3>
+      <div className="v2h-today-head">
+        <h3 id="v2h-gold" className="v2h-today-title"><Award size={16} strokeWidth={1.5} aria-hidden="true" /> {L("מעטפת הזהב", "The gold envelope")}</h3>
+        <span className="v2h-mono-tag">{L("תקן מחמיר", "Strict standard")}</span>
+      </div>
       {g ? (
         <>
           <p className="v2h-gold-line">{L(g.he, g.en)}</p>
-          {/* A quiet gold day is never a quiet radar (6.12, the owner: "why is the answer always still quiet?"): the
-              envelope is the strictest call, and the same morning's sealed count comes from the pulse itself. */}
           {g.state === "quiet" && Number(pulse?.latest?.claims) > 0 && pulse?.latest?.d === pulse?.gold?.d ? (
-            <p className="v2h-fine">{L(`מעטפת הזהב היא הקביעה הקפדנית ביותר, לכל היותר אחת ביום. באותו בוקר ננעלו בספר ${Number(pulse.latest.claims).toLocaleString("he-IL")} תחזיות אחרות של הרדאר, וכל אחת נבדקת בפומבי ביום שלה.`, `The gold envelope is the strictest call, at most one a day. The same morning ${Number(pulse.latest.claims).toLocaleString("en-US")} other forecasts were sealed in the book, each graded in public on its own day.`)}</p>
+            <p className="v2h-fine">{L(`נחתמת רק כשכל הסימנים מסכימים · ${Number(pulse.latest.claims).toLocaleString("he-IL")} תחזיות ננעלו הבוקר.`, `Sealed only when all signals agree · ${Number(pulse.latest.claims).toLocaleString("en-US")} forecasts sealed this morning.`)}</p>
           ) : null}
           {g.area ? <p className="v2h-fine">{L(`תחום: ${area || g.area}`, `Area: ${g.area.replace(/[-_]/g, " ")}`)}</p> : null}
           {g.state === "open" ? <a className="v2h-btn" href="/v2-account#gold">{L("נעילה בלעדית למנוי Business", "Hold it alone (Business)")}</a> : null}
         </>
-      ) : <p className="v2h-gold-line">{L("מעטפת הזהב הראשונה נחתמת ביום שכל הסימנים מסכימים. גלויים רק התחום, החלון והחתימה.", "The first gold envelope is sealed on the day every signal agrees. Only its area, window and seal are public.")}</p>}
+      ) : <p className="v2h-gold-line">{L("מעטפת הזהב הראשונה נחתמת ביום שכל הסימנים מסכימים.", "The first gold envelope is sealed on the day every signal agrees.")}</p>}
     </article>
   );
 }
 
-/**
- * The frosted envelope (the owner, 30.11: "curiosity, a crisp number over frosted glass, one click"). The number is
- * the biggest measured change in orders since a seal among the radar's open envelopes; what is inside stays sealed
- * until its grading day. The picture behind the glass is abstract on purpose: a real photo of the sealed product,
- * even blurred, would sit in the page's code and give it away. With an open V2 gold envelope, its line leads.
- */
 function EnvelopeCard({ board, pulse }) {
   const { L } = useL();
   const hot = hottestEnvelope(board);
   const all = envelopeSummary(board);
   const g = goldLine(pulse?.gold, dmy);
   const goldOpen = g && (g.state === "open" || g.state === "exclusive");
-  if (board === undefined) return <div className="v2h-wrap"><div className="v2h-env is-loading" aria-hidden="true" /></div>;
+  if (board === undefined) return <div className="v2h-env is-loading" aria-hidden="true" />;
   if (!hot && !goldOpen) return null;
   const sign = hot && hot.change > 0 ? "+" : "";
+  const pct = hot?.dayN ? Math.min(100, Math.round((Number(hot.dayN) / 14) * 100)) : 50;
   return (
-    <section className="v2h-wrap" aria-labelledby="v2h-env-title">
-      <div className="v2h-env">
-        <span className="v2h-env-art" aria-hidden="true"><i /><i /><i /></span>
-        <div className="v2h-env-glass">
-          <SmartTip text={L(TIPS.envelope.he, TIPS.envelope.en)} className="v2h-env-tip">
-            <span id="v2h-env-title" className="v2h-env-kicker"><Award size={16} strokeWidth={1.5} aria-hidden="true" />{goldOpen ? L("מעטפת הזהב", "The gold envelope") : L("המעטפה החמה של הרדאר", "The radar's hottest envelope")}</span>
-          </SmartTip>
-          {hot ? (
-            <>
-              <span className="v2h-env-surge"><TrendingUp size={26} strokeWidth={1.5} aria-hidden="true" /><Ltr>{sign}{hot.change}%</Ltr></span>
-              <span className="v2h-env-line">{L(`בהזמנות מאז הנעילה · יום ${hot.dayN} מתוך 14`, `in orders since the seal · day ${hot.dayN} of 14`)}</span>
-              {all && all.count > 1 ? <span className="v2h-env-fine">{L(`השינוי הגדול מתוך ${all.count} מעטפות פתוחות · החציון: `, `The biggest change of ${all.count} open envelopes · the median: `)}<Ltr>{all.median > 0 ? "+" : ""}{all.median}%</Ltr>{all.below ? L(` · ${all.below} בירידה`, ` · ${all.below} falling`) : null}</span> : null}
-            </>
-          ) : <span className="v2h-env-line">{L(g.he, g.en)}</span>}
-          <a className="v2h-btn is-quiet v2h-env-cta" href="/radar#envelopes">{L("לכל המעטפות החתומות", "All the sealed envelopes")}</a>
-          {hot?.due ? <span className="v2h-env-fine">{L(`התוכן נפתח לכולם ב־${dmy(hot.due).replace(/\.\d{4}$/, "")}, פגיעה או החטאה`, `It opens to everyone on ${hot.due}, hit or miss`)}</span> : null}
-          {hot ? <EnvelopeTimeline env={hot} measuredOn={String(board?.at || "").slice(0, 10) || null} /> : null}
+    <div className="v2h-env">
+      <div className="v2h-env-top">
+        <div className="v2h-env-kicker">
+          <span className="v2h-env-dot" aria-hidden="true" />
+          <span id="v2h-env-title">{goldOpen ? L("מעטפת הזהב", "The gold envelope") : L("המעטפה החמה של הרדאר", "The radar's hottest envelope")}</span>
         </div>
+        {hot?.sealed ? <span className="v2h-env-sealtag" dir="ltr">SEALED · {dmy(hot.sealed).replace(/\.\d{4}$/, "")}</span> : null}
       </div>
-    </section>
+
+      {hot ? (
+        <>
+          <div className="v2h-env-surge"><Ltr>{sign}{hot.change}%</Ltr></div>
+          <p className="v2h-env-line">
+            {L(`בהזמנות מאז הנעילה · יום ${hot.dayN} מתוך 14`, `in orders since the seal · day ${hot.dayN} of 14`)}
+            {hot?.due ? <> · <strong>{L(`נפתחת ב־${dmy(hot.due).replace(/\.\d{4}$/, "")}`, `opens ${hot.due}`)}</strong></> : null}
+          </p>
+          <div className="v2h-env-bar"><div className="v2h-env-barfill" style={{ width: `${pct}%` }} /></div>
+          {all && all.count > 1 ? (
+            <p className="v2h-env-fine">
+              {L(`מתוך ${all.count} מעטפות פתוחות · חציון: `, `Of ${all.count} open envelopes · median: `)}
+              <Ltr>{all.median > 0 ? "+" : ""}{all.median}%</Ltr>
+            </p>
+          ) : null}
+        </>
+      ) : <p className="v2h-env-line">{L(g.he, g.en)}</p>}
+
+      {hot ? <EnvelopeTimeline env={hot} measuredOn={String(board?.at || "").slice(0, 10) || null} /> : null}
+    </div>
   );
 }
 
-/** What is running now: the radar's own exit signal for members, the sealed envelopes for everyone else. */
 function Running({ board }) {
   const { L } = useL();
   const list = runningList(board, 4);
-  const at = String(board?.at || "").slice(0, 10);
   return (
     <article className="v2h-today-card" aria-labelledby="v2h-running">
-      <h3 id="v2h-running" className="v2h-today-title">{L("מה רץ עכשיו", "What is running now")}</h3>
+      <div className="v2h-today-head">
+        <h3 id="v2h-running" className="v2h-today-title">{L("מה רץ עכשיו", "What is running now")}</h3>
+        {list.items.length ? <span className="v2h-mono-tag">{L(`${list.items.length} פעילות`, `${list.items.length} active`)}</span> : null}
+      </div>
       {board === undefined ? <div className="v2h-skel-list" aria-hidden="true"><span /><span /><span /></div> : list.items.length ? (
         <>
           <ul className="v2h-run-list">
@@ -528,7 +515,7 @@ function Running({ board }) {
               <li key={x.key} className="v2h-run">
                 {list.mode === "watch" ? (
                   <>
-                    <span className="v2h-run-thumb" aria-hidden="true">{x.image ? <img src={x.image} alt="" width="48" height="48" loading="lazy" decoding="async" /> : null}</span>
+                    <span className="v2h-run-thumb" aria-hidden="true">{x.image ? <img src={x.image} alt="" width="40" height="40" loading="lazy" decoding="async" /> : null}</span>
                     <span className="v2h-run-main">
                       <span className="v2h-run-name" dir="ltr">{x.title}</span>
                       <SmartTip text={statusTip(x.badge) ? L(statusTip(x.badge).he, statusTip(x.badge).en) : null}><span className={`v2h-badge-status is-${x.badge.tone}`}>{L(x.badge.he, x.badge.en)}</span></SmartTip>
@@ -537,22 +524,23 @@ function Running({ board }) {
                   </>
                 ) : (
                   <>
-                    <span className="v2h-run-name"><Mail size={14} strokeWidth={1.5} aria-hidden="true" className="v2h-run-icon" />{L(`${x.kind} · נחתם ${dmy(x.sealed).replace(/\.\d{4}$/, "")}`, `${x.kind === "מוצר חדש" ? "New product" : "Sealed call"} · sealed ${x.sealed}`)}{x.change !== null ? <> · <Ltr>{x.change > 0 ? "+" : ""}{x.change}%</Ltr></> : null}</span>
-                    <span className="v2h-pill is-sealed">{x.due ? L(`נפתח ${dmy(x.due).replace(/\.\d{4}$/, "")}`, `opens ${x.due}`) : L("חתום", "Sealed")}</span>
+                    <div>
+                      <div className="v2h-run-name">{L(`${x.kind} · ננעלה ${dmy(x.sealed).replace(/\.\d{4}$/, "")}`, `${x.kind === "מוצר חדש" ? "New product" : "Sealed call"} · sealed ${x.sealed}`)}</div>
+                      <div className="v2h-run-sub">{x.due ? L(`נפתחת ב־${dmy(x.due).replace(/\.\d{4}$/, "")}`, `opens ${x.due}`) : L("חתום", "Sealed")}</div>
+                    </div>
+                    {x.change !== null ? <bdi dir="ltr" className="v2h-run-pct">{x.change > 0 ? "+" : ""}{x.change}%</bdi> : null}
                   </>
                 )}
               </li>
             ))}
           </ul>
-          <p className="v2h-fine">{list.mode === "watch" ? L("נבדק מחדש כל בוקר, לפי ההזמנות בחנות.", "Checked again every morning, from the store's orders.") : L(`מעטפות חתומות של הרדאר הקיים: השינוי בהזמנות מאז הנעילה${at ? `, נמדד ב־${dmy(at).replace(/\.\d{4}$/, "")}` : ""}. התוכן נפתח לכולם ביום הציון, פגיעה או החטאה.`, `The existing radar's sealed envelopes: the change in orders since the seal${at ? `, measured ${at}` : ""}. What is inside opens to everyone on grading day, hit or miss.`)}</p>
-          <Go to="/radar" className="v2h-text-link">{L("לכל המוצרים ברדאר", "Every product on the radar")}</Go>
+          <Go to="/radar" className="v2h-text-link">{L("לכל המוצרים ברדאר ←", "Every product on the radar ←")}</Go>
         </>
       ) : <p className="v2h-gold-line">{L("עוד שקט. המעטפה הבאה נחתמת בריצת הבוקר.", "Quiet so far. The next envelope is sealed in the morning run.")}</p>}
     </article>
   );
 }
 
-/** "How the radar works": every long explanation, closed by default. */
 function HowItWorks({ pulse, verify, board, open, onToggle }) {
   const { L } = useL();
   return (
@@ -571,17 +559,8 @@ function HowItWorks({ pulse, verify, board, open, onToggle }) {
   );
 }
 
-/** Draws its children into the shell's slot with this id (above or inside the header); inline until the slot exists. */
-function InSlot({ id, fallbackClass = "", children }) {
-  const [el, setEl] = useState(null);
-  useEffect(() => { setEl(document.getElementById(id)); }, [id]);
-  if (el) return createPortal(children, el);
-  return fallbackClass ? <div className={fallbackClass}>{children}</div> : children;
-}
-
 export function RadarHome() {
   const { L } = useL();
-  // The no-fixture guard: a future day, a malformed or placeholder-looking hash is never shown as a seal.
   const rawPulse = useJson("/api/v2/pulse");
   const pulse = rawPulse === undefined ? undefined : trustedPulse(rawPulse);
   const latest = Number(pulse?.sealedDays) > 0 ? pulse.latest?.d : null;
@@ -591,70 +570,108 @@ export function RadarHome() {
   const plans = useJson("/api/v2/plans");
   const [howOpen, setHowOpen] = useState(false);
   const verifyRef = useRef(null);
-  const openVerify = () => { const d = verifyRef.current; if (!d) return; if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", ""); d.dispatchEvent(new Event("v2h-open")); };
-  // The badge only after the server recomputed the whole chain; before the first sealed day, when it opens.
+
+  const openVerify = () => {
+    const d = verifyRef.current;
+    if (!d) return;
+    if (typeof d.showModal === "function") d.showModal();
+    else d.setAttribute("open", "");
+    d.dispatchEvent(new Event("v2h-open"));
+  };
+
   const verified = Number(pulse?.sealedDays) > 0 && pulse?.chainOk === true;
   const openHow = () => {
     setHowOpen(true);
     requestAnimationFrame(() => document.getElementById("spec")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
+
   const rk = `${board?.at || ""}|${pulse?.latest?.d || ""}|${pulse ? 1 : 0}`;
   const [mode, setMode] = useHomeMode();
-  // The radar half, drawn once: first for merchants, after the shop for buyers.
-  const radarPart = (
-    <>
-      {/* The owner's Gemini layout (9.12): a light hero band with the check, a bento of envelopes, a proof band, the
-          plans, then the paths. Every word and number is the site's own. */}
-      <section className="v2h-hero-band" aria-labelledby="v2h-title">
-        <div className="v2h-wrap v2h-hero">
-          {/* The badge opens "how it works" once the server itself recomputed V2's chain; before that it is a plain pill. */}
-          <SmartTip text={L(TIPS.verified.he, TIPS.verified.en)} className="v2h-badge-tip" label={L("מה זה אומר?", "What does it mean?")}>
-            {verified ? <button type="button" className="v2h-badge" onClick={openHow} aria-controls="spec"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</button> : <span className="v2h-badge is-static"><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" /> {badgeText(board, L)}</span>}
-          </SmartTip>
-          <h2 id="v2h-title" className="v2h-hero-h">{L(HOME.title, HOME.titleEn)}</h2>
-          <p className="v2h-hero-sub">{L("מדביקים קישור או שם מוצר, והרדאר מודד עכשיו כמה מוכרים אותו בעולם ואם כבר מדברים עליו.", "Paste a link or a product name; the radar measures now how many sell it worldwide and whether people already talk about it.")}</p>
-          <HeroCheck />
-        </div>
-      </section>
-      {/* A bento of envelopes: the hottest on the wide side, what is running and the gold envelope beside it. */}
-      <section className="v2h-wrap v2h-bento-sec" aria-labelledby="v2h-today-title">
-        <div className="v2h-bento-head">
-          <h2 id="v2h-today-title" className="v2h-h2">{L("המעטפות של הרדאר", "The radar's envelopes")}</h2>
-        </div>
-        <div className="v2h-bento-grid">
-          <div className="v2h-bento-main">
-            <SB name="EnvelopeCard" reset={rk}><EnvelopeCard board={board} pulse={pulse} /></SB>
-          </div>
-          <div className="v2h-bento-side">
-            <SB name="Running" reset={rk}><Running board={board} /></SB>
-            <SB name="GoldCard" reset={rk}><GoldCard pulse={pulse} /></SB>
-          </div>
-        </div>
-      </section>
-      {/* The proof band: the day's seal against Bitcoin, then every long explanation, closed by default. */}
-      <section className="v2h-proof-band" aria-label={L("ההוכחה", "The proof")}>
-        <div className="v2h-wrap">
-          <SB name="SealCard" reset={rk}>{pulse && genesisOf(pulse) === "seal" ? <GenesisCard pulse={pulse} onVerify={openVerify} /> : <SealCard pulse={pulse} verify={verify} onVerify={openVerify} />}</SB>
-        </div>
-        <SB name="HowItWorks" reset={rk}><HowItWorks pulse={pulse} verify={verify} board={board} open={howOpen} onToggle={setHowOpen} /></SB>
-      </section>
-      <VerifyPanel dialogRef={verifyRef} />
-      <SB name="Plans" reset={rk}><Plans plans={plans} open={plans?.on === true} /></SB>
-      {/* The three paths. */}
-      <Router />
-    </>
-  );
+
   return (
     <div className="v2h">
-      {/* 0. The upgrade from the owner's prototype (9.12): the trust strip and the switch that decides which half
-          opens first — the shop for buyers, the radar for merchants (HomeUpgrade.jsx). */}
-      <InSlot id="lx-strip-slot"><TrustStrip pulse={pulse} board={board} /></InSlot>
-      <InSlot id="lx-top-slot" fallbackClass="hu-top"><ModeSwitch mode={mode} onChange={setMode} /></InSlot>
-      {/* The owner's demo (9.12): one half at a time. Buyers: the collection (an editorial band, the category pills,
-          a square grid of the shop's own products). Radar and sellers: the check, the envelopes, the proof, the plans. */}
-      {mode === "merchants" ? radarPart : (
-        <SB name="Collection" reset={rk}><Collection onHowRadar={() => { setMode("merchants"); window.scrollTo({ top: 0, behavior: "smooth" }); }} /></SB>
+      {/* 1. Top Thin Trust Bar */}
+      <TrustStrip pulse={pulse} board={board} />
+
+      {/* 2. Sticky Segmented Mode Switcher ("קונים" / "רדאר וסוחרים") */}
+      <div className="hu-top">
+        <ModeSwitch mode={mode} onChange={setMode} />
+      </div>
+
+      {/* MODE 1: BUYERS ("קונים") — Clean Editorial Shop & Collection */}
+      {mode === "buyers" ? (
+        <SB name="Collection" reset={rk}>
+          <Collection onHowRadar={() => setMode("merchants")} />
+        </SB>
+      ) : (
+        /* MODE 2: RADAR & SELLERS ("רדאר וסוחרים") — Light Hero Checker + Bento Envelopes + Bitcoin Proof + Plans */
+        <>
+          <section className="v2h-hero-band" aria-labelledby="v2h-title">
+            <div className="v2h-wrap">
+              <div className="v2h-hero-top">
+                <SmartTip text={L(TIPS.verified.he, TIPS.verified.en)} className="v2h-badge-tip" label={L("מה זה אומר?", "What does it mean?")}>
+                  {verified ? (
+                    <button type="button" className="v2h-badge" onClick={openHow} aria-controls="spec">
+                      <ShieldCheck size={15} strokeWidth={1.6} aria-hidden="true" /> {badgeText(board, L)}
+                    </button>
+                  ) : (
+                    <span className="v2h-badge is-static">
+                      <ShieldCheck size={15} strokeWidth={1.6} aria-hidden="true" /> {badgeText(board, L)}
+                    </span>
+                  )}
+                </SmartTip>
+                <h1 id="v2h-title" className="v2h-hero-h">{L(HOME.title, HOME.titleEn)}</h1>
+                <p className="v2h-hero-sub">
+                  {L("הדביקו קישור או שם מוצר וקבלו תוך שנייה מצב שוק ברור: מוקדם, בצמיחה או רווי מדי.", "Paste a link or product name for an instant market reading.")}
+                </p>
+              </div>
+              <HeroCheck />
+            </div>
+          </section>
+
+          {/* Apple-Style Bento Grid: Hottest Envelope (2 cols) + Running & Gold (1 col) */}
+          <section className="v2h-wrap v2h-bento-sec" aria-labelledby="v2h-today-title">
+            <div className="v2h-bento-head">
+              <div>
+                <span className="v2h-mono-kicker">LIVE TELEMETRY</span>
+                <h2 id="v2h-today-title" className="v2h-h2">{L("המעטפות של הרדאר", "Radar envelopes")}</h2>
+              </div>
+            </div>
+            <div className="v2h-bento-grid">
+              <div className="v2h-bento-main">
+                <SB name="EnvelopeCard" reset={rk}><EnvelopeCard board={board} pulse={pulse} /></SB>
+              </div>
+              <div className="v2h-bento-side">
+                <SB name="Running" reset={rk}><Running board={board} /></SB>
+                <SB name="GoldCard" reset={rk}><GoldCard pulse={pulse} /></SB>
+              </div>
+            </div>
+          </section>
+
+          {/* Bitcoin Proof & Technical Spec Band */}
+          <section className="v2h-proof-band">
+            <div className="v2h-wrap">
+              <SB name="SealCard" reset={rk}>
+                {pulse && genesisOf(pulse) === "seal"
+                  ? <GenesisCard pulse={pulse} onVerify={openVerify} />
+                  : <SealCard pulse={pulse} verify={verify} onVerify={openVerify} />}
+              </SB>
+              <SB name="HowItWorks" reset={rk}>
+                <HowItWorks pulse={pulse} verify={verify} board={board} open={howOpen} onToggle={setHowOpen} />
+              </SB>
+            </div>
+          </section>
+
+          <VerifyPanel dialogRef={verifyRef} />
+
+          {/* Clean Pricing Plans */}
+          <SB name="Plans" reset={rk}><Plans plans={plans} open={plans?.on === true} /></SB>
+
+          {/* Quick Navigation Paths */}
+          <Router />
+        </>
       )}
+
     </div>
   );
 }

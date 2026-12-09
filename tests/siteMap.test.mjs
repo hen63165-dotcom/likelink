@@ -138,6 +138,7 @@ test("a quiet gold day says how many forecasts the same morning sealed, from the
   const home = read("src/components/discover/radarHome.jsx");
   assert.match(home, /g\.state === "quiet" && Number\(pulse\?\.latest\?\.claims\) > 0 && pulse\?\.latest\?\.d === pulse\?\.gold\?\.d/);
   const NO = /(^|[^֐-׿])(?:ו|ש|וש|כש|ה|ב|ל)?(?:לא|אין|ללא)(?=[^֐-׿]|$)/;
-  const line = home.match(/L\(`(מעטפת הזהב היא הקביעה הקפדנית ביותר[^`]*)`/)[1];
+  // 9.12: the owner's Gemini design (her approval to update this test) words the line differently.
+  const line = home.match(/L\(`(נחתמת רק כשכל הסימנים מסכימים[^`]*)`/)[1];
   assert.doesNotMatch(line, NO, line);
 });
