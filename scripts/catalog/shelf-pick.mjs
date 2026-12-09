@@ -205,6 +205,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     verdicts.set(String(c.id), v);
     if (v.ok) ok.push({ ...c, rise: v.momentum.weekPct, momentum: v.momentum });
   }
+  // The channel reads the shop's own dupes too (9.12: a dupe the shelf added the evening before left the channel's
+  // list the next run, because only listings new to the shop were read); the same checks before the market.
+  const okForChannel = [...ok];
+  for (const c of cands.filter((x) => onSite.has(String(x.id)))) {
+    const v = beforeMarket({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [] });
+    if (v.ok) okForChannel.push({ ...c, rise: v.momentum.weekPct, momentum: v.momentum });
+  }
   const pool = marketPool([...(Array.isArray(doc.pool) ? doc.pool : []), ...cands.map((c) => c.title)]);
   const canSuggest = await suggestionsAllowed();
   const passed = [];
@@ -274,7 +281,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     chosen: picks.map((p) => ({ id: p.id, look: p.look, lane: p.lane || "main", orders: p.orders, weekPct: p.rise, from: p.momentum?.from, ordersBefore: p.momentum?.ordersBefore, similar: p.market?.similar, phrase: p.market?.phrase })),
   };
   // The channel's dupes of the morning, to the server from main only (op=shelf-dupes, AUTOPILOT_SECRET).
-  const forChannel = channelDupes(ok, medians);
+  const forChannel = channelDupes(okForChannel, medians);
   report.channelDupes = forChannel.length;
   if (process.env.GITHUB_REF === "refs/heads/main" && process.env.AUTOPILOT_SECRET) {
     try {
