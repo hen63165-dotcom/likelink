@@ -3,7 +3,8 @@
 // robots.txt first) → plain look phrases (never a house's name) → today's calls and control, their AliExpress
 // listing counts as the base (the owner's affiliate keys), the sheet's SHA-256 printed BEFORE any outcome, the due
 // entries read again and graded. The book is kept encrypted (launch.enc) only on a morning run (LAUNCH_WRITE=1).
-// The log prints counts, the hash and the rule's tables; never a phrase, a house or a link.
+// The morning's log prints counts, the hashes and the rule's tables; never a phrase, a house or a link. `find` prints the
+// names the owner asked about, with the day each was sealed.
 //   node scripts/radar-v3/launch.mjs <out dir>
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { aeCall } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { NEWS } from "../../src/lib/growth/newsSignal.js";
 import { askBox, boxDoor } from "./world.mjs";
-import { HOUSES, LAUNCH, MISSES, gradeLaunches, housesFor, launchLeads, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals, launchTables, mergeSignals, pruneLaunches } from "../../radar-v3/lib/launch.js";
+import { HOUSES, LAUNCH, MISSES, findTrend, gradeLaunches, housesFor, launchLeads, registerSealText, registerTrends, trendMentions, launchCandidates, launchDue, launchSheet, launchSheetText, launchSignals, launchTables, mergeSignals, pruneLaunches } from "../../radar-v3/lib/launch.js";
 
 export const LAUNCH_FILE = "launch.enc";
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
@@ -106,6 +107,10 @@ export async function main(outDir = "hunter-out", { env = process.env, fetchImpl
   const news = await launchNews(fetchImpl, { log: console.log });
   const boxes = await launchBoxes(fetchImpl, today);
   console.log(`launch: news ${news === null ? "unread" : `${news.length} articles`} · box ${boxes === null ? "closed or unread" : `${boxes.length} answers from ${new Set(boxes.map((b) => b.gl)).size} countries`}`);
+  // The register: every launch read, its full name, from one source up; the morning's new names sealed together.
+  const reg = registerTrends(book.register || {}, trendMentions({ articles: news || [], boxes: boxes || [] }), today);
+  book.register = reg.register;
+  console.log(`trends sealed ${today}: sha256 ${createHash("sha256").update(registerSealText(today, reg.fresh)).digest("hex")} · ${reg.fresh.length} new names today · ${Object.keys(book.register).length} in the register`);
   const fresh = launchSignals({ articles: news || [], boxes: boxes || [] });
   book.signals = mergeSignals(book.signals, fresh, today);
   const phrasesToday = new Set(fresh.map((s) => s.key));
@@ -142,6 +147,18 @@ export async function main(outDir = "hunter-out", { env = process.env, fetchImpl
   return book;
 }
 
+/** "Did the radar have it?": the register's names holding every word asked, with the day each was first sealed. */
+export function find(outDir, words, { env = process.env } = {}) {
+  const file = join(outDir, LAUNCH_FILE);
+  if (!existsSync(file)) { console.log("find: the register has no file yet (the first morning run writes it)"); return []; }
+  const book = JSON.parse(openAny(readFileSync(file), stateKeys(env)).files["launch.json"] || "{}");
+  const hits = findTrend(book.register || {}, words);
+  console.log(`find "${words}": ${hits.length} in a register of ${Object.keys(book.register || {}).length}`);
+  for (const h of hits.slice(0, 30)) console.log(`  sealed ${h.first} · ${h.name} · ${h.sources} sources${h.look ? ` · the look: ${h.look}` : ""}`);
+  return hits;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  await main(process.argv[2] || "hunter-out");
+  if (process.argv[2] === "find") find(process.argv[3] || "hunter-out", process.argv.slice(4).join(" "));
+  else await main(process.argv[2] || "hunter-out");
 }

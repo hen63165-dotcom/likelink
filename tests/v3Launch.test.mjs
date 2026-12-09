@@ -123,3 +123,18 @@ test("worldwide: every house in the US daily, a rotating quarter elsewhere; two 
   const c = launchCandidates(mergeSignals([], s, D), {}, D);
   assert.deepEqual(c.calls.map((x) => `${x.key}:${x.sources}`), ["blue blush:2"]);
 });
+
+test("the trend register keeps every launch, the house included, from one source up; the first day never moves", async () => {
+  const { trendName, trendMentions, registerTrends, findTrend, registerSealText } = await import("../radar-v3/lib/launch.js");
+  assert.equal(trendName("Dior launches a blue blush that changes colour"), "dior blue blush");
+  assert.equal(trendName("The viral Dior blush"), "dior blush", "a bare kind is kept in the register");
+  assert.equal(trendName("Cult Gaia x Bratz: fuzzy doll bag charms"), "cult gaia x bratz fuzzy doll");
+  let r = registerTrends({}, trendMentions({ articles: [{ title: "Dior launches a blue blush", domain: "a.com", d: D }] }), D);
+  assert.deepEqual(r.fresh, ["dior blue blush"]);
+  r = registerTrends(r.register, trendMentions({ boxes: [{ d: "2026-12-12", gl: "kr", completions: ["dior blue blush"] }] }), "2026-12-12");
+  assert.deepEqual(r.fresh, []);
+  assert.equal(r.register["dior blue blush"].first, D, "never moved");
+  assert.equal(r.register["dior blue blush"].sources.length, 2);
+  assert.deepEqual(findTrend(r.register, "blue blush").map((x) => x.first), [D]);
+  assert.equal(registerSealText(D, ["b", "a"]), `trends|${D}\na\nb`);
+});

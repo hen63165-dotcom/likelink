@@ -149,6 +149,73 @@ export function launchSignals({ articles = [], boxes = [] } = {}) {
   return out;
 }
 
+// 🗂️ The trend register (מרשם הטרנדים; the owner, 9.12: "remove that rule — every post like the ones I showed you
+// must already be sealed on the radar"). Beside the graded study above, the hunter now keeps EVERY launch it reads,
+// with its full name — the house included (a brand copy is never sold or posted; naming a trend is not copying it) —
+// from ONE source up, with or without a describing word. Each name's first day is stamped once and never moved, and
+// each morning's new names are sealed together (the day's SHA-256 in the public log, the names inside the encrypted
+// book), so the owner can ask later "when did the radar have it?" and get a day nobody can move.
+
+const HOUSE_ALL = new RegExp(HOUSE_RE.source, "giu");
+
+/** A launch's full name: the houses it names (a collaboration keeps both) + its look or its kind. Null without both. */
+export function trendName(text = "") {
+  const s = String(text).toLowerCase().normalize("NFKC").replace(/[’'"“”‘]/g, "").replace(/[^\p{L}\p{N}&\s-]/gu, " ").replace(/\s+/g, " ").trim();
+  const houses = [...new Set([...s.matchAll(HOUSE_ALL)].map((m) => m[1].toLowerCase()))];
+  if (!houses.length) return null;
+  const m = NOUN_RE.exec(s);
+  if (!m) return null;
+  const look = dupePhrase(s) || m[1].toLowerCase();
+  return `${houses.join(" x ")} ${look}`.replace(/\s+/g, " ").trim();
+}
+
+/** Every name in the morning's reading, one source each (a news site, or a country's box). */
+export function trendMentions({ articles = [], boxes = [] } = {}) {
+  const out = [];
+  for (const a of Array.isArray(articles) ? articles : []) {
+    const name = trendName(a?.title);
+    if (name && DAY.test(String(a?.d))) out.push({ name, look: dupePhrase(a.title), source: `news:${String(a.domain || "?").toLowerCase()}`, d: a.d });
+  }
+  for (const b of Array.isArray(boxes) ? boxes : []) {
+    for (const c of Array.isArray(b?.completions) ? b.completions : []) {
+      const name = trendName(c);
+      if (name && DAY.test(String(b?.d))) out.push({ name, look: dupePhrase(c), source: `box:${String(b.gl || "us").toLowerCase()}`, d: b.d });
+    }
+  }
+  return out;
+}
+
+/**
+ * Adds today's mentions to the register { name: { first, sources: [..], look, last } }; a name's first day is never
+ * moved. Returns the register and the names first seen today (sorted), which are sealed together.
+ */
+export function registerTrends(register = {}, mentions = [], today) {
+  const out = { ...(register && typeof register === "object" ? register : {}) };
+  const fresh = new Set();
+  for (const m of Array.isArray(mentions) ? mentions : []) {
+    const prev = out[m.name];
+    if (!prev) { out[m.name] = { first: today, sources: [m.source], look: m.look || null, last: today }; fresh.add(m.name); continue; }
+    const sources = prev.sources.includes(m.source) ? prev.sources : [...prev.sources, m.source].slice(-40);
+    out[m.name] = { ...prev, sources, look: prev.look || m.look || null, last: today };
+  }
+  return { register: out, fresh: [...fresh].sort() };
+}
+
+/** The exact text sealed for a morning's new names. */
+export function registerSealText(today, names = []) {
+  return [`trends|${today}`, ...[...names].sort()].join("\n");
+}
+
+/** The owner's question "did the radar have it?": names holding every word asked, oldest first. */
+export function findTrend(register = {}, words = "") {
+  const want = String(words).toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+  if (!want.length) return [];
+  return Object.entries(register || {})
+    .filter(([name]) => want.every((w) => name.includes(w)))
+    .map(([name, r]) => ({ name, first: r.first, sources: r.sources.length, look: r.look }))
+    .sort((a, b) => (a.first < b.first ? -1 : 1));
+}
+
 /** The houses a country's box is asked about today: all of them in the US, a rotating quarter elsewhere. */
 export function housesFor(gl, today, { rules = LAUNCH, houses = HOUSES } = {}) {
   if (gl === "us") return [...houses];
