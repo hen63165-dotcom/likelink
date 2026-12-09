@@ -25,7 +25,7 @@ export const DUPE_LANE = Object.freeze({
   minWeekPct: 20,
   minOrders: 500,
   maxOverCheapest: 1.25,
-  perDay: 2,
+  perDay: 4, // 9.12, the owner: the channel is dupes only ("כל דיופ בעולם שהוא טרנד חם ולהיט"); was 2
   markets: Object.freeze(["SATURATED", "BUZZ"]), // OPEN goes through the main lane; UNMEASURED never posts
   satAtSend: Object.freeze(["95+", "97+"]),
 });
