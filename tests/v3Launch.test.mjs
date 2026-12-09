@@ -91,3 +91,8 @@ test("the runner logs no phrase or house and touches neither frozen radar", () =
   assert.doesNotMatch(src, /console\.log\([^)]*\b(key|phrase|title|house)\b[^)]*\)/, "the log prints counts and the hash only");
   assert.doesNotMatch(src, /radar-v2\/|writeFileSync\([^)]*state\.enc/);
 });
+
+test("a box completion that asks for a dupe is its own source; a print look is a look", () => {
+  const s = launchSignals({ boxes: [{ d: D, completions: ["dior newspaper bag", "dior blue blush dupe"] }] });
+  assert.deepEqual(s.map((x) => `${x.key}|${x.source}`), ["newspaper bag|box", "blue blush|box-dupe"]);
+});

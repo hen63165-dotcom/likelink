@@ -17,33 +17,46 @@ import { HOUSES, LAUNCH, MISSES, gradeLaunches, launchCandidates, launchDue, lau
 export const LAUNCH_FILE = "launch.enc";
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-const LAUNCH_WORDS = '(launches OR launched OR unveils OR "new collection" OR "limited edition" OR debuts OR drops OR "just released")';
-const KIND_WORDS = "(blush OR lipstick OR gloss OR mascara OR fragrance OR perfume OR bag OR handbag OR tote OR sneakers OR shoes OR boots OR sandals OR sunglasses OR watch OR bracelet OR necklace OR earrings OR \"nail polish\" OR palette OR highlighter)";
+// Small questions, one kind group each: GDELT answers a long OR-chain with nothing (the 9.12 probe got no article).
+export const NEWS_QUERIES = Object.freeze([
+  '(launches OR unveils OR debuts) (blush OR lipstick OR gloss OR mascara)',
+  '(launches OR unveils OR debuts) (bag OR handbag OR tote)',
+  '(launches OR unveils OR debuts) (sneakers OR shoes OR sandals OR boots)',
+  '(launches OR unveils OR debuts) (sunglasses OR watch OR bracelet OR earrings)',
+  '(launches OR unveils OR debuts) (perfume OR fragrance OR palette OR highlighter)',
+  '"new collection" (bag OR shoes OR blush OR jewelry)',
+]);
 
-/** The last week's launch articles from GDELT: [{ title, domain, d }], or null when the door gave no valid answer. */
-export async function launchNews(fetchImpl = globalThis.fetch) {
-  const params = new URLSearchParams({ query: `${LAUNCH_WORDS} ${KIND_WORDS}`, mode: "artlist", maxrecords: "250", timespan: "7d", sort: "datedesc", format: "json" });
-  for (let i = 0; i < 3; i += 1) {
-    try {
-      const r = await fetchImpl(`${NEWS.host}${NEWS.path}?${params}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(40_000) });
-      if (r.status === 429) { await pause(NEWS.backoffMs * (i + 1)); continue; }
-      if (r.status !== 200) return null;
-      const t = await r.text();
-      let j;
-      try { j = JSON.parse(t); } catch { return null; }
-      if (j && typeof j === "object" && !Array.isArray(j) && !Object.keys(j).length) return [];
-      if (!Array.isArray(j?.articles)) return null;
-      return j.articles.map((a) => {
-        const m = /^(\d{4})(\d{2})(\d{2})/.exec(String(a.seendate || ""));
-        return { title: String(a.title || ""), domain: String(a.domain || ""), d: m ? `${m[1]}-${m[2]}-${m[3]}` : null };
-      }).filter((a) => a.title && a.d);
-    } catch { await pause(5000); }
+/** The last week's launch articles from GDELT: [{ title, domain, d }], or null when no question got a valid answer. */
+export async function launchNews(fetchImpl = globalThis.fetch, { log = () => {} } = {}) {
+  const all = [];
+  let answered = 0;
+  for (const q of NEWS_QUERIES) {
+    const params = new URLSearchParams({ query: `${q} sourcelang:english`, mode: "artlist", maxrecords: "100", timespan: "7d", sort: "datedesc", format: "json" });
+    let got = null;
+    for (let i = 0; i < 3 && got === null; i += 1) {
+      try {
+        const r = await fetchImpl(`${NEWS.host}${NEWS.path}?${params}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(40_000) });
+        if (r.status === 429) { await pause(NEWS.backoffMs * (i + 1)); continue; }
+        const t = await r.text();
+        if (r.status !== 200) { log(`launch news: HTTP ${r.status}`); break; }
+        let j;
+        try { j = JSON.parse(t); } catch { log(`launch news: not JSON (${t.slice(0, 80).replace(/\s+/g, " ")})`); break; }
+        got = Array.isArray(j?.articles) ? j.articles : (j && typeof j === "object" && !Object.keys(j).length ? [] : null);
+      } catch (e) { log(`launch news: ${String(e?.name || e).slice(0, 40)}`); await pause(5000); }
+    }
+    if (got !== null) answered += 1;
+    for (const a of got || []) {
+      const m = /^(\d{4})(\d{2})(\d{2})/.exec(String(a.seendate || ""));
+      if (a.title && m) all.push({ title: String(a.title), domain: String(a.domain || ""), d: `${m[1]}-${m[2]}-${m[3]}` });
+    }
+    await pause(NEWS.politeMs);
   }
-  return null;
+  return answered ? all : null;
 }
 
 /** Google's box after each house's name ("<house> new", "<house> blush"…): [{ q, completions, d }]. */
-export async function launchBoxes(fetchImpl, today, { houses = HOUSES, suffixes = ["new", "2026", "viral"] } = {}) {
+export async function launchBoxes(fetchImpl, today, { houses = HOUSES, suffixes = ["new", "viral", "dupe"] } = {}) {
   if (!(await boxDoor(fetchImpl))) return null;
   const out = [];
   for (const h of houses) {
@@ -83,7 +96,7 @@ export async function main(outDir = "hunter-out", { env = process.env, fetchImpl
   }
   book = pruneLaunches(book, today);
 
-  const news = await launchNews(fetchImpl);
+  const news = await launchNews(fetchImpl, { log: console.log });
   const boxes = await launchBoxes(fetchImpl, today);
   console.log(`launch: news ${news === null ? "unread" : `${news.length} articles`} · box ${boxes === null ? "closed or unread" : `${boxes.length} answers`}`);
   const fresh = launchSignals({ articles: news || [], boxes: boxes || [] });

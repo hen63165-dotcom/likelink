@@ -74,6 +74,7 @@ export const DESCRIBERS = Object.freeze([
   "zebra", "cow", "animal print", "liquid", "cream", "stick", "balm", "gel", "tinted", "color changing", "colour changing", "ph",
   "mood", "glow", "dewy", "jelly", "cloud", "pillow", "platform", "wedge", "pointed", "slingback", "mesh", "strappy", "cargo", "wide",
   "barrel", "flared", "cropped", "pleated", "ribbed", "cable", "charm", "chain", "hoop", "pendant", "tennis", "signet", "stackable",
+  "newspaper", "print", "printed", "rosy", "rose", "blushing", "sheer", "frosted", "crystal", "studded", "beaded", "raffia", "straw",
 ]);
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -127,7 +128,8 @@ export function launchSignals({ articles = [], boxes = [] } = {}) {
   for (const b of Array.isArray(boxes) ? boxes : []) {
     for (const c of Array.isArray(b?.completions) ? b.completions : []) {
       const key = dupePhrase(c);
-      if (key && DAY.test(String(b?.d))) out.push({ key, source: "box", d: b.d });
+      // A completion that asks for a dupe is people already looking for the look-alike: its own source.
+      if (key && DAY.test(String(b?.d))) out.push({ key, source: /\bdupes?\b/i.test(String(c)) ? "box-dupe" : "box", d: b.d });
     }
   }
   return out;
