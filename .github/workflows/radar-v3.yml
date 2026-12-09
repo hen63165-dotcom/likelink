@@ -143,6 +143,27 @@ jobs:
           if [ "$MONEY_WRITE" = "1" ] && [ -s hunter-out/money.enc ]; then
             gh release upload radar-v3 hunter-out/money.enc --clobber
           fi
+      # 🚀 The launch door (radar-v3/lib/launch.js, scripts/radar-v3/launch.mjs; the owner, 9.12): the big houses' launches
+      # from the world's news and Google's box → the look in plain words (never a house's name) → "the look-alike is
+      # coming", sealed (SHA-256 in this log) with a one-source control before any outcome, graded at 14 and 28 days by
+      # the store's own listing counts. Look only, encrypted; only a morning run keeps it.
+      - name: The launch door
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          LAUNCH_WRITE: ${{ github.event_name != 'push' && '1' || '' }}
+        run: |
+          gh release download radar-v3 --dir hunter-out --pattern launch.enc --clobber || echo "launch: no file of its own yet"
+          node scripts/radar-v3/launch.mjs hunter-out
+          if [ "$LAUNCH_WRITE" = "1" ] && [ -s hunter-out/launch.enc ]; then
+            gh release upload radar-v3 hunter-out/launch.enc --clobber
+          fi
       # 🛃 The customs echo, forward (radar-v3/lib/customs.js): each morning the kinds whose goods doubled at the EU,
       # UK or US customs and a control of as many other kinds, sealed (SHA-256 in this log) before the outcome and
       # graded at 7 days by the radar's own readings. Look only, encrypted; only a morning run keeps it.

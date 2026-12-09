@@ -1,0 +1,18 @@
+name: Radar V3 launch probe
+# Read only: which open door names a big house's new product early (scripts/radar-v3/launch-probe.mjs).
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: [scripts/radar-v3/launch-probe.mjs, .github/workflows/radar-v3-launch-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/radar-v3/launch-probe.mjs

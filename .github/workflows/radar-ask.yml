@@ -1,0 +1,47 @@
+name: Radar ask
+# A read-only question to the radar's own history (scripts/catalog/radar-ask.mjs): dates, counts and stages only.
+on:
+  workflow_dispatch:
+    inputs:
+      words: { description: "regex", default: "blush" }
+      narrow: { description: "narrower regex", default: "blue|color.?chang|ph|magic" }
+      trend: { description: "words to find in everything the hunter sealed (empty: skip)", default: "" }
+  push:
+    branches: ["claude/**"]
+    paths: [scripts/catalog/radar-ask.mjs, .github/workflows/radar-ask.yml]
+permissions:
+  contents: read
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The radar's history (read only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          mkdir -p lab-state
+          gh release download radar --dir lab-state --pattern state.enc --clobber
+          node scripts/catalog/radar-state.mjs unpack lab-state
+      - name: Ask
+        env:
+          WORDS: ${{ github.event.inputs.words || 'blush|blusher' }}
+          NARROW: ${{ github.event.inputs.narrow || 'blue|color.?chang|ph |magic|temperature' }}
+        run: node scripts/catalog/radar-ask.mjs lab-state "$WORDS" "$NARROW"
+      - name: Find in the hunter's sealed trend register
+        if: ${{ github.event.inputs.trend != '' && github.event.inputs.trend != null }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          TREND: ${{ github.event.inputs.trend }}
+        run: |
+          mkdir -p hunter-out
+          gh release download radar-v3 --dir hunter-out --pattern launch.enc --clobber || echo "find: no register file yet"
+          gh release download radar-v3 --dir hunter-out --pattern hunter.enc --clobber || echo "find: no hunter file"
+          node scripts/radar-v3/launch.mjs find hunter-out "$TREND"
