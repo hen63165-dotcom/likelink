@@ -111,6 +111,10 @@ test("the catalog copy serves only the build that made it (6.12: a build reused 
   assert.equal(buildIdOf({}), "", "a local build keeps the 20-minute rule");
 });
 
-test("Netlify skips its builds (Vercel is the live site)", () => {
-  assert.match(read("netlify.toml"), /^\[build\][\s\S]*?\n  ignore = "exit 0"\n/m);
+// 9.12: Vercel blocked the account, so Netlify builds the site again (the owner's approval); one host builds.
+test("Netlify builds the site (Vercel's account is blocked since 9.12)", () => {
+  const toml = read("netlify.toml");
+  assert.doesNotMatch(toml, /^\s*ignore = "exit 0"/m, "Netlify builds every push to main");
+  assert.match(toml, /command = "npm run build"/);
+  assert.match(toml, /publish = "dist"/);
 });
