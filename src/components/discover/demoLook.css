@@ -1,0 +1,124 @@
+/* The owner's demo look (likelink-demo.html, 9.12): pure white and stone grounds, a 1px #E5E5E5 line, #111 ink,
+   #666 muted words, square corners, Heebo for words and JetBrains Mono for numbers. One layer, loaded with the
+   home's shop view; dark mode keeps the site's own carbon tokens. */
+.lx {
+  --dl-pure: #ffffff;
+  --dl-stone: #f7f7f5;
+  --dl-line: #e5e5e5;
+  --dl-ink: #111111;
+  --dl-muted: #666666;
+  --dl-ok: #15803d;
+  --dl-warn: #b45309;
+  --dl-danger: #b91c1c;
+  --dl-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+.lx[data-theme="dark"] {
+  --dl-pure: #070709;
+  --dl-stone: #101017;
+  --dl-line: rgba(255, 255, 255, 0.12);
+  --dl-ink: #f3f2f8;
+  --dl-muted: #908ca3;
+}
+
+/* 1. The thin trust bar above the header (drawn into #lx-strip-slot), a live dot before it. */
+.lx .hu-strip { background: #111111; color: #ffffff; font-size: 11px; letter-spacing: .01em; padding: 7px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lx .hu-strip::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-end: 7px; vertical-align: middle; background: #34d399; border-radius: 50% !important; animation: dl-pulse 2s ease-in-out infinite; }
+@keyframes dl-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* 2. The header: white, a hairline; the switch sits in its middle (#lx-top-slot). */
+.lx .lx-top { background: color-mix(in srgb, var(--dl-pure) 95%, transparent); border-bottom: 1px solid var(--dl-line); box-shadow: none; }
+.lx .lx-top-slot:empty { display: none; }
+.lx .lx-top-slot { display: flex; flex: 0 1 auto; justify-content: center; min-width: 0; margin-inline: auto; }
+@media (max-width: 520px) {
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) { gap: 4px; padding-inline: 10px; }
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) .lx-wordmark { font-size: 13px !important; letter-spacing: .14em !important; }
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) .lx-logo-mark { width: 22px !important; height: 22px !important; font-size: 10px !important; }
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) :is(.lx-top-round, .lx-top-icon) { width: 32px; height: 32px; background: transparent; }
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) :is(.lx-top-round, .lx-top-icon) svg { width: 19px; height: 19px; }
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) .lx-top-signin { display: none; }
+  .lx .lx-top-slot .hu-switch .hu-switch-btn.hu-switch-btn { min-height: 26px; padding: 0 8px; font-size: 11.5px; }
+}
+.lx .lx-top-slot ~ .lx-top-search, .lx .lx-top-slot:not(:empty) ~ * .lx-top-signin { display: none; }
+
+/* 3. The segmented switch: an ink frame, the chosen half filled. */
+.lx .hu-top { display: flex; justify-content: center; padding: 14px 16px 0; }
+.lx .hu-switch.hu-switch { border: 1px solid var(--dl-ink); background: var(--dl-pure); padding: 2px; border-radius: 6px !important; }
+.lx .hu-switch .hu-switch-btn.hu-switch-btn { min-height: 30px; padding: 0 12px; background: transparent; color: var(--dl-ink); font-size: 12.5px; font-weight: 500; border: 0; border-radius: 4px !important; white-space: nowrap; }
+.lx .hu-switch .hu-switch-btn.is-on { background: var(--dl-ink); color: var(--dl-pure); }
+
+/* 4. The shop: a centred stone band, rounded pills, a 2 / 4 column grid. */
+.dl-wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 640px) { .dl-wrap { padding: 0 24px; } }
+.lx .dl-hero.dl-hero { border-bottom: 1px solid var(--dl-line); background: var(--dl-stone); }
+.dl-hero-row { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding-top: 28px; padding-bottom: 26px; }
+@media (min-width: 768px) { .dl-hero-row { padding-top: 56px; padding-bottom: 52px; } }
+.dl-eyebrow { margin: 0; font-family: var(--dl-mono); font-size: 10px; letter-spacing: .1em; color: var(--dl-muted); }
+.lx .dl-hero-h.dl-hero-h { margin: 0; font-size: clamp(24px, 5.6vw, 44px); font-weight: 700 !important; line-height: 1.2; letter-spacing: -0.01em; color: var(--dl-ink); text-wrap: balance; }
+.dl-hero-sub { margin: 0; font-size: 14px; font-weight: 400; color: var(--dl-muted); }
+.lx .dl-btn-line.dl-btn-line { margin-top: 6px; min-height: 38px; padding: 0 18px; border: 1px solid var(--dl-ink); border-radius: 6px !important; background: var(--dl-pure); color: var(--dl-ink); font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s, color .15s; }
+.lx .dl-btn-line.dl-btn-line:hover { background: var(--dl-ink); color: var(--dl-pure); }
+.dl-btn-line:focus-visible, .dl-pill:focus-visible { outline: 2px solid var(--dl-ink); outline-offset: 2px; }
+.dl-shop-body { padding-top: 16px; padding-bottom: 40px; }
+.dl-pills { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; margin-bottom: 14px; scrollbar-width: none; }
+.dl-pills::-webkit-scrollbar { display: none; }
+.lx .dl-pill.dl-pill { flex: none; min-height: 34px; padding: 0 16px; border: 1px solid var(--dl-line); border-radius: 999px !important; background: var(--dl-pure); color: var(--dl-ink); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: border-color .15s; }
+.lx .dl-pill.dl-pill:hover { border-color: var(--dl-ink); }
+.lx .dl-pill.is-on.is-on { background: var(--dl-ink); border-color: var(--dl-ink); color: var(--dl-pure); }
+.dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+@media (min-width: 640px) { .dl-grid { gap: 20px; } }
+@media (min-width: 1024px) { .dl-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.dl-more { display: flex; justify-content: center; margin-top: 28px; }
+.dl-fine { margin: 28px 0 0; font-size: 12px; color: var(--dl-muted); text-align: center; }
+.dl-fine a { color: var(--dl-ink); text-decoration: underline; }
+
+/* 5. The card: white, a hairline frame, softly rounded; a wide picture, the kind, the name, the price. */
+.lx .dl-grid .tx-card.tx-card { overflow: hidden; background: var(--dl-pure); border: 1px solid var(--dl-line); border-radius: 8px !important; box-shadow: none; }
+.lx .dl-grid .tx-card .ll-ed-stage.ll-ed-stage { aspect-ratio: 4 / 3 !important; border-radius: 0 !important; }
+.lx .dl-grid .tx-card .ll-ed-stage img { object-fit: cover; }
+.lx .dl-grid .tx-card > div { padding: 8px 10px 10px; gap: 2px; text-align: start; }
+.lx .dl-grid .ll-card-kind { font-size: 11px; color: var(--dl-muted); }
+.lx .dl-grid .ll-ed-card-title { font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--dl-ink); }
+.lx .dl-grid .ll-card-foot { border-top: 0; padding-top: 2px; }
+.lx .dl-grid .ll-ed-card-cta { display: none; }
+.lx .dl-grid .ll-card-price { font-weight: 700; font-size: 13.5px; }
+.lx .dl-grid .tx-badge.tx-badge, .lx .dl-grid .ll-card-sale.ll-card-sale { background: var(--dl-pure) !important; color: var(--dl-ink) !important; box-shadow: none !important; border: 0; border-radius: 999px !important; padding: 2px 9px; font-size: 10.5px; font-weight: 600; }
+.lx .dl-grid .ll-card-heart.ll-card-heart { border-radius: 999px !important; background: rgba(255, 255, 255, .85); border: 0; }
+
+/* 6. The radar half: stone bands, an ink frame round the check, a bento of envelopes, square plan cards. */
+.lx .v2h .v2h-hero.v2h-hero {
+  --v2h-paper: var(--dl-pure); --v2h-ink: var(--dl-ink); --v2h-slate: var(--dl-muted); --v2h-rule: var(--dl-line);
+  --v2h-sky: var(--dl-stone); --v2h-tile: var(--dl-stone);
+  background: var(--dl-stone); color: var(--dl-ink); border-bottom: 1px solid var(--dl-line);
+  box-shadow: 0 0 0 100vmax var(--dl-stone); margin-top: 16px;
+}
+.lx .v2h .v2h-hero.v2h-hero h1, .lx .v2h .v2h-hero.v2h-hero h2, .lx .v2h .v2h-hero.v2h-hero .v2h-hero-h { color: var(--dl-ink) !important; font-weight: 300 !important; letter-spacing: -0.01em; }
+.lx .v2h .v2h-hero.v2h-hero .v2h-badge-tip { border-color: var(--dl-line); background: var(--dl-pure); }
+.lx .v2h .v2h-hero.v2h-hero .v2h-badge-tip .v2h-badge { color: var(--dl-ink) !important; }
+.lx .v2h .v2h-hero.v2h-hero .v2h-check { background: var(--dl-pure); border: 1px solid var(--dl-ink); padding: 16px; }
+.lx .v2h .v2h-hero.v2h-hero .v2h-check-in { border: 1px solid var(--dl-line) !important; background: var(--dl-stone) !important; color: var(--dl-ink) !important; box-shadow: none !important; }
+.lx .v2h .v2h-hero.v2h-hero .v2h-check-in::placeholder { color: var(--dl-muted); }
+.lx .v2h .v2h-hero.v2h-hero .v2h-check-in:focus { border-color: var(--dl-ink); box-shadow: none; }
+.lx .v2h .v2h-hero.v2h-hero .v2h-paste { border-color: var(--dl-line) !important; background: var(--dl-pure) !important; color: var(--dl-ink) !important; }
+.lx .v2h .v2h-hero.v2h-hero a.v2h-btn:not(.is-quiet), .lx .v2h .v2h-hero.v2h-hero button.v2h-btn:not(.is-quiet) { border-color: var(--dl-ink) !important; background: var(--dl-ink) !important; color: var(--dl-pure) !important; }
+.lx .v2h .v2h-hero.v2h-hero .v2h-sample { border-color: var(--dl-line); background: var(--dl-stone); color: var(--dl-ink); }
+.lx .v2h .v2h-hero.v2h-hero .v2h-sample img { border-color: var(--dl-line); background: var(--dl-pure) !important; }
+.lx .v2h .v2h-hero.v2h-hero .v2h-light { background: var(--dl-stone); }
+.lx .v2h-env { background: #111111; color: #ffffff; border: 1px solid #111111; box-shadow: none; }
+.lx .v2h-env-glass { background: transparent; backdrop-filter: none; box-shadow: none; border: 0; }
+.lx .v2h-env-surge { font-family: var(--dl-mono); font-weight: 500; letter-spacing: -0.02em; }
+.lx .v2h-env-art { display: none; }
+.lx .v2h-today-grid { gap: 20px; }
+.lx .v2h-today-card { background: var(--dl-pure); border: 1px solid var(--dl-line); box-shadow: none; }
+.lx .v2h-today-card:nth-child(2n) { background: var(--dl-stone); }
+.lx .v2h-run { background: var(--dl-stone); border: 1px solid var(--dl-line); }
+.lx .v2h-run:hover { border-color: var(--dl-ink); }
+.lx .v2h-h2 { font-weight: 300; letter-spacing: -0.01em; }
+.lx .v2h-how { border: 1px solid var(--dl-line); background: var(--dl-pure); }
+.lx .v2h-plan, .lx [class*="v2h-plan-card"] { border: 1px solid var(--dl-line); box-shadow: none; }
+.lx .st-band { background: var(--dl-pure); color: var(--dl-ink); border: 1px solid var(--dl-ink); }
+
+/* 7. The phone's bottom bar: white, a hairline, the chosen place a small ink tile. */
+.lx .lx-dock-bar { background: var(--dl-pure); border-top: 1px solid var(--dl-line); box-shadow: none; backdrop-filter: none; }
+.lx .lx-dock-tab[aria-current="page"] { border-radius: 6px !important; }
+
+@media (prefers-reduced-motion: reduce) { .lx .hu-strip::before { animation: none; } }

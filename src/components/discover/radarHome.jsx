@@ -4,10 +4,11 @@
 // function's pulse, verify, feed and plans; the existing radar's public board); before the first sealed
 // day the page says when the book opens, never a badge it has not earned. Voice: skill-zero-hype-authority.
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Lock, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useL } from "./kit";
-import { StoreFront } from "./StoreFront.jsx";
-import { Collection, EnvelopeTimeline, ModeSwitch, TrustStrip, useHomeMode } from "./HomeUpgrade.jsx";
+import { ShopDemo } from "./ShopDemo.jsx";
+import { EnvelopeTimeline, ModeSwitch, TrustStrip, useHomeMode } from "./HomeUpgrade.jsx";
 import { SaleTruth } from "./SaleTruth.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
@@ -572,6 +573,14 @@ function HowItWorks({ pulse, verify, board, open, onToggle }) {
   );
 }
 
+/** Draws its children into the shell's slot with this id (above or inside the header); inline until the slot exists. */
+function InSlot({ id, fallbackClass = "", children }) {
+  const [el, setEl] = useState(null);
+  useEffect(() => { setEl(document.getElementById(id)); }, [id]);
+  if (el) return createPortal(children, el);
+  return fallbackClass ? <div className={fallbackClass}>{children}</div> : children;
+}
+
 export function RadarHome() {
   const { L } = useL();
   // The no-fixture guard: a future day, a malformed or placeholder-looking hash is never shown as a seal.
@@ -627,19 +636,19 @@ export function RadarHome() {
     <div className="v2h">
       {/* 0. The upgrade from the owner's prototype (9.12): the trust strip and the switch that decides which half
           opens first — the shop for buyers, the radar for merchants (HomeUpgrade.jsx). */}
-      <TrustStrip pulse={pulse} board={board} />
-      {/* The answer to "why here and not straight at the store" comes first (9.12, the owner: "what is missing for
-          people to stay and buy"; 7 visitors from the Instagram bio, 0 checks): the radar's daily price record and
-          the check of a link, before the switch and the shop. */}
-      <SB name="SaleTruth" reset={rk}><SaleTruth /></SB>
-      <div className="hu-top"><ModeSwitch mode={mode} onChange={setMode} /></div>
-      {mode === "merchants" ? radarPart : null}
-      {/* 1. Above the fold: the shop, the way a big fashion store opens (the owner, 6.12, with Terminal X's pages:
-          "why is there a circle with the radar and then a circle with earrings at the top — it is not what I asked").
-          The story circles left the home; the radar's check follows the shop as its own band. */}
-      <SB name="StoreFront" reset={rk}><StoreFront /></SB>
-      <SB name="Collection" reset={rk}><Collection /></SB>
-      {mode === "merchants" ? null : radarPart}
+      <InSlot id="lx-strip-slot"><TrustStrip pulse={pulse} board={board} /></InSlot>
+      <InSlot id="lx-top-slot" fallbackClass="hu-top"><ModeSwitch mode={mode} onChange={setMode} /></InSlot>
+      {/* The owner's demo (likelink-demo.html, 9.12): one mode at a time — the shop for buyers, the radar (its check,
+          envelopes, seal and plans) for merchants. Every product and number is the site's own. */}
+      {mode === "merchants" ? (
+        <>
+          <SB name="SaleTruth" reset={rk}><SaleTruth /></SB>
+          {radarPart}
+        </>
+      ) : (
+        <SB name="ShopDemo" reset={rk}><ShopDemo onRadar={() => { setMode("merchants"); window.scrollTo({ top: 0, behavior: "smooth" }); }} /></SB>
+      )}
+      {mode === "merchants" ? (
       <section className="v2h-wrap v2h-more-band" aria-labelledby="v2h-shop">
         <h2 id="v2h-shop" className="v2h-h3">{L("LikeLink ליוצרים ולחנויות", "LikeLink for creators and shops")}</h2>
         <p className="v2h-sub">{L("ההמלצות של היוצרים במקום אחד, עם קישור ישיר לחנות וגילוי נאות.", "Creators' picks in one place, with a direct store link and honest disclosure.")}</p>
@@ -651,6 +660,7 @@ export function RadarHome() {
         </nav>
         <p className="v2h-fine">{L("הכתוב כאן הוא מידע ומדידות, וההחלטה מה לקנות ומה למכור שלכם. קישורים לחנויות הם קישורי שותפים.", "This is information and measurement; what to buy or sell is your call. Store links are affiliate links.")}</p>
       </section>
+      ) : null}
     </div>
   );
 }
