@@ -160,14 +160,30 @@ export async function main(outDir = "hunter-out", { env = process.env, fetchImpl
   return book;
 }
 
-/** "Did the radar have it?": the register's names holding every word asked, with the day each was first sealed. */
+/**
+ * "Did the radar have it?" — every product in the world, not only launches: the trend register (launch.enc), the
+ * hunter's births (things two unrelated doors named in one week, any category, any country) and its sealed sheets
+ * (makers, the press, sparks, the race). Each hit with the day it was first sealed.
+ */
 export function find(outDir, words, { env = process.env } = {}) {
-  const file = join(outDir, LAUNCH_FILE);
-  if (!existsSync(file)) { console.log("find: the register has no file yet (the first morning run writes it)"); return []; }
-  const book = JSON.parse(openAny(readFileSync(file), stateKeys(env)).files["launch.json"] || "{}");
-  const hits = findTrend(book.register || {}, words);
-  console.log(`find "${words}": ${hits.length} in a register of ${Object.keys(book.register || {}).length}`);
-  for (const h of hits.slice(0, 30)) console.log(`  sealed ${h.first} · ${h.name} · ${h.sources} sources${h.look ? ` · the look: ${h.look}` : ""}${Number.isFinite(h.base) ? ` · ${h.base} listings that day (${h.base <= LAUNCH.saturated ? "before the market filled" : "the market was already full"})` : ""}`);
+  const keys = stateKeys(env);
+  const want = String(words).toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+  const has = (text) => want.length && want.every((w) => String(text || "").toLowerCase().includes(w));
+  const hits = [];
+  const launchFile = join(outDir, LAUNCH_FILE);
+  if (existsSync(launchFile)) {
+    const book = JSON.parse(openAny(readFileSync(launchFile), keys).files["launch.json"] || "{}");
+    for (const h of findTrend(book.register || {}, words)) hits.push({ where: "launch", d: h.first, name: h.name, more: `${h.sources} sources${h.look ? ` · the look: ${h.look}` : ""}${Number.isFinite(h.base) ? ` · ${h.base} listings that day (${h.base <= LAUNCH.saturated ? "before the market filled" : "the market was already full"})` : ""}` });
+  } else console.log("find: the launch register has no file yet (the first morning run writes it)");
+  const hunterFile = join(outDir, "hunter.enc");
+  if (existsSync(hunterFile)) {
+    const mine = JSON.parse(openAny(readFileSync(hunterFile), keys).files["hunter.json"] || "{}");
+    for (const [k, b] of Object.entries(mine.birth?.book || {})) if (has(`${k} ${b.name || ""}`)) hits.push({ where: "birth", d: b.born, name: b.name || k, more: `${(b.doors || []).length} doors${b.grade ? ` · ${b.grade}` : ""}` });
+    for (const sh of mine.sheets || []) for (const pk of sh.picks || []) if (has(`${pk.key} ${pk.name || ""}`)) hits.push({ where: sh.trial ? "practice sheet" : "sealed sheet", d: sh.d, name: pk.name || pk.key, more: `${pk.role || ""}${pk.grade ? ` · ${pk.grade}` : ""}` });
+  } else console.log("find: the hunter's own file was not downloaded");
+  hits.sort((a, b) => (a.d < b.d ? -1 : 1));
+  console.log(`find "${words}": ${hits.length} sealed`);
+  for (const h of hits.slice(0, 40)) console.log(`  ${h.d} · ${h.where} · ${h.name} · ${h.more}`);
   return hits;
 }
 

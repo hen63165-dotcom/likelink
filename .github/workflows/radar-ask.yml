@@ -5,7 +5,7 @@ on:
     inputs:
       words: { description: "regex", default: "blush" }
       narrow: { description: "narrower regex", default: "blue|color.?chang|ph|magic" }
-      trend: { description: "words to find in the hunter's sealed trend register (empty: skip)", default: "" }
+      trend: { description: "words to find in everything the hunter sealed (empty: skip)", default: "" }
   push:
     branches: ["claude/**"]
     paths: [scripts/catalog/radar-ask.mjs, .github/workflows/radar-ask.yml]
@@ -43,4 +43,5 @@ jobs:
         run: |
           mkdir -p hunter-out
           gh release download radar-v3 --dir hunter-out --pattern launch.enc --clobber || echo "find: no register file yet"
+          gh release download radar-v3 --dir hunter-out --pattern hunter.enc --clobber || echo "find: no hunter file"
           node scripts/radar-v3/launch.mjs find hunter-out "$TREND"
