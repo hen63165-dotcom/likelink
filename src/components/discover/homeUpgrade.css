@@ -1,59 +1,582 @@
-/* The home's upgrade from the owner's prototype, in the site's editorial look (public.css): near-white ground,
-   obsidian actions, sharp corners, Heebo for words, tabular figures for numbers. */
-.hu-strip{margin:0;padding:8px 16px;background:#09090b;color:#fafafa;font-size:12.5px;line-height:1.5;text-align:center;letter-spacing:.01em}
-.hu-top{display:flex;justify-content:center;padding:14px 16px 4px}
-.hu-switch{display:inline-flex;border:1px solid #09090b}
-.hu-switch-btn{min-height:40px;padding:0 18px;background:#fff;color:#18181b;font-size:14px;font-weight:700;border:0}
-.hu-switch-btn+.hu-switch-btn{border-inline-start:1px solid #09090b}
-.hu-switch-btn.is-on{background:#09090b;color:#fff}
-.hu-switch-btn:focus-visible,.hu-tab:focus-visible,.hu-quick:focus-visible{outline:2px solid #09090b;outline-offset:2px}
+/* Sharp 0px luxury geometry matching likelink-demo.html */
+.hu-strip, .hu-strip *,
+.hu-top, .hu-top *,
+.hu-shop, .hu-shop *,
+.hu-qv, .hu-qv *,
+.hu-tl, .hu-tl * {
+  border-radius: 0px !important;
+  box-sizing: border-box;
+}
 
-.hu-coll{max-width:1240px;margin:0 auto;padding:40px 16px 24px}
-.hu-coll-kicker{margin:0 0 6px;color:#71717a;font-size:13px}
-.hu-coll-title{margin:0;max-width:16ch;font-size:clamp(30px,6vw,52px);font-weight:900;line-height:1.05;letter-spacing:-.02em;color:#18181b}
-.hu-tabs{display:flex;gap:22px;margin:24px 0 18px;overflow-x:auto;border-bottom:1px solid #e4e4e7;scrollbar-width:none}
-.hu-tabs::-webkit-scrollbar{display:none}
-.hu-tab{flex:0 0 auto;padding:0 0 10px;background:none;border:0;border-bottom:2px solid transparent;color:#71717a;font-size:14px;font-weight:600;white-space:nowrap}
-.hu-tab.is-on{color:#09090b;border-bottom-color:#09090b}
-.hu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px;margin:0;padding:0;list-style:none}
-@media (min-width:768px){.hu-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 20px}}
-.hu-cell{position:relative;display:flex;flex-direction:column}
-.hu-quick{margin-top:8px;min-height:36px;background:#fff;border:1px solid #d4d4d8;color:#18181b;font-size:13px;font-weight:600}
-.hu-quick:hover{border-color:#09090b}
-.hu-more{display:inline-block;margin-top:24px;padding:12px 22px;background:#09090b;color:#fff;font-weight:700;font-size:14px}
+/* 1. Top Thin Trust Bar */
+.hu-strip {
+  background: #111111;
+  color: #FFFFFF;
+  font-family: 'Heebo', sans-serif;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 8px 16px;
+  text-align: center;
+  margin: 0;
+}
 
-.hu-qv{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:0;border:0;background:#fff;color:#18181b}
-.hu-qv::backdrop{background:rgba(9,9,11,.55)}
-.hu-qv-body{position:relative;display:grid;gap:20px;padding:20px}
-@media (min-width:700px){.hu-qv-body{grid-template-columns:1fr 1fr;padding:28px}}
-.hu-qv-close{position:absolute;top:8px;inset-inline-end:10px;z-index:2;width:36px;height:36px;background:#fff;border:0;font-size:26px;line-height:1}
-.hu-qv-text{display:flex;flex-direction:column;gap:12px}
-.hu-qv-title{margin:0;font-size:24px;font-weight:900;line-height:1.2}
-.hu-qv-why-h{margin:8px 0 0;font-size:13px;font-weight:700;color:#52525b}
-.hu-qv-why{margin:0;padding-inline-start:18px;font-size:14px;line-height:1.6}
-.hu-qv-actions{display:flex;align-items:center;gap:10px;margin-top:auto}
-.hu-qv-go{flex:1;padding:14px 18px;background:#09090b;color:#fff;font-weight:700;text-align:center}
-.hu-qv-save{position:static}
-.hu-qv-fine{margin:0;color:#71717a;font-size:12px}
+.hu-strip-in {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 
-.hu-tl{margin-top:14px;border-top:1px solid rgba(255,255,255,.18);padding-top:10px}
-.hu-tl summary{cursor:pointer;font-size:13px;font-weight:700}
-.hu-tl-list{position:relative;margin:12px 0 0;padding:0;list-style:none}
-.hu-tl-stop{position:relative;display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13.5px}
-.hu-tl-dot{flex:0 0 auto;width:9px;height:9px;background:currentColor}
-.hu-tl-stop.is-opens .hu-tl-dot{background:transparent;border:1.5px solid currentColor}
-.hu-tl-change{margin-inline-start:auto;font-variant-numeric:tabular-nums;font-weight:800}
-.hu-tl-fine{margin:8px 0 0;font-size:12px;opacity:.75}
+.hu-strip-dot {
+  width: 6px;
+  height: 6px;
+  background: #34D399;
+  display: inline-block;
+  flex-shrink: 0;
+}
 
-html[data-public-theme="dark"] .hu-switch-btn{background:#141417;color:#fafafa}
-html[data-public-theme="dark"] .hu-switch-btn.is-on{background:#fafafa;color:#09090b}
-html[data-public-theme="dark"] .hu-coll-title,html[data-public-theme="dark"] .hu-tab.is-on{color:#fafafa;border-bottom-color:#fafafa}
-html[data-public-theme="dark"] .hu-quick,html[data-public-theme="dark"] .hu-qv{background:#141417;color:#fafafa;border-color:#27272a}
-html[data-public-theme="dark"] .hu-qv-close{background:#141417;color:#fafafa}
-html[data-public-theme="dark"] .hu-qv-go,html[data-public-theme="dark"] .hu-more{background:#fafafa;color:#09090b}
-@media (prefers-reduced-motion:no-preference){.hu-switch-btn,.hu-tab{transition:background-color .15s,color .15s,border-color .15s}}
-/* A card whose picture fails leaves the grid (kit.jsx ProductCard); its quick-view button leaves with it. */
-.hu-cell:not(:has(.tx-card)){display:none}
-/* The site's link colour rules reach this button; its words stay white on obsidian. */
-.v2h a.hu-more,.v2h a.hu-more:visited,.hu-qv a.hu-qv-go{color:#fff}
-html[data-public-theme="dark"] .v2h a.hu-more,html[data-public-theme="dark"] .hu-qv a.hu-qv-go{color:#09090b}
+/* 2. Segmented Mode Switcher Bar */
+.hu-top {
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid #E5E5E5;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: center;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.hu-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #111111;
+  background: #F7F7F5;
+  padding: 2px;
+}
+
+.hu-switch-btn {
+  border: 0;
+  background: transparent;
+  color: #111111;
+  font-family: 'Heebo', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 20px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.hu-switch-btn:hover:not(.is-on) {
+  background: #FFFFFF;
+}
+
+.hu-switch-btn.is-on {
+  background: #111111;
+  color: #FFFFFF;
+}
+
+/* 3. Editorial Hero */
+.hu-hero {
+  background: rgba(247, 247, 245, 0.7);
+  border-bottom: 1px solid #E5E5E5;
+  padding: 36px 16px;
+}
+
+.hu-hero-in {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+@media (min-width: 768px) {
+  .hu-hero {
+    padding: 52px 24px;
+  }
+  .hu-hero-in {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.hu-coll-title {
+  font-family: 'Heebo', sans-serif;
+  font-size: clamp(26px, 4.5vw, 44px);
+  font-weight: 300;
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+  color: #111111;
+  margin: 0 0 10px;
+}
+
+.hu-coll-sub {
+  font-family: 'Heebo', sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  color: #666666;
+  margin: 0;
+}
+
+.hu-hero-cta {
+  align-self: flex-start;
+  padding: 12px 20px;
+  border: 1px solid #111111;
+  background: #FFFFFF;
+  color: #111111;
+  font-family: 'Heebo', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.hu-hero-cta:hover {
+  background: #111111;
+  color: #FFFFFF;
+}
+
+/* 4. Filter Pills & Product Grid */
+.hu-coll {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 28px 16px 48px;
+}
+
+@media (min-width: 768px) {
+  .hu-coll {
+    padding: 40px 24px 64px;
+  }
+}
+
+.hu-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 24px;
+  scrollbar-width: none;
+}
+
+.hu-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.hu-tab {
+  padding: 8px 16px;
+  font-family: 'Heebo', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  border: 1px solid #E5E5E5;
+  background: #FFFFFF;
+  color: #111111;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.hu-tab:hover:not(.is-on) {
+  border-color: #111111;
+}
+
+.hu-tab.is-on {
+  background: #111111;
+  color: #FFFFFF;
+  border-color: #111111;
+  font-weight: 500;
+}
+
+/* 2 cols mobile, 4 cols desktop */
+.hu-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (min-width: 1024px) {
+  .hu-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+}
+
+.hu-cell {
+  min-width: 0;
+}
+
+.hu-card {
+  background: #FFFFFF;
+  border: 1px solid #E5E5E5;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: border-color 0.15s ease;
+}
+
+.hu-card:hover {
+  border-color: #111111;
+}
+
+/* Square 1:1 Image Frame */
+.hu-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: #F7F7F5;
+  border-bottom: 1px solid #E5E5E5;
+  overflow: hidden;
+}
+
+.hu-card-imgbtn {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hu-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.hu-card:hover .hu-card-media img {
+  transform: scale(1.04);
+}
+
+.hu-card-save {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 32px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1px solid #E5E5E5 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.hu-card-save:hover {
+  border-color: #111111 !important;
+}
+
+/* Strictly 3-Line Hierarchy Below Image */
+.hu-card-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+  flex: 1;
+}
+
+.hu-card-kicker {
+  font-family: 'Heebo', sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #666666;
+  line-height: 1.2;
+}
+
+.hu-card-kicker.is-ok {
+  color: #15803D;
+}
+
+.hu-card-title {
+  font-family: 'Heebo', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: #111111;
+  line-height: 1.35;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hu-card-price {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: #111111;
+  padding-top: 2px;
+}
+
+.hu-more-wrap {
+  margin-top: 28px;
+  text-align: center;
+}
+
+.hu-more {
+  display: inline-block;
+  padding: 12px 24px;
+  border: 1px solid #111111;
+  background: #FFFFFF;
+  color: #111111;
+  font-family: 'Heebo', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.hu-more:hover {
+  background: #111111;
+  color: #FFFFFF;
+}
+
+/* 5. Quick-View Drawer (Bottom Sheet on Mobile, Left Drawer on Desktop) */
+.hu-qv {
+  border: 0;
+  border-top: 1px solid #111111;
+  background: #FFFFFF;
+  color: #111111;
+  padding: 0;
+  margin: auto 0 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90vh;
+}
+
+.hu-qv::backdrop {
+  background: rgba(17, 17, 17, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+@media (min-width: 768px) {
+  .hu-qv {
+    margin: 0 auto 0 0;
+    height: 100vh;
+    max-height: 100vh;
+    width: 420px;
+    max-width: 420px;
+    border-top: 0;
+    border-right: 1px solid #111111;
+  }
+}
+
+.hu-qv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid #E5E5E5;
+  background: #FFFFFF;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.hu-qv-kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #666666;
+}
+
+.hu-qv-close {
+  border: 0;
+  background: transparent;
+  color: #666666;
+  font-size: 18px;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
+.hu-qv-close:hover {
+  color: #111111;
+}
+
+.hu-qv-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.hu-qv-pic {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 240px;
+  background: #F7F7F5;
+  border: 1px solid #E5E5E5;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.hu-qv-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hu-qv-badges {
+  margin-bottom: 10px;
+}
+
+.hu-qv-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border: 1px solid #E5E5E5;
+  background: #F7F7F5;
+  color: #111111;
+}
+
+.hu-qv-badge.is-ok {
+  border-color: rgba(21, 128, 61, 0.35);
+  background: rgba(21, 128, 61, 0.06);
+  color: #15803D;
+}
+
+.hu-qv-title {
+  font-family: 'Heebo', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: #111111;
+  margin: 0 0 6px;
+}
+
+.hu-qv-price {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  color: #111111;
+  margin-bottom: 16px;
+}
+
+.hu-qv-why-box {
+  border-top: 1px solid #E5E5E5;
+  border-bottom: 1px solid #E5E5E5;
+  padding: 14px 0;
+}
+
+.hu-qv-why-h {
+  font-size: 11px;
+  font-weight: 700;
+  color: #666666;
+  margin: 0 0 6px;
+}
+
+.hu-qv-why {
+  margin: 0;
+  padding-right: 16px;
+  font-size: 13px;
+  color: #111111;
+  line-height: 1.5;
+}
+
+.hu-qv-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hu-qv-go {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  background: #111111;
+  color: #FFFFFF;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.hu-qv-go:hover {
+  background: #262626;
+}
+
+.hu-qv-save {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #111111 !important;
+  background: #FFFFFF !important;
+  color: #111111 !important;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.hu-qv-fine {
+  font-size: 10px;
+  color: #666666;
+  text-align: center;
+  margin: 4px 0 0;
+}
+
+/* 6. Envelope Timeline */
+.hu-tl {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+}
+
+.hu-tl summary {
+  cursor: pointer;
+  font-weight: 500;
+  list-style: none;
+}
+
+.hu-tl-list {
+  list-style: none;
+  margin: 14px 0 10px;
+  padding: 0 16px 0 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hu-tl-stop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hu-tl-dot {
+  position: absolute;
+  right: -20px;
+  width: 7px;
+  height: 7px;
+  background: #FFFFFF;
+}
+
+.hu-tl-stop.is-now .hu-tl-dot {
+  background: #34D399;
+}
+
+.hu-tl-change {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  color: #34D399;
+}
+
+.hu-tl-fine {
+  font-size: 11px;
+  opacity: 0.72;
+  margin: 0;
+}

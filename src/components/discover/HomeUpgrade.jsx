@@ -1,8 +1,8 @@
 // The home's upgrade from the owner's prototype (src/lib/v2/homeUpgrade.js): the trust strip, the buyers / merchants
-// switch, one collection with tabs and a quick look, and the hottest envelope's timeline. Every product, line and
+// switch, one collection with tabs and a quick-view drawer, and the hottest envelope's timeline. Every product, line and
 // number is the site's own (public graph, board, pulse); nothing here is a sample.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Go, PriceLine, ProductCard, SaveButton, useGraph, useL } from "./kit";
+import { Go, PriceLine, SaveButton, useGraph, useL } from "./kit";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { editorialTitle, imageCandidates } from "../../lib/v2/editorial.js";
 import { dealLine } from "../../lib/growth/dealTruth.js";
@@ -31,7 +31,14 @@ export function useHomeMode() {
 export function TrustStrip({ pulse, board }) {
   const { L } = useL();
   const items = trustStrip({ pulse, board });
-  return <p className="hu-strip">{items.map((t) => L(t.he, t.en)).join(" · ")}</p>;
+  return (
+    <div className="hu-strip">
+      <div className="hu-strip-in">
+        <span className="hu-strip-dot" aria-hidden="true" />
+        <span>{items.map((t) => L(t.he, t.en)).join(" · ")}</span>
+      </div>
+    </div>
+  );
 }
 
 /** Buyers / the radar and merchants: which half of the home opens first. */
@@ -41,13 +48,22 @@ export function ModeSwitch({ mode, onChange }) {
   return (
     <div className="hu-switch" role="radiogroup" aria-label={L("למי הדף", "Who the page is for")}>
       {opts.map(([id, label]) => (
-        <button key={id} type="button" role="radio" aria-checked={mode === id} className={`hu-switch-btn${mode === id ? " is-on" : ""}`} onClick={() => onChange(id)}>{label}</button>
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={mode === id}
+          className={`hu-switch-btn${mode === id ? " is-on" : ""}`}
+          onClick={() => onChange(id)}
+        >
+          {label}
+        </button>
       ))}
     </div>
   );
 }
 
-/** A quick look at one product, without leaving the collection. */
+/** Quick-view drawer (bottom sheet on mobile, left side drawer on desktop). */
 function QuickView({ product, onClose }) {
   const { L, lang } = useL();
   const ref = useRef(null);
@@ -59,65 +75,157 @@ function QuickView({ product, onClose }) {
     d.addEventListener("close", close);
     return () => d.removeEventListener("close", close);
   }, [onClose]);
+
   if (!product) return null;
   const title = editorialTitle(product);
   const why = [];
   if (product.deal) why.push(dealLine(product.deal, lang));
   if (isNewOnShelf(product)) why.push(L("נוסף לאתר בשבועיים האחרונים", "Added to the site in the last two weeks"));
+
   return (
-    <dialog ref={ref} className="hu-qv" aria-labelledby="hu-qv-title" onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
+    <dialog
+      ref={ref}
+      className="hu-qv"
+      aria-labelledby="hu-qv-title"
+      onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}
+    >
+      <div className="hu-qv-head">
+        <span className="hu-qv-kicker">QUICK VIEW</span>
+        <button type="button" className="hu-qv-close" onClick={() => ref.current?.close()} aria-label={L("סגירה", "Close")}>✕</button>
+      </div>
       <div className="hu-qv-body">
-        <button type="button" className="hu-qv-close" onClick={() => ref.current?.close()} aria-label={L("סגירה", "Close")}>×</button>
-        <div className="hu-qv-pic"><EditorialProductImage candidates={imageCandidates(product)} alt={title} ratio="3 / 4" cover="plain" /></div>
-        <div className="hu-qv-text">
+        <div>
+          <div className="hu-qv-pic">
+            <EditorialProductImage candidates={imageCandidates(product)} alt={title} ratio="1 / 1" cover="plain" />
+          </div>
+          {(product.deal || isNewOnShelf(product)) ? (
+            <div className="hu-qv-badges">
+              <span className={`hu-qv-badge${product.deal ? " is-ok" : ""}`}>
+                {product.deal ? L("● מבצע אמיתי לפי רישום הרדאר", "● Verified radar deal") : L("✓ חדש באתר", "✓ New in")}
+              </span>
+            </div>
+          ) : null}
           <h3 id="hu-qv-title" className="hu-qv-title">{title}</h3>
-          <PriceLine product={product} large />
+          <div className="hu-qv-price"><PriceLine product={product} large /></div>
           {why.length ? (
-            <>
+            <div className="hu-qv-why-box">
               <p className="hu-qv-why-h">{L("למה זה כאן", "Why it is here")}</p>
               <ul className="hu-qv-why">{why.filter(Boolean).map((w) => <li key={w}>{w}</li>)}</ul>
-            </>
+            </div>
           ) : null}
-          <div className="hu-qv-actions">
-            <Go to={productPath(product.id)} className="hu-qv-go">{L("לפרטים ולקנייה", "Details and buying")}</Go>
-            <SaveButton productId={product.id} className="hu-qv-save" />
-          </div>
-          <p className="hu-qv-fine">{L("#פרסומת · הקנייה בחנות עצמה, בקישור שותפים", "#ad · you buy at the store itself, through an affiliate link")}</p>
+        </div>
+        <div className="hu-qv-actions">
+          <Go to={productPath(product.id)} className="hu-qv-go">{L("לפרטים ולקנייה ↗", "Details and buying ↗")}</Go>
+          <SaveButton productId={product.id} className="hu-qv-save" />
+          <p className="hu-qv-fine">{L("#פרסומת · קישור שותפים — המחיר עבורכם נשאר זהה", "#ad · affiliate link — your price stays the same")}</p>
         </div>
       </div>
     </dialog>
   );
 }
 
-/** One collection with tabs: every product, new in, real deals and each place, in the shop's own order. */
-export function Collection() {
+/** One collection with tabs: every product, new in, real deals and each category, in the shop's own order. */
+export function Collection({ onHowRadar = null }) {
   const { L } = useL();
   const graph = useGraph();
   const tabs = useMemo(() => collectionTabs({ products: graph?.products }), [graph?.products]);
   const [tab, setTab] = useState("all");
   const [quick, setQuick] = useState(null);
+
   if (!graph || !tabs.length) return null;
   const cur = tabs.find((t) => t.id === tab) || tabs[0];
+
   return (
-    <section className="hu-coll" aria-labelledby="hu-coll-title">
-      <p className="hu-coll-kicker">{L("קולקציה", "Collection")}</p>
-      <h2 id="hu-coll-title" className="hu-coll-title">{L("מוצרים שנבדקו. מחירים שנקראים מהחנות.", "Checked products. Prices read from the store.")}</h2>
-      <div className="hu-tabs" role="tablist" aria-label={L("קטגוריות", "Categories")}>
-        {tabs.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={t.id === cur.id} className={`hu-tab${t.id === cur.id ? " is-on" : ""}`} onClick={() => setTab(t.id)}>{L(t.he, t.en)}</button>
-        ))}
+    <section className="hu-shop" aria-labelledby="hu-coll-title">
+      {/* Minimalist Editorial Hero */}
+      <div className="hu-hero">
+        <div className="hu-hero-in">
+          <div className="hu-hero-copy">
+            <h1 id="hu-coll-title" className="hu-coll-title">
+              {L("מוצרים שנבדקו. מחירים שנקראים מהחנות.", "Checked products. Prices read from the store.")}
+            </h1>
+            <p className="hu-coll-sub">
+              {L("קונים ישר מהחנות · בלי הרשמה · המחיר נבדק כל בוקר", "Buy straight from the store · no sign-up · checked every morning")}
+            </p>
+          </div>
+          {onHowRadar ? (
+            <button type="button" className="hu-hero-cta" onClick={onHowRadar}>
+              {L("איך הרדאר בוחר אותם? ←", "How does the radar pick them? ←")}
+            </button>
+          ) : null}
+        </div>
       </div>
-      <ul className="hu-grid" role="tabpanel" aria-label={L(cur.he, cur.en)}>
-        {cur.items.map((p, i) => (
-          <li key={p.id} className="hu-cell">
-            <ProductCard product={p} creator={graph.creatorById.get(p.marketerId)} showCreator={false} eager={i < 4} />
-            <button type="button" className="hu-quick" onClick={() => setQuick(p)}>{L("תצוגה מהירה", "Quick view")}</button>
-          </li>
-        ))}
-      </ul>
-      {cur.count > cur.items.length ? (
-        <Go to={cur.to} className="hu-more">{L(`לכל ה־${heCount(cur.count, "products")}`, `See all ${cur.count} products`)}</Go>
-      ) : null}
+
+      {/* Category Filter Pills & 2/4-Col Product Grid */}
+      <div className="hu-coll">
+        <div className="hu-tabs" role="tablist" aria-label={L("קטגוריות", "Categories")}>
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={t.id === cur.id}
+              className={`hu-tab${t.id === cur.id ? " is-on" : ""}`}
+              onClick={() => setTab(t.id)}
+            >
+              {L(t.he, t.en)}
+            </button>
+          ))}
+        </div>
+
+        <ul className="hu-grid" role="tabpanel" aria-label={L(cur.he, cur.en)}>
+          {cur.items.map((p, i) => {
+            const title = editorialTitle(p);
+            const isDeal = Boolean(p.deal);
+            const isNew = !isDeal && isNewOnShelf(p);
+            const kicker = isDeal
+              ? L("מבצע אמיתי", "Real deal")
+              : isNew
+                ? L("חדש באתר", "New in")
+                : L(cur.he, cur.en);
+
+            return (
+              <li key={p.id} className="hu-cell">
+                <article className="hu-card">
+                  <div className="hu-card-media">
+                    <button
+                      type="button"
+                      className="hu-card-imgbtn"
+                      onClick={() => setQuick(p)}
+                      aria-label={L(`תצוגה מהירה: ${title}`, `Quick view: ${title}`)}
+                    >
+                      <EditorialProductImage
+                        candidates={imageCandidates(p)}
+                        alt={title}
+                        ratio="1 / 1"
+                        minWidth={200}
+                        eager={i < 4}
+                        cover="plain"
+                      />
+                    </button>
+                    <SaveButton productId={p.id} className="hu-card-save" />
+                  </div>
+
+                  <div className="hu-card-body" onClick={() => setQuick(p)}>
+                    <div className={`hu-card-kicker${isDeal || isNew ? " is-ok" : ""}`}>{kicker}</div>
+                    <h3 className="hu-card-title">{title}</h3>
+                    <div className="hu-card-price"><PriceLine product={p} /></div>
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+
+        {cur.count > cur.items.length ? (
+          <div className="hu-more-wrap">
+            <Go to={cur.to} className="hu-more">
+              {L(`לכל ה־${heCount(cur.count, "products")} ←`, `See all ${cur.count} products ←`)}
+            </Go>
+          </div>
+        ) : null}
+      </div>
+
       {quick ? <QuickView product={quick} onClose={() => setQuick(null)} /> : null}
     </section>
   );
@@ -135,7 +243,7 @@ export function EnvelopeTimeline({ env, measuredOn }) {
   };
   return (
     <details className="hu-tl">
-      <summary>{L("ציר הזמן של המעטפה", "The envelope's timeline")}</summary>
+      <summary>{L("ציר הזמן המלא של המעטפה ←", "Full envelope timeline ←")}</summary>
       <ol className="hu-tl-list">
         {stops.map((s) => (
           <li key={s.id} className={`hu-tl-stop is-${s.id}`}>
