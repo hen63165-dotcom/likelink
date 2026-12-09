@@ -1,0 +1,34 @@
+name: Radar ask
+# A read-only question to the radar's own history (scripts/catalog/radar-ask.mjs): dates, counts and stages only.
+on:
+  workflow_dispatch:
+    inputs:
+      words: { description: "regex", default: "blush" }
+      narrow: { description: "narrower regex", default: "blue|color.?chang|ph|magic" }
+  push:
+    branches: ["claude/**"]
+    paths: [scripts/catalog/radar-ask.mjs, .github/workflows/radar-ask.yml]
+permissions:
+  contents: read
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The radar's history (read only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          mkdir -p lab-state
+          gh release download radar --dir lab-state --pattern state.enc --clobber
+          node scripts/catalog/radar-state.mjs unpack lab-state
+      - name: Ask
+        env:
+          WORDS: ${{ github.event.inputs.words || 'blush|blusher' }}
+          NARROW: ${{ github.event.inputs.narrow || 'blue|color.?chang|ph |magic|temperature' }}
+        run: node scripts/catalog/radar-ask.mjs lab-state "$WORDS" "$NARROW"
