@@ -154,11 +154,11 @@ test("the press door: each feed after its own robots.txt, in parallel; one that 
   const rss = (t, d) => `<rss><channel><item><title>${t}</title><link>https://a.example/x</link><pubDate>${d}</pubDate></item></channel></rss>`;
   const feeds = [["open", "https://open.example", "/feed"], ["closed", "https://closed.example", "/feed"], ["down", "https://down.example", "/feed"], ["old", "https://old.example", "/feed"]];
   const f = async (url) => {
-    const u = String(url);
-    if (u === "https://closed.example/robots.txt") return new Response("User-agent: *\nDisallow: /", { status: 200 });
-    if (u.endsWith("/robots.txt")) return new Response("", { status: 404 });
-    if (u.startsWith("https://down.example")) throw new TypeError("fetch failed");
-    if (u.startsWith("https://old.example")) return new Response(rss("Dior unveils a blue blush", "Mon, 01 Jan 2024 10:00:00 GMT"), { status: 200 });
+    const u = new URL(String(url));
+    if (u.hostname === "closed.example" && u.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /", { status: 200 });
+    if (u.pathname === "/robots.txt") return new Response("", { status: 404 });
+    if (u.hostname === "down.example") throw new TypeError("fetch failed");
+    if (u.hostname === "old.example") return new Response(rss("Dior unveils a blue blush", "Mon, 01 Jan 2024 10:00:00 GMT"), { status: 200 });
     return new Response(rss("Dior unveils a new blue blush", "Wed, 09 Dec 2026 08:00:00 GMT"), { status: 200 });
   };
   const got = await launchPress(f, "2026-12-09", { feeds });
