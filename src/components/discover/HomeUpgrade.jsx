@@ -141,9 +141,9 @@ export function Collection({ onHowRadar = null }) {
       <div className="hu-hero">
         <div className="hu-hero-in">
           <div className="hu-hero-copy">
-            <h1 id="hu-coll-title" className="hu-coll-title">
+            <h2 id="hu-coll-title" className="hu-coll-title">
               {L("מוצרים שנבדקו. מחירים שנקראים מהחנות.", "Checked products. Prices read from the store.")}
-            </h1>
+            </h2>
             <p className="hu-coll-sub">
               {L("קונים ישר מהחנות · בלי הרשמה · המחיר נבדק כל בוקר", "Buy straight from the store · no sign-up · checked every morning")}
             </p>
