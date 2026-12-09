@@ -138,3 +138,7 @@ html body .lx .tx-card .ll-ed-stage > img.tx-alt { z-index: 2; opacity: 0 !impor
   .lx[data-theme="dark"] .tx-catnav a.is-sale { color: #f87171; }
 }
 @media (prefers-reduced-motion: reduce) { .lx .tx-catnav a::after { transition: none; } }
+
+/* The demo's product picture everywhere (9.12): square, cover, on stone. */
+.lx .tx-card .ll-ed-stage.ll-ed-stage { aspect-ratio: 1 / 1 !important; background: #F7F7F5; }
+.lx .tx-card .ll-ed-stage img { object-fit: cover; }

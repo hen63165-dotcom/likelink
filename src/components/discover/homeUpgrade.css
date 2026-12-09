@@ -580,3 +580,20 @@
   opacity: 0.72;
   margin: 0;
 }
+
+/* The demo's header (9.12): the trust strip above it (#lx-strip-slot), the buyers / radar switch in its middle
+   (#lx-top-slot). Empty slots take no room on other pages. */
+.lx .lx-top-slot:empty, #lx-strip-slot:empty { display: none; }
+.lx .lx-top-slot { display: flex; flex: 0 1 auto; justify-content: center; min-width: 0; margin-inline: auto; }
+.lx .lx-top-slot .hu-switch-btn { padding: 6px 14px; white-space: nowrap; }
+.hu-tab-n { font-family: 'JetBrains Mono', monospace; }
+@media (max-width: 520px) {
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) { gap: 4px; padding-inline: 10px; }
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) .lx-wordmark { font-size: 13px !important; letter-spacing: .14em !important; }
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) .lx-logo-mark { width: 22px !important; height: 22px !important; font-size: 10px !important; }
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) :is(.lx-top-round, .lx-top-icon) { width: 32px; height: 32px; background: transparent; }
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) :is(.lx-top-round, .lx-top-icon) svg { width: 19px; height: 19px; }
+  .lx .lx-top-bar:has(.lx-top-slot:not(:empty)) .lx-top-signin { display: none; }
+  .lx .lx-top-slot .hu-switch-btn { padding: 4px 8px; font-size: 11.5px; }
+}
+.lx .hu-shop h1.hu-coll-title { font-weight: 300; font-size: clamp(26px, 4.5vw, 44px); line-height: 1.14; letter-spacing: -0.01em; max-width: none; }
