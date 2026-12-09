@@ -67,7 +67,9 @@ export async function launchNews(fetchImpl = globalThis.fetch, { log = () => {},
 // that throttles the runners' shared addresses (9.12: connection timeouts, 27 then 9 articles); the houses' launches
 // are first written up by the beauty, fashion, sneaker and toy press, each of which publishes a feed for automated
 // readers. Many small independent hosts, asked in parallel, each after its own robots.txt: one that fails is one row
-// in the log, never the door. Only an entry's title, link and day are kept.
+// in the log, never the door. Only an entry's title, link and day are kept. Probe 9.12 (run 48307076085): 18 of 24 answered
+// in 2 s with 499 entries of the week; the two closed by their own robots.txt, the one whose rules are unreadable, the
+// two that answer 404 and the one with no entries were taken out.
 export const PRESS_FEEDS = Object.freeze([
   ["wwd", "https://wwd.com", "/feed/"],
   ["allure", "https://www.allure.com", "/feed/rss"],
@@ -81,16 +83,10 @@ export const PRESS_FEEDS = Object.freeze([
   ["highsnobiety", "https://www.highsnobiety.com", "/feed/"],
   ["fashionista", "https://fashionista.com", "/.rss/full/"],
   ["glossy", "https://www.glossy.co", "/feed/"],
-  ["thecut", "https://www.thecut.com", "/rss/index.xml"],
   ["refinery29", "https://www.refinery29.com", "/en-us/rss.xml"],
-  ["temptalia", "https://www.temptalia.com", "/feed/"],
-  ["sneakernews", "https://sneakernews.com", "/feed/"],
-  ["nicekicks", "https://www.nicekicks.com", "/feed/"],
-  ["solecollector", "https://solecollector.com", "/feed"],
   ["toybook", "https://toybook.com", "/feed/"],
   ["toyworld", "https://toyworldmag.co.uk", "/feed/"],
   ["popculture", "https://www.thetoyinsider.com", "/feed/"],
-  ["beautymatter", "https://beautymatter.com", "/feed/"],
   ["cosmeticsbiz", "https://www.cosmeticsbusiness.com", "/rss"],
   ["fashionunited", "https://fashionunited.com", "/rss-news"],
 ]);
