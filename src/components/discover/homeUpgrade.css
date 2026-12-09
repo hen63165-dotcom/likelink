@@ -52,3 +52,8 @@ html[data-public-theme="dark"] .hu-quick,html[data-public-theme="dark"] .hu-qv{b
 html[data-public-theme="dark"] .hu-qv-close{background:#141417;color:#fafafa}
 html[data-public-theme="dark"] .hu-qv-go,html[data-public-theme="dark"] .hu-more{background:#fafafa;color:#09090b}
 @media (prefers-reduced-motion:no-preference){.hu-switch-btn,.hu-tab{transition:background-color .15s,color .15s,border-color .15s}}
+/* A card whose picture fails leaves the grid (kit.jsx ProductCard); its quick-view button leaves with it. */
+.hu-cell:not(:has(.tx-card)){display:none}
+/* The site's link colour rules reach this button; its words stay white on obsidian. */
+.v2h a.hu-more,.v2h a.hu-more:visited,.hu-qv a.hu-qv-go{color:#fff}
+html[data-public-theme="dark"] .v2h a.hu-more,html[data-public-theme="dark"] .hu-qv a.hu-qv-go{color:#09090b}
