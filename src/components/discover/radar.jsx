@@ -37,7 +37,7 @@ import { PRICES_HOME } from "../../lib/growth/realDeal.js";
 import { CONTACT_EMAIL } from "../../constants/contact.js";
 import { recomputeCases } from "../../lib/growth/radarBacktest.js";
 import { keptOut } from "../../lib/growth/callGate.js";
-import { identityRefusal } from "../../lib/growth/storeGate.js";
+import { printableName } from "../../lib/growth/storeGate.js";
 import { PROMOTING } from "../../lib/growth/radarOpportunity.js";
 import { EXPORT, exportable, wixCsv } from "../../lib/growth/radarExport.js";
 import { WIX_PRODUCTS_URL } from "../../lib/growth/wixRadar.js";
@@ -309,7 +309,7 @@ const FINISH_HE = { buzz: "הבאז ברשתות", israel: "החיפושים ב�
 
 /** A store title the page may print and link: no brand, maker's label, model or copy claim (storeGate's identity
  * check, the audit of 6.12). A title that fails is never printed, linked or exported. */
-export const cleanTitle = (title) => Boolean(String(title || "").trim()) && !identityRefusal(title);
+export const cleanTitle = (title) => printableName(title);
 
 /** The kind's buy pick may carry a store button only when its own name is clean, the call gate keeps the kind in, and
  * the card's action promotes it (radarOpportunity.js PROMOTING): never under SATURATED, NOT_NOW, WAIT or WATCH. */
@@ -1283,12 +1283,12 @@ function Takeoff({ t, gated = false }) {
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px] font-black leading-6">{L(cardTitle(x.title), enCardTitle(x.title))}</p>
                       {/* The seller's own words only when they carry no brand, maker or model name (storeGate's identity check). */}
-                      {!x.brand && !identityRefusal(x.title) ? <p className="text-[12px] leading-5" style={{ color: "var(--lx-muted)" }}>{L("השם של המוכר: ", "The seller's name: ")}<span dir="ltr">{String(x.title || "").slice(0, 90)}</span></p> : <p className="text-[12px] leading-5" style={{ color: "var(--lx-muted)" }}>{L(`פריט ${x.id} · בכותרת של המוכר יש שם מותג, ולכן היא מוסתרת`, `Item ${x.id} · the seller's title names a brand, so it stays hidden`)}</p>}
+                      {!x.brand && printableName(x.title) ? <p className="text-[12px] leading-5" style={{ color: "var(--lx-muted)" }}>{L("השם של המוכר: ", "The seller's name: ")}<span dir="ltr">{String(x.title || "").slice(0, 90)}</span></p> : <p className="text-[12px] leading-5" style={{ color: "var(--lx-muted)" }}>{L(`פריט ${x.id} · בכותרת של המוכר יש שם מותג, ולכן היא מוסתרת`, `Item ${x.id} · the seller's title names a brand, so it stays hidden`)}</p>}
                     </div>
                   </div>
                   <p className="mt-2 text-[14px] font-black">{x.mult ? L(`פי \u2066${x.mult}\u2069 מאז החתימה`, `×${x.mult} since the seal`) : L("נמדד שוב מחר בבוקר", "Read again tomorrow morning")}</p>
                   <p className="text-[13px] leading-6">{L(`נחתם ב־${dm(x.called)} עם ${x.base} הזמנות · ${x.on ? `ב־${dm(x.on)}: ${x.orders}` : "נקרא שוב מחר"} · יום ${x.dayN} מתוך 7 · הציון ב־${dm(x.due)}`, `Sealed ${dm(x.called)} at ${x.base} orders · ${x.on ? `on ${dm(x.on)}: ${x.orders}` : "not read again yet"} · day ${x.dayN} of 7 · graded ${dm(x.due)}`)}</p>
-                  {x.phrase && !x.brand && !identityRefusal(x.title) && !identityRefusal(x.phrase) ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`השם שנבדק: `, `Name checked: `)}<span dir="ltr">{x.phrase}</span>{Number.isFinite(x.similar) ? L(` · ${x.similar} מודעות בעולם`, ` · ${x.similar} listings worldwide`) : ""}</p> : null}
+                  {x.phrase && !x.brand && printableName(x.title) && printableName(x.phrase) ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`השם שנבדק: `, `Name checked: `)}<span dir="ltr">{x.phrase}</span>{Number.isFinite(x.similar) ? L(` · ${x.similar} מודעות בעולם`, ` · ${x.similar} listings worldwide`) : ""}</p> : null}
                   {x.brand ? <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("בכותרת שם של מותג: נשאר בספר החתום ומקבל ציון כמו כל בחירה, בלי כפתור לחנות. מהיום שם של מותג נשאר מחוץ לבחירות.", "A brand's name in the title: kept in the sealed book and graded like every pick, with no store button. From today a brand's name stays out of the picks.")}</p> : null}
                   {x.buy && cleanTitle(x.title) ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">

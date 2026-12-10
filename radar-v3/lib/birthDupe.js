@@ -12,7 +12,7 @@
 //      that does not sell is never offered;
 //   4. a logo is never hidden: the channel's photo screen still refuses a photo where a mark is seen.
 // Pure: no network.
-import { identityRefusal } from "../../src/lib/growth/storeGate.js";
+import { identityRefusalStrict as identityRefusal } from "../../src/lib/growth/storeGate.js";
 import { isNotListedKind } from "../../src/lib/growth/deals.js";
 
 export const BIRTH_DUPE = Object.freeze({

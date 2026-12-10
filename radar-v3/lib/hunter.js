@@ -19,7 +19,7 @@
 import { groupByMeaning, kindLabel } from "../../src/lib/growth/newKinds.js";
 import { growthOverDays, isSeasonal, listingAge } from "../../src/lib/growth/freshRisers.js";
 import { keyOf, namesAThing } from "../../src/lib/growth/beforeNoise.js";
-import { identityRefusal } from "../../src/lib/growth/storeGate.js";
+import { identityRefusalStrict as identityRefusal } from "../../src/lib/growth/storeGate.js";
 import { hasBrandName, isNotListedKind } from "../../src/lib/growth/deals.js";
 import { covered, phrasesOf } from "../../src/lib/growth/radarDiscovery.js";
 

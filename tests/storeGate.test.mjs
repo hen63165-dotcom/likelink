@@ -5,7 +5,7 @@
 // as 17 similar listings. These tests pin the gate to the radar's own numbers; no network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COPY_CLAIM, STORE_GATE, beforeMarket, identityRefusal, makerBrand, marketPhrase, marketPool, marketVerdict, modelCode, riseOf, storeVerdict, tally, withoutSellerLabel } from "../src/lib/growth/storeGate.js";
+import { COPY_CLAIM, STORE_GATE, beforeMarket, identityRefusal, makerBrand, marketPhrase, marketPool, marketVerdict, modelCode, riseOf, storeVerdict, tally, withoutSellerLabel, withoutMaker } from "../src/lib/growth/storeGate.js";
 import { SATURATION } from "../src/lib/growth/saturation.js";
 import { HOT } from "../src/lib/growth/radarOpportunity.js";
 import { SHELF, choose, readOrder, withReadings } from "../scripts/catalog/shelf-pick.mjs";
@@ -24,13 +24,19 @@ test("the gate uses the radar's own numbers, never looser ones", () => {
   assert.equal(STORE_GATE.maxSimilar, 2000);
 });
 
-test("a maker's brand or model code is refused before the market is read (the Magcubic HY300 post of 26.11)", () => {
-  assert.equal(identityRefusal("Magcubic 2026 Upgraded HY300 Pro Mini Projector 8K"), "brand_or_model");
-  assert.equal(identityRefusal("QCY Crossky C50i Open Ear Bluetooth Earphones"), "brand_or_model");
-  assert.equal(identityRefusal("T800 Ultra Smart Watch"), "brand_or_model");
-  assert.equal(identityRefusal("תינסול קופסת ארוחת צהריים מחוממת"), "brand_or_model");
+test("a maker's own brand or model code passes the gate, and its name is never printed (10.12, the owner: 'תפתח את סוג 2')", () => {
+  // Until 10.12 these were refused (the Magcubic HY300 post of 26.11). A maker's label is no counterfeit: the item now
+  // passes identity, and every name the site and the channel show drops the label (withoutMaker).
+  assert.equal(identityRefusal("Magcubic 2026 Upgraded HY300 Pro Mini Projector 8K"), null);
+  assert.equal(identityRefusal("QCY Crossky C50i Open Ear Bluetooth Earphones"), null);
+  assert.equal(identityRefusal("T800 Ultra Smart Watch"), null);
+  assert.equal(withoutMaker("Magcubic 2026 Upgraded HY300 Pro Mini Projector 8K").includes("Magcubic"), false);
+  assert.equal(withoutMaker("Magcubic 2026 Upgraded HY300 Pro Mini Projector 8K").includes("HY300"), false);
   assert.equal(makerBrand("Magcubic projector"), "magcubic");
   assert.equal(modelCode("HY300 Pro"), "HY300");
+  // Famous brands and a phone sold by a famous line's model name stay refused.
+  assert.equal(identityRefusal("Nike Air running shoes"), "brand_name");
+  assert.equal(identityRefusal("IVMI 2026 New 18 Pro Max Global Version Smartphone"), "brand_name");
 });
 
 test("material, safety, size and socket codes every seller writes are never a model", () => {
@@ -82,7 +88,7 @@ test("the whole gate passes only a hot, open, nameless item", () => {
   assert.equal(storeVerdict(item, open).ok, true);
   assert.equal(storeVerdict({ ...item, series: flat }, open).ok, false);
   assert.equal(storeVerdict(item, { ...open, similar: 42271 }).reason, "saturated_sellers");
-  assert.equal(storeVerdict({ ...item, title: "Magcubic HY300 projector" }, open).reason, "brand_or_model");
+  assert.equal(storeVerdict({ ...item, title: "Nike Air projector" }, open).reason, "brand_name");
   assert.deepEqual(tally([{ ok: true }, { ok: false, reason: "saturated_mass" }, { ok: false, reason: "saturated_mass" }]), { passed: 1, saturated_mass: 2 });
 });
 

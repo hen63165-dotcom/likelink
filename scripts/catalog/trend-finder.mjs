@@ -21,6 +21,7 @@ import { aeCall, aeEnv, aeStatus, toProduct } from "../../api/_utils/aliexpressA
 import { aliItemId, applyFacts, resolveFromLink, storeFacts } from "./sync-aliexpress.mjs";
 import { readTrends } from "../marketing/daily-drop.mjs";
 import { PER_CATEGORY, TREND_CATEGORIES, buildBoard, parseItems } from "../../src/lib/growth/trendBoard.js";
+import { withoutMaker } from "../../src/lib/growth/storeGate.js";
 import { DEAL_RULES, dealCategory, guessCategory, ownerPickCheck, rankDeals, toDealProduct } from "../../src/lib/growth/deals.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -199,6 +200,8 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
     const check = x ? ownerPickCheck(x, cat) : { ok: true };
     if (!check.ok && check.reason !== "no_ils_price") { report.push({ id, status: check.reason.toUpperCase() }); continue; }
     const dealt = cat ? toDealProduct(x, { category: cat, marketerId: owner, now, link }) : null;
+    // 10.12: a maker's own label or model code never reaches the site's title (storeGate.js withoutMaker).
+    if (dealt?.title) dealt.title = withoutMaker(dealt.title) || dealt.title;
     // With her own link the API's promotion_link is not needed (it may be missing or http://).
     const base = dealt || (x ? toProduct(link ? { ...x, promotion_link: link } : x, { marketerId: owner, now }) : null);
     const facts = x ? storeFacts(x, now) : null;

@@ -12,7 +12,7 @@
 //   · which kinds are one product under two sealed names (`SAME_AS`), shown once with both measured;
 //   · the order, the filters and the drawer's facts, every one of them read from the board.
 import { keptOut } from "../growth/callGate.js";
-import { identityRefusal } from "../growth/storeGate.js";
+import { printableName } from "../growth/storeGate.js";
 
 /** The shop area of a kind, in both languages. */
 export const KIND_LABELS = Object.freeze({
@@ -218,7 +218,7 @@ function rowOf(c, lang) {
   const s = c.supply || null;
   const kind = c.kind || NAMES[c.id]?.kind || null;
   const kindLabel = KIND_LABELS[kind]?.[lang === "en" ? "en" : "he"] || null;
-  const pick = !c.auto && c.pick?.buy && c.pick.image && identityRefusal(c.pick.title) === null ? c.pick : null;
+  const pick = !c.auto && c.pick?.buy && c.pick.image && printableName(c.pick.title) ? c.pick : null;
   return {
     id: c.id,
     ids: [c.id],

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DAYLIGHT, QUIET, QUIET_NOTE, israelClock, nextOpenSlot, quietNow } from "../src/lib/growth/quietHours.js";
 import { instagramPackage, selectNext } from "../src/lib/growth/channelEngine.js";
-import { identityRefusal } from "../src/lib/growth/storeGate.js";
+import { identityRefusal, identityRefusalStrict } from "../src/lib/growth/storeGate.js";
 
 const at = (iso) => Date.parse(iso);
 const il = (t) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(t));
@@ -126,7 +126,7 @@ test("the Instagram package is prepared from the gated list: a maker's brand and
   const src = readFileSync(new URL("../api/autopilot.mjs", import.meta.url), "utf8");
   const engine = src.slice(src.indexOf("export async function runChannelEngine"), src.indexOf("export async function runOne"));
   const gate = engine.indexOf("let ranked = plan.ranked.filter((c) => !gateOf(c) && !blocked.has(String(c.itemId)) && cleanPhotoOf(photos, c.itemId, { now }));");
-  const pick = engine.indexOf('const ig = selectNext(ranked, [], { channel: "instagram", now });');
+  const pick = engine.indexOf('const ig = selectNext(ranked.filter((c) => !identityRefusalStrict(c.storeTitle || c.title)), [], { channel: "instagram", now });');
   assert.ok(gate > 0 && pick > gate, "picked after the store's gate, the block list and the checked photo");
   assert.ok(engine.indexOf("const gated = { ...plan, instagram: { ...ig, pkg: ig.pick ? instagramPackage(ig.pick) : null } };") > pick);
   assert.equal(engine.split("planProof(gated, {").length - 1, 3, "every plan kept as proof carries the gated package");
@@ -135,9 +135,9 @@ test("the Instagram package is prepared from the gated list: a maker's brand and
   const cand = (itemId, title, rank) => ({ itemId, productId: `ae-${itemId}`, title, storeTitle: title, keys: [`item:${itemId}`], rank, of: 2, source: "site_hot", link: `https://s.click.aliexpress.com/e/_${itemId}`, linkKind: "store", image: "https://ae01.alicdn.com/kf/a.jpg", trend: { key: `t${itemId}`, he: "טרנד" }, match: { label: "מוצר" }, heat: { score: 80 }, buy: { score: 80 }, evidence: { weekPct: 20, after: 900, before: 700, from: "2026-11-27", to: "2026-12-04" } });
   const projector = cand("1005006000000001", "Magcubic HY300 Pro Projector 4K Android 11", 1);
   const tiles = cand("1005006000000002", "Magnetic Building Tiles for Kids 60 Pieces", 2);
-  assert.ok(identityRefusal(projector.storeTitle), "the store's gate refuses the maker's brand and model");
+  assert.ok(identityRefusalStrict(projector.storeTitle), "the Instagram package keeps refusing the maker's brand and model (10.12: the channel shows the item without the label)");
   assert.equal(identityRefusal(tiles.storeTitle), null);
-  const ranked = [projector, tiles].filter((c) => !identityRefusal(c.storeTitle));
+  const ranked = [projector, tiles].filter((c) => !identityRefusalStrict(c.storeTitle));
   const ig = selectNext(ranked, [], { channel: "instagram", now: at("2026-12-03T10:00:00Z") });
   assert.equal(ig.pick.itemId, tiles.itemId);
   assert.doesNotMatch(JSON.stringify(instagramPackage(ig.pick)), /magcubic|hy300/i);

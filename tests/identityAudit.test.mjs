@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { frozenBrandName, identityRefusal, makerLabel, moreBrandName, notListedKind } from "../src/lib/growth/storeGate.js";
+import { frozenBrandName, identityRefusal, makerBrand, makerLabel, modelCode, moreBrandName, notListedKind, printableName, withoutMaker } from "../src/lib/growth/storeGate.js";
 import { exportable } from "../src/lib/growth/radarExport.js";
 import { freshOf, newKindsOf, watchOf } from "../src/lib/growth/wixRadar.js";
 
@@ -82,8 +82,15 @@ const CLEAN = [
   "Faux fur bucket hat women",
 ];
 
-test("every brand, character, figure, device, seller label and copy claim seen on 6.12 is refused", () => {
-  for (const t of REFUSED) assert.ok(identityRefusal(t), t);
+test("every brand, character, figure, device and copy claim seen on 6.12 is refused; a seller's own label is never printed", () => {
+  // 10.12 (the owner: "תפתח את סוג 2"): a seller's own label or model code passes the gate, but no page or post prints
+  // it — printableName() refuses it and withoutMaker() takes it out of the shown name.
+  for (const t of REFUSED) {
+    if (identityRefusal(t)) continue;
+    assert.equal(printableName(t), false, t);
+    const shown = withoutMaker(t);
+    assert.ok(!(makerBrand(shown) || modelCode(shown) || makerLabel(shown)), `${t} -> ${shown}`);
+  }
 });
 
 test("the plain products seen the same day keep passing", () => {
@@ -154,7 +161,7 @@ test("the Wix import file and the Wix page leave a brand-named find out", () => 
 
 test("the radar page prints and links a store title only when its name is clean, and a kind's store button only when the gate promotes it", () => {
   const radar = read("src/components/discover/radar.jsx");
-  assert.match(radar, /export const cleanTitle = \(title\) => Boolean\(String\(title \|\| ""\)\.trim\(\)\) && !identityRefusal\(title\);/);
+  assert.match(radar, /export const cleanTitle = \(title\) => printableName\(title\);/);
   assert.match(radar, /return !keptOut\(c\) && PROMOTING\.includes\(c\.action\) \? "buy" : "measure";/);
   assert.match(radar, /\{pick === "buy" \? \(/, "the kind's buy pick");
   assert.match(radar, /\{x\.buy && cleanTitle\(x\.title\) \? \(/, "the takeoff's open picks");

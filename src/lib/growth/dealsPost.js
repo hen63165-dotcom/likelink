@@ -15,6 +15,7 @@
 //          "לא" / "אין" / "ללא" (her rule of 16.11, `positive`).
 // The disclosure "#פרסומת · קישור שותפים" closes every post (the law asks for it; the group leaves it out).
 // Pure (no network); the sender is api/autopilot.mjs.
+import { withoutMaker } from "./storeGate.js";
 import { featuresOf, hebrewName } from "./channelEngine.js";
 import { CARD, NEGATION, positive } from "./channelCard.js";
 
@@ -37,7 +38,7 @@ const dayOf = (ms) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusal
 /** The product's short Hebrew name: the dupe's look, else the store's Hebrew title cut at a word. */
 export function shortName(pick = {}, { max = DEALS_POST.maxName } = {}) {
   const raw = pick.match?.label === "DUPE" && pick.match.look ? pick.match.look : hebrewName(pick) || pick.trend?.he || "";
-  const name = tidy(positive(raw));
+  const name = tidy(positive(withoutMaker(raw)));
   if (!name) return null;
   if (name.length <= max) return name;
   const cut = tidy(name.slice(0, max).replace(/\s+\S*$/u, ""));

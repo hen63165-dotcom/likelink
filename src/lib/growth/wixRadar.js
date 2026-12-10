@@ -8,11 +8,11 @@
 // Wording follows the site's rules: what IS, measured numbers with their dates, never a promise.
 
 import { keptOut } from "./callGate.js";
-import { identityRefusal } from "./storeGate.js";
+import { printableName } from "./storeGate.js";
 
 // A store title with a brand, a seller's label, a model or a copy claim is never suggested to a store (storeGate.js,
 // the audit of 6.12): such a find stays in the radar's sealed record, and this page leaves it out.
-const clean = (title) => Boolean(String(title || "").trim()) && !identityRefusal(title);
+const clean = (title) => printableName(title);
 export const WIX_RADAR = Object.freeze({
   path: "/wix/radar",
   // The only pages allowed to show it in a frame: Wix's own dashboard hosts (vercel.json).

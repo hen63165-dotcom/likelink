@@ -115,8 +115,8 @@ test("the English page reads the board through englishBoard, and its card titles
 
 test("a seller title that names a brand stays hidden on the takeoff list", () => {
   const page = read("src/components/discover/radar.jsx");
-  assert.match(page, /!x\.brand && !identityRefusal\(x\.title\)/);
-  assert.match(page, /x\.phrase && !x\.brand && !identityRefusal\(x\.title\) && !identityRefusal\(x\.phrase\)/);
+  assert.match(page, /!x\.brand && printableName\(x\.title\)/);
+  assert.match(page, /x\.phrase && !x\.brand && printableName\(x\.title\) && printableName\(x\.phrase\)/);
 });
 
 test("/en/radar's first paint is an English document, and both radar addresses name each other", async () => {

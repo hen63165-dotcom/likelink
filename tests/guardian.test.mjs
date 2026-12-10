@@ -17,7 +17,9 @@ test("the store verdict: the radar's own reads first, then the gate; missing dat
   assert.equal(productVerdict(p(1), { facts: f, boardState: "COOLING" }).rule, "cooling");
   assert.equal(productVerdict(p(1), { facts: f, boardState: "HOT", boardMarket: { state: "OPEN" } }).ok, true);
   assert.equal(productVerdict(p(1), { facts: { ...f, orders: 13158 } }).rule, "saturated_mass");
-  assert.equal(productVerdict(p(1), { facts: { ...f, title: "Magcubic HY300 Pro projector" } }).rule, "brand_or_model");
+  assert.equal(productVerdict(p(1), { facts: { ...f, title: "Nike Air projector" } }).rule, "brand_name");
+  // 10.12 (the owner: "תפתח את סוג 2"): a maker's own label is no longer a refusal.
+  assert.equal(productVerdict(p(1), { facts: { ...f, title: "Magcubic HY300 Pro projector" } }).rule === "brand_or_model", false);
   assert.equal(productVerdict(p(1), { facts: f, series: [["2026-12-01", 1300]] }).hold, true, "one reading: wait");
   assert.equal(productVerdict(p(1), { facts: f, series: [["2026-11-24", 1300], ["2026-12-01", 1300]] }).rule, "not_rising");
   assert.equal(productVerdict(p(1), { facts: f, series: rising }).rule, "market_read_due");
@@ -50,18 +52,17 @@ test("the guard watches every product of the owner's, Studio-added too (a creato
   assert.equal(itemOf({ id: "mw7yue0xu25z0q" }), null);
 });
 
-test("a name needs no store read: a Studio product with a maker's label is hidden, a clean one is kept, and comes back clean (the audit of 6.12)", () => {
+test("a name needs no store read: a famous brand is hidden; since 10.12 a maker's own label is kept (its name is never printed); a clean one comes back", () => {
   const studio = (title, extra = {}) => ({ id: "mw7yue0xu25z0q", marketerId: OWNER, status: "approved", title, ...extra });
   // The five the site listed on 6.12 with a seller's label in the title.
   for (const t of ["HTMCK מתקן סבון קצף עם חיישן ללא מגע", "חליפת ג'קט בומבר בצבע אחיד לנשים מבית HH + מכנסי ולווט", "חולצת טי-שירט גדולה במיוחד Dukeen במשקל 280 גרם לגברים", "עגילי Smyoue מואסניט ורודים 0.2-3 קראט"]) {
-    assert.equal(identityVerdict(studio(t)).ok, false, t);
-    assert.equal(productVerdict(studio(t), { facts: null }).ok, false, `${t}: before any store read`);
+    assert.equal(identityVerdict(studio(t)).ok, true, t);
   }
   assert.deepEqual(identityVerdict(studio("טבעת זירקון מרקיזה קלאסית מכסף סטרלינג 925 לנשים")), { ok: true, rule: null, unmeasured: "no_item_number" });
   assert.equal(identityVerdict(studio("")).ok, true, "no title is never a refusal of its own");
   assert.equal(identityVerdict(p(1)), null, "an item number: the store's read decides");
-  assert.equal(identityVerdict(p(1, "approved", { storeTitle: "Smyoue moissanite tennis bracelet" })).rule, "brand_or_model", "a stored store title counts too");
-  assert.equal(productVerdict(p(1, "approved", { title: "צמיד טניס מואסניט Smyoue מצופה פלטינה" }), { facts: null, missed: 0 }).rule, "brand_or_model", "the name is read before the store's answer");
+  assert.equal(identityVerdict(p(1, "approved", { storeTitle: "Nike moissanite tennis bracelet" })).rule, "brand_name", "a stored store title counts too");
+  assert.equal(productVerdict(p(1, "approved", { title: "צמיד טניס מואסניט Nike מצופה פלטינה" }), { facts: null, missed: 0 }).rule, "brand_name", "the name is read before the store's answer");
   const hidden = studio("טבעת זירקון מרקיזה קלאסית", { status: "archived", archivedBy: "guard" });
   assert.deepEqual(storeDecisions([hidden], new Map([[hidden.id, identityVerdict(hidden)]])), [{ id: hidden.id, action: "restore", reason: "passes_the_gate" }]);
 });
@@ -76,13 +77,13 @@ test("the channel: a post that broke a rule is found and blocked from every late
   const board = { pool: { list: [{ id: "1005012221786405", market: { state: "SATURATED" } }] } };
   const now = Date.parse("2026-11-30T00:00:00Z");
   const hist = [
-    { state: "SENT", at: "2026-11-26T23:46:51Z", itemId: "1005013362909618", title: "מקרן Magcubic משודרג HY300 Pro מיני נייד" },
+    { state: "SENT", at: "2026-11-26T23:46:51Z", itemId: "1005013362909618", title: "נעלי Nike Air Max לריצה" },
     { state: "SENT", at: "2026-11-29T17:33:06Z", itemId: "1005012221786405", title: "שק אחסון לחוטי מדפסת תלת-ממד" },
     { state: "SENT", at: "2026-11-25T19:09:27Z", itemId: "1005009862347035", title: "טבעת" },
     { state: "SENT", at: "2026-10-01T00:00:00Z", itemId: "1", title: "Magcubic old" },
   ];
   const { findings, block } = channelFindings(hist, board, { now });
-  assert.deepEqual(findings.map((f) => f.rule).sort(), ["brand_or_model", "name_unclear", "saturated_market"]);
+  assert.deepEqual(findings.map((f) => f.rule).sort(), ["brand_name", "name_unclear", "saturated_market"]);
   assert.deepEqual(block.sort(), ["1005009862347035", "1005012221786405", "1005013362909618"]);
 });
 
@@ -126,7 +127,7 @@ function world({ products, board, history = [] }) {
       const body = Object.fromEntries(new URLSearchParams(String(init.body)));
       if (body.method === "aliexpress.affiliate.productdetail.get") {
         const ids = body.product_ids.split(",");
-        const titles = { 1: "Winter thick men socks warm", 2: "Bubble candle aesthetic soy", 3: "Magcubic HY300 Pro projector" };
+        const titles = { 1: "Winter thick men socks warm", 2: "Bubble candle aesthetic soy", 3: "Nike Air projector" };
         const orders = { 1: 19370, 2: 1300, 3: 4400 };
         return new Response(JSON.stringify({ aliexpress_affiliate_productdetail_get_response: { resp_result: { resp_code: 200, result: { products: { product: ids.filter((i) => titles[i]).map((i) => ({ product_id: i, product_title: titles[i], lastest_volume: orders[i] })) } } } } }), { status: 200 });
       }
@@ -152,13 +153,12 @@ test("the runner hides what fails (saturated, a brand), keeps what waits, reads 
   const stored = new Map(JSON.parse(w.rows.get("marketplace:products").value).map((x) => [x.id, x]));
   assert.equal(stored.get("ae-1").status, "archived", "19,370 orders a month: saturated");
   assert.equal(stored.get("ae-1").archivedReason, "saturated_mass");
-  assert.equal(stored.get("ae-3").status, "archived", "a maker's brand and model");
+  assert.equal(stored.get("ae-3").status, "archived", "a famous brand");
   assert.equal(stored.get("ae-2").status, "approved", "one reading: it waits for the next");
   assert.equal(stored.get("ae-4").status, "approved", "the store did not return it once: it waits");
-  assert.equal(stored.get("mwm53l1ey92bmo").status, "archived", "a Studio product with a seller's label, without a store read");
-  assert.equal(stored.get("mwm53l1ey92bmo").archivedReason, "brand_or_model");
+  assert.equal(stored.get("mwm53l1ey92bmo").status, "approved", "since 10.12 a seller's own label is kept (the owner: 'תפתח את סוג 2')");
   assert.equal(stored.get("mw7yvbflpnsz3a").status, "approved", "a clean Studio product is kept");
-  assert.deepEqual(r.fixed.map((f) => f.id).sort(), ["ae-1", "ae-3", "mwm53l1ey92bmo"]);
+  assert.deepEqual(r.fixed.map((f) => f.id).sort(), ["ae-1", "ae-3"]);
   assert.ok(w.kv.get(GUARD.reportKey)?.at, "the report is stored");
   // An hour later: the same verdicts, nothing to change, the store not read again.
   const r2 = await runGuard({ kvGet: w.kvGet, kvSet: w.kvSet, env, fetchImpl: w.fetchImpl, now: now + 3_600_000 });
