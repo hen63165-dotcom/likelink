@@ -11,6 +11,7 @@
 // the store's price, the price memory, the hype meter, the radar's reading and the deal compass), and joining the
 // channel, so every forward brings followers. Every word positive (the owner, 16.11: "המילה לא כבר מרחיקה"): a store
 // title's "ללא"/"לא"/"אין" is turned into what it is, or cut. Pure (no network); the sender is api/autopilot.mjs.
+import { withoutMaker } from "./storeGate.js";
 import { featuresOf, hebrewName } from "./channelEngine.js";
 
 export const CARD = Object.freeze({
@@ -55,7 +56,7 @@ const pct = (x) => `${Math.round(Math.abs(x))}%`;
 
 /** Line 1: the product's name (the store's Hebrew title), a dupe said plainly, a feature when it fits. */
 export function nameLine(pick = {}, { max = CARD.maxName } = {}) {
-  const name = tidy(positive(hebrewName(pick) || pick.trend?.he || ""));
+  const name = tidy(positive(withoutMaker(hebrewName(pick) || pick.trend?.he || "")));
   if (!name) return null;
   const fit = (s) => tidy(s.length <= max ? s : s.slice(0, max).replace(/\s+\S*$/u, ""));
   const look = pick.match?.label === "DUPE" && pick.match.look ? positive(`דיופ ללוק ${pick.match.look}`) : pick.source === "brand_look" ? "דיופ ללוק שכולן רוצות" : null;

@@ -304,13 +304,50 @@ export function characterRefusal(title = "") {
 // same way the frozen list does. Whole words only, so a plain word ("vans" for vans, "coach" for a bus) is never one.
 export const MORE_BRANDS = /(?<![\p{L}\d])(spotify|ipad|imac|ipod|apple\s*watch|iwatch|airtags?|magsafe|tesla|bmw|mercedes(?:-?benz)?|porsche|ferrari|lamborghini|maserati|bugatti|coca-?\s*cola|pepsi|netflix|red\s*bull|harley(?:-?davidson)?|air\s*jordan|yeezy|moncler|canada\s*goose|valentino|givenchy|dolce\s*(?:&|and)?\s*gabbana|armani|hugo\s*boss|montblanc|mont\s*blanc|kate\s*spade|marc\s*jacobs|vivienne\s*westwood|golden\s*goose|timberland|dr\.?\s*martens|alexander\s*mcqueen|goyard|bape|chrome\s*hearts|carhartt|patagonia|salomon|swatch|tag\s*heuer|cartier|polo\s*ralph|ספוטיפיי|אייפד|אפל\s*ווטש|טסלה|מרצדס|פורשה|פרארי|למבורגיני|קוקה\s*קולה|פפסי|נטפליקס|רד\s*בול|ג'ורדן|מונקלר|ולנטינו|ארמני|מונבלאן|טימברלנד|ד"ר\s*מרטינס|דוקטור\s*מרטינס)(?![\p{L}\d])/iu;
 
+const BRAND_MODEL = /\b(?:1[1-9]|2[0-9])\s*Pro\s*Max\b|\bS2[0-9]\s*Ultra\b|\bGalaxy\b|\bPixel\s*\d/i;
+
+/**
+ * A title with the maker's own label, maker brand and model codes taken out (10.12): the site and the channel show
+ * the item by what it is, never by its seller's label. Famous brands are refused before this (identityRefusal).
+ */
+export function withoutMaker(title = "") {
+  let t = String(title || "");
+  for (let i = 0; i < 6; i++) {
+    const hit = makerBrand(t) || modelCode(t) || makerLabel(t);
+    if (!hit) break;
+    const esc = String(hit).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const next = t.replace(new RegExp(`(^|[\\s,(/·-])${esc}(?=$|[\\s,)/·-])`, "iu"), "$1");
+    if (next === t) break;
+    t = next;
+  }
+  return t.replace(/מבית\s*(?=[+,·–-]|$)/g, "").replace(/\s+([,·])/g, "$1").replace(/\s{2,}/g, " ").replace(/^[\s,·–-]+|[\s,·–-]+$/g, "").trim();
+}
+
+/**
+ * The strict check of before 10.12 (a maker's label or model code refused as "brand_or_model"), kept where a name is
+ * used as is: the hunter's own reading (look only) and the prepared Instagram package.
+ */
+export function identityRefusalStrict(title = "") {
+  const t = String(title || "");
+  return identityRefusal(t) || (makerBrand(t) || modelCode(t) || makerLabel(t) ? "brand_or_model" : null);
+}
+
+/** A store title safe to print as it is (the radar page, the Wix file): passes identity and carries no maker label. */
+export function printableName(title = "") {
+  const t = String(title || "");
+  return Boolean(t.trim()) && !identityRefusal(t) && !(makerBrand(t) || modelCode(t) || makerLabel(t));
+}
+
 export function identityRefusal(title = "") {
   const t = String(title || "");
   if (!t.trim()) return "no_title";
   if (frozenBrandName(t) || MORE_BRANDS.test(t)) return "brand_name";
+  // A phone sold by a famous line's own model name ("18 Pro Max", "S25 Ultra") is a look-alike of that brand (10.12).
+  if (BRAND_MODEL.test(t)) return "brand_name";
   if (characterRefusal(t)) return "licensed_character";
   if (moreBrandName(t)) return "brand_name";
-  if (makerBrand(t) || modelCode(t) || makerLabel(t)) return "brand_or_model";
+  // 10.12 (the owner: "תפתח את סוג 2"): a maker's own label or a model code is no longer a refusal. Such an item is no
+  // counterfeit; every name the site and the channel show goes through `withoutMaker`, so the label is never printed.
   if (notListedKind(t)) return "unlisted_kind";
   if (COPY_CLAIM.test(norm(t))) return "copy_claim";
   return null;

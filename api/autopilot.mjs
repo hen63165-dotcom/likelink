@@ -7,7 +7,7 @@ import { CARD, channelCard, cleanPhotoOf } from "../src/lib/growth/channelCard.j
 import { forwardable } from "../src/lib/growth/clickLedger.js";
 import { dealsPost, cleanPhotosOf } from "../src/lib/growth/dealsPost.js";
 import { DUPE_LANE, dupePlan, dupeSatisfied, dupesToday, isDupe } from "../src/lib/growth/dupeLane.js";
-import { identityRefusal } from "../src/lib/growth/storeGate.js";
+import { identityRefusal, identityRefusalStrict } from "../src/lib/growth/storeGate.js";
 import { DAYLIGHT, QUIET_NOTE, nextOpenSlot, quietNow } from "../src/lib/growth/quietHours.js";
 import { aliexpressItemFacts, aliexpressShortLink } from "./_utils/aliexpressAffiliate.mjs";
 import { pitchFor } from "../src/lib/growth/postPitches.js";
@@ -1237,7 +1237,7 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
   // 📦 The Instagram package is prepared from the SAME gated list. planChannels picks before the store's gate, so
   // the package kept in the plan named a maker's brand and model ("Magcubic HY300 Pro", found 3.12). Still
   // PREPARED only: nothing is sent to Instagram from here.
-  const ig = selectNext(ranked, [], { channel: "instagram", now });
+  const ig = selectNext(ranked.filter((c) => !identityRefusalStrict(c.storeTitle || c.title)), [], { channel: "instagram", now });
   const gated = { ...plan, instagram: { ...ig, pkg: ig.pick ? instagramPackage(ig.pick) : null } };
   gated.dupe = { version: dupe.version, room: dupeRoom, counts: dupe.counts, ready: dupes.length, ranked: dupe.ranked, rejected: dupe.rejected };
   for (let attempt = 0; attempt < 3; attempt++) {
