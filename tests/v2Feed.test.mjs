@@ -142,9 +142,12 @@ test("the schedule's beat: one post per event, Telegram's own id, nothing twice,
   assert.equal(r2.digest, undefined, "the report is announced once a day");
 
   // A fresh sealed day through the schedule's own token.
-  T.v2_ledger.push({ d: "2026-12-07", root: "e".repeat(64), books: { g7: { lines: 60 } }, ots: [], sig: null });
-  telegramOk = false;
+  // The beat runs on the real clock, so the newest sealed day is the real clock's own Israel day (10.12: a fixed
+  // "2026-12-07" stopped being fresh three days later and this test failed on every branch).
   clock = Date.now();
+  const today = new Date(clock + 2 * 3_600_000).toISOString().slice(0, 10);
+  T.v2_ledger.push({ d: today, root: "e".repeat(64), books: { g7: { lines: 60 } }, ots: [], sig: null });
+  telegramOk = false;
   const res = await req("/api/v2/feed/run", { method: "POST", headers: { "x-v2-cron": TOKEN } });
   assert.equal(res.status, 200);
   // The beat runs on the real clock: on Shabbat it rightly does nothing (and then the public list below
@@ -152,7 +155,7 @@ test("the schedule's beat: one post per event, Telegram's own id, nothing twice,
   // on every run between Friday 15:00 and Saturday night, Israel time; the feed itself was right).
   const beatWasQuiet = Boolean((await res.json()).quiet);
   if (!beatWasQuiet) {
-    const post = T.v2_growth_posts.find((p) => p.id === "seal-20261207");
+    const post = T.v2_growth_posts.find((p) => p.id === `seal-${today.replaceAll("-", "")}`);
     assert.ok(post, "the newest sealed day is posted");
     assert.equal(post.sent.telegram, undefined, "a refused send is never counted as published");
     assert.equal(post.attempts, 1, "it is tried again on the next beats");
