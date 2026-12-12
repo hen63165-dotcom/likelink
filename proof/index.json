@@ -2,11 +2,11 @@
  "pages": [
   {
    "id": "grade-20261208-h3",
-   "sha256": "9fa168f1c03978396e7b3a7266459c2f143ef5382d1f70ca003e2986c8bf5426"
+   "sha256": "4869d90f8183105bbf1389e8c26eb9e2b4bbea56677d8f8a1f15ebbc42fb2a88"
   },
   {
    "id": "en/grade-20261208-h3",
-   "sha256": "5474c77c666fc0bf980e0948f93f12690a4a33a306cf3d90745c3f0c36dba94d"
+   "sha256": "a965e92d83660d28fc260ac9a8abdcf7e0fd38d10a56886ff76227b31141f02e"
   },
   {
    "id": "seal-20261211",
@@ -18,11 +18,11 @@
   },
   {
    "id": "grade-20261207-h3",
-   "sha256": "976b22a0b43898d1b599b31d93d28b66c4acfa748be756bf0a75ca911e365c18"
+   "sha256": "a521253ffead20ec12f64edf4222bf3bbf2ab48c01c51d63d4a946dbb0ddb65d"
   },
   {
    "id": "en/grade-20261207-h3",
-   "sha256": "1ed378e2ee9a821e0ce5b33869e4084efc43002dd9f2326db90309b237854c3b"
+   "sha256": "3d4c9d5a2571373767577234fb418db83270d326cf168e6e3c52888dae9f6c46"
   },
   {
    "id": "grade-20261203-h7",
@@ -42,11 +42,11 @@
   },
   {
    "id": "grade-20261206-h3",
-   "sha256": "1e00235f1e662f40514ff5e269262c6cd64935f89fa8d4c52e88258ebc384142"
+   "sha256": "4c4dbe2aaf675a7d7a1086319b495e80085adb38ca9f01a84e4f23ae699c95a9"
   },
   {
    "id": "en/grade-20261206-h3",
-   "sha256": "8bed1ebea1c852df29843b86c83a151c56512d220b92bc14d1f4344063c9d9ec"
+   "sha256": "a3d75d514545eeb1b3a4c560ef9b194e013c5df4f06aaed9b1f10c1375881c2e"
   },
   {
    "id": "grade-20261202-h7",
@@ -223,6 +223,14 @@
   {
    "id": "en/seal-20261130",
    "sha256": "c4af17751b67ffa12d681c5c04fe29bcca31995b516bbdf69ef5cd4384b87792"
+  },
+  {
+   "id": "seal-20261212",
+   "sha256": "8d5c8d858555aab7a5b8b9cac89dfe74f3f6743b8dd35a771ddef47811c343f7"
+  },
+  {
+   "id": "en/seal-20261212",
+   "sha256": "6cf70981ec37f892a90a8aba5c4689504ffb658379933a8ac36e3664ca859ba8"
   }
  ]
 }
