@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>tag:likelink2.vercel.app,2026:radar</id>
+  <title>LikeLink2 Trend Radar: sealed calls</title>
+  <subtitle>Every product-trend call, sealed in Bitcoin the day it is made, graded in public, misses included.</subtitle>
+  <link rel="self" href="https://likelink2.vercel.app/radar/feed.xml"/>
+  <link href="https://likelink2.vercel.app/radar"/>
+  <updated>2026-12-12T05:37:00Z</updated>
+  <author><name>LikeLink2 Trend Radar</name></author>
+  <entry>
+    <id>tag:likelink2.vercel.app,2026:radar/ledger/2026-12-12</id>
+    <title>The day's sealed ledger, 2026-12-12</title>
+    <updated>2026-12-12T05:37:00Z</updated>
+    <link href="https://likelink2.vercel.app/radar?utm_source=feed&amp;utm_medium=atom#ledger"/>
+    <summary>Every book of 2026-12-12 under one SHA-256 root, a2d88ee28d27e27fc407ae3b1177e3907cfff88885dc2d5ef09eceb1900c6889, timestamped in Bitcoin through OpenTimestamps; misses included. Ledger root a2d88ee28d27e27fc407ae3b1177e3907cfff88885dc2d5ef09eceb1900c6889.</summary>
+  </entry>
+</feed>

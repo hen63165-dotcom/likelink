@@ -1,0 +1,317 @@
+{
+ "v": 1,
+ "at": "2026-12-12T05:50:36.951Z",
+ "name": "LikeLink2 trend radar — the sealed ledger",
+ "sealed": {
+  "since": "2026-11-20",
+  "days": 23,
+  "inBitcoin": 10,
+  "pending": 1,
+  "latest": {
+   "d": "2026-12-11",
+   "height": 979653,
+   "block": "00000000000000000001d268687ae77d3fcd6a9f8b0843f98d69af2ad885c9f0"
+  }
+ },
+ "today": {
+  "d": "2026-12-12",
+  "root": "a2d88ee28d27e27fc407ae3b1177e3907cfff88885dc2d5ef09eceb1900c6889",
+  "books": 8,
+  "records": 1129,
+  "perBook": [
+   {
+    "book": "luck",
+    "records": 24
+   },
+   {
+    "book": "baseline",
+    "records": 138
+   },
+   {
+    "book": "versus",
+    "records": 21
+   },
+   {
+    "book": "noise",
+    "records": 4
+   },
+   {
+    "book": "supply",
+    "records": 297
+   },
+   {
+    "book": "promise",
+    "records": 450
+   },
+   {
+    "book": "window",
+    "records": 159
+   },
+   {
+    "book": "run",
+    "records": 36
+   }
+  ]
+ },
+ "prices": {
+  "items": 79825,
+  "since": "2026-11-16",
+  "sealedDays": 27,
+  "tally": {
+   "d": "2026-12-12",
+   "sales": 1106,
+   "real": 401,
+   "raised": 679,
+   "dropped": 26
+  }
+ },
+ "proven": {
+  "h": 3,
+  "level": 90,
+  "n": 2498,
+  "held": 2299,
+  "rate": 92
+ },
+ "record": {
+  "day": "2026-12-12",
+  "rows": [
+   {
+    "id": "early",
+    "name": "Before-everyone calls",
+    "said": 0,
+    "graded": 0,
+    "result": null,
+    "nextGrading": null,
+    "sealedToday": false
+   },
+   {
+    "id": "stages",
+    "name": "Rising calls",
+    "said": 4,
+    "graded": 3,
+    "result": {
+     "kind": "hits",
+     "hits": 0,
+     "of": 3,
+     "rate": 0
+    },
+    "nextGrading": "2026-12-18",
+    "sealedToday": true
+   },
+   {
+    "id": "luck",
+    "name": "The radar vs luck",
+    "said": 24,
+    "graded": 9,
+    "result": {
+     "kind": "hits",
+     "hits": 5,
+     "of": 9,
+     "rate": 55.6,
+     "edge": -56
+    },
+    "nextGrading": "2026-12-09",
+    "sealedToday": true
+   },
+   {
+    "id": "baseline",
+    "name": "The radar vs the simple ranking",
+    "said": 138,
+    "graded": 46,
+    "result": {
+     "kind": "hits",
+     "hits": 11,
+     "of": 46,
+     "rate": 23.9,
+     "edge": -8
+    },
+    "nextGrading": "2026-12-10",
+    "sealedToday": true
+   },
+   {
+    "id": "versus",
+    "name": "The sealed head-to-head",
+    "said": 17,
+    "graded": 338,
+    "result": {
+     "kind": "hits",
+     "hits": 74,
+     "of": 338,
+     "rate": 21.9,
+     "edge": -3.3
+    },
+    "nextGrading": "2026-12-10",
+    "sealedToday": true
+   },
+   {
+    "id": "takeoff",
+    "name": "The takeoff",
+    "said": 10,
+    "graded": 5,
+    "result": {
+     "kind": "hits",
+     "hits": 0,
+     "of": 5,
+     "rate": 0,
+     "edge": -24
+    },
+    "nextGrading": "2026-12-11",
+    "sealedToday": true
+   },
+   {
+    "id": "fresh",
+    "name": "New products",
+    "said": 0,
+    "graded": 0,
+    "result": null,
+    "nextGrading": null,
+    "sealedToday": true
+   },
+   {
+    "id": "kinds",
+    "name": "New kinds",
+    "said": 0,
+    "graded": 0,
+    "result": null,
+    "nextGrading": null,
+    "sealedToday": false
+   },
+   {
+    "id": "prelaunch",
+    "name": "Before the first sale",
+    "said": 0,
+    "graded": 0,
+    "result": null,
+    "nextGrading": null,
+    "sealedToday": false
+   },
+   {
+    "id": "noise",
+    "name": "Before the noise",
+    "said": 0,
+    "graded": 0,
+    "result": null,
+    "nextGrading": null,
+    "sealedToday": true
+   },
+   {
+    "id": "supply",
+    "name": "Room to make it",
+    "said": 55,
+    "graded": 13,
+    "result": {
+     "kind": "hits",
+     "hits": 1,
+     "of": 13,
+     "rate": 7.7,
+     "edge": 5.8
+    },
+    "nextGrading": "2026-12-10",
+    "sealedToday": true
+   },
+   {
+    "id": "brain",
+    "name": "The brain",
+    "said": null,
+    "graded": 0,
+    "result": null,
+    "nextGrading": null,
+    "sealedToday": true
+   },
+   {
+    "id": "promise",
+    "name": "The proven range and calibrated chance",
+    "said": 9425,
+    "graded": 5041,
+    "result": {
+     "kind": "held",
+     "held": 4542,
+     "of": 5041,
+     "rate": 90.1,
+     "level": 90,
+     "brier": 0.029
+    },
+    "nextGrading": "2026-12-13",
+    "sealedToday": true
+   },
+   {
+    "id": "window",
+    "name": "The window clock",
+    "said": 2773,
+    "graded": 1604,
+    "result": {
+     "kind": "brier",
+     "brier": 0.008,
+     "of": 1604,
+     "closed": 16
+    },
+    "nextGrading": "2026-12-13",
+    "sealedToday": true
+   },
+   {
+    "id": "prices",
+    "name": "Store prices",
+    "said": null,
+    "graded": null,
+    "result": null,
+    "nextGrading": null,
+    "sealedToday": true
+   }
+  ]
+ },
+ "use": {
+  "he": "חופשי לקרוא ולבדוק. כל שימוש אחר, כולל חיבור לפלטפורמה, בתיאום עם בעלת האתר.",
+  "en": "Free to read and verify. Any other use, including connecting it to a platform, by agreement with the site's owner (see LICENSE)."
+ },
+ "files": [
+  {
+   "id": "board",
+   "url": "https://likelink2.vercel.app/radar/board.json",
+   "format": "application/json",
+   "every": "daily",
+   "what": "The daily board: the calls, the record, the day's sealed books and the .ots proofs"
+  },
+  {
+   "id": "feed",
+   "url": "https://likelink2.vercel.app/radar/feed.xml",
+   "format": "application/atom+xml",
+   "every": "daily",
+   "what": "Every sealed call in an Atom feed, with its sealed day and grading day"
+  },
+  {
+   "id": "evidence",
+   "url": "https://hen63165-dotcom.github.io/likelink/radar/evidence.json",
+   "format": "application/json",
+   "every": "daily",
+   "what": "The evidence: the store's daily order counts behind every call, and its grade"
+  },
+  {
+   "id": "backtest",
+   "url": "https://hen63165-dotcom.github.io/likelink/radar/backtest.json",
+   "format": "application/json",
+   "every": "daily",
+   "what": "The backtest: every case, to recompute the radar against the simple ranking and chance"
+  },
+  {
+   "id": "prices",
+   "url": "https://hen63165-dotcom.github.io/likelink/radar/prices/index.json",
+   "format": "application/json",
+   "every": "daily",
+   "what": "The price ledger: the store's daily price of every item the radar read, and each day's seal (per item in prices/00.json to 99.json, each day's sealed text in prices/days/<day>.txt)"
+  },
+  {
+   "id": "dataset",
+   "url": "https://likelink2.vercel.app/radar/dataset.json",
+   "format": "application/json",
+   "every": "daily",
+   "what": "The pool's card: what it holds and where"
+  },
+  {
+   "id": "llms",
+   "url": "https://likelink2.vercel.app/llms.txt",
+   "format": "text/plain",
+   "every": "on change",
+   "what": "The description for AI engines"
+  }
+ ]
+}
