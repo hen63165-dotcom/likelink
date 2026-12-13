@@ -30,10 +30,10 @@ export function marketLight(hype, { role = "buy" } = {}) {
   const many = n ? `${n} מודעות דומות` : "הרבה מוכרים";
   if (!hype) return { id: "market", tone: "pending", label: "שוק", text: "נמדד עכשיו…" };
   if (level === "MEASURING") return { id: "market", tone: "pending", label: "שוק", text: "הבדיקה הבאה תשלים את המדידה" };
-  if (level === "EARLY" || level === "QUIET") return { id: "market", tone: "good", label: "שוק: פתוח", text: `${n ? `${n} מודעות דומות` : "מעט מוכרים"}, והרשתות שקטות סביבו` };
-  if (level === "BUZZING") return { id: "market", tone: "good", label: "שוק: הבאז מתחיל", text: "מדברים עליו ברשתות, ועדיין מעט מוכרים יחסית" };
-  if (level === "KNOWN") return { id: "market", tone: role === "sell" ? "warn" : "fair", label: "שוק: רווי", text: `${many}, והרשתות שקטות סביבו` };
-  if (level === "EVERYWHERE") return { id: "market", tone: role === "sell" ? "warn" : "fair", label: "שוק: בכל מקום", text: `${many}, ומדברים עליו ברשתות` };
+  if (level === "EARLY" || level === "QUIET") return { id: "market", tone: "good", label: "שוק: פתוח", text: `${n ? `${n} מודעות דומות` : "מעט מוכרים"}, וחיפושי גוגל בארה״ב שקטים סביבו` };
+  if (level === "BUZZING") return { id: "market", tone: "good", label: "שוק: סימני באז בחיפוש", text: "בחיפושי גוגל בארה״ב מצרפים לשם שלו טיקטוק, ויראלי או אמזון (סימן עקיף), ועדיין מעט מוכרים יחסית" };
+  if (level === "KNOWN") return { id: "market", tone: role === "sell" ? "warn" : "fair", label: "שוק: רווי", text: `${many}, וחיפושי גוגל בארה״ב שקטים סביבו` };
+  if (level === "EVERYWHERE") return { id: "market", tone: role === "sell" ? "warn" : "fair", label: "שוק: הרבה מוכרים וסימני באז", text: `${many}, ובחיפושי גוגל בארה״ב מצרפים לשם שלו טיקטוק, ויראלי או אמזון (סימן עקיף)` };
   return { id: "market", tone: "pending", label: "שוק", text: "נמדד עכשיו…" };
 }
 
@@ -57,11 +57,11 @@ export function oneAnswer({ verdict = "OK", deal = null, hype = null, weekPct = 
   const lights = role === "sell" ? [market, direction, price] : [price, market, direction];
   if (verdict === "LOOK") return { tone: "warn", title: "כדאי לבדוק לפני שקונים", line: "בשם המוצר מופיע מותג, דמות או מפורסם. הפרטים למטה.", lights };
   if (role === "sell") {
-    if (market.tone === "pending") return { tone: "pending", title: "השוק נמדד עכשיו", line: "עוד רגע: כמה מוכרים יש, ומה אומרות הרשתות.", lights };
+    if (market.tone === "pending") return { tone: "pending", title: "השוק נמדד עכשיו", line: "עוד רגע: כמה מוכרים יש, ומה מקלידים ליד השם בגוגל בארה״ב.", lights };
     if (market.tone === "warn") return { tone: "warn", title: "השוק רווי", line: "הרבה מוכרים כבר מוכרים אותו. כדאי לחפש מוצר בשוק פתוח יותר.", lights };
     if (direction.tone === "good") return { tone: "good", title: "הזדמנות: השוק פתוח והמוצר עולה", line: "מעט מוכרים, וההזמנות עולות השבוע.", lights };
-    if (market.label === "שוק: הבאז מתחיל") return { tone: "good", title: "הבאז מתחיל", line: "החלון פתוח עכשיו, והוא נסגר כשמוכרים מצטרפים.", lights };
-    return { tone: "good", title: "השוק פתוח", line: "מעט מוכרים, והרשתות שקטות סביבו.", lights };
+    if (hype?.level === "BUZZING") return { tone: "good", title: "סימני באז בחיפוש", line: "מעט מוכרים עכשיו, ובגוגל בארה״ב כבר מצרפים לשם טיקטוק, ויראלי או אמזון: סימן עקיף.", lights };
+    return { tone: "good", title: "השוק פתוח", line: "מעט מוכרים, וחיפושי גוגל בארה״ב שקטים סביבו.", lights };
   }
   if (price.tone === "good") return { tone: "good", title: "שווה לקנות עכשיו", line: "המחיר היום מתחת למחיר הרגיל שהרדאר רשם.", lights };
   if (price.tone === "warn") return { tone: "warn", title: "כדאי לחכות", line: "המחיר היום מעל המחיר הרגיל שהרדאר רשם.", lights };

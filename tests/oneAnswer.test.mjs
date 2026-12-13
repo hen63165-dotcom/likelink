@@ -30,7 +30,7 @@ test("the buyer's answer follows the radar's own price verdict", () => {
 test("the seller's answer follows the market and the direction", () => {
   assert.equal(oneAnswer({ role: "sell", hype: { level: "EARLY", listings: 640 }, weekPct: 35 }).title, "הזדמנות: השוק פתוח והמוצר עולה");
   assert.equal(oneAnswer({ role: "sell", hype: { level: "QUIET", listings: 120 } }).title, "השוק פתוח");
-  assert.equal(oneAnswer({ role: "sell", hype: { level: "BUZZING" } }).title, "הבאז מתחיל");
+  assert.equal(oneAnswer({ role: "sell", hype: { level: "BUZZING" } }).title, "סימני באז בחיפוש");
   const sat = oneAnswer({ role: "sell", hype: { level: "KNOWN", listings: 18420 } });
   assert.equal(sat.title, "השוק רווי");
   assert.equal(sat.tone, "warn");

@@ -8,6 +8,7 @@
 
 import { inputOf as linkInput } from "../v2/trapCheck.js";
 import { firstLink, isStoreLink, shekel, MAGIC_PATH } from "./magic.js";
+import { PROXY_NOTE } from "./hypeMeter.js";
 
 export const WA = Object.freeze({
   graph: "https://graph.facebook.com/v21.0",
@@ -56,7 +57,7 @@ const AD = "#פרסומת · קישור שותפים";
 export const WA_HELP = [
   "היי! כאן הרדאר של LikeLink2 🔎",
   "שלחי לי קישור של מוצר מכל חנות ומכל אפליקציה, או כתבי מה את מחפשת (למשל: ״סקווישי עד 20 ש״ח״).",
-  "אחזיר לך תוך שניות: המחיר בחנות עכשיו, 🔥 מד ההייפ (כמה מדברים עליו ברשתות וכמה מוכרים יש), ומה לבדוק לפני שקונים.",
+  "אחזיר לך תוך שניות: המחיר בחנות עכשיו, 🔥 מד ההייפ (מה מקלידים ליד השם בגוגל בארה״ב וכמה מוכרים יש), ומה לבדוק לפני שקונים.",
 ].join("\n");
 
 export const WA_OTHER_LINK = "בכתובת הזאת שם המוצר מוסתר. כתבי לי את שם המוצר, והרדאר יבדוק אותו תוך שניות 🙂";
@@ -71,6 +72,7 @@ export function checkReply({ report = null, hype = null, link = "", origin = "" 
   if (hype && hype.level && hype.level !== "MEASURING") {
     lines.push("", `*מד ההייפ: ${hype.he}*`, hype.hint);
     for (const l of (hype.lines || []).slice(0, 2)) lines.push(`• ${l}`);
+    if (Array.isArray(hype.buzz) && hype.buzz.length) lines.push(`• ${PROXY_NOTE.he}`);
   }
   if (r.verdict === "STOP") lines.push("", "⛔ את סוג המוצר הזה הרדאר משאיר מחוץ להמלצות (נשק, עישון, מוצרים למבוגרים או הבטחה בריאותית).");
   const notes = (r.notes || []).filter((n) => n.id !== "price" && n.id !== "not-listed").slice(0, 3);

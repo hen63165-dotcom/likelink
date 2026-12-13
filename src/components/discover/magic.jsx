@@ -20,7 +20,7 @@ import { radarForItem, siteHotFor } from "../../lib/growth/radarBoard.js";
 import { chanceOf } from "../../lib/growth/watchlist.js";
 import { DealCompass } from "./DealCompass.jsx";
 import { MerchantUnit } from "./MerchantUnit.jsx";
-import { hypeShareText } from "../../lib/growth/hypeMeter.js";
+import { hypeShareText, HYPE_LEVELS, PROXY_NOTE } from "../../lib/growth/hypeMeter.js";
 import { oneAnswer } from "../../lib/growth/oneAnswer.js";
 import { PRICES_HOME, dealLines, dealShareText, dealVerdict, priceShard } from "../../lib/growth/realDeal.js";
 import { LENS, firstKindThisSession, rankKinds } from "../../lib/growth/lens.js";
@@ -470,16 +470,21 @@ function HypeMeter({ hype, title, link }) {
   const { L } = useL();
   if (!hype) return <p className="lx-mute mt-3 text-[13px]">{L("🔥 מד ההייפ נמדד עכשיו…", "🔥 Measuring the hype…")}</p>;
   if (hype.level === "MEASURING") return null;
+  // The words come from this page's own code by the measured level, so they say what the signal is
+  // (an indirect sign from Google's US suggestions) whatever wording the server answered with.
+  const words = HYPE_LEVELS[hype.level] || { he: hype.he, en: hype.en, hint: hype.hint };
+  const proxy = Array.isArray(hype.buzz) && hype.buzz.length > 0;
   return (
     <div className="mt-3 rounded-2xl p-3" style={{ background: "#0b0b0b", color: "#fff" }}>
       <p className="text-[12px] font-bold" style={{ color: "#93c5fd" }}>{L("מד ההייפ · נמדד עכשיו", "Hype meter · measured now")}</p>
-      <p className="mt-1 text-[19px] font-black">{L(hype.he, hype.en)}</p>
-      <p className="text-[13.5px]" style={{ color: "#e2e8f0" }}>{hype.hint}</p>
+      <p className="mt-1 text-[19px] font-black">{L(words.he, words.en)}</p>
+      <p className="text-[13.5px]" style={{ color: "#e2e8f0" }}>{words.hint}</p>
       <ul className="mt-2 grid gap-1 text-[12.5px] leading-5" style={{ color: "#cbd5e1" }}>
         {(hype.lines || []).map((l) => <li key={l}>• {l}</li>)}
+        {proxy ? <li data-evidence="SEARCH_PROXY">• {L(PROXY_NOTE.he, PROXY_NOTE.en)}</li> : null}
       </ul>
       <div className="mt-2">
-        <ShareButton path={`${MAGIC_PATH}?u=${encodeURIComponent(link || "")}`} title={hypeShareText(hype, title)} variant="button" />
+        <ShareButton path={`${MAGIC_PATH}?u=${encodeURIComponent(link || "")}`} title={hypeShareText({ ...hype, ...words }, title)} variant="button" />
       </div>
     </div>
   );

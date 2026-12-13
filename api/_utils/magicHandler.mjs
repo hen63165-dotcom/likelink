@@ -172,7 +172,7 @@ export async function measureHype(itemId, x, { env, fetchImpl, now, sleep }) {
   const suggestions = phrase ? await suggestionsFor(phrase, { fetchImpl, now }) : null;
   const h = hypeOf({ phrase, suggestions, listings, orders: Number(x?.lastest_volume) });
   // Only what the page prints: the level, its words, the phrase, the networks and the listings count.
-  return { level: h.level, he: h.he, en: h.en, hint: h.hint, phrase: h.phrase, buzz: h.buzz, listings: h.listings, lines: h.lines };
+  return { level: h.level, he: h.he, en: h.en, hint: h.hint, phrase: h.phrase, buzz: h.buzz, listings: h.listings, lines: h.lines, evidence: h.evidence };
 }
 
 /**
@@ -212,7 +212,7 @@ export async function measureName(phrase, { env, fetchImpl, now, sleep }) {
   const h = hypeOf({ phrase, suggestions, listings, orders: null });
   // Without an item, QUIET would say "few buyers", which nothing measured: the name's own level is FEW (few sellers).
   const level = h.level === "QUIET" || h.level === "EARLY" ? "FEW" : h.level;
-  return { level, phrase: h.phrase, buzz: h.buzz, listings: h.listings, lines: h.lines, of: "name" };
+  return { level, phrase: h.phrase, buzz: h.buzz, listings: h.listings, lines: h.lines, evidence: h.evidence, of: "name" };
 }
 
 export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, now = () => Date.now(), limiter = createRateLimiter({ windowMs: 60_000, max: 10 }), cache = new Map(), sleep } = {}) {
