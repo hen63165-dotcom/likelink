@@ -1,0 +1,56 @@
+# 🧬 Product DNA (dna/, scripts/dna/run.mjs; docs/dna/AUDIT.md): the product-identity engine on the
+# radar's real new-listings pool. Reads the encrypted state of the main `radar` release (read only:
+# nothing is written back, uploaded or released) and prints counts only. It asks the store's API
+# nothing; with photos on it reads store photos from the image CDN. By hand, or on a push to a working
+# branch that touches its own files. It starts, stops and changes nothing of any radar.
+name: Product DNA
+on:
+  workflow_dispatch:
+    inputs:
+      photos:
+        description: "Read missing store photos from the image CDN (1 = yes)"
+        default: "1"
+  push:
+    branches: ["claude/**"]
+    paths:
+      - dna/**
+      - scripts/dna/**
+      - .github/workflows/product-dna.yml
+permissions:
+  contents: read
+concurrency:
+  group: product-dna-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The radar's pool (read only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          mkdir -p dna-state
+          gh release download radar --dir dna-state --pattern state.enc --clobber
+          sha256sum dna-state/state.enc | cut -c1-16
+          node scripts/catalog/radar-state.mjs unpack dna-state
+          rm -f dna-state/state.enc
+      - name: The picture model (open, on this runner)
+        continue-on-error: true
+        run: |
+          for i in 1 2 3; do
+            npm install --no-save --no-audit --no-fund @huggingface/transformers@4.3.1 && exit 0
+            echo "install try $i failed"; sleep 20
+          done
+          exit 1
+      - name: Product DNA on the real pool
+        env:
+          DNA_PHOTOS: ${{ github.event.inputs.photos || '1' }}
+          DNA_PHOTO_MAX: "800"
+        run: node scripts/dna/run.mjs dna-state dna-out
