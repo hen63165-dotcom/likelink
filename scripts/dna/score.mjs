@@ -45,6 +45,78 @@ export function score(sealed, doc, { gate = GATE } = {}) {
   };
 }
 
+// Batch 2 and later, by docs/dna/MEASUREMENT-PLAN.md (fixed before the sample was drawn): labels carried
+// from batch 1, the gate on GROUPS of SAME pairs, coverage weighted by stratum with a bootstrap over
+// groups, and the blocking probes (NEAR, RANDOM) reported apart.
+const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const STRATA = ["SAME", "VARIANT", "SIMILAR", "UNKNOWN", "NONE"];
+
+export function score2(sealed, doc, prior = { labels: {} }, { gate = GATE, draws = 10000, seed = 20261213 } = {}) {
+  const { verdicts, population } = sealed;
+  let skipped = 0, unlabelled = 0, carried = 0;
+  const rows = [];
+  for (const [k, v] of Object.entries(verdicts)) {
+    const label = v.carried ? prior.labels?.[v.carried] : doc.labels?.[k];
+    if (v.carried && label) carried += 1;
+    if (!label) { unlabelled += 1; continue; }
+    if (label === "SKIP") { skipped += 1; continue; }
+    rows.push({ k, label, ...v });
+  }
+  const table = {};
+  for (const r of rows) ((table[r.stratum] ||= {})[r.label] = (table[r.stratum][r.label] || 0) + 1);
+  const same = rows.filter((r) => r.verdict === "SAME");
+  const tp = same.filter((r) => r.label === "SAME").length;
+  const falseMerges = same.filter((r) => r.label !== "SAME");
+  const groups = new Map();
+  for (const r of same) { const g = r.cluster || `solo:${r.k}`; (groups.get(g) || groups.set(g, []).get(g)).push(r); }
+  const groupOk = [...groups.values()].filter((g) => g.every((r) => r.label === "SAME")).length;
+  const byStores = {};
+  for (const r of same) { const b = (byStores[r.stores || "unknown"] ||= { n: 0, ok: 0 }); b.n += 1; if (r.label === "SAME") b.ok += 1; }
+  // Coverage, stratum weighted; bootstrap units: a SAME group, else a pair.
+  const units = Object.fromEntries(STRATA.map((s) => [s, s === "SAME" ? [...groups.values()] : rows.filter((r) => r.stratum === s).map((r) => [r])]));
+  const coverageOf = (pick) => {
+    let est = 0, estSame = 0;
+    for (const s of STRATA) {
+      const rs = pick(units[s]).flat();
+      if (!rs.length) continue;
+      const part = (population[s] || 0) * (rs.filter((r) => r.label === "SAME").length / rs.length);
+      est += part; if (s === "SAME") estSame += part;
+    }
+    return est ? estSame / est : null;
+  };
+  const coverage = coverageOf((u) => u);
+  const rand = rng(seed), boots = [];
+  for (let i = 0; i < draws; i += 1) { const c = coverageOf((u) => u.map(() => u[Math.floor(rand() * u.length)])); if (c !== null) boots.push(c); }
+  boots.sort((a, b) => a - b);
+  const ci = boots.length ? [boots[Math.floor(boots.length * 0.025)], boots[Math.min(boots.length - 1, Math.floor(boots.length * 0.975))]] : null;
+  const perStratum = {};
+  let candTrue = 0;
+  for (const s of STRATA) {
+    const rs = rows.filter((r) => r.stratum === s), t = rs.filter((r) => r.label === "SAME").length;
+    const est = rs.length ? (population[s] || 0) * (t / rs.length) : 0;
+    perStratum[s] = { population: population[s] || 0, labelled: rs.length, trulySame: t, estimated: Math.round(est) };
+    candTrue += est;
+  }
+  const probe = (s) => { const rs = rows.filter((r) => r.stratum === s); return { population: population[s] ?? null, labelled: rs.length, trulySame: rs.filter((r) => r.label === "SAME").length }; };
+  const near = probe("NEAR"), random = probe("RANDOM");
+  const nearEst = near.labelled ? (near.population || 0) * (near.trulySame / near.labelled) : null;
+  const falseSplits = rows.filter((r) => STRATA.includes(r.stratum) && r.verdict !== "SAME" && r.label === "SAME");
+  const splitWhy = {};
+  for (const r of falseSplits) splitWhy[`${r.verdict}: ${r.why || "nothing kept"}`] = (splitWhy[`${r.verdict}: ${r.why || "nothing kept"}`] || 0) + 1;
+  const groupLower = groups.size ? wilsonLower(groupOk, groups.size, gate.z) : null;
+  const coverageState = !ci ? "unmeasured" : ci[0] >= gate.recall ? "established above" : ci[1] < gate.recall ? "established below" : "not established";
+  return {
+    labelled: rows.length, skipped, unlabelled, carried, table, perStratum,
+    pairs: { calledSame: same.length, inPool: population.SAME || 0, correct: tp, falseMerges: falseMerges.length, precision: same.length ? tp / same.length : null, lower: same.length ? wilsonLower(tp, same.length, gate.z) : null },
+    groups: { n: groups.size, correct: groupOk, precision: groups.size ? groupOk / groups.size : null, lower: groupLower },
+    byStores, coverage, coverageCi: ci, coverageState,
+    blocking: { near, nearEstimated: nearEst === null ? null : Math.round(nearEst), recall: nearEst === null ? null : candTrue / (candTrue + nearEst), random, randomUpper: random.labelled && !random.trulySame ? 3 / random.labelled : null },
+    falseSplits: falseSplits.length, splitWhy,
+    pass: groupLower !== null && groupLower >= gate.precisionLower && coverageState === "established above",
+    mergeErrors: falseMerges.map((r) => ({ label: r.label, stores: r.stores, group: r.cluster ? groups.get(r.cluster).length : 1, confidence: r.confidence, evidence: (r.evidence || []).map((e) => `${e.family}: ${e.value}`).join(" · ") })),
+  };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [vPath, lPath] = process.argv.slice(2);
   const env = JSON.parse(readFileSync(vPath, "utf8"));
@@ -52,6 +124,25 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   d.setAuthTag(Buffer.from(env.tag, "base64"));
   const sealed = JSON.parse(Buffer.concat([d.update(Buffer.from(env.data, "base64")), d.final()]).toString("utf8"));
   const doc = JSON.parse(readFileSync(lPath, "utf8"));
+  if (Number(sealed.batch) >= 2) {
+    let prior = { labels: {} };
+    try { prior = JSON.parse(readFileSync(new URL("../../dna/labels/batch-1.json", import.meta.url), "utf8")); } catch { /* no earlier batch */ }
+    const r2 = score2(sealed, doc, prior);
+    const p = (x) => (x === null || x === undefined ? "unmeasured" : `${(x * 100).toFixed(1)}%`);
+    console.log(`dna score batch ${sealed.batch} (${sealed.ruleset}, reviewer ${doc.reviewer}): labels sha256 ${createHash("sha256").update(labelsText(doc.labels)).digest("hex")}`);
+    console.log(`dna score: labelled ${r2.labelled} (carried from batch 1: ${r2.carried}) · skipped ${r2.skipped} · without a label ${r2.unlabelled}`);
+    console.log(`dna score: SAME pairs in the pool ${r2.pairs.inPool} · labelled ${r2.pairs.calledSame} · correct ${r2.pairs.correct} · false merges ${r2.pairs.falseMerges} · pair precision ${p(r2.pairs.precision)} (lower bound ${p(r2.pairs.lower)}, pairs are not independent)`);
+    console.log(`dna score: SAME groups ${r2.groups.n} · fully correct ${r2.groups.correct} · group precision ${p(r2.groups.precision)} · 95% lower bound ${p(r2.groups.lower)} (the gate asks ${p(GATE.precisionLower)})`);
+    console.log(`dna score: SAME by stores: ${Object.entries(r2.byStores).map(([k, v]) => `${k} ${v.ok}/${v.n}`).join(" · ")}`);
+    console.log(`dna score: coverage ${p(r2.coverage)} · 95% interval ${r2.coverageCi ? `${p(r2.coverageCi[0])} to ${p(r2.coverageCi[1])}` : "unmeasured"} · ${r2.coverageState} (the gate asks ${p(GATE.recall)})`);
+    for (const [s, v] of Object.entries(r2.perStratum)) console.log(`dna score:   ${s}: in the pool ${v.population} · labelled ${v.labelled} · truly the same ${v.trulySame} · estimated in the pool ${v.estimated} · labels ${JSON.stringify(r2.table[s] || {})}`);
+    console.log(`dna score: blocking: NEAR in the pool ${r2.blocking.near.population} · labelled ${r2.blocking.near.labelled} · truly the same ${r2.blocking.near.trulySame} · estimated ${r2.blocking.nearEstimated} · blocking recall ${p(r2.blocking.recall)} · labels ${JSON.stringify(r2.table.NEAR || {})}`);
+    console.log(`dna score: blocking: RANDOM labelled ${r2.blocking.random.labelled} · truly the same ${r2.blocking.random.trulySame}${r2.blocking.randomUpper ? ` · upper bound ${p(r2.blocking.randomUpper)}` : ""} · labels ${JSON.stringify(r2.table.RANDOM || {})}`);
+    console.log(`dna score: false splits ${r2.falseSplits}: ${Object.entries(r2.splitWhy).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} × ${k}`).join(" · ")}`);
+    r2.mergeErrors.forEach((e, i) => console.log(`dna score:   false merge ${i + 1}: the eye says ${e.label} · stores ${e.stores} · group of ${e.group} pairs · ${e.evidence}`));
+    console.log(`dna score: gate ${GATE.version} by the measurement plan (one reviewer, provisional): ${r2.pass ? "PASSED" : "NOT PASSED"}`);
+    process.exit(0);
+  }
   const r = score(sealed, doc);
   const pct = (x) => (x === null ? "unmeasured" : `${(x * 100).toFixed(1)}%`);
   console.log(`dna score batch ${sealed.batch} (${sealed.ruleset}, reviewer ${doc.reviewer}): labels sha256 ${createHash("sha256").update(labelsText(doc.labels)).digest("hex")}`);
