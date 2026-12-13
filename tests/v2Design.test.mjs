@@ -46,7 +46,9 @@ test("the traffic light: every measured level has a colour and a plain sentence;
   assert.equal(T.lightOf("EARLY").light, "green");
   assert.equal(T.lightOf("BUZZING").light, "yellow");
   assert.equal(T.lightOf("EVERYWHERE").light, "red");
-  assert.equal(T.lightOf("KNOWN").light, "red");
+  // 13.12: the results count alone never turns the light red (1,999 against 2,000 read as two markets); red needs
+  // two signs together, so KNOWN is yellow and EVERYWHERE stays red.
+  assert.equal(T.lightOf("KNOWN").light, "yellow");
   assert.equal(T.lightOf("nonsense").light, "grey");
   assert.deepEqual(S.LIGHTS, T.LIGHTS);
   assert.deepEqual(S.LIGHT_NAMES, T.LIGHT_NAMES);

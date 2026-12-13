@@ -1,0 +1,107 @@
+[
+ {
+  "listings": 1998,
+  "scenario": "orders missing, trend missing",
+  "level": "QUIET",
+  "sellTitle": "השוק פתוח",
+  "sellTone": "good",
+  "marketLabel": "שוק: פתוח",
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
+ },
+ {
+  "listings": 1998,
+  "scenario": "500 orders, -20% a week",
+  "level": "EARLY",
+  "sellTitle": "השוק פתוח",
+  "sellTone": "good",
+  "marketLabel": "שוק: פתוח",
+  "homeLight": "green",
+  "homeName": "יש מקום להיכנס"
+ },
+ {
+  "listings": 1999,
+  "scenario": "orders missing, trend missing",
+  "level": "QUIET",
+  "sellTitle": "השוק פתוח",
+  "sellTone": "good",
+  "marketLabel": "שוק: פתוח",
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
+ },
+ {
+  "listings": 1999,
+  "scenario": "500 orders, -20% a week",
+  "level": "EARLY",
+  "sellTitle": "השוק פתוח",
+  "sellTone": "good",
+  "marketLabel": "שוק: פתוח",
+  "homeLight": "green",
+  "homeName": "יש מקום להיכנס"
+ },
+ {
+  "listings": 2000,
+  "scenario": "orders missing, trend missing",
+  "level": "KNOWN",
+  "sellTitle": "השוק רווי",
+  "sellTone": "warn",
+  "marketLabel": "שוק: רווי",
+  "homeLight": "red",
+  "homeName": "השוק כבר צפוף"
+ },
+ {
+  "listings": 2000,
+  "scenario": "500 orders, -20% a week",
+  "level": "KNOWN",
+  "sellTitle": "השוק רווי",
+  "sellTone": "warn",
+  "marketLabel": "שוק: רווי",
+  "homeLight": "red",
+  "homeName": "השוק כבר צפוף"
+ },
+ {
+  "listings": 2001,
+  "scenario": "orders missing, trend missing",
+  "level": "KNOWN",
+  "sellTitle": "השוק רווי",
+  "sellTone": "warn",
+  "marketLabel": "שוק: רווי",
+  "homeLight": "red",
+  "homeName": "השוק כבר צפוף"
+ },
+ {
+  "listings": 2001,
+  "scenario": "500 orders, -20% a week",
+  "level": "KNOWN",
+  "sellTitle": "השוק רווי",
+  "sellTone": "warn",
+  "marketLabel": "שוק: רווי",
+  "homeLight": "red",
+  "homeName": "השוק כבר צפוף"
+ },
+ {
+  "listings": 2002,
+  "scenario": "orders missing, trend missing",
+  "level": "KNOWN",
+  "sellTitle": "השוק רווי",
+  "sellTone": "warn",
+  "marketLabel": "שוק: רווי",
+  "homeLight": "red",
+  "homeName": "השוק כבר צפוף"
+ },
+ {
+  "listings": 2002,
+  "scenario": "500 orders, -20% a week",
+  "level": "KNOWN",
+  "sellTitle": "השוק רווי",
+  "sellTone": "warn",
+  "marketLabel": "שוק: רווי",
+  "homeLight": "red",
+  "homeName": "השוק כבר צפוף"
+ },
+ {
+  "note": "Number(null)",
+  "value": 0,
+  "Number('')": 0
+ }
+]

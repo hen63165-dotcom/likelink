@@ -33,7 +33,7 @@ import { brandTitle, firstLink, isCreatorLink, isStoreLink, itemIdIn, magicRepor
 import { guessCategory, hasBrandName, isNotListedKind } from "../../src/lib/growth/deals.js";
 import { moreBrandName } from "../../src/lib/growth/storeGate.js";
 import { findAttempts, findResults, parseFind } from "../../src/lib/growth/findOnAli.js";
-import { hypeOf, hypePhrase } from "../../src/lib/growth/hypeMeter.js";
+import { hypeOf, hypePhrase, measuredNumber } from "../../src/lib/growth/hypeMeter.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
 import { linkWords } from "../../src/lib/v2/trapCheck.js";
 
@@ -166,13 +166,14 @@ export async function measureHype(itemId, x, { env, fetchImpl, now, sleep }) {
     try {
       const q = await aeCall("aliexpress.affiliate.product.query", { keywords: phrase, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "1" }, { env, fetchImpl, now, sleep });
       const rr = q?.aliexpress_affiliate_product_query_response?.resp_result;
-      if (Number(rr?.resp_code) === 200 && Number.isFinite(Number(rr.result?.total_record_count))) listings = Number(rr.result.total_record_count);
+      if (Number(rr?.resp_code) === 200) listings = measuredNumber(rr.result?.total_record_count);
     } catch { listings = null; }
   }
   const suggestions = phrase ? await suggestionsFor(phrase, { fetchImpl, now }) : null;
-  const h = hypeOf({ phrase, suggestions, listings, orders: Number(x?.lastest_volume) });
+  // A missing order count stays missing (Number(null) is 0: it would read as a measured zero).
+  const h = hypeOf({ phrase, suggestions, listings, orders: measuredNumber(x?.lastest_volume) });
   // Only what the page prints: the level, its words, the phrase, the networks and the listings count.
-  return { level: h.level, he: h.he, en: h.en, hint: h.hint, phrase: h.phrase, buzz: h.buzz, listings: h.listings, lines: h.lines, evidence: h.evidence };
+  return { level: h.level, he: h.he, en: h.en, hint: h.hint, phrase: h.phrase, buzz: h.buzz, listings: h.listings, demand: h.demand, lines: h.lines, evidence: h.evidence, method: h.method, line: h.line, measuredAt: new Date(now).toISOString() };
 }
 
 /**
@@ -206,13 +207,13 @@ export async function measureName(phrase, { env, fetchImpl, now, sleep }) {
   try {
     const q = await aeCall("aliexpress.affiliate.product.query", { keywords: phrase, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "1" }, { env, fetchImpl, now, sleep });
     const rr = q?.aliexpress_affiliate_product_query_response?.resp_result;
-    if (Number(rr?.resp_code) === 200 && Number.isFinite(Number(rr.result?.total_record_count))) listings = Number(rr.result.total_record_count);
+    if (Number(rr?.resp_code) === 200) listings = measuredNumber(rr.result?.total_record_count);
   } catch { listings = null; }
   const suggestions = await suggestionsFor(phrase, { fetchImpl, now });
   const h = hypeOf({ phrase, suggestions, listings, orders: null });
   // Without an item, QUIET would say "few buyers", which nothing measured: the name's own level is FEW (few sellers).
   const level = h.level === "QUIET" || h.level === "EARLY" ? "FEW" : h.level;
-  return { level, phrase: h.phrase, buzz: h.buzz, listings: h.listings, lines: h.lines, evidence: h.evidence, of: "name" };
+  return { level, phrase: h.phrase, buzz: h.buzz, listings: h.listings, demand: "NOT_MEASURED", lines: h.lines, evidence: h.evidence, method: h.method, line: h.line, measuredAt: new Date(now).toISOString(), of: "name" };
 }
 
 export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, now = () => Date.now(), limiter = createRateLimiter({ windowMs: 60_000, max: 10 }), cache = new Map(), sleep } = {}) {

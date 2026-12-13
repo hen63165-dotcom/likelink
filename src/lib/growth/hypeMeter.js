@@ -4,7 +4,8 @@
 //   buzz     — Google's public suggestions in the US for the product's own two-word phrase (the
 //              store's English title, freshPhrase): do people add "tiktok", "viral", "trending" or
 //              "amazon" to it (worldPulse ECHO)?
-//   listings — how many AliExpress listings the store returns for that phrase (many sellers = known);
+//   listings — how many search results the store returns for that phrase. A count of results, not of
+//              sellers (one seller can hold several) and not a market size;
 //   orders   — the item's own 30-day orders, used only to tell EARLY from QUIET, never shown (the
 //              magic button's rule: orders, ratings and commission never leave the server).
 // A reading of today's signals, never a forecast or a promise: every level prints what was measured.
@@ -33,11 +34,11 @@ export const HYPE = Object.freeze({
 });
 
 export const HYPE_LEVELS = Object.freeze({
-  EVERYWHERE: Object.freeze({ he: "🔥 הרבה מוכרים, וסימני באז בחיפוש", en: "🔥 Many sellers, buzz signs in search", hint: "הרבה מוכרים כבר מוכרים אותו, ובחיפושי גוגל בארה״ב מצרפים לשם שלו טיקטוק, ויראלי או אמזון" }),
-  BUZZING: Object.freeze({ he: "🚀 סימני באז בחיפוש", en: "🚀 Buzz signs in search", hint: "בחיפושי גוגל בארה״ב מצרפים לשם שלו טיקטוק, ויראלי או אמזון, ועדיין יחסית מעט מוכרים" }),
-  KNOWN: Object.freeze({ he: "🏪 מוצר מוכר ושקט", en: "🏪 Known and calm", hint: "הרבה מוכרים כבר מוכרים אותו, וחיפושי גוגל בארה״ב שקטים סביבו כרגע" }),
-  EARLY: Object.freeze({ he: "🌱 מוקדם", en: "🌱 Early", hint: "יש לו קונים, מעט מוכרים, וחיפושי גוגל בארה״ב עוד שקטים סביבו" }),
-  QUIET: Object.freeze({ he: "🤫 עוד שקט", en: "🤫 Still quiet", hint: "מעט מוכרים, וחיפושי גוגל בארה״ב שקטים סביבו" }),
+  EVERYWHERE: Object.freeze({ he: "🔥 הרבה תוצאות, וסימני באז בחיפוש", en: "🔥 Many results, buzz signs in search", hint: "הרבה תוצאות חיפוש לשם בחנות, ובחיפושי גוגל בארה״ב מצרפים לשם שלו טיקטוק, ויראלי או אמזון" }),
+  BUZZING: Object.freeze({ he: "🚀 סימני באז בחיפוש", en: "🚀 Buzz signs in search", hint: "בחיפושי גוגל בארה״ב מצרפים לשם שלו טיקטוק, ויראלי או אמזון, ועדיין יחסית מעט תוצאות לשם בחנות" }),
+  KNOWN: Object.freeze({ he: "🏪 הרבה תוצאות, חיפוש שקט", en: "🏪 Many results, quiet search", hint: "הרבה תוצאות חיפוש לשם בחנות, וחיפושי גוגל בארה״ב שקטים סביבו כרגע" }),
+  EARLY: Object.freeze({ he: "🌱 יש הזמנות, מעט תוצאות", en: "🌱 Orders exist, few results", hint: "החנות מדווחת על הזמנות למוצר, מעט תוצאות חיפוש לשם, וחיפושי גוגל בארה״ב עוד שקטים סביבו" }),
+  QUIET: Object.freeze({ he: "🤫 עוד שקט", en: "🤫 Still quiet", hint: "מעט תוצאות חיפוש לשם, וחיפושי גוגל בארה״ב שקטים סביבו" }),
   MEASURING: Object.freeze({ he: "⏳ נמדד עכשיו", en: "⏳ Being measured", hint: "הבדיקה הבאה תשלים את המדידה" }),
 });
 
@@ -58,12 +59,47 @@ export const PROXY_NOTE = Object.freeze({
   en: "An indirect sign, read from what people type into Google in the US beside the name, outside TikTok and Amazon.",
 });
 
+/**
+ * A number as it was measured (pure): null, undefined, "" and anything that is no number stay NOT measured
+ * (null); a real 0 stays 0. `Number(null)` and `Number("")` are 0, so a missing value must never reach
+ * `Number()` bare: a missing order count would read as "nobody bought it".
+ */
+export function measuredNumber(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "string" && v.trim() === "") return null;
+  if (typeof v === "boolean") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** How a value stands (pure): MEASURED_ZERO, MEASURED_VALUE or NOT_MEASURED. A failed source is the caller's to name. */
+export const statusOf = (v) => (measuredNumber(v) === null ? "NOT_MEASURED" : measuredNumber(v) === 0 ? "MEASURED_ZERO" : "MEASURED_VALUE");
+
+/** What each count is, and is not (shown behind "what was measured"). */
+export const LIMITS = Object.freeze({
+  listings: Object.freeze({ he: "מספר תוצאות חיפוש לשם בחנות. מוכר אחד יכול להופיע בכמה תוצאות, וזה שונה ממספר מוכרים או משווי שוק.", en: "The number of search results for the name in the store. One seller can appear in several results; it is neither a count of sellers nor a market size." }),
+  buzz: Object.freeze({ he: PROXY_NOTE.he, en: PROXY_NOTE.en }),
+  orders: Object.freeze({ he: "הזמנות ב־30 יום כפי שהחנות מדווחת על המודעה הזאת. זה שונה ממספר קונים, והמספר עצמו נשאר בשרת.", en: "Orders in 30 days as the store reports for this listing. It is no count of buyers, and the number itself stays on the server." }),
+});
+
+/**
+ * Whether the item's own demand was measured (pure): BUYERS (the store's 30-day orders reach the radar's
+ * pick bar), FEW (measured, under it, a real zero included) or NOT_MEASURED (no item, or the store sent none).
+ */
+export function demandOf(orders, { rules = HYPE } = {}) {
+  const n = measuredNumber(orders);
+  return n === null ? "NOT_MEASURED" : n >= rules.buyers ? "BUYERS" : "FEW";
+}
+
 /** The evidence behind a reading (pure): every signal with its type, its source and whether it was read. */
-export function evidenceOf({ buzz = null, listings = null } = {}) {
-  return [
-    { id: "buzz", type: "SEARCH_PROXY", source: "google_suggestions_us", measured: Array.isArray(buzz), value: Array.isArray(buzz) ? [...buzz] : null },
-    { id: "listings", type: "MARKETPLACE_COUNT", source: "aliexpress_listings", measured: Number.isFinite(listings), value: Number.isFinite(listings) ? listings : null },
+export function evidenceOf({ buzz = null, listings = null, orders = undefined } = {}) {
+  const ev = [
+    { id: "buzz", type: "SEARCH_PROXY", kind: "OBSERVED_SIGNAL", source: "google_suggestions_us", country: "US", status: Array.isArray(buzz) ? (buzz.length ? "MEASURED_VALUE" : "MEASURED_ZERO") : "NOT_MEASURED", measured: Array.isArray(buzz), value: Array.isArray(buzz) ? [...buzz] : null },
+    { id: "listings", type: "MARKETPLACE_COUNT", kind: "VERIFIED_FACT", source: "aliexpress_listings", marketplace: "aliexpress", unit: "search_results", status: statusOf(listings), measured: measuredNumber(listings) !== null, value: measuredNumber(listings) },
   ];
+  // The order count itself never leaves the server (the magic button's rule): only whether it was measured.
+  if (orders !== undefined) ev.push({ id: "orders", type: "MARKETPLACE_COUNT", kind: "VERIFIED_FACT", source: "aliexpress_item", marketplace: "aliexpress", unit: "orders_30d", window: "30d", status: statusOf(orders), measured: measuredNumber(orders) !== null, value: null });
+  return ev;
 }
 
 /** The networks echoed in the US suggestions for the phrase (pure): ["tiktok", "amazon"]. */
@@ -78,17 +114,19 @@ export function buzzOf(suggestions) {
  */
 export function hypeOf({ phrase = null, suggestions = null, listings = null, orders = null } = {}, { rules = HYPE } = {}) {
   const buzz = buzzOf(suggestions);
-  const n = Number.isFinite(listings) ? listings : null;
-  if (!phrase || buzz === null || n === null) return { level: "MEASURING", ...HYPE_LEVELS.MEASURING, phrase: phrase || null, buzz: buzz || [], listings: n, lines: [], evidence: evidenceOf({ buzz, listings: n }) };
+  const n = measuredNumber(listings);
+  const demand = demandOf(orders, { rules });
+  const method = { method: "hype-2", line: rules.manyListings };
+  if (!phrase || buzz === null || n === null) return { level: "MEASURING", ...HYPE_LEVELS.MEASURING, phrase: phrase || null, buzz: buzz || [], listings: n, demand, lines: [], evidence: evidenceOf({ buzz, listings: n, orders }), ...method };
   const many = n >= rules.manyListings;
-  const level = buzz.length ? (many ? "EVERYWHERE" : "BUZZING") : many ? "KNOWN" : Number.isFinite(orders) && orders >= rules.buyers ? "EARLY" : "QUIET";
+  const level = buzz.length ? (many ? "EVERYWHERE" : "BUZZING") : many ? "KNOWN" : demand === "BUYERS" ? "EARLY" : "QUIET";
   const lines = [
     buzz.length
       ? `בגוגל בארה״ב משלימים את ״${phrase}״ עם ${buzz.map((k) => ECHO_HE[k]).join(" ו")}.`
       : `בגוגל בארה״ב ההשלמות של ״${phrase}״ שקטות (עוד שקט סביב טיקטוק, ויראלי ואמזון).`,
-    `${n.toLocaleString("he-IL")} מודעות של מוכרים באליאקספרס לשם ״${phrase}״.`,
+    `${n.toLocaleString("he-IL")} תוצאות חיפוש באליאקספרס לשם ״${phrase}״.`,
   ];
-  return { level, ...HYPE_LEVELS[level], phrase, buzz, listings: n, lines, evidence: evidenceOf({ buzz, listings: n }) };
+  return { level, ...HYPE_LEVELS[level], phrase, buzz, listings: n, demand, lines, evidence: evidenceOf({ buzz, listings: n, orders }), ...method };
 }
 
 /** One short line to share with a friend (pure): the level and what was measured, nothing promised. */
