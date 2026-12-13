@@ -48,3 +48,21 @@ Rollback point before this work: `main` 9332ce15. Radar 1 / Radar 2 / hunter rul
 1. 14.12 08:10 UTC: read the first automatic hunter morning after merge 8e2e0056 (scheduled, read only).
 2. Package 1: `docs/ops/SYSTEM-MAP.md` with a status per component from real checks.
 3. Package 3 waits for the owner's 270 labels on the review page.
+
+## Update, 13.12 night — the decision layer (directive "Evidence, Decision Intelligence")
+
+Baseline before the change: main f04b6b42, Vercel production dpl_9kQrmThCoJqw6J7xmTPY6jiW2MUx, Edge function `api` version 114 pinned to 0ac9859f. Rollback: revert 4b21f0a7; redeploy the loader with 0ac9859f.
+
+| Item | State |
+|---|---|
+| 1,999 / 2,000 reproduced (`scripts/audit/threshold-repro.mjs`, `docs/decision/repro-before.json`) | TESTED |
+| Decision layer (`sellDecision`, `measuredNumber`, lights, page details) — PR 392, merge 4b21f0a73ae9d8d7a89e6b6ec4590e16340dc5d8 | MERGED, DEPLOYED |
+| Site: `/version.json` answers 4b21f0a7 (read through Vercel 19:35 UTC) | LIVE_VERIFIED (version only) |
+| API: Edge function `api` version 115 → bundle at 4b21f0a7 (sha256 afe17488…, equal on GitHub and locally). Live `mode=magic&name=soap dispenser` answered `demand: NOT_MEASURED`, `method: hype-2`, `measuredAt`, evidence with statuses | LIVE_VERIFIED |
+| Screen: built site in Chromium, 1280 px and iPhone 13, 8 cases, no overflow (`scripts/audit/decision-ui.mjs`; store answers stood in) | TESTED (simulated data, real screen) |
+| The live page opened in a browser by a person or by this session | NOT DONE (the container cannot reach the site) |
+| Business outcome | NOT VALIDATED |
+
+Tests: 2,355 run, 2,353 passed, 0 failed, 2 skipped ("no local Postgres here", the same two as on main), 0 cancelled.
+
+Open from the directive: evidence fields on the free-key API and the other answers; buyer / creator variants; stages 5–9 (research, passport, developer portal, control centre). The home check's colour still changes at the radar's line when orders are measured (documented in docs/decision/README.md).
