@@ -15,15 +15,15 @@ export const TRAP_READINGS = Object.freeze({
     tone: "trap",
     he: "כולם כבר מוכרים אותו",
     en: "Everyone sells it already",
-    hintHe: "הרבה מוכרים כבר מוכרים אותו והרשתות מדברות עליו. כאן הכניסה מאוחרת.",
-    hintEn: "Many sellers already sell it and the networks talk about it. Entering here is late.",
+    hintHe: "הרבה מוכרים כבר מוכרים אותו, ובחיפושי גוגל בארה״ב מצרפים לשם שלו טיקטוק, ויראלי או אמזון. כאן הכניסה מאוחרת.",
+    hintEn: "Many sellers already sell it, and Google searches in the US add TikTok, viral or Amazon to its name. Entering here is late.",
   }),
   BUZZING: Object.freeze({
     tone: "hype",
-    he: "מדברים עליו ברשתות",
-    en: "Talked about on the networks",
-    hintHe: "יש עניין ראשוני ועוד יחסית מעט מוכרים. מומלץ לעקוב לפני הזמנת מלאי.",
-    hintEn: "Early interest and relatively few sellers. Worth watching before you order stock.",
+    he: "סימני עניין בחיפוש",
+    en: "Signs of interest in search",
+    hintHe: "בחיפושי גוגל בארה״ב מצרפים לשם שלו טיקטוק, ויראלי או אמזון (סימן עקיף), ועוד יחסית מעט מוכרים. מומלץ לעקוב לפני הזמנת מלאי.",
+    hintEn: "Google searches in the US add TikTok, viral or Amazon to its name (an indirect sign), with relatively few sellers. Worth watching before you order stock.",
   }),
   KNOWN: Object.freeze({
     tone: "saturated",
@@ -36,8 +36,8 @@ export const TRAP_READINGS = Object.freeze({
     tone: "early",
     he: "יש מקום להיכנס",
     en: "Room to enter",
-    hintHe: "יש קונים ומעט מוכרים, והרשתות עוד שקטות.",
-    hintEn: "There are buyers, few sellers, and the networks are still quiet.",
+    hintHe: "יש קונים ומעט מוכרים, וחיפושי גוגל בארה״ב עוד שקטים סביבו.",
+    hintEn: "There are buyers, few sellers, and US Google searches are still quiet around it.",
   }),
   QUIET: Object.freeze({
     tone: "quiet",
@@ -52,8 +52,8 @@ export const TRAP_READINGS = Object.freeze({
     tone: "quiet",
     he: "מעט מוכרים לשם הזה",
     en: "Few sellers use this name",
-    hintHe: "מעט מוכרים באליאקספרס משתמשים בשם הזה, והרשתות שקטות סביבו. כמה קונים יש, רואים בבדיקה המלאה.",
-    hintEn: "Few AliExpress sellers use this name and the networks are quiet around it. How many buyers there are shows in the full check.",
+    hintHe: "מעט מוכרים באליאקספרס משתמשים בשם הזה, וחיפושי גוגל בארה״ב שקטים סביבו. כמה קונים יש, רואים בבדיקה המלאה.",
+    hintEn: "Few AliExpress sellers use this name and US Google searches are quiet around it. How many buyers there are shows in the full check.",
   }),
   MEASURING: Object.freeze({
     tone: "measuring",
@@ -238,12 +238,12 @@ export function stopOf(answer, input) {
 // The traffic light (the owner, 30.11: "a clear coloured mark, one everyday sentence, one next step"): each measured
 // level → green / yellow / red (grey while measuring) and the bottom line in plain words. Measured now, never a forecast.
 export const LIGHTS = Object.freeze({
-  EARLY: Object.freeze({ light: "green", he: "יש קונים ומעט מוכרים, והרשתות עוד שקטות.", en: "There are buyers, few sellers, and the networks are still quiet." }),
+  EARLY: Object.freeze({ light: "green", he: "יש קונים ומעט מוכרים, וחיפושי גוגל בארה״ב עוד שקטים סביבו.", en: "There are buyers, few sellers, and US Google searches are still quiet around it." }),
   QUIET: Object.freeze({ light: "yellow", he: "עוד מוקדם: מעט קונים ומעט מוכרים, כדאי לעקוב לפני שמזמינים מלאי.", en: "Still early: few buyers and few sellers, worth watching before you order stock." }),
-  BUZZING: Object.freeze({ light: "yellow", he: "מדברים עליו ברשתות, ועוד יחסית מעט מוכרים: מומלץ לעקוב לפני הזמנת מלאי.", en: "Talked about on the networks, with relatively few sellers so far: worth watching before you order stock." }),
+  BUZZING: Object.freeze({ light: "yellow", he: "סימני עניין בחיפושי גוגל בארה״ב (סימן עקיף), ועוד יחסית מעט מוכרים: מומלץ לעקוב לפני הזמנת מלאי.", en: "Signs of interest in US Google searches (an indirect sign), with relatively few sellers so far: worth watching before you order stock." }),
   KNOWN: Object.freeze({ light: "red", he: "הרבה מוכרים כבר מוכרים אותו, וקשה לבלוט.", en: "Many sellers already sell it, and standing out is hard." }),
-  EVERYWHERE: Object.freeze({ light: "red", he: "כולם כבר מוכרים ומדברים עליו: הכניסה כאן מאוחרת.", en: "Everyone already sells it and talks about it: entering here is late." }),
-  FEW: Object.freeze({ light: "yellow", he: "מעט מוכרים משתמשים בשם הזה והרשתות שקטות סביבו. כמה קונים יש, רואים בבדיקה המלאה.", en: "Few sellers use this name and the networks are quiet around it. How many buyers there are shows in the full check." }),
+  EVERYWHERE: Object.freeze({ light: "red", he: "הרבה מוכרים כבר מוכרים אותו, ויש סימני עניין בחיפוש: הכניסה כאן מאוחרת.", en: "Many sellers already sell it, with signs of interest in search: entering here is late." }),
+  FEW: Object.freeze({ light: "yellow", he: "מעט מוכרים משתמשים בשם הזה וחיפושי גוגל בארה״ב שקטים סביבו. כמה קונים יש, רואים בבדיקה המלאה.", en: "Few sellers use this name and US Google searches are quiet around it. How many buyers there are shows in the full check." }),
   MEASURING: Object.freeze({ light: "grey", he: "הבדיקה עוד נמשכת. נסו שוב בעוד דקה.", en: "The check is still running. Try again in a minute." }),
 });
 export const LIGHT_NAMES = Object.freeze({ green: ["יש מקום להיכנס", "Room to enter"], yellow: ["כדאי לעקוב", "Worth watching"], red: ["השוק כבר צפוף", "The market is crowded"], grey: ["בבדיקה", "Checking"] });
