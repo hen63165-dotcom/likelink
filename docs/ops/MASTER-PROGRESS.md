@@ -66,3 +66,20 @@ Baseline before the change: main f04b6b42, Vercel production dpl_9kQrmThCoJqw6J7
 Tests: 2,355 run, 2,353 passed, 0 failed, 2 skipped ("no local Postgres here", the same two as on main), 0 cancelled.
 
 Open from the directive: evidence fields on the free-key API and the other answers; buyer / creator variants; stages 5–9 (research, passport, developer portal, control centre). The home check's colour still changes at the radar's line when orders are measured (documented in docs/decision/README.md).
+
+## Update, 14.12 01:00 Israel — the outside audit's three findings
+
+An outside audit (4,400 simulated scenarios on production 4b21f0a7) found three faults the first fix left; all three
+were reproduced here and are true. Fixed in PR 393, merge 82ed95de707cde38aab1323709aafadaead54954.
+
+| Item | State |
+|---|---|
+| Zero orders said as orders; 1,999→2,000 still changing the answer; green beside "demand weakens" | MERGED, DEPLOYED |
+| Site `/version.json` = 82ed95de (read through Vercel 22:59 UTC) | LIVE_VERIFIED (version) |
+| Edge `api` version 116 → bundle at 82ed95de (sha256 d899fef9…, equal on GitHub and locally); live `mode=magic&hype=` answered `demand: BUYERS`, evidence with statuses | LIVE_VERIFIED |
+| Free key API: honest labels + conclusion/demand/evidence/limitations | DEPLOYED; not called live (needs a key) |
+| Proof pages reader waits out 429 | MERGED; first real run not yet read |
+| Hunter after the reliability fix: evening run 49159460908 on main read its state whole, COMPLETE, suggestion host 18/18 | one real run; the morning run with the spark burst is still unproven |
+
+Tests: 2,357 run, 2,355 passed, 0 failed, 2 skipped (no local Postgres), 0 cancelled.
+Rollback: revert 82ed95de; redeploy the loader to 4b21f0a7.
