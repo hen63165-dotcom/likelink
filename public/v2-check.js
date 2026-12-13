@@ -214,7 +214,7 @@ export function readingOf(answer) {
     ...r,
     phrase: typeof h?.phrase === "string" ? h.phrase.slice(0, 80) : null,
     listings: Number.isFinite(h?.listings) ? h.listings : null,
-    demand: ["BUYERS", "FEW", "NOT_MEASURED"].includes(h?.demand) ? h.demand : null,
+    demand: ["BUYERS", "FEW", "ZERO", "NOT_MEASURED"].includes(h?.demand) ? h.demand : null,
     measuredAt: typeof h?.measuredAt === "string" ? h.measuredAt.slice(0, 30) : null,
     networks: Array.isArray(h?.buzz) ? h.buzz.filter((x) => typeof x === "string").slice(0, 6) : [],
   };
@@ -233,25 +233,39 @@ export function stopOf(answer, input) {
 // The traffic light (the owner, 30.11: "a clear coloured mark, one everyday sentence, one next step"): each measured
 // level → green / yellow / red (grey while measuring) and the bottom line in plain words. Measured now, never a forecast.
 export const LIGHTS = Object.freeze({
-  EARLY: Object.freeze({ light: "green", he: "החנות מדווחת על הזמנות למוצר, יש מעט תוצאות חיפוש לשם, וחיפושי גוגל בארה״ב עוד שקטים סביבו.", en: "The store reports orders for the item, few search results for the name, and US Google searches are still quiet around it." }),
+  RISING: Object.freeze({ light: "green", he: "החנות מדווחת על הזמנות למוצר, והרדאר מודד שהן עולות השבוע.", en: "The store reports orders for the item, and the radar measures them rising this week." }),
+  FALLING: Object.freeze({ light: "red", he: "הרדאר מודד שההזמנות של המוצר יורדות השבוע. זה הנתון שמכריע כאן.", en: "The radar measures the item's orders falling this week. This is the reading that decides here." }),
+  EARLY: Object.freeze({ light: "yellow", he: "החנות מדווחת על הזמנות למוצר, ויש מעט תוצאות חיפוש לשם. כיוון ההזמנות נבדק בבדיקה המלאה.", en: "The store reports orders for the item, and there are few search results for the name. The direction of the orders is checked in the full check." }),
+  KNOWN_BUYERS: Object.freeze({ light: "yellow", he: "החנות מדווחת על הזמנות למוצר, ויש הרבה תוצאות חיפוש לשם: כדאי לבדוק מחיר ובידול. כיוון ההזמנות נבדק בבדיקה המלאה.", en: "The store reports orders for the item, and there are many search results for the name: check price and what sets you apart. The direction of the orders is checked in the full check." }),
   QUIET: Object.freeze({ light: "yellow", he: "מעט תוצאות חיפוש לשם, והביקוש עוד קטן או בדרך למדידה: כדאי לעקוב לפני שמזמינים מלאי.", en: "Few search results for the name, and demand is still small or yet to be measured: worth watching before you order stock." }),
+  KNOWN: Object.freeze({ light: "yellow", he: "הרבה תוצאות חיפוש לשם הזה, והביקוש עוד קטן או בדרך למדידה: כדאי לבדוק את הביקוש ואת הבידול בבדיקה המלאה.", en: "Many search results for this name, and demand is still small or yet to be measured: check demand and what sets you apart in the full check." }),
   BUZZING: Object.freeze({ light: "yellow", he: "סימני עניין בחיפושי גוגל בארה״ב (סימן עקיף), ועוד יחסית מעט תוצאות לשם: מומלץ לעקוב לפני הזמנת מלאי.", en: "Signs of interest in US Google searches (an indirect sign), with relatively few results for the name so far: worth watching before you order stock." }),
-  KNOWN: Object.freeze({ light: "yellow", he: "הרבה תוצאות חיפוש לשם הזה. המספר הוא חלק מהתמונה: כדאי לבדוק את הביקוש ואת הבידול בבדיקה המלאה.", en: "Many search results for this name. The number is one part of the picture: check demand and what sets you apart in the full check." }),
-  KNOWN_BUYERS: Object.freeze({ light: "yellow", he: "החנות מדווחת על הזמנות למוצר, ויש הרבה תוצאות חיפוש לשם: הביקוש קיים, והתחרות על השם גבוהה.", en: "The store reports orders for the item, and there are many search results for the name: demand exists, and competition for the name is high." }),
-  EVERYWHERE: Object.freeze({ light: "red", he: "שני סימנים יחד: הרבה תוצאות חיפוש לשם, וגם סימני עניין בחיפוש. כדאי לבדוק במה המוצר שלכם שונה.", en: "Two signs together: many search results for the name, and signs of interest in search. Check what sets your product apart." }),
+  EVERYWHERE: Object.freeze({ light: "yellow", he: "סימני עניין בחיפושי גוגל בארה״ב (סימן עקיף), ויש הרבה תוצאות חיפוש לשם: כדאי לבדוק במה המוצר שלכם שונה.", en: "Signs of interest in US Google searches (an indirect sign), and many search results for the name: check what sets your product apart." }),
   FEW: Object.freeze({ light: "yellow", he: "מעט תוצאות חיפוש לשם הזה וחיפושי גוגל בארה״ב שקטים סביבו. כמה קונים יש, רואים בבדיקה המלאה.", en: "Few search results for this name and US Google searches are quiet around it. How many buyers there are shows in the full check." }),
   MEASURING: Object.freeze({ light: "grey", he: "הבדיקה עוד נמשכת. נסו שוב בעוד דקה.", en: "The check is still running. Try again in a minute." }),
 });
-// The light's name says what was measured, never a conclusion drawn from the results count alone (13.12).
-export const LIGHT_NAMES = Object.freeze({ green: ["יש הזמנות, מעט תוצאות", "Orders exist, few results"], yellow: ["כדאי לעקוב", "Worth watching"], red: ["שני סימנים לשוק צפוף", "Two signs of a crowded market"], grey: ["בבדיקה", "Checking"] });
+// The colour follows the direction of the item's orders, the one reading that can say go or stop (14.12, an outside
+// audit: a green light stood beside "the demand weakens", and one more search result changed the colour). Green =
+// orders measured and rising this week; red = falling; yellow = everything measured with the direction unread, a
+// small or unmeasured demand, or only an indirect search sign. The results count changes the sentence, never the colour.
+export const LIGHT_NAMES = Object.freeze({ green: ["ההזמנות עולות", "Orders are rising"], yellow: ["כדאי לעקוב", "Worth watching"], red: ["הביקוש נחלש", "Demand weakens"], grey: ["בבדיקה", "Checking"] });
+// The radar's own direction lines (oneAnswer.js directionLight): +10% a week rising, -5% falling.
+export const WEEK_LINES = Object.freeze({ rising: 10, falling: -5 });
 
 /**
- * The light for a reading, or for a bare level (a level the table lacks reads as measuring). Many results with the
- * item's orders measured read as KNOWN_BUYERS; the results count alone never turns a light red.
+ * The light for a reading, or for a bare level (a level the table lacks reads as measuring). `weekPct` is the item's
+ * weekly order pace when the radar follows it; without it the light is never green or red.
  */
-export const lightOf = (reading) => {
+export const lightOf = (reading, { weekPct = null } = {}) => {
   const level = typeof reading === "string" ? reading : reading?.level;
-  const key = level === "KNOWN" && reading?.demand === "BUYERS" ? "KNOWN_BUYERS" : level;
+  const demand = typeof reading === "string" ? null : reading?.demand;
+  let key = level;
+  if (level === "KNOWN" && demand === "BUYERS") key = "KNOWN_BUYERS";
+  if (level === "EARLY" && demand && demand !== "BUYERS") key = "QUIET";
+  const measured = Object.prototype.hasOwnProperty.call(LIGHTS, key) && key !== "MEASURING";
+  const week = typeof weekPct === "number" && Number.isFinite(weekPct) ? weekPct : null;
+  if (measured && week !== null && week <= WEEK_LINES.falling) key = "FALLING";
+  else if (measured && week !== null && week >= WEEK_LINES.rising && (demand === "BUYERS" || key === "EARLY" || key === "KNOWN_BUYERS")) key = "RISING";
   return LIGHTS[Object.prototype.hasOwnProperty.call(LIGHTS, key) ? key : "MEASURING"];
 };
 

@@ -52,7 +52,7 @@ test("the build writes every checked page and the sitemap; any failed read write
     return pages[id] ? new Response(pages[id], { headers: { "content-type": "text/plain" } }) : new Response('{"error":"not_found"}', { status: 404 });
   };
   const out = mkdtempSync(join(tmpdir(), "v2pages-"));
-  const s = await P.buildPages(out, ok);
+  const s = await P.buildPages(out, ok, { sleep: async () => {}, log: () => {} });
   assert.equal(s.pages, 4, "each proof in Hebrew and in English");
   assert.equal(readFileSync(join(out, "proof", "en", "seal-20261130.html"), "utf8"), pages["en/seal-20261130"]);
   assert.equal(P.pageProblem("seal-20261130", pages["en/seal-20261130"], { en: true }), null);
@@ -65,8 +65,25 @@ test("the build writes every checked page and the sitemap; any failed read write
 
   const none = mkdtempSync(join(tmpdir(), "v2pages-"));
   const broken = async (url) => (url.endsWith("sitemap.xml") ? new Response(xml) : new Response('{"error":"unavailable"}', { status: 503 }));
-  await assert.rejects(() => P.buildPages(none, broken), /page_/);
+  await assert.rejects(() => P.buildPages(none, broken, { sleep: async () => {}, log: () => {} }), /page_/);
   assert.equal(existsSync(join(none, "sitemap-v2.xml")), false, "a failed read writes nothing, so the last good copy stays");
+
+  // 14.12: the function's own limiter answered 429 and the run failed (twice on 13.12). The reader waits and asks
+  // the same page again, three times at most, then gives up as before.
+  const waits = [];
+  let limited = 2;
+  const busy = async (url) => {
+    if (/\/proof\//.test(url) && limited > 0) { limited -= 1; return new Response("{}", { status: 429, headers: { "retry-after": limited === 1 ? "7" : "" } }); }
+    return ok(url);
+  };
+  const again = mkdtempSync(join(tmpdir(), "v2pages-"));
+  const s2 = await P.buildPages(again, busy, { sleep: async (ms) => { waits.push(ms); }, log: () => {} });
+  assert.equal(s2.pages, 4);
+  assert.deepEqual(waits.filter((ms) => ms > P.POLITE.pauseMs), [7000, P.POLITE.waitsMs[1]], "the server's Retry-After, then the reader's own wait");
+  const always = async (url) => (url.endsWith("sitemap.xml") ? new Response(xml) : new Response("{}", { status: 429 }));
+  const gave = [];
+  await assert.rejects(() => P.buildPages(mkdtempSync(join(tmpdir(), "v2pages-")), always, { sleep: async (ms) => { gave.push(ms); }, log: () => {} }), /_429$/);
+  assert.equal(gave.filter((ms) => ms > P.POLITE.pauseMs).length, P.POLITE.waitsMs.length, "bounded: three waits, then the last good copy stays");
 });
 
 test("the site serves the pages from its static mirror, and the mirror copies them from ops/proof", () => {

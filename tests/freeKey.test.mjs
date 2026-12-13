@@ -56,7 +56,10 @@ test("the answer carries the measurement only: never a title, price, orders, rat
   assert.equal(a.market, "OPEN");
   assert.equal(a.verdict.he, VERDICTS.OPEN.he);
   assert.equal(a.forecasts, "paid_only");
-  assert.deepEqual(Object.keys(a).sort(), ["forecasts", "input", "market", "measured", "measuredAt", "note", "ok", "remembered", "rule", "usage", "verdict"].sort());
+  assert.deepEqual(Object.keys(a).sort(), // 14.12: the answer also says what can be concluded and what each reading is (additive fields).
+    ["conclusion", "demand", "evidence", "forecasts", "input", "limitations", "market", "measured", "measuredAt", "method", "note", "ok", "remembered", "rule", "usage", "verdict"].sort());
+  assert.equal(a.conclusion.state, "INSUFFICIENT_DATA");
+  assert.doesNotMatch(a.verdict.he + a.verdict.en, /השוק פתוח|השוק רווי|^Open|^Saturated/);
   assert.doesNotMatch(JSON.stringify(a), /orders|price|rating|commission|title|lastest_volume|evaluate_rate/i);
 });
 

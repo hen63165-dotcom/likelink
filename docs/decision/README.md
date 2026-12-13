@@ -60,3 +60,28 @@ number means" behind one tap.
   the rule said as a rule, and gets its evidence fields with the API package.
 - Browser check: `scripts/audit/decision-ui.mjs` opens the BUILT site's /magic in Chromium (1280 px and iPhone 13)
   with the store's answers stood in by the site's own code. It checks the screen, not the live store.
+
+## 14.12 — an outside audit, and the second fix
+
+An outside audit ran 4,400 simulated scenarios on the production functions (4b21f0a7) and found three faults the
+first fix left. Each was reproduced here before it was fixed.
+
+| Finding | Why it happened | Now |
+|---|---|---|
+| Zero orders said as "there are orders" (40 of 550 in the audit) | a measured 0 was grouped with "few" and both read as "demand measured" | `demandOf` has ZERO; the title is "אפס הזמנות ב־30 יום" |
+| 1,999 → 2,000 still turned a positive answer into a warning (72 of 400) | with a search echo the count alone made "two signs" a warning; otherwise good → neutral | the results count changes one sentence of the line, never the tone, title, basis or light |
+| A green light beside "the demand weakens" (60) | the price light stayed green for a seller, and the home light was green with the direction unread | for a seller the price is a neutral fact; the home light is green only with orders measured AND rising, red when falling, yellow with the direction unread |
+
+Pinned by `tests/decisionLayer.test.mjs` "audit 1/2/3" over a grid of more than 5,000 cases.
+
+Also from the same audit:
+- The free key API said "the market is open / saturated" by the 2,000 line. It now names the reading ("under / over
+  the radar's line", a count of search results) and adds `conclusion` (INSUFFICIENT_DATA for a name), `demand`,
+  `evidence`, `method`, `limitations`. `market` keeps its values for existing callers.
+- "Radar V2 pages" failed on 429 from the function's own limiter (twice on 13.12; the last good copy stayed). The
+  reader now pauses between pages and waits out a 429, three times at most.
+- "Trend radar cancelled at 22:17" is the database kick cancelling GitHub's late duplicate of a morning that already
+  ran at 05:50 UTC (supabase/ops/radar_kick.sql). Not a fault; nothing changed.
+
+Limits that remain: the static /en page passes no weekly pace, so its light is yellow for every measured item; the
+hunter's one missing order reading of 13.12 stays unread (the store does not return that item).

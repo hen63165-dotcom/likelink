@@ -14,7 +14,9 @@ const EXAMPLE = `{
   "ok": true,
   "input": { "kind": "name", "phrase": "moon lamp" },
   "market": "OPEN",
-  "verdict": { "he": "השוק פתוח: …", "en": "Open: …" },
+  "verdict": { "he": "מתחת לקו של הרדאר: …", "en": "Under the radar's line: …" },
+  "conclusion": { "state": "INSUFFICIENT_DATA", "he": "…", "en": "…" },
+  "demand": "NOT_MEASURED",
   "measured": { "listings": 412, "listingsFrom": "aliexpress", "buzz": [], "buzzFrom": "google_us_suggestions" },
   "measuredAt": "2026-12-07T10:00:00.000Z",
   "forecasts": "paid_only",
@@ -89,7 +91,7 @@ export function KeysPage() {
           <h1 className="lx-profile-name">{L("הרדאר עונה גם למערכת שלכם", "The radar answers your system too")}</h1>
           <p className="lx-profile-bio" style={{ fontSize: 16, maxWidth: "60ch" }}>
             {L(
-              `מפתח אחד לכל חשבון, בחינם: שולחים שם של מוצר או קישור, ומקבלים מיד אם השוק פתוח, רווי או עם באז, לפי הכלל של הרדאר. עד ${FREE_KEY.perDay} בדיקות ביום.`,
+              `מפתח אחד לכל חשבון, בחינם: שולחים שם של מוצר או קישור, ומקבלים מיד את מספר התוצאות לשם מול הקו של הרדאר, את סימני החיפוש, ומה אפשר להסיק מהם. עד ${FREE_KEY.perDay} בדיקות ביום.`,
               `One key per account, free: send a product's name or link, and get at once whether its market is open, saturated or buzzing, by the radar's own rule. Up to ${FREE_KEY.perDay} checks a day.`,
             )}
           </p>
