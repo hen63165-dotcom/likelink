@@ -1,0 +1,54 @@
+name: Product memory
+
+# 🧠 Every morning's readings of every item, kept for good (memory/lib/memory.js). Beside the radars: it opens the
+# radar's state read only and writes only its own `product-memory` release. A push to its own working branch is a
+# dry run on the real state (counts in the log, nothing kept).
+on:
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: "Write nothing (counts only)"
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["Radar V3 hunter"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "41 11 * * *"
+  push:
+    branches: ["claude/product-memory**"]
+    paths: ["memory/**", "scripts/memory/**", ".github/workflows/product-memory.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: product-memory
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The radar's state, read only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          mkdir -p memory-state
+          gh release download radar --dir memory-state --pattern state.enc --clobber
+          node scripts/catalog/radar-state.mjs unpack memory-state
+      - name: Keep the day (a branch push or the dry input writes nothing)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+          DRY: ${{ (github.event_name == 'push' || github.ref != 'refs/heads/main' || inputs.dry == true) && '--dry' || '' }}
+        run: node scripts/memory/run.mjs memory-state memory-out $DRY
