@@ -181,3 +181,21 @@ the labelled true pairs), false splits and UNKNOWN share printed. Below the gate
 2. Who labels (a person's eye is required; the labelling can be done here from contact sheets, and a
    second pass by the owner on a sample would make it stronger).
 3. Whether phase 1b may start before 29.12 (it reads only and asks the store nothing) or waits.
+
+## 8. Built on 13.12 (phases 1a and 1b), and the first real numbers
+
+The owner approved building. Added, new files only: `dna/lib/` (evidence, match, cluster, eval),
+`scripts/dna/run.mjs`, `.github/workflows/product-dna.yml`, `tests/dna.test.mjs`. No existing file of
+any radar, workflow, table or setting was edited.
+
+Run 49048222747 (branch, read only, counts only), on the radar's 6,000 new listings:
+
+- title vectors 6,000; photo vectors 516 before, 1,316 after reading 800 store photos (0 failed);
+- 5,252 candidate pairs; verdicts: SAME 273, VARIANT 21, SIMILAR 536, UNKNOWN 1,630;
+- UNKNOWN is mostly an unread picture (1,593); 32 "same picture, other words"; 5 "prices far apart";
+- 228 identities over 471 listings (the biggest 5), 220 of them across different stores;
+- pairs with the exact same title: 727 → SAME 248, VARIANT 9, "same words, another picture" 143,
+  picture unread 327. Where both pictures were read, 36% of exact-title pairs show another picture.
+
+Not measured yet: precision and recall (phase 1c, labels by eye, then 1d). The gate decides; until it
+passes nothing of this engine is used by a radar or shown on the site.
