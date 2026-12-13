@@ -83,3 +83,21 @@ were reproduced here and are true. Fixed in PR 393, merge 82ed95de707cde38aab132
 
 Tests: 2,357 run, 2,355 passed, 0 failed, 2 skipped (no local Postgres), 0 cancelled.
 Rollback: revert 82ed95de; redeploy the loader to 4b21f0a7.
+
+## Update, 14.12 02:00 Israel — the product memory (package 5, first part)
+
+Gap named by the owner: data kept in limited windows, and no proven unified long-term memory per product.
+
+| Item | State |
+|---|---|
+| `memory/` engine, guarded run, workflow, docs — PR 394, merge e44fd7026bc1205eb2d0a4e88a8330d467d75262 | MERGED |
+| Dry run on the real state (branch, run 49177201171): 38 days, 867,164 readings, 0 conflicts | TESTED on real data |
+| First run on main (49177313092): release `product-memory` created; 2026-11.enc 4,631,817 B, 2026-12.enc 2,562,461 B, index.enc; "kept and read back" | LIVE_VERIFIED |
+| Second run on main (49177386562): "nothing new to keep", the three files' SHA-256 unchanged | LIVE_VERIFIED (append-only, idempotent) |
+| Runs by itself after the hunter each morning + 11:41 UTC fallback | first automatic run not yet seen |
+| "Over years" | NOT PROVEN: the rule prunes nothing; today it holds 2026-11-06 … 2026-12-13 |
+| Passport served by an API or a page | NOT BUILT (a function and a command only) |
+| One product across sellers / stores | BLOCKED by Product DNA's gate |
+
+Tests: 2,366 run, 2,364 passed, 0 failed, 2 skipped (no local Postgres).
+Rollback: revert e44fd702; delete the `product-memory` release.

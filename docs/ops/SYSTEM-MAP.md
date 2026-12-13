@@ -19,6 +19,7 @@ PARTIAL, BLOCKED, NOT_BUILT. A green run is technical success only; business suc
 | One answer / hype meter / home check | site + API | LIVE_VERIFIED (API), TESTED (screen) | docs/decision/README.md |
 | Free check key (`/keys`, `mode=keys`) | site + API | PARTIAL | exists; no evidence fields, no usage dashboard |
 | WhatsApp radar | API | BLOCKED | needs the owner's Meta secrets; never shown as active |
+| Product memory (every morning's readings, kept for good) | product-memory.yml → `product-memory` release | LIVE_VERIFIED | 38 days, 867,164 readings; second run changed nothing (14.12) |
 | Product Passport, lead-time research, developer portal, API v1 + OpenAPI, agent access, control centre | — | NOT_BUILT | packages 5–10 |
 
 Business validation (accuracy before the market, paying users, API use by outside companies): NOT VALIDATED.
