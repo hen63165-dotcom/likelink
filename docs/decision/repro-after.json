@@ -1,0 +1,107 @@
+[
+ {
+  "listings": 1998,
+  "scenario": "orders missing, trend missing",
+  "level": "QUIET",
+  "sellTitle": "חסר מידע להכרעה",
+  "sellTone": "pending",
+  "marketLabel": "שוק: מעט תוצאות לשם",
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
+ },
+ {
+  "listings": 1998,
+  "scenario": "500 orders, -20% a week",
+  "level": "EARLY",
+  "sellTitle": "הביקוש נחלש",
+  "sellTone": "warn",
+  "marketLabel": "שוק: מעט תוצאות לשם",
+  "homeLight": "green",
+  "homeName": "יש הזמנות, מעט תוצאות"
+ },
+ {
+  "listings": 1999,
+  "scenario": "orders missing, trend missing",
+  "level": "QUIET",
+  "sellTitle": "חסר מידע להכרעה",
+  "sellTone": "pending",
+  "marketLabel": "שוק: מעט תוצאות לשם",
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
+ },
+ {
+  "listings": 1999,
+  "scenario": "500 orders, -20% a week",
+  "level": "EARLY",
+  "sellTitle": "הביקוש נחלש",
+  "sellTone": "warn",
+  "marketLabel": "שוק: מעט תוצאות לשם",
+  "homeLight": "green",
+  "homeName": "יש הזמנות, מעט תוצאות"
+ },
+ {
+  "listings": 2000,
+  "scenario": "orders missing, trend missing",
+  "level": "KNOWN",
+  "sellTitle": "חסר מידע להכרעה",
+  "sellTone": "pending",
+  "marketLabel": "שוק: הרבה תוצאות לשם",
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
+ },
+ {
+  "listings": 2000,
+  "scenario": "500 orders, -20% a week",
+  "level": "KNOWN",
+  "sellTitle": "הביקוש נחלש",
+  "sellTone": "warn",
+  "marketLabel": "שוק: הרבה תוצאות לשם",
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
+ },
+ {
+  "listings": 2001,
+  "scenario": "orders missing, trend missing",
+  "level": "KNOWN",
+  "sellTitle": "חסר מידע להכרעה",
+  "sellTone": "pending",
+  "marketLabel": "שוק: הרבה תוצאות לשם",
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
+ },
+ {
+  "listings": 2001,
+  "scenario": "500 orders, -20% a week",
+  "level": "KNOWN",
+  "sellTitle": "הביקוש נחלש",
+  "sellTone": "warn",
+  "marketLabel": "שוק: הרבה תוצאות לשם",
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
+ },
+ {
+  "listings": 2002,
+  "scenario": "orders missing, trend missing",
+  "level": "KNOWN",
+  "sellTitle": "חסר מידע להכרעה",
+  "sellTone": "pending",
+  "marketLabel": "שוק: הרבה תוצאות לשם",
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
+ },
+ {
+  "listings": 2002,
+  "scenario": "500 orders, -20% a week",
+  "level": "KNOWN",
+  "sellTitle": "הביקוש נחלש",
+  "sellTone": "warn",
+  "marketLabel": "שוק: הרבה תוצאות לשם",
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
+ },
+ {
+  "note": "Number(null)",
+  "value": 0,
+  "Number('')": 0
+ }
+]

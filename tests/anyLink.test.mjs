@@ -131,7 +131,7 @@ test("the product measured is the product typed: another one never gets a light 
   assert.doesNotMatch(T.otherProductLine(T.measuredOf(ans, en), { phrase: "wall lamp" }).he, NO_WORD);
   for (const f of ["src/components/discover/radarHome.jsx", "public/v2-check.js"]) assert.match(read(f), /m\.sure === false \|\| matchOf\(/, `${f}: another product gets no light`);
   assert.deepEqual(S.measuredOf(ans, he), T.measuredOf(ans, he));
-  assert.equal(T.TRAP_READINGS.BUZZING.he, "מדברים עליו ברשתות", "BUZZING says what is measured (buzz words), never a rise");
+  assert.equal(T.TRAP_READINGS.BUZZING.he, "סימני עניין בחיפוש", "BUZZING says what is measured (words typed into search), never a rise and never talk on a network");
   for (const f of ["src/components/discover/radarHome.jsx", "public/v2-check.js"]) assert.doesNotMatch(read(f), /נבדק עכשיו/, "a reading can be up to half an hour old (the cache)");
 });
 

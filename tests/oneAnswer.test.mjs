@@ -28,13 +28,17 @@ test("the buyer's answer follows the radar's own price verdict", () => {
 });
 
 test("the seller's answer follows the market and the direction", () => {
-  assert.equal(oneAnswer({ role: "sell", hype: { level: "EARLY", listings: 640 }, weekPct: 35 }).title, "הזדמנות: השוק פתוח והמוצר עולה");
-  assert.equal(oneAnswer({ role: "sell", hype: { level: "QUIET", listings: 120 } }).title, "השוק פתוח");
-  assert.equal(oneAnswer({ role: "sell", hype: { level: "BUZZING" } }).title, "הבאז מתחיל");
-  const sat = oneAnswer({ role: "sell", hype: { level: "KNOWN", listings: 18420 } });
-  assert.equal(sat.title, "השוק רווי");
-  assert.equal(sat.tone, "warn");
-  assert.match(sat.lights[0].text, /18,420 מודעות דומות/);
+  // 13.12 (the owner's directive): the title is a decision over the market, the demand and the direction. The old
+  // titles "השוק פתוח" / "השוק רווי" came from the results count alone (1,999 open, 2,000 saturated) and are gone:
+  // a count with no measured demand gives no conclusion, on either side of the line.
+  assert.equal(oneAnswer({ role: "sell", hype: { level: "EARLY", listings: 640 }, weekPct: 35 }).title, "ההזמנות עולות ומעט תוצאות לשם");
+  assert.equal(oneAnswer({ role: "sell", hype: { level: "QUIET", listings: 120 } }).title, "חסר מידע להכרעה");
+  assert.equal(oneAnswer({ role: "sell", hype: { level: "BUZZING", demand: "BUYERS" } }).title, "סימני באז בחיפוש");
+  const many = oneAnswer({ role: "sell", hype: { level: "KNOWN", listings: 18420 } });
+  assert.equal(many.title, "חסר מידע להכרעה");
+  assert.equal(many.tone, "pending");
+  assert.match(many.lights[0].text, /18,420 תוצאות חיפוש/);
+  assert.equal(oneAnswer({ role: "sell", hype: { level: "EVERYWHERE", listings: 18420, demand: "BUYERS" } }).tone, "warn");
   assert.equal(oneAnswer({ role: "sell", hype: null }).tone, "pending");
   // A saturated market is information for a buyer, never a reason to wait.
   assert.equal(marketLight({ level: "EVERYWHERE" }, { role: "buy" }).tone, "fair");

@@ -364,7 +364,7 @@ function HeroCheck() {
   const [noTile, setNoTile] = useState(() => new Set());
   const tap = (s) => { const link = sampleLink(s.item); setPicked(s.item); setText(link); run(link); };
   const r = st.reading;
-  const light = r ? lightOf(r.level) : null;
+  const light = r ? lightOf(r) : null;
   return (
     <div className="v2h-check">
       <form className="v2h-check-form" onSubmit={(e) => { e.preventDefault(); run(text); }}>
