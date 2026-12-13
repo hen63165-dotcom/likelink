@@ -37,6 +37,8 @@ export function marketLight(hype, { role = "buy" } = {}) {
   const counted = n ? `${n} תוצאות חיפוש לשם באליאקספרס (הקו של הרדאר: ${line})` : null;
   if (!hype) return { id: "market", tone: "pending", label: "שוק", text: "נמדד עכשיו…" };
   if (level === "MEASURING") return { id: "market", tone: "pending", label: "שוק", text: "הבדיקה הבאה תשלים את המדידה" };
+  // 14.12: the short name belongs mostly to another kind of product, so its count is no reading of this item.
+  if (level === "OTHER_KIND") return { id: "market", tone: "pending", label: "שוק: השם משותף לסוגי מוצר אחרים", text: `רוב התוצאות לשם ״${hype.phrase || ""}״ שייכות לקטגוריה אחרת בחנות, ולכן הספירה נשארת מחוץ לתשובה` };
   const quiet = "וחיפושי גוגל בארה״ב שקטים סביבו";
   const echo = "ובחיפושי גוגל בארה״ב מצרפים לשם שלו טיקטוק, ויראלי או אמזון (סימן עקיף)";
   if (level === "EARLY" || level === "QUIET") return { id: "market", tone: "fair", label: "שוק: מעט תוצאות לשם", text: `${counted || "מעט תוצאות חיפוש לשם"}, ${quiet}` };
@@ -69,14 +71,15 @@ export function sellDecision({ hype, market, direction, weekPct }) {
   const many = hype?.level === "KNOWN" || hype?.level === "EVERYWHERE";
   const echo = hype?.level === "BUZZING" || hype?.level === "EVERYWHERE";
   const demand = demandState(hype, weekPct);
-  const results = many ? "יש הרבה תוצאות חיפוש לשם, ולכן כדאי לבדוק מחיר ובידול מול התוצאות הראשונות." : "יש מעט תוצאות חיפוש לשם.";
+  const results = hype?.level === "OTHER_KIND" ? "השם הקצר של המוצר משותף לסוגי מוצר אחרים, ולכן ספירת התוצאות נשארת מחוץ לתשובה." : many ? "יש הרבה תוצאות חיפוש לשם, ולכן כדאי לבדוק מחיר ובידול מול התוצאות הראשונות." : "יש מעט תוצאות חיפוש לשם.";
   const echoed = echo ? " בגוגל בארה״ב מצרפים לשם טיקטוק, ויראלי או אמזון: סימן עקיף." : "";
   const noWeek = Number.isFinite(weekPct) ? [] : ["כיוון ההזמנות בשבוע"];
-  if (market.tone === "pending") return { tone: "pending", basis: "INSUFFICIENT_DATA", title: "השוק נמדד עכשיו", line: "עוד רגע: כמה תוצאות יש לשם, ומה מקלידים לידו בגוגל בארה״ב.", missing: ["מספר התוצאות לשם", "סימני החיפוש"], next: "הבדיקה הבאה תשלים את המדידה." };
+  if (market.tone === "pending" && hype?.level !== "OTHER_KIND") return { tone: "pending", basis: "INSUFFICIENT_DATA", title: "השוק נמדד עכשיו", line: "עוד רגע: כמה תוצאות יש לשם, ומה מקלידים לידו בגוגל בארה״ב.", missing: ["מספר התוצאות לשם", "סימני החיפוש"], next: "הבדיקה הבאה תשלים את המדידה." };
   if (direction.tone === "warn") return { tone: "warn", basis: "INFERENCE", title: "הביקוש נחלש", line: `ההזמנות ירדו השבוע (${signed(weekPct)}). זה הנתון שמכריע כאן, בכל מספר תוצאות.`, missing: [], next: "כדאי לחכות לשבוע שבו ההזמנות חוזרות לעלות, או לבדוק מוצר אחר." };
   if (direction.tone === "good") return { tone: "good", basis: "INFERENCE", title: "ההזמנות עולות השבוע", line: `ההזמנות עלו השבוע (${signed(weekPct)}). ${results}${echoed} מדידה של היום, והשבוע הבא יראה אם היא מחזיקה.`, missing: [], next: "כדאי לבדוק שוב בעוד כמה ימים לפני הזמנת מלאי גדול." };
   if (direction.tone === "fair") return { tone: "fair", basis: "OBSERVED_SIGNAL", title: "ההזמנות יציבות השבוע", line: `ההזמנות כמעט בלי שינוי השבוע (${signed(weekPct)}). ${results}${echoed}`, missing: [], next: "כדאי לעקוב שבוע נוסף ולראות לאן הכיוון נוטה." };
   if (demand === null && echo) return { tone: "fair", basis: "OBSERVED_SIGNAL", title: "סימני באז בחיפוש", line: `בגוגל בארה״ב מצרפים לשם טיקטוק, ויראלי או אמזון: סימן עקיף. ${results} הביקוש עצמו עוד בדרך למדידה.`, missing: ["הזמנות של המוצר עצמו", ...noWeek], next: "בדקו קישור של המוצר עצמו, והרדאר ימדוד את ההזמנות שלו." };
+  if (demand === null && hype?.level === "OTHER_KIND") return { tone: "pending", basis: "INSUFFICIENT_DATA", title: "חסר מידע להכרעה", line: results, missing: ["שם שמזהה את המוצר הזה בלבד", "הזמנות של המוצר עצמו", ...noWeek], next: "כתבו שם מדויק יותר של המוצר, והרדאר ימדוד אותו." };
   if (demand === null) return { tone: "pending", basis: "INSUFFICIENT_DATA", title: "חסר מידע להכרעה", line: "נמדד מספר התוצאות לשם, והביקוש עצמו עוד בדרך. מספר תוצאות לבדו הוא חלק מהתמונה.", missing: ["הזמנות של המוצר עצמו", ...noWeek], next: "בדקו קישור של המוצר עצמו, והרדאר ימדוד את ההזמנות שלו." };
   if (demand === "ZERO") return { tone: "fair", basis: "OBSERVED_SIGNAL", title: "אפס הזמנות ב־30 יום", line: `החנות מדווחת על אפס הזמנות למודעה הזאת ב־30 הימים האחרונים. ${results}${echoed}`, missing: noWeek, next: "מודעה חדשה מתחילה מאפס: כדאי לבדוק שוב בעוד שבוע, או לבדוק מודעה אחרת של אותו מוצר." };
   if (demand === "FEW") return { tone: "fair", basis: "OBSERVED_SIGNAL", title: "מעט הזמנות למוצר", line: `החנות מדווחת על מעט הזמנות למודעה הזאת ב־30 הימים האחרונים. ${results}${echoed}`, missing: noWeek, next: "כדאי לעקוב אחרי כיוון ההזמנות לפני שמזמינים מלאי." };

@@ -33,7 +33,7 @@ import { brandTitle, firstLink, isCreatorLink, isStoreLink, itemIdIn, magicRepor
 import { guessCategory, hasBrandName, isNotListedKind } from "../../src/lib/growth/deals.js";
 import { moreBrandName } from "../../src/lib/growth/storeGate.js";
 import { findAttempts, findResults, parseFind } from "../../src/lib/growth/findOnAli.js";
-import { hypeOf, hypePhrase, measuredNumber } from "../../src/lib/growth/hypeMeter.js";
+import { hypeOf, hypePhrase, measuredNumber, phraseCandidates, identityOf } from "../../src/lib/growth/hypeMeter.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
 import { linkWords } from "../../src/lib/v2/trapCheck.js";
 
@@ -155,25 +155,36 @@ async function suggestionsFor(phrase, { fetchImpl, now }) {
   } catch { return null; }
 }
 export async function measureHype(itemId, x, { env, fetchImpl, now, sleep }) {
-  let phrase = null;
-  let listings = null;
+  let candidates = [];
+  let item = {};
   try {
     const en = await aeCall("aliexpress.affiliate.productdetail.get", { product_ids: itemId, target_currency: "USD", target_language: "EN", country: "IL", tracking_id: env.ALIEXPRESS_TRACKING_ID }, { env, fetchImpl, now, sleep });
     const p = arr(en?.aliexpress_affiliate_productdetail_get_response?.resp_result?.result?.products?.product).find((y) => String(y?.product_id) === itemId);
-    phrase = p ? hypePhrase(String(p.product_title || "")) : null;
-  } catch { phrase = null; }
-  if (phrase) {
+    candidates = p ? phraseCandidates(String(p.product_title || "")) : [];
+    item = { c1: String(p?.first_level_category_id || ""), c2: String(p?.second_level_category_id || "") };
+  } catch { candidates = []; }
+  // Which name is this item's? Each candidate (the most specific first, three at most) is asked once, and the
+  // first whose results sit mostly in the item's own store category is the one measured. When none does, the
+  // answer says so (OTHER_KIND) instead of reporting another product's count as this one's.
+  let phrase = null, listings = null, identity = null;
+  for (const cand of candidates) {
+    let count = null, id = { state: "NOT_CHECKED", same: null, of: null, by: null };
     try {
-      const q = await aeCall("aliexpress.affiliate.product.query", { keywords: phrase, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "1" }, { env, fetchImpl, now, sleep });
+      const q = await aeCall("aliexpress.affiliate.product.query", { keywords: cand, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "EN", ship_to_country: "IL", page_size: "20" }, { env, fetchImpl, now, sleep });
       const rr = q?.aliexpress_affiliate_product_query_response?.resp_result;
-      if (Number(rr?.resp_code) === 200) listings = measuredNumber(rr.result?.total_record_count);
-    } catch { listings = null; }
+      if (Number(rr?.resp_code) === 200) {
+        count = measuredNumber(rr.result?.total_record_count);
+        id = identityOf(item, arr(rr.result?.products?.product).map((y) => ({ c1: String(y?.first_level_category_id || ""), c2: String(y?.second_level_category_id || "") })));
+      }
+    } catch { count = null; }
+    phrase = cand; listings = count; identity = id;
+    if (id.state === "CONFIRMED") break;
   }
-  const suggestions = phrase ? await suggestionsFor(phrase, { fetchImpl, now }) : null;
+  const suggestions = phrase && identity?.state !== "OTHER_KIND" ? await suggestionsFor(phrase, { fetchImpl, now }) : null;
   // A missing order count stays missing (Number(null) is 0: it would read as a measured zero).
-  const h = hypeOf({ phrase, suggestions, listings, orders: measuredNumber(x?.lastest_volume) });
+  const h = hypeOf({ phrase, suggestions, listings, orders: measuredNumber(x?.lastest_volume), identity });
   // Only what the page prints: the level, its words, the phrase, the networks and the listings count.
-  return { level: h.level, he: h.he, en: h.en, hint: h.hint, phrase: h.phrase, buzz: h.buzz, listings: h.listings, demand: h.demand, lines: h.lines, evidence: h.evidence, method: h.method, line: h.line, measuredAt: new Date(now).toISOString() };
+  return { level: h.level, he: h.he, en: h.en, hint: h.hint, phrase: h.phrase, buzz: h.buzz, listings: h.listings, demand: h.demand, identity: h.identity || identity || null, lines: h.lines, evidence: h.evidence, method: h.method, line: h.line, measuredAt: new Date(now).toISOString() };
 }
 
 /**
