@@ -106,7 +106,7 @@ export const RULE_TEXT = Object.freeze({
 export function marketVerdict(hype) {
   const listings = Number.isFinite(hype?.listings) ? hype.listings : null;
   const buzz = Array.isArray(hype?.buzz) ? hype.buzz : null;
-  if (!hype || hype.level === "MEASURING" || listings === null || buzz === null || !hype.phrase) return "UNMEASURED";
+  if (!hype || hype.level === "MEASURING" || hype.level === "OTHER_KIND" || listings === null || buzz === null || !hype.phrase) return "UNMEASURED";
   if (listings > MARKET_LINE) return "SATURATED";
   if (buzz.length) return "BUZZ";
   return "OPEN";

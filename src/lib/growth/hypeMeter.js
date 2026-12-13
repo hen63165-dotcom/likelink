@@ -28,6 +28,39 @@ export function hypePhrase(title = "") {
   return all.find((p) => PRODUCT_NOUNS.has(p.split(" ").at(-1))) || all[0] || null;
 }
 
+/**
+ * The names to try for an item, most specific first (pure): the three-word phrases around the product phrase,
+ * then the two-word phrase itself. 14.12, an outside audit: a Montessori toy shaped as a tissue box was measured
+ * as "tissue box", so the count and the search signs belonged to plain tissue boxes — another product. Which
+ * candidate really names the item is decided by the store's own categories (identityOf), never by the words alone.
+ */
+export function phraseCandidates(title = "", { max = 3 } = {}) {
+  const pairs = [...phrasesOf(String(title || ""))];
+  const base = hypePhrase(title);
+  if (!base) return [];
+  const k = pairs.indexOf(base);
+  const [a, b] = base.split(" ");
+  const out = [];
+  const before = k > 0 && pairs[k - 1].split(" ")[1] === a ? `${pairs[k - 1].split(" ")[0]} ${base}` : null;
+  const after = k >= 0 && pairs[k + 1] && pairs[k + 1].split(" ")[0] === b ? `${base} ${pairs[k + 1].split(" ")[1]}` : null;
+  for (const p of [before, after, base]) if (p && !out.includes(p)) out.push(p);
+  return out.slice(-Math.max(1, max));
+}
+
+/**
+ * Whether the store's answer for a name is about the same kind of thing as the item (pure). The store puts every
+ * listing in a category; when more than half of the first results sit in the item's own category the name is
+ * CONFIRMED for it, otherwise it names another kind (OTHER_KIND). No category on either side: NOT_CHECKED, which
+ * is never a confirmation. A majority is the whole rule; no number is tuned.
+ */
+export function identityOf(item = {}, results = []) {
+  const level = item?.c2 ? "c2" : item?.c1 ? "c1" : null;
+  const cats = (Array.isArray(results) ? results : []).map((r) => String(r?.[level] || "")).filter(Boolean);
+  if (!level || !cats.length) return { state: "NOT_CHECKED", same: null, of: cats.length || null, by: null };
+  const same = cats.filter((c) => c === String(item[level])).length;
+  return { state: same * 2 > cats.length ? "CONFIRMED" : "OTHER_KIND", same, of: cats.length, by: level === "c2" ? "store_subcategory" : "store_category" };
+}
+
 export const HYPE = Object.freeze({
   manyListings: 2000, // as the radar's fresh check (freshRisers FRESH.maxSimilar): many sellers already
   buyers: 300, // 30-day orders from which an item has real buyers (the radar's pick bar)
@@ -39,6 +72,7 @@ export const HYPE_LEVELS = Object.freeze({
   KNOWN: Object.freeze({ he: "🏪 הרבה תוצאות, חיפוש שקט", en: "🏪 Many results, quiet search", hint: "הרבה תוצאות חיפוש לשם בחנות, וחיפושי גוגל בארה״ב שקטים סביבו כרגע" }),
   EARLY: Object.freeze({ he: "🌱 יש הזמנות, מעט תוצאות", en: "🌱 Orders exist, few results", hint: "החנות מדווחת על הזמנות למוצר, מעט תוצאות חיפוש לשם, וחיפושי גוגל בארה״ב עוד שקטים סביבו" }),
   QUIET: Object.freeze({ he: "🤫 עוד שקט", en: "🤫 Still quiet", hint: "מעט תוצאות חיפוש לשם, וחיפושי גוגל בארה״ב שקטים סביבו" }),
+  OTHER_KIND: Object.freeze({ he: "🔎 השם משותף לסוגי מוצר אחרים", en: "🔎 The name is shared with other kinds of product", hint: "רוב התוצאות לשם הקצר של המוצר שייכות לקטגוריה אחרת בחנות, ולכן הספירה וסימני החיפוש נשארים מחוץ לתשובה" }),
   MEASURING: Object.freeze({ he: "⏳ נמדד עכשיו", en: "⏳ Being measured", hint: "הבדיקה הבאה תשלים את המדידה" }),
 });
 
@@ -113,12 +147,17 @@ export function buzzOf(suggestions) {
  * The level from today's measurements (pure; tested). `suggestions` null = Google did not answer,
  * `listings` null = the store did not answer: either one missing → MEASURING, never a guess.
  */
-export function hypeOf({ phrase = null, suggestions = null, listings = null, orders = null } = {}, { rules = HYPE } = {}) {
+export function hypeOf({ phrase = null, suggestions = null, listings = null, orders = null, identity = null } = {}, { rules = HYPE } = {}) {
   const buzz = buzzOf(suggestions);
   const n = measuredNumber(listings);
   const demand = demandOf(orders, { rules });
   const method = { method: "hype-2", line: rules.manyListings };
   if (!phrase || buzz === null || n === null) return { level: "MEASURING", ...HYPE_LEVELS.MEASURING, phrase: phrase || null, buzz: buzz || [], listings: n, demand, lines: [], evidence: evidenceOf({ buzz, listings: n, orders }), ...method };
+  if (identity?.state === "OTHER_KIND") {
+    // The name measured is another kind of product: its count and search signs say nothing about this item.
+    const lines = [`מתוך ${identity.of} התוצאות הראשונות לשם ״${phrase}״, ${identity.same} מאותה קטגוריה של המוצר בחנות.`];
+    return { level: "OTHER_KIND", ...HYPE_LEVELS.OTHER_KIND, phrase, buzz: [], listings: null, demand, identity, lines, evidence: evidenceOf({ buzz: null, listings: null, orders }), ...method };
+  }
   const many = n >= rules.manyListings;
   const level = buzz.length ? (many ? "EVERYWHERE" : "BUZZING") : many ? "KNOWN" : demand === "BUYERS" ? "EARLY" : "QUIET";
   const lines = [
@@ -127,7 +166,8 @@ export function hypeOf({ phrase = null, suggestions = null, listings = null, ord
       : `בגוגל בארה״ב ההשלמות של ״${phrase}״ שקטות (עוד שקט סביב טיקטוק, ויראלי ואמזון).`,
     `${n.toLocaleString("he-IL")} תוצאות חיפוש באליאקספרס לשם ״${phrase}״.`,
   ];
-  return { level, ...HYPE_LEVELS[level], phrase, buzz, listings: n, demand, lines, evidence: evidenceOf({ buzz, listings: n, orders }), ...method };
+  if (identity?.state === "CONFIRMED") lines.push(`${identity.same} מתוך ${identity.of} התוצאות הראשונות לשם הזה הן מאותה קטגוריה של המוצר בחנות.`);
+  return { level, ...HYPE_LEVELS[level], phrase, buzz, listings: n, demand, ...(identity ? { identity } : {}), lines, evidence: evidenceOf({ buzz, listings: n, orders }), ...method };
 }
 
 /** One short line to share with a friend (pure): the level and what was measured, nothing promised. */
