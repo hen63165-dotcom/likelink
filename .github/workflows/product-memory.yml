@@ -50,5 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+          # The site's own API, straight at the Edge function (as the hourly dispatcher does).
+          MEMORY_SERVE_URL: https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=memory-put
           DRY: ${{ (github.event_name == 'push' || github.ref != 'refs/heads/main' || inputs.dry == true) && '--dry' || '' }}
         run: node scripts/memory/run.mjs memory-state memory-out $DRY

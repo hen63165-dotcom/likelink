@@ -173,7 +173,7 @@ test("beside the radars: it imports nothing of them, nothing of theirs loads it,
   for (const f of ["memory/lib/memory.js", "memory/lib/vault.js", "scripts/memory/run.mjs"]) {
     const imports = [...read(f).matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
     for (const i of imports) assert.ok(i.startsWith("node:") || /^(\.\.\/)+memory\/lib\/|^\.\/(memory|vault)\.js$/.test(i), `${f} imports ${i}`);
-    assert.doesNotMatch(read(f), /fetch\(|https?:\/\/(?!github\.com)/, `${f} asks no site`);
+    assert.doesNotMatch(read(f), /https?:\/\/(?!github\.com)/, `${f} names no site: the serving address comes from the workflow`);
   }
   const wf = read(".github/workflows/product-memory.yml");
   assert.match(wf, /gh release download radar --dir memory-state --pattern state\.enc/);
@@ -188,4 +188,101 @@ test("beside the radars: it imports nothing of them, nothing of theirs loads it,
     for (const f of walk(dir)) assert.doesNotMatch(read(f), /memory\/lib\/(memory|vault)\.js|scripts\/memory\//, `${f} loads the memory`);
   }
   assert.ok(existsSync(new URL("../docs/memory/README.md", import.meta.url)));
+});
+
+// ── The memory through the API (memory/lib/serve.js, api/_utils/keysHandler.mjs op=passport / op=memory-put) ──
+import { SERVE, cleanRow, groupOf, groupRows, publicPassport, servingRows } from "../memory/lib/serve.js";
+import { createKeysHandler, hashKey, newFreeKey, KEYS_KEY, MEMORY_INDEX_KEY, memoryGroupKey } from "../api/_utils/keysHandler.mjs";
+import { publishServe } from "../scripts/memory/run.mjs";
+
+const monthShards = () => { const found = daysIn(state1); return ["2026-11", "2026-12"].map((m) => appendDays(emptyShard(m), Object.fromEntries(Object.entries(found).filter(([d]) => d.startsWith(m)))).shard); };
+
+test("the serving copy: one row a listing, in its group, and only what may leave the server", () => {
+  const rows = servingRows(monthShards());
+  assert.deepEqual(rows[A], { f: "2026-11-29", l: "2026-12-01", n: 3, p: [19.9, 24.9, 22.4, 19.9, "2026-12-01", 2], o: ["2026-11-29", 120, "2026-12-01", 0, 3] });
+  assert.deepEqual(rows[B], { f: "2026-12-01", l: "2026-12-01", n: 1, p: null, o: ["2026-12-01", 900, "2026-12-01", 900, 1] });
+  const groups = groupRows(rows);
+  assert.equal(Object.keys(groups).length, SERVE.groups);
+  assert.ok(A in groups[groupOf(A)]);
+  assert.equal(groupOf("abc"), null);
+  const p = publicPassport(A, rows[A], { firstDay: "2026-11-29", lastDay: "2026-12-01" });
+  assert.equal(p.status, "IN_MEMORY");
+  assert.deepEqual(p.price_ils, { low: 19.9, high: 24.9, usual: 22.4, last: 19.9, last_day: "2026-12-01", readings: 2, kind: "VERIFIED_FACT", status: "MEASURED_VALUE" });
+  assert.deepEqual(p.demand, { state_at_last_reading: "ZERO", last_day: "2026-12-01", readings: 3, change_between_first_and_last_reading: { from: "2026-11-29", to: "2026-12-01", pct: -100 }, kind: "VERIFIED_FACT", status: "MEASURED_ZERO" });
+  assert.doesNotMatch(JSON.stringify(p), /"120"|:120[,}]|:140[,}]/, "the order counts stay on the server");
+  const b = publicPassport(B, rows[B], {});
+  assert.deepEqual([b.demand.state_at_last_reading, b.demand.change_between_first_and_last_reading, b.price_ils.status], ["BUYERS", null, "NOT_MEASURED"]);
+  assert.doesNotMatch(JSON.stringify(b), /900/);
+  const none = publicPassport("999999", null, {});
+  assert.equal(none.status, "NOT_IN_MEMORY");
+  assert.match(none.note, /says nothing about the product/);
+  assert.ok(p.limitations.some((l) => /not the product's first day in the world/.test(l)));
+  assert.equal("first_seen" in p, false);
+  for (const bad of [null, {}, { f: "x", l: "2026-12-01", n: 1, p: null, o: null }, { f: "2026-12-02", l: "2026-12-01", n: 1, p: null, o: ["2026-12-01", 1, "2026-12-01", 1, 1] }, { f: "2026-12-01", l: "2026-12-01", n: 1, p: null, o: null }, { f: "2026-12-01", l: "2026-12-01", n: 1, p: [1, 2], o: null }]) assert.equal(cleanRow(bad), null);
+});
+
+function apiWith(seed = {}) {
+  const kv = new Map(Object.entries(seed));
+  let clock = Date.parse("2026-12-14T10:00:00Z");
+  const key = newFreeKey();
+  kv.set(KEYS_KEY, { [hashKey(key)]: { id: "k1", userId: "u1", createdAt: "2026-12-01T00:00:00Z" } });
+  const handler = createKeysHandler({ kvGet: async (k) => (kv.has(k) ? structuredClone(kv.get(k)) : null), kvSet: async (k, v) => { kv.set(k, structuredClone(v)); }, verifyToken: async () => null, env: { AUTOPILOT_SECRET: "machine-secret-123" }, fetchImpl: async () => { throw new Error("the passport asks no store"); }, now: () => clock, sleep: async () => {} });
+  const call = async ({ op, method = "GET", item, auth, body }) => {
+    const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = b; }, status(c) { this.statusCode = c; return this; }, json(o) { this.body = JSON.stringify(o); } };
+    const qs = new URLSearchParams({ mode: "keys", op, ...(item !== undefined ? { item } : {}) });
+    const req = { method, url: `/api/store?${qs}`, headers: { ...(auth ? { authorization: `Bearer ${auth}` } : {}), ...(body ? { "content-type": "application/json" } : {}) }, body };
+    await handler(req, res);
+    return { status: res.statusCode, json: JSON.parse(res.body || "{}") };
+  };
+  return { kv, key, call, tick: (ms) => { clock += ms; } };
+}
+
+test("the machine door fills the serving copy: machine auth only, every row checked, read back", async () => {
+  const api = apiWith();
+  const groups = groupRows(servingRows(monthShards()));
+  const g = groupOf(A);
+  assert.deepEqual([(await api.call({ op: "memory-put", method: "POST", body: { groups } })).status, (await api.call({ op: "memory-put", method: "POST", auth: api.key, body: { groups } })).status, (await api.call({ op: "memory-put", method: "GET", auth: "machine-secret-123" })).status], [404, 404, 404]);
+  assert.equal(api.kv.has(memoryGroupKey(g)), false);
+  const bad = { ...groups, [g]: { ...groups[g], "123456": { f: "2026-12-01", l: "2026-12-01", n: 1, p: null, o: ["2026-12-01", 1, "2026-12-01", 1, 1] }, [C]: { junk: true } }, zz: { [A]: groups[g][A] } };
+  const r = await api.call({ op: "memory-put", method: "POST", auth: "machine-secret-123", body: { groups: bad, index: { items: 2, coverage: { firstDay: "2026-11-29", lastDay: "2026-12-01" } } } });
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.json.rows, r.json.indexed, r.json.groups], [2, true, SERVE.groups]);
+  assert.ok(r.json.refused >= 2, "a row in the wrong group, a malformed row and a bad group name are refused");
+  assert.deepEqual(Object.keys(api.kv.get(memoryGroupKey(g))).sort(), [A, B].filter((id) => groupOf(id) === g).sort());
+  assert.equal(api.kv.get(MEMORY_INDEX_KEY).version, SERVE.version);
+});
+
+test("the passport endpoint: a key, the daily allowance, and facts with their limits", async () => {
+  const api = apiWith();
+  assert.equal((await api.call({ op: "passport", item: A })).status, 401);
+  assert.equal((await api.call({ op: "passport", item: A, auth: "llf_wrong" })).status, 401);
+  assert.equal((await api.call({ op: "passport", item: "hello", auth: api.key })).json.error, "item_required");
+  assert.equal((await api.call({ op: "passport", item: A, auth: api.key })).json.error, "memory_not_published");
+  await api.call({ op: "memory-put", method: "POST", auth: "machine-secret-123", body: { groups: groupRows(servingRows(monthShards())), index: { items: 2, coverage: { firstDay: "2026-11-29", lastDay: "2026-12-01" } } } });
+  const r = await api.call({ op: "passport", item: A, auth: api.key });
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.json.status, r.json.first_read_by_radar, r.json.days_read, r.json.price_ils.usual, r.json.demand.state_at_last_reading], ["IN_MEMORY", "2026-11-29", 3, 22.4, "ZERO"]);
+  assert.deepEqual([r.json.memory.first_day, r.json.memory.last_day], ["2026-11-29", "2026-12-01"]);
+  assert.equal(r.json.usage.today, 1, "a passport counts toward the key's day");
+  const byLink = await api.call({ op: "passport", item: `https://www.aliexpress.com/item/${B}.html?x=1`, auth: api.key });
+  assert.deepEqual([byLink.json.item, byLink.json.demand.state_at_last_reading], [B, "BUYERS"]);
+  const missing = await api.call({ op: "passport", item: "1005009999999999", auth: api.key });
+  assert.deepEqual([missing.status, missing.json.status], [200, "NOT_IN_MEMORY"]);
+  assert.equal((await api.call({ op: "passport", method: "POST", item: A, auth: api.key })).status, 405);
+  const vercel = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.equal(vercel.rewrites.find((x) => x.source === "/api/keys/passport").destination, "/api/store?mode=keys&op=passport");
+});
+
+test("the morning run sends the serving copy, and a refused send is reported, never hidden", async () => {
+  const rel = fakeRelease();
+  go(rel, state1);
+  const api = apiWith();
+  const viaApi = async (url, init) => { const r = await api.call({ op: "memory-put", method: "POST", auth: init.headers.authorization.replace("Bearer ", ""), body: JSON.parse(init.body) }); return { status: r.status, json: async () => r.json }; };
+  const logs = [];
+  const sent = await publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y", token: "machine-secret-123", fetchImpl: viaApi, log: (l) => logs.push(l), run: rel.run });
+  assert.deepEqual([sent.sent, sent.listings], [true, 2]);
+  assert.equal((await api.call({ op: "passport", item: A, auth: api.key })).json.status, "IN_MEMORY");
+  assert.doesNotMatch(logs.join("\n"), new RegExp(`${A}|${B}`));
+  await assert.rejects(() => publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y", token: "wrong", fetchImpl: viaApi, log: () => {}, run: rel.run }), /serve_refused:404/);
+  assert.deepEqual(await publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y", token: "t", fetchImpl: viaApi, log: () => {}, run: fakeRelease().run }), { sent: false });
 });
