@@ -2,6 +2,7 @@
 //
 // Pretty URLs (vercel.json, applied by the Edge adapter too):
 //   GET /api/keys/check?q=<a product's name or link>   Authorization: Bearer llf_…   → the market verdict
+//   GET /api/keys/passport?item=<item number or item link>   Authorization: Bearer llf_…   → the listing's passport
 //   GET /api/keys/forecasts                                                          → 402: paying subscribers only
 // Account (Supabase session, the site's own sign-in):
 //   GET  op=mine     · the account's live key: prefix, when made, today's checks (never the key itself)
@@ -21,6 +22,8 @@ import { readBody } from "./readBody.mjs";
 import { measureHype, measureName, namePhrase, resolveMagicLink } from "./magicHandler.mjs";
 import { firstLink, isStoreLink } from "../../src/lib/growth/magic.js";
 import { linkWords } from "../../src/lib/v2/trapCheck.js";
+import { isAuthorizedCron } from "./cronAuth.mjs";
+import { SERVE, cleanRow, groupOf, publicPassport } from "../../memory/lib/serve.js";
 import {
   ERRORS, FREE_KEY, KEY_TERMS, PLANS_URL, RULE_TEXT, allowance, israelDay, isKeyShape, keyAnswer, morningUntil,
   nextIsraelMidnight, usageAfter, usageOf,
@@ -28,6 +31,9 @@ import {
 
 export const KEYS_KEY = "keys:free";
 export const USAGE_KEY = "keys:free:usage";
+// The product memory's serving copy: 64 private groups and their index (server-only kv keys; memory/lib/serve.js).
+export const MEMORY_INDEX_KEY = "memory:serve:index";
+export const memoryGroupKey = (g) => `memory:serve:${g}`;
 const CACHE_MAX = 500;
 
 export const hashKey = (raw) => crypto.createHash("sha256").update(String(raw)).digest("hex");
@@ -137,6 +143,62 @@ export function createKeysHandler({
     }));
   }
 
+  /**
+   * 🧠 A listing's passport from the product memory (GET /api/keys/passport?item=<item number or AliExpress item
+   * link>, the same key and daily allowance as a check; it asks the store nothing).
+   */
+  async function passport(req, url, json, res) {
+    const raw = bearer(req);
+    if (!raw) return json({ ok: false, error: "key_required", message: ERRORS.key_required }, 401);
+    if (!isKeyShape(raw)) return json({ ok: false, error: "invalid_key", message: ERRORS.invalid_key }, 401);
+    const map = await keysMap();
+    const rec = map[hashKey(raw)];
+    if (!rec || rec.revokedAt) return json({ ok: false, error: "invalid_key", message: ERRORS.invalid_key }, 401);
+    const burst = keyLimiter(rec.id);
+    if (!burst.allowed) { res.setHeader?.("Retry-After", String(burst.retryAfter || 60)); return json({ ok: false, error: "rate_limited", message: ERRORS.rate_limited, retryAfter: burst.retryAfter }, 429); }
+    const text = String(url.searchParams.get("item") || "").trim().slice(0, 300);
+    const id = /^\d{6,20}$/.test(text) ? text : (/aliexpress\.[a-z.]+\/item\/(\d{6,20})\.html/i.exec(text) || [])[1] || null;
+    if (!id) return json({ ok: false, error: "item_required", message: { he: "שלחו מספר פריט של אליאקספרס או קישור לעמוד הפריט.", en: "Send an AliExpress item number or a link to the item's page." } }, 400);
+    const t = now();
+    const usage = usageOf(await kvGet(USAGE_KEY), israelDay(t));
+    const gate = allowance(usage, rec.id, { needsStore: false });
+    if (!gate.allowed) { const resetsAt = nextIsraelMidnight(t); return json({ ok: false, error: gate.reason, message: ERRORS[gate.reason], resetsAt }, 429); }
+    const index = await kvGet(MEMORY_INDEX_KEY);
+    if (!index || index.version !== SERVE.version) return json({ ok: false, error: "memory_not_published", message: { he: "זיכרון המוצר עוד בדרך לשרת. אפשר לנסות שוב מאוחר יותר.", en: "The product memory has not reached the server yet. Try again later." } }, 503);
+    const group = await kvGet(memoryGroupKey(groupOf(id)));
+    const next = usageAfter(usage, rec.id, { readStore: false });
+    await kvSet(USAGE_KEY, next);
+    return json({ ...publicPassport(id, group && typeof group === "object" ? group[id] : null, index.coverage || {}), usage: { today: next.keys[rec.id], perDay: FREE_KEY.perDay, resetsAt: nextIsraelMidnight(t) } });
+  }
+
+  /**
+   * The memory's morning run sends its serving copy here (machine auth only; anyone else gets the unknown-address
+   * answer). Every row is checked; a group is written whole and read back; the index is written last.
+   */
+  async function memoryPut(req, json) {
+    if (!isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean))) return json({ ok: false, error: "not_found" }, 404);
+    const body = await readBody(req).catch(() => null);
+    const groups = body && typeof body.groups === "object" && body.groups ? body.groups : {};
+    let rows = 0, refused = 0;
+    const written = [];
+    for (const [g, value] of Object.entries(groups)) {
+      if (!/^\d{2}$/.test(g) || Number(g) >= SERVE.groups || !value || typeof value !== "object") { refused += 1; continue; }
+      const clean = {};
+      for (const [id, row] of Object.entries(value)) { const c = groupOf(id) === g ? cleanRow(row) : null; if (c) { clean[id] = c; rows += 1; } else refused += 1; }
+      await kvSet(memoryGroupKey(g), clean);
+      const back = await kvGet(memoryGroupKey(g));
+      if (!back || Object.keys(back).length !== Object.keys(clean).length) return json({ ok: false, error: "read_back_failed", group: g }, 500);
+      written.push(g);
+    }
+    let indexed = false;
+    if (body?.index && typeof body.index === "object") {
+      const c = body.index.coverage || {};
+      await kvSet(MEMORY_INDEX_KEY, { version: SERVE.version, items: Number(body.index.items) || 0, coverage: { firstDay: String(c.firstDay || "").slice(0, 10), lastDay: String(c.lastDay || "").slice(0, 10), updatedAt: new Date(now()).toISOString() } });
+      indexed = true;
+    }
+    return json({ ok: true, groups: written.length, rows, refused, indexed });
+  }
+
   return async function keysHandler(req, res) {
     const json = (obj, status = 200) => {
       res.setHeader?.("Cache-Control", "no-store");
@@ -153,6 +215,14 @@ export function createKeysHandler({
       }
       if (op === "forecasts") {
         return json({ ok: false, error: "forecasts_paid_only", message: ERRORS.forecasts_paid_only, plans: PLANS_URL }, 402);
+      }
+      if (op === "passport") {
+        if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
+        return await passport(req, url, json, res);
+      }
+      if (op === "memory-put") {
+        if (req.method !== "POST") return json({ ok: false, error: "not_found" }, 404);
+        return await memoryPut(req, json);
       }
       if (op === "check") {
         if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);

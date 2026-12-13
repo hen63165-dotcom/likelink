@@ -206,6 +206,10 @@
       "destination": "/api/store?mode=keys&op=check"
     },
     {
+      "source": "/api/keys/passport",
+      "destination": "/api/store?mode=keys&op=passport"
+    },
+    {
       "source": "/api/keys/forecasts",
       "destination": "/api/store?mode=keys&op=forecasts"
     },

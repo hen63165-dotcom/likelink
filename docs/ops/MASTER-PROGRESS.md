@@ -1,0 +1,122 @@
+# Master directive (13.12.2026) — progress, exact
+
+Rollback point before this work: `main` 9332ce15. Radar 1 / Radar 2 / hunter rules, sheets and grades: untouched
+(Radar guardian green on 1e66e3e, the frozen hashes included).
+
+| Package | State | Evidence |
+|---|---|---|
+| 1 Audit and baseline | PARTIAL: hunter and DNA mapped from runs; no full 24-component status table yet | this file |
+| 2 Hunter reliability | MERGED (PR 389 → 8e2e0056). VERIFIED ISOLATED: 9 tests; a read-only branch run on the real state (49132784983). NOT yet verified live on a morning with the spark burst | first automatic run after the merge |
+| 3 DNA gate and human validation | MERGED (PR 390 → 1e66e3e1): four states, agreement tool, next plan. Review page published privately (270 pairs). BLOCKED on the owner's labels | status-2.json |
+| 4 Truthful UI (hype meter wording, fact / signal / forecast labels) | NOT IMPLEMENTED | — |
+| 5 Unified data, Product Passport | NOT IMPLEMENTED | — |
+| 6 Lead time, opportunity research | NOT IMPLEMENTED | — |
+| 7 Developer portal, API keys | NOT IMPLEMENTED (a free check key exists: `/keys`, `mode=keys`) | — |
+| 8 Verified data API v1, OpenAPI | NOT IMPLEMENTED (Radar 2 has `/api/v2/*` and an OpenAPI file) | — |
+| 9 AI agents / MCP access | NOT IMPLEMENTED | — |
+| 10 Owner control centre, health | NOT IMPLEMENTED (the hunter's business result line exists) | — |
+| 11 Production verification, final audit | PARTIAL: main green, Vercel success after both merges | — |
+
+## Hunter: what is proven and what is not
+- Proven from four logs (10–13.12): the store answered; the suggestion host answered nothing from the end of the
+  3,884 spark questions to the end of the run (15–20 minutes); the old log line blamed the store.
+- Not proven: that the spark burst is the cause (the old code kept no status code), and that the 25-minute
+  second pass is long enough. The next morning's log prints the host's codes.
+- The one order reading missing on 13.12: the store does not return that item number (asked again by three
+  runs, 0 read); nothing was invented, it stays unread and leaves the record 3 days past its day by the rule.
+
+## Next exact steps
+1. Read the first automatic hunter run after 8e2e0056: `hunter business result`, `suggestion host asks`.
+2. The owner labels the 270 pairs on the review page; her code is committed as `dna/labels/batch-1-B.json`;
+   `node scripts/dna/agree.mjs dna/labels/batch-1.json dna/labels/batch-1-B.json`.
+3. Package 4: hypeMeter / oneAnswer wording by evidence type (SEARCH_PROXY, never "viral on TikTok").
+
+## Update, 13.12 evening
+
+### Package 4, first part: signal honesty — MERGED, DEPLOYED
+- PR 391 → merge `f04b6b422fb92eef72420424db1bd9334358c3cf`. Vercel production deployment `dpl_9kQrmThCoJqw6J7xmTPY6jiW2MUx` READY; `/version.json` on likelink2.vercel.app answers that commit (read through Vercel, 17:03 UTC).
+- Changed: `src/lib/growth/hypeMeter.js` (wording names Google's US searches; `EVIDENCE_TYPES`, `PROXY_NOTE`, `evidenceOf`, `evidence` on every reading), `oneAnswer.js`, `whatsappBot.js`, `src/lib/v2/trapCheck.js` + `public/v2-check.js`, `magic.jsx` (words from the page's own code by level), `api/_utils/magicHandler.mjs` (answer gains `evidence`), `edge/bundle` rebuilt.
+- Tests: `npm test` 2,346 tests, 0 failed; new `tests/signalHonesty.test.mjs` (6). Two assertions that pinned the old wording were updated (`oneAnswer`, `anyLink`).
+- Not done: the Edge loader is NOT re-pinned, so the server's own answer text (used by WhatsApp replies, which are not connected) is still the old bundle; the site's pages do not depend on it. The live `/v2-check.js` text itself was not fetched (the container cannot reach the site; only `version.json` was read).
+- Still open in package 4: labels VERIFIED FACT / OBSERVED SIGNAL / FORECAST / INSUFFICIENT DATA across the one-click answers.
+
+### Found while mapping (package 1), read only
+- "Radar V2 sentinel" failed 2 of its last 12 runs (11.12 03:35, 13.12 02:59 UTC), both on one probe: `fn_honeypot_after → 200`. Every other probe passed. Not changed (V2's security code is frozen; a change there is the owner's decision).
+- Every other workflow's latest run on main was successful at 16:40 UTC on 13.12 (31 workflows listed).
+
+### Next exact step
+1. 14.12 08:10 UTC: read the first automatic hunter morning after merge 8e2e0056 (scheduled, read only).
+2. Package 1: `docs/ops/SYSTEM-MAP.md` with a status per component from real checks.
+3. Package 3 waits for the owner's 270 labels on the review page.
+
+## Update, 13.12 night — the decision layer (directive "Evidence, Decision Intelligence")
+
+Baseline before the change: main f04b6b42, Vercel production dpl_9kQrmThCoJqw6J7xmTPY6jiW2MUx, Edge function `api` version 114 pinned to 0ac9859f. Rollback: revert 4b21f0a7; redeploy the loader with 0ac9859f.
+
+| Item | State |
+|---|---|
+| 1,999 / 2,000 reproduced (`scripts/audit/threshold-repro.mjs`, `docs/decision/repro-before.json`) | TESTED |
+| Decision layer (`sellDecision`, `measuredNumber`, lights, page details) — PR 392, merge 4b21f0a73ae9d8d7a89e6b6ec4590e16340dc5d8 | MERGED, DEPLOYED |
+| Site: `/version.json` answers 4b21f0a7 (read through Vercel 19:35 UTC) | LIVE_VERIFIED (version only) |
+| API: Edge function `api` version 115 → bundle at 4b21f0a7 (sha256 afe17488…, equal on GitHub and locally). Live `mode=magic&name=soap dispenser` answered `demand: NOT_MEASURED`, `method: hype-2`, `measuredAt`, evidence with statuses | LIVE_VERIFIED |
+| Screen: built site in Chromium, 1280 px and iPhone 13, 8 cases, no overflow (`scripts/audit/decision-ui.mjs`; store answers stood in) | TESTED (simulated data, real screen) |
+| The live page opened in a browser by a person or by this session | NOT DONE (the container cannot reach the site) |
+| Business outcome | NOT VALIDATED |
+
+Tests: 2,355 run, 2,353 passed, 0 failed, 2 skipped ("no local Postgres here", the same two as on main), 0 cancelled.
+
+Open from the directive: evidence fields on the free-key API and the other answers; buyer / creator variants; stages 5–9 (research, passport, developer portal, control centre). The home check's colour still changes at the radar's line when orders are measured (documented in docs/decision/README.md).
+
+## Update, 14.12 01:00 Israel — the outside audit's three findings
+
+An outside audit (4,400 simulated scenarios on production 4b21f0a7) found three faults the first fix left; all three
+were reproduced here and are true. Fixed in PR 393, merge 82ed95de707cde38aab1323709aafadaead54954.
+
+| Item | State |
+|---|---|
+| Zero orders said as orders; 1,999→2,000 still changing the answer; green beside "demand weakens" | MERGED, DEPLOYED |
+| Site `/version.json` = 82ed95de (read through Vercel 22:59 UTC) | LIVE_VERIFIED (version) |
+| Edge `api` version 116 → bundle at 82ed95de (sha256 d899fef9…, equal on GitHub and locally); live `mode=magic&hype=` answered `demand: BUYERS`, evidence with statuses | LIVE_VERIFIED |
+| Free key API: honest labels + conclusion/demand/evidence/limitations | DEPLOYED; not called live (needs a key) |
+| Proof pages reader waits out 429 | MERGED; first real run not yet read |
+| Hunter after the reliability fix: evening run 49159460908 on main read its state whole, COMPLETE, suggestion host 18/18 | one real run; the morning run with the spark burst is still unproven |
+
+Tests: 2,357 run, 2,355 passed, 0 failed, 2 skipped (no local Postgres), 0 cancelled.
+Rollback: revert 82ed95de; redeploy the loader to 4b21f0a7.
+
+## Update, 14.12 02:00 Israel — the product memory (package 5, first part)
+
+Gap named by the owner: data kept in limited windows, and no proven unified long-term memory per product.
+
+| Item | State |
+|---|---|
+| `memory/` engine, guarded run, workflow, docs — PR 394, merge e44fd7026bc1205eb2d0a4e88a8330d467d75262 | MERGED |
+| Dry run on the real state (branch, run 49177201171): 38 days, 867,164 readings, 0 conflicts | TESTED on real data |
+| First run on main (49177313092): release `product-memory` created; 2026-11.enc 4,631,817 B, 2026-12.enc 2,562,461 B, index.enc; "kept and read back" | LIVE_VERIFIED |
+| Second run on main (49177386562): "nothing new to keep", the three files' SHA-256 unchanged | LIVE_VERIFIED (append-only, idempotent) |
+| Runs by itself after the hunter each morning + 11:41 UTC fallback | first automatic run not yet seen |
+| "Over years" | NOT PROVEN: the rule prunes nothing; today it holds 2026-11-06 … 2026-12-13 |
+| Passport served by an API or a page | NOT BUILT (a function and a command only) |
+| One product across sellers / stores | BLOCKED by Product DNA's gate |
+
+Tests: 2,366 run, 2,364 passed, 0 failed, 2 skipped (no local Postgres).
+Rollback: revert e44fd702; delete the `product-memory` release.
+
+## Update, 14.12 01:25 Israel — which product was measured (identity)
+
+The outside audit's main finding, reproduced live before the fix: item 1005007382224504 (a toy shaped as a tissue
+box) was measured as "tissue box": 45,594 results.
+
+| Item | State |
+|---|---|
+| Identity check — PR 395, merge c74ffc143acbe9ed8f4510290df806c6ad090e6b | MERGED, DEPLOYED |
+| Site `/version.json` = c74ffc14 (through Vercel, 23:23 UTC) | LIVE_VERIFIED (version) |
+| Edge `api` version 117 → bundle at c74ffc14 (sha256 dc86c3ff…, equal on GitHub and locally) | DEPLOYED |
+| The same item, live after the fix: name "tissue box finger", 66 results, identity CONFIRMED 15 of 20 in the item's own store subcategory | LIVE_VERIFIED on one item |
+| The OTHER_KIND path (no name confirmed) on a live item | NOT SEEN LIVE (tested in code only) |
+
+Tests: 2,368 run, 2,366 passed, 0 failed, 2 skipped. Rollback: revert c74ffc14; loader back to 82ed95de.
+
+Still open from the audit's table: one product across stores (DNA gate, waits for the owner's 270 labels); price
+freshness 15/147 and media matching 4/19 (not touched); proof of finding products before the market (the frozen
+blind test, read on 29.12); passport served by API, developer portal, agent access, control centre (not built).
