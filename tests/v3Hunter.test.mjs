@@ -350,7 +350,14 @@ test("the morning run keeps only encrypted files, prints no product, and seals o
   const res = await run({ dir, out, env, fetchImpl: boom, log: (l) => logs.push(l), mode: SEAL });
   assert.equal(res.ok, true);
   assert.equal(res.today, TODAY);
-  assert.deepEqual(readdirSync(out).sort(), [HUNTER_STATE, VIEW_FILE].sort());
+  // 12.12 (the owner: "כן תבנה את הדף ותמזג"): beside the two encrypted files the run writes the early receipts,
+  // the one file kept in the clear; a sheet's picks enter it only from its opening day, so on the sheet's own
+  // morning it names no product and no item number.
+  assert.deepEqual(readdirSync(out).sort(), ["early-public.json", HUNTER_STATE, VIEW_FILE].sort());
+  const receipts = readFileSync(join(out, "early-public.json"), "utf8");
+  assert.ok(!receipts.includes("humidifier") && !receipts.includes("spice"), "the receipts name a product before its opening day");
+  for (const e of Object.values(w.pool)) assert.ok(!receipts.includes(e.id), "the receipts hold an item number before its opening day");
+  assert.ok(JSON.parse(receipts).sheets.every((x) => x.opened === false && x.rows === undefined && x.text === undefined));
   const text = logs.join("\n");
   for (const e of Object.values(w.pool)) assert.ok(!text.includes(e.id) && !text.includes("humidifier") && !text.includes("spice"), "a product in the log");
   for (const f of [HUNTER_STATE, VIEW_FILE]) {
@@ -398,7 +405,9 @@ test("zero touch: nothing that exists loads the hunter, and the hunter writes no
   assert.ok(!/release upload radar(?!-v3)/.test(wf) && !/radar-state\.mjs pack/.test(wf), "the workflow writes the radar's release");
   const uploads = [...wf.matchAll(/release upload radar-v3 ([^\n]+)/g)].flatMap((m) => m[1].split(/\s+/).filter((x) => x && !x.startsWith("--")));
   assert.ok(uploads.length > 0);
-  for (const f of uploads) assert.match(f, /\.enc$/, `${f} would be uploaded in the clear`);
+  // 12.12 (the owner: "כן תבנה את הדף ותמזג"): one file is kept in the clear, the early receipts, whose picks
+  // enter it only from a sheet's opening day (tests/v3Receipts.test.mjs); every other upload stays encrypted.
+  for (const f of uploads) assert.match(f, /\.enc$|^hunter-out\/early-public\.json$/, `${f} would be uploaded in the clear`);
   // From main it starts only one way: after the two radars' morning runs (the owner, 3.12: "the radar does
   // everything by itself"). A push to main never starts it, and it has no clock of its own.
   assert.match(wf, /push:\n\s+branches: \["claude\/\*\*"\]/);

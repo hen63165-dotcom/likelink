@@ -100,6 +100,17 @@ jobs:
           gh release view radar-v3 >/dev/null 2>&1 || gh release create radar-v3 --prerelease --target "${{ github.sha }}" --title "Radar V3 hunter (encrypted)" --notes "The hunter's own state and the morning's view, both encrypted. Nothing here is readable without its key."
           test -s hunter-out/view.enc || { echo "hunter: nothing new to keep"; exit 0; }
           gh release upload radar-v3 hunter-out/hunter.enc hunter-out/view.enc --clobber
+      # 🧾 The early receipts (radar-v3/lib/receipts.js; the owner, 12.12): the race's public record. A sheet's picks
+      # are in it only from the sheet's opening day, 7 days after its sealed morning; a younger sheet is its
+      # fingerprint and counts. The one file of the hunter kept in the clear, from main only.
+      - name: The early receipts (public from each sheet's opening day)
+        if: ${{ github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[probe]') }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s hunter-out/early-public.json || { echo "receipts: nothing written this run"; exit 0; }
+          gh release upload radar-v3 hunter-out/early-public.json --clobber
       # 🎪 The campaign study (radar-v3/lib/campaign.js, scripts/radar-v3/campaign.mjs): AliExpress's own dated
       # campaigns (its official affiliate API, the owner's keys) followed once a morning and graded against
       # pace-matched twins from the radar's readings. Look only, encrypted; only a morning run keeps it, a push

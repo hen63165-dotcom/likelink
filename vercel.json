@@ -146,6 +146,14 @@
       "destination": "https://hen63165-dotcom.github.io/likelink/sitemap-v2.xml"
     },
     {
+      "source": "/early",
+      "destination": "https://hen63165-dotcom.github.io/likelink/early.html"
+    },
+    {
+      "source": "/early.json",
+      "destination": "https://hen63165-dotcom.github.io/likelink/radar/early.json"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/google-feed?kind=sitemap"
     },
@@ -526,7 +534,7 @@
       ]
     },
     {
-      "source": "/(audit|five)",
+      "source": "/(audit|five|early)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -543,7 +551,7 @@
       ]
     },
     {
-      "source": "/(audit.json|audit.py|five.json)",
+      "source": "/(audit.json|audit.py|five.json|early.json)",
       "headers": [
         {
           "key": "Access-Control-Allow-Origin",
