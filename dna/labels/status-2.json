@@ -1,0 +1,16 @@
+{
+  "batch": 2,
+  "note": "Kept by a person. A condition is done only with its evidence. PRODUCTION_APPROVED is the owner's own written approval, never set by a script.",
+  "conditions": {
+    "humanReviewDone": { "done": false, "evidence": "no human reviewer yet; reviewer A is an AI" },
+    "disagreementsResolved": { "done": false, "evidence": "needs the second reviewer first" },
+    "sampleIntegrityChecked": { "done": false, "evidence": "one pair was drawn twice (768 distinct of 769); recorded in VALIDATION-2.md" },
+    "labelsComplete": { "done": true, "evidence": "run 49086307275: without a label 0; 2 skipped (carried from batch 1)" },
+    "blockingRecallMeasured": { "done": true, "evidence": "NEAR 0 of 100 (1,502 in the pool), RANDOM 0 of 99; a sample with its upper bound, not a census" },
+    "limitsDocumented": { "done": true, "evidence": "docs/dna/VALIDATION-2.md, Honest limits" },
+    "errorsReviewed": { "done": false, "evidence": "5 false merges listed; the 104 false splits are counted by reason, not reviewed one by one" },
+    "blindSetUntouched": { "done": true, "evidence": "dna-1 unchanged against main in every run; no dna-2 exists" },
+    "testsPassed": { "done": true, "evidence": "npm test on the scored commit" }
+  },
+  "productionApproved": null
+}

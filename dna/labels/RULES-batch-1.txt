@@ -1,0 +1,8 @@
+Labelling rules, written before the first pair was looked at (reviewer A, 13.12):
+SAME      the same physical product: the same design and form in both pictures (another photo of it counts),
+          and nothing in the titles or pictures states another size, amount, pack, colour or model.
+VARIANT   the same design, with a named or visible difference of option (colour, size, pack count, print).
+SIMILAR   the same kind of thing, another design or product.
+DIFFERENT another kind of thing.
+SKIP      the pictures and titles cannot decide.
+A price far apart alone never changes a label. The engine's verdict is not in the reviewer's file.
