@@ -77,16 +77,16 @@ export function morningUntil(ms, { rules = FREE_KEY } = {}) {
 
 export const VERDICTS = Object.freeze({
   OPEN: Object.freeze({
-    he: `השוק פתוח: עד ${MARKET_LINE.toLocaleString("he-IL")} מודעות דומות באליאקספרס, וההשלמות בגוגל בארה״ב שקטות.`,
-    en: `Open: up to ${MARKET_LINE.toLocaleString("en-US")} similar listings on AliExpress, and Google's US suggestions are quiet.`,
+    he: `מתחת לקו של הרדאר: עד ${MARKET_LINE.toLocaleString("he-IL")} תוצאות חיפוש באליאקספרס לשם, וההשלמות בגוגל בארה״ב שקטות. הביקוש עצמו נמדד בנפרד.`,
+    en: `Under the radar's line: up to ${MARKET_LINE.toLocaleString("en-US")} AliExpress search results for the name, and Google's US suggestions are quiet. Demand itself is measured apart.`,
   }),
   SATURATED: Object.freeze({
-    he: `השוק רווי: יותר מ־${MARKET_LINE.toLocaleString("he-IL")} מודעות דומות באליאקספרס.`,
-    en: `Saturated: more than ${MARKET_LINE.toLocaleString("en-US")} similar listings on AliExpress.`,
+    he: `מעל הקו של הרדאר: יותר מ־${MARKET_LINE.toLocaleString("he-IL")} תוצאות חיפוש באליאקספרס לשם. זה מספר תוצאות, והביקוש עצמו נמדד בנפרד.`,
+    en: `Over the radar's line: more than ${MARKET_LINE.toLocaleString("en-US")} AliExpress search results for the name. A count of results; demand itself is measured apart.`,
   }),
   BUZZ: Object.freeze({
-    he: "יש עליו באז: בגוגל בארה״ב משלימים את השם עם טיקטוק, ויראלי או אמזון.",
-    en: "Buzzing: Google's US suggestions complete the name with TikTok, viral or Amazon.",
+    he: "סימני באז בחיפוש: בגוגל בארה״ב משלימים את השם עם טיקטוק, ויראלי או אמזון (סימן עקיף).",
+    en: "Buzz signs in search: Google's US suggestions complete the name with TikTok, viral or Amazon (an indirect sign).",
   }),
   UNMEASURED: Object.freeze({
     he: "המדידה בדרך: אחת הקריאות חזרה ריקה הפעם. אפשר לבדוק שוב בעוד כמה דקות.",
@@ -112,6 +112,20 @@ export function marketVerdict(hype) {
   return "OPEN";
 }
 
+/** What the measurements allow to conclude (pure): nothing about a market from a results count alone. */
+export const LIMITATIONS = Object.freeze([
+  "listings: search results the store returns for the name; one seller can hold several; not a count of sellers and not a market size",
+  "buzz: words typed beside the name in Google's US suggestions; an indirect sign, not search volume and not activity inside TikTok or Amazon",
+  "demand: reported only as BUYERS / FEW / ZERO / NOT_MEASURED, never as a number, and never a count of unique buyers",
+  "a missing reading is NOT_MEASURED, never zero and never a sign",
+]);
+export function conclusionOf(hype, market) {
+  if (market === "UNMEASURED") return { state: "INSUFFICIENT_DATA", he: "אחת המדידות חסרה, ולכן הרדאר נמנע מהכרעה.", en: "A reading is missing, so the radar draws no conclusion." };
+  const demand = hype?.demand;
+  if (!["BUYERS", "FEW", "ZERO"].includes(demand)) return { state: "INSUFFICIENT_DATA", he: "נמדדו מספר התוצאות וסימני החיפוש. הביקוש של המוצר עצמו נמדד רק בבדיקת קישור של מוצר, ולכן הרדאר נמנע מהכרעה עסקית.", en: "The results count and the search signs were measured. The item's own demand is measured only when a product link is checked, so the radar draws no business conclusion." };
+  return { state: "OBSERVED_SIGNAL", he: "נמדדו מספר התוצאות, סימני החיפוש ומצב הביקוש. כיוון הביקוש לאורך זמן נמדד בנפרד.", en: "The results count, the search signs and the demand state were measured. The direction of demand over time is measured apart." };
+}
+
 /**
  * The public answer of one check (pure). Only the phrase that was measured, the verdict, the two readings and when;
  * never a product's title, price, orders, rating or commission (the magic button's rule).
@@ -122,8 +136,15 @@ export function keyAnswer({ kind, phrase, hype, measuredAt, remembered = false, 
   return {
     ok: true,
     input: { kind, phrase: phrase || null },
+    // `market` is the radar's own line read as a label (the results count against 2,000, then the search echo). It is
+    // a reading of two measurements, never a business conclusion: `conclusion` says what can be concluded.
     market,
     verdict: { he: VERDICTS[market].he, en: VERDICTS[market].en },
+    conclusion: conclusionOf(hype, market),
+    demand: ["BUYERS", "FEW", "ZERO"].includes(hype?.demand) ? hype.demand : "NOT_MEASURED",
+    evidence: Array.isArray(hype?.evidence) ? hype.evidence.filter((e) => e.id === "buzz" || e.id === "listings").map((e) => ({ id: e.id, type: e.type, kind: e.kind, source: e.source, status: e.status, value: e.value ?? null })) : [],
+    method: hype?.method || null,
+    limitations: LIMITATIONS,
     measured: {
       listings,
       listingsFrom: "aliexpress",

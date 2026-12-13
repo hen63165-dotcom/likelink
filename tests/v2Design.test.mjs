@@ -43,9 +43,13 @@ test("the trust line: only what a fresh record backs, rounded down, the same rul
 
 test("the traffic light: every measured level has a colour and a plain sentence; anything else reads as measuring", () => {
   for (const level of Object.keys(T.TRAP_READINGS)) assert.ok(T.LIGHTS[level], level);
-  assert.equal(T.lightOf("EARLY").light, "green");
+  // 14.12 (an outside audit): the colour follows the direction of the orders; with the direction unread every
+  // measured level is yellow, whatever the results count. Green and red need the radar's weekly pace.
+  assert.equal(T.lightOf("EARLY").light, "yellow");
+  assert.equal(T.lightOf({ level: "EARLY", demand: "BUYERS" }, { weekPct: 30 }).light, "green");
+  assert.equal(T.lightOf({ level: "EARLY", demand: "BUYERS" }, { weekPct: -20 }).light, "red");
   assert.equal(T.lightOf("BUZZING").light, "yellow");
-  assert.equal(T.lightOf("EVERYWHERE").light, "red");
+  assert.equal(T.lightOf("EVERYWHERE").light, "yellow");
   // 13.12: the results count alone never turns the light red (1,999 against 2,000 read as two markets); red needs
   // two signs together, so KNOWN is yellow and EVERYWHERE stays red.
   assert.equal(T.lightOf("KNOWN").light, "yellow");

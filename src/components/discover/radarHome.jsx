@@ -14,6 +14,8 @@ import { cliCommand, loadRows, verifyRows } from "../../lib/v2/verify.js";
 import { CLOUD } from "../../constants/cloud.js";
 import { LIGHT_NAMES, SAMPLES, askAfterLink, goldLine, sampleLink, hypeUrl, inputOf, lightOf, matchOf, measuredOf, nameStepUrl, nameUrl, nextStepUrl, otherProductLine, readingOf, stopOf } from "../../lib/v2/trapCheck.js";
 import { AREA_HE } from "../../lib/growth/radarAreas.js";
+import { loadBoard } from "./radarLoad.js";
+import { radarForItem, siteHotFor } from "../../lib/growth/radarBoard.js";
 import "./radarHome.css";
 import { SectionBoundary as SB } from "../SectionBoundary.jsx";
 
@@ -364,7 +366,21 @@ function HeroCheck() {
   const [noTile, setNoTile] = useState(() => new Set());
   const tap = (s) => { const link = sampleLink(s.item); setPicked(s.item); setText(link); run(link); };
   const r = st.reading;
-  const light = r ? lightOf(r) : null;
+  // The item's weekly order pace from the radar's public board, when the radar follows this very item: the one
+  // reading that can turn the light green or red (trapCheck.js lightOf).
+  const [weekPct, setWeekPct] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setWeekPct(null);
+    if (!st.id) return () => { live = false; };
+    loadBoard().then((b) => {
+      const hit = b ? radarForItem(b, { itemId: st.id, title: st.title }) : null;
+      const w = Number((hit?.match === "item" ? hit.item?.weekPct : undefined) ?? (b ? siteHotFor(b, st.id)?.weekPct : undefined));
+      if (live) setWeekPct(Number.isFinite(w) ? w : null);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [st.id, st.title]);
+  const light = r ? lightOf(r, { weekPct }) : null;
   return (
     <div className="v2h-check">
       <form className="v2h-check-form" onSubmit={(e) => { e.preventDefault(); run(text); }}>

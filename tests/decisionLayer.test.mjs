@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { hypeOf, measuredNumber, statusOf, demandOf, evidenceOf, HYPE, LIMITS, HYPE_LEVELS } from "../src/lib/growth/hypeMeter.js";
-import { oneAnswer, marketLight, demandKnown } from "../src/lib/growth/oneAnswer.js";
+import { oneAnswer, marketLight } from "../src/lib/growth/oneAnswer.js";
 import * as T from "../src/lib/v2/trapCheck.js";
 import * as S from "../public/v2-check.js";
 
@@ -21,7 +21,7 @@ test("a missing value is never a zero", () => {
   assert.equal(measuredNumber("0"), 0);
   assert.equal(measuredNumber("1500"), 1500);
   assert.deepEqual([statusOf(null), statusOf(""), statusOf(0), statusOf(7)], ["NOT_MEASURED", "NOT_MEASURED", "MEASURED_ZERO", "MEASURED_VALUE"]);
-  assert.deepEqual([demandOf(null), demandOf(""), demandOf(0), demandOf(299), demandOf(300)], ["NOT_MEASURED", "NOT_MEASURED", "FEW", "FEW", "BUYERS"]);
+  assert.deepEqual([demandOf(null), demandOf(""), demandOf(0), demandOf(1), demandOf(299), demandOf(300)], ["NOT_MEASURED", "NOT_MEASURED", "ZERO", "FEW", "FEW", "BUYERS"]);
   // The server reads the store's fields through measuredNumber, never through a bare Number().
   const server = readFileSync(new URL("../api/_utils/magicHandler.mjs", import.meta.url), "utf8");
   assert.match(server, /orders: measuredNumber\(x\?\.lastest_volume\)/);
@@ -61,62 +61,96 @@ test("scenarios 3 and 4: 500 orders falling 20% — the title follows the fall o
   }
 });
 
-test("the results count alone never says open, saturated, crowded or late", () => {
+test("the results count alone never says open, saturated, crowded or late, and never colours anything", () => {
   const BAD = /רווי|פתוח|צפוף|מאוחר|saturated|crowded|late\b|Room to enter|יש מקום להיכנס/;
-  for (const n of AROUND) {
+  for (const n of AROUND) for (const sug of [quiet, echo]) {
     for (const role of ["buy", "sell"]) {
-      const m = marketLight(hype(n, null), { role });
+      const m = marketLight(hype(n, null, sug), { role });
       assert.doesNotMatch(m.label + m.text, BAD);
-      assert.notEqual(m.tone, "warn");
+      assert.equal(m.tone, "fair");
       assert.match(m.text, /תוצאות חיפוש/);
     }
-    const r = T.readingOf({ hype: hype(n, 500) });
-    assert.notEqual(T.lightOf(r).light, "red");
+    const r = T.readingOf({ hype: hype(n, 500, sug) });
+    assert.equal(T.lightOf(r).light, "yellow");
     assert.doesNotMatch(T.lightOf(r).he + r.he + r.hintHe, BAD);
   }
-  // Red needs two signs together: many results AND a search echo.
-  assert.equal(T.lightOf(T.readingOf({ hype: hype(2000, 500, echo) })).light, "red");
-  assert.equal(T.lightOf(T.readingOf({ hype: hype(1999, 500, echo) })).light, "yellow");
-  assert.match(T.LIGHT_NAMES.red[0], /שני סימנים/);
 });
 
-test("the title never contradicts the lights under it", () => {
-  const cases = [];
-  for (const n of [0, 50, 1999, 2000, 50_000]) for (const orders of [null, 0, 100, 500]) for (const week of [null, -40, -5, 0, 9, 10, 80]) for (const sug of [quiet, echo]) cases.push([n, orders, week, sug]);
-  for (const [n, orders, week, sug] of cases) {
-    const a = sell(hype(n, orders, sug), week);
-    const dir = a.lights.find((l) => l.id === "direction");
-    const tag = `${n}/${orders}/${week}/${sug === echo ? "echo" : "quiet"} → ${a.title}`;
-    if (dir.tone === "warn") assert.notEqual(a.tone, "good", tag); // falling orders never under a positive title
-    if (a.tone === "good") assert.ok(demandKnown(hype(n, orders, sug), week), tag); // a positive title needs measured demand
-    if (n >= HYPE.manyListings && week !== null && week >= 10 && sug === quiet) assert.equal(a.basis, "CONFLICTING_EVIDENCE", tag);
-    assert.ok(["INFERENCE", "OBSERVED_SIGNAL", "CONFLICTING_EVIDENCE", "INSUFFICIENT_DATA"].includes(a.basis), tag);
-    assert.ok(typeof a.next === "string" && a.next.length > 5, tag);
+// The outside audit of 14.12 (4,400 simulated scenarios on the production functions) found three faults after the
+// first fix. Each is pinned here over a wider grid than the audit's.
+const GRID = { listings: [0, 1, 10, 500, 1998, 1999, 2000, 2001, 5000, 60_000], orders: [null, "", 0, 1, 100, 299, 300, 500, 9000], week: [null, -60, -20, -5, -4, 0, 9, 10, 30, 200], sug: [quiet, echo], deal: [null, { state: "REAL_LOW", now: 5, usual: 9, since: "2026-11-16" }, { state: "HIGHER", now: 9, usual: 5, vsUsual: 80, since: "2026-11-16" }] };
+
+test("audit 1: zero orders are never said as orders, on any surface", () => {
+  const SAYS_ORDERS = /יש הזמנות|נמדד ביקוש|מדווחת על הזמנות|reports orders|Orders exist|Orders are rising/;
+  let n = 0;
+  for (const listings of GRID.listings) for (const sug of GRID.sug) for (const week of GRID.week) for (const deal of GRID.deal) {
+    const h = hype(listings, 0, sug);
+    assert.equal(h.demand, "ZERO");
+    const a = oneAnswer({ hype: h, weekPct: week, deal, role: "sell" });
+    const l = T.lightOf(T.readingOf({ hype: h }), { weekPct: week });
+    const tag = `${listings}/${week}`;
+    assert.doesNotMatch(`${a.title} ${a.line} ${h.he} ${h.hint}`, SAYS_ORDERS, tag);
+    if (week === null) assert.equal(a.title, "אפס הזמנות ב־30 יום", tag);
+    if (l.light !== "red") assert.doesNotMatch(`${l.he} ${l.en}`, SAYS_ORDERS, tag);
+    assert.notEqual(l.light, "green", tag);
+    n += 1;
   }
+  assert.ok(n >= 600);
+});
+
+test("audit 2: 1,999 against 2,000 results changes no tone, title, basis or light", () => {
+  let n = 0;
+  for (const [lo, hi] of [[1999, 2000], [1998, 2001], [0, 60_000], [10, 5000]]) for (const orders of GRID.orders) for (const sug of GRID.sug) for (const week of GRID.week) for (const role of ["buy", "sell"]) for (const deal of GRID.deal) {
+    const A = hype(lo, orders, sug), B = hype(hi, orders, sug);
+    const a = oneAnswer({ hype: A, weekPct: week, deal, role }), b = oneAnswer({ hype: B, weekPct: week, deal, role });
+    const tag = `${lo}→${hi} orders ${orders} week ${week} ${role}`;
+    assert.equal(a.title, b.title, tag);
+    assert.equal(a.tone, b.tone, tag);
+    assert.equal(a.basis, b.basis, tag);
+    assert.deepEqual(a.lights.map((x) => x.tone), b.lights.map((x) => x.tone), tag);
+    assert.equal(T.lightOf(T.readingOf({ hype: A }), { weekPct: week }).light, T.lightOf(T.readingOf({ hype: B }), { weekPct: week }).light, tag);
+    n += 1;
+  }
+  assert.ok(n >= 4000);
+});
+
+test("audit 3: nothing green stands beside a weakening demand, and nothing good without a rising week", () => {
+  let n = 0;
+  for (const listings of GRID.listings) for (const orders of GRID.orders) for (const sug of GRID.sug) for (const week of GRID.week) for (const deal of GRID.deal) {
+    const h = hype(listings, orders, sug);
+    const a = oneAnswer({ hype: h, weekPct: week, deal, role: "sell" });
+    const l = T.lightOf(T.readingOf({ hype: h }), { weekPct: week });
+    const tag = `${listings}/${orders}/${week}`;
+    if (week !== null && week <= -5) {
+      assert.equal(a.title, "הביקוש נחלש", tag);
+      assert.equal(a.tone, "warn", tag);
+      assert.ok(a.lights.every((x) => x.tone !== "good"), tag);
+      assert.equal(l.light, "red", tag);
+    }
+    if (a.tone === "good") assert.ok(week !== null && week >= 10, tag);
+    if (l.light === "green") { assert.ok(week !== null && week >= 10, tag); assert.equal(h.demand, "BUYERS", tag); }
+    if (a.tone === "warn") assert.ok(a.lights.some((x) => x.tone === "warn"), tag);
+    assert.ok(["INFERENCE", "OBSERVED_SIGNAL", "INSUFFICIENT_DATA"].includes(a.basis), tag);
+    assert.ok(typeof a.next === "string" && a.next.length > 5, tag);
+    n += 1;
+  }
+  assert.ok(n >= 5000);
 });
 
 test("the acceptance cases of the directive", () => {
-  // demand rising, supply steady and low
-  assert.equal(sell(hype(300, 500), 30).tone, "good");
-  // demand falling, competition low
-  assert.equal(sell(hype(40, 500), -30).title, "הביקוש נחלש");
-  // competition high, demand accelerating: said as a contradiction, never "late"
-  const c = sell(hype(40_000, 5000), 60);
-  assert.equal(c.basis, "CONFLICTING_EVIDENCE");
-  assert.match(c.line, /הביקוש גדל, וגם התחרות/);
-  // a new product with no history, a real zero of orders: measured, and no positive conclusion
-  const z = hype(12, 0);
-  assert.equal(z.demand, "FEW");
+  assert.equal(sell(hype(300, 500), 30).tone, "good"); // demand rising, few results
+  assert.equal(sell(hype(40, 500), -30).title, "הביקוש נחלש"); // demand falling, few results
+  const c = sell(hype(40_000, 5000), 60); // many results and demand accelerating: both said, never "late"
+  assert.equal(c.title, "ההזמנות עולות השבוע");
+  assert.match(c.line, /הרבה תוצאות חיפוש לשם/);
+  const z = hype(12, 0); // a new listing: a real zero is measured, and said as zero
   assert.equal(z.evidence.find((e) => e.id === "orders").status, "MEASURED_ZERO");
-  assert.notEqual(sell(z).basis, "INSUFFICIENT_DATA");
-  // no search sign: evidence says measured zero, never "no demand"
-  assert.equal(z.evidence.find((e) => e.id === "buzz").status, "MEASURED_ZERO");
-  // an older server answer (no `demand`): EARLY still implies measured buyers, KNOWN does not
-  assert.equal(sell({ level: "EARLY", listings: 640 }).tone, "good");
-  assert.equal(sell({ level: "KNOWN", listings: 18420 }).basis, "INSUFFICIENT_DATA");
-  assert.equal(T.lightOf("KNOWN").light, "yellow");
-  // a late update of the market data: the answer is pending until it arrives, then decided
-  assert.equal(sell(null, 30).tone, "pending");
+  assert.equal(sell(z).title, "אפס הזמנות ב־30 יום");
+  assert.equal(z.evidence.find((e) => e.id === "buzz").status, "MEASURED_ZERO"); // no search sign is a measured zero, no more
+  assert.equal(sell(hype(12, 40)).title, "מעט הזמנות למוצר");
+  assert.equal(sell(hype(12, 500)).tone, "fair"); // orders with the direction unread: never "good"
+  assert.equal(sell({ level: "KNOWN", listings: 18420 }).basis, "INSUFFICIENT_DATA"); // an older server answer
+  assert.equal(sell(null, 30).tone, "pending"); // the market data arrives late
 });
 
 test("what each number is, is written beside it", () => {
@@ -139,5 +173,5 @@ test("the browser copy of the home check decides the same way", () => {
     const a = { hype: hype(n, orders) };
     assert.deepEqual(S.lightOf(S.readingOf(a)), T.lightOf(T.readingOf(a)));
   }
-  for (const f of ["../public/v2-check.js", "../src/components/discover/radarHome.jsx"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /lightOf\(r\)/, f);
+  for (const f of ["../public/v2-check.js", "../src/components/discover/radarHome.jsx"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /lightOf\(r[,)]/, f);
 });

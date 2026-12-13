@@ -31,17 +31,19 @@ test("the seller's answer follows the market and the direction", () => {
   // 13.12 (the owner's directive): the title is a decision over the market, the demand and the direction. The old
   // titles "השוק פתוח" / "השוק רווי" came from the results count alone (1,999 open, 2,000 saturated) and are gone:
   // a count with no measured demand gives no conclusion, on either side of the line.
-  assert.equal(oneAnswer({ role: "sell", hype: { level: "EARLY", listings: 640 }, weekPct: 35 }).title, "ההזמנות עולות ומעט תוצאות לשם");
+  assert.equal(oneAnswer({ role: "sell", hype: { level: "EARLY", listings: 640 }, weekPct: 35 }).title, "ההזמנות עולות השבוע");
   assert.equal(oneAnswer({ role: "sell", hype: { level: "QUIET", listings: 120 } }).title, "חסר מידע להכרעה");
-  assert.equal(oneAnswer({ role: "sell", hype: { level: "BUZZING", demand: "BUYERS" } }).title, "סימני באז בחיפוש");
+  assert.equal(oneAnswer({ role: "sell", hype: { level: "BUZZING" } }).title, "סימני באז בחיפוש");
   const many = oneAnswer({ role: "sell", hype: { level: "KNOWN", listings: 18420 } });
   assert.equal(many.title, "חסר מידע להכרעה");
   assert.equal(many.tone, "pending");
   assert.match(many.lights[0].text, /18,420 תוצאות חיפוש/);
-  assert.equal(oneAnswer({ role: "sell", hype: { level: "EVERYWHERE", listings: 18420, demand: "BUYERS" } }).tone, "warn");
+  // 14.12: the results count never changes the tone; two measured signs are said in the line, never as a warning.
+  assert.equal(oneAnswer({ role: "sell", hype: { level: "EVERYWHERE", listings: 18420, demand: "BUYERS" } }).tone, "fair");
   assert.equal(oneAnswer({ role: "sell", hype: null }).tone, "pending");
   // A saturated market is information for a buyer, never a reason to wait.
   assert.equal(marketLight({ level: "EVERYWHERE" }, { role: "buy" }).tone, "fair");
+  assert.equal(marketLight({ level: "EVERYWHERE" }, { role: "sell" }).tone, "fair");
 });
 
 test("a stopped item gets no answer; a brand name is checked first", () => {
