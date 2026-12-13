@@ -136,7 +136,8 @@ test("the results workflow passes the form through the environment and writes on
   assert.match(wf, /for attempt in 1 2 3 4 5; do[\s\S]*git fetch -q --depth=1 origin \+ops\/tiktok:refs\/remotes\/origin\/ops\/tiktok[\s\S]*tiktok-results\.mjs[\s\S]*push -q origin HEAD:ops\/tiktok/, "a refused push reads the branch again and re-applies the result");
   assert.doesNotMatch(wf, /git (checkout|show|worktree)[^\n]*FETCH_HEAD/, "checkout's FETCH_HEAD is main's: never branch from it");
   const deploy = read(".github/workflows/deploy-frontend.yml");
-  assert.match(deploy, /"TikTok results"\]/, "a logged result rebuilds the page");
+  // 12.12: the hunter's early receipts joined the list after it ("Radar V3 hunter"); the results still rebuild the page.
+  assert.match(deploy, /workflows: \[[^\]]*"TikTok results"[^\]]*\]/, "a logged result rebuilds the page");
   assert.match(deploy, /node scripts\/marketing\/tiktok-kit\.mjs dist/);
 });
 

@@ -50,6 +50,7 @@ import { birthsOf, recordBirths, birthText, doorWeights, controlsOf, recordContr
 import { birthDupePass } from "./birthDupes.mjs";
 import { worldReader, boxDoor } from "./world.mjs";
 import { racePass, readCore } from "./race.mjs";
+import { RECEIPTS_FILE, writeReceipts } from "./receipts.mjs";
 import { SPARKS, birthName } from "../../radar-v3/lib/sparks.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -760,6 +761,13 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   const view = { v: 1, day: today, sealing, births: { today: bornToday.births, tally: bornToday.tally, book: mine.birth.book, dupes: { tally: bd.tally, ready: bd.ready } }, cohort: coTables, race: raceT, trial: mine.sheets.filter((s) => s.trial).map((s) => ({ d: s.d, sha: s.sha, picks: s.picks.map((p) => ({ key: p.key, role: p.role, due: p.due, grade: p.grade || null })) })), box, launches: { doors: launches.doors, kept: launches.kept, days: launches.days, fresh: launches.fresh.slice(0, 40), unnamed: launches.unnamed, checked: lc.rows.map((r) => ({ ...r, auto: mine.launches?.items?.[r.link]?.auto || null, eye: eyeOf(r.link) })) }, look: { ...look, labels: undefined, thumbs: undefined }, stories: { tally: sp.tally || null, asked: (sp.view || []).map((r) => ({ ...r, eye: eyeOf(r.link) })), kept: (sp.rows || []).map((r) => ({ link: r.link, door: r.door, title: r.title, d: r.d, name: r.name, named: r.named, queries: r.queries, verdict: r.verdict, m: r.m, a: r.a, p: r.p })) }, eyes, practiceRecord, earlierRecord: earlier, gate: GATE, sparks: { tally: sk.tally, today: sk.sparks, asked: sparkRows.map((r) => ({ key: r.key, name: r.name, term: r.term, seed: r.seed, first: r.first, verdict: r.verdict, m: r.m || null, a: r.a || null, p: r.p || null, similar: r.similar ?? null })) }, world: { held: picks.world || {}, readings: extra.worldRead || {}, stories: storyWorld.map((g) => ({ link: g.r.link, name: g.r.name, verdict: g.r.verdict, why: g.why, world: g.world })), run: worldDoor?.run || null }, sheetToday: (mine.sheets.find((s) => s.d === today && !s.trial)?.picks || []).map((p) => ({ key: p.key, role: p.role, gate: p.gate || 1, stores: p.stores, orders: p.orders, due: p.due })), ahead: mine.sheets.filter((s) => !s.trial).flatMap((s) => s.picks.filter((p) => p.role === "ahead").map((p) => ({ key: p.key, door: p.door || null, link: p.link || null, at: p.at, due: p.due, base: p.base, grade: p.grade || null, by: p.by || null, lead: p.lead ?? null, storesAt: p.storesAt ?? null, priceAt: p.priceAt ?? null, last: mine.aheadReads?.[p.key] || null }))), clock, seasonStats, refusedLate: { seasonal: picks.seasonal, old: picks.old }, tally: h.tally, reads, sha, record, waiting: h.waiting, calls: picks.calls.map((p) => p.key), controls: picks.controls.map((p) => p.key), candidates: h.candidates.map(show), near: h.near.map(show), controlPool: h.controlPool.slice(0, HUNTER.maxControls * 2).map(show), graded: mine.sheets.flatMap((s) => s.picks.filter((p) => p.gradedOn === today).map((p) => ({ key: p.key, role: p.role, at: p.at, grade: p.grade, by: p.by || null, stores: p.stores, storesAt: p.storesAt ?? null }))) };
   writeFileSync(join(out, VIEW_FILE), sealView(view, pem));
   log(`hunter: kept ${HUNTER_STATE} and ${VIEW_FILE} (both encrypted)`);
+  // 🧾 The early receipts (radar-v3/lib/receipts.js; the owner, 12.12): the one file of the hunter kept in the clear.
+  // A race sheet's picks enter it only from the sheet's opening day (7 days after its sealed morning); a younger
+  // sheet is its fingerprint and counts. The workflow uploads it from main only.
+  if (!mode?.dry && mine.race) {
+    const rc = writeReceipts(mine.race, today, out);
+    log(`receipts: ${RECEIPTS_FILE} written · sealed sheets ${rc.sheets.length}, opened ${rc.sheets.filter((x) => x.opened).length}, still closed ${rc.sheets.filter((x) => !x.opened).length}`);
+  }
   return { ok: true, today, calls: picks.calls.length, controls: picks.controls.length, sha };
 }
 

@@ -149,9 +149,9 @@ test("the build writes the kit, the sitemap lists /audit, llms.txt points to it,
   const llms = read("public/llms.txt");
   assert.ok(llms.includes("https://likelink2.vercel.app/audit.py") && llms.includes("https://likelink2.vercel.app/audit.json"));
   const v = JSON.parse(read("vercel.json"));
-  const page = v.headers.find((h) => h.source === "/(audit|five)"); // 9.12: the five conditions share its locked-down policy
+  const page = v.headers.find((h) => h.source === "/(audit|five|early)"); // 9.12: the five conditions share its locked-down policy; 12.12: the early receipts too
   assert.match(page.headers.find((x) => x.key === "Content-Security-Policy").value, /script-src 'none'/);
-  assert.ok(v.headers.find((h) => h.source === "/(audit.json|audit.py|five.json)"));
+  assert.ok(v.headers.find((h) => h.source === "/(audit.json|audit.py|five.json|early.json)"));
   assert.match(read("src/components/discover/radar.jsx"), /href="\/audit"/);
   if (hasPython) execFileSync("python3", ["-c", "import ast,sys; ast.parse(open(sys.argv[1]).read())", new URL("../public/audit.py", import.meta.url).pathname]);
 });

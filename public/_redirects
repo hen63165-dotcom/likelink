@@ -34,6 +34,8 @@
 /media/studio/*  https://hen63165-dotcom.github.io/likelink/media/studio/:splat  200
 /media/studio3d/*  https://hen63165-dotcom.github.io/likelink/media/studio3d/:splat  200
 /radar/board.json  https://hen63165-dotcom.github.io/likelink/radar/board.json  200
+/early.json  https://hen63165-dotcom.github.io/likelink/radar/early.json  200
+/early  https://hen63165-dotcom.github.io/likelink/early.html  200
 
 # Classic SPA fallback: every other route returns the app shell (index.html).
 /*               /index.html            200
