@@ -51,3 +51,16 @@ apart" · 2 the engine kept nothing for. Estimated truly-same pairs among the ca
 2. `dna-2` on its own branch, developed on new pairs only: stated model/variant words must block SAME even with
    one photo file; the same store needs a stricter rule; a "same picture, other words" path with a second proof.
 3. Stage 6: both rulesets on a new blind sample of listings first seen after 13.12.
+
+## Corrections (13.12, after the owner's review)
+- **Four states, apart** (`scripts/dna/score.mjs releaseGate`, `dna/labels/status-2.json`, `tests/dnaGate.test.mjs`):
+  NUMERIC_PASS **false** · VALIDATION_COMPLETE **false** (missing: the human reviewer, the adjudication, the
+  sample-integrity check, the one-by-one review of the false splits) · RELEASE_ELIGIBLE **false** ·
+  PRODUCTION_APPROVED **false**. One never stands in for another; the last is the owner's written approval only.
+- **Blocking recall is not "100%"**: 0 of 100 sampled NEAR pairs were the same. With 95% confidence at most 3.0%
+  of the 1,502 NEAR pairs are (up to about 45 pairs), so the blocking recall is at least about 94%; the RANDOM
+  probe (0 of 99) bounds the rest at 3%. A sample, not a census.
+- **The bootstrap does not match the plan in full**: the plan says a listing and everything paired with it move
+  together; the scorer resamples SAME groups, and pairs for the other strata (the sealed verdicts carry no listing
+  identity there). The interval 41.6%–58.0% may therefore be too narrow. Batch 2's plan and result stay as they
+  are; `docs/dna/MEASUREMENT-PLAN-3.md` fixes it for the next sample, before any result exists.

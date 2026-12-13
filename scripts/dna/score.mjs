@@ -117,6 +117,41 @@ export function score2(sealed, doc, prior = { labels: {} }, { gate = GATE, draws
   };
 }
 
+// 🚦 The release gate (13.12), apart from the numbers: four states that never stand in for one another.
+//   NUMERIC_PASS         the plan's two numbers are met on this sample
+//   VALIDATION_COMPLETE  every condition of the validation plan is recorded as done (a status file a person keeps)
+//   RELEASE_ELIGIBLE     both of the above
+//   PRODUCTION_APPROVED  the owner's own written approval, recorded with its day; never set by a script
+export const VALIDATION_CONDITIONS = Object.freeze([
+  "humanReviewDone",        // a second, human reviewer labelled the sample, blind
+  "disagreementsResolved",  // every disagreement adjudicated or marked by the plan
+  "sampleIntegrityChecked", // the draw matches the plan (strata, sizes, no pair twice)
+  "labelsComplete",         // no pair of the census without a label
+  "blockingRecallMeasured", // the NEAR and RANDOM probes labelled and reported with their sizes
+  "limitsDocumented",       // every limit of the measurement written in the report
+  "errorsReviewed",         // every false merge and split looked at
+  "blindSetUntouched",      // the blind sample was not used to tune anything
+  "testsPassed",            // the repository's tests pass on the scored commit
+]);
+export function releaseGate(numeric, status = {}) {
+  const numericPass = numeric?.pass === true;
+  const missing = VALIDATION_CONDITIONS.filter((c) => status?.conditions?.[c]?.done !== true);
+  const validationComplete = missing.length === 0;
+  const releaseEligible = numericPass && validationComplete;
+  const approved = status?.productionApproved;
+  const productionApproved = releaseEligible && Boolean(approved && approved.by === "owner" && /^\d{4}-\d{2}-\d{2}$/.test(String(approved.day || "")) && approved.words);
+  return { NUMERIC_PASS: numericPass, VALIDATION_COMPLETE: validationComplete, RELEASE_ELIGIBLE: releaseEligible, PRODUCTION_APPROVED: productionApproved, missing };
+}
+/** A one-sided 95% upper bound for a share when x of n were found (Clopper–Pearson; x = 0 gives 1 − 0.05^(1/n)). */
+export function upperBound(x, n) {
+  if (!n) return null;
+  if (x === 0) return 1 - 0.05 ** (1 / n);
+  let lo = x / n, hi = 1;
+  const tail = (p) => { let s = 0, c = 1; for (let k = 0; k <= x; k++) { if (k) c = (c * (n - k + 1)) / k; s += c * p ** k * (1 - p) ** (n - k); } return s; };
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (tail(m) > 0.05) lo = m; else hi = m; }
+  return hi;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [vPath, lPath] = process.argv.slice(2);
   const env = JSON.parse(readFileSync(vPath, "utf8"));
@@ -140,7 +175,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`dna score: blocking: RANDOM labelled ${r2.blocking.random.labelled} · truly the same ${r2.blocking.random.trulySame}${r2.blocking.randomUpper ? ` · upper bound ${p(r2.blocking.randomUpper)}` : ""} · labels ${JSON.stringify(r2.table.RANDOM || {})}`);
     console.log(`dna score: false splits ${r2.falseSplits}: ${Object.entries(r2.splitWhy).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} × ${k}`).join(" · ")}`);
     r2.mergeErrors.forEach((e, i) => console.log(`dna score:   false merge ${i + 1}: the eye says ${e.label} · stores ${e.stores} · group of ${e.group} pairs · ${e.evidence}`));
-    console.log(`dna score: gate ${GATE.version} by the measurement plan (one reviewer, provisional): ${r2.pass ? "PASSED" : "NOT PASSED"}`);
+    let status = {};
+    try { status = JSON.parse(readFileSync(new URL(`../../dna/labels/status-${sealed.batch}.json`, import.meta.url), "utf8")); } catch { /* no status file: nothing is done */ }
+    const g = releaseGate(r2, status);
+    const ub = upperBound(r2.blocking.near.trulySame, r2.blocking.near.labelled);
+    console.log(`dna score: blocking recall with its uncertainty: ${r2.blocking.near.trulySame} of ${r2.blocking.near.labelled} sampled NEAR pairs were the same; with 95% confidence at most ${p(ub)} of the ${r2.blocking.near.population} are (a sample, not a census)`);
+    console.log(`dna score: NUMERIC_PASS ${g.NUMERIC_PASS} · VALIDATION_COMPLETE ${g.VALIDATION_COMPLETE} · RELEASE_ELIGIBLE ${g.RELEASE_ELIGIBLE} · PRODUCTION_APPROVED ${g.PRODUCTION_APPROVED}${g.missing.length ? ` · missing: ${g.missing.join(", ")}` : ""}`);
+    console.log(`dna score: gate ${GATE.version} by the measurement plan: ${g.RELEASE_ELIGIBLE ? "RELEASE ELIGIBLE" : "NOT ELIGIBLE"}`);
     process.exit(0);
   }
   const r = score(sealed, doc);
