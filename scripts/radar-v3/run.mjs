@@ -46,10 +46,12 @@ import { loadEye } from "./eye.mjs";
 import { controlPass, lookPass, namePass, readAgain, storyPass } from "./look.mjs";
 import { loadNamer } from "./namer.mjs";
 import { sparkPass } from "./sparks.mjs";
+import { BOX_ASKS, boxDown, boxLine, boxRecover, noteBox } from "./world.mjs";
 import { birthsOf, recordBirths, birthText, doorWeights, controlsOf, recordControls, birthDue, recordBirthWorld, birthTables, birthLines } from "../../radar-v3/lib/birth.js";
 import { birthDupePass } from "./birthDupes.mjs";
 import { worldReader, boxDoor } from "./world.mjs";
-import { racePass, readCore } from "./race.mjs";
+import { racePass, raceDuePass, readCore } from "./race.mjs";
+import { dueIds, worldDue } from "../../radar-v3/lib/race.js";
 import { RECEIPTS_FILE, writeReceipts } from "./receipts.mjs";
 import { SPARKS, birthName } from "../../radar-v3/lib/sparks.js";
 
@@ -176,7 +178,7 @@ export async function measureName(name, { e, suggest, fetchImpl, pages = 1 }) {
   const second = (p) => { const list = p?.product_small_image_urls?.string; const main = String(p?.product_main_image_url || ""); return (Array.isArray(list) ? list : []).map(String).find((u) => u && u !== main) || ""; };
   const rows = all.map((p) => ({ id: String(p?.product_id || ""), title: String(p?.product_title || "").slice(0, 160), shop: String(p?.shop_id ?? ""), orders: Number(p?.lastest_volume), price: Number(p?.target_sale_price ?? p?.sale_price), image: String(p?.product_main_image_url || ""), image2: second(p) })).filter((r) => r.id);
   if (suggest) {
-    try { const r = await fetchImpl(suggestUrl(name, { hl: "en", gl: "us" }), { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); suggestions = r.status === 200 ? parseSuggest(await r.text()) : null; } catch { /* unread */ }
+    try { const r = await fetchImpl(suggestUrl(name, { hl: "en", gl: "us" }), { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) }); suggestions = r.status === 200 ? parseSuggest(await r.text()) : null; noteBox({ status: r.status, usable: Array.isArray(suggestions), retryAfter: r.headers?.get?.("retry-after") }); } catch (error) { noteBox({ error }); }
     await pause(700);
   }
   return { similar, rep, rows, pages: read, check: unknownCheck({ phrase: name, similar: Number.isFinite(similar) ? similar : null, suggestions }) };
@@ -392,7 +394,8 @@ async function marketReads(names, { env, fetchImpl, log, clock = null }) {
       try {
         const r = await fetchImpl(suggestUrl(name, { hl: "en", gl: "us" }), { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(12_000) });
         suggestions = r.status === 200 ? parseSuggest(await r.text()) : null;
-      } catch { suggestions = null; }
+        noteBox({ status: r.status, usable: Array.isArray(suggestions), retryAfter: r.headers?.get?.("retry-after") });
+      } catch (error) { noteBox({ error }); suggestions = null; }
       await pause(700);
     }
     const check = unknownCheck({ phrase: name, similar: Number.isFinite(similar) ? similar : null, suggestions });
@@ -412,6 +415,18 @@ async function stamp(sha, fetchImpl) {
     } catch { /* the other calendar may answer */ }
   }
   return proofs;
+}
+
+/** The morning's business result from the hunter's own state: today's race sheet and what is still due (counts only). */
+export function businessOf(mine = {}, today, { race = true, net = true } = {}) {
+  const book = mine.race && Array.isArray(mine.race.sheets) ? mine.race : { sheets: [] };
+  const sheet = !race || book.sheets.some((x) => x.d === today);
+  const ordersDue = race ? dueIds(book, today).length : 0;
+  const worldDueN = race ? worldDue(book, today).length : 0;
+  const birthsDue = birthDue(mine.birth?.book || {}, today).length;
+  // One order reading missing is the store not returning a listing (it happens daily); the sheet and the
+  // world's grades are what a quiet second pass can still complete.
+  return { sheet, ordersDue, worldDue: worldDueN, birthsDue, complete: !net || (sheet && worldDueN === 0 && birthsDue === 0) };
 }
 
 /** radar-v3/mode.json: whether a sheet is sealed at all, and the days whose sheets are trials. */
@@ -471,6 +486,24 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   // the box completes after their opening words in the US, Korea and Japan, remembered every morning. A
   // thing the box did not offer on any earlier morning is a spark, and is asked about on the marketplace
   // by its name and by the stores' own pictures.
+  // ⏰ What is due today is read first (13.12): on 10–13.12 the morning's 3,884 spark questions came before the
+  // grades' readings, and after them the suggestion host answered nothing for the rest of the run (0 of 8 world
+  // grades on 13.12). The race's due orders and world grades, and the births already in the book, ask before the
+  // discovery passes. A reading made here is kept and not asked again below; no rule, day or line changes.
+  if (env.HUNTER_RACE !== "0") await raceDuePass({ mine, today, net, env, fetchImpl, log });
+  if (net && env.HUNTER_BIRTH_GRADE !== "0" && mine.birth?.book) {
+    const due = birthDue(mine.birth.book, today).slice(0, 40);
+    if (due.length && (await boxDoor(fetchImpl))) {
+      const readings = {};
+      for (const x of due) {
+        if (boxDown() && !(await boxRecover(fetchImpl, { log })).ok) break;
+        const w = await readCore(fetchImpl, x.key, today, { polite: fetchImpl === globalThis.fetch ? 300 : 0, shop: false });
+        if (w && Number.isFinite(w.searched)) readings[x.key] = { searched: w.searched };
+      }
+      mine.birth.book = recordBirthWorld(mine.birth.book, readings, today);
+      log(`births' world readings due from earlier mornings: due ${due.length}, read from the 13 countries ${Object.keys(readings).length}`);
+    }
+  }
   const sk = net ? await sparkPass({ mine, today, fetchImpl, log }) : { sparks: [], tally: null };
   // 🔤 The open naming model (radar-v3/lib/naming.js NAMER; until 5.12 a translation model that could not
   // name a product). Loaded before the stories are asked about (outside their time budget), and only on
@@ -544,12 +577,14 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     if (due.length && (await boxDoor(fetchImpl))) {
       const readings = {};
       const polite = fetchImpl === globalThis.fetch ? 300 : 0;
+      let stopped = false;
       for (const x of due) {
+        if (boxDown() && !(await boxRecover(fetchImpl, { log })).ok) { stopped = true; break; }
         const w = await readCore(fetchImpl, x.key, today, { polite, shop: false });
         if (w && Number.isFinite(w.searched)) readings[x.key] = { searched: w.searched };
       }
       mine.birth.book = recordBirthWorld(mine.birth.book, readings, today);
-      log(`births' world readings today: due ${due.length}, read from the 13 countries ${Object.keys(readings).length} · controls added today ${birthControls.length}`);
+      log(`births' world readings today: due ${due.length}, read from the 13 countries ${Object.keys(readings).length} · controls added today ${birthControls.length}${stopped ? " · WORLD_UNMEASURED for the rest: SUGGESTIONS_UNAVAILABLE" : ""}`);
     } else if (due.length) log(`births' world readings today: due ${due.length}: the suggestion host's own rules are closed or unread, read again tomorrow within their slack`);
   }
   for (const line of birthLines(birthTables(mine.birth.book, today))) log(line);
@@ -557,6 +592,12 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   // HUNTER_RACE=0 turns the race off (its reads are its own: the hunter's other passes are unchanged by it).
   const raceT = env.HUNTER_RACE === "0" ? null : await racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames, practice: env.HUNTER_RACE_PRACTICE === "1", seal: sealing, stamp: net ? (sha) => stamp(sha, fetchImpl) : null });
   if (net) log(`store asks so far: answered ${STORE_ASKS.answered} · empty ${STORE_ASKS.empty} · refused ${Object.entries(STORE_ASKS.refused).map(([k, v]) => `${k} ${v}`).join(", ") || "0"}`);
+  if (net) log(boxLine());
+  // 🧾 The morning's business result, apart from the run's technical one (13.12): a run can end green with no
+  // sheet and with grades unread. Counts only. The workflow reads this file for one later, quieter pass.
+  const business = businessOf(mine, today, { race: env.HUNTER_RACE !== "0", net });
+  log(`hunter business result: ${business.complete ? "COMPLETE" : "INCOMPLETE"} · race sheet ${business.sheet ? "written" : "NOT written"} · race orders still due ${business.ordersDue} · race world grades still due ${business.worldDue} · births' world readings still due ${business.birthsDue} · suggestion host failures ${Object.entries(BOX_ASKS.codes).map(([k, v]) => `${k} ${v}`).join(", ") || "0"} · store refusals ${Object.entries(STORE_ASKS.refused).map(([k, v]) => `${k} ${v}`).join(", ") || "0"}`);
+  try { writeFileSync(join(out, "business.json"), JSON.stringify({ day: today, ...business, box: { asked: BOX_ASKS.asked, answered: BOX_ASKS.answered, codes: BOX_ASKS.codes }, store: STORE_ASKS })); } catch { /* the log line stands */ }
 
   // The market's own answer, for the candidates and as many of the control pool as the sheet may need.
   let checks = {};
