@@ -23,6 +23,34 @@ import { DNA, candidatePairs } from "../../dna/lib/match.js";
 import { runDna } from "./run.mjs";
 
 export const SAMPLE = Object.freeze({ batch: 1, SAME: 120, VARIANT: 30, SIMILAR: 40, UNKNOWN: 40, NONE: 20, RANDOM: 20 });
+// Batch 2 (docs/dna/MEASUREMENT-PLAN.md, written before this batch was drawn): every SAME, VARIANT and
+// UNKNOWN verdict of the pool (a census), larger samples of the rest, and two probes of the blocking:
+// NEAR (pairs of one shop area whose titles mean almost the same, cosine ≥ 0.85, that the blocking never
+// proposed) and RANDOM. Pairs already labelled in batch 1 are carried by their batch-1 key, never shown again.
+export const SAMPLE2 = Object.freeze({ batch: 2, SAME: Infinity, VARIANT: Infinity, SIMILAR: 120, UNKNOWN: Infinity, NONE: 100, NEAR: 100, RANDOM: 100, nearCos: 0.85 });
+export const SAMPLES = Object.freeze({ 1: SAMPLE, 2: SAMPLE2 });
+
+/** Connected groups over SAME pairs (two pairs that share a listing are not independent observations). */
+export function clustersOf(pairs = []) {
+  const parent = new Map();
+  const find = (x) => { let r = x; while (parent.get(r) !== r) r = parent.get(r); parent.set(x, r); return r; };
+  for (const k of pairs) for (const id of k.split("|")) if (!parent.has(id)) parent.set(id, id);
+  for (const k of pairs) { const [a, b] = k.split("|"); parent.set(find(a), find(b)); }
+  return Object.fromEntries(pairs.map((k) => [k, find(k.split("|")[0])]));
+}
+
+/** Pairs of one shop area whose titles are close by meaning and that the blocking did not propose. */
+export function nearPairs(records = [], titleVec = {}, candidates = new Set(), minCos = 0.85) {
+  const byArea = new Map();
+  for (const r of records) { const v = titleVec[r.id]; if (!v) continue; const a = byArea.get(r.area); if (a) a.push([r.id, v]); else byArea.set(r.area, [[r.id, v]]); }
+  const out = [];
+  for (const rows of byArea.values()) for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
+    const x = rows[i][1], y = rows[j][1]; let d = 0;
+    for (let t = 0; t < x.length; t++) d += x[t] * y[t];
+    if (d >= minCos) { const k = pk(rows[i][0], rows[j][0]); if (!candidates.has(k)) out.push(k); }
+  }
+  return out;
+}
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const pk = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -54,7 +82,7 @@ async function photo(url, fetchImpl) {
   } catch { return null; }
 }
 
-export async function buildSample(dir, { secret, pubPem, rules = SAMPLE, fetchImpl = globalThis.fetch, log = console.log, run = runDna, photoMax = 2500 } = {}) {
+export async function buildSample(dir, { secret, pubPem, rules = SAMPLE, fetchImpl = globalThis.fetch, log = console.log, run = runDna, photoMax = 2500, carried = new Set() } = {}) {
   if (!secret) throw new Error("the machine secret is required to seal the verdicts");
   const pool = JSON.parse(readFileSync(join(dir, "fresh.json"), "utf8"));
   const listings = Object.values(pool).filter((e) => e && /^\d{6,20}$/.test(String(e.id)) && e.title);
@@ -69,7 +97,24 @@ export async function buildSample(dir, { secret, pubPem, rules = SAMPLE, fetchIm
   const chosen = [];
   for (const s of Object.keys(strata)) for (const k of drawStratum(strata[s], rules[s], rules.batch)) chosen.push({ pair: k, stratum: s });
   for (const k of randomPairs(records, candSet, rules.RANDOM, rules.batch)) chosen.push({ pair: k, stratum: "RANDOM" });
-  log(`dna sample ${rules.batch} (${DNA.ruleset}): population ${Object.entries(population).map(([k, v]) => `${k} ${v}`).join(", ")} · drawn ${chosen.length}`);
+  if (rules.NEAR) {
+    const unit = (v) => { let n = 0; for (const x of v) n += x * x; n = Math.sqrt(n) || 1; return Float32Array.from(v, (x) => x / n); };
+    const cache = JSON.parse(readFileSync(join(dir, "embeds.json"), "utf8"));
+    const tv = Object.fromEntries(Object.entries(cache.vecs || {}).map(([id, b]) => { const buf = Buffer.from(String(b), "base64"); return [id, unit(new Int8Array(buf.buffer, buf.byteOffset, buf.length))]; }));
+    const near = nearPairs(records, tv, candSet, rules.nearCos);
+    population.NEAR = near.length;
+    for (const k of drawStratum(near, rules.NEAR, rules.batch)) chosen.push({ pair: k, stratum: "NEAR" });
+  }
+  const clusters = clustersOf(strata.SAME);
+  const groups = new Set(Object.values(clusters)).size;
+  // Pairs labelled in an earlier batch keep that label: they are carried by their earlier key, not shown again.
+  const salt1 = sha(`dna-labels|${secret}|1`);
+  const key1 = (pair) => sha(`${salt1}|${pair}`).slice(0, 16);
+  const carriedRows = {};
+  const fresh = [];
+  for (const c of chosen) { const k1 = key1(c.pair); if (rules.batch > 1 && carried.has(k1)) carriedRows[k1] = c; else fresh.push(c); }
+  log(`dna sample ${rules.batch} (${DNA.ruleset}): population ${Object.entries(population).map(([k, v]) => `${k} ${v}`).join(", ")} · SAME groups ${groups} · drawn ${chosen.length} · carried from batch 1 ${Object.keys(carriedRows).length} · new ${fresh.length} · areas ${new Set(records.map((r) => r.area)).size} · stores ${new Set(records.map((r) => r.shop)).size}`);
+  chosen.length = 0; chosen.push(...fresh);
 
   const salt = sha(`dna-labels|${secret}|${rules.batch}`);
   const items = [];
@@ -84,7 +129,12 @@ export async function buildSample(dir, { secret, pubPem, rules = SAMPLE, fetchIm
     if (!pl || !pr) noPhoto++;
     items.push({ k: c.key, area: String(pool[l].category || ""), left: { title: pool[l].title, price: pool[l].price ?? null, img: pl }, right: { title: pool[r].title, price: pool[r].price ?? null, img: pr } });
     const m = verdictOf.get(c.pair);
-    verdicts[c.key] = { stratum: c.stratum, verdict: m?.verdict || "NONE", why: m?.why || null, confidence: m?.confidence ?? null, evidence: m?.evidence || null };
+    verdicts[c.key] = { stratum: c.stratum, verdict: m?.verdict || "NONE", why: m?.why || null, confidence: m?.confidence ?? null, evidence: m?.evidence || null, cluster: clusters[c.pair] ? sha(`${salt}|c|${clusters[c.pair]}`).slice(0, 12) : null, stores: pool[a].shop && pool[b].shop ? (pool[a].shop === pool[b].shop ? "same" : "different") : null };
+  }
+  for (const [k1, c] of Object.entries(carriedRows)) {
+    const m = verdictOf.get(c.pair);
+    const [a, b] = c.pair.split("|");
+    verdicts[`b1:${k1}`] = { carried: k1, stratum: c.stratum, verdict: m?.verdict || "NONE", why: m?.why || null, confidence: m?.confidence ?? null, evidence: m?.evidence || null, cluster: clusters[c.pair] ? sha(`${salt}|c|${clusters[c.pair]}`).slice(0, 12) : null, stores: pool[a].shop && pool[b].shop ? (pool[a].shop === pool[b].shop ? "same" : "different") : null };
   }
   log(`dna sample ${rules.batch}: pairs ${items.length} · a photo unread ${noPhoto} · per stratum ${Object.entries(order.reduce((t, c) => ({ ...t, [c.stratum]: (t[c.stratum] || 0) + 1 }), {})).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 
@@ -98,9 +148,13 @@ export async function buildSample(dir, { secret, pubPem, rules = SAMPLE, fetchIm
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [dir, out] = process.argv.slice(2);
   if (!dir || !out) { console.error("usage: node scripts/dna/sample.mjs <state dir> <out dir>"); process.exit(2); }
-  const r = await buildSample(dir, { secret: process.env.AUTOPILOT_SECRET, pubPem: readFileSync(new URL("../../dna/labels/reviewer-pub.pem", import.meta.url), "utf8") });
+  const batch = JSON.parse(readFileSync(new URL("./labels-run.json", import.meta.url), "utf8")).batch || 1;
+  const rules = SAMPLES[batch];
+  let carried = new Set();
+  try { carried = new Set(Object.keys(JSON.parse(readFileSync(new URL("../../dna/labels/batch-1.json", import.meta.url), "utf8")).labels)); } catch { /* batch 1 itself */ }
+  const r = await buildSample(dir, { secret: process.env.AUTOPILOT_SECRET, rules, carried, pubPem: readFileSync(new URL("../../dna/labels/reviewer-pub.pem", import.meta.url), "utf8") });
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, `bundle-${SAMPLE.batch}.enc`), JSON.stringify(r.bundle));
-  writeFileSync(join(out, `verdicts-${SAMPLE.batch}.enc`), JSON.stringify(r.sealed));
-  console.log(`dna sample ${SAMPLE.batch}: sealed ${r.count} pairs (no verdict leaves the runner in the reviewer's file)`);
+  writeFileSync(join(out, `bundle-${rules.batch}.enc`), JSON.stringify(r.bundle));
+  writeFileSync(join(out, `verdicts-${rules.batch}.enc`), JSON.stringify(r.sealed));
+  console.log(`dna sample ${rules.batch}: sealed ${r.count} pairs (no verdict leaves the runner in the reviewer's file)`);
 }
