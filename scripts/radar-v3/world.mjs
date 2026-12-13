@@ -24,12 +24,52 @@ export async function boxDoor(fetchImpl) {
   } catch { return false; }
 }
 
+/**
+ * 📟 The suggestion host's meter (13.12): every question of the run, the usable answers and every failure by
+ * its own code, so a morning that reads nothing says which source failed. Codes only, never a question's text.
+ */
+export const BOX_ASKS = { asked: 0, answered: 0, codes: {}, failRun: 0, retryAfterMs: 0 };
+export const BOX_DOWN_AFTER = 8; // unusable answers in a row that open the breaker
+/** Notes one answer of the suggestion host: a status (200 with `usable`), or a thrown error. */
+export function noteBox({ status = null, usable = false, error = null, retryAfter = null } = {}) {
+  BOX_ASKS.asked++;
+  if (status === 200 && usable) { BOX_ASKS.answered++; BOX_ASKS.failRun = 0; return; }
+  const code = error ? (error.name === "TimeoutError" || error.name === "AbortError" ? "TIMEOUT" : "NETWORK_ERROR") : status === 429 ? "RATE_LIMITED" : status === 200 ? "INVALID_RESPONSE" : status === 403 ? "SOURCE_NOT_PERMITTED" : `HTTP_${Number(status) || "x"}`;
+  BOX_ASKS.codes[code] = (BOX_ASKS.codes[code] || 0) + 1;
+  BOX_ASKS.failRun++;
+  const ra = Number(retryAfter);
+  if (Number.isFinite(ra) && ra > 0) BOX_ASKS.retryAfterMs = Math.min(ra * 1000, 10 * 60_000);
+}
+export const boxDown = () => BOX_ASKS.failRun >= BOX_DOWN_AFTER;
+export const boxLine = () => `suggestion host asks so far: asked ${BOX_ASKS.asked} · answered ${BOX_ASKS.answered} · failed ${Object.entries(BOX_ASKS.codes).map(([k, v]) => `${k} ${v}`).join(", ") || "0"}`;
+
 /** One question to the box: the completions, or null when there was no valid answer. */
 export async function askBox(fetchImpl, q, o = {}) {
   try {
     const r = await fetchImpl(boxUrl(q, o), { headers: { "user-agent": UA, accept: "*/*", "accept-language": o.hl || "en" }, signal: AbortSignal.timeout(12_000) });
-    return r.status === 200 ? parseSuggest(await r.text()) : null;
-  } catch { return null; }
+    const got = r.status === 200 ? parseSuggest(await r.text()) : null;
+    noteBox({ status: r.status, usable: Array.isArray(got), retryAfter: r.headers?.get?.("retry-after") });
+    return got;
+  } catch (error) { noteBox({ error }); return null; }
+}
+
+/**
+ * ⏳ A bounded wait for the suggestion host (exponential backoff with jitter, the host's own Retry-After
+ * honoured, a few tries inside one budget): one small question a try. It never works around a refusal: when
+ * the host still answers nothing, the caller leaves its readings UNREAD for today.
+ */
+export async function boxRecover(fetchImpl, { tries = 4, baseMs = 20_000, capMs = 120_000, budgetMs = 4 * 60_000, sleep = pause, random = Math.random, log = () => {} } = {}) {
+  const t0 = Date.now();
+  let waited = 0;
+  for (let i = 0; i < tries; i++) {
+    if (await askBox(fetchImpl, "new", { hl: "en", gl: "us" })) { log(`suggestion host: answering${i ? ` again after ${Math.round(waited / 1000)} s (${i} wait${i > 1 ? "s" : ""})` : ""}`); return { ok: true, tries: i + 1, waited }; }
+    const wait = Math.round(Math.min(capMs, Math.max(BOX_ASKS.retryAfterMs, baseMs * 2 ** i)) * (0.75 + random() * 0.5));
+    if (i === tries - 1 || Date.now() - t0 + wait > budgetMs) break;
+    await sleep(wait);
+    waited += wait;
+  }
+  log(`suggestion host: no usable answer after ${Math.round(waited / 1000)} s of waiting (${Object.entries(BOX_ASKS.codes).map(([k, v]) => `${k} ${v}`).join(", ") || "no code"}): its readings stay UNREAD today`);
+  return { ok: false, tries, waited };
 }
 
 async function pool(jobs, n) {

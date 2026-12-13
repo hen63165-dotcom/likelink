@@ -11,7 +11,7 @@ import { RACE, addSheet, doorPool, dueIds, lensRecord, raceLines, racePools, rac
 import { LENS, lensLines, lensWeights, rememberReads } from "../../radar-v3/lib/lenses.js";
 import { keyOf } from "../../src/lib/growth/beforeNoise.js";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
-import { askBox, boxDoor } from "./world.mjs";
+import { askBox, boxDoor, boxDown, boxRecover } from "./world.mjs";
 
 const DETAIL = "aliexpress.affiliate.productdetail.get";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -67,6 +67,45 @@ export async function readIsrael(fetchImpl, key, today) {
 }
 
 /**
+ * ⏰ The readings that are due today, before anything else asks the same sources (13.12): the store's orders
+ * by item number, then the world's grade of the early picks. A reading made is kept and never asked again
+ * (dueIds / worldDue leave it out), so a second call the same morning asks only what is still missing.
+ * The suggestion host failing several times in a row stops the loop after one bounded wait: the rest stay
+ * unread for the day's next run, inside their slack; unread is never quiet.
+ */
+export async function dueReadings(book, { today, env, fetchImpl, log = () => {}, race = RACE, polite = 300, boxOpen = () => boxDoor(fetchImpl), recover = boxRecover } = {}) {
+  const ids = dueIds(book, today, { race });
+  if (ids.length) {
+    const orders = await readOrders(ids, { env, fetchImpl });
+    book = recordReadings(book, orders, today, { race });
+    log(`race: picks due today ${ids.length}, read by item number ${Object.keys(orders).length}`);
+  }
+  // 🌍 The world's grade: every early pick due today, read again from the same 13 countries.
+  const due = worldDue(book, today, { race });
+  if (due.length && (await boxOpen())) {
+    const readings = {};
+    let stopped = false;
+    for (const x of due) {
+      if (boxDown() && !(await recover(fetchImpl, { log })).ok) { stopped = true; break; }
+      const w = await readCore(fetchImpl, x.key, today, { polite, shop: false });
+      if (w) readings[x.key] = { searched: w.searched, measured: w.measured, state: w.state, il: await readIsrael(fetchImpl, x.key, today) };
+    }
+    book = recordWorld(book, readings, today, { race });
+    log(`race: early names due for the world's grade today ${due.length}, read from the 13 countries ${Object.keys(readings).length}${stopped ? " · WORLD_UNMEASURED for the rest: SUGGESTIONS_UNAVAILABLE (the day's next run reads them, inside their slack)" : ""}`);
+  } else if (due.length) log(`race: early names due for the world's grade today ${due.length}: the suggestion host's own rules are closed or unread, read again tomorrow within their slack`);
+  return book;
+}
+
+/** The same, on the hunter's own state, before the morning's discovery passes. */
+export async function raceDuePass({ mine, today, net, env, fetchImpl, log, race = RACE }) {
+  if (!net || !mine.race || !Array.isArray(mine.race.sheets)) return;
+  mine.race = await dueReadings(mine.race, { today, env, fetchImpl, log, race, polite: fetchImpl === globalThis.fetch ? 300 : 0 });
+}
+
+/** Why a name's market stayed unread: the store's listings or the suggestion host (unknownCheck keeps `similar`). */
+export const unreadSource = (check) => (!check ? "STORE_UNAVAILABLE" : check.reason !== "NOT_CHECKED" ? null : Number.isFinite(check.similar) ? "SUGGESTIONS_UNAVAILABLE" : "STORE_UNAVAILABLE");
+
+/**
  * The morning's race: readings for the due picks (the store's orders by item number; the world's search box
  * for the early ones), today's sheet (once a reading day), the record. `doorNames`: [{ name, door, seen }]
  * from the hunter's own doors outside the marketplace (makers' shops, the press, YouTube's box).
@@ -76,35 +115,21 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
   const polite = fetchImpl === globalThis.fetch ? 300 : 0;
   let door = null;
   const boxOpen = async () => (door ??= await boxDoor(fetchImpl));
-  if (net) {
-    const ids = dueIds(book, today, { race });
-    if (ids.length) {
-      const orders = await readOrders(ids, { env, fetchImpl });
-      book = recordReadings(book, orders, today, { race });
-      log(`race: picks due today ${ids.length}, read by item number ${Object.keys(orders).length}`);
-    }
-    // 🌍 The world's grade: every early pick due today, read again from the same 13 countries.
-    const due = worldDue(book, today, { race });
-    if (due.length && (await boxOpen())) {
-      const readings = {};
-      for (const x of due) {
-        const w = await readCore(fetchImpl, x.key, today, { polite, shop: false });
-        if (w) readings[x.key] = { searched: w.searched, measured: w.measured, state: w.state, il: await readIsrael(fetchImpl, x.key, today) };
-      }
-      book = recordWorld(book, readings, today, { race });
-      log(`race: early names due for the world's grade today ${due.length}, read from the 13 countries ${Object.keys(readings).length}`);
-    } else if (due.length) log(`race: early names due for the world's grade today ${due.length}: the suggestion host's own rules are closed or unread, read again tomorrow within their slack`);
-  }
+  if (net) book = await dueReadings(book, { today, env, fetchImpl, log, race, polite, boxOpen });
   let sheet = null;
   // A practice sheet (a working branch, HUNTER_RACE_PRACTICE=1): when today's sheet is already written, the whole
   // morning's reading is made again on the real pool and only its counts are logged; it is kept nowhere.
   const has = book.sheets.some((s) => s.d === today);
   if (net && measure && (!has || practice)) {
-    if (!(await boxOpen())) log("race: the suggestion host's own rules are closed or unread: no sheet today");
+    if (!(await boxOpen())) log("race: the suggestion host's own rules are closed or unread: no sheet today (SOURCE_NOT_PERMITTED or unread)");
+    else if (boxDown() && !(await boxRecover(fetchImpl, { log })).ok) log("race: no sheet written this run: SUGGESTIONS_UNAVAILABLE (the suggestion host answers nothing; the store was not asked for the sheet); the day's next run writes it");
     else {
       // The market first; the world's 13 countries only for a name the market reads open (v2).
+      const unreadWhy = {};
       const read = async (r) => {
         const m = await measure(r.name, { suggest: true });
+        const src = unreadSource(m?.check);
+        if (src) unreadWhy[src] = (unreadWhy[src] || 0) + 1;
         if (m?.check?.unknown !== true) return { market: m?.check ?? null, worldWhy: m?.check && m.check.reason !== "NOT_CHECKED" ? "MARKET_CLOSED" : "WORLD_UNREAD" };
         const w = await readCore(fetchImpl, r.key, today, { polite });
         const worldWhy = w ? worldVerdict(w) : "WORLD_UNREAD";
@@ -132,10 +157,10 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
       const made = await raceSheet(pools, today, readKept, { race, stop: () => Date.now() > deadline, stopGated, stopCouncil, stopCreators });
       // 🔏 The sheet's fingerprint, printed before any outcome; sent to the Bitcoin calendars when the hunter seals.
       const sha = createHash("sha256").update(raceSheetText(made)).digest("hex");
-      // A morning the store answered none of the names is a failed reading, never a quiet one: no sheet is
+      // A morning with no usable market reading for any name (the store or the suggestion host) is a failed reading, never a quiet one: no sheet is
       // written, and the day's next run writes it (9.12's sheet was sealed with every pick's market unread).
       const unreadAll = made.picks.length > 0 && made.picks.every((p) => p.market === "NOT_CHECKED");
-      if (!has && unreadAll) log(`race: the store answered none of the ${made.picks.length} names read this morning (market unread for every pick): no sheet written; the day's next run writes it`);
+      if (!has && unreadAll) log(`race: no usable market reading for any of the ${made.picks.length} names read this morning: no sheet written; the day's next run writes it · why, by source: ${Object.entries(unreadWhy).map(([k, v]) => `${k} ${v}`).join(", ") || "INSUFFICIENT_DATA"} · names read per side: ${Object.entries(made.picks.reduce((t, p) => ({ ...t, [p.side]: (t[p.side] || 0) + 1 }), {})).map(([k, v]) => `${k} ${v}`).join(", ")}`);
       else if (!has) {
         made.sha = sha;
         if (seal && typeof stamp === "function") {
