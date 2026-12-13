@@ -141,6 +141,22 @@ the labelled true pairs), false splits and UNKNOWN share printed. Below the gate
 - **Opportunity Passport.** A read-only view keyed by DNA id that links to what already exists: V1 book
   lines and the day's root, V2 claims with their Merkle proofs, the hunter's opened sheets, price record,
   world gap, grades. It cites the existing ledgers and adds no proof system of its own.
+  The ten fields of the owner's Passport table, against what exists today:
+
+  | Field | Today | State |
+  |---|---|---|
+  | Product ID | store item number; `lk_` id in Radar 2 | partial: no reliable cross-seller id (this audit) |
+  | First Seen | first reading day per item; `v2_entities.first_seen`; the hunter's register stamps | exists, per system |
+  | Evidence | `evidence-public.json`, the sealed books, run receipt | exists, scattered |
+  | Market Coverage | world gap (52 countries), the global clock, Israel gap | exists |
+  | Competition | matching listings count, saturation check, sellers against demand | exists |
+  | Opportunity Score | Alpha, `opportunityOf`, Radar 2's score (its weights stay sealed) | exists, three scores, not one |
+  | Confidence | calibrated chance with its record; source health per source | partial: no single data-reliability grade |
+  | Forecast | sealed ranges, calibrated chance, calls, envelopes | exists |
+  | Lead Time | finish lines, Google race (10 calls, 0 ahead), rivals race | measured, no lead shown yet |
+  | Outcome | grades in every book, misses kept | exists |
+
+  Missing is the one record that joins them under one id, with versions.
 - **Lead-Time Intelligence.** Reuse the definitions already sealed (`FINISH_LINES`, the Google race, the
   world clock, the rivals race). A signal list is pinned by hash before any result is read; first-seen
   days are stamped once and never moved. Today's honest baseline: Google race 10 calls, 0 ahead.
