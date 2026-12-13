@@ -30,3 +30,21 @@ Rollback point before this work: `main` 9332ce15. Radar 1 / Radar 2 / hunter rul
 2. The owner labels the 270 pairs on the review page; her code is committed as `dna/labels/batch-1-B.json`;
    `node scripts/dna/agree.mjs dna/labels/batch-1.json dna/labels/batch-1-B.json`.
 3. Package 4: hypeMeter / oneAnswer wording by evidence type (SEARCH_PROXY, never "viral on TikTok").
+
+## Update, 13.12 evening
+
+### Package 4, first part: signal honesty — MERGED, DEPLOYED
+- PR 391 → merge `f04b6b422fb92eef72420424db1bd9334358c3cf`. Vercel production deployment `dpl_9kQrmThCoJqw6J7xmTPY6jiW2MUx` READY; `/version.json` on likelink2.vercel.app answers that commit (read through Vercel, 17:03 UTC).
+- Changed: `src/lib/growth/hypeMeter.js` (wording names Google's US searches; `EVIDENCE_TYPES`, `PROXY_NOTE`, `evidenceOf`, `evidence` on every reading), `oneAnswer.js`, `whatsappBot.js`, `src/lib/v2/trapCheck.js` + `public/v2-check.js`, `magic.jsx` (words from the page's own code by level), `api/_utils/magicHandler.mjs` (answer gains `evidence`), `edge/bundle` rebuilt.
+- Tests: `npm test` 2,346 tests, 0 failed; new `tests/signalHonesty.test.mjs` (6). Two assertions that pinned the old wording were updated (`oneAnswer`, `anyLink`).
+- Not done: the Edge loader is NOT re-pinned, so the server's own answer text (used by WhatsApp replies, which are not connected) is still the old bundle; the site's pages do not depend on it. The live `/v2-check.js` text itself was not fetched (the container cannot reach the site; only `version.json` was read).
+- Still open in package 4: labels VERIFIED FACT / OBSERVED SIGNAL / FORECAST / INSUFFICIENT DATA across the one-click answers.
+
+### Found while mapping (package 1), read only
+- "Radar V2 sentinel" failed 2 of its last 12 runs (11.12 03:35, 13.12 02:59 UTC), both on one probe: `fn_honeypot_after → 200`. Every other probe passed. Not changed (V2's security code is frozen; a change there is the owner's decision).
+- Every other workflow's latest run on main was successful at 16:40 UTC on 13.12 (31 workflows listed).
+
+### Next exact step
+1. 14.12 08:10 UTC: read the first automatic hunter morning after merge 8e2e0056 (scheduled, read only).
+2. Package 1: `docs/ops/SYSTEM-MAP.md` with a status per component from real checks.
+3. Package 3 waits for the owner's 270 labels on the review page.
