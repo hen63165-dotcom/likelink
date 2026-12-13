@@ -16,8 +16,8 @@
   "sellTitle": "הביקוש נחלש",
   "sellTone": "warn",
   "marketLabel": "שוק: מעט תוצאות לשם",
-  "homeLight": "green",
-  "homeName": "יש הזמנות, מעט תוצאות"
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
  },
  {
   "listings": 1999,
@@ -36,8 +36,8 @@
   "sellTitle": "הביקוש נחלש",
   "sellTone": "warn",
   "marketLabel": "שוק: מעט תוצאות לשם",
-  "homeLight": "green",
-  "homeName": "יש הזמנות, מעט תוצאות"
+  "homeLight": "yellow",
+  "homeName": "כדאי לעקוב"
  },
  {
   "listings": 2000,

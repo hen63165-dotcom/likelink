@@ -84,11 +84,12 @@ export const LIMITS = Object.freeze({
 
 /**
  * Whether the item's own demand was measured (pure): BUYERS (the store's 30-day orders reach the radar's
- * pick bar), FEW (measured, under it, a real zero included) or NOT_MEASURED (no item, or the store sent none).
+ * pick bar), FEW (measured, 1 or more, under it), ZERO (measured, and the store reports none: never said as
+ * "there are orders") or NOT_MEASURED (no item, or the store sent none).
  */
 export function demandOf(orders, { rules = HYPE } = {}) {
   const n = measuredNumber(orders);
-  return n === null ? "NOT_MEASURED" : n >= rules.buyers ? "BUYERS" : "FEW";
+  return n === null ? "NOT_MEASURED" : n >= rules.buyers ? "BUYERS" : n > 0 ? "FEW" : "ZERO";
 }
 
 /** The evidence behind a reading (pure): every signal with its type, its source and whether it was read. */

@@ -55,25 +55,41 @@ export function pageProblem(id, html, { en = false } = {}) {
   return null;
 }
 
-async function text(url, fetchImpl) {
-  const r = await fetchImpl(url, { headers: { "user-agent": "likelink-radar-v2-pages" }, signal: AbortSignal.timeout(30_000) });
-  return { status: r.status, body: await r.text() };
+// The function's own rate limiter answers 429 when the pages are asked too fast (13.12: two of the day's four
+// runs stopped at "page_en_…_429" and kept the last good copy). The reader slows down instead: a short pause
+// between pages, and on a 429 it waits (the server's Retry-After when sent, else 5 s, 15 s, 30 s) and asks the same
+// page again, three times at most. The limiter itself is not touched.
+export const POLITE = Object.freeze({ pauseMs: 250, waitsMs: [5_000, 15_000, 30_000], maxWaitMs: 60_000 });
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+async function text(url, fetchImpl, { sleep = nap, log = () => {} } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    const r = await fetchImpl(url, { headers: { "user-agent": "likelink-radar-v2-pages" }, signal: AbortSignal.timeout(30_000) });
+    const body = await r.text();
+    if (r.status !== 429 || attempt >= POLITE.waitsMs.length) return { status: r.status, body };
+    const asked = Number(r.headers?.get?.("retry-after"));
+    const wait = Math.min(POLITE.maxWaitMs, Number.isFinite(asked) && asked > 0 ? asked * 1000 : POLITE.waitsMs[attempt]);
+    log(`proof pages: 429, waiting ${Math.round(wait / 1000)} s (try ${attempt + 1} of ${POLITE.waitsMs.length})`);
+    await sleep(wait);
+  }
 }
 
 /** Reads the sitemap and every proof page and writes them under `out`. Returns a summary; throws on a failed read. */
-export async function buildPages(out, fetchImpl = fetch) {
-  const sm = await text(`${FN}/api/v2/sitemap.xml`, fetchImpl);
+export async function buildPages(out, fetchImpl = fetch, { sleep = nap, log = console.log } = {}) {
+  const opts = { sleep, log };
+  const sm = await text(`${FN}/api/v2/sitemap.xml`, fetchImpl, opts);
   if (sm.status !== 200 || !sitemapOk(sm.body)) throw new Error(`sitemap_${sm.status}`);
   const ids = proofIds(sm.body);
   const pages = [];
   for (const id of ids) {
-    const p = await text(`${FN}/proof/${id}`, fetchImpl);
+    await sleep(POLITE.pauseMs);
+    const p = await text(`${FN}/proof/${id}`, fetchImpl, opts);
     if (p.status !== 200) throw new Error(`page_${id}_${p.status}`);
     const why = pageProblem(id, p.body);
     if (why) throw new Error(`page_${id}_${why}`);
     pages.push({ id, body: p.body, sha256: createHash("sha256").update(p.body).digest("hex") });
     // The English page of the same proof (/en/proof/<id>, saved as proof/en/<id>.html).
-    const q = await text(`${FN}/en/proof/${id}`, fetchImpl);
+    await sleep(POLITE.pauseMs);
+    const q = await text(`${FN}/en/proof/${id}`, fetchImpl, opts);
     if (q.status !== 200) throw new Error(`page_en_${id}_${q.status}`);
     const whyEn = pageProblem(id, q.body, { en: true });
     if (whyEn) throw new Error(`page_en_${id}_${whyEn}`);
