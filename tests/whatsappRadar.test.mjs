@@ -83,7 +83,7 @@ test("whatsapp webhook: verify token, signature required, one answer per message
   assert.equal(sent.length, 1);
   assert.match(sent[0].url, /graph\.facebook\.com\/v\d+\.\d+\/123\/messages$/);
   assert.equal(sent[0].body.to, "972500000001");
-  assert.ok(sent[0].body.text.body.includes("מד ההייפ: 🌱 מוקדם"));
+  assert.ok(sent[0].body.text.body.includes("מד ההייפ: 🌱 יש הזמנות, מעט תוצאות"));
   await h({ method: "POST", url: "/api/store?mode=whatsapp", headers: { "x-hub-signature-256": sign(raw) }, rawBody: raw }, fakeRes());
   assert.equal(sent.length, 1, "Meta's redelivery gets no second answer");
   assert.ok(!JSON.stringify(Object.keys(h)).includes("972"));

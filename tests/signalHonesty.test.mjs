@@ -19,7 +19,7 @@ const early = hypeOf({ phrase: "soap dispenser", suggestions: ["soap dispenser r
 
 test("a search echo is typed SEARCH_PROXY and the listing count MARKETPLACE_COUNT", () => {
   for (const h of [buzzing, everywhere, early]) {
-    assert.deepEqual(h.evidence.map((e) => [e.id, e.type]), [["buzz", "SEARCH_PROXY"], ["listings", "MARKETPLACE_COUNT"]]);
+    assert.deepEqual(h.evidence.map((e) => [e.id, e.type]), [["buzz", "SEARCH_PROXY"], ["listings", "MARKETPLACE_COUNT"], ["orders", "MARKETPLACE_COUNT"]]);
     assert.ok(h.evidence.every((e) => e.measured));
     assert.ok(!h.evidence.some((e) => e.type === "DIRECT_PLATFORM_SIGNAL"));
   }
