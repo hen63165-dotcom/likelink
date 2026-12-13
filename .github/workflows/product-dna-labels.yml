@@ -1,0 +1,60 @@
+# 🧬 Product DNA — the blind labelling sample and its scoring (scripts/dna/sample.mjs, score.mjs).
+# Reads the radar's state read only; the engine runs exactly as merged. `sample` seals the pairs to the
+# reviewer's public key and the engine's verdicts to the machine secret, on the pre-release
+# `product-dna-labels` (nothing of a radar's release is touched). `score` opens the verdicts on the
+# runner and prints counts only. The stage is named in scripts/dna/labels-run.json.
+name: Product DNA labels
+on:
+  push:
+    branches: ["claude/dna-labels**"]
+    paths:
+      - scripts/dna/labels-run.json
+permissions:
+  contents: write
+concurrency:
+  group: product-dna-labels
+  cancel-in-progress: false
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+      RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: stage
+        run: echo "stage=$(node -p "require('./scripts/dna/labels-run.json').stage")" >> "$GITHUB_OUTPUT"
+      - name: The engine is the merged one (unchanged)
+        run: git fetch -q origin main && git diff --exit-code origin/main -- dna/lib scripts/dna/run.mjs && sha256sum dna/lib/*.js scripts/dna/run.mjs | cut -c1-16,65-
+      - name: The radar's pool (read only)
+        if: steps.stage.outputs.stage == 'sample'
+        run: |
+          mkdir -p dna-state
+          gh release download radar --dir dna-state --pattern state.enc --clobber
+          node scripts/catalog/radar-state.mjs unpack dna-state
+          rm -f dna-state/state.enc
+      - name: The picture model (open, on this runner)
+        if: steps.stage.outputs.stage == 'sample'
+        run: |
+          for i in 1 2 3; do
+            npm install --no-save --no-audit --no-fund @huggingface/transformers@4.3.1 && exit 0
+            echo "install try $i failed"; sleep 20
+          done
+          exit 1
+      - name: Draw and seal the blind sample
+        if: steps.stage.outputs.stage == 'sample'
+        run: |
+          node scripts/dna/sample.mjs dna-state dna-labels-out
+          gh release view product-dna-labels >/dev/null 2>&1 || gh release create product-dna-labels --prerelease --title "Product DNA labels" --notes "Sealed blind samples for labelling by eye. Nothing here is readable without a key."
+          gh release upload product-dna-labels dna-labels-out/*.enc --clobber
+      - name: Score the labels against the sealed verdicts
+        if: steps.stage.outputs.stage == 'score'
+        run: |
+          B=$(node -p "require('./scripts/dna/labels-run.json').batch")
+          mkdir -p dna-score && gh release download product-dna-labels --dir dna-score --pattern "verdicts-$B.enc" --clobber
+          node scripts/dna/score.mjs "dna-score/verdicts-$B.enc" "dna/labels/batch-$B.json"
