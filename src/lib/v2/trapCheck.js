@@ -55,6 +55,14 @@ export const TRAP_READINGS = Object.freeze({
     hintHe: "מעט תוצאות חיפוש באליאקספרס לשם הזה, וחיפושי גוגל בארה״ב שקטים סביבו. כמה קונים יש, רואים בבדיקה המלאה.",
     hintEn: "Few AliExpress search results for this name, and US Google searches are quiet around it. How many buyers there are shows in the full check.",
   }),
+  // The name measured belongs mostly to another kind of product in the store: no count is said of this item.
+  OTHER_KIND: Object.freeze({
+    tone: "quiet",
+    he: "השם משותף לסוגי מוצר אחרים",
+    en: "The name is shared with other kinds of product",
+    hintHe: "רוב התוצאות לשם הקצר של המוצר שייכות לקטגוריה אחרת בחנות, ולכן הספירה נשארת מחוץ לתשובה.",
+    hintEn: "Most results for the item's short name sit in another store category, so the count stays out of the answer.",
+  }),
   MEASURING: Object.freeze({
     tone: "measuring",
     he: "הבדיקה נמשכת",
@@ -249,6 +257,7 @@ export const LIGHTS = Object.freeze({
   BUZZING: Object.freeze({ light: "yellow", he: "סימני עניין בחיפושי גוגל בארה״ב (סימן עקיף), ועוד יחסית מעט תוצאות לשם: מומלץ לעקוב לפני הזמנת מלאי.", en: "Signs of interest in US Google searches (an indirect sign), with relatively few results for the name so far: worth watching before you order stock." }),
   EVERYWHERE: Object.freeze({ light: "yellow", he: "סימני עניין בחיפושי גוגל בארה״ב (סימן עקיף), ויש הרבה תוצאות חיפוש לשם: כדאי לבדוק במה המוצר שלכם שונה.", en: "Signs of interest in US Google searches (an indirect sign), and many search results for the name: check what sets your product apart." }),
   FEW: Object.freeze({ light: "yellow", he: "מעט תוצאות חיפוש לשם הזה וחיפושי גוגל בארה״ב שקטים סביבו. כמה קונים יש, רואים בבדיקה המלאה.", en: "Few search results for this name and US Google searches are quiet around it. How many buyers there are shows in the full check." }),
+  OTHER_KIND: Object.freeze({ light: "yellow", he: "השם הקצר של המוצר משותף לסוגי מוצר אחרים בחנות, ולכן ספירת התוצאות נשארת מחוץ לתשובה. הבדיקה המלאה מראה את ההזמנות ואת המחיר של המוצר עצמו.", en: "The item's short name is shared with other kinds of product in the store, so the results count stays out of the answer. The full check shows the item's own orders and price." }),
   MEASURING: Object.freeze({ light: "grey", he: "הבדיקה עוד נמשכת. נסו שוב בעוד דקה.", en: "The check is still running. Try again in a minute." }),
 });
 // The colour follows the direction of the item's orders, the one reading that can say go or stop (14.12, an outside

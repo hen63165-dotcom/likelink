@@ -85,3 +85,18 @@ Also from the same audit:
 
 Limits that remain: the static /en page passes no weekly pace, so its light is yellow for every measured item; the
 hunter's one missing order reading of 13.12 stays unread (the store does not return that item).
+
+## 14.12 — which product was measured (identity)
+
+The outside audit's main finding: a Montessori toy shaped as a tissue box was measured by the two-word name
+"tissue box", so the count (45,594) and the search signs belonged to plain tissue boxes.
+
+Now (`hypeMeter.js phraseCandidates`, `identityOf`; `magicHandler.mjs measureHype`): the most specific name is
+tried first (three at most), each asked once with the first 20 results, and a name is the item's only when more
+than half of those results sit in the item's own store category. The first confirmed name is measured, and the
+answer says how many of the first results matched. When no name is confirmed the level is OTHER_KIND: no count
+and no search sign is reported, on any surface, and the item's own orders and price are still said.
+
+Limits: the store's category is the only identity evidence here (a shared category can still hold different
+products); a name typed by a visitor has no item to compare with, so it stays "measured by the name"; the same
+product at another seller is still another listing (Product DNA's gate).

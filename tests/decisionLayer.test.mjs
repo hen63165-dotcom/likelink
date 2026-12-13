@@ -175,3 +175,58 @@ test("the browser copy of the home check decides the same way", () => {
   }
   for (const f of ["../public/v2-check.js", "../src/components/discover/radarHome.jsx"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /lightOf\(r[,)]/, f);
 });
+
+// 14.12, the outside audit's main finding: a Montessori toy shaped as a tissue box was measured by the name
+// "tissue box", so the count and the search signs belonged to plain tissue boxes. The store's own categories now
+// decide which name is the item's; a name of another kind is said as such and its count is never reported.
+import { phraseCandidates, identityOf } from "../src/lib/growth/hypeMeter.js";
+
+test("identity: the most specific name is tried first, and the store's categories decide", () => {
+  assert.deepEqual(phraseCandidates("Montessori Baby Tissue Box Toy Sensory Pull Along"), ["montessori tissue box", "tissue box sensory", "tissue box"]);
+  assert.deepEqual(phraseCandidates("Gold Hoop Earrings for Women"), ["hoop earrings"]);
+  assert.deepEqual(phraseCandidates(""), []);
+  assert.ok(phraseCandidates("Montessori Baby Tissue Box Toy Sensory Pull Along", { max: 1 }).length === 1);
+  const toy = { c1: "26", c2: "200001383" };
+  const same = (n) => Array.from({ length: n }, () => ({ c1: "26", c2: "200001383" }));
+  const other = (n) => Array.from({ length: n }, () => ({ c1: "15", c2: "405" }));
+  assert.deepEqual(identityOf(toy, [...same(15), ...other(5)]), { state: "CONFIRMED", same: 15, of: 20, by: "store_subcategory" });
+  assert.equal(identityOf(toy, [...same(2), ...other(18)]).state, "OTHER_KIND");
+  assert.equal(identityOf(toy, [...same(10), ...other(10)]).state, "OTHER_KIND", "exactly half is no majority");
+  assert.equal(identityOf(toy, []).state, "NOT_CHECKED");
+  assert.equal(identityOf({}, same(20)).state, "NOT_CHECKED", "no category on the item is never a confirmation");
+  assert.equal(identityOf({ c1: "26", c2: "" }, [{ c1: "26", c2: "x" }, { c1: "26", c2: "y" }]).by, "store_category");
+});
+
+test("identity: another kind's count never reaches the answer, on any surface", () => {
+  const h = hypeOf({ phrase: "tissue box", suggestions: echo, listings: 45594, orders: 500, identity: { state: "OTHER_KIND", same: 2, of: 20, by: "store_subcategory" } });
+  assert.equal(h.level, "OTHER_KIND");
+  assert.equal(h.listings, null);
+  assert.deepEqual(h.buzz, []);
+  assert.equal(h.demand, "BUYERS", "the item's own orders are still the item's");
+  assert.doesNotMatch(JSON.stringify([h.lines, h.he, h.hint]), /45/);
+  for (const role of ["buy", "sell"]) {
+    const m = marketLight(h, { role });
+    assert.equal(m.tone, "pending");
+    assert.doesNotMatch(m.text + m.label, /45|הרבה תוצאות|מעט תוצאות/);
+  }
+  const a = sell(h);
+  assert.equal(a.title, "יש הזמנות למוצר");
+  assert.match(a.line, /משותף לסוגי מוצר אחרים/);
+  assert.doesNotMatch(a.line, /הרבה תוצאות|מעט תוצאות|סימן עקיף/);
+  assert.equal(sell(h, -20).title, "הביקוש נחלש");
+  const blind = sell(hypeOf({ phrase: "tissue box", suggestions: quiet, listings: 45594, orders: null, identity: { state: "OTHER_KIND", same: 2, of: 20 } }));
+  assert.equal(blind.basis, "INSUFFICIENT_DATA");
+  assert.ok(blind.missing.includes("שם שמזהה את המוצר הזה בלבד"));
+  const r = T.readingOf({ hype: h });
+  assert.equal(r.level, "OTHER_KIND");
+  assert.equal(T.lightOf(r).light, "yellow");
+  assert.match(T.lightOf(r).he, /משותף לסוגי מוצר אחרים/);
+  assert.deepEqual(S.lightOf(S.readingOf({ hype: h })), T.lightOf(r));
+  const ok = hypeOf({ phrase: "montessori tissue box", suggestions: quiet, listings: 312, orders: 500, identity: { state: "CONFIRMED", same: 17, of: 20, by: "store_subcategory" } });
+  assert.equal(ok.level, "EARLY");
+  assert.match(ok.lines.at(-1), /17 מתוך 20/);
+  const server = readFileSync(new URL("../api/_utils/magicHandler.mjs", import.meta.url), "utf8");
+  assert.match(server, /for \(const cand of candidates\)/);
+  assert.match(server, /if \(id\.state === "CONFIRMED"\) break;/);
+  assert.match(server, /identity\?\.state !== "OTHER_KIND" \? await suggestionsFor/);
+});
