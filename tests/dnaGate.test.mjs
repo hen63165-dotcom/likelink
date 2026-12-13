@@ -48,3 +48,28 @@ test("zero found in a sample is a bound, never a hundred percent", () => {
   assert.ok(upperBound(2, 100) > 0.02 + 0.03);
   assert.equal(upperBound(0, 0), null);
 });
+
+// 🤝 Two reviewers (scripts/dna/agree.mjs): agreement, kappa, the disagreements, and a file accepted only whole.
+import { agreement, checkReviewerFile, kappa, labelsSha } from "../scripts/dna/agree.mjs";
+
+test("agreement and Cohen's kappa are computed by their definitions, skips left out", () => {
+  const a = { k1: "SAME", k2: "SAME", k3: "SIMILAR", k4: "DIFFERENT", k5: "SKIP", k6: "VARIANT" };
+  const b = { k1: "SAME", k2: "VARIANT", k3: "SIMILAR", k4: "DIFFERENT", k5: "SAME", k6: "VARIANT" };
+  const r = agreement(a, b);
+  assert.equal(r.compared, 5);
+  assert.equal(r.skippedByEither, 1);
+  assert.equal(r.agreeFour, 0.8);
+  assert.deepEqual(r.disagreements, [{ key: "k2", a: "SAME", b: "VARIANT", onSame: true }]);
+  assert.equal(kappa([["x", "x"], ["y", "y"]]), 1);
+  assert.equal(kappa([["x", "y"], ["y", "x"]]), -1);
+  assert.ok(Math.abs(kappa([["x", "x"], ["x", "y"], ["y", "x"], ["y", "y"]])) < 1e-12, "chance agreement is zero");
+});
+
+test("the second reviewer's file is accepted only complete and with its own fingerprint", () => {
+  const keys = ["k1", "k2"];
+  assert.match(checkReviewerFile({ labels: { k1: "SAME" } }, keys), /INCOMPLETE: 1/);
+  assert.equal(checkReviewerFile({ labels: { k1: "SAME", k2: "MAYBE" } }, keys), "UNKNOWN_LABEL");
+  const labels = { k1: "SAME", k2: "SKIP" };
+  assert.equal(checkReviewerFile({ labels, sha256: "0".repeat(64) }, keys), "SHA256_MISMATCH");
+  assert.equal(checkReviewerFile({ labels, sha256: labelsSha(labels) }, keys), null);
+});
