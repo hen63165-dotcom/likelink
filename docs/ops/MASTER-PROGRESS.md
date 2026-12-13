@@ -101,3 +101,22 @@ Gap named by the owner: data kept in limited windows, and no proven unified long
 
 Tests: 2,366 run, 2,364 passed, 0 failed, 2 skipped (no local Postgres).
 Rollback: revert e44fd702; delete the `product-memory` release.
+
+## Update, 14.12 01:25 Israel — which product was measured (identity)
+
+The outside audit's main finding, reproduced live before the fix: item 1005007382224504 (a toy shaped as a tissue
+box) was measured as "tissue box": 45,594 results.
+
+| Item | State |
+|---|---|
+| Identity check — PR 395, merge c74ffc143acbe9ed8f4510290df806c6ad090e6b | MERGED, DEPLOYED |
+| Site `/version.json` = c74ffc14 (through Vercel, 23:23 UTC) | LIVE_VERIFIED (version) |
+| Edge `api` version 117 → bundle at c74ffc14 (sha256 dc86c3ff…, equal on GitHub and locally) | DEPLOYED |
+| The same item, live after the fix: name "tissue box finger", 66 results, identity CONFIRMED 15 of 20 in the item's own store subcategory | LIVE_VERIFIED on one item |
+| The OTHER_KIND path (no name confirmed) on a live item | NOT SEEN LIVE (tested in code only) |
+
+Tests: 2,368 run, 2,366 passed, 0 failed, 2 skipped. Rollback: revert c74ffc14; loader back to 82ed95de.
+
+Still open from the audit's table: one product across stores (DNA gate, waits for the owner's 270 labels); price
+freshness 15/147 and media matching 4/19 (not touched); proof of finding products before the market (the frozen
+blind test, read on 29.12); passport served by API, developer portal, agent access, control centre (not built).
