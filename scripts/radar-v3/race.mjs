@@ -157,7 +157,7 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
       const made = await raceSheet(pools, today, readKept, { race, stop: () => Date.now() > deadline, stopGated, stopCouncil, stopCreators });
       // 🔏 The sheet's fingerprint, printed before any outcome; sent to the Bitcoin calendars when the hunter seals.
       const sha = createHash("sha256").update(raceSheetText(made)).digest("hex");
-      // A morning the store answered none of the names is a failed reading, never a quiet one: no sheet is
+      // A morning with no usable market reading for any name (the store or the suggestion host) is a failed reading, never a quiet one: no sheet is
       // written, and the day's next run writes it (9.12's sheet was sealed with every pick's market unread).
       const unreadAll = made.picks.length > 0 && made.picks.every((p) => p.market === "NOT_CHECKED");
       if (!has && unreadAll) log(`race: no usable market reading for any of the ${made.picks.length} names read this morning: no sheet written; the day's next run writes it · why, by source: ${Object.entries(unreadWhy).map(([k, v]) => `${k} ${v}`).join(", ") || "INSUFFICIENT_DATA"} · names read per side: ${Object.entries(made.picks.reduce((t, p) => ({ ...t, [p.side]: (t[p.side] || 0) + 1 }), {})).map(([k, v]) => `${k} ${v}`).join(", ")}`);

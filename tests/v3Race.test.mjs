@@ -398,7 +398,9 @@ test("a morning the store answered none of the names writes no sheet (a failed r
   const mine = {};
   await racePass({ mine, state: w, today: TODAY, net: true, env, fetchImpl: net1.f, log: (l) => logs.push(l), measure });
   assert.equal(mine.race.sheets.length, 0, "no sheet from a reading that failed everywhere");
-  assert.ok(logs.some((l) => /answered none of the \d+ names/.test(l)));
+  // 13.12: the line names the source that failed (here the store: no listing count came back), never "the store"
+  // for a failure of the suggestion host (tests/v3Reliability.test.mjs).
+  assert.ok(logs.some((l) => /no usable market reading for any of the \d+ names/.test(l) && /STORE_UNAVAILABLE \d+/.test(l)));
   const ok = async (name) => ({ check: { unknown: true, reason: "UNKNOWN", phrase: name, similar: 120 } });
   await racePass({ mine, state: w, today: TODAY, net: true, env, fetchImpl: net1.f, log: () => {}, measure: ok });
   assert.equal(mine.race.sheets.length, 1, "the day's next run writes it");

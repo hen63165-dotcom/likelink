@@ -597,7 +597,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   // sheet and with grades unread. Counts only. The workflow reads this file for one later, quieter pass.
   const business = businessOf(mine, today, { race: env.HUNTER_RACE !== "0", net });
   log(`hunter business result: ${business.complete ? "COMPLETE" : "INCOMPLETE"} · race sheet ${business.sheet ? "written" : "NOT written"} · race orders still due ${business.ordersDue} · race world grades still due ${business.worldDue} · births' world readings still due ${business.birthsDue} · suggestion host failures ${Object.entries(BOX_ASKS.codes).map(([k, v]) => `${k} ${v}`).join(", ") || "0"} · store refusals ${Object.entries(STORE_ASKS.refused).map(([k, v]) => `${k} ${v}`).join(", ") || "0"}`);
-  try { writeFileSync(join(out, "business.json"), JSON.stringify({ day: today, ...business, box: { asked: BOX_ASKS.asked, answered: BOX_ASKS.answered, codes: BOX_ASKS.codes }, store: STORE_ASKS })); } catch { /* the log line stands */ }
+  if (net) try { writeFileSync(join(out, "business.json"), JSON.stringify({ day: today, ...business, box: { asked: BOX_ASKS.asked, answered: BOX_ASKS.answered, codes: BOX_ASKS.codes }, store: STORE_ASKS })); } catch { /* the log line stands */ }
 
   // The market's own answer, for the candidates and as many of the control pool as the sheet may need.
   let checks = {};
