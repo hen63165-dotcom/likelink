@@ -3,7 +3,7 @@
 // records it reads; the runner end to end against an in-memory catalog and store (no network).
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
@@ -206,5 +206,25 @@ test("the guardian's workflow line ends red when the check fails and green when 
   assert.equal(run(0).status, 0, "a passing check passes it");
   // Without the fix the very same pipe swallows the failure: this is the bug, kept here as the proof.
   assert.equal(spawnSync("bash", ["-e", "-c", `node -e "process.exit(1)" | tee "${join(dir, "x.txt")}"`], { encoding: "utf8" }).status, 0);
-  assert.match(wf, /- name: A failed check is an alert\n        if: failure\(\)\n        run: echo "::error title=Radar guardian::/);
+  // Changed 14.12: the alert was one line and its ": " broke the file's YAML, so the workflow never loaded. It is a
+  // block scalar now; the expectation follows the fix.
+  assert.match(wf, /- name: A failed check is an alert\n        if: failure\(\)\n(?:        #.*\n)*        run: \|\n          echo "::error title=Radar guardian::/);
+});
+
+// 14.12: PR 408's alert line held ": " inside a one-line run value. YAML read it as a second key, GitHub refused the
+// whole file, and the guardian was silent from 14:24 UTC. No YAML parser ships with the site, so this checks the one
+// shape that broke it, in every workflow: a one-line plain value may not hold ": " or " #".
+test("no workflow has a one-line run or name value that YAML would cut at a colon or a hash", () => {
+  const dir = ".github/workflows";
+  const bad = [];
+  for (const f of readdirSync(dir).filter((n) => /\.ya?ml$/.test(n))) {
+    readFileSync(join(dir, f), "utf8").split("\n").forEach((l, i) => {
+      const m = /^\s*(?:- )?(run|name): (.*)$/.exec(l);
+      if (!m) return;
+      const v = m[2].trim();
+      if (!v || /^[|>]/.test(v) || /^(".*"|'.*')$/.test(v)) return;
+      if (/: | #|:$/.test(v)) bad.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, []);
 });
