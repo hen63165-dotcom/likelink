@@ -99,9 +99,24 @@ export const CREATE_NEXT = Object.freeze({
   FEW: "כדאי לעקוב שבוע אחרי כיוון ההזמנות לפני שמשקיעים בצילום.",
   BUYERS: "יש הזמנות למודעה. כדאי לבדוק את הכיוון השבועי לפני שמשקיעים בצילום.",
 });
+/**
+ * What the search signs mean for someone who films (14.12, an outside audit: the seller's and the creator's answers
+ * read the same). The seller's line reads the results count as competition on price; the creator's reads the same
+ * measurement as how much content already surrounds the name. Said only when the market was measured.
+ */
+export function createAngle(hype) {
+  const level = hype?.level;
+  if (level === "BUZZING" || level === "EVERYWHERE") return "לסרטון: בגוגל בארה״ב כבר מצרפים לשם טיקטוק, ויראלי או אמזון, סימן עקיף שכבר יש סביבו תוכן. זווית משלך תבדיל את הסרטון.";
+  if (level === "EARLY" || level === "QUIET" || level === "KNOWN") return "לסרטון: החיפוש בגוגל בארה״ב סביב השם שקט, סימן עקיף שמעט תוכן נקשר אליו עד עכשיו. הביקוש עצמו נמדד בנפרד.";
+  return null;
+}
 export function createDecision(args) {
   const d = sellDecision(args);
-  return CREATE_NEXT[d.code] ? { ...d, next: CREATE_NEXT[d.code] } : d;
+  if (!CREATE_NEXT[d.code]) return d;
+  const angle = createAngle(args?.hype);
+  // The seller's price-and-differentiation sentence belongs to the seller; the creator gets the content angle.
+  const line = d.line.replace(" יש הרבה תוצאות חיפוש לשם, ולכן כדאי לבדוק מחיר ובידול מול התוצאות הראשונות.", " יש הרבה תוצאות חיפוש לשם.");
+  return { ...d, line: angle ? `${line} ${angle}` : line, angle, next: CREATE_NEXT[d.code] };
 }
 
 /** The direction light, from the item's own weekly order pace on the radar (null: the radar has not read it). */

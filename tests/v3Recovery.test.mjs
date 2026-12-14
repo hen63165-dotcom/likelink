@@ -75,3 +75,24 @@ test("wired: two scheduled passes, the check first, the studies and the 25-minut
   const rec = readFileSync("scripts/radar-v3/recover.mjs", "utf8");
   assert.doesNotMatch(rec, /fetch\(|writeFileSync|gh release|upload/);
 });
+
+// 14.12, an outside audit of run 49275476747: one line said "hunter business result: COMPLETE" and the next
+// BUSINESS_STATUS PARTIAL (one order reading was still due). The word after the day is now statusOf's own, in the
+// run's log, the report, the annotation and the control view; whether a second pass is needed is said apart.
+test("one word for the business result: the line says BUSINESS_STATUS, and the second pass is a separate statement", () => {
+  const b = { day: "2026-12-14", sheet: true, ordersDue: 1, worldDue: 0, birthsDue: 0, complete: true, box: { asked: 966, answered: 966, codes: {} }, store: { answered: 164, empty: 9, refused: {} } };
+  const t = businessText(b);
+  assert.equal(statusOf(b).BUSINESS_STATUS, "PARTIAL");
+  assert.match(t.line, /^hunter business result 2026-12-14: PARTIAL · race sheet written · /);
+  assert.match(t.line, / · second pass not needed$/);
+  assert.doesNotMatch(t.line, /: COMPLETE/);
+  assert.equal(t.ok, true, "nothing a second pass could complete");
+  const full = businessText({ ...b, ordersDue: 0 });
+  assert.match(full.line, /: COMPLETE · /);
+  const none = businessText({ ...b, sheet: false, complete: false });
+  assert.match(none.line, /: INCOMPLETE · race sheet NOT written .* · second pass needed$/);
+  // The run's own log line is this same function's line.
+  const run = readFileSync("scripts/radar-v3/run.mjs", "utf8");
+  assert.match(run, /log\(businessText\(businessRecord\)\.line\);/);
+  assert.doesNotMatch(run, /business\.complete \? "COMPLETE" : "INCOMPLETE"/);
+});

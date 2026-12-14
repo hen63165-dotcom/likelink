@@ -130,9 +130,9 @@ jobs:
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
           HUNTER_EYE: "1"
         run: |
-          if node scripts/radar-v3/state-guard.mjs complete hunter-out; then echo "hunter: the morning's business result is complete: no second pass"; exit 0; fi
+          if node scripts/radar-v3/state-guard.mjs complete hunter-out; then echo "hunter: the sheet is written and the world's grades are read: no second pass is needed (the business status is on its own line)"; exit 0; fi
           cp hunter-out/business.json hunter-out/business-first.json
-          echo "hunter: the business result is incomplete: one more pass in 25 minutes"
+          echo "hunter: the sheet or a world grade is still missing: one more pass in 25 minutes"
           sleep 1500
           node scripts/radar-v3/run.mjs hunter-in hunter-out
       - name: Keep (encrypted files only)
@@ -166,6 +166,15 @@ jobs:
       - name: The morning's business result
         if: ${{ always() && !contains(github.event.head_commit.message, '[probe]') && steps.rec.outputs.skip != '1' }}
         run: node scripts/radar-v3/state-guard.mjs report hunter-out
+      # The owner's control view: the eight statuses and a few counts go to the site's server (words and counts
+      # only). From main only; an outage there is a log line and never fails the run.
+      - name: Report the result to the owner's control view
+        if: ${{ always() && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[probe]') && steps.rec.outputs.skip != '1' }}
+        continue-on-error: true
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          HUNTER_STATUS_URL: https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=hunter-status
+        run: node scripts/radar-v3/state-guard.mjs post hunter-out
       # 🧾 The early receipts (radar-v3/lib/receipts.js; the owner, 12.12): the race's public record. A sheet's picks
       # are in it only from the sheet's opening day, 7 days after its sealed morning; a younger sheet is its
       # fingerprint and counts. The one file of the hunter kept in the clear, from main only.

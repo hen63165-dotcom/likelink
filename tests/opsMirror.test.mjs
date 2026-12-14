@@ -96,3 +96,16 @@ test("the SQL lives outside migrations, holds no secret, closes everything to vi
   assert.match(fn, /why: "copy_failed" \}, 502\)/);
   assert.match(fn, /why: "drill_failed" \}, 502\)/);
 });
+
+// 14.12: the owner's control view shows the second home. The tick writes one summary row into the site's key
+// store; the key is server-only (on no browser allowlist) and holds file names, times and sizes, never a secret.
+test("the tick reports the second home to the control view: a summary of names, times and sizes in a server-only key", () => {
+  assert.match(sql, /insert into public\.kv \(key, value\) values \('ops:mirror:status', jsonb_build_object\(/);
+  assert.match(sql, /on conflict \(key\) do update set value = excluded\.value, updated_at = now\(\);/);
+  const handler = readFileSync(new URL("../api/_utils/keysHandler.mjs", import.meta.url), "utf8");
+  assert.match(handler, /export const MIRROR_STATUS_KEY = "ops:mirror:status";/);
+  const lockdown = readFileSync(new URL("../supabase/migrations/20260928000000_kv_lockdown.sql", import.meta.url), "utf8");
+  assert.doesNotMatch(lockdown, /ops:mirror|ops:hunter/);
+  const policy = readFileSync(new URL("../api/_utils/storeWritePolicy.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(policy, /ops:mirror|ops:hunter/);
+});

@@ -5,10 +5,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { API_ORIGIN, API_V1, V1_ERRORS, V1_PATHS, aboutV1, controlView, openApiDoc } from "../src/lib/keys/apiV1.js";
+import { API_ORIGIN, API_V1, V1_ERRORS, V1_PATHS, aboutV1, cleanHunterStatus, controlView, openApiDoc } from "../src/lib/keys/apiV1.js";
 import { FREE_KEY } from "../src/lib/keys/freeKey.js";
-import { KEYS_KEY, MEMORY_INDEX_KEY, USAGE_KEY, createKeysHandler } from "../api/_utils/keysHandler.mjs";
-import { CREATE_NEXT, createDecision, oneAnswer, sellDecision, marketLight, directionLight } from "../src/lib/growth/oneAnswer.js";
+import { HUNTER_STATUS_KEY, KEYS_KEY, MEMORY_INDEX_KEY, MIRROR_STATUS_KEY, USAGE_KEY, createKeysHandler } from "../api/_utils/keysHandler.mjs";
+import { CREATE_NEXT, createAngle, createDecision, oneAnswer, sellDecision, marketLight, directionLight } from "../src/lib/growth/oneAnswer.js";
 
 const NOW = Date.parse("2026-12-14T10:00:00Z");
 
@@ -27,7 +27,7 @@ function harness({ admin = "admin-token", secret = "machine-secret-1234567890" }
     await handler(req, res);
     return res;
   };
-  return { kv, call };
+  return { kv, call, handler };
 }
 
 test("v1 is the key API's own addresses under one versioned path: the rewrites land on the same operations", () => {
@@ -88,7 +88,9 @@ test("the control view answers only the admin token or the machine secret; anyon
   assert.deepEqual(full.keys, { live: 1, revoked: 1, usedLast24h: 1 });
   assert.deepEqual([full.usageToday.answers, full.usageToday.storeReadings], [12, 7]);
   assert.deepEqual([full.memory.state, full.memory.listings, full.memory.ageHours], ["FRESH", 80824, 10]);
-  assert.deepEqual(full.attention, []);
+  // 14.12: the view gained the hunter's last report and the second home's copies; with neither reported yet it
+  // says so (a missing record is never green).
+  assert.deepEqual(full.attention.map((x) => x.split(":")[0]), ["hunter_not_reported", "backups_not_reported"]);
   // No key, hash, user id or e-mail leaves the server.
   assert.doesNotMatch(JSON.stringify(full), /h1|h2|"u1"|userId|@/);
 });
@@ -115,7 +117,16 @@ test("the creator's answer: the seller's decision with its own next step, in eve
     const sell = sellDecision(args);
     const create = createDecision(args);
     assert.ok(sell.code, "every decision names its case");
-    assert.deepEqual([create.tone, create.title, create.basis, create.line, create.code], [sell.tone, sell.title, sell.basis, sell.line, sell.code]);
+    // 14.12 (an outside audit: the two answers read the same): the decision is still the seller's, word for word
+    // in tone, title, basis and case; the creator's LINE now carries its own content angle from the same search
+    // signs, and leaves the seller's price-and-differentiation sentence to the seller.
+    assert.deepEqual([create.tone, create.title, create.basis, create.code], [sell.tone, sell.title, sell.basis, sell.code]);
+    if (CREATE_NEXT[sell.code]) {
+      assert.equal(create.angle, createAngle(c.hype));
+      if (create.angle) { assert.ok(create.line.endsWith(create.angle)); assert.notEqual(create.line, sell.line); } else assert.equal(create.line, sell.line.replace(", ולכן כדאי לבדוק מחיר ובידול מול התוצאות הראשונות.", "."));
+      assert.doesNotMatch(create.line, /מחיר ובידול/);
+      assert.doesNotMatch(create.line, /(^|[\s(])(לא|אין|ללא)([\s,.)]|$)/);
+    } else assert.equal(create.line, sell.line);
     if (CREATE_NEXT[sell.code]) assert.equal(create.next, CREATE_NEXT[sell.code]);
     const full = oneAnswer({ hype: c.hype, weekPct: c.weekPct, role: "create" });
     assert.equal(full.title, sell.title);
@@ -151,4 +162,33 @@ test("the server says which bundle it runs, and the guardian fails when that is 
   assert.match(guard, /edge\/bundle\/api\.id/);
   const build = readFileSync("scripts/edge/build.mjs", "utf8");
   assert.ok(build.includes('writeFileSync("edge/bundle/api.id"'));
+});
+
+// 14.12: the control view's four areas (register R-10). The hunter's run reports its eight statuses through a
+// machine-only door; the second home's summary comes from the database's own tick. Words and counts only.
+test("the hunter reports its statuses through a machine-only door, cleaned; the control view shows four areas and no single score", async () => {
+  const h = harness();
+  const body = { day: "2026-12-14", statuses: { TECHNICAL_STATUS: "COMPLETE", FORECAST_SHEET_STATUS: "COMPLETE", ORDERS_COVERAGE: "PARTIAL", WORLD_COVERAGE: "COMPLETE", SOURCE_HEALTH: "COMPLETE", SIGNATURE_STATUS: "HASH_CREATED", DATA_COMPLETENESS: "PARTIAL", BUSINESS_STATUS: "PARTIAL" }, sheet: true, ordersDue: 1, worldDue: 0, birthsDue: 0, box: { asked: 966, answered: 966 }, run: "49275476747", event: "workflow_dispatch", name: "a product name that must never be kept" };
+  const post = async (b, auth) => { const req = { method: "POST", url: "/api/store?mode=keys&op=hunter-status", headers: auth ? { authorization: `Bearer ${auth}` } : {}, body: b }; const res = { code: 200, headers: {}, body: null, status(c) { this.code = c; return this; }, setHeader() {}, json(o) { this.body = o; }, end() {} }; await h.handler(req, res); return res; };
+  assert.equal((await post(body)).code, 404);
+  assert.equal((await post(body, "admin-token")).code, 404, "the admin token reads the view; only the machine writes the status");
+  assert.equal((await post({ ...body, statuses: { ...body.statuses, BUSINESS_STATUS: "all good!" } }, "machine-secret-1234567890")).code, 400);
+  assert.equal((await post({ ...body, day: "today" }, "machine-secret-1234567890")).code, 400);
+  const ok = await post(body, "machine-secret-1234567890");
+  assert.deepEqual([ok.code, ok.body.business], [200, "PARTIAL"]);
+  assert.doesNotMatch(JSON.stringify(h.kv.get(HUNTER_STATUS_KEY)), /product name/);
+  h.kv.set(MIRROR_STATUS_KEY, { at: new Date(NOW - 20 * 60_000).toISOString(), failed24h: 0, files: [{ tag: "product-memory", name: "2026-12.enc", at: new Date(NOW - 3_600_000).toISOString(), size: 2765076 }] });
+  const v = (await h.call({ op: "control", auth: "admin-token" })).body;
+  assert.deepEqual([v.hunter.state, v.hunter.statuses.BUSINESS_STATUS, v.hunter.ordersDue, v.hunter.run], ["REPORTED", "PARTIAL", 1, "49275476747"]);
+  assert.deepEqual([v.backups.state, v.backups.files.length, v.backups.files[0].ageHours], ["REPORTED", 1, 1]);
+  assert.equal(v.versions.api, "v1");
+  assert.ok(!("score" in v) && !("health" in v), "four areas, no single score");
+  // PARTIAL is said as it is and is not an alarm; a morning that did not complete is.
+  assert.ok(!v.attention.some((a) => a.startsWith("hunter_")));
+  assert.ok(controlView({ hunter: { ...h.kv.get(HUNTER_STATUS_KEY), statuses: { ...body.statuses, BUSINESS_STATUS: "BLOCKED" } }, now: NOW }).attention.some((a) => a.startsWith("hunter_blocked")));
+  assert.ok(controlView({ hunter: { ...h.kv.get(HUNTER_STATUS_KEY), reportedAt: new Date(NOW - 40 * 3_600_000).toISOString() }, now: NOW }).attention.some((a) => a.startsWith("hunter_stale")));
+  assert.ok(controlView({ mirror: { at: new Date(NOW - 5 * 3_600_000).toISOString(), files: [] }, now: NOW }).attention.some((a) => a.startsWith("backups_stale")));
+  assert.equal(cleanHunterStatus(null), null);
+  const wf = readFileSync(".github/workflows/radar-v3.yml", "utf8");
+  assert.match(wf, /- name: Report the result to the owner's control view\n        if: \$\{\{ always\(\) && github\.ref == 'refs\/heads\/main' .*\n        continue-on-error: true/);
 });

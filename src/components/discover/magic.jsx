@@ -21,7 +21,7 @@ import { chanceOf } from "../../lib/growth/watchlist.js";
 import { DealCompass } from "./DealCompass.jsx";
 import { MerchantUnit } from "./MerchantUnit.jsx";
 import { hypeShareText, HYPE_LEVELS, PROXY_NOTE, LIMITS } from "../../lib/growth/hypeMeter.js";
-import { answerCard } from "../../lib/growth/answerCard.js";
+import { answerCard, historyView, proofRows } from "../../lib/growth/answerCard.js";
 import { PRICES_HOME, dealLines, dealShareText, dealVerdict, priceShard } from "../../lib/growth/realDeal.js";
 import { LENS, firstKindThisSession, rankKinds } from "../../lib/growth/lens.js";
 import { withBase } from "../../lib/basePath.js";
@@ -381,10 +381,10 @@ function ProvenChance({ item }) {
 
 /** The item's own weekly order pace when the radar follows it (its board), else null. */
 function useItemPace(item) {
-  const [pace, setPace] = useState({ pace: null, radar: null });
+  const [pace, setPace] = useState({ pace: null, radar: null, boardDay: null });
   useEffect(() => {
     let live = true;
-    setPace({ pace: null, radar: null });
+    setPace({ pace: null, radar: null, boardDay: null });
     boardOnce = boardOnce || loadBoard().catch(() => null);
     boardOnce.then((b) => {
       if (!live || !b) return;
@@ -393,7 +393,7 @@ function useItemPace(item) {
       const own = r?.match === "item" ? r.item : null;
       const w = Number(own?.weekPct ?? site?.weekPct);
       // The kind's stage rides along (answerCard.js stageOf): only what the radar measured for this item's kind.
-      setPace({ pace: Number.isFinite(w) ? w : null, radar: r || null });
+      setPace({ pace: Number.isFinite(w) ? w : null, radar: r || null, boardDay: b.at || null });
     });
     return () => { live = false; };
   }, [item?.id, item?.title]);
@@ -424,7 +424,19 @@ const measuredAtHe = (iso) => {
 function OneAnswer({ report, deal, hype, link }) {
   const { he } = useL();
   const [role, setRole] = useState("buy");
-  const { pace, radar } = useItemPace(report?.item);
+  const { pace, radar, boardDay } = useItemPace(report?.item);
+  // The two panels under the answer: this listing's own history (the product memory) and this answer's own proofs.
+  const [panel, setPanel] = useState(null);
+  const [history, setHistory] = useState(undefined);
+  const itemId = report?.item?.id || "";
+  useEffect(() => { setPanel(null); setHistory(undefined); }, [itemId]);
+  const openHistory = () => {
+    setPanel((p) => (p === "history" ? null : "history"));
+    if (history !== undefined || !itemId) return;
+    setHistory(null);
+    fetch(`/api/store?mode=keys&op=item-history&item=${encodeURIComponent(itemId)}`, { headers: { accept: "application/json" } })
+      .then((r) => r.json()).then((p) => setHistory(historyView(p?.ok ? p : null))).catch(() => setHistory(historyView(null)));
+  };
   if (!he || !report) return null;
   // The same card the data API sends for this item (answerCard.js): one conclusion, one place.
   const a = answerCard({ verdict: report.verdict, deal: deal ? deal.verdict : null, hype, weekPct: pace, role, radar });
@@ -469,10 +481,38 @@ function OneAnswer({ report, deal, hype, link }) {
         </ul>
       </details>
       <div className="mt-3 flex flex-wrap gap-2" data-answer="actions">
-        <button type="button" className="lx-btn lx-btn-ghost" style={{ minHeight: 44 }} onClick={() => document.getElementById("magic-price-record")?.scrollIntoView({ behavior: "smooth", block: "center" })}>היסטוריה</button>
-        <a className="lx-btn lx-btn-ghost" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }} href={withBase("/audit")} data-tip="כל קביעה של הרדאר עם המספרים שלה, לבדיקה עצמאית">הוכחות</a>
+        <button type="button" aria-expanded={panel === "history"} aria-controls="magic-answer-history" className="lx-btn lx-btn-ghost" style={{ minHeight: 44 }} onClick={openHistory}>היסטוריה</button>
+        <button type="button" aria-expanded={panel === "proofs"} aria-controls="magic-answer-proofs" className="lx-btn lx-btn-ghost" style={{ minHeight: 44 }} onClick={() => setPanel((p) => (p === "proofs" ? null : "proofs"))}>הוכחות</button>
         {report.item?.id && link ? <Go to={`/watch?u=${encodeURIComponent(link)}`} className="lx-btn lx-btn-ghost" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>מעקב</Go> : null}
       </div>
+      {panel === "history" ? (
+        <div id="magic-answer-history" className="mt-3 rounded-xl p-3 text-[13.5px] leading-6" style={{ background: "rgba(255,255,255,0.85)", color: "#15161A" }} data-answer="history" aria-live="polite">
+          <p className="font-bold">ההיסטוריה של המודעה הזאת בזיכרון של הרדאר</p>
+          {!history ? <p>קוראת מזיכרון המוצרים…</p> : (
+            <>
+              <p>{history.he}</p>
+              {history.rows.length ? <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">{history.rows.map((r) => <React.Fragment key={r.id}><dt>{r.he}</dt><dd className="font-bold" dir="ltr">{r.value}</dd></React.Fragment>)}</dl> : null}
+              <ul className="mt-2 grid gap-1 text-[12px]">{history.limits.map((l) => <li key={l}>• {l}</li>)}</ul>
+            </>
+          )}
+          <button type="button" className="mt-2 text-[13px] font-bold underline" style={{ minHeight: 32 }} onClick={() => document.getElementById("magic-price-record")?.scrollIntoView({ behavior: "smooth", block: "center" })}>למחיר של היום מול הרישום היומי</button>
+        </div>
+      ) : null}
+      {panel === "proofs" ? (
+        <div id="magic-answer-proofs" className="mt-3 rounded-xl p-3 text-[13px] leading-6" style={{ background: "rgba(255,255,255,0.85)", color: "#15161A" }} data-answer="proofs">
+          <p className="text-[13.5px] font-bold">ההוכחות של התשובה הזאת: מה נמדד, מאיפה, ואיך בודקים לבד</p>
+          <ul className="mt-2 grid gap-2">
+            {proofRows({ item: report.item, deal: deal ? deal.verdict : null, seal: deal ? deal.seal : null, hype, weekPct: pace, radar, boardDay, pricesHome: PRICES_HOME }).map((r) => (
+              <li key={r.id}>
+                <strong>{r.he}:</strong> {r.measured ? r.value : "בדרך למדידה"}
+                <br /><span className="text-[12px]">מקור: {r.source}{r.at ? ` · ${String(r.at).length === 10 ? `${Number(r.at.slice(8, 10))}.${Number(r.at.slice(5, 7))}` : measuredAtHe(r.at)}` : ""}</span>
+                <br /><span className="text-[12px]">בדיקה עצמאית: {r.check} {r.link ? <a className="underline" href={r.link} target="_blank" rel="noreferrer">הרשימה החתומה</a> : null}</span>
+              </li>
+            ))}
+          </ul>
+          <a className="mt-2 inline-block text-[13px] font-bold underline" href={withBase("/audit")}>כל הקביעות של הרדאר עם המספרים שלהן</a>
+        </div>
+      ) : null}
       <p className="mt-2 text-[11.5px]" style={{ color: t.fg }}>כל מספר כאן נמדד עכשיו או נרשם בבקרים של הרדאר, והפירוט המלא מופיע למטה. אותה תשובה זמינה כנתונים למחזיקי מפתח.</p>
     </div>
   );

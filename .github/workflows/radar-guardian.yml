@@ -29,7 +29,14 @@ jobs:
       - name: Every rule, the repository and the live site
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
-        run: node scripts/guard/repo-check.mjs | tee "$RUNNER_TEMP/guard.txt"
+        # 14.12, an outside audit: run 49287422060 printed "failed: 1" and ended green. The check's exit code was
+        # lost in the pipe to tee (a step's default shell has no pipefail). The line now sets it itself, so the
+        # step fails whatever shell runs it; tests/guardian.test.mjs runs this very line with a failing and a
+        # passing check.
+        run: set -o pipefail; node scripts/guard/repo-check.mjs | tee "$RUNNER_TEMP/guard.txt"
+      - name: A failed check is an alert
+        if: failure()
+        run: echo "::error title=Radar guardian::a check failed: $(grep -o 'GUARD_REPO .*' "$RUNNER_TEMP/guard.txt" 2>/dev/null | tail -1 | cut -c1-400)"
       - if: always()
         run: |
           { echo "### Radar guardian"; echo '```'; cat "$RUNNER_TEMP/guard.txt" 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

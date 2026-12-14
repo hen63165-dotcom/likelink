@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ANSWER, answerCard, answerLinks, evidenceCoverage, publicAnswer, stageOf } from "../src/lib/growth/answerCard.js";
+import { ANSWER, answerCard, answerLinks, evidenceCoverage, historyView, proofRows, publicAnswer, stageOf } from "../src/lib/growth/answerCard.js";
 import { oneAnswer } from "../src/lib/growth/oneAnswer.js";
 import { V1_PATHS, aboutV1, API_ORIGIN } from "../src/lib/keys/apiV1.js";
 import { RADAR_PRICES } from "../src/lib/growth/radarPlans.js";
@@ -89,6 +89,8 @@ function harness({ locked = false, board = true, hypeFails = false, at = NOW } =
     kvSet: async (k, v) => { kv.set(k, structuredClone(v)); },
     verifyToken: async () => null, env: {}, now: () => clock, magic,
     fetchImpl: async (url) => {
+      // The item's price shard, and the index of sealed price lists (the proofs' seal).
+      if (/\/radar\/prices\/index\.json$/.test(String(url))) return { ok: true, json: async () => ({ seals: { "2026-12-12": { sha256: "cd".repeat(32) } } }) };
       calls.shard += 1;
       assert.match(String(url), /\/radar\/prices\/04\.json$/);
       return { ok: true, json: async () => ({ [ITEM]: [["2026-12-01", 25], ["2026-12-03", 25], ["2026-12-05", 25], ["2026-12-08", 25], ["2026-12-12", 25]] }) };
@@ -100,7 +102,7 @@ function harness({ locked = false, board = true, hypeFails = false, at = NOW } =
     await handler(req, res);
     return res;
   };
-  return { kv, calls, call, tick: (ms) => { clock += ms; } };
+  return { kv, calls, call, handler, tick: (ms) => { clock += ms; } };
 }
 
 test("the API sends the page's own card: the same title, line, lights, stage and coverage for the same readings", async () => {
@@ -181,9 +183,65 @@ test("one address, described: the rewrite, the description, and the page draws t
   assert.equal(vercel.rewrites.find((x) => x.source === V1_PATHS.answer).destination, "/api/store?mode=keys&op=answer");
   assert.ok(aboutV1(API_ORIGIN).endpoints.some((e) => e.id === "answer"));
   const page = readFileSync("src/components/discover/magic.jsx", "utf8");
-  assert.match(page, /import \{ answerCard \} from "\.\.\/\.\.\/lib\/growth\/answerCard\.js";/);
+  assert.match(page, /import \{ answerCard, historyView, proofRows \} from "\.\.\/\.\.\/lib\/growth\/answerCard\.js";/);
   assert.match(page, /const a = answerCard\(\{ verdict: report\.verdict, deal: deal \? deal\.verdict : null, hype, weekPct: pace, role, radar \}\);/);
   for (const mark of ['data-answer="stage"', 'data-answer="coverage"', 'data-answer="actions"', ">היסטוריה<", ">הוכחות<", ">מעקב<", 'id="magic-price-record"']) assert.ok(page.includes(mark), mark);
   const handler = readFileSync("api/_utils/keysHandler.mjs", "utf8");
   assert.match(handler, /publicAnswer\(answerCard\(\{ \.\.\.read, role \}\)/);
+});
+
+// 14.12, an outside audit of the live card: "proofs" led to the general audit page, "history" to the price
+// summary, and the seller's and the creator's answers read the same.
+test("history is the listing's own, from the product memory; a listing outside the memory and an unreachable memory say so", () => {
+  const passport = { ok: true, status: "IN_MEMORY", first_read_by_radar: "2026-11-13", last_read_by_radar: "2026-12-14", days_read: 32, price_ils: { low: 20.65, high: 25, usual: 23, last: 24.17, last_day: "2026-12-14", readings: 32, status: "MEASURED_VALUE" }, demand: { state_at_last_reading: "BUYERS", last_day: "2026-12-14", readings: 30, change_between_first_and_last_reading: { from: "2026-11-13", to: "2026-12-14", pct: 6.6 } } };
+  const h = historyView(passport);
+  assert.equal(h.state, "IN_MEMORY");
+  assert.deepEqual(h.rows.map((r) => r.id), ["first_read", "last_read", "days_read", "price_usual", "price_range", "price_last", "price_readings", "demand", "demand_change"]);
+  assert.equal(h.rows.find((r) => r.id === "price_range").value, "₪20.65 עד ₪25");
+  assert.equal(h.rows.find((r) => r.id === "demand_change").value, "+6.6%");
+  assert.equal(h.limits.length, 4);
+  assert.equal(historyView({ ok: true, status: "NOT_IN_MEMORY" }).state, "NOT_IN_MEMORY");
+  assert.equal(historyView(null).state, "UNAVAILABLE");
+  // The order count itself never appears: a state and a change only.
+  assert.doesNotMatch(JSON.stringify(h), /"orders"|\b\d{3,} הזמנות/);
+  for (const v of [h, historyView({ ok: true, status: "NOT_IN_MEMORY" }), historyView(null)]) for (const line of [v.he, ...v.limits.slice(0, 0)]) assert.doesNotMatch(line, /(^|[\s(])(לא|אין|ללא)([\s,.)]|$)/, line);
+});
+
+test("proofs are this answer's own: one row per measurement with its source, time and a way to check; an unmeasured one is listed as on its way", () => {
+  const rows = proofRows({ item: { price: 20, checkedAt: "2026-12-14T10:00:00Z" }, deal: DEAL_LOW, seal: { d: "2026-12-12", sha256: "cd".repeat(32) }, hype: HYPE, weekPct: null, radar: null, boardDay: "2026-12-14", pricesHome: "https://example.org/prices" });
+  assert.deepEqual(rows.map((r) => [r.id, r.measured]), [["price_now", true], ["price_record", true], ["results", true], ["search_signs", true], ["demand", true], ["direction", false], ["stage", false]]);
+  const rec = rows.find((r) => r.id === "price_record");
+  assert.equal(rec.link, "https://example.org/prices/days/2026-12-12.txt");
+  assert.equal(rec.sha256, "cd".repeat(32));
+  assert.ok(rec.check.includes("cdcdcdcdcdcdcdcd"));
+  for (const r of rows) { assert.ok(r.source && r.check, r.id); assert.doesNotMatch(`${r.he} ${r.source} ${r.check}`, /(^|[\s(])(לא|אין|ללא)([\s,.)]|$)/, r.id); }
+  assert.equal(rows.find((r) => r.id === "results").value, "5,400 לשם ״soap dispenser״");
+  assert.equal(proofRows({}).every((r) => r.measured === false), true);
+});
+
+test("the API's answer carries the same history and proofs, and the visitor's history door needs no key, asks the store nothing and is limited", async () => {
+  const h = harness();
+  h.kv.set("memory:serve:index", { version: "memory-serve-1", slot: "a", items: 1, coverage: { firstDay: "2026-11-06", lastDay: "2026-12-14" } });
+  const { groupOf } = await import("../memory/lib/serve.js");
+  h.kv.set(`memory:serve:a:${groupOf(ITEM)}`, { [ITEM]: { f: "2026-11-13", l: "2026-12-14", n: 32, p: [20.65, 25, 23, 24.17, "2026-12-14", 32], o: ["2026-11-13", 300, "2026-12-14", 320, 30] } });
+  const b = (await h.call(`&item=${ITEM}&role=create`)).body;
+  assert.equal(b.history.state, "IN_MEMORY");
+  assert.equal(b.proofs.length, 7);
+  assert.equal(b.proofs.find((r) => r.id === "price_record").sha256, "cd".repeat(32));
+  assert.ok(b.answer.angle && b.answer.line.endsWith(b.answer.angle), "the creator's own angle");
+  assert.notEqual(b.answer.line, (await h.call(`&item=${ITEM}&role=sell`)).body.answer.line);
+  const visit = async (item, ip = "1.1.1.1") => { const req = { method: "GET", url: `/api/store?mode=keys&op=item-history&item=${item}`, headers: { "x-forwarded-for": ip } }; const res = { code: 200, headers: {}, body: null, status(c) { this.code = c; return this; }, setHeader() {}, json(o) { this.body = o; }, end() {} }; await h.handler(req, res); return res; };
+  const before = { ...h.calls };
+  const got = await visit(ITEM);
+  assert.deepEqual([got.code, got.body.status, got.body.days_read], [200, "IN_MEMORY", 32]);
+  h.kv.set(`memory:serve:a:${groupOf("999999999999")}`, { ...(h.kv.get(`memory:serve:a:${groupOf("999999999999")}`) || {}) });
+  assert.equal((await visit("999999999999")).body.status, "NOT_IN_MEMORY");
+  // A group the server cannot read is "unavailable", never "the listing is unknown".
+  assert.equal((await visit("123456")).body.error, groupOf("123456") === groupOf(ITEM) || groupOf("123456") === groupOf("999999999999") ? undefined : "memory_group_unavailable");
+  assert.equal((await visit("shoes")).code, 400);
+  assert.deepEqual(h.calls, before, "the store is asked nothing");
+  let last; for (let i = 0; i < 12; i += 1) last = await visit(ITEM, "2.2.2.2");
+  assert.equal(last.code, 429);
+  const page = readFileSync("src/components/discover/magic.jsx", "utf8");
+  for (const mark of ['data-answer="history"', 'data-answer="proofs"', "op=item-history", "proofRows({ item: report.item", "historyView("]) assert.ok(page.includes(mark), mark);
 });

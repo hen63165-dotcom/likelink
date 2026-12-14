@@ -47,6 +47,7 @@ import { controlPass, lookPass, namePass, readAgain, storyPass } from "./look.mj
 import { loadNamer } from "./namer.mjs";
 import { sparkPass } from "./sparks.mjs";
 import { BOX_ASKS, boxDown, boxLine, boxRecover, noteBox } from "./world.mjs";
+import { businessText } from "./state-guard.mjs";
 import { birthsOf, recordBirths, birthText, doorWeights, controlsOf, recordControls, birthDue, recordBirthWorld, birthTables, birthLines } from "../../radar-v3/lib/birth.js";
 import { birthDupePass } from "./birthDupes.mjs";
 import { worldReader, boxDoor } from "./world.mjs";
@@ -596,8 +597,11 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   // 🧾 The morning's business result, apart from the run's technical one (13.12): a run can end green with no
   // sheet and with grades unread. Counts only. The workflow reads this file for one later, quieter pass.
   const business = businessOf(mine, today, { race: env.HUNTER_RACE !== "0", net });
-  log(`hunter business result: ${business.complete ? "COMPLETE" : "INCOMPLETE"} · race sheet ${business.sheet ? "written" : "NOT written"} · race orders still due ${business.ordersDue} · race world grades still due ${business.worldDue} · births' world readings still due ${business.birthsDue} · suggestion host failures ${Object.entries(BOX_ASKS.codes).map(([k, v]) => `${k} ${v}`).join(", ") || "0"} · store refusals ${Object.entries(STORE_ASKS.refused).map(([k, v]) => `${k} ${v}`).join(", ") || "0"}`);
-  if (net) try { writeFileSync(join(out, "business.json"), JSON.stringify({ day: today, ...business, box: { asked: BOX_ASKS.asked, answered: BOX_ASKS.answered, codes: BOX_ASKS.codes }, store: STORE_ASKS })); } catch { /* the log line stands */ }
+  // One source for the business result's word (state-guard.mjs businessText → statusOf): the log line here, the
+  // run's report, the annotation and the owner's control view all say the same BUSINESS_STATUS.
+  const businessRecord = { day: today, ...business, box: { asked: BOX_ASKS.asked, answered: BOX_ASKS.answered, codes: BOX_ASKS.codes }, store: STORE_ASKS };
+  log(businessText(businessRecord).line);
+  if (net) try { writeFileSync(join(out, "business.json"), JSON.stringify(businessRecord)); } catch { /* the log line stands */ }
 
   // The market's own answer, for the candidates and as many of the control pool as the sheet may need.
   let checks = {};
