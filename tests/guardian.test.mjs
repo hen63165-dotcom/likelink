@@ -2,6 +2,10 @@
 // all the time, by itself, and fixes at once"). Every check, every fix and its limits, proven on the real shapes of the
 // records it reads; the runner end to end against an in-memory catalog and store (no network).
 import { test } from "node:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GUARD, applyGuard, boardFindings, channelFindings, guardedProducts, identityVerdict, importFindings, itemOf, productVerdict, publicStatus, report, storeDecisions, withStoreReadings } from "../src/lib/guard/guardian.js";
@@ -185,4 +189,22 @@ test("the guardian's repository run is green only when every check passed", () =
   const src = readFileSync("scripts/guard/repo-check.mjs", "utf8");
   assert.match(src, /process\.exit\(failed\.length \? 1 : 0\);/);
   assert.match(src, /GITHUB_EVENT_NAME === "push" \? 8 \* 60_000 : 0/);
+});
+
+// 14.12, an outside audit: guardian run 49287422060 printed "failed: 1" (server_serves_main) and ended green. The
+// check itself exits 1; the workflow piped it into tee and a step's default shell keeps only tee's exit code. This
+// runs the workflow's own line, in that weaker shell, with a check that fails and with one that passes.
+test("the guardian's workflow line ends red when the check fails and green when it passes, and a failure is an alert", () => {
+  const wf = readFileSync(".github/workflows/radar-guardian.yml", "utf8");
+  const line = /\n        run: (.*repo-check\.mjs.*)\n/.exec(wf)[1];
+  assert.match(line, /^set -o pipefail; /);
+  const dir = mkdtempSync(join(tmpdir(), "guard-"));
+  const run = (code) => spawnSync("bash", ["-e", "-c", line.replace("node scripts/guard/repo-check.mjs", `node -e "console.log('GUARD_REPO {\\"passed\\":10,\\"failed\\":${code}}');process.exit(${code})"`)], { env: { ...process.env, RUNNER_TEMP: dir }, encoding: "utf8" });
+  const bad = run(1);
+  assert.equal(bad.status, 1, "a failed check fails the step");
+  assert.match(readFileSync(join(dir, "guard.txt"), "utf8"), /"failed":1/, "and its output is still kept for the summary");
+  assert.equal(run(0).status, 0, "a passing check passes it");
+  // Without the fix the very same pipe swallows the failure: this is the bug, kept here as the proof.
+  assert.equal(spawnSync("bash", ["-e", "-c", `node -e "process.exit(1)" | tee "${join(dir, "x.txt")}"`], { encoding: "utf8" }).status, 0);
+  assert.match(wf, /- name: A failed check is an alert\n        if: failure\(\)\n        run: echo "::error title=Radar guardian::/);
 });

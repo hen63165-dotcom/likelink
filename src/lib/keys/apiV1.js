@@ -199,27 +199,66 @@ export function openApiDoc(origin) {
 }
 
 const HOUR = 3_600_000;
+
+// The hunter's own eight statuses as the run reports them (state-guard.mjs statusOf). The server keeps only these
+// words and a few counts: never a name, an item number or a log line.
+export const HUNTER_STATUS_KEYS = Object.freeze(["TECHNICAL_STATUS", "FORECAST_SHEET_STATUS", "ORDERS_COVERAGE", "WORLD_COVERAGE", "SOURCE_HEALTH", "SIGNATURE_STATUS", "DATA_COMPLETENESS", "BUSINESS_STATUS"]);
+const STATUS_WORD = /^[A-Z_]{2,24}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const count = (n) => (Number.isSafeInteger(n) && n >= 0 && n < 1e7 ? n : null);
+/** What the hunter's run may report (pure): the cleaned record, or null when it is not one. */
+export function cleanHunterStatus(body, { now = Date.now() } = {}) {
+  if (!body || typeof body !== "object" || !DAY.test(String(body.day || ""))) return null;
+  const st = {};
+  for (const k of HUNTER_STATUS_KEYS) { const v = String(body.statuses?.[k] || ""); if (!STATUS_WORD.test(v)) return null; st[k] = v; }
+  const run = /^\d{6,14}$/.test(String(body.run || "")) ? String(body.run) : null;
+  return {
+    day: body.day, statuses: st, run, event: /^[a-z_]{3,20}$/.test(String(body.event || "")) ? body.event : null,
+    sheet: body.sheet === true, ordersDue: count(body.ordersDue), worldDue: count(body.worldDue), birthsDue: count(body.birthsDue),
+    box: { asked: count(body.box?.asked), answered: count(body.box?.answered) },
+    reportedAt: new Date(now).toISOString(),
+  };
+}
+
+const ageHours = (iso, now) => { const t = Date.parse(iso || ""); return Number.isFinite(t) ? Math.round(((now - t) / HOUR) * 10) / 10 : null; };
 /**
- * The owner's control view (pure): the key API and the product memory as the server holds them now. A count is a
- * count; a missing record is MISSING, never zero.
+ * The owner's control view (pure): four areas apart — the key API, the product memory, the hunter's last morning,
+ * and the backups with the running version. There is no single score: each area says its own state, and a
+ * missing record is MISSING or NOT_REPORTED, never zero and never green.
  */
-export function controlView({ keys = null, usage = null, index = null, now = Date.now() } = {}) {
+export function controlView({ keys = null, usage = null, index = null, hunter = null, mirror = null, bundle = serverBundle(), now = Date.now() } = {}) {
   const list = keys && typeof keys === "object" ? Object.values(keys).filter(Boolean) : null;
   const live = list ? list.filter((k) => !k.revokedAt) : null;
   const updated = Date.parse(index?.coverage?.updatedAt || "");
   const ageH = Number.isFinite(updated) ? Math.round(((now - updated) / HOUR) * 10) / 10 : null;
   const memoryState = !index ? "MISSING" : ageH === null ? "UNKNOWN" : ageH <= 30 ? "FRESH" : "STALE";
   const used = usage?.keys && typeof usage.keys === "object" ? Object.values(usage.keys).reduce((a, n) => a + (Number(n) || 0), 0) : 0;
+  const hAge = ageHours(hunter?.reportedAt, now);
+  const hunterView = hunter?.statuses ? { state: hAge !== null && hAge <= 30 ? "REPORTED" : "STALE", day: hunter.day, statuses: hunter.statuses, sheet: hunter.sheet === true, ordersDue: hunter.ordersDue ?? null, worldDue: hunter.worldDue ?? null, birthsDue: hunter.birthsDue ?? null, box: hunter.box || null, run: hunter.run || null, reportedAt: hunter.reportedAt, ageHours: hAge } : { state: "NOT_REPORTED" };
+  const files = Array.isArray(mirror?.files) ? mirror.files.filter((f) => f && typeof f.name === "string").slice(0, 40).map((f) => ({ tag: String(f.tag || ""), name: f.name, copiedAt: f.at || null, ageHours: ageHours(f.at, now), size: count(Number(f.size)) })) : null;
+  const mAge = ageHours(mirror?.at, now);
+  const backups = files ? { state: mAge !== null && mAge <= 3 ? "REPORTED" : "STALE", checkedAt: mirror.at || null, files, failedLast24h: count(Number(mirror.failed24h)) ?? 0 } : { state: "NOT_REPORTED" };
+  const business = hunterView.statuses?.BUSINESS_STATUS;
   return {
     ok: true,
     at: new Date(now).toISOString(),
     keys: list ? { live: live.length, revoked: list.length - live.length, usedLast24h: live.filter((k) => now - Date.parse(k.lastUsedAt || "") < 24 * HOUR).length } : { state: "NONE_CREATED", live: 0, revoked: 0, usedLast24h: 0 },
     usageToday: { day: usage?.day || null, answers: used, storeReadings: Number(usage?.total) || 0, storeReadingsCap: FREE_KEY.globalPerDay, perKeyCap: FREE_KEY.perDay },
-    memory: index ? { state: memoryState, listings: Number(index.items) || 0, firstDay: index.coverage?.firstDay || null, lastDay: index.coverage?.lastDay || null, updatedAt: index.coverage?.updatedAt || null, ageHours: ageH } : { state: "MISSING" },
+    memory: index ? { state: memoryState, listings: Number(index.items) || 0, firstDay: index.coverage?.firstDay || null, lastDay: index.coverage?.lastDay || null, updatedAt: index.coverage?.updatedAt || null, ageHours: ageH, slot: index.slot || null, previousSlot: index.previousSlot || null } : { state: "MISSING" },
+    hunter: hunterView,
+    backups,
+    versions: { serverBundle: bundle || null, api: API_V1.version },
     attention: [
       ...(memoryState === "STALE" ? ["memory_stale: the product memory was last sent more than 30 hours ago"] : []),
       ...(memoryState === "MISSING" ? ["memory_missing: the serving copy of the product memory is absent"] : []),
       ...((Number(usage?.total) || 0) >= FREE_KEY.globalPerDay ? ["store_readings_cap_reached"] : []),
+      ...(hunterView.state === "NOT_REPORTED" ? ["hunter_not_reported: the hunter's run has not reported its result to the server yet"] : []),
+      ...(hunterView.state === "STALE" ? ["hunter_stale: the hunter's last report is older than 30 hours"] : []),
+      ...(business && business !== "COMPLETE" && business !== "PARTIAL" ? [`hunter_${business.toLowerCase()}: the hunter's last morning did not complete`] : []),
+      ...(backups.state === "NOT_REPORTED" ? ["backups_not_reported: the second home has not reported its copies yet"] : []),
+      ...(backups.state === "STALE" ? ["backups_stale: the second home's last check is older than 3 hours"] : []),
+      ...(backups.failedLast24h ? ["backups_failed: a copy to the second home failed in the last 24 hours"] : []),
+      ...((files || []).some((f) => f.ageHours !== null && f.ageHours > 14 * 24) ? ["backups_old_copy: a file's newest copy is older than 14 days"] : []),
     ],
   };
 }

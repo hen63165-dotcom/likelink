@@ -17,15 +17,15 @@
 import crypto from "node:crypto";
 import { jsonCors, isApprovedOrigin } from "./cors.js";
 import { aeEnv, aeStatus } from "./aliexpressAffiliate.mjs";
-import { createRateLimiter } from "./botGuard.mjs";
+import { clientIp, createRateLimiter } from "./botGuard.mjs";
 import { readBody } from "./readBody.mjs";
 import { createMagicHandler, measureHype, measureName, namePhrase, resolveMagicLink } from "./magicHandler.mjs";
 import { firstLink, isStoreLink } from "../../src/lib/growth/magic.js";
 import { linkWords } from "../../src/lib/v2/trapCheck.js";
 import { isAuthorizedCron } from "./cronAuth.mjs";
 import { SERVE, cleanRow, groupOf, publicPassport, SLOTS, groupText, otherSlot } from "../../memory/lib/serve.js";
-import { API_ORIGIN, aboutV1, controlView } from "../../src/lib/keys/apiV1.js";
-import { ANSWER, answerCard, publicAnswer } from "../../src/lib/growth/answerCard.js";
+import { API_ORIGIN, aboutV1, cleanHunterStatus, controlView } from "../../src/lib/keys/apiV1.js";
+import { ANSWER, answerCard, historyView, proofRows, publicAnswer } from "../../src/lib/growth/answerCard.js";
 import { PRICES_HOME, dealVerdict, priceShard } from "../../src/lib/growth/realDeal.js";
 import { radarForItem, sanitizeBoard, siteHotFor } from "../../src/lib/growth/radarBoard.js";
 import { RADAR_BOARD_KEY, teaserBoard } from "../../src/lib/growth/radarGate.js";
@@ -38,6 +38,10 @@ import {
 export const KEYS_KEY = "keys:free";
 export const USAGE_KEY = "keys:free:usage";
 // The product memory's serving copy: 64 private groups and their index (server-only kv keys; memory/lib/serve.js).
+// Operations, server-only: the hunter's last reported result (written by its own run through op=hunter-status)
+// and the second home's summary (written by the database's hourly mirror tick).
+export const HUNTER_STATUS_KEY = "ops:hunter:status";
+export const MIRROR_STATUS_KEY = "ops:mirror:status";
 export const MEMORY_INDEX_KEY = "memory:serve:index";
 export const memoryGroupKey = (g) => `memory:serve:${g}`;
 export const memorySlotKey = (slot, g) => `memory:serve:${slot}:${g}`;
@@ -55,7 +59,17 @@ const header = (req, name) => {
 export function createKeysHandler({
   kvGet, kvSet, verifyToken, verifyAdminToken = () => null, env: rawEnv, fetchImpl = globalThis.fetch, now = () => Date.now(), sleep,
   keyLimiter = createRateLimiter({ windowMs: 60_000, max: FREE_KEY.perMinute }), cache = new Map(), magic = null,
+  visitorLimiter = createRateLimiter({ windowMs: 60_000, max: 10 }),
 } = {}) {
+  /** One listing's passport from the serving copy: { passport } or { error, status }. It asks the store nothing. */
+  const passportOf = async (id) => {
+    const index = await kvGet(MEMORY_INDEX_KEY);
+    if (!index || index.version !== SERVE.version) return { error: "memory_not_published", status: 503 };
+    const g = groupOf(id);
+    const group = await kvGet(SLOTS.includes(index.slot) ? memorySlotKey(index.slot, g) : memoryGroupKey(g));
+    if (!group || typeof group !== "object") return { error: "memory_group_unavailable", status: 503 };
+    return { passport: publicPassport(id, group[id] || null, index.coverage || {}) };
+  };
   // The magic button's own check and hype reading (the site's instance when given: one cache, one set of rules).
   const magicOf = () => (magic ||= createMagicHandler({ env: rawEnv, fetchImpl, now, sleep }));
   const readEnv = () => aeEnv(rawEnv || process.env);
@@ -235,6 +249,10 @@ export function createKeysHandler({
       // The price against the radar's public daily record (the page reads the same shard the same way).
       const shard = await fetchImpl(`${PRICES_HOME}/${priceShard(id)}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
       const series = Array.isArray(shard?.[id]) ? shard[id] : [];
+      // The newest sealed price list that holds this item (the page reads the same index the same way).
+      const priceIndex = await fetchImpl(`${PRICES_HOME}/index.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const lastDay = series.at(-1)?.[0] || null;
+      const seal = lastDay && /^[0-9a-f]{64}$/.test(String(priceIndex?.seals?.[lastDay]?.sha256 || "")) ? { d: lastDay, sha256: priceIndex.seals[lastDay].sha256 } : null;
       const deal = dealVerdict(series, { price: item.currency === "ILS" ? item.price : null, today: new Date(t).toISOString().slice(0, 10) });
       // The board as a visitor without a radar subscription sees it: whole while the launch trial is open, else the teaser.
       const stored = await kvGet(RADAR_BOARD_KEY).catch(() => null);
@@ -243,13 +261,18 @@ export function createKeysHandler({
       const radar = board ? radarForItem(board, { itemId: id, title: item.title }) : null;
       const site = board ? siteHotFor(board, id) : null;
       const w = Number((radar?.match === "item" ? radar.item : null)?.weekPct ?? site?.weekPct);
-      read = { verdict: checked.report.verdict, deal, hype, weekPct: Number.isFinite(w) ? w : null, radar: radar ? { stage: radar.stage, stageHe: radar.stageHe, he: radar.he, match: radar.match } : null };
+      const mem = await passportOf(id).catch(() => ({}));
+      read = { verdict: checked.report.verdict, deal, hype, weekPct: Number.isFinite(w) ? w : null, radar: radar ? { stage: radar.stage, stageHe: radar.stageHe, he: radar.he, match: radar.match } : null,
+        seal, boardDay: board?.at || null, item: { price: item.currency === "ILS" ? item.price : null, checkedAt: item.checkedAt || null }, passport: mem.passport || null };
       if (hype.level !== "MEASURING") remember(memoryKey, read);
     }
     const next = usageAfter(usage, rec.id, { readStore: !hit });
     await kvSet(USAGE_KEY, next);
     return json({
-      ...publicAnswer(answerCard({ ...read, role }), { itemId: id, measuredAt, site: API_ORIGIN, api: API_ORIGIN, usage: { today: next.keys[rec.id], perDay: FREE_KEY.perDay, resetsAt: nextIsraelMidnight(t) } }),
+      ...publicAnswer(answerCard({ ...read, role }), {
+        itemId: id, measuredAt, site: API_ORIGIN, api: API_ORIGIN, usage: { today: next.keys[rec.id], perDay: FREE_KEY.perDay, resetsAt: nextIsraelMidnight(t) },
+        history: historyView(read.passport), proofs: proofRows({ ...read, pricesHome: PRICES_HOME }),
+      }),
       remembered: Boolean(hit),
     });
   }
@@ -331,8 +354,19 @@ export function createKeysHandler({
         let admin = null;
         try { admin = verifyAdminToken(bearer(req)); } catch { admin = null; }
         if (req.method !== "GET" || (!admin && !isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean)))) return json({ ok: false, error: "not_found" }, 404);
-        const [keys, usage, index] = await Promise.all([kvGet(KEYS_KEY), kvGet(USAGE_KEY), kvGet(MEMORY_INDEX_KEY)]);
-        return json(controlView({ keys, usage: usageOf(usage, israelDay(now())), index, now: now() }));
+        const [keys, usage, index, hunter, mirror] = await Promise.all([kvGet(KEYS_KEY), kvGet(USAGE_KEY), kvGet(MEMORY_INDEX_KEY), kvGet(HUNTER_STATUS_KEY), kvGet(MIRROR_STATUS_KEY)]);
+        return json(controlView({ keys, usage: usageOf(usage, israelDay(now())), index, hunter, mirror, now: now() }));
+      }
+      if (op === "hunter-status") {
+        // The hunter's run reports its eight statuses (machine only; anyone else: the unknown address). Words and
+        // counts only; the record is cleaned, written whole and read back.
+        if (req.method !== "POST" || !isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean))) return json({ ok: false, error: "not_found" }, 404);
+        const clean = cleanHunterStatus(await readBody(req).catch(() => null), { now: now() });
+        if (!clean) return json({ ok: false, error: "bad_status" }, 400);
+        await kvSet(HUNTER_STATUS_KEY, clean);
+        const back = await kvGet(HUNTER_STATUS_KEY);
+        if (back?.reportedAt !== clean.reportedAt) return json({ ok: false, error: "read_back_failed" }, 500);
+        return json({ ok: true, day: clean.day, business: clean.statuses.BUSINESS_STATUS });
       }
       if (op === "forecasts") {
         return json({ ok: false, error: "forecasts_paid_only", message: ERRORS.forecasts_paid_only, plans: PLANS_URL }, 402);
@@ -344,6 +378,18 @@ export function createKeysHandler({
       if (op === "answer") {
         if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
         return await answer(req, url, json, res);
+      }
+      if (op === "item-history") {
+        // The check page's "history" button: the listing's passport from the product memory, for a visitor of the
+        // site (no key). It asks the store nothing; ten a minute per visitor; the same facts a key holder reads.
+        if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
+        const hid = String(url.searchParams.get("item") || "");
+        if (!/^\d{6,20}$/.test(hid)) return json({ ok: false, error: "item_required" }, 400);
+        const v = visitorLimiter(`history|${clientIp(req)}`);
+        if (!v.allowed) { res.setHeader?.("Retry-After", String(v.retryAfter || 60)); return json({ ok: false, error: "rate_limited", retryAfter: v.retryAfter }, 429); }
+        const got = await passportOf(hid);
+        if (got.error) return json({ ok: false, error: got.error }, got.status);
+        return json(got.passport);
       }
       if (op === "memory-state") {
         // The machine asks which slot is served before it writes the other one (anyone else: the unknown address).

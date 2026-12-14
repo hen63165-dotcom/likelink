@@ -110,6 +110,15 @@ begin
     reqs := reqs || jsonb_build_object(t, net.http_get(url := api || t, headers := hdr, timeout_milliseconds := 20000));
   end loop;
   insert into public.ops_mirror (step, detail) values ('ask', jsonb_build_object('reqs', reqs));
+  -- The owner's control view reads this summary from the site's key store (server-only: the key is on no browser
+  -- allowlist). Per file: the newest good copy, its time and size; and the copies that failed in the last day.
+  insert into public.kv (key, value) values ('ops:mirror:status', jsonb_build_object(
+    'at', now(),
+    'failed24h', (select count(*) from public.ops_mirror where step = 'copy' and ok is false and at > now() - interval '24 hours'),
+    'files', coalesce((select jsonb_agg(jsonb_build_object('tag', x.tag, 'name', x.name, 'at', x.at, 'size', x.size) order by x.tag, x.name)
+                       from (select distinct on (tag, name) tag, name, at, size from public.ops_mirror where step = 'copy' and ok order by tag, name, at desc) x), '[]'::jsonb)
+  )::text)
+  on conflict (key) do update set value = excluded.value, updated_at = now();
   delete from public.ops_mirror where step = 'ask' and at < now() - interval '2 days';
   delete from public.ops_mirror where at < now() - interval '180 days';
   return calls || ' call(s)';

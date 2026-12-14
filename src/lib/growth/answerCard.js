@@ -55,6 +55,65 @@ export function answerCard({ verdict = "OK", deal = null, hype = null, weekPct =
   return { ...a, role: r, coverage: evidenceCoverage({ deal, hype, weekPct }), stage: stageOf(radar) };
 }
 
+const dmy = (d) => (typeof d === "string" && d.length >= 10 ? `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}` : "");
+const ilsText = (n) => (Number.isFinite(n) ? `₪${Math.round(n * 100) / 100}` : "");
+const DEMAND_HE = Object.freeze({ BUYERS: "יש הזמנות", FEW: "מעט הזמנות", ZERO: "אפס הזמנות" });
+
+/**
+ * The listing's own history, from the product memory's passport (memory/lib/serve.js publicPassport), as rows the
+ * page draws and the API sends. Facts as read: the days the radar read it, the prices it recorded, the demand
+ * state and its change. `passport` null = the memory could not be asked; NOT_IN_MEMORY = the radar's mornings
+ * have not read this listing.
+ */
+export function historyView(passport) {
+  const limits = [
+    "ההיסטוריה היא של המודעה הזאת בלבד, לפי מספר הפריט בחנות. אותו מוצר אצל מוכר אחר הוא מודעה אחרת.",
+    "הקריאה הראשונה היא הפעם הראשונה שהרדאר קרא את המודעה, והמוצר עצמו יכול להיות ותיק יותר.",
+    "יום בלי קריאה הוא יום שהרדאר דילג עליו, ואינו נספר כאפס.",
+    "המחירים בשקלים עם משלוח לישראל, כפי שהחנות החזירה באותו בוקר.",
+  ];
+  if (!passport || passport.ok !== true) return { state: "UNAVAILABLE", he: "ההיסטוריה של המודעה בדרך: זיכרון המוצרים עונה שוב בעוד רגע.", rows: [], limits };
+  if (passport.status !== "IN_MEMORY") return { state: "NOT_IN_MEMORY", he: "המודעה הזאת עוד מחוץ לקריאות הבוקר של הרדאר. הרישום שלה מתחיל מהבדיקות שנעשות כאן, ומעקב מחיר מוסיף לה קריאה יומית.", rows: [], limits };
+  const p = passport.price_ils || {}, d = passport.demand || {};
+  const ch = d.change_between_first_and_last_reading;
+  const rows = [
+    { id: "first_read", he: "קריאה ראשונה של הרדאר", value: dmy(passport.first_read_by_radar) },
+    { id: "last_read", he: "קריאה אחרונה", value: dmy(passport.last_read_by_radar) },
+    { id: "days_read", he: "ימים שבהם נקראה", value: String(passport.days_read) },
+    ...(p.status === "MEASURED_VALUE" ? [
+      { id: "price_usual", he: "המחיר הרגיל שנרשם", value: ilsText(p.usual) },
+      { id: "price_range", he: "טווח המחירים שנרשם", value: `${ilsText(p.low)} עד ${ilsText(p.high)}` },
+      { id: "price_last", he: `המחיר בקריאה האחרונה (${dmy(p.last_day)})`, value: ilsText(p.last) },
+      { id: "price_readings", he: "מספר קריאות המחיר", value: String(p.readings) },
+    ] : [{ id: "price", he: "מחיר", value: "בדרך למדידה" }]),
+    ...(d.state_at_last_reading ? [
+      { id: "demand", he: `מצב ההזמנות בקריאה האחרונה (${dmy(d.last_day)})`, value: DEMAND_HE[d.state_at_last_reading] || d.state_at_last_reading },
+      ...(ch ? [{ id: "demand_change", he: `שינוי בהזמנות מ־${dmy(ch.from)} עד ${dmy(ch.to)}`, value: `${ch.pct > 0 ? "+" : ""}${ch.pct}%` }] : []),
+    ] : [{ id: "demand", he: "הזמנות", value: "בדרך למדידה" }]),
+  ];
+  return { state: "IN_MEMORY", he: `הרדאר קרא את המודעה הזאת ב־${passport.days_read} בקרים, מ־${dmy(passport.first_read_by_radar)}.`, rows, limits };
+}
+
+/**
+ * The proofs of THIS item's answer (pure): one row per measurement behind the card, each with where it was read,
+ * when, and how anyone can check it. A measurement still on its way is listed as such, never left out.
+ *   seal = { d, sha256 } of the newest sealed price list that holds this item (realDeal.js), or null.
+ */
+export function proofRows({ item = {}, deal = null, seal = null, hype = null, weekPct = null, radar = null, boardDay = null, pricesHome = "" } = {}) {
+  const at = (iso) => { const t = Date.parse(iso || ""); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
+  const marketRead = Boolean(hype) && !MARKET_UNREAD.has(hype.level);
+  const demand = demandState(hype, weekPct);
+  return [
+    { id: "price_now", he: "המחיר עכשיו", measured: Number.isFinite(item.price), value: Number.isFinite(item.price) ? ilsText(item.price) : null, source: "החנות, דרך ממשק השותפים הרשמי של אליאקספרס", at: at(item.checkedAt), check: "פותחים את עמוד המודעה בחנות ומשווים את המחיר." },
+    { id: "price_record", he: "המחיר מול הרישום היומי של הרדאר", measured: PRICE_READ.has(deal?.state), value: PRICE_READ.has(deal?.state) && Number.isFinite(deal.usual) ? `רגיל ${ilsText(deal.usual)}` : null, source: "רישום המחירים היומי של הרדאר, פומבי", at: seal?.d || null, check: seal ? `רשימת המחירים של ${dmy(seal.d)} חתומה בביטקוין. מחשבים SHA-256 על הקובץ ומשווים ל־${seal.sha256.slice(0, 16)}…` : "הרשימה של היום נחתמת בקריאת הבוקר הבאה.", ...(seal && pricesHome ? { link: `${pricesHome}/days/${seal.d}.txt`, sha256: seal.sha256 } : {}) },
+    { id: "results", he: "מספר תוצאות החיפוש לשם", measured: marketRead && Number.isFinite(hype.listings), value: marketRead && Number.isFinite(hype.listings) ? `${hype.listings.toLocaleString("en-US")} לשם ״${hype.phrase || ""}״` : null, source: "חיפוש בחנות, דרך ממשק השותפים הרשמי של אליאקספרס", at: at(hype?.measuredAt), check: "מחפשים את אותו שם באליאקספרס ומשווים את מספר התוצאות." },
+    { id: "search_signs", he: "סימני החיפוש בגוגל בארה״ב", measured: marketRead && Array.isArray(hype.buzz), value: marketRead && Array.isArray(hype.buzz) ? (hype.buzz.length ? hype.buzz.slice(0, 4).join(", ") : "שקט") : null, source: "ההשלמות הפומביות של תיבת החיפוש של גוגל", at: at(hype?.measuredAt), check: "מקלידים את השם בגוגל בארה״ב ורואים אילו מילים מושלמות לידו." },
+    { id: "demand", he: "הזמנות של המודעה", measured: ["BUYERS", "FEW", "ZERO"].includes(demand), value: DEMAND_HE[demand] || null, source: "ספירת ההזמנות ב־30 יום שהחנות מדווחת", at: at(hype?.measuredAt), check: "המספר מוצג בעמוד המודעה בחנות. כאן הוא נאמר כמצב בלבד." },
+    { id: "direction", he: "כיוון ההזמנות בשבוע", measured: Number.isFinite(weekPct), value: Number.isFinite(weekPct) ? `${weekPct > 0 ? "+" : ""}${weekPct}%` : null, source: "קריאות הבוקר של הרדאר למודעה הזאת", at: boardDay ? String(boardDay).slice(0, 10) : null, check: "הקריאות היומיות נשמרות בזיכרון המוצרים, והלוח של אותו בוקר חתום." },
+    { id: "stage", he: "שלב הסוג ברדאר", measured: stageOf(radar).measured, value: stageOf(radar).measured ? radar.stageHe : null, source: "לוח הרדאר של הבוקר", at: boardDay ? String(boardDay).slice(0, 10) : null, check: "הלוח של אותו בוקר חתום, וכל קביעה שלו נבדקת בעמוד ההוכחות הכללי." },
+  ];
+}
+
 /** Where the three buttons go (pure). `site` = the site's origin, `api` = the API's origin. */
 export function answerLinks({ itemId, site = "", api = "" } = {}) {
   const id = String(itemId || "");
@@ -71,7 +130,7 @@ export function answerLinks({ itemId, site = "", api = "" } = {}) {
  * The same card as data (pure). Words are the site's own Hebrew sentences; the codes beside them (`code`, `basis`,
  * `tone`, the lights' ids, the coverage parts, the stage code) are what a program should read.
  */
-export function publicAnswer(card, { itemId, measuredAt = null, site = "", api = "", usage } = {}) {
+export function publicAnswer(card, { itemId, measuredAt = null, site = "", api = "", usage, history = null, proofs = null } = {}) {
   if (!card) return { ok: true, item: String(itemId || ""), method: ANSWER.version, status: "STOPPED", note: "The check stopped this item (a kind the site does not list), so there is no answer card for it." };
   return {
     ok: true,
@@ -80,10 +139,12 @@ export function publicAnswer(card, { itemId, measuredAt = null, site = "", api =
     status: "ANSWERED",
     role: card.role,
     language: "he",
-    answer: { tone: card.tone, code: card.code || null, basis: card.basis || null, title: card.title, line: card.line, missing: card.missing || [], next: card.next || null },
+    answer: { tone: card.tone, code: card.code || null, basis: card.basis || null, title: card.title, line: card.line, ...(card.angle ? { angle: card.angle } : {}), missing: card.missing || [], next: card.next || null },
     lights: card.lights.map((l) => ({ id: l.id, tone: l.tone, label: l.label, text: l.text })),
     stage: card.stage,
     evidence_coverage: { measured: card.coverage.measured, of: card.coverage.of, he: card.coverage.he, en: card.coverage.en, parts: card.coverage.parts.map((p) => ({ id: p.id, measured: p.measured })) },
+    history: history || null,
+    proofs: Array.isArray(proofs) ? proofs.map((r) => ({ id: r.id, measured: r.measured, value: r.value, source: r.source, at: r.at, check: r.check, ...(r.link ? { link: r.link, sha256: r.sha256 } : {}) })) : [],
     links: answerLinks({ itemId, site, api }),
     limitations: [
       "the same conclusion the site's check page shows, made by the same code from the same measurements",

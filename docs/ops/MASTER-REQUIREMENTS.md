@@ -23,6 +23,16 @@ refusal is respected; Product DNA is connected nowhere before its gate; no inven
 | H-06 | Shared measurement layer (dedup, single-flight, cache, source health, checkpoints) | requests saved, measured | IN_PROGRESS (measuring first) | 14.12: a passive request meter (`radar-v3/lib/meter.js`) prints, per host, the requests, the ones asked again inside the run and the busiest minute; the layer itself is built only if the meter shows something to save. Exists in part: readings kept per day, seeds not asked twice, BOX_ASKS / STORE_ASKS counters, box recovery |
 | H-07 | Seven consecutive mornings measured | 7 mornings, each with coverage, failures, archive and sheet | IN_PROGRESS | morning 1 (14.12): INCOMPLETE at 07:26 UTC (source refused), sheet written at 11:38 UTC by a recovery pass; memory archive and drill complete. Counted as a morning that needed recovery, not a clean one |
 
+## Findings of the outside audit of 14.12 (15:17 Israel), each taken as a requirement (AU)
+
+| id | Finding | Acceptance | State | Evidence |
+|---|---|---|---|---|
+| AU-01 | A wrong statement of mine: "the 10:23 UTC recovery pass did not run because the fix was not on main yet". PR 398 merged at 10:12:50 UTC, before 10:23 | the fact corrected; the cause stated only with evidence | CORRECTED · cause UNKNOWN | GitHub's API: `merged_at 2026-12-14T10:12:50Z`; scheduled runs of `radar-v3.yml`: 0 so far. Why GitHub started none is NOT known (a cron added minutes before its first time; GitHub's schedule also started this repository's other workflows late or never, see the kicks). No cause is claimed. The automatic recovery is still unobserved |
+| AU-02 | One run said "hunter business result: COMPLETE" and BUSINESS_STATUS PARTIAL (run 49275476747, one order reading due) | one word for the business result in every report; the need for a second pass said apart; the frozen race untouched | TESTED | `businessText` now prints `statusOf(b).BUSINESS_STATUS` and ends with "second pass needed / not needed"; the run's own log line is that same function; `tests/v3Recovery.test.mjs`. What triggers a second pass (`complete`) is unchanged |
+| AU-03 | The guardian ended green with a failed check (run 49287422060: server_serves_main failed, passed 10, failed 1) | a failed check ends the run red and raises an alert; a passing one stays green; a regression test | TESTED | cause: the check's exit code was lost in the pipe to `tee` (a step's default shell has no pipefail). The line sets pipefail itself; an `if: failure()` step writes an error annotation; `tests/guardian.test.mjs` runs the workflow's own line with a failing and a passing check |
+| AU-04 | The live card: "proofs" led to the general audit page, "history" to the price summary, the seller's and the creator's answers read the same | proofs of this item; history from the product memory with its limits; a line of its own for each role | TESTED | `proofRows` (seven rows: value, source, time, how to check; the sealed price list's SHA-256 and file), `historyView` + the visitor's door `op=item-history` (no key, asks the store nothing, 10 a minute), `createAngle` (the creator reads the search signs as existing content; the price-and-differentiation sentence stays the seller's). The API's answer carries `history`, `proofs` and `answer.angle` |
+| AU-05 | Continue H-06, the independent backup, the decision archive and the registered research | per their own rows | see H-06, M-04, M-06, R-05, R-07 | — |
+
 ## Priority 2 — memory integrity and recovery (M)
 
 | id | Requirement | Acceptance | State | Evidence / what is missing |
@@ -58,7 +68,7 @@ refusal is respected; Product DNA is connected nowhere before its gate; no inven
 | R-07 | External independent benchmark for lead time | NOT_STARTED | Google race and news race exist for Radar 1 |
 | R-08 | Champion / challenger with a pre-written protocol | IN_PROGRESS | `research/experiments/EXP-001.json`: hypothesis, population, baselines, metric, sample size, stopping rule and acceptance, pinned by hash; status REGISTERED, no result. No challenger engine exists and nothing is promoted (frozen until 29.12) |
 | R-09 | Product DNA gate | BLOCKED | waits for the owner's 270 labels; an AI never labels in her place |
-| R-10 | Owner control centre: four areas, no single green score | IN_PROGRESS | card shows keys, usage, memory; hunter result, backups, versions not yet in it |
+| R-10 | Owner control centre: four areas, no single green score | TESTED | the view has four areas apart: keys and usage, the product memory (with its served slot), the hunter's last reported statuses (sent by its own run from main, words and counts only), the second home's copies (written by the database's tick) and the running server bundle. A missing report is NOT_REPORTED and an alert, never green |
 
 ## The four assets, as they stand (14.12)
 

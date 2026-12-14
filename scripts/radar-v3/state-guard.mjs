@@ -100,7 +100,11 @@ export const statusLine = (b) => { const s = statusOf(b); return `hunter statuse
 export function businessText(b, first = null) {
   if (!b) return { ok: false, line: "hunter business result: UNKNOWN (the run wrote no result file)" };
   const codes = (o) => Object.entries(o || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "0";
-  const line = `hunter business result ${b.day}: ${b.complete ? "COMPLETE" : "INCOMPLETE"} · race sheet ${b.sheet ? "written" : "NOT written"} · race world grades still due ${b.worldDue} · births' world readings still due ${b.birthsDue} · race orders still due ${b.ordersDue} · suggestion host: asked ${b.box?.asked ?? 0}, answered ${b.box?.answered ?? 0}, failed ${codes(b.box?.codes)} · store: answered ${b.store?.answered ?? 0}, empty ${b.store?.empty ?? 0}, refused ${codes(b.store?.refused)}${first ? ` · the first pass was ${first.complete ? "complete" : "incomplete"} (sheet ${first.sheet ? "written" : "not written"}, world grades due ${first.worldDue}): ${b.complete ? "recovered by the second pass" : "not recovered"}` : ""}`;
+  // ONE word for the business result everywhere (14.12, an outside audit: the same run said "COMPLETE" on one
+  // line and BUSINESS_STATUS PARTIAL on the next). The word is statusOf's BUSINESS_STATUS. Whether a second pass is
+  // needed is another question (`complete`: the sheet and the world's grades, which a pass can still complete) and
+  // is said apart, in its own words, at the end of the line.
+  const line = `hunter business result ${b.day}: ${statusOf(b).BUSINESS_STATUS} · race sheet ${b.sheet ? "written" : "NOT written"} · race world grades still due ${b.worldDue} · births' world readings still due ${b.birthsDue} · race orders still due ${b.ordersDue} · suggestion host: asked ${b.box?.asked ?? 0}, answered ${b.box?.answered ?? 0}, failed ${codes(b.box?.codes)} · store: answered ${b.store?.answered ?? 0}, empty ${b.store?.empty ?? 0}, refused ${codes(b.store?.refused)}${first ? ` · the first pass was ${first.complete ? "complete" : "incomplete"} (sheet ${first.sheet ? "written" : "not written"}, world grades due ${first.worldDue}): ${b.complete ? "recovered by the second pass" : "not recovered"}` : ""} · second pass ${b.complete ? "not needed" : "needed"}`;
   return { ok: b.complete === true, line, status: statusOf(b) };
 }
 
@@ -122,6 +126,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const full = st.BUSINESS_STATUS === "COMPLETE";
       if (!full) console.log(`::${t.ok ? "notice" : "warning"} title=Hunter business result ${st.BUSINESS_STATUS}::${t.line} · ${statusLine(b)}`);
       if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${full ? "🟢" : t.ok ? "🟡" : "🔴"} ${t.line}\n\n${statusLine(b)}\n`);
+    } else if (cmd === "post") {
+      // The owner's control view (the site's server): the eight statuses and a few counts, never a name. Main only
+      // (the workflow's own condition); a refusal or an outage is a log line and changes nothing of the run.
+      const b = businessIn(out);
+      const url = process.env.HUNTER_STATUS_URL, secret = process.env.AUTOPILOT_SECRET;
+      if (!b || !url || !secret) { console.log("hunter status: not sent (no result file, address or secret)"); }
+      else {
+        const { missing, ...statuses } = statusOf(b);
+        const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${secret}` }, body: JSON.stringify({ day: b.day, statuses, sheet: b.sheet === true, ordersDue: b.ordersDue, worldDue: b.worldDue, birthsDue: b.birthsDue, box: { asked: b.box?.asked, answered: b.box?.answered }, run: process.env.GITHUB_RUN_ID, event: process.env.GITHUB_EVENT_NAME }), signal: AbortSignal.timeout(20_000) });
+        console.log(`hunter status: sent to the control view (${res.status})`);
+      }
     } else throw new Error("unknown command");
   } catch (e) { console.log(`::error title=Hunter state guard::${e.message}`); process.exit(1); }
 }
