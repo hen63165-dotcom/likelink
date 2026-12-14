@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { appendDays, brokenPromises, coverage, daysIn, emptyShard, passportOf, shardIndex } from "../../memory/lib/memory.js";
 import { open, seal } from "../../memory/lib/vault.js";
-import { groupRows, servingRows } from "../../memory/lib/serve.js";
+import { SLOTS, groupRows, groupText, servingRows } from "../../memory/lib/serve.js";
 
 export const TAG = "product-memory";
 const shaOf = (b) => createHash("sha256").update(b).digest("hex");
@@ -62,7 +62,12 @@ export function runMemory({ stateDir, workDir, repo, secret, dry = false, log = 
   const items = readJson(join(stateDir, "items.json"), null);
   const prices = readJson(join(stateDir, "prices.json"), null);
   if (!items && !prices) throw new Error("radar_state_missing");
-  const found = daysIn({ items: items || {}, prices: prices || {} });
+  // A partial input is never kept as a whole day (14.12): one of the two files missing or unreadable stops the
+  // run before anything is read from the release, and says which.
+  const lacking = [!items || typeof items !== "object" ? "items.json" : null, !prices || typeof prices !== "object" ? "prices.json" : null].filter(Boolean);
+  if (lacking.length) throw new Error(`radar_state_partial:${lacking.join("+")}`);
+  const found = daysIn({ items, prices });
+  if (!Object.keys(found).length) throw new Error("radar_state_empty");
   const months = [...new Set(Object.keys(found).map((d) => d.slice(0, 7)))].sort();
   log(`memory: the radar's state holds ${Object.keys(found).length} days over ${months.length} months (${Object.keys(found).sort()[0] || "none"} … ${Object.keys(found).sort().at(-1) || "none"})`);
 
@@ -72,13 +77,38 @@ export function runMemory({ stateDir, workDir, repo, secret, dry = false, log = 
   const index = indexAsset ? open(fetchKept(repo, "index.enc", indexAsset, workDir, { run }), secret) : { version: "memory-1", shards: {} };
   if (before && Object.keys(before).some((n) => /^\d{4}-\d{2}\.enc$/.test(n)) && !indexAsset) throw new Error("index_missing_beside_kept_months");
 
+  // Every month the index promises is checked on every run, also the months that left the radar's own window
+  // (14.12): by GitHub's SHA-256 against the fingerprint the index recorded when the file was written, or, for a
+  // file written before fingerprints were recorded, by opening it whole and checking every day it promised.
+  index.files ||= {};
+  const opened = {};
+  const verified = { fingerprint: 0, whole: 0 };
+  for (const month of Object.keys(index.shards).sort()) {
+    const name = `${month}.enc`;
+    const kept = before?.[name];
+    if (!kept) throw new Error(`kept_month_missing:${month}`);
+    const fp = index.files[month];
+    if (fp?.sha256 && kept.digest && fp.sha256 === kept.digest && fp.size === kept.size) { verified.fingerprint += 1; continue; }
+    if (fp?.sha256 && kept.digest && fp.sha256 !== kept.digest) throw new Error(`kept_month_changed:${month}`);
+    const buf = fetchKept(repo, name, kept, workDir, { run });
+    const shard = open(buf, secret);
+    const broken = brokenPromises(index.shards[month], shard);
+    if (broken.length) throw new Error(`memory_broken_before_write:${month}:${broken[0]}`);
+    opened[month] = { shard, buf };
+    index.files[month] = { size: buf.length, sha256: shaOf(buf) };
+    verified.whole += 1;
+  }
+  if (Object.keys(index.shards).length) log(`memory: every month the index promises is there and unchanged: ${verified.fingerprint} by fingerprint, ${verified.whole} opened whole`);
+
   const totals = { newDays: 0, added: 0, late: 0, conflicts: 0, same: 0 };
   const written = [];
+  const previous = [];
   for (const month of months) {
     const name = `${month}.enc`;
     const kept = before?.[name];
     if (index.shards[month] && !kept) throw new Error(`kept_month_missing:${month}`);
-    const shard = kept ? open(fetchKept(repo, name, kept, workDir, { run }), secret) : emptyShard(month);
+    const keptBuf = kept ? (opened[month]?.buf || fetchKept(repo, name, kept, workDir, { run })) : null;
+    const shard = kept ? (opened[month]?.shard || open(keptBuf, secret)) : emptyShard(month);
     const broken0 = brokenPromises(index.shards[month], shard);
     if (broken0.length) throw new Error(`memory_broken_before_write:${month}:${broken0[0]}`);
     const days = Object.fromEntries(Object.entries(found).filter(([d]) => d.startsWith(month)));
@@ -90,7 +120,10 @@ export function runMemory({ stateDir, workDir, repo, secret, dry = false, log = 
       index.shards[month] = shardIndex(next);
       const buf = seal(next, secret);
       if (JSON.stringify(open(buf, secret)) !== JSON.stringify(next)) throw new Error("round_trip_failed");
+      // The file this run replaces is kept beside the new one, as the way back (never the only good copy gone).
+      if (keptBuf) { writeFileSync(join(workDir, `${month}.prev.enc`), keptBuf); previous.push(`${month}.prev.enc`); }
       writeFileSync(join(workDir, name), buf);
+      index.files[month] = { size: buf.length, sha256: shaOf(buf) };
       written.push(name);
     }
     log(`memory: ${month} · days ${Object.keys(next.days).length} · new days ${report.newDays} · readings added ${report.added} · late ${report.late} · already kept ${report.same} · conflicts dropped ${report.conflicts}`);
@@ -98,17 +131,20 @@ export function runMemory({ stateDir, workDir, repo, secret, dry = false, log = 
   const cov = coverage(Object.values(index.shards));
   index.updatedAt = new Date().toISOString();
   index.coverage = cov;
-  log(`memory: ${cov.days} days kept (${cov.firstDay} … ${cov.lastDay}) · ${cov.readings} readings · months ${cov.months.length}`);
+  log(`memory: ${cov.days} days kept (${cov.firstDay} … ${cov.lastDay}) · ${cov.readings} readings · months ${cov.months.length} · calendar days with no reading between them: ${cov.missingDays.length}${cov.missingDays.length ? ` (${cov.missingDays.slice(0, 6).join(", ")}${cov.missingDays.length > 6 ? "…" : ""})` : ""}`);
   if (!written.length) { log("memory: nothing new to keep"); return { totals, coverage: cov, written, uploaded: false }; }
+  if (indexAsset) { writeFileSync(join(workDir, "index.prev.enc"), readFileSync(join(workDir, "index.enc"))); previous.push("index.prev.enc"); }
   writeFileSync(join(workDir, "index.enc"), seal(index, secret));
   written.push("index.enc");
   if (dry) { log(`memory: dry run, nothing uploaded (${written.length} files prepared)`); return { totals, coverage: cov, written, uploaded: false }; }
 
   // The release must be exactly as it was read: another run writing meanwhile stops this one.
   const now = releaseAssets(repo, { run });
-  for (const [name, a] of Object.entries(before || {})) if (!now?.[name] || now[name].id !== a.id || now[name].digest !== a.digest) throw new Error(`release_changed_during_run:${name}`);
+  for (const [name, a] of Object.entries(before || {})) if (!/\.prev\.enc$/.test(name)) if (!now?.[name] || now[name].id !== a.id || now[name].digest !== a.digest) throw new Error(`release_changed_during_run:${name}`);
   if (before === null) run(["release", "create", TAG, "--repo", repo, "--prerelease", "--title", "Product memory (private, encrypted)", "--notes", "Every morning's readings of every item the radar reads, kept for good. Encrypted; counts only in the logs."]);
-  // Months first, the index last: an index never names a month file that is not there.
+  // The copies being replaced go up first (a failed run then still has both), then the months, the index last:
+  // an index never names a month file that is not there.
+  for (const name of previous) run(["release", "upload", TAG, join(workDir, name), "--repo", repo, "--clobber"]);
   for (const name of written) run(["release", "upload", TAG, join(workDir, name), "--repo", repo, "--clobber"]);
   const after = releaseAssets(repo, { run });
   for (const name of written) { const why = copyProblem(readFileSync(join(workDir, name)), after?.[name] || { size: -1 }); if (why) throw new Error(`upload_not_verified:${name}:${why}`); }
@@ -135,23 +171,75 @@ export async function publishServe({ workDir, repo, secret, url, token, fetchImp
     if (r.status !== 200 || !j?.ok) throw new Error(`serve_refused:${r.status}:${String(j?.error || "").slice(0, 40)}`);
     return j;
   };
+  // Which slot is served now: the new copy goes whole into the other one (memory/lib/serve.js SLOTS).
+  const stateUrl = String(url).replace("op=memory-put", "op=memory-state");
+  const sr = await fetchImpl(stateUrl, { method: "GET", headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(60_000) });
+  const st = await sr.json().catch(() => null);
+  if (sr.status !== 200 || !st?.ok || !SLOTS.includes(st.write)) throw new Error(`serve_refused:${sr.status}:state`);
+  const slot = st.write;
   let sentRows = 0, refused = 0;
   for (let i = 0; i < names.length; i += batch) {
     const part = Object.fromEntries(names.slice(i, i + batch).map((g) => [g, groups[g]]));
-    const j = await post({ groups: part });
+    const j = await post({ slot, groups: part });
     sentRows += j.rows; refused += j.refused;
   }
   if (sentRows !== Object.keys(rows).length) throw new Error(`serve_rows_differ:${sentRows}/${Object.keys(rows).length}`);
-  await post({ groups: {}, index: { items: sentRows, coverage: { firstDay: index.coverage?.firstDay, lastDay: index.coverage?.lastDay } } });
-  log(`memory serve: ${sentRows} listings in ${names.length} groups sent and read back by the server · refused ${refused} · days ${index.coverage?.firstDay} … ${index.coverage?.lastDay}`);
+  // One switch, after the server read every group back and its fingerprints equal ours.
+  const hashes = Object.fromEntries(names.map((g) => [g, shaOf(groupText(groups[g]))]));
+  const act = await post({ activate: { slot, hashes, items: sentRows, coverage: { firstDay: index.coverage?.firstDay, lastDay: index.coverage?.lastDay } } });
+  log(`memory serve: ${sentRows} listings in ${names.length} groups written to slot ${slot}, each read back and fingerprinted by the server, then switched in one step (previous copy kept in slot ${act.previous || "none"}) · refused ${refused} · days ${index.coverage?.firstDay} … ${index.coverage?.lastDay}`);
   return { sent: true, listings: sentRows, refused };
+}
+
+/**
+ * 🛟 A restore drill (14.12), read only: everything the release holds is downloaded into a separate, empty folder
+ * and rebuilt from nothing — the index, every month it promises, every day and its fingerprint, the calendar, the
+ * reading counts and the serving rows. It writes nothing to the release and nothing to the API. Counts and hashes
+ * only in the log. Throws on the first thing that does not reproduce.
+ */
+export function restoreDrill({ workDir, repo, secret, log = console.log, run = gh }) {
+  mkdirSync(workDir, { recursive: true });
+  const assets = releaseAssets(repo, { run });
+  if (!assets?.["index.enc"]) throw new Error("drill_no_memory");
+  const index = open(fetchKept(repo, "index.enc", assets["index.enc"], workDir, { run }), secret);
+  const months = Object.keys(index.shards).sort();
+  const shards = [];
+  for (const month of months) {
+    const a = assets[`${month}.enc`];
+    if (!a) throw new Error(`drill_month_missing:${month}`);
+    const buf = fetchKept(repo, `${month}.enc`, a, workDir, { run });
+    const fp = index.files?.[month];
+    if (fp?.sha256 && fp.sha256 !== shaOf(buf)) throw new Error(`drill_fingerprint_differs:${month}`);
+    const shard = open(buf, secret);
+    const broken = brokenPromises(index.shards[month], shard);
+    if (broken.length) throw new Error(`drill_day_differs:${month}:${broken[0]}`);
+    if (JSON.stringify(shardIndex(shard)) !== JSON.stringify(index.shards[month])) throw new Error(`drill_index_differs:${month}`);
+    shards.push(shard);
+  }
+  const cov = coverage(shards.map(shardIndex));
+  for (const k of ["days", "readings", "firstDay", "lastDay"]) if (index.coverage && cov[k] !== index.coverage[k]) throw new Error(`drill_coverage_differs:${k}`);
+  const rows = servingRows(shards);
+  const groups = groupRows(rows);
+  const digest = shaOf(Object.keys(groups).sort().map((g) => shaOf(groupText(groups[g]))).join("|"));
+  // A sample of listings: the passport rebuilt from the restored files equals the row the API would serve.
+  const ids = Object.keys(rows).sort();
+  const sample = ids.filter((_, i) => i % Math.max(1, Math.floor(ids.length / 25)) === 0).slice(0, 25);
+  for (const id of sample) {
+    const p = passportOf(shards, id);
+    if (p.firstSeenByRadar !== rows[id].f || p.lastSeenByRadar !== rows[id].l || p.daysRead !== rows[id].n) throw new Error("drill_passport_differs");
+  }
+  const prev = Object.keys(assets).filter((n) => /\.prev\.enc$/.test(n)).length;
+  log(`memory restore drill: rebuilt from the release in a separate folder · months ${months.length} · days ${cov.days} · readings ${cov.readings} · listings ${ids.length} · calendar gaps ${cov.missingDays.length} · ${sample.length} sample passports equal · every month equals its index and its fingerprint · serving fingerprint ${digest.slice(0, 16)}… · previous copies kept beside: ${prev}`);
+  return { ok: true, months: months.length, days: cov.days, readings: cov.readings, listings: ids.length, gaps: cov.missingDays.length, sample: sample.length, digest, previous: prev };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const repo = process.env.GITHUB_REPOSITORY || "hen63165-dotcom/likelink";
   const secret = process.env.MEMORY_KEY || process.env.AUTOPILOT_SECRET || "";
   try {
-    if (process.argv[2] === "passport") {
+    if (process.argv[2] === "drill") {
+      restoreDrill({ workDir: process.argv[3] || "memory-drill", repo, secret });
+    } else if (process.argv[2] === "passport") {
       const [, , , workDir, id] = process.argv;
       mkdirSync(workDir, { recursive: true });
       const assets = releaseAssets(repo) || {};

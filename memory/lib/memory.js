@@ -101,11 +101,29 @@ export function brokenPromises(before, shard) {
   return broken;
 }
 
+/**
+ * The calendar days between the first and the last day kept that no file holds (pure). A real calendar: a day
+ * that exists in no file at all is counted, not only a day one file lists as empty.
+ */
+export function calendarGaps(days = []) {
+  const have = new Set(days);
+  const sorted = [...have].sort();
+  if (sorted.length < 2) return [];
+  const out = [];
+  const end = Date.parse(`${sorted.at(-1)}T00:00:00Z`);
+  for (let t = Date.parse(`${sorted[0]}T00:00:00Z`); t <= end; t += 86_400_000) {
+    const d = new Date(t).toISOString().slice(0, 10);
+    if (!have.has(d)) out.push(d);
+  }
+  return out;
+}
+
 /** The whole memory's summary (pure), from the shard indexes. */
 export function coverage(indexes = []) {
   const days = indexes.flatMap((x) => Object.keys(x?.days || {})).sort();
+  const missing = calendarGaps(days);
   const readings = indexes.reduce((n, x) => n + Object.values(x?.days || {}).reduce((m, d) => m + d.orders + d.prices, 0), 0);
-  return { version: MEMORY.version, months: indexes.map((x) => x.month).sort(), days: days.length, firstDay: days[0] || null, lastDay: days.at(-1) || null, readings };
+  return { version: MEMORY.version, months: indexes.map((x) => x.month).sort(), days: days.length, firstDay: days[0] || null, lastDay: days.at(-1) || null, readings, missingDays: missing };
 }
 
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };

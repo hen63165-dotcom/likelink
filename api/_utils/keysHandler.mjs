@@ -23,7 +23,7 @@ import { measureHype, measureName, namePhrase, resolveMagicLink } from "./magicH
 import { firstLink, isStoreLink } from "../../src/lib/growth/magic.js";
 import { linkWords } from "../../src/lib/v2/trapCheck.js";
 import { isAuthorizedCron } from "./cronAuth.mjs";
-import { SERVE, cleanRow, groupOf, publicPassport } from "../../memory/lib/serve.js";
+import { SERVE, cleanRow, groupOf, publicPassport, SLOTS, groupText, otherSlot } from "../../memory/lib/serve.js";
 import { API_ORIGIN, aboutV1, controlView } from "../../src/lib/keys/apiV1.js";
 import {
   ERRORS, FREE_KEY, KEY_TERMS, PLANS_URL, RULE_TEXT, allowance, israelDay, isKeyShape, keyAnswer, morningUntil,
@@ -35,6 +35,8 @@ export const USAGE_KEY = "keys:free:usage";
 // The product memory's serving copy: 64 private groups and their index (server-only kv keys; memory/lib/serve.js).
 export const MEMORY_INDEX_KEY = "memory:serve:index";
 export const memoryGroupKey = (g) => `memory:serve:${g}`;
+export const memorySlotKey = (slot, g) => `memory:serve:${slot}:${g}`;
+const allGroups = () => Array.from({ length: SERVE.groups }, (_, i) => String(i).padStart(2, "0"));
 const CACHE_MAX = 500;
 
 export const hashKey = (raw) => crypto.createHash("sha256").update(String(raw)).digest("hex");
@@ -166,7 +168,10 @@ export function createKeysHandler({
     if (!gate.allowed) { const resetsAt = nextIsraelMidnight(t); return json({ ok: false, error: gate.reason, message: ERRORS[gate.reason], resetsAt }, 429); }
     const index = await kvGet(MEMORY_INDEX_KEY);
     if (!index || index.version !== SERVE.version) return json({ ok: false, error: "memory_not_published", message: { he: "זיכרון המוצר עוד בדרך לשרת. אפשר לנסות שוב מאוחר יותר.", en: "The product memory has not reached the server yet. Try again later." } }, 503);
-    const group = await kvGet(memoryGroupKey(groupOf(id)));
+    const g = groupOf(id);
+    const group = await kvGet(SLOTS.includes(index.slot) ? memorySlotKey(index.slot, g) : memoryGroupKey(g));
+    // A group that cannot be read is not "the listing is unknown": the answer says the memory is unavailable.
+    if (!group || typeof group !== "object") return json({ ok: false, error: "memory_group_unavailable", message: { he: "חלק מזיכרון המוצר אינו זמין כרגע. אפשר לנסות שוב מאוחר יותר.", en: "A part of the product memory is unavailable right now. Try again later." } }, 503);
     const next = usageAfter(usage, rec.id, { readStore: false });
     await kvSet(USAGE_KEY, next);
     return json({ ...publicPassport(id, group && typeof group === "object" ? group[id] : null, index.coverage || {}), usage: { today: next.keys[rec.id], perDay: FREE_KEY.perDay, resetsAt: nextIsraelMidnight(t) } });
@@ -179,6 +184,31 @@ export function createKeysHandler({
   async function memoryPut(req, json) {
     if (!isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean))) return json({ ok: false, error: "not_found" }, 404);
     const body = await readBody(req).catch(() => null);
+    const active = await kvGet(MEMORY_INDEX_KEY);
+    const servedSlot = SLOTS.includes(active?.slot) ? active.slot : null;
+    // The atomic publish (14.12). `activate`: every group of the slot is read back, fingerprinted and counted
+    // against what the sender says it sent; only when all 64 agree does ONE write (the index) move the readers.
+    if (body?.activate && typeof body.activate === "object") {
+      const a = body.activate;
+      if (!SLOTS.includes(a.slot) || a.slot === servedSlot) return json({ ok: false, error: "slot_not_free" }, 409);
+      const hashes = a.hashes && typeof a.hashes === "object" ? a.hashes : {};
+      let rows = 0;
+      for (const g of allGroups()) {
+        const got = await kvGet(memorySlotKey(a.slot, g));
+        if (!got || typeof got !== "object") return json({ ok: false, error: "slot_incomplete", group: g }, 409);
+        if (crypto.createHash("sha256").update(groupText(got)).digest("hex") !== hashes[g]) return json({ ok: false, error: "slot_differs", group: g }, 409);
+        rows += Object.keys(got).length;
+      }
+      if (rows !== Number(a.items)) return json({ ok: false, error: "slot_count_differs", rows }, 409);
+      const c = a.coverage || {};
+      await kvSet(MEMORY_INDEX_KEY, { version: SERVE.version, slot: a.slot, previousSlot: servedSlot, items: rows, coverage: { firstDay: String(c.firstDay || "").slice(0, 10), lastDay: String(c.lastDay || "").slice(0, 10), updatedAt: new Date(now()).toISOString() } });
+      const back = await kvGet(MEMORY_INDEX_KEY);
+      if (back?.slot !== a.slot) return json({ ok: false, error: "read_back_failed" }, 500);
+      return json({ ok: true, activated: a.slot, previous: servedSlot, rows });
+    }
+    const slot = body?.slot;
+    if (slot !== undefined && (!SLOTS.includes(slot) || slot === servedSlot)) return json({ ok: false, error: "slot_not_free" }, 409);
+    const keyOf = (g) => (slot ? memorySlotKey(slot, g) : memoryGroupKey(g));
     const groups = body && typeof body.groups === "object" && body.groups ? body.groups : {};
     let rows = 0, refused = 0;
     const written = [];
@@ -186,13 +216,14 @@ export function createKeysHandler({
       if (!/^\d{2}$/.test(g) || Number(g) >= SERVE.groups || !value || typeof value !== "object") { refused += 1; continue; }
       const clean = {};
       for (const [id, row] of Object.entries(value)) { const c = groupOf(id) === g ? cleanRow(row) : null; if (c) { clean[id] = c; rows += 1; } else refused += 1; }
-      await kvSet(memoryGroupKey(g), clean);
-      const back = await kvGet(memoryGroupKey(g));
+      await kvSet(keyOf(g), clean);
+      const back = await kvGet(keyOf(g));
       if (!back || Object.keys(back).length !== Object.keys(clean).length) return json({ ok: false, error: "read_back_failed", group: g }, 500);
       written.push(g);
     }
     let indexed = false;
-    if (body?.index && typeof body.index === "object") {
+    // The older, in-place index write: only for a copy written without a slot. A slot is activated by `activate`.
+    if (!slot && body?.index && typeof body.index === "object") {
       const c = body.index.coverage || {};
       await kvSet(MEMORY_INDEX_KEY, { version: SERVE.version, items: Number(body.index.items) || 0, coverage: { firstDay: String(c.firstDay || "").slice(0, 10), lastDay: String(c.lastDay || "").slice(0, 10), updatedAt: new Date(now()).toISOString() } });
       indexed = true;
@@ -232,6 +263,12 @@ export function createKeysHandler({
       if (op === "passport") {
         if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
         return await passport(req, url, json, res);
+      }
+      if (op === "memory-state") {
+        // The machine asks which slot is served before it writes the other one (anyone else: the unknown address).
+        if (req.method !== "GET" || !isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean))) return json({ ok: false, error: "not_found" }, 404);
+        const idx = await kvGet(MEMORY_INDEX_KEY);
+        return json({ ok: true, slot: SLOTS.includes(idx?.slot) ? idx.slot : null, write: otherSlot(SLOTS.includes(idx?.slot) ? idx.slot : "b"), items: Number(idx?.items) || 0, coverage: idx?.coverage || null });
       }
       if (op === "memory-put") {
         if (req.method !== "POST") return json({ ok: false, error: "not_found" }, 404);

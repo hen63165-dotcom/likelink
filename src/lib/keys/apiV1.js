@@ -40,6 +40,7 @@ export const V1_ERRORS = Object.freeze([
   { code: "store_connection_required", status: 503, next: "The store connection is being set up; try later." },
   { code: "item_required", status: 400, next: "Send item=<AliExpress item number or item page link>." },
   { code: "memory_not_published", status: 503, next: "The product memory has not reached the server yet; try later." },
+  { code: "memory_group_unavailable", status: 503, next: "A part of the product memory cannot be read right now; this says nothing about the listing. Try later." },
   { code: "forecasts_paid_only", status: 402, next: "Sealed forecasts before they open are for paying subscribers." },
   { code: "origin_not_allowed", status: 403, next: "Call from a server, without an Origin header." },
 ]);
@@ -106,7 +107,7 @@ export function openApiDoc(origin) {
           operationId: "listingPassport",
           summary: "What the radar's memory holds of one AliExpress listing",
           parameters: [{ name: "item", in: "query", required: true, schema: { type: "string" }, description: "An AliExpress item number, or a link to the item's page" }],
-          responses: { 200: { description: "The passport (status IN_MEMORY or NOT_IN_MEMORY)", content: { "application/json": { schema: { $ref: "#/components/schemas/Passport" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "daily_limit", "item_required", "memory_not_published"]) },
+          responses: { 200: { description: "The passport (status IN_MEMORY or NOT_IN_MEMORY)", content: { "application/json": { schema: { $ref: "#/components/schemas/Passport" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "daily_limit", "item_required", "memory_not_published", "memory_group_unavailable"]) },
         },
       },
       [V1_PATHS.forecasts]: { get: { operationId: "sealedForecasts", summary: "Sealed forecasts before they open: paying subscribers only", security: [], responses: byStatus(["forecasts_paid_only"]) } },

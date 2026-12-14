@@ -4,10 +4,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync, copyFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync, copyFileSync, existsSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, basename } from "node:path";
-import { appendDays, brokenPromises, coverage, dayHash, dayText, daysIn, emptyShard, passportOf, shardIndex, MEMORY } from "../memory/lib/memory.js";
+import { calendarGaps, appendDays, brokenPromises, coverage, dayHash, dayText, daysIn, emptyShard, passportOf, shardIndex, MEMORY } from "../memory/lib/memory.js";
 import { open, seal } from "../memory/lib/vault.js";
 import { runMemory, copyProblem, TAG } from "../scripts/memory/run.mjs";
 
@@ -69,7 +69,7 @@ test("a listing's passport says only what was read, and what it is not", () => {
   const b = passportOf(shards, B);
   assert.deepEqual([b.daysRead, b.price], [1, null]);
   assert.equal(passportOf(shards, "999999").status, "NOT_IN_MEMORY");
-  assert.deepEqual(coverage(shards.map(shardIndex)), { version: MEMORY.version, months: ["2026-11", "2026-12"], days: 3, firstDay: "2026-11-29", lastDay: "2026-12-01", readings: 6 });
+  assert.deepEqual(coverage(shards.map(shardIndex)), { version: MEMORY.version, months: ["2026-11", "2026-12"], days: 3, firstDay: "2026-11-29", lastDay: "2026-12-01", readings: 6, missingDays: [] }); // 14.12: the calendar gaps are part of the summary
 });
 
 test("the files are private: sealed, opened only with the key, and a changed byte is refused", () => {
@@ -159,7 +159,9 @@ test("a memory that exists is never replaced by an empty one", () => {
   assert.throws(() => go(lost, state2), /index_missing_beside_kept_months/);
   const noMonth = seed(); const gone = fakeRelease({ exists: true });
   copyFileSync(join(noMonth.store, "index.enc"), join(gone.store, "index.enc"));
-  assert.throws(() => go(gone, state2), /kept_month_missing:2026-12/);
+  // 14.12: every month the index promises is checked, also one outside today's reading (2026-11 here, which the
+  // older check never looked at because state2 holds only December), so the first missing month is named.
+  assert.throws(() => go(gone, state2), /kept_month_missing:2026-11/);
   // Another run wrote while this one worked: stop before the upload.
   const race = seed(); const moving = fakeRelease({ exists: true, changeDuring: true });
   for (const f of readdirSync(race.store)) copyFileSync(join(race.store, f), join(moving.store, f));
@@ -191,9 +193,9 @@ test("beside the radars: it imports nothing of them, nothing of theirs loads it,
 });
 
 // ── The memory through the API (memory/lib/serve.js, api/_utils/keysHandler.mjs op=passport / op=memory-put) ──
-import { SERVE, cleanRow, groupOf, groupRows, publicPassport, servingRows } from "../memory/lib/serve.js";
-import { createKeysHandler, hashKey, newFreeKey, KEYS_KEY, MEMORY_INDEX_KEY, memoryGroupKey } from "../api/_utils/keysHandler.mjs";
-import { publishServe } from "../scripts/memory/run.mjs";
+import { SERVE, SLOTS, cleanRow, groupOf, groupRows, groupText, otherSlot, publicPassport, servingRows } from "../memory/lib/serve.js";
+import { createKeysHandler, hashKey, newFreeKey, KEYS_KEY, MEMORY_INDEX_KEY, memoryGroupKey, memorySlotKey } from "../api/_utils/keysHandler.mjs";
+import { publishServe, restoreDrill } from "../scripts/memory/run.mjs";
 
 const monthShards = () => { const found = daysIn(state1); return ["2026-11", "2026-12"].map((m) => appendDays(emptyShard(m), Object.fromEntries(Object.entries(found).filter(([d]) => d.startsWith(m)))).shard); };
 
@@ -277,12 +279,196 @@ test("the morning run sends the serving copy, and a refused send is reported, ne
   const rel = fakeRelease();
   go(rel, state1);
   const api = apiWith();
-  const viaApi = async (url, init) => { const r = await api.call({ op: "memory-put", method: "POST", auth: init.headers.authorization.replace("Bearer ", ""), body: JSON.parse(init.body) }); return { status: r.status, json: async () => r.json }; };
+  // 14.12: the run first asks which slot is served (GET op=memory-state), so the stand-in follows the address.
+  const viaApi = async (url, init) => { const r = await api.call({ op: new URL(url).searchParams.get("op"), method: init.method, auth: init.headers.authorization.replace("Bearer ", ""), body: init.body ? JSON.parse(init.body) : undefined }); return { status: r.status, json: async () => r.json }; };
   const logs = [];
-  const sent = await publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y", token: "machine-secret-123", fetchImpl: viaApi, log: (l) => logs.push(l), run: rel.run });
+  const sent = await publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y?mode=keys&op=memory-put", token: "machine-secret-123", fetchImpl: viaApi, log: (l) => logs.push(l), run: rel.run });
   assert.deepEqual([sent.sent, sent.listings], [true, 2]);
   assert.equal((await api.call({ op: "passport", item: A, auth: api.key })).json.status, "IN_MEMORY");
   assert.doesNotMatch(logs.join("\n"), new RegExp(`${A}|${B}`));
-  await assert.rejects(() => publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y", token: "wrong", fetchImpl: viaApi, log: () => {}, run: rel.run }), /serve_refused:404/);
-  assert.deepEqual(await publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y", token: "t", fetchImpl: viaApi, log: () => {}, run: fakeRelease().run }), { sent: false });
+  await assert.rejects(() => publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y?mode=keys&op=memory-put", token: "wrong", fetchImpl: viaApi, log: () => {}, run: rel.run }), /serve_refused:404/);
+  assert.deepEqual(await publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y?mode=keys&op=memory-put", token: "t", fetchImpl: viaApi, log: () => {}, run: fakeRelease().run }), { sent: false });
+});
+
+// ── 14.12: integrity of the whole history, not only of the months in today's reading ──
+
+test("an old month outside the radar's window is verified every run: gone, cut or changed stops the run before any write", () => {
+  const dec = { items: { [A]: [["2026-12-02", 30]] }, prices: { [A]: [["2026-12-02", 19.9]] } };
+  const seed = () => { const rel = fakeRelease(); go(rel, state1); return rel; };
+  // Gone.
+  const a = seed(); unlinkSync(join(a.store, "2026-11.enc"));
+  assert.throws(() => go(a, dec), /kept_month_missing:2026-11/);
+  // Replaced by another file of the same name (its fingerprint differs from the one the index recorded).
+  const b = seed(); writeFileSync(join(b.store, "2026-11.enc"), seal({ version: MEMORY.version, month: "2026-11", days: {} }, "a-long-secret"));
+  const seeded = b.calls.length;
+  assert.throws(() => go(b, dec), /kept_month_changed:2026-11/);
+  assert.ok(!b.calls.slice(seeded).some((c) => c.includes("upload") && c.includes("2026-12")), "nothing uploaded after the stop");
+  // Untouched: verified by fingerprint, without a download of the old month.
+  const c = seed(); const before = c.calls.length;
+  const r = go(c, dec);
+  assert.ok(r.logs.some((l) => /every month the index promises is there and unchanged: 2 by fingerprint, 0 opened whole/.test(l)));
+  assert.ok(!c.calls.slice(before).some((x) => x.includes("download") && x.includes("2026-11.enc")));
+  assert.equal(open(readFileSync(join(c.store, "2026-11.enc")), "a-long-secret").days["2026-11-29"].o[A], 120, "the old month is as it was");
+});
+
+test("an index written before fingerprints were recorded: the month is opened whole once, checked day by day, then fingerprinted", () => {
+  const rel = fakeRelease(); go(rel, state1);
+  const idx = open(readFileSync(join(rel.store, "index.enc")), "a-long-secret");
+  delete idx.files;
+  writeFileSync(join(rel.store, "index.enc"), seal(idx, "a-long-secret"));
+  const r = go(rel, { items: { [A]: [["2026-12-02", 30]] }, prices: { [A]: [["2026-12-02", 19.9]] } });
+  assert.ok(r.logs.some((l) => /0 by fingerprint, 2 opened whole/.test(l)));
+  assert.deepEqual(Object.keys(open(readFileSync(join(rel.store, "index.enc")), "a-long-secret").files).sort(), ["2026-11", "2026-12"]);
+  // A day the index promised that the file lost: stop.
+  const bad = fakeRelease(); go(bad, state1);
+  const i2 = open(readFileSync(join(bad.store, "index.enc")), "a-long-secret"); delete i2.files;
+  writeFileSync(join(bad.store, "index.enc"), seal(i2, "a-long-secret"));
+  writeFileSync(join(bad.store, "2026-11.enc"), seal({ version: MEMORY.version, month: "2026-11", days: {} }, "a-long-secret"));
+  assert.throws(() => go(bad, state1), /memory_broken_before_write:2026-11:.*day missing/);
+});
+
+test("a partial or empty input is never kept as a day: one file missing, unreadable or empty stops the run and says which", () => {
+  const rel = fakeRelease(); go(rel, state1);
+  const files = () => readdirSync(rel.store).map((f) => readFileSync(join(rel.store, f)).toString("hex")).join("|");
+  const before = files();
+  const dir = (make) => { const d = mkdtempSync(join(tmpdir(), "mem-part-")); make(d); return d; };
+  const tryDir = (d) => runMemory({ stateDir: d, workDir: mkdtempSync(join(tmpdir(), "mem-w-")), repo: "o/r", secret: "a-long-secret", log: () => {}, run: rel.run });
+  assert.throws(() => tryDir(dir((d) => writeFileSync(join(d, "items.json"), JSON.stringify(state1.items)))), /radar_state_partial:prices\.json/);
+  assert.throws(() => tryDir(dir((d) => writeFileSync(join(d, "prices.json"), JSON.stringify(state1.prices)))), /radar_state_partial:items\.json/);
+  assert.throws(() => tryDir(dir((d) => { writeFileSync(join(d, "items.json"), "{ cut"); writeFileSync(join(d, "prices.json"), JSON.stringify(state1.prices)); })), /radar_state_partial:items\.json/);
+  assert.throws(() => tryDir(dir((d) => { writeFileSync(join(d, "items.json"), "{}"); writeFileSync(join(d, "prices.json"), "{}"); })), /radar_state_empty/);
+  assert.equal(files(), before, "nothing was written by any of them");
+});
+
+test("the copy a run replaces is kept beside the new one, and a second run of the same morning writes nothing twice", () => {
+  const rel = fakeRelease(); go(rel, state1);
+  const oldDec = readFileSync(join(rel.store, "2026-12.enc"));
+  const oldIndex = readFileSync(join(rel.store, "index.enc"));
+  const next = { items: { [A]: [["2026-12-01", 0], ["2026-12-02", 30]] }, prices: { [A]: [["2026-12-02", 19.9]] } };
+  const firstRun = rel.calls.length;
+  const r = go(rel, next);
+  assert.ok(readFileSync(join(rel.store, "2026-12.prev.enc")).equals(oldDec), "the replaced month is still there, byte for byte");
+  assert.ok(readFileSync(join(rel.store, "index.prev.enc")).equals(oldIndex));
+  const ups = rel.calls.slice(firstRun).filter((c) => c.includes("upload"));
+  assert.ok(ups.findIndex((c) => c.includes(".prev.enc")) < ups.findIndex((c) => c.includes("2026-12.enc") && !c.includes(".prev")), "the way back goes up before the new file");
+  // Every earlier value is exactly as it was; only the new day was added.
+  const was = open(oldDec, "a-long-secret"), now = open(readFileSync(join(rel.store, "2026-12.enc")), "a-long-secret");
+  for (const [d, day] of Object.entries(was.days)) assert.deepEqual(now.days[d], day);
+  assert.equal(r.totals.conflicts, 0);
+  const again = go(rel, next);
+  assert.deepEqual([again.uploaded, again.written.length], [false, 0]);
+});
+
+test("the calendar is a real calendar: a day no file holds is a gap, never a zero", () => {
+  assert.deepEqual(calendarGaps(["2026-11-29", "2026-12-02", "2026-12-03"]), ["2026-11-30", "2026-12-01"]);
+  assert.deepEqual(calendarGaps(["2026-12-01"]), []);
+  assert.deepEqual(calendarGaps([]), []);
+  const rel = fakeRelease();
+  const r = go(rel, { items: { [A]: [["2026-12-01", 5], ["2026-12-04", 9]] }, prices: { [A]: [["2026-12-01", 10]] } });
+  assert.deepEqual(r.coverage.missingDays, ["2026-12-02", "2026-12-03"]);
+  assert.ok(r.logs.some((l) => /calendar days with no reading between them: 2 \(2026-12-02, 2026-12-03\)/.test(l)));
+});
+
+// ── 14.12: the serving copy is published whole or not at all ──
+
+const M = "machine-secret-123";
+const sha = (t) => createHash("sha256").update(t).digest("hex");
+const serveVia = (api, { failAfter = Infinity } = {}) => {
+  let posts = 0;
+  return async (url, init) => {
+    const op = new URL(url).searchParams.get("op");
+    if (init.method === "POST" && (posts += 1) > failAfter) throw new Error("network cut");
+    const r = await api.call({ op, method: init.method, auth: init.headers.authorization.replace("Bearer ", ""), body: init.body ? JSON.parse(init.body) : undefined });
+    return { status: r.status, json: async () => r.json };
+  };
+};
+const publish = (api, rel, opts = {}) => publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y?mode=keys&op=memory-put", token: M, fetchImpl: serveVia(api, opts), log: () => {}, run: rel.run, batch: 8 });
+
+test("a publish that stops midway leaves the readers on the previous copy, whole, with its own date", async () => {
+  const rel = fakeRelease(); go(rel, state1);
+  const api = apiWith();
+  await publish(api, rel);
+  const first = structuredClone(api.kv.get(MEMORY_INDEX_KEY));
+  assert.deepEqual([first.slot, first.previousSlot, first.items], ["a", null, 2]);
+  const before = (await api.call({ op: "passport", item: A, auth: api.key })).json;
+  // The next morning's copy holds a new day; the network is cut after three of the eight batches.
+  go(rel, { items: { [A]: [["2026-12-01", 0], ["2026-12-02", 30]], [B]: [["2026-12-02", 950]] }, prices: { [A]: [["2026-12-02", 18.5]] } });
+  await assert.rejects(() => publish(api, rel, { failAfter: 3 }), /network cut/);
+  assert.deepEqual(api.kv.get(MEMORY_INDEX_KEY), first, "the index did not move");
+  const during = (await api.call({ op: "passport", item: A, auth: api.key })).json;
+  assert.deepEqual({ ...during, usage: null }, { ...before, usage: null }, "the same answer as before the failed publish, the old date included");
+  // The retry writes the same free slot again and switches once everything is there.
+  await publish(api, rel);
+  const second = api.kv.get(MEMORY_INDEX_KEY);
+  assert.deepEqual([second.slot, second.previousSlot], ["b", "a"]);
+  const after = (await api.call({ op: "passport", item: A, auth: api.key })).json;
+  assert.deepEqual([after.last_read_by_radar, after.days_read, after.price_ils.last], ["2026-12-02", 4, 18.5]);
+  // The previous copy is still whole in its slot.
+  assert.ok(A in api.kv.get(memorySlotKey("a", groupOf(A))));
+  assert.equal(otherSlot("b"), "a");
+});
+
+test("the switch is refused unless every one of the 64 groups is there and equals the sender's fingerprint", async () => {
+  const api = apiWith();
+  const groups = groupRows(servingRows(monthShards()));
+  const names = Object.keys(groups).sort();
+  const hashes = Object.fromEntries(names.map((g) => [g, sha(groupText(groups[g]))]));
+  const act = (over = {}) => api.call({ op: "memory-put", method: "POST", auth: M, body: { activate: { slot: "a", hashes, items: 2, coverage: { firstDay: "2026-11-29", lastDay: "2026-12-01" }, ...over } } });
+  assert.deepEqual([(await act()).status, (await act()).json.error], [409, "slot_incomplete"]);
+  // All but one group written.
+  await api.call({ op: "memory-put", method: "POST", auth: M, body: { slot: "a", groups: Object.fromEntries(names.slice(0, 63).map((g) => [g, groups[g]])) } });
+  assert.deepEqual([(await act()).json.error, (await act()).json.group], ["slot_incomplete", "63"]);
+  await api.call({ op: "memory-put", method: "POST", auth: M, body: { slot: "a", groups: { 63: groups["63"] } } });
+  const g = groupOf(A);
+  assert.deepEqual([(await act({ hashes: { ...hashes, [g]: sha("something else") } })).json.error, (await act({ items: 3 })).json.error], ["slot_differs", "slot_count_differs"]);
+  assert.equal(api.kv.has(MEMORY_INDEX_KEY), false, "nothing switched yet");
+  assert.equal((await api.call({ op: "passport", item: A, auth: api.key })).json.error, "memory_not_published");
+  const ok = await act();
+  assert.deepEqual([ok.status, ok.json.activated, ok.json.rows], [200, "a", 2]);
+  // The served slot is never written or activated again; only the other one is free.
+  assert.equal((await api.call({ op: "memory-put", method: "POST", auth: M, body: { slot: "a", groups: { "00": {} } } })).json.error, "slot_not_free");
+  assert.equal((await act()).json.error, "slot_not_free");
+  assert.equal((await api.call({ op: "memory-put", method: "POST", auth: M, body: { slot: "z", groups: {} } })).json.error, "slot_not_free");
+  const st = await api.call({ op: "memory-state", auth: M });
+  assert.deepEqual([st.json.slot, st.json.write], ["a", "b"]);
+  assert.equal((await api.call({ op: "memory-state", auth: api.key })).status, 404);
+  assert.deepEqual(SLOTS, ["a", "b"]);
+});
+
+test("a group that cannot be read is 'the memory is unavailable', never 'the listing is unknown'", async () => {
+  const rel = fakeRelease(); go(rel, state1);
+  const api = apiWith();
+  await publish(api, rel);
+  api.kv.delete(memorySlotKey("a", groupOf(A)));
+  const r = await api.call({ op: "passport", item: A, auth: api.key });
+  assert.deepEqual([r.status, r.json.error], [503, "memory_group_unavailable"]);
+  assert.equal(r.json.status, undefined);
+  // A listing the memory never read, in a group that is there, is still NOT_IN_MEMORY.
+  const other = Array.from({ length: 64 }, (_, i) => String(1005009999990000n + BigInt(i))).find((id) => groupOf(id) !== groupOf(A));
+  assert.equal((await api.call({ op: "passport", item: other, auth: api.key })).json.status, "NOT_IN_MEMORY");
+});
+
+test("the restore drill rebuilds the memory from the release in a separate folder, writes nothing, and stops on anything that differs", () => {
+  const rel = fakeRelease(); go(rel, state1);
+  go(rel, { items: { [A]: [["2026-12-01", 0], ["2026-12-02", 30]] }, prices: { [A]: [["2026-12-02", 19.9]] } });
+  const filesBefore = readdirSync(rel.store).map((f) => `${f}:${createHash("sha256").update(readFileSync(join(rel.store, f))).digest("hex")}`).join("|");
+  const calls = rel.calls.length;
+  const logs = [];
+  const d = restoreDrill({ workDir: mkdtempSync(join(tmpdir(), "mem-drill-")), repo: "o/r", secret: "a-long-secret", log: (l) => logs.push(l), run: rel.run });
+  assert.deepEqual([d.ok, d.months, d.days, d.listings, d.gaps, d.previous], [true, 2, 4, 2, 0, 2]);
+  assert.equal(d.readings, 8); // 6 readings of the first morning + one order and one price of the new day
+  assert.equal(readdirSync(rel.store).map((f) => `${f}:${createHash("sha256").update(readFileSync(join(rel.store, f))).digest("hex")}`).join("|"), filesBefore, "the release is as it was");
+  assert.ok(!rel.calls.slice(calls).some((c) => c.includes("upload") || c.includes("create")), "a drill only reads");
+  assert.doesNotMatch(logs.join("\n"), new RegExp(`${A}|${B}`), "counts and hashes only");
+  // The same drill twice gives the same serving fingerprint (the rebuild is deterministic).
+  assert.equal(restoreDrill({ workDir: mkdtempSync(join(tmpdir(), "mem-drill-")), repo: "o/r", secret: "a-long-secret", log: () => {}, run: rel.run }).digest, d.digest);
+  // A month replaced by another file: the drill says so.
+  writeFileSync(join(rel.store, "2026-11.enc"), seal({ version: MEMORY.version, month: "2026-11", days: {} }, "a-long-secret"));
+  assert.throws(() => restoreDrill({ workDir: mkdtempSync(join(tmpdir(), "mem-drill-")), repo: "o/r", secret: "a-long-secret", log: () => {}, run: rel.run }), /drill_fingerprint_differs:2026-11/);
+  unlinkSync(join(rel.store, "2026-11.enc"));
+  assert.throws(() => restoreDrill({ workDir: mkdtempSync(join(tmpdir(), "mem-drill-")), repo: "o/r", secret: "a-long-secret", log: () => {}, run: rel.run }), /drill_month_missing:2026-11/);
+  assert.throws(() => restoreDrill({ workDir: mkdtempSync(join(tmpdir(), "mem-drill-")), repo: "o/r", secret: "a-long-secret", log: () => {}, run: fakeRelease().run }), /drill_no_memory/);
+  // The wrong key opens nothing.
+  const rel2 = fakeRelease(); go(rel2, state1);
+  assert.throws(() => restoreDrill({ workDir: mkdtempSync(join(tmpdir(), "mem-drill-")), repo: "o/r", secret: "another-secret-entirely", log: () => {}, run: rel2.run }));
 });
