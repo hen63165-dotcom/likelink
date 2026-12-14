@@ -60,11 +60,48 @@ export async function unchanged(out, { repo, token, fetchImpl = globalThis.fetch
 }
 
 export const businessIn = (out) => { try { return JSON.parse(readFileSync(join(out, "business.json"), "utf8")); } catch { return null; } };
+/**
+ * The run's result as eight separate statuses (14.12), each from the counts the run wrote: a green run is not a
+ * complete morning, a written sheet is not full coverage, and a fingerprint made is not a timestamp confirmed.
+ * COMPLETE / PARTIAL / INCOMPLETE / BLOCKED / UNKNOWN; nothing here changes what counts as complete for the pass.
+ */
+export function statusOf(b) {
+  if (!b) return { TECHNICAL_STATUS: "UNKNOWN", FORECAST_SHEET_STATUS: "UNKNOWN", ORDERS_COVERAGE: "UNKNOWN", WORLD_COVERAGE: "UNKNOWN", SOURCE_HEALTH: "UNKNOWN", SIGNATURE_STATUS: "UNKNOWN", DATA_COMPLETENESS: "UNKNOWN", BUSINESS_STATUS: "UNKNOWN", missing: ["the run wrote no result file"] };
+  const failed = Object.values(b.box?.codes || {}).reduce((a, n) => a + (Number(n) || 0), 0);
+  const refused = Object.values(b.store?.refused || {}).reduce((a, n) => a + (Number(n) || 0), 0);
+  const blocked = Number(b.box?.codes?.SOURCE_NOT_PERMITTED) > 0;
+  const sheet = b.sheet ? "COMPLETE" : blocked ? "BLOCKED" : "INCOMPLETE";
+  const orders = Number(b.ordersDue) > 0 ? "PARTIAL" : "COMPLETE";
+  const world = Number(b.worldDue) > 0 || Number(b.birthsDue) > 0 ? "INCOMPLETE" : "COMPLETE";
+  const source = blocked ? "BLOCKED" : failed || refused ? "PARTIAL" : "COMPLETE";
+  const missing = [
+    ...(b.sheet ? [] : ["today's race sheet"]),
+    ...(Number(b.ordersDue) > 0 ? [`${b.ordersDue} order reading(s) due`] : []),
+    ...(Number(b.worldDue) > 0 ? [`${b.worldDue} world grade(s) due`] : []),
+    ...(Number(b.birthsDue) > 0 ? [`${b.birthsDue} births' world reading(s) due`] : []),
+  ];
+  const data = missing.length === 0 ? "COMPLETE" : b.sheet && world === "COMPLETE" ? "PARTIAL" : "INCOMPLETE";
+  return {
+    TECHNICAL_STATUS: "COMPLETE", // the run reached its result file
+    FORECAST_SHEET_STATUS: sheet,
+    ORDERS_COVERAGE: orders,
+    WORLD_COVERAGE: world,
+    SOURCE_HEALTH: source,
+    // The sheet's fingerprint is printed when it is written; a calendar's answer and a block's confirmation
+    // are read by other steps, so this run can say only that much.
+    SIGNATURE_STATUS: b.sheet ? "HASH_CREATED" : "NO_SHEET",
+    DATA_COMPLETENESS: data,
+    BUSINESS_STATUS: !b.complete ? (blocked && !b.sheet ? "BLOCKED" : "INCOMPLETE") : missing.length ? "PARTIAL" : "COMPLETE",
+    missing,
+  };
+}
+export const statusLine = (b) => { const s = statusOf(b); return `hunter statuses: ${Object.entries(s).filter(([k]) => k !== "missing").map(([k, v]) => `${k} ${v}`).join(" · ")}${s.missing.length ? ` · missing: ${s.missing.join(", ")}` : ""}`; };
+
 export function businessText(b, first = null) {
   if (!b) return { ok: false, line: "hunter business result: UNKNOWN (the run wrote no result file)" };
   const codes = (o) => Object.entries(o || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "0";
   const line = `hunter business result ${b.day}: ${b.complete ? "COMPLETE" : "INCOMPLETE"} · race sheet ${b.sheet ? "written" : "NOT written"} · race world grades still due ${b.worldDue} · births' world readings still due ${b.birthsDue} · race orders still due ${b.ordersDue} · suggestion host: asked ${b.box?.asked ?? 0}, answered ${b.box?.answered ?? 0}, failed ${codes(b.box?.codes)} · store: answered ${b.store?.answered ?? 0}, empty ${b.store?.empty ?? 0}, refused ${codes(b.store?.refused)}${first ? ` · the first pass was ${first.complete ? "complete" : "incomplete"} (sheet ${first.sheet ? "written" : "not written"}, world grades due ${first.worldDue}): ${b.complete ? "recovered by the second pass" : "not recovered"}` : ""}`;
-  return { ok: b.complete === true, line };
+  return { ok: b.complete === true, line, status: statusOf(b) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -79,8 +116,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       try { first = JSON.parse(readFileSync(join(out, "business-first.json"), "utf8")); } catch { /* one pass */ }
       const t = businessText(businessIn(out), first);
       console.log(t.line);
-      if (!t.ok) console.log(`::warning title=Hunter business result::${t.line}`);
-      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${t.ok ? "🟢" : "🟡"} ${t.line}\n`);
+      const b = businessIn(out);
+      const st = statusOf(b);
+      console.log(statusLine(b));
+      const full = st.BUSINESS_STATUS === "COMPLETE";
+      if (!full) console.log(`::${t.ok ? "notice" : "warning"} title=Hunter business result ${st.BUSINESS_STATUS}::${t.line} · ${statusLine(b)}`);
+      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${full ? "🟢" : t.ok ? "🟡" : "🔴"} ${t.line}\n\n${statusLine(b)}\n`);
     } else throw new Error("unknown command");
   } catch (e) { console.log(`::error title=Hunter state guard::${e.message}`); process.exit(1); }
 }

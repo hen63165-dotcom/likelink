@@ -95,8 +95,8 @@ export const VERDICTS = Object.freeze({
 });
 
 export const RULE_TEXT = Object.freeze({
-  he: `הכלל של הרדאר: יותר מ־${MARKET_LINE.toLocaleString("he-IL")} מודעות דומות באליאקספרס = רווי; טיקטוק, ויראלי, טרנדי או אמזון בהשלמות של גוגל בארה״ב = באז; מתחת לשניהם = פתוח; קריאה שחזרה ריקה = עוד נמדד.`,
-  en: `The radar's rule: more than ${MARKET_LINE.toLocaleString("en-US")} similar AliExpress listings = saturated; TikTok, viral, trending or Amazon in Google's US suggestions = buzz; under both = open; a reading that came back empty = still measuring.`,
+  he: `איך קוראים את התווית: SATURATED אומר שנספרו יותר מ־${MARKET_LINE.toLocaleString("he-IL")} תוצאות חיפוש לשם באליאקספרס (הקו של הרדאר); BUZZ אומר שבהשלמות של גוגל בארה״ב מופיעים ליד השם טיקטוק, ויראלי, טרנדי או אמזון; OPEN אומר שהשם מתחת לשניהם; UNMEASURED אומר שקריאה חזרה ריקה. התווית מתארת שתי מדידות של הרגע. המסקנה העסקית נמצאת בשדה conclusion, והיא נשענת גם על מצב הביקוש.`,
+  en: `How to read the label: SATURATED means more than ${MARKET_LINE.toLocaleString("en-US")} AliExpress search results were counted for the name (the radar's line); BUZZ means TikTok, viral, trending or Amazon appear beside the name in Google's US suggestions; OPEN means the name is under both; UNMEASURED means a reading came back empty. The label describes two measurements of the moment. The business conclusion is in the conclusion field, and it rests on the demand state too.`,
 });
 
 /**
