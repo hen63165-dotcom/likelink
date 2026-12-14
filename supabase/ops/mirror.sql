@@ -3,10 +3,11 @@
 -- smoothly and reliably; there is no such thing as dependency".
 --
 -- Every hour at :35, ops_mirror_tick():
---   1. reads the answers it asked for on the previous tick: GitHub's own listing of the releases radar, radar-v2 and
---      radar-v3 (public data, asked with the owner's token already in Vault for the morning kick, 'gh_actions_dispatch',
+--   1. reads the answers it asked for on the previous tick: GitHub's own listing of the releases radar, radar-v2,
+--      radar-v3 and product-memory (public data, asked with the owner's token already in Vault for the morning kick, 'gh_actions_dispatch',
 --      only to stay under GitHub's limits);
---   2. for each radar's memory file (state.enc, state-v2.enc, hunter.enc) whose GitHub SHA-256 has no good copy yet,
+--   2. for each memory file (state.enc, state-v2.enc, hunter.enc; since 14.12 also the hunter's decisions.enc and
+--      the product memory's index.enc and month files) whose GitHub SHA-256 has no good copy yet,
 --      calls the Edge Function ops-mirror once (again two hours later if that call did not end in a good copy), which
 --      downloads the file from its public address, checks it against that SHA-256, stores it in the private bucket
 --      ops-mirror and reads it back;
@@ -60,13 +61,15 @@ as $$
 declare
   api constant text := 'https://api.github.com/repos/hen63165-dotcom/likelink/releases/tags/';
   fn constant text := 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/ops-mirror';
+  -- The files copied, per release (the same list as core.js MIRROR.files; a test keeps the two equal).
+  listed constant jsonb := '{"radar": "^state\\.enc$", "radar-v2": "^state-v2\\.enc$", "radar-v3": "^(hunter|decisions)\\.enc$", "product-memory": "^(index|\\d{4}-(0[1-9]|1[0-2]))\\.enc$"}'::jsonb;
+  max_calls constant int := 6;
   tok text;
   mtok text;
   hdr jsonb;
   prev jsonb;
   resp jsonb;
   a jsonb;
-  f record;
   t text;
   reqs jsonb := '{}'::jsonb;
   calls int := 0;
@@ -77,32 +80,33 @@ begin
   hdr := jsonb_build_object('Authorization', 'Bearer ' || tok, 'Accept', 'application/vnd.github+json',
                             'X-GitHub-Api-Version', '2022-11-28', 'User-Agent', 'likelink-ops-mirror');
 
-  -- 1–2. The previous tick's listings → one call per new memory file.
+  -- 1–2. The previous tick's listings → one call per new memory file (at most max_calls a tick; the rest next hour).
   select detail into prev from public.ops_mirror where step = 'ask' and at > now() - interval '3 hours' order by at desc limit 1;
   if prev is not null then
-    for f in select * from (values ('radar', 'state.enc'), ('radar-v2', 'state-v2.enc'), ('radar-v3', 'hunter.enc')) v(tag, name) loop
+    for t in select jsonb_object_keys(listed) loop
       resp := null;
-      a := null;
       begin
-        select content::jsonb into resp from net._http_response where id = (prev->'reqs'->>f.tag)::bigint and status_code = 200;
+        select content::jsonb into resp from net._http_response where id = (prev->'reqs'->>t)::bigint and status_code = 200;
       exception when others then resp := null;
       end;
       if resp is null or jsonb_typeof(resp->'assets') <> 'array' then continue; end if;
-      select e into a from jsonb_array_elements(resp->'assets') e where e->>'name' = f.name limit 1;
-      if a is null or coalesce(a->>'digest', '') !~ '^sha256:[0-9a-f]{64}$' then continue; end if;
-      if exists (select 1 from public.ops_mirror where step = 'copy' and ok and name = f.name and digest = a->>'digest') then continue; end if;
-      if exists (select 1 from public.ops_mirror where step = 'call' and name = f.name and digest = a->>'digest' and at > now() - interval '2 hours') then continue; end if;
-      perform net.http_post(url := fn,
-        body := jsonb_build_object('tag', f.tag, 'name', f.name, 'digest', a->>'digest', 'size', (a->>'size')::bigint, 'updated', a->>'updated_at'),
-        headers := jsonb_build_object('content-type', 'application/json', 'x-ops-mirror', mtok),
-        timeout_milliseconds := 145000);
-      insert into public.ops_mirror (step, tag, name, digest, size) values ('call', f.tag, f.name, a->>'digest', (a->>'size')::bigint);
-      calls := calls + 1;
+      for a in select e from jsonb_array_elements(resp->'assets') e where e->>'name' ~ (listed->>t) order by e->>'name' loop
+        exit when calls >= max_calls;
+        if coalesce(a->>'digest', '') !~ '^sha256:[0-9a-f]{64}$' then continue; end if;
+        if exists (select 1 from public.ops_mirror where step = 'copy' and ok and tag = t and name = a->>'name' and digest = a->>'digest') then continue; end if;
+        if exists (select 1 from public.ops_mirror where step = 'call' and tag = t and name = a->>'name' and digest = a->>'digest' and at > now() - interval '2 hours') then continue; end if;
+        perform net.http_post(url := fn,
+          body := jsonb_build_object('tag', t, 'name', a->>'name', 'digest', a->>'digest', 'size', (a->>'size')::bigint, 'updated', a->>'updated_at'),
+          headers := jsonb_build_object('content-type', 'application/json', 'x-ops-mirror', mtok),
+          timeout_milliseconds := 145000);
+        insert into public.ops_mirror (step, tag, name, digest, size) values ('call', t, a->>'name', a->>'digest', (a->>'size')::bigint);
+        calls := calls + 1;
+      end loop;
     end loop;
   end if;
 
   -- 3. Ask again.
-  foreach t in array array['radar', 'radar-v2', 'radar-v3'] loop
+  for t in select jsonb_object_keys(listed) loop
     reqs := reqs || jsonb_build_object(t, net.http_get(url := api || t, headers := hdr, timeout_milliseconds := 20000));
   end loop;
   insert into public.ops_mirror (step, detail) values ('ask', jsonb_build_object('reqs', reqs));

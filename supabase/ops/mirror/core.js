@@ -21,13 +21,24 @@ export const MIRROR = Object.freeze({
     Object.freeze({ tag: "radar", name: "state.enc" }),
     Object.freeze({ tag: "radar-v2", name: "state-v2.enc" }),
     Object.freeze({ tag: "radar-v3", name: "hunter.enc" }),
+    // 14.12 (the owner's memory directive: "a second independent home"): the hunter's permanent decision archive
+    // and the product memory. The memory's month files are named by their month, so they are listed by a pattern;
+    // the `.prev.enc` copies beside them are GitHub-side leftovers of a replace and are never mirrored.
+    Object.freeze({ tag: "radar-v3", name: "decisions.enc" }),
+    Object.freeze({ tag: "product-memory", name: "index.enc" }),
+    Object.freeze({ tag: "product-memory", pattern: "^\\d{4}-(0[1-9]|1[0-2])\\.enc$" }),
   ]),
+  tags: Object.freeze(["radar", "radar-v2", "radar-v3", "product-memory"]),
+  maxCallsPerTick: 6,
   partBytes: 20 * 1024 * 1024, // the project's upload limit is 50 MB a file; the main radar's memory grows
   maxBytes: 250 * 1024 * 1024, // a file over this is refused (a wrong file, or the bucket would overfill)
   keepNewest: 3, // the newest copies
   keepWeeks: 4, // and the newest copy of each of the last weeks
   bucketCapBytes: 600 * 1024 * 1024, // the mirror never grows past this (the project's free storage is 1 GB)
 });
+
+/** Is this release file one the mirror copies? (an exact name, or a listed pattern of its own release) */
+export const isListed = (tag, name, { mirror = MIRROR } = {}) => typeof name === "string" && name.length <= 60 && mirror.files.some((f) => f.tag === tag && (f.name ? f.name === name : new RegExp(f.pattern).test(name)));
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 const STAMP = /^\d{8}T\d{4}Z-[0-9a-f]{12}$/;
@@ -38,7 +49,7 @@ export const sourceUrl = (tag, name, { repo = MIRROR.repo } = {}) => `https://gi
 /** A request to mirror one file, checked: only the listed files, from their own public address, with GitHub's digest. */
 export function checkRequest(body = {}, { mirror = MIRROR } = {}) {
   const { tag, name, digest, size, updated } = body || {};
-  if (!mirror.files.some((f) => f.tag === tag && f.name === name)) return { ok: false, why: "not_listed" };
+  if (!isListed(tag, name, { mirror })) return { ok: false, why: "not_listed" };
   if (!DIGEST.test(String(digest || ""))) return { ok: false, why: "bad_digest" };
   if (!Number.isSafeInteger(size) || size <= 0 || size > mirror.maxBytes) return { ok: false, why: "bad_size" };
   const at = Date.parse(String(updated || ""));

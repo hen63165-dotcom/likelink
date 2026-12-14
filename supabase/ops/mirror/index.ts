@@ -5,7 +5,7 @@
 // GitHub address, checks the bytes against GitHub's SHA-256, stores them in parts in the private bucket, reads the
 // sizes back and keeps a few days and weeks of copies. It never decrypts, never writes to GitHub and never changes
 // anything of the radars.
-import { MIRROR, checkRequest, copyFolder, hex, manifestOf, partPlan, readBackOk, retention } from "./core.js";
+import { MIRROR, checkRequest, copyFolder, hex, isListed, manifestOf, partPlan, readBackOk, retention } from "./core.js";
 
 const URL_ = Deno.env.get("SUPABASE_URL") ?? "";
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -91,8 +91,8 @@ async function copy(body: Record<string, unknown>) {
 
 // A restore drill, by hand only: the newest copy of one file is read back whole and its SHA-256 compared with GitHub's.
 async function drill(body: Record<string, unknown>) {
-  const f = MIRROR.files.find((x) => x.tag === body.tag && x.name === body.name);
-  if (!f) return json({ ok: false, why: "not_listed" }, 400);
+  if (!isListed(body.tag as string, body.name as string)) return json({ ok: false, why: "not_listed" }, 400);
+  const f = { tag: String(body.tag), name: String(body.name) };
   const base = { tag: f.tag, name: f.name, step: "drill" };
   try {
     const stamps = (await list(`${f.tag}/${f.name}/`)).map((o: { name: string }) => o.name);
