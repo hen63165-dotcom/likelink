@@ -202,6 +202,22 @@
       "destination": "/api/store?mode=push"
     },
     {
+      "source": "/api/v1",
+      "destination": "/api/store?mode=keys&op=about"
+    },
+    {
+      "source": "/api/v1/check",
+      "destination": "/api/store?mode=keys&op=check"
+    },
+    {
+      "source": "/api/v1/passport",
+      "destination": "/api/store?mode=keys&op=passport"
+    },
+    {
+      "source": "/api/v1/forecasts",
+      "destination": "/api/store?mode=keys&op=forecasts"
+    },
+    {
       "source": "/api/keys/check",
       "destination": "/api/store?mode=keys&op=check"
     },

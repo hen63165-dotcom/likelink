@@ -24,6 +24,7 @@ import { firstLink, isStoreLink } from "../../src/lib/growth/magic.js";
 import { linkWords } from "../../src/lib/v2/trapCheck.js";
 import { isAuthorizedCron } from "./cronAuth.mjs";
 import { SERVE, cleanRow, groupOf, publicPassport } from "../../memory/lib/serve.js";
+import { API_ORIGIN, aboutV1, controlView } from "../../src/lib/keys/apiV1.js";
 import {
   ERRORS, FREE_KEY, KEY_TERMS, PLANS_URL, RULE_TEXT, allowance, israelDay, isKeyShape, keyAnswer, morningUntil,
   nextIsraelMidnight, usageAfter, usageOf,
@@ -45,7 +46,7 @@ const header = (req, name) => {
 };
 
 export function createKeysHandler({
-  kvGet, kvSet, verifyToken, env: rawEnv, fetchImpl = globalThis.fetch, now = () => Date.now(), sleep,
+  kvGet, kvSet, verifyToken, verifyAdminToken = () => null, env: rawEnv, fetchImpl = globalThis.fetch, now = () => Date.now(), sleep,
   keyLimiter = createRateLimiter({ windowMs: 60_000, max: FREE_KEY.perMinute }), cache = new Map(),
 } = {}) {
   const readEnv = () => aeEnv(rawEnv || process.env);
@@ -213,6 +214,18 @@ export function createKeysHandler({
       if (op === "terms" && req.method === "GET") {
         return json({ ok: true, terms: KEY_TERMS, limits: { perDay: FREE_KEY.perDay, perMinute: FREE_KEY.perMinute }, rule: RULE_TEXT, forecasts: { paidOnly: true, plans: PLANS_URL } });
       }
+      if (op === "about" && req.method === "GET") {
+        res.setHeader?.("Cache-Control", "public, max-age=300");
+        return jsonCors(res, aboutV1(API_ORIGIN), 200, req);
+      }
+      if (op === "control") {
+        // The owner's control view: the admin token or the machine secret; anyone else gets the unknown address.
+        let admin = null;
+        try { admin = verifyAdminToken(bearer(req)); } catch { admin = null; }
+        if (req.method !== "GET" || (!admin && !isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean)))) return json({ ok: false, error: "not_found" }, 404);
+        const [keys, usage, index] = await Promise.all([kvGet(KEYS_KEY), kvGet(USAGE_KEY), kvGet(MEMORY_INDEX_KEY)]);
+        return json(controlView({ keys, usage: usageOf(usage, israelDay(now())), index, now: now() }));
+      }
       if (op === "forecasts") {
         return json({ ok: false, error: "forecasts_paid_only", message: ERRORS.forecasts_paid_only, plans: PLANS_URL }, 402);
       }
@@ -270,8 +283,8 @@ export function createKeysHandler({
 let defaultHandler = null;
 export default async function keysHandler(req, res) {
   if (!defaultHandler) {
-    const [{ kvGet, kvSet }, { verifyToken }] = await Promise.all([import("../store.mjs"), import("./authVerify.js")]);
-    defaultHandler = createKeysHandler({ kvGet, kvSet, verifyToken });
+    const [{ kvGet, kvSet }, { verifyToken }, { verifyAdminToken }] = await Promise.all([import("../store.mjs"), import("./authVerify.js"), import("./adminAuth.js")]);
+    defaultHandler = createKeysHandler({ kvGet, kvSet, verifyToken, verifyAdminToken });
   }
   return defaultHandler(req, res);
 }

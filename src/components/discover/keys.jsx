@@ -6,6 +6,7 @@ import React, { useEffect, useState } from "react";
 import { Check, Copy, KeyRound, Lock } from "lucide-react";
 import { getSessionToken } from "../../lib/auth.js";
 import { CHECK_PATH, FREE_KEY, KEY_TERMS, PLANS_URL, RULE_TEXT, VERDICTS } from "../../lib/keys/freeKey.js";
+import { API_V1, V1_ERRORS, V1_PATHS } from "../../lib/keys/apiV1.js";
 import { Go, useL } from "./kit";
 import { STUDIO_LOGIN, STUDIO_SIGNUP } from "./PublicShell";
 
@@ -170,6 +171,41 @@ export function KeysPage() {
         <p className="lx-mute mt-3 max-w-3xl text-[14px] leading-7">{L(
           `שולחים מהשרת שלכם, עם הכותרת Authorization. מתקבל שם באנגלית, שם בעברית שהמילון של הרדאר מכיר, קישור לדף מוצר באליאקספרס או בכל חנות. עד ${FREE_KEY.perMinute} בדיקות בדקה. בזמן הסריקה של הבוקר (בערך 07:40–09:40 שעון ישראל) המפתח עונה ממדידות של חצי השעה האחרונה, כדי שהסריקה של הרדאר תרוץ במלואה.`,
           `Send from your own server, with the Authorization header. It takes an English name, a Hebrew name the radar's dictionary knows, or a link to a product page on AliExpress or any store. Up to ${FREE_KEY.perMinute} checks a minute. During the radar's morning reading (about 05:40–07:40 UTC) the key answers from readings of the last 30 minutes, so the radar's own reading runs in full.`,
+        )}</p>
+      </section>
+
+      <section id="developers" className="lx-wrap mt-12" aria-labelledby="keys-dev">
+        <h2 id="keys-dev" className="lx-display text-[26px] md:text-[34px]">{L("למפתחים ולסוכני AI", "For developers and AI agents")}</h2>
+        <p className="mt-3 max-w-3xl text-[15px] leading-7">{L(
+          "שלוש כתובות, מפתח אחד. כל ערך בתשובה אומר מה הוא (עובדה שנמדדה או סימן שנצפה) ואם הוא נמדד. מספר תוצאות הוא מספר תוצאות חיפוש, מצב הביקוש הוא מצב, וקריאה חסרה נשארת חסרה.",
+          "Three addresses, one key. Every value in an answer says what it is (a measured fact or an observed sign) and whether it was measured. A results count is a count of search results, the demand state is a state, and a missing reading stays missing.",
+        )}</p>
+        <ul className="mt-4 grid gap-3 md:grid-cols-2">
+          {[
+                [`GET ${V1_PATHS.about}`, L("תיאור ה־API, הגבולות וקודי השגיאה. פתוח, בלי מפתח.", "The API's description, limits and error codes. Open, no key.")],
+                [`GET ${V1_PATHS.check}?q=…`, L("קריאת הרדאר לשם מוצר או לקישור, נמדדת עכשיו.", "The radar's reading of a product name or link, measured now.")],
+                [`GET ${V1_PATHS.passport}?item=…`, L("מה שזיכרון הרדאר מחזיק על מודעה אחת באליאקספרס: מתי נקראה, טווח המחירים שנרשם ומצב הביקוש.", "What the radar's memory holds of one AliExpress listing: when it was read, the recorded price range and the demand state.")],
+                [`GET ${V1_PATHS.forecasts}`, L("התחזיות החתומות לפני הפתיחה: למנויים בתשלום.", "Sealed forecasts before they open: paying subscribers.")],
+          ].map(([a, b]) => (
+            <li key={a} className="lx-card p-4" style={{ boxShadow: "none", border: "1px solid var(--lx-line)", minWidth: 0 }}>
+              <p className="font-mono text-[13px] font-bold" dir="ltr" style={{ overflowWrap: "anywhere" }}>{a}</p>
+              <p className="mt-1 text-[15px] leading-7">{b}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-[15px] leading-7">
+          <a href={API_V1.openapi} className="font-bold underline" dir="ltr">OpenAPI 3.1</a>
+          {L(" · הקובץ שכלי פיתוח וסוכני AI קוראים כדי להתחבר (למשל Actions של GPT או כלי של Claude).", " · the file developer tools and AI agents read to connect (GPT Actions or a Claude tool, for example).")}
+        </p>
+        <details className="mt-3">
+          <summary className="cursor-pointer text-[15px] font-bold">{L("קודי השגיאה", "Error codes")}</summary>
+          <ul className="mt-2 grid gap-1 text-[13.5px]" dir="ltr">
+            {V1_ERRORS.map((e) => <li key={e.code}><span className="font-mono font-bold">{e.status} {e.code}</span> · {e.next}</li>)}
+          </ul>
+        </details>
+        <p className="lx-mute mt-3 max-w-3xl text-[14px] leading-7">{L(
+          "גבולות הידע: מודעה אחת לפי מספר הפריט שלה בחנות, אליאקספרס בלבד, מחירים בשקלים במשלוח לישראל. אותו מוצר אצל מוכר אחר הוא דרכון אחר.",
+          "Limits of what is known: one listing by its store item number, AliExpress only, prices in shekels shipped to Israel. The same product at another seller is another passport.",
         )}</p>
       </section>
 

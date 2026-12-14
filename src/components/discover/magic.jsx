@@ -433,7 +433,7 @@ function OneAnswer({ report, deal, hype }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12.5px] font-bold">התשובה של הרדאר</p>
         <div role="group" aria-label="בשביל מה בודקים" className="inline-flex gap-1 rounded-full p-1" style={{ background: "rgba(255,255,255,0.7)" }}>
-          {[["buy", "לקנייה"], ["sell", "למכירה"]].map(([id, label]) => (
+          {[["buy", "לקנייה"], ["sell", "למכירה"], ["create", "לסרטון"]].map(([id, label]) => (
             <button key={id} type="button" aria-pressed={role === id} onClick={() => setRole(id)} className="rounded-full px-3 text-[13px] font-bold" style={{ minHeight: 36, background: role === id ? "#15161A" : "transparent", color: role === id ? "#fff" : "#15161A" }}>{label}</button>
           ))}
         </div>

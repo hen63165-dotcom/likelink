@@ -120,3 +120,28 @@ Tests: 2,368 run, 2,366 passed, 0 failed, 2 skipped. Rollback: revert c74ffc14; 
 Still open from the audit's table: one product across stores (DNA gate, waits for the owner's 270 labels); price
 freshness 15/147 and media matching 4/19 (not touched); proof of finding products before the market (the frozen
 blind test, read on 29.12); passport served by API, developer portal, agent access, control centre (not built).
+
+## Update, 14.12 morning — verified live, and packages 7–10 in their first real form
+
+Verified on the live system (read only, except one temporary key removed right after):
+- Site `/version.json` = 5d4b9ecb (read through Vercel 23:53 UTC 13.12). LIVE_VERIFIED (version).
+- Passport with a real key: a temporary key (hash only in `keys:free`, deleted after the calls; no key existed before or after) called the Edge function: `IN_MEMORY` for item 1005007382224504 (32 days read, price low 20.65 / usual 23 / last 24.17, demand BUYERS, +6.6% first to last reading), `NOT_IN_MEMORY` for an unknown number, and `check` for "soap dispenser" (SATURATED, demand NOT_MEASURED, conclusion INSUFFICIENT_DATA). LIVE_VERIFIED.
+- "Radar V2 pages" after the 429 fix: run 49175351767 on main, success, 68 proof pages. LIVE_VERIFIED (one run).
+- Price freshness: the "15" is 15 products the store no longer returns (NOT_RETURNED), not 15 fresh of 147; 132 are fresh (checked 4 hours before the read). No code fault; the guardian's own rule hides a product the store stopped returning twice.
+
+Built in this package (PR "API v1"):
+| Item | State |
+|---|---|
+| API v1: `/api/v1`, `/api/v1/check`, `/api/v1/passport`, `/api/v1/forecasts` (the key API's own operations under one versioned path; no new measurement) | IMPLEMENTED, TESTED |
+| OpenAPI 3.1 at `/developers/openapi.json`, pinned equal to the code by a test | IMPLEMENTED, TESTED |
+| Developers' section on `/keys` (addresses, error codes, limits of what is known); checked in Chromium at 1280 px and iPhone 13, no overflow | TESTED (built site) |
+| AI agents: `/api/v1` self-description (open) and an API section in `llms.txt`. No MCP server was built | IMPLEMENTED |
+| Owner's control view: `op=control` (admin token or machine secret, 404 otherwise) and a card in the admin panel: keys, today's answers, the product memory's coverage and age | IMPLEMENTED, TESTED (not opened in the live admin panel by a person) |
+| The creator's answer on the magic page (third role: the seller's decision with a creator's next step) | IMPLEMENTED, TESTED |
+
+Not done, said as it is:
+- Stages 5–6 (isolated decision research with baselines) and the final proof report.
+- Media matching (4 of 19): needs a person's eye on each seller clip; nothing automatic marks a clip as matched.
+- An MCP server for agents; paid API tiers; per-customer usage reports beyond the key's daily count.
+- "Radar V2 sentinel" `fn_honeypot_after → 200` on 2 of 12 runs: unchanged (frozen security code).
+- Blocked as before: the memory into the forecasting engines (freeze to 29.12), one product across sellers (the 270 labels), lead over the market (read once on 29.12).
