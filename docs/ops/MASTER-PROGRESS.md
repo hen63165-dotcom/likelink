@@ -145,3 +145,33 @@ Not done, said as it is:
 - An MCP server for agents; paid API tiers; per-customer usage reports beyond the key's daily count.
 - "Radar V2 sentinel" `fn_honeypot_after → 200` on 2 of 12 runs: unchanged (frozen security code).
 - Blocked as before: the memory into the forecasting engines (freeze to 29.12), one product across sellers (the 270 labels), lead over the market (read once on 29.12).
+
+## Update, 14.12 afternoon — the master directives of 14.12, packages in order
+
+The one register of requirements, with an id, state and evidence per row: `docs/ops/MASTER-REQUIREMENTS.md`.
+
+| Package | PR → merge | Server | Live evidence |
+|---|---|---|---|
+| Hunter: planned recovery pass, eight separate statuses, `/keys` label rule, the register | 398 → 8cc572c5 | api v120 | hunter run 49275476747 (hand-started pass on main): today's sheet written and kept, 30 picks, host 966/966; statuses line printed |
+| Memory integrity: promised months verified, `.prev` copies, atomic two-slot publish, restore drill | 399 → 0f1238da | api v121 | run 49269906509: 81,600 listings into slot a, 64 groups fingerprinted, one switch; drill: 39 days, 891,740 readings, 0 calendar gaps, 25 sample passports equal; database read back (index slot a, 64 groups) |
+| Server/site drift: the bundle's own id, guardian check `server_serves_main` | 400 → 321dfa69 | api v122 | guardian run 49273236903: `server_serves_main — live ff4ea74628deced5 · main ff4ea74628deced5` |
+| Hunter decision archive, exact time, fingerprint reproduction | 401 → 81b4bf77 | unchanged | NOT yet: the first real write is the next kept hunter run (the evening run on main) |
+
+Tests after the last package: 2,400 run, 2,398 passed, 0 failed, 2 skipped ("no local Postgres"), 0 cancelled.
+
+Facts found on the way:
+- The 404 on `/api/v1` the owner saw: the server ran the previous bundle from the merge (00:15 UTC) to the re-pin
+  (07:42 UTC). Both domains answer since; the guardian now fails on such a drift.
+- The suggestion host refused after about 4,100 questions (06:47–07:26 UTC) and answered 966 of 966 at 10:09 and
+  again at 11:26 UTC. That it is the volume (and not pace, hour or the runner's address) is not proven.
+- The same reading gave the same sheet fingerprint in two separate runs (d4ffb703…), 80 minutes apart.
+- One expectation was changed with its reason: "the hunter has no clock of its own" now asserts the same rule
+  inside the recovery check (no pass while a radar runs).
+
+Not started (rows in the register): H-04 shadow reorder of the spark burst, H-06 shared measurement layer, a
+second independent home for the memory files, R-04 missed winners, R-05 source value, R-06 product relations,
+R-07 external benchmark, R-08 champion/challenger protocol, R-10 the full control centre, A-05 further data
+contracts. Blocked: Product DNA (the owner's 270 labels), anything touching the frozen engines (29.12).
+
+Rollback of each package: revert its merge commit and re-pin the loader to the previous merge's bundle. No data is
+deleted by any rollback; `product-memory` and `decisions.enc` are never removed.
