@@ -14,6 +14,15 @@ on:
     workflows: ["Radar V2 (shadow)"]
     types: [completed]
     branches: [main]
+  # ⏱️ Two planned recovery passes (14.12, scripts/radar-v3/recover.mjs). The morning's hunt still starts only
+  # after both radars ended (workflow_run below). A recovery pass does nothing unless ALL hold: neither radar is
+  # running or queued at that moment (the rule the hunter always kept: it never asks the store or the suggestion
+  # host while a radar reads), the radar's reading in the state is today's, and today's business result is still
+  # incomplete (no sheet, or a world grade due). A pass is the same hunt on the same reading: readings already
+  # made are kept, no spark seed is asked twice, a sealed sheet stays as it is.
+  schedule:
+    - cron: "23 10 * * *"
+    - cron: "23 14 * * *"
   push:
     branches: ["claude/**"]
     paths:
@@ -70,8 +79,20 @@ jobs:
           # A file that exists and cannot be downloaded whole stops the run here: an empty history is never
           # started in place of an existing one. Size and SHA-256 are checked against GitHub's own record.
           node scripts/radar-v3/state-guard.mjs fetch hunter-out
+      - name: Recovery check (the scheduled passes only)
+        id: rec
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Fail closed: an unreadable answer, or a radar running or waiting, means no pass.
+          busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" --jq '[.workflow_runs[] | select((.name == "Trend radar" or .name == "Radar V2 (shadow)") and .status != "completed")] | length' 2>/dev/null || echo unreadable)
+          if [ "$busy" != "0" ]; then echo "hunter recovery check: a radar is running or its state is unreadable ($busy): no pass"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          node scripts/radar-v3/recover.mjs hunter-in hunter-out
       - name: The open sentence model (the listings the radar's own budget left without a vector)
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && steps.rec.outputs.skip != '1' }}
         # The same open model the radar uses (all-MiniLM-L6-v2 through transformers.js, on this runner's
         # CPU; no key, nothing paid). A failed install only leaves those listings unseen.
         continue-on-error: true
@@ -82,7 +103,7 @@ jobs:
           done
           exit 1
       - name: The hunt
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && steps.rec.outputs.skip != '1' }}
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
@@ -100,7 +121,7 @@ jobs:
       # result is incomplete the same run waits 25 minutes and reads once more; a reading already made is kept
       # and not asked again, the day's spark seeds are not asked twice. One pass only, no loop.
       - name: A second, quieter pass (only when the morning's result is incomplete)
-        if: ${{ github.event_name != 'push' && !contains(github.event.head_commit.message, '[probe]') }}
+        if: ${{ github.event_name != 'push' && !contains(github.event.head_commit.message, '[probe]') && github.event_name != 'schedule' }}
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
@@ -116,7 +137,7 @@ jobs:
           node scripts/radar-v3/run.mjs hunter-in hunter-out
       - name: Keep (encrypted files only)
         # A push from a working branch reads and logs; only a morning or hand-started run keeps the state.
-        if: ${{ github.event_name != 'push' && !contains(github.event.head_commit.message, '[probe]') }}
+        if: ${{ github.event_name != 'push' && !contains(github.event.head_commit.message, '[probe]') && steps.rec.outputs.skip != '1' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -131,7 +152,7 @@ jobs:
           gh release upload radar-v3 hunter-out/hunter.enc hunter-out/view.enc --clobber
       # 🧾 Technical success and business success, apart: a green run with no sheet or with grades unread says so.
       - name: The morning's business result
-        if: ${{ always() && !contains(github.event.head_commit.message, '[probe]') }}
+        if: ${{ always() && !contains(github.event.head_commit.message, '[probe]') && steps.rec.outputs.skip != '1' }}
         run: node scripts/radar-v3/state-guard.mjs report hunter-out
       # 🧾 The early receipts (radar-v3/lib/receipts.js; the owner, 12.12): the race's public record. A sheet's picks
       # are in it only from the sheet's opening day, 7 days after its sealed morning; a younger sheet is its
@@ -149,7 +170,7 @@ jobs:
       # pace-matched twins from the radar's readings. Look only, encrypted; only a morning run keeps it, a push
       # reads and logs counts. A failure here changes nothing of the hunt.
       - name: The campaign study
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && github.event_name != 'schedule' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -170,7 +191,7 @@ jobs:
       # programme — against pace-matched twins, graded by the store's orders after 3 and 7 days. Look only,
       # encrypted; only a morning run keeps it, a push reads a small practice sample and keeps nothing.
       - name: The promotion-money study
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && github.event_name != 'schedule' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -192,7 +213,7 @@ jobs:
       # coming", sealed (SHA-256 in this log) with a one-source control before any outcome, graded at 14 and 28 days by
       # the store's own listing counts. Look only, encrypted; only a morning run keeps it.
       - name: The launch door
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && github.event_name != 'schedule' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -212,7 +233,7 @@ jobs:
       # UK or US customs and a control of as many other kinds, sealed (SHA-256 in this log) before the outcome and
       # graded at 7 days by the radar's own readings. Look only, encrypted; only a morning run keeps it.
       - name: The customs echo
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && github.event_name != 'schedule' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

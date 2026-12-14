@@ -1,0 +1,69 @@
+# LikeLink Radar — the one binding requirements register
+
+Source: the owner's master directives of 13–14.12.2026 (Reliability/Memory/Recovery; Strategic Extension; Final
+Strategic Completion; Unified Master Execution). One row per requirement, a fixed id, its acceptance test, its real
+state and its evidence. Updated after every package. Detail and history: `docs/ops/MASTER-PROGRESS.md`.
+
+States: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · MERGED · DEPLOYED · LIVE_VERIFIED ·
+STATISTICALLY_SUPPORTED · BUSINESS_VALIDATED · BLOCKED · FAILED. A state is the highest one PROVEN, never the hoped one.
+
+Standing rules (never relaxed by a row below): the frozen experiment until 29.12.2026 (no threshold, weight,
+score, selection or success rule changes); no secret or key replaced; nothing deleted; no new cost; a source's
+refusal is respected; Product DNA is connected nowhere before its gate; no invented data; no human label made by an AI.
+
+## Priority 1 — the hunter (H)
+
+| id | Requirement | Acceptance | State | Evidence / what is missing |
+|---|---|---|---|---|
+| H-01 | Reproduce the 14.12 morning failure from the log | every number matches run 49227088225 | LIVE_VERIFIED (read) | 31/32 order readings; 11/11 race world grades; sparks: 4,128 asked, 4,101 answered in the first pass (the directive's 3,884 is the spark seeds' questions; the log's total includes the other askers); then SOURCE_NOT_PERMITTED 27; second pass after 25 min: 35 failures, 0 answered; INCOMPLETE, sheet not written |
+| H-02 | Root cause, fact apart from guess | stated per kind | IN_PROGRESS | FACT: the host refused every question after the spark burst in both passes, and answered on 13.12 20:25 in a run with no burst. TIME LINK: refusal starts right after ~4,100 questions. NOT PROVEN: that volume (and not pace, hour or address) is the trigger, and how long the refusal lasts (≥ 45 min observed) |
+| H-03 | A planned recovery instead of luck | a later pass writes the sheet when the morning could not; nothing of the experiment changes | TESTED | `scripts/radar-v3/recover.mjs`, two scheduled passes 10:23 / 14:23 UTC; the hunt's order untouched (test); first real recovery not yet seen |
+| H-04 | Reorder / budget the spark burst so the race reads first | identical candidates, order, scores, sheet text on recorded input | NOT_STARTED | the race's door candidates come from the sparks, so a reorder can change the sealed pool: only as an isolated shadow run with a recorded-input comparison |
+| H-05 | Eight separate statuses; ordersDue shown; a green run with something missing never reads COMPLETE | per-status evidence | TESTED | `statusOf` / `statusLine` in state-guard.mjs; red mark in the run summary when the business result is not complete |
+| H-06 | Shared measurement layer (dedup, single-flight, cache, source health, checkpoints) | requests saved, measured | NOT_STARTED | exists in part: readings kept per day, seeds not asked twice, BOX_ASKS / STORE_ASKS counters, box recovery |
+| H-07 | Seven consecutive mornings measured | 7 mornings, each with coverage, failures, archive and sheet | IN_PROGRESS | morning 1 (14.12): INCOMPLETE in the morning |
+
+## Priority 2 — memory integrity and recovery (M)
+
+| id | Requirement | Acceptance | State | Evidence / what is missing |
+|---|---|---|---|---|
+| M-01 | Product memory archive, append-only, encrypted | kept and read back | LIVE_VERIFIED | run 49237031617: 39 days, 891,740 readings, 81,600 listings, 64 groups sent and read back |
+| M-02 | Every month the index promises is verified before a new version | isolated tests of a missing old month, missing prices/items file, damaged file, missing calendar day, index mismatch, interrupted write, double write, two runs | IN_PROGRESS | covered today: index beside months, kept month missing, release changed during run, size + SHA-256. NOT covered: a month outside the radar's window is not re-read each run; calendar gaps are not computed from a full calendar |
+| M-03 | Versioned, atomic publish of the 64 serving groups | a failed publish leaves the previous version whole | NOT_STARTED | today groups are written in place, the index last |
+| M-04 | Proven restore in isolation | counts, fingerprints and sample passports equal | NOT_STARTED | the radar's three state files have a second home (ops-mirror, drill 5.12); the product-memory release itself has no second copy yet |
+| M-05 | Key rotation plan (no rotation) | written plan with restore and way back | NOT_STARTED | — |
+| M-06 | Permanent decision archive before the race's 60-day window drops a sheet | every sheet, pick, reading and grade kept elsewhere, verified | NOT_STARTED | `RACE.keepDays` 60; first sheet 5.12 leaves the window about 3.2.2027 |
+
+## Priority 3 — the public API (A)
+
+| id | Requirement | Acceptance | State | Evidence / what is missing |
+|---|---|---|---|---|
+| A-01 | `/api/v1` answers on both domains | 200 on likelink.ai and likelink2.vercel.app | LIVE_VERIFIED | 14.12 09:53 UTC, both: 200. The 404 the owner saw: the server ran the previous bundle from the merge (00:15 UTC) until the loader was re-pinned (07:42 UTC) |
+| A-02 | OpenAPI, check, passport, forecasts | each answers as documented | LIVE_VERIFIED | openapi 200; forecasts 402; passport 401 without a key; with a temporary key (13.12): IN_MEMORY, NOT_IN_MEMORY, check |
+| A-03 | The site and the server never drift again after a merge | a check goes red when the live server's bundle is older than main's | NOT_STARTED | today the re-pin is a manual step after each merge |
+| A-04 | No wording that reads a results count as business saturation | keys page and answers | TESTED | RULE_TEXT reworded as "how to read the label"; hero line in English fixed |
+| A-05 | Data contracts beyond check / passport (discovery, demand, competition, price history, forecasts, evidence, alerts) | only with a real source and a real answer | NOT_STARTED | nothing is published before it works |
+
+## Priority 4–10 — decisions, time, errors, sources, relations, benchmarks, audit (R)
+
+| id | Requirement | State | What exists / what is missing |
+|---|---|---|---|
+| R-01 | Decision record per forecast (what was known, missing, version, reasons) | NOT_STARTED | sheets keep picks, bases and early flags; rejected candidates and reasons are in the encrypted view only for the day |
+| R-02 | Exact time: target day, actual reading day, delay; on-time apart from late (slack 3) | NOT_STARTED | the official frozen grade stays; a parallel research table is the work |
+| R-03 | Reproducibility record (input, pool, code, parameters, output fingerprints) | NOT_STARTED | sheet text SHA-256 exists and is printed |
+| R-04 | Missed winners and error classes | NOT_STARTED | lead lab, race lab, misses ledger exist as look-backs |
+| R-05 | Source value study | NOT_STARTED | giants lab measured lens lifts once (5.12) |
+| R-06 | Product relations study | NOT_STARTED | — |
+| R-07 | External independent benchmark for lead time | NOT_STARTED | Google race and news race exist for Radar 1 |
+| R-08 | Champion / challenger with a pre-written protocol | BLOCKED until 29.12 for anything touching production | upgrade rule pinned; labs exist |
+| R-09 | Product DNA gate | BLOCKED | waits for the owner's 270 labels; an AI never labels in her place |
+| R-10 | Owner control centre: four areas, no single green score | IN_PROGRESS | card shows keys, usage, memory; hunter result, backups, versions not yet in it |
+
+## The four assets, as they stand (14.12)
+
+| Asset | Built | Works live | Proven on future data | Missing | What would refute it |
+|---|---|---|---|---|---|
+| Historical memory | product-memory archive, passport API | yes (81,600 listings, 39 days) | n/a | second copy, atomic publish, old-month verification, decision archive | a restore drill that does not reproduce the fingerprints |
+| Controlled learning | labs, pinned upgrade rule | labs run by hand | no | champion/challenger protocol, error classes | a challenger that wins on the past and loses forward |
+| Verified early discovery | sealed race, births, launch register | sheets sealed daily (when the source answers) | NOT YET: first 7-day grades 12.12 onward, the rule decides | on-time vs late readings, external benchmark | the simple ranking's early hits ≥ the radar's by the race's own rule |
+| Verifiable reliability | seals, signature, receipts, audit kit | yes for Radar 1 / 2; hunter INCOMPLETE on 14.12 morning | n/a | seven clean mornings, server/site drift check | a morning with no sheet and no alert |

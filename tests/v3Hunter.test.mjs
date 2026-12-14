@@ -444,7 +444,17 @@ test("look only until the owner says yes: nothing is sealed, nothing reaches the
   // ends, the hunter when V2 ends), never on a clock of its own, and only to look: the sheet of such a
   // run is a practice sheet.
   const flow = readFileSync(".github/workflows/radar-v3.yml", "utf8");
-  assert.ok(!/^\s*schedule:/m.test(flow), "the hunter runs on a clock of its own");
+  // 14.12 (the owner: "repair the hunter"; run 49227088225 ended green with no race sheet): the morning's hunt
+  // still starts only after both radars ended. The two scheduled passes are recovery passes only, and the rule
+  // this line guarded is kept in their first step: no pass while a radar runs or waits, none unless the reading
+  // is today's and the day's result is still incomplete (scripts/radar-v3/recover.mjs, tests/v3Recovery.test.mjs).
+  const crons = [...flow.matchAll(/^\s*- cron: "([^"]+)"/gm)].map((m) => m[1]);
+  assert.deepEqual(crons, ["23 10 * * *", "23 14 * * *"], "the only clocks are the two recovery passes");
+  const rec = flow.slice(flow.indexOf("- name: Recovery check"), flow.indexOf("- name: The open sentence model"));
+  assert.match(rec, /if: \$\{\{ github\.event_name == 'schedule' \}\}/);
+  assert.match(rec, /"Trend radar" or \.name == "Radar V2 \(shadow\)"\) and \.status != "completed"/, "a recovery pass never runs while a radar reads");
+  assert.match(rec, /\|\| echo unreadable/, "an unreadable answer is no pass");
+  for (const n of ["The hunt", "Keep (encrypted files only)"]) assert.ok(flow.slice(flow.indexOf(`- name: ${n}`)).split("- name:")[1].includes("steps.rec.outputs.skip != '1'"), n);
   assert.match(flow, /workflow_run:\n\s+workflows: \["Radar V2 \(shadow\)"\]\n\s+types: \[completed\]\n\s+branches: \[main\]/);
   assert.match(readFileSync(".github/workflows/radar-v2.yml", "utf8"), /workflow_run:\n\s+workflows: \["Trend radar"\]/, "V2 no longer follows the radar's run, so the hunter's place in the morning is gone");
   const dir = mkdtempSync(join(tmpdir(), "hunter-in-"));
