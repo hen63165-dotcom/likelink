@@ -65,9 +65,14 @@ test("the description is open, carries facts only, and its limits are the key's 
   // 14.12: the answer card joined as a fourth address (the page's own conclusion as data; tests/answerCard.test.mjs).
   // Changed 14.12 (late): the ten commercial addresses joined (tests/apiCommercial.test.mjs); the first four stay.
   assert.deepEqual(res.body.endpoints.map((e) => e.id).filter((id) => ["check", "passport", "answer", "forecasts"].includes(id)), ["check", "passport", "answer", "forecasts"]);
-  assert.equal(res.body.endpoints.length, 14);
+  // Changed 14.12 (night): setting a webhook (alerts_set) and a partner's report (feedback) joined: 16.
+  assert.equal(res.body.endpoints.length, 16);
   assert.ok(res.body.openapi.endsWith(API_V1.openapi));
-  assert.deepEqual(aboutV1(API_ORIGIN), res.body);
+  // Changed 14.12 (night): the server adds the availability an outside probe counted (tests/apiBuildRest.test.mjs);
+  // everything else is the pure description, unchanged.
+  const { availability, ...described } = res.body;
+  assert.deepEqual(aboutV1(API_ORIGIN), described);
+  assert.equal(availability.status, "NOT_MEASURED");
   assert.doesNotMatch(JSON.stringify(res.body), /best|number one|guarantee|the only|100%/i);
   // A foreign site's page is still refused, as on every key address.
   assert.equal((await h.call({ op: "about", origin: "https://evil.example" })).code, 403);

@@ -250,6 +250,10 @@
       "destination": "/api/store?mode=keys&op=alerts"
     },
     {
+      "source": "/api/v1/feedback",
+      "destination": "/api/store?mode=keys&op=feedback"
+    },
+    {
       "source": "/api/v1/accuracy",
       "destination": "/api/store?mode=keys&op=accuracy"
     },

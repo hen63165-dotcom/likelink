@@ -114,6 +114,17 @@ if (secret) {
   }
 }
 
+// 8. Availability, measured from outside (14.12): one request to the data API's own description, as any caller
+// makes it, and the result recorded by the server. A failed probe is recorded as failed; it fails no check here
+// (server_serves_main already judges the server), it only keeps the count honest.
+if (secret) {
+  const probe = await get(`${API}/store?mode=keys&op=about`);
+  let okProbe = false;
+  try { okProbe = probe.status === 200 && JSON.parse(probe.text).ok === true; } catch { okProbe = false; }
+  const rec = await get(`${API}/store?mode=keys&op=uptime`, { method: "POST", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" }, body: JSON.stringify({ ok: okProbe }) });
+  console.log(`· availability probe: ${okProbe ? "answered" : `failed (HTTP ${probe.status})`} · recorded: HTTP ${rec.status}`);
+}
+
 // The result goes to the guard's one report.
 const failed = results.filter((r) => !r.ok).map((r) => ({ check: r.check, detail: r.detail }));
 if (secret) {

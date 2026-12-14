@@ -201,8 +201,15 @@ const monthShards = () => { const found = daysIn(state1); return ["2026-11", "20
 
 test("the serving copy: one row a listing, in its group, and only what may leave the server", () => {
   const rows = servingRows(monthShards());
-  assert.deepEqual(rows[A], { f: "2026-11-29", l: "2026-12-01", n: 3, p: [19.9, 24.9, 22.4, 19.9, "2026-12-01", 2], o: ["2026-11-29", 120, "2026-12-01", 0, 3] });
-  assert.deepEqual(rows[B], { f: "2026-12-01", l: "2026-12-01", n: 1, p: null, o: ["2026-12-01", 900, "2026-12-01", 900, 1] });
+  // Changed 14.12 (night): a row also carries its day-by-day series `s` (days since the first reading, price,
+  // orders), so /history and /changes can answer by day. The aggregates are exactly as before.
+  const { s: sA, ...aggA } = rows[A];
+  const { s: sB, ...aggB } = rows[B];
+  assert.deepEqual(aggA, { f: "2026-11-29", l: "2026-12-01", n: 3, p: [19.9, 24.9, 22.4, 19.9, "2026-12-01", 2], o: ["2026-11-29", 120, "2026-12-01", 0, 3] });
+  assert.deepEqual(aggB, { f: "2026-12-01", l: "2026-12-01", n: 1, p: null, o: ["2026-12-01", 900, "2026-12-01", 900, 1] });
+  assert.equal(sA.length, 3);
+  assert.deepEqual(sA.map((x) => x[0]), [0, 1, 2]);
+  assert.deepEqual(sB, [[0, null, 900]]);
   const groups = groupRows(rows);
   assert.equal(Object.keys(groups).length, SERVE.groups);
   assert.ok(A in groups[groupOf(A)]);

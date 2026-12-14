@@ -157,7 +157,7 @@ export function runMemory({ stateDir, workDir, repo, secret, dry = false, log = 
  * per listing is made, and the 64 groups go in small batches to the machine door, the index last. A failed send
  * leaves the API on its previous copy and is reported; the memory itself is already safe on the release.
  */
-export async function publishServe({ workDir, repo, secret, url, token, fetchImpl = fetch, log = console.log, run = gh, batch = 8 }) {
+export async function publishServe({ workDir, repo, secret, url, token, fetchImpl = fetch, log = console.log, run = gh, batch = 3 }) {
   const assets = releaseAssets(repo, { run }) || {};
   const index = assets["index.enc"] ? open(fetchKept(repo, "index.enc", assets["index.enc"], workDir, { run }), secret) : null;
   if (!index) { log("memory serve: no memory kept yet, nothing sent"); return { sent: false }; }
@@ -187,7 +187,7 @@ export async function publishServe({ workDir, repo, secret, url, token, fetchImp
   // One switch, after the server read every group back and its fingerprints equal ours.
   const hashes = Object.fromEntries(names.map((g) => [g, shaOf(groupText(groups[g]))]));
   const act = await post({ activate: { slot, hashes, items: sentRows, coverage: { firstDay: index.coverage?.firstDay, lastDay: index.coverage?.lastDay } } });
-  log(`memory serve: ${sentRows} listings in ${names.length} groups written to slot ${slot}, each read back and fingerprinted by the server, then switched in one step (previous copy kept in slot ${act.previous || "none"}) · refused ${refused} · days ${index.coverage?.firstDay} … ${index.coverage?.lastDay}`);
+  log(`memory serve: ${sentRows} listings in ${names.length} groups written to slot ${slot}, each read back and fingerprinted by the server, then switched in one step (previous copy kept in slot ${act.previous || "none"}) · refused ${refused} · days ${index.coverage?.firstDay} … ${index.coverage?.lastDay} · webhooks ${act.hooks ? `${act.hooks.sent || 0} delivered, ${act.hooks.failed || 0} failed, ${act.hooks.waiting || 0} waiting` : "not reported"}`);
   return { sent: true, listings: sentRows, refused };
 }
 
