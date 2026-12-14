@@ -37,13 +37,14 @@ test("the day, the allowance and the morning window", () => {
   assert.equal(israelDay(Date.parse("2026-12-06T22:01:00Z")), "2026-12-07", "midnight in Israel is 22:00 UTC in winter");
   assert.equal(nextIsraelMidnight(Date.parse("2026-12-06T19:00:00Z")), "2026-12-06T22:00:00.000Z");
   const u = usageOf({ day: "2026-12-06", total: 999, keys: { a: 50 } }, "2026-12-07");
-  assert.deepEqual(u, { day: "2026-12-07", total: 0, keys: {} }, "a new day starts from zero");
+  // Changed 14.12 (late): the day's record also counts reads from the memory (`mem`), apart from measurements.
+  assert.deepEqual(u, { day: "2026-12-07", total: 0, keys: {}, mem: {} }, "a new day starts from zero");
   const full = usageOf({ day: "2026-12-07", total: 3, keys: { a: FREE_KEY.perDay } }, "2026-12-07");
   assert.equal(allowance(full, "a", { needsStore: false }).reason, "daily_limit");
   const busy = usageOf({ day: "2026-12-07", total: FREE_KEY.globalPerDay, keys: { a: 1 } }, "2026-12-07");
   assert.equal(allowance(busy, "a", { needsStore: true }).reason, "service_busy");
   assert.equal(allowance(busy, "a", { needsStore: false }).allowed, true, "a remembered answer costs the store nothing");
-  assert.deepEqual(usageAfter(busy, "a", { readStore: false }), { day: "2026-12-07", total: FREE_KEY.globalPerDay, keys: { a: 2 } });
+  assert.deepEqual(usageAfter(busy, "a", { readStore: false }), { day: "2026-12-07", total: FREE_KEY.globalPerDay, keys: { a: 2 }, mem: {} });
   assert.equal(morningUntil(MORNING), "2026-12-07T07:40:00.000Z");
   assert.equal(morningUntil(NOON), null);
   assert.equal(morningUntil(Date.parse("2026-12-07T07:40:00Z")), null);

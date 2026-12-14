@@ -222,6 +222,46 @@
       "destination": "/api/store?mode=keys&op=forecasts"
     },
     {
+      "source": "/api/v1/product",
+      "destination": "/api/store?mode=keys&op=product"
+    },
+    {
+      "source": "/api/v1/history",
+      "destination": "/api/store?mode=keys&op=history"
+    },
+    {
+      "source": "/api/v1/demand",
+      "destination": "/api/store?mode=keys&op=demand"
+    },
+    {
+      "source": "/api/v1/competition",
+      "destination": "/api/store?mode=keys&op=competition"
+    },
+    {
+      "source": "/api/v1/opportunities",
+      "destination": "/api/store?mode=keys&op=opportunities"
+    },
+    {
+      "source": "/api/v1/evidence",
+      "destination": "/api/store?mode=keys&op=evidence"
+    },
+    {
+      "source": "/api/v1/alerts",
+      "destination": "/api/store?mode=keys&op=alerts"
+    },
+    {
+      "source": "/api/v1/accuracy",
+      "destination": "/api/store?mode=keys&op=accuracy"
+    },
+    {
+      "source": "/api/v1/changes",
+      "destination": "/api/store?mode=keys&op=changes"
+    },
+    {
+      "source": "/api/v1/forecast",
+      "destination": "/api/store?mode=keys&op=forecast"
+    },
+    {
       "source": "/api/keys/check",
       "destination": "/api/store?mode=keys&op=check"
     },

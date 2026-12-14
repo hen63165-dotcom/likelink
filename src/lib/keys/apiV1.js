@@ -8,6 +8,7 @@
 
 import { mirrorHealth } from "../../../supabase/ops/mirror/health.js";
 import { controlLights } from "./controlLights.js";
+import { COMMERCIAL } from "./commercial.js";
 import { FREE_KEY, KEY_TERMS, LIMITATIONS, PLANS_URL } from "./freeKey.js";
 
 export const API_V1 = Object.freeze({
@@ -26,6 +27,16 @@ export const V1_PATHS = Object.freeze({
   passport: "/api/v1/passport",
   answer: "/api/v1/answer",
   forecasts: "/api/v1/forecasts",
+  product: "/api/v1/product",
+  history: "/api/v1/history",
+  demand: "/api/v1/demand",
+  competition: "/api/v1/competition",
+  opportunities: "/api/v1/opportunities",
+  evidence: "/api/v1/evidence",
+  alerts: "/api/v1/alerts",
+  accuracy: "/api/v1/accuracy",
+  changes: "/api/v1/changes",
+  forecast: "/api/v1/forecast",
 });
 
 /** Every error code a v1 address answers, with its HTTP status and what the caller does next. */
@@ -42,6 +53,8 @@ export const V1_ERRORS = Object.freeze([
   { code: "store_not_returned", status: 404, next: "The store did not return this item; check the link." },
   { code: "store_connection_required", status: 503, next: "The store connection is being set up; try later." },
   { code: "role_invalid", status: 400, next: "Send role=buy, sell or create (buy when left out)." },
+  { code: "memory_daily_limit", status: 429, next: "Reads from the memory have their own daily allowance; wait until resetsAt." },
+  { code: "since_required", status: 400, next: "Send since=<YYYY-MM-DD>." },
   { code: "item_required", status: 400, next: "Send item=<AliExpress item number or item page link>." },
   { code: "memory_not_published", status: 503, next: "The product memory has not reached the server yet; try later." },
   { code: "memory_group_unavailable", status: 503, next: "A part of the product memory cannot be read right now; this says nothing about the listing. Try later." },
@@ -60,11 +73,23 @@ export function aboutV1(origin = "") {
     name: "LikeLink data API",
     version: API_V1.version,
     auth: { type: "bearer", header: "Authorization: Bearer llf_…", getKey: at("/keys"), terms: KEY_TERMS.version },
-    limits: { perDay: FREE_KEY.perDay, perMinute: FREE_KEY.perMinute, rememberedMinutes: FREE_KEY.memoryMinutes, morningUtc: FREE_KEY.morning },
+    limits: { perDay: FREE_KEY.perDay, perMinute: FREE_KEY.perMinute, rememberedMinutes: FREE_KEY.memoryMinutes, morningUtc: FREE_KEY.morning, memoryReadsPerDay: COMMERCIAL.memoryPerDay, note: "perDay counts measurements made at the store; reads from the memory (reads: memory) have their own allowance and are answered during the morning window too" },
     endpoints: [
       { id: "check", method: "GET", path: at(V1_PATHS.check), params: { q: "a product's name or a product link" }, answers: "the radar's reading of the name: AliExpress search results against the radar's line, the search signs in Google's US suggestions, the demand state when an item link was sent, and what can be concluded" },
       { id: "passport", method: "GET", path: at(V1_PATHS.passport), params: { item: "an AliExpress item number or item page link" }, answers: "what the radar's memory holds of one listing: first and last reading, days read, the recorded shekel price range, and the demand state and its change" },
       { id: "answer", method: "GET", path: at(V1_PATHS.answer), params: { item: "an AliExpress item number or item page link", role: "buy | sell | create (buy when left out)" }, answers: "the answer card the site's check page shows for the item, made by the same code: the conclusion, its three lights, the kind's stage when the radar measured it, and how many of the five measurements were measured" },
+      // The commercial surface (commercial.js): each answers only from records the server holds; a part that cannot
+      // be answered yet is sent as NOT_AVAILABLE with its reason, never as zero.
+      { id: "product", method: "GET", path: at(V1_PATHS.product), params: { item: "an AliExpress item number or item page link" }, reads: "memory", answers: "the listing's identity and how long the radar has read it; the same product at other sellers is NOT_AVAILABLE until the identity gate passes" },
+      { id: "history", method: "GET", path: at(V1_PATHS.history), params: { item: "an AliExpress item number or item page link" }, reads: "memory", answers: "the listing's passport: days read, the recorded price range, the demand state and its change" },
+      { id: "demand", method: "GET", path: at(V1_PATHS.demand), params: { item: "an AliExpress item number or item page link" }, reads: "memory", answers: "the demand state at the last reading and its change since the first" },
+      { id: "changes", method: "GET", path: at(V1_PATHS.changes), params: { item: "an AliExpress item number or item page link", since: "YYYY-MM-DD" }, reads: "memory", answers: "what the radar recorded as changed for the listing since that day; NO_READING_SINCE when it has not read it since" },
+      { id: "competition", method: "GET", path: at(V1_PATHS.competition), params: { q: "a product's name or a product link" }, reads: "store", answers: "search results for the name against the radar's line of 2,000; sellers are not counted" },
+      { id: "evidence", method: "GET", path: at(V1_PATHS.evidence), params: { item: "an AliExpress item number or item page link", role: "buy | sell | create" }, reads: "store", answers: "every measurement behind the item's answer, with its source and time, and which are missing" },
+      { id: "opportunities", method: "GET", path: at(V1_PATHS.opportunities), params: {}, reads: "memory", answers: "the kinds that passed every one of the radar's checks this morning, as a visitor may see them: the kinds while the radar is open, the counts otherwise" },
+      { id: "accuracy", method: "GET", path: at(V1_PATHS.accuracy), params: {}, reads: "memory", answers: "every statement of the radar with its numbers and its bar written in advance: PROVEN, NOT_MET, IN_TEST or RAW" },
+      { id: "forecast", method: "GET", path: at(V1_PATHS.forecast), params: {}, reads: "memory", answers: "where the sealed forecasts are delivered; they are not sent on this key" },
+      { id: "alerts", method: "GET", path: at(V1_PATHS.alerts), params: {}, reads: "memory", answers: "NOT_AVAILABLE as a push; polling /changes is the way today" },
       { id: "forecasts", method: "GET", path: at(V1_PATHS.forecasts), params: {}, answers: "402: sealed forecasts before they open are for paying subscribers", plans: PLANS_URL },
     ],
     evidenceKinds: ["VERIFIED_FACT", "OBSERVED_SIGNAL", "INFERENCE", "FORECAST", "INSUFFICIENT_DATA"],
@@ -131,10 +156,21 @@ export function openApiDoc(origin) {
         },
       },
       [V1_PATHS.forecasts]: { get: { operationId: "sealedForecasts", summary: "Sealed forecasts before they open: paying subscribers only", security: [], responses: byStatus(["forecasts_paid_only"]) } },
+      [V1_PATHS.product]: { get: { operationId: "product", summary: "A listing's identity", parameters: [{ name: "item", in: "query", required: true, schema: { type: "string", maxLength: 300 }, description: "An AliExpress item number or item page link" }], responses: { 200: { description: "The view; a part that cannot be answered yet has status NOT_AVAILABLE with why and available_when", content: { "application/json": { schema: { $ref: "#/components/schemas/View" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "memory_daily_limit", "item_required", "memory_not_published", "memory_group_unavailable"]) } } },
+      [V1_PATHS.history]: { get: { operationId: "history", summary: "A listing's history from the product memory", parameters: [{ name: "item", in: "query", required: true, schema: { type: "string", maxLength: 300 }, description: "An AliExpress item number or item page link" }], responses: { 200: { description: "The view; a part that cannot be answered yet has status NOT_AVAILABLE with why and available_when", content: { "application/json": { schema: { $ref: "#/components/schemas/View" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "memory_daily_limit", "item_required", "memory_not_published", "memory_group_unavailable"]) } } },
+      [V1_PATHS.demand]: { get: { operationId: "demand", summary: "A listing's demand state and its change", parameters: [{ name: "item", in: "query", required: true, schema: { type: "string", maxLength: 300 }, description: "An AliExpress item number or item page link" }], responses: { 200: { description: "The view; a part that cannot be answered yet has status NOT_AVAILABLE with why and available_when", content: { "application/json": { schema: { $ref: "#/components/schemas/View" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "memory_daily_limit", "item_required", "memory_not_published", "memory_group_unavailable"]) } } },
+      [V1_PATHS.competition]: { get: { operationId: "competition", summary: "Search results for a name against the radar's line", parameters: [{ name: "q", in: "query", required: true, schema: { type: "string", maxLength: 300 } }], responses: { 200: { description: "The view; a part that cannot be answered yet has status NOT_AVAILABLE with why and available_when", content: { "application/json": { schema: { $ref: "#/components/schemas/View" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "daily_limit", "service_busy", "radar_morning", "no_words", "short_link", "social_link", "store_not_returned", "store_connection_required"]) } } },
+      [V1_PATHS.opportunities]: { get: { operationId: "opportunities", summary: "The kinds that passed every check this morning", responses: { 200: { description: "The view; a part that cannot be answered yet has status NOT_AVAILABLE with why and available_when", content: { "application/json": { schema: { $ref: "#/components/schemas/View" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "memory_daily_limit"]) } } },
+      [V1_PATHS.evidence]: { get: { operationId: "evidence", summary: "Every measurement behind an item's answer", parameters: [{ name: "item", in: "query", required: true, schema: { type: "string", maxLength: 300 }, description: "An AliExpress item number or item page link" }], responses: { 200: { description: "The view; a part that cannot be answered yet has status NOT_AVAILABLE with why and available_when", content: { "application/json": { schema: { $ref: "#/components/schemas/View" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "daily_limit", "service_busy", "radar_morning", "item_required", "role_invalid", "store_not_returned", "store_connection_required"]) } } },
+      [V1_PATHS.alerts]: { get: { operationId: "alerts", summary: "Alerts: what exists today", responses: { 200: { description: "The view; a part that cannot be answered yet has status NOT_AVAILABLE with why and available_when", content: { "application/json": { schema: { $ref: "#/components/schemas/View" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "memory_daily_limit"]) } } },
+      [V1_PATHS.accuracy]: { get: { operationId: "accuracy", summary: "The radar's graded record, every statement with its bar", responses: { 200: { description: "The view; a part that cannot be answered yet has status NOT_AVAILABLE with why and available_when", content: { "application/json": { schema: { $ref: "#/components/schemas/View" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "memory_daily_limit"]) } } },
+      [V1_PATHS.changes]: { get: { operationId: "changes", summary: "What changed for a listing since a day", parameters: [...[{ name: "item", in: "query", required: true, schema: { type: "string", maxLength: 300 }, description: "An AliExpress item number or item page link" }], { name: "since", in: "query", required: true, schema: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" } }], responses: { 200: { description: "The view; a part that cannot be answered yet has status NOT_AVAILABLE with why and available_when", content: { "application/json": { schema: { $ref: "#/components/schemas/View" } } } }, ...byStatus([...["key_required", "invalid_key", "rate_limited", "memory_daily_limit", "item_required", "memory_not_published", "memory_group_unavailable"], "since_required"]) } } },
+      [V1_PATHS.forecast]: { get: { operationId: "forecast", summary: "Where the sealed forecasts are delivered", responses: { 200: { description: "The view; a part that cannot be answered yet has status NOT_AVAILABLE with why and available_when", content: { "application/json": { schema: { $ref: "#/components/schemas/View" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "memory_daily_limit"]) } } },
     },
     components: {
       securitySchemes: { freeKey: { type: "http", scheme: "bearer", description: `A free key from ${origin}/keys (${FREE_KEY.perDay} answers a day, ${FREE_KEY.perMinute} a minute)` } },
       schemas: {
+        View: { type: "object", required: ["ok", "endpoint", "method"], description: "One commercial view. Read `status` first: AVAILABLE, or the reason it is not. A nested part with status NOT_AVAILABLE carries `why` and `available_when`.", properties: { ok: { const: true }, endpoint: { type: "string" }, method: { type: "string" }, status: { type: "string" }, item: { type: "string" }, limitations: { type: "array", items: { type: "string" } } } },
         Error: { type: "object", required: ["ok", "error"], properties: { ok: { const: false }, error: { type: "string", enum: V1_ERRORS.map((e) => e.code) }, message: text2, resetsAt: { type: "string" }, retryAfter: { type: "integer" } } },
         Check: {
           type: "object",
