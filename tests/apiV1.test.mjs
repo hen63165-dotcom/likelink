@@ -62,7 +62,8 @@ test("the description is open, carries facts only, and its limits are the key's 
   assert.equal(res.code, 200);
   assert.equal(res.body.version, API_V1.version);
   assert.equal(res.body.limits.perDay, FREE_KEY.perDay);
-  assert.deepEqual(res.body.endpoints.map((e) => e.id), ["check", "passport", "forecasts"]);
+  // 14.12: the answer card joined as a fourth address (the page's own conclusion as data; tests/answerCard.test.mjs).
+  assert.deepEqual(res.body.endpoints.map((e) => e.id), ["check", "passport", "answer", "forecasts"]);
   assert.ok(res.body.openapi.endsWith(API_V1.openapi));
   assert.deepEqual(aboutV1(API_ORIGIN), res.body);
   assert.doesNotMatch(JSON.stringify(res.body), /best|number one|guarantee|the only|100%/i);

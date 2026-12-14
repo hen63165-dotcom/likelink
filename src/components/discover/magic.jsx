@@ -21,7 +21,7 @@ import { chanceOf } from "../../lib/growth/watchlist.js";
 import { DealCompass } from "./DealCompass.jsx";
 import { MerchantUnit } from "./MerchantUnit.jsx";
 import { hypeShareText, HYPE_LEVELS, PROXY_NOTE, LIMITS } from "../../lib/growth/hypeMeter.js";
-import { oneAnswer } from "../../lib/growth/oneAnswer.js";
+import { answerCard } from "../../lib/growth/answerCard.js";
 import { PRICES_HOME, dealLines, dealShareText, dealVerdict, priceShard } from "../../lib/growth/realDeal.js";
 import { LENS, firstKindThisSession, rankKinds } from "../../lib/growth/lens.js";
 import { withBase } from "../../lib/basePath.js";
@@ -381,10 +381,10 @@ function ProvenChance({ item }) {
 
 /** The item's own weekly order pace when the radar follows it (its board), else null. */
 function useItemPace(item) {
-  const [pace, setPace] = useState(null);
+  const [pace, setPace] = useState({ pace: null, radar: null });
   useEffect(() => {
     let live = true;
-    setPace(null);
+    setPace({ pace: null, radar: null });
     boardOnce = boardOnce || loadBoard().catch(() => null);
     boardOnce.then((b) => {
       if (!live || !b) return;
@@ -392,7 +392,8 @@ function useItemPace(item) {
       const site = siteHotFor(b, item?.id);
       const own = r?.match === "item" ? r.item : null;
       const w = Number(own?.weekPct ?? site?.weekPct);
-      setPace(Number.isFinite(w) ? w : null);
+      // The kind's stage rides along (answerCard.js stageOf): only what the radar measured for this item's kind.
+      setPace({ pace: Number.isFinite(w) ? w : null, radar: r || null });
     });
     return () => { live = false; };
   }, [item?.id, item?.title]);
@@ -420,12 +421,13 @@ const measuredAtHe = (iso) => {
   const t = Date.parse(iso || "");
   return Number.isFinite(t) ? new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(t)) : "";
 };
-function OneAnswer({ report, deal, hype }) {
+function OneAnswer({ report, deal, hype, link }) {
   const { he } = useL();
   const [role, setRole] = useState("buy");
-  const pace = useItemPace(report?.item);
+  const { pace, radar } = useItemPace(report?.item);
   if (!he || !report) return null;
-  const a = oneAnswer({ verdict: report.verdict, deal: deal ? deal.verdict : null, hype, weekPct: pace, role });
+  // The same card the data API sends for this item (answerCard.js): one conclusion, one place.
+  const a = answerCard({ verdict: report.verdict, deal: deal ? deal.verdict : null, hype, weekPct: pace, role, radar });
   if (!a) return null;
   const t = ANSWER_TONE[a.tone] || ANSWER_TONE.pending;
   return (
@@ -438,8 +440,10 @@ function OneAnswer({ report, deal, hype }) {
           ))}
         </div>
       </div>
-      <p className="mt-2 text-[24px] font-black leading-8">{a.title}</p>
+      <p className="mt-2 text-[13px] font-bold leading-6" data-answer="stage">{a.stage.he}</p>
+      <p className="text-[24px] font-black leading-8">{a.title}</p>
       <p className="text-[14.5px] leading-6">{a.line}</p>
+      <p className="mt-1 text-[13px] leading-6" data-answer="coverage"><strong>{a.coverage.he}</strong>{a.coverage.measured < a.coverage.of ? ` · בדרך למדידה: ${a.coverage.parts.filter((x) => !x.measured).map((x) => x.he).join(" · ")}` : ""}</p>
       <ul className="mt-3 grid gap-2">
         {a.lights.map((l) => {
           const lt = ANSWER_TONE[l.tone] || ANSWER_TONE.pending;
@@ -464,7 +468,12 @@ function OneAnswer({ report, deal, hype }) {
           {measuredAtHe(hype?.measuredAt) ? <li>• השוק נמדד: {measuredAtHe(hype.measuredAt)}</li> : null}
         </ul>
       </details>
-      <p className="mt-2 text-[11.5px]" style={{ color: t.fg }}>כל מספר כאן נמדד עכשיו או נרשם בבקרים של הרדאר, והפירוט המלא מופיע למטה.</p>
+      <div className="mt-3 flex flex-wrap gap-2" data-answer="actions">
+        <button type="button" className="lx-btn lx-btn-ghost" style={{ minHeight: 44 }} onClick={() => document.getElementById("magic-price-record")?.scrollIntoView({ behavior: "smooth", block: "center" })}>היסטוריה</button>
+        <a className="lx-btn lx-btn-ghost" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }} href={withBase("/audit")} data-tip="כל קביעה של הרדאר עם המספרים שלה, לבדיקה עצמאית">הוכחות</a>
+        {report.item?.id && link ? <Go to={`/watch?u=${encodeURIComponent(link)}`} className="lx-btn lx-btn-ghost" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>מעקב</Go> : null}
+      </div>
+      <p className="mt-2 text-[11.5px]" style={{ color: t.fg }}>כל מספר כאן נמדד עכשיו או נרשם בבקרים של הרדאר, והפירוט המלא מופיע למטה. אותה תשובה זמינה כנתונים למחזיקי מפתח.</p>
     </div>
   );
 }
@@ -478,7 +487,7 @@ function RealDeal({ deal, title, link }) {
   const border = words.tone === "good" ? "#16a34a" : words.tone === "warn" ? "#d97706" : "var(--lx-line)";
   const share = dealShareText(deal.verdict, title);
   return (
-    <div className="mt-3 rounded-2xl p-3" style={{ background: bg, border: `2px solid ${border}` }}>
+    <div id="magic-price-record" className="mt-3 rounded-2xl p-3" style={{ background: bg, border: `2px solid ${border}`, scrollMarginTop: 90 }}>
       <p className="text-[12px] font-bold" style={{ color: "var(--lx-muted)" }}>{L("🏷️ המבצע האמיתי · מחירים שהרדאר רשם כל בוקר", "🏷️ The real deal · prices the radar recorded every morning")}</p>
       <p className="mt-1 text-[18px] font-black">{words.title}</p>
       <p className="text-[13.5px] leading-6">{words.text}</p>
@@ -820,7 +829,7 @@ export function MagicPage({ graph }) {
               {report.item.price ? (
                 <p className="mt-2 text-[22px] font-extrabold">{L(`מ־₪${shekel(report.item.price)}`, `from ₪${shekel(report.item.price)}`)} <span className="lx-mute text-[13px] font-normal">{L("נבדק עכשיו בחנות", "checked just now")}</span></p>
               ) : <p className="lx-mute mt-2 text-[14px]">{L("המחיר המעודכן בחנות", "See the price in the store")}</p>}
-              <OneAnswer report={report} deal={state.deal} hype={state.hype} />
+              <OneAnswer report={report} deal={state.deal} hype={state.hype} link={state.link} />
               {report.verdict === "OK" ? <ProvenChance item={report.item} /> : null}
               <PriceMemory memory={state.memory} saved={state.saved} price={report.item.price} />
               <RealDeal deal={state.deal} title={report.item.title} link={state.link} />

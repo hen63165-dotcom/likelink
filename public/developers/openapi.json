@@ -184,6 +184,100 @@
         }
       }
     },
+    "/api/v1/answer": {
+      "get": {
+        "operationId": "answerCard",
+        "summary": "The answer card the site's check page shows for one AliExpress listing, as data",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "An AliExpress item number, or a link to the item's page"
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "buy",
+                "sell",
+                "create"
+              ],
+              "default": "buy"
+            },
+            "description": "Who asks: a buyer, a seller, or a creator who films the product"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer card (status ANSWERED, or STOPPED for a kind the site does not list)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "role_invalid | item_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "key_required | invalid_key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "store_not_returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited | daily_limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "service_busy | radar_morning | store_connection_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/forecasts": {
       "get": {
         "operationId": "sealedForecasts",
@@ -237,6 +331,7 @@
               "social_link",
               "store_not_returned",
               "store_connection_required",
+              "role_invalid",
               "item_required",
               "memory_not_published",
               "memory_group_unavailable",
@@ -398,6 +493,238 @@
           },
           "forecasts": {
             "const": "paid_only"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "today": {
+                "type": "integer"
+              },
+              "perDay": {
+                "type": "integer"
+              },
+              "resetsAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "Answer": {
+        "type": "object",
+        "required": [
+          "ok",
+          "item",
+          "method",
+          "status"
+        ],
+        "description": "The same conclusion the site's check page shows, made by the same code. Sentences are Hebrew; programs read the codes beside them.",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "item": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ANSWERED",
+              "STOPPED"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "buy",
+              "sell",
+              "create"
+            ]
+          },
+          "language": {
+            "const": "he"
+          },
+          "answer": {
+            "type": "object",
+            "properties": {
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "warn",
+                  "fair",
+                  "pending"
+                ]
+              },
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "basis": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "INFERENCE",
+                  "OBSERVED_SIGNAL",
+                  "INSUFFICIENT_DATA",
+                  null
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "line": {
+                "type": "string"
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "next": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "lights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "price",
+                    "market",
+                    "direction"
+                  ]
+                },
+                "tone": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "stage": {
+            "type": "object",
+            "description": "The radar's stage of the item's kind; measured false when the radar did not measure that kind",
+            "properties": {
+              "measured": {
+                "type": "boolean"
+              },
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "he": {
+                "type": "string"
+              },
+              "en": {
+                "type": "string"
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "ITEM_ON_RADAR",
+                  "TITLE_WORDS",
+                  null
+                ]
+              }
+            }
+          },
+          "evidence_coverage": {
+            "type": "object",
+            "description": "A count of the measurements that were measured, not a grade of their quality",
+            "properties": {
+              "measured": {
+                "type": "integer"
+              },
+              "of": {
+                "type": "integer"
+              },
+              "he": {
+                "type": "string"
+              },
+              "en": {
+                "type": "string"
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "measured": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "history": {
+                "type": "string"
+              },
+              "proofs": {
+                "type": "string"
+              },
+              "follow": {
+                "type": "string"
+              },
+              "page": {
+                "type": "string"
+              }
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "measuredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "remembered": {
+            "type": "boolean"
           },
           "usage": {
             "type": "object",

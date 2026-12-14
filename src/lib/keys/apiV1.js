@@ -22,6 +22,7 @@ export const V1_PATHS = Object.freeze({
   about: "/api/v1",
   check: "/api/v1/check",
   passport: "/api/v1/passport",
+  answer: "/api/v1/answer",
   forecasts: "/api/v1/forecasts",
 });
 
@@ -38,6 +39,7 @@ export const V1_ERRORS = Object.freeze([
   { code: "social_link", status: 400, next: "A video or post link names no product; send the product's name." },
   { code: "store_not_returned", status: 404, next: "The store did not return this item; check the link." },
   { code: "store_connection_required", status: 503, next: "The store connection is being set up; try later." },
+  { code: "role_invalid", status: 400, next: "Send role=buy, sell or create (buy when left out)." },
   { code: "item_required", status: 400, next: "Send item=<AliExpress item number or item page link>." },
   { code: "memory_not_published", status: 503, next: "The product memory has not reached the server yet; try later." },
   { code: "memory_group_unavailable", status: 503, next: "A part of the product memory cannot be read right now; this says nothing about the listing. Try later." },
@@ -60,6 +62,7 @@ export function aboutV1(origin = "") {
     endpoints: [
       { id: "check", method: "GET", path: at(V1_PATHS.check), params: { q: "a product's name or a product link" }, answers: "the radar's reading of the name: AliExpress search results against the radar's line, the search signs in Google's US suggestions, the demand state when an item link was sent, and what can be concluded" },
       { id: "passport", method: "GET", path: at(V1_PATHS.passport), params: { item: "an AliExpress item number or item page link" }, answers: "what the radar's memory holds of one listing: first and last reading, days read, the recorded shekel price range, and the demand state and its change" },
+      { id: "answer", method: "GET", path: at(V1_PATHS.answer), params: { item: "an AliExpress item number or item page link", role: "buy | sell | create (buy when left out)" }, answers: "the answer card the site's check page shows for the item, made by the same code: the conclusion, its three lights, the kind's stage when the radar measured it, and how many of the five measurements were measured" },
       { id: "forecasts", method: "GET", path: at(V1_PATHS.forecasts), params: {}, answers: "402: sealed forecasts before they open are for paying subscribers", plans: PLANS_URL },
     ],
     evidenceKinds: ["VERIFIED_FACT", "OBSERVED_SIGNAL", "INFERENCE", "FORECAST", "INSUFFICIENT_DATA"],
@@ -114,6 +117,17 @@ export function openApiDoc(origin) {
           responses: { 200: { description: "The passport (status IN_MEMORY or NOT_IN_MEMORY)", content: { "application/json": { schema: { $ref: "#/components/schemas/Passport" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "daily_limit", "item_required", "memory_not_published", "memory_group_unavailable"]) },
         },
       },
+      [V1_PATHS.answer]: {
+        get: {
+          operationId: "answerCard",
+          summary: "The answer card the site's check page shows for one AliExpress listing, as data",
+          parameters: [
+            { name: "item", in: "query", required: true, schema: { type: "string" }, description: "An AliExpress item number, or a link to the item's page" },
+            { name: "role", in: "query", required: false, schema: { type: "string", enum: ["buy", "sell", "create"], default: "buy" }, description: "Who asks: a buyer, a seller, or a creator who films the product" },
+          ],
+          responses: { 200: { description: "The answer card (status ANSWERED, or STOPPED for a kind the site does not list)", content: { "application/json": { schema: { $ref: "#/components/schemas/Answer" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "daily_limit", "service_busy", "radar_morning", "item_required", "role_invalid", "store_not_returned", "store_connection_required"]) },
+        },
+      },
       [V1_PATHS.forecasts]: { get: { operationId: "sealedForecasts", summary: "Sealed forecasts before they open: paying subscribers only", security: [], responses: byStatus(["forecasts_paid_only"]) } },
     },
     components: {
@@ -136,6 +150,28 @@ export function openApiDoc(origin) {
             measuredAt: { type: "string", format: "date-time" },
             remembered: { type: "boolean" },
             forecasts: { const: "paid_only" },
+            usage,
+          },
+        },
+        Answer: {
+          type: "object",
+          required: ["ok", "item", "method", "status"],
+          description: "The same conclusion the site's check page shows, made by the same code. Sentences are Hebrew; programs read the codes beside them.",
+          properties: {
+            ok: { const: true },
+            item: { type: "string" },
+            method: { type: "string" },
+            status: { type: "string", enum: ["ANSWERED", "STOPPED"] },
+            role: { type: "string", enum: ["buy", "sell", "create"] },
+            language: { const: "he" },
+            answer: { type: "object", properties: { tone: { type: "string", enum: ["good", "warn", "fair", "pending"] }, code: { type: ["string", "null"] }, basis: { type: ["string", "null"], enum: ["INFERENCE", "OBSERVED_SIGNAL", "INSUFFICIENT_DATA", null] }, title: { type: "string" }, line: { type: "string" }, missing: { type: "array", items: { type: "string" } }, next: { type: ["string", "null"] } } },
+            lights: { type: "array", items: { type: "object", properties: { id: { type: "string", enum: ["price", "market", "direction"] }, tone: { type: "string" }, label: { type: "string" }, text: { type: "string" } } } },
+            stage: { type: "object", description: "The radar's stage of the item's kind; measured false when the radar did not measure that kind", properties: { measured: { type: "boolean" }, code: { type: ["string", "null"] }, he: { type: "string" }, en: { type: "string" }, kind: { type: ["string", "null"] }, by: { type: ["string", "null"], enum: ["ITEM_ON_RADAR", "TITLE_WORDS", null] } } },
+            evidence_coverage: { type: "object", description: "A count of the measurements that were measured, not a grade of their quality", properties: { measured: { type: "integer" }, of: { type: "integer" }, he: { type: "string" }, en: { type: "string" }, parts: { type: "array", items: { type: "object", properties: { id: { type: "string" }, measured: { type: "boolean" } } } } } },
+            links: { type: "object", properties: { history: { type: "string" }, proofs: { type: "string" }, follow: { type: "string" }, page: { type: "string" } } },
+            limitations: { type: "array", items: { type: "string" } },
+            measuredAt: { type: ["string", "null"], format: "date-time" },
+            remembered: { type: "boolean" },
             usage,
           },
         },

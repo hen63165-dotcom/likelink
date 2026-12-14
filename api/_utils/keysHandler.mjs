@@ -19,12 +19,17 @@ import { jsonCors, isApprovedOrigin } from "./cors.js";
 import { aeEnv, aeStatus } from "./aliexpressAffiliate.mjs";
 import { createRateLimiter } from "./botGuard.mjs";
 import { readBody } from "./readBody.mjs";
-import { measureHype, measureName, namePhrase, resolveMagicLink } from "./magicHandler.mjs";
+import { createMagicHandler, measureHype, measureName, namePhrase, resolveMagicLink } from "./magicHandler.mjs";
 import { firstLink, isStoreLink } from "../../src/lib/growth/magic.js";
 import { linkWords } from "../../src/lib/v2/trapCheck.js";
 import { isAuthorizedCron } from "./cronAuth.mjs";
 import { SERVE, cleanRow, groupOf, publicPassport, SLOTS, groupText, otherSlot } from "../../memory/lib/serve.js";
 import { API_ORIGIN, aboutV1, controlView } from "../../src/lib/keys/apiV1.js";
+import { ANSWER, answerCard, publicAnswer } from "../../src/lib/growth/answerCard.js";
+import { PRICES_HOME, dealVerdict, priceShard } from "../../src/lib/growth/realDeal.js";
+import { radarForItem, sanitizeBoard, siteHotFor } from "../../src/lib/growth/radarBoard.js";
+import { RADAR_BOARD_KEY, teaserBoard } from "../../src/lib/growth/radarGate.js";
+import { accessOf } from "../../src/lib/growth/radarPlans.js";
 import {
   ERRORS, FREE_KEY, KEY_TERMS, PLANS_URL, RULE_TEXT, allowance, israelDay, isKeyShape, keyAnswer, morningUntil,
   nextIsraelMidnight, usageAfter, usageOf,
@@ -49,8 +54,10 @@ const header = (req, name) => {
 
 export function createKeysHandler({
   kvGet, kvSet, verifyToken, verifyAdminToken = () => null, env: rawEnv, fetchImpl = globalThis.fetch, now = () => Date.now(), sleep,
-  keyLimiter = createRateLimiter({ windowMs: 60_000, max: FREE_KEY.perMinute }), cache = new Map(),
+  keyLimiter = createRateLimiter({ windowMs: 60_000, max: FREE_KEY.perMinute }), cache = new Map(), magic = null,
 } = {}) {
+  // The magic button's own check and hype reading (the site's instance when given: one cache, one set of rules).
+  const magicOf = () => (magic ||= createMagicHandler({ env: rawEnv, fetchImpl, now, sleep }));
   const readEnv = () => aeEnv(rawEnv || process.env);
   const keysMap = async () => { const v = await kvGet(KEYS_KEY); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
   const remembered = (k) => {
@@ -178,6 +185,76 @@ export function createKeysHandler({
   }
 
   /**
+   * ✨ The answer card as data (GET /api/v1/answer?item=<item number or item page link>&role=buy|sell|create, the
+   * same key and daily allowance). It is the magic page's own answer: the same check, the same hype reading, the
+   * same price record, the radar's board as a visitor without a subscription sees it, and the same pure function
+   * (answerCard.js). Nothing here decides anything of its own.
+   */
+  async function answer(req, url, json, res) {
+    const raw = bearer(req);
+    if (!raw) return json({ ok: false, error: "key_required", message: ERRORS.key_required }, 401);
+    if (!isKeyShape(raw)) return json({ ok: false, error: "invalid_key", message: ERRORS.invalid_key }, 401);
+    const rec = (await keysMap())[hashKey(raw)];
+    if (!rec || rec.revokedAt) return json({ ok: false, error: "invalid_key", message: ERRORS.invalid_key }, 401);
+    const burst = keyLimiter(rec.id);
+    if (!burst.allowed) { res.setHeader?.("Retry-After", String(burst.retryAfter || 60)); return json({ ok: false, error: "rate_limited", message: ERRORS.rate_limited, retryAfter: burst.retryAfter }, 429); }
+    const text = String(url.searchParams.get("item") || "").trim().slice(0, 300);
+    const id = /^\d{6,20}$/.test(text) ? text : (/aliexpress\.[a-z.]+\/item\/(\d{6,20})\.html/i.exec(text) || [])[1] || null;
+    if (!id) return json({ ok: false, error: "item_required", message: { he: "שלחו מספר פריט של אליאקספרס או קישור לעמוד הפריט.", en: "Send an AliExpress item number or a link to the item's page." } }, 400);
+    const role = String(url.searchParams.get("role") || "buy");
+    if (!ANSWER.roles.includes(role)) return json({ ok: false, error: "role_invalid", message: { he: "role הוא buy, sell או create.", en: "role is buy, sell or create." } }, 400);
+
+    const t = now();
+    const usage = usageOf(await kvGet(USAGE_KEY), israelDay(t));
+    const memoryKey = `answer|${id}`;
+    const hit = remembered(memoryKey);
+    const gate = allowance(usage, rec.id, { needsStore: !hit });
+    if (!gate.allowed) {
+      const resetsAt = nextIsraelMidnight(t);
+      res.setHeader?.("Retry-After", String(Math.max(60, Math.ceil((Date.parse(resetsAt) - t) / 1000))));
+      return json({ ok: false, error: gate.reason, message: ERRORS[gate.reason], resetsAt }, gate.reason === "daily_limit" ? 429 : 503);
+    }
+    let read = hit?.value || null;
+    let measuredAt = hit ? new Date(hit.at).toISOString() : new Date(t).toISOString();
+    if (!read) {
+      const until = morningUntil(t);
+      if (until) {
+        res.setHeader?.("Retry-After", String(Math.max(60, Math.ceil((Date.parse(until) - t) / 1000))));
+        return json({ ok: false, error: "radar_morning", message: ERRORS.radar_morning, until }, 503);
+      }
+      const m = magicOf();
+      const checked = (await m.check(`https://www.aliexpress.com/item/${id}.html`))?.body;
+      if (!checked?.ok || !checked.report) {
+        const closed = checked?.reason === "store_connection_required";
+        return json({ ok: false, error: closed ? "store_connection_required" : "store_not_returned", message: ERRORS[closed ? "store_connection_required" : "store_not_returned"] }, closed ? 503 : 404);
+      }
+      const item = checked.report.item || {};
+      // The hype reading; an unread one is said as MEASURING, exactly as the page does.
+      const h = await m.hype(id).catch(() => null);
+      const hype = h?.ok && h.hype ? h.hype : { level: "MEASURING", lines: [] };
+      // The price against the radar's public daily record (the page reads the same shard the same way).
+      const shard = await fetchImpl(`${PRICES_HOME}/${priceShard(id)}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      const series = Array.isArray(shard?.[id]) ? shard[id] : [];
+      const deal = dealVerdict(series, { price: item.currency === "ILS" ? item.price : null, today: new Date(t).toISOString().slice(0, 10) });
+      // The board as a visitor without a radar subscription sees it: whole while the launch trial is open, else the teaser.
+      const stored = await kvGet(RADAR_BOARD_KEY).catch(() => null);
+      const locked = accessOf((await kvGet("marketplace:settings").catch(() => null)) || {}, { now: t }).locked;
+      const board = stored ? sanitizeBoard(locked ? teaserBoard(stored) : stored) : null;
+      const radar = board ? radarForItem(board, { itemId: id, title: item.title }) : null;
+      const site = board ? siteHotFor(board, id) : null;
+      const w = Number((radar?.match === "item" ? radar.item : null)?.weekPct ?? site?.weekPct);
+      read = { verdict: checked.report.verdict, deal, hype, weekPct: Number.isFinite(w) ? w : null, radar: radar ? { stage: radar.stage, stageHe: radar.stageHe, he: radar.he, match: radar.match } : null };
+      if (hype.level !== "MEASURING") remember(memoryKey, read);
+    }
+    const next = usageAfter(usage, rec.id, { readStore: !hit });
+    await kvSet(USAGE_KEY, next);
+    return json({
+      ...publicAnswer(answerCard({ ...read, role }), { itemId: id, measuredAt, site: API_ORIGIN, api: API_ORIGIN, usage: { today: next.keys[rec.id], perDay: FREE_KEY.perDay, resetsAt: nextIsraelMidnight(t) } }),
+      remembered: Boolean(hit),
+    });
+  }
+
+  /**
    * The memory's morning run sends its serving copy here (machine auth only; anyone else gets the unknown-address
    * answer). Every row is checked; a group is written whole and read back; the index is written last.
    */
@@ -264,6 +341,10 @@ export function createKeysHandler({
         if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
         return await passport(req, url, json, res);
       }
+      if (op === "answer") {
+        if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
+        return await answer(req, url, json, res);
+      }
       if (op === "memory-state") {
         // The machine asks which slot is served before it writes the other one (anyone else: the unknown address).
         if (req.method !== "GET" || !isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean))) return json({ ok: false, error: "not_found" }, 404);
@@ -320,8 +401,8 @@ export function createKeysHandler({
 let defaultHandler = null;
 export default async function keysHandler(req, res) {
   if (!defaultHandler) {
-    const [{ kvGet, kvSet }, { verifyToken }, { verifyAdminToken }] = await Promise.all([import("../store.mjs"), import("./authVerify.js"), import("./adminAuth.js")]);
-    defaultHandler = createKeysHandler({ kvGet, kvSet, verifyToken, verifyAdminToken });
+    const [{ kvGet, kvSet }, { verifyToken }, { verifyAdminToken }, magicModule] = await Promise.all([import("../store.mjs"), import("./authVerify.js"), import("./adminAuth.js"), import("./magicHandler.mjs")]);
+    defaultHandler = createKeysHandler({ kvGet, kvSet, verifyToken, verifyAdminToken, magic: magicModule.default });
   }
   return defaultHandler(req, res);
 }
