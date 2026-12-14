@@ -133,9 +133,14 @@ test("the report is a separate function and job: it reads, writes one server-onl
   assert.doesNotMatch(policy, /ops:mirror|ops:hunter|ops:restore/);
 });
 
-test("the function's read for the restore drill: the machine secret opens only that read, never a copy or a drill", () => {
-  const fnSrc = readFileSync(new URL("../supabase/ops/mirror/index.ts", import.meta.url), "utf8");
-  assert.match(fnSrc, /return body\?\.fetch \? fetchCopy\(body\) : notFound\(\);/);
-  assert.match(fnSrc, /expiresIn: 600/);
-  assert.match(fnSrc, /if \(req\.method !== "POST" \|\| !URL_ \|\| !KEY \|\| !\(await authorised\(req\)\)\) return notFound\(\);/);
+// Changed 14.12 (late): the read for the restore drill is its own function (read.ts → `ops-restore-read`), so the
+// copy worker stays exactly the code that runs since 13:25 UTC and a fault in the read can never stop a backup.
+test("the restore drill's read is its own function: the machine secret only, a read only, and the copy worker untouched", () => {
+  const read = readFileSync(new URL("../supabase/ops/mirror/read.ts", import.meta.url), "utf8");
+  assert.match(read, /if \(req\.method !== "POST" \|\| !URL_ \|\| !KEY \|\| !\(await machine\(req\)\)\) return notFound\(\);/);
+  assert.match(read, /expiresIn: 600/);
+  assert.doesNotMatch(read, /x-upsert|method: "DELETE"|rest\/v1\/ops_mirror|githubusercontent|releases\/download/, "it writes nothing and downloads nothing");
+  const worker = readFileSync(new URL("../supabase/ops/mirror/index.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(worker, /AUTOPILOT_SECRET|fetchCopy/);
+  assert.equal(createHash("sha256").update(worker).digest("hex"), "435fb5ba9faeb8d40f21ca15515801cff7f36befc67691794004c64ae8aafcad");
 });

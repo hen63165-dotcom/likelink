@@ -2,7 +2,7 @@
 // verification against the source; reading an encrypted file alone is not a full restore").
 //   node supabase/ops/restore/drill.mjs <empty work folder>
 // On a runner, in a folder of its own, for EVERY memory file GitHub's listings promise:
-//   1. the copy is downloaded FROM THE SECOND HOME (the private bucket, through ops-mirror's read for this drill),
+//   1. the copy is downloaded FROM THE SECOND HOME (the private bucket, through the function ops-restore-read),
 //      part by part; every part's size and SHA-256 must equal the copy's manifest;
 //   2. the same file is downloaded from the source (GitHub's public address) and the two are compared byte by byte,
 //      and with the SHA-256 GitHub lists now;
@@ -80,7 +80,7 @@ export async function drill({ workDir, env = process.env, fetchImpl = fetch, log
   for (const f of files) {
     let v;
     try {
-      const copy = await (await get(fn, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${secret}` }, body: JSON.stringify({ fetch: true, tag: f.tag, name: f.name }) }, fetchImpl)).json();
+      const copy = await (await get(fn, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${secret}` }, body: JSON.stringify({ tag: f.tag, name: f.name }) }, fetchImpl)).json();
       const parts = [], bufs = [];
       for (const p of copy.parts) { const b = Buffer.from(await (await get(p.url, {}, fetchImpl)).arrayBuffer()); bufs.push(b); parts.push({ ok: b.length === p.size && sha(b) === p.sha256 }); }
       const mirrorBytes = Buffer.concat(bufs);
