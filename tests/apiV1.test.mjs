@@ -136,3 +136,18 @@ test("wired: the developers' section, the agents' description, the owner's card,
   assert.ok(readFileSync("src/components/admin/DataApiCard.jsx", "utf8").includes("mode=keys&op=control"));
   assert.ok(readFileSync("src/components/discover/magic.jsx", "utf8").includes('["create", "לסרטון"]'));
 });
+
+test("the server says which bundle it runs, and the guardian fails when that is not main's (14.12: seven hours of 404)", async () => {
+  const id = readFileSync("edge/bundle/api.id", "utf8").trim();
+  assert.match(id, /^[0-9a-f]{16}$/);
+  const bundle = readFileSync("edge/bundle/api.mjs", "utf8");
+  assert.ok(bundle.includes(`"${id}"`), "the committed bundle carries the committed id");
+  assert.ok(!bundle.includes("@@LL_BUNDLE_ID@@"), "no placeholder is left in the bundle");
+  // From the sources (tests, a Node host) the id is null: never a made-up value.
+  assert.equal(aboutV1(API_ORIGIN).server.bundle, null);
+  const guard = readFileSync("scripts/guard/repo-check.mjs", "utf8");
+  assert.match(guard, /check\("server_serves_main", got === want/);
+  assert.match(guard, /edge\/bundle\/api\.id/);
+  const build = readFileSync("scripts/edge/build.mjs", "utf8");
+  assert.ok(build.includes('writeFileSync("edge/bundle/api.id"'));
+});

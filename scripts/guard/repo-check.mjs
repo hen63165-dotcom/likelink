@@ -62,6 +62,21 @@ if (process.env.GITHUB_REF === "refs/heads/main") {
   while (live !== head && Date.now() < waitUntil) { await new Promise((r) => setTimeout(r, 30_000)); live = await liveCommit(); }
   check("site_serves_main", live === head, `live ${live.slice(0, 7) || "?"} · main ${head.slice(0, 7)}`);
 }
+// 5b. The server runs main's bundle (14.12): the API is a separate deploy from the site, pinned by hand to a
+// merge commit's bundle. On 14.12 the site published /api/v1 for seven hours while the server still ran the
+// previous bundle and answered 404. The running bundle says its own id; it must be the id committed on main.
+// After a push the re-pin takes a few minutes: wait up to 12, then a server behind main is a failed check.
+{
+  let want = "";
+  try { want = readFileSync("edge/bundle/api.id", "utf8").trim(); } catch { want = ""; }
+  const liveBundle = async () => { const v = await get(`${SITE}/api/v1?t=${Date.now()}`); try { return JSON.parse(v.text).server?.bundle || ""; } catch { return ""; } };
+  let got = await liveBundle();
+  if (process.env.GITHUB_REF === "refs/heads/main" && want) {
+    const waitUntil = Date.now() + (process.env.GITHUB_EVENT_NAME === "push" ? 12 * 60_000 : 0);
+    while (got !== want && Date.now() < waitUntil) { await new Promise((r) => setTimeout(r, 30_000)); got = await liveBundle(); }
+    check("server_serves_main", got === want, `live ${got || "?"} · main ${want}`);
+  }
+}
 const status = await get(`${API}/autopilot?mode=status`);
 check("api_answers", status.status === 200, `HTTP ${status.status}`);
 const board = await get(`${SITE}/radar/board.json?t=${Date.now()}`);
