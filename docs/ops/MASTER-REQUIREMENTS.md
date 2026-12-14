@@ -32,7 +32,7 @@ refusal is respected; Product DNA is connected nowhere before its gate; no inven
 | M-03 | Versioned, atomic publish of the 64 serving groups | a failed publish leaves the previous version whole | LIVE_VERIFIED for a good publish (run 49269906509: 81,600 listings into slot a, 64 groups fingerprinted, one switch; database read back) · a cut publish SIMULATED only | two slots, `activate` after 64 fingerprints and the total agree, one index write; a cut publish leaves the same answer as before; a missing group answers 503, never NOT_IN_MEMORY |
 | M-04 | Proven restore in isolation | counts, fingerprints and sample passports equal | LIVE_VERIFIED (real release, read only, runs 49268618298 and 49269906509: 39 days, 891,740 readings, 81,600 listings, 0 calendar gaps, 25 sample passports equal) | `restoreDrill`, a step of every memory run; a second independent home for the memory files is NOT built (only `.prev` copies on the same release) |
 | M-05 | Key rotation plan (no rotation) | written plan with restore and way back | IMPLEMENTED (a document) | docs/memory/README.md "Changing the key later"; nothing rotated |
-| M-06 | Permanent decision archive before the race's 60-day window drops a sheet | every sheet, pick, reading and grade kept elsewhere, verified | NOT_STARTED | `RACE.keepDays` 60; first sheet 5.12 leaves the window about 3.2.2027 |
+| M-06 | Permanent decision archive before the race's 60-day window drops a sheet | every sheet, pick, reading and grade kept elsewhere, verified | TESTED (SIMULATED) | `radar-v3/lib/archive.js`, `scripts/radar-v3/archive.mjs`, a step after the hunt keeps its state: `decisions.enc` on the radar-v3 release, append only, the replaced copy kept; the race's window and code untouched. First real write: the next kept hunter run |
 
 ## Priority 3 — the public API (A)
 
@@ -48,9 +48,9 @@ refusal is respected; Product DNA is connected nowhere before its gate; no inven
 
 | id | Requirement | State | What exists / what is missing |
 |---|---|---|---|
-| R-01 | Decision record per forecast (what was known, missing, version, reasons) | NOT_STARTED | sheets keep picks, bases and early flags; rejected candidates and reasons are in the encrypted view only for the day |
-| R-02 | Exact time: target day, actual reading day, delay; on-time apart from late (slack 3) | NOT_STARTED | the official frozen grade stays; a parallel research table is the work |
-| R-03 | Reproducibility record (input, pool, code, parameters, output fingerprints) | NOT_STARTED | sheet text SHA-256 exists and is printed |
+| R-01 | Decision record per forecast (what was known, missing, version, reasons) | TESTED in part | every run writes a run record (code commit, input snapshot fingerprint, parameters fingerprint, sheet fingerprint, business result). NOT recorded: the rejected candidates and their reasons (inside the frozen race run; `candidate_universe_hash: NOT_RECORDED`) |
+| R-02 | Exact time: target day, actual reading day, delay; on-time apart from late (slack 3) | TESTED (SIMULATED) | `timingRows` / `timingTable`: ON_TIME, LATE (by days), UNREAD, WAITING, NOT_DUE per horizon, hits apart; printed every run; the official grade untouched. Real numbers with the first kept run |
+| R-03 | Reproducibility record (input, pool, code, parameters, output fingerprints) | TESTED in part | every archived sheet's fingerprint is recomputed from its own text each run (`reproduce`). A full re-run of a decision from its inputs is NOT possible: the readings come from live sources and the candidate pool is not recorded |
 | R-04 | Missed winners and error classes | NOT_STARTED | lead lab, race lab, misses ledger exist as look-backs |
 | R-05 | Source value study | NOT_STARTED | giants lab measured lens lifts once (5.12) |
 | R-06 | Product relations study | NOT_STARTED | — |
