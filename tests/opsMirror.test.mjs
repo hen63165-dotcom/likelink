@@ -97,15 +97,45 @@ test("the SQL lives outside migrations, holds no secret, closes everything to vi
   assert.match(fn, /why: "drill_failed" \}, 502\)/);
 });
 
-// 14.12: the owner's control view shows the second home. The tick writes one summary row into the site's key
-// store; the key is server-only (on no browser allowlist) and holds file names, times and sizes, never a secret.
-test("the tick reports the second home to the control view: a summary of names, times and sizes in a server-only key", () => {
-  assert.match(sql, /insert into public\.kv \(key, value\) values \('ops:mirror:status', jsonb_build_object\(/);
-  assert.match(sql, /on conflict \(key\) do update set value = excluded\.value, updated_at = now\(\);/);
+// 14.12 (evening; the owner over an outside audit): the report is its own function and its own cron job. The copy
+// job is the function that runs in production since 14.12 13:25 UTC (md5 of its body read from the database:
+// 5470de72e1916ec99666fe4a0ab0ad19) and writes nothing to the summary, so a failed report can never cancel a copy.
+// Changed expectation: the test before this one asked for the summary INSIDE the tick; that was the design the
+// audit found unsafe, and it never reached the database.
+const reportSql = readFileSync(new URL("../supabase/ops/mirror_report.sql", import.meta.url), "utf8");
+const bodyOf = (text, name) => new RegExp(`function public\\.${name}\\(\\)[\\s\\S]*?as \\$\\$([\\s\\S]*?)\\$\\$;`).exec(text)[1];
+test("the copy job is exactly the function that runs in production, and it never writes the summary", () => {
+  const tick = bodyOf(sql, "ops_mirror_tick");
+  assert.equal(createHash("md5").update(tick).digest("hex"), "5470de72e1916ec99666fe4a0ab0ad19");
+  assert.doesNotMatch(tick, /public\.kv|ops:mirror:status/);
+});
+
+test("the report is a separate function and job: it reads, writes one server-only summary row, and touches nothing else", () => {
+  const rep = bodyOf(reportSql, "ops_mirror_report");
+  assert.match(reportSql, /cron\.schedule\('ops-mirror-report', '50 \* \* \* \*', 'select public\.ops_mirror_report\(\)'\)/);
+  assert.match(rep, /insert into public\.kv \(key, value\) values \('ops:mirror:status', jsonb_build_object\(/);
+  // It copies nothing, calls nothing, asks nothing and deletes nothing.
+  assert.doesNotMatch(rep, /net\.http_(get|post)|delete from|update public\.ops_mirror|insert into public\.ops_mirror/);
+  // Every way a listing can fail is named; none is read as "no files".
+  for (const st of ["NOT_ASKED", "NO_RESPONSE", "TIMED_OUT", "HTTP_ERROR", "BAD_BODY", "ERROR"]) assert.match(rep, new RegExp(`'${st}'`));
+  // No cut on the number of files.
+  assert.doesNotMatch(rep, /limit \d{2,}/);
+  // The same list of files in the copy job, the report and core.js.
+  const listed = (t) => /listed constant jsonb := '(.*)'::jsonb;/.exec(t)[1];
+  assert.equal(listed(rep), listed(bodyOf(sql, "ops_mirror_tick")));
+  // The back-out is written beside it and loses no data.
+  assert.match(reportSql, /Back out, with no data lost:[\s\S]*cron\.unschedule[\s\S]*drop function if exists public\.ops_mirror_report\(\)/);
   const handler = readFileSync(new URL("../api/_utils/keysHandler.mjs", import.meta.url), "utf8");
   assert.match(handler, /export const MIRROR_STATUS_KEY = "ops:mirror:status";/);
   const lockdown = readFileSync(new URL("../supabase/migrations/20260928000000_kv_lockdown.sql", import.meta.url), "utf8");
-  assert.doesNotMatch(lockdown, /ops:mirror|ops:hunter/);
+  assert.doesNotMatch(lockdown, /ops:mirror|ops:hunter|ops:restore/);
   const policy = readFileSync(new URL("../api/_utils/storeWritePolicy.mjs", import.meta.url), "utf8");
-  assert.doesNotMatch(policy, /ops:mirror|ops:hunter/);
+  assert.doesNotMatch(policy, /ops:mirror|ops:hunter|ops:restore/);
+});
+
+test("the function's read for the restore drill: the machine secret opens only that read, never a copy or a drill", () => {
+  const fnSrc = readFileSync(new URL("../supabase/ops/mirror/index.ts", import.meta.url), "utf8");
+  assert.match(fnSrc, /return body\?\.fetch \? fetchCopy\(body\) : notFound\(\);/);
+  assert.match(fnSrc, /expiresIn: 600/);
+  assert.match(fnSrc, /if \(req\.method !== "POST" \|\| !URL_ \|\| !KEY \|\| !\(await authorised\(req\)\)\) return notFound\(\);/);
 });

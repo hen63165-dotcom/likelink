@@ -451,7 +451,9 @@ test("look only until the owner says yes: nothing is sealed, nothing reaches the
   const crons = [...flow.matchAll(/^\s*- cron: "([^"]+)"/gm)].map((m) => m[1]);
   assert.deepEqual(crons, ["23 10 * * *", "23 14 * * *"], "the only clocks are the two recovery passes");
   const rec = flow.slice(flow.indexOf("- name: Recovery check"), flow.indexOf("- name: The open sentence model"));
-  assert.match(rec, /if: \$\{\{ github\.event_name == 'schedule' \}\}/);
+  // Changed 14.12 (evening): GitHub fired neither scheduled pass, so the database may start one with the input
+  // pass=recovery; that run takes the same first step (the check below), so the rule this line guards is kept.
+  assert.match(rec, /if: \$\{\{ \(github\.event_name == 'schedule' \|\| inputs\.pass == 'recovery'\) \}\}/);
   assert.match(rec, /"Trend radar" or \.name == "Radar V2 \(shadow\)"\) and \.status != "completed"/, "a recovery pass never runs while a radar reads");
   assert.match(rec, /\|\| echo unreadable/, "an unreadable answer is no pass");
   for (const n of ["The hunt", "Keep (encrypted files only)"]) assert.ok(flow.slice(flow.indexOf(`- name: ${n}`)).split("- name:")[1].includes("steps.rec.outputs.skip != '1'"), n);

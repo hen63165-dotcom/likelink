@@ -6,6 +6,7 @@
 // and no new data: /api/v1/check is the check, /api/v1/passport the listing's passport from the product memory,
 // /api/v1/forecasts the paid-only notice. The older /api/keys/* addresses keep working.
 
+import { mirrorHealth } from "../../../supabase/ops/mirror/health.js";
 import { FREE_KEY, KEY_TERMS, LIMITATIONS, PLANS_URL } from "./freeKey.js";
 
 export const API_V1 = Object.freeze({
@@ -226,7 +227,7 @@ const ageHours = (iso, now) => { const t = Date.parse(iso || ""); return Number.
  * and the backups with the running version. There is no single score: each area says its own state, and a
  * missing record is MISSING or NOT_REPORTED, never zero and never green.
  */
-export function controlView({ keys = null, usage = null, index = null, hunter = null, mirror = null, bundle = serverBundle(), now = Date.now() } = {}) {
+export function controlView({ keys = null, usage = null, index = null, hunter = null, mirror = null, restore = null, bundle = serverBundle(), now = Date.now() } = {}) {
   const list = keys && typeof keys === "object" ? Object.values(keys).filter(Boolean) : null;
   const live = list ? list.filter((k) => !k.revokedAt) : null;
   const updated = Date.parse(index?.coverage?.updatedAt || "");
@@ -235,9 +236,9 @@ export function controlView({ keys = null, usage = null, index = null, hunter = 
   const used = usage?.keys && typeof usage.keys === "object" ? Object.values(usage.keys).reduce((a, n) => a + (Number(n) || 0), 0) : 0;
   const hAge = ageHours(hunter?.reportedAt, now);
   const hunterView = hunter?.statuses ? { state: hAge !== null && hAge <= 30 ? "REPORTED" : "STALE", day: hunter.day, statuses: hunter.statuses, sheet: hunter.sheet === true, ordersDue: hunter.ordersDue ?? null, worldDue: hunter.worldDue ?? null, birthsDue: hunter.birthsDue ?? null, box: hunter.box || null, run: hunter.run || null, reportedAt: hunter.reportedAt, ageHours: hAge } : { state: "NOT_REPORTED" };
-  const files = Array.isArray(mirror?.files) ? mirror.files.filter((f) => f && typeof f.name === "string").slice(0, 40).map((f) => ({ tag: String(f.tag || ""), name: f.name, copiedAt: f.at || null, ageHours: ageHours(f.at, now), size: count(Number(f.size)) })) : null;
-  const mAge = ageHours(mirror?.at, now);
-  const backups = files ? { state: mAge !== null && mAge <= 3 ? "REPORTED" : "STALE", checkedAt: mirror.at || null, files, failedLast24h: count(Number(mirror.failed24h)) ?? 0 } : { state: "NOT_REPORTED" };
+  // The backups: four answers apart (supabase/ops/mirror/health.js) — is the report fresh, did the source's listings
+  // answer, is every promised file in the second home, and what has a restore really proven. No count is cut.
+  const backups = mirrorHealth({ status: mirror, restore, now });
   const business = hunterView.statuses?.BUSINESS_STATUS;
   return {
     ok: true,
@@ -255,10 +256,7 @@ export function controlView({ keys = null, usage = null, index = null, hunter = 
       ...(hunterView.state === "NOT_REPORTED" ? ["hunter_not_reported: the hunter's run has not reported its result to the server yet"] : []),
       ...(hunterView.state === "STALE" ? ["hunter_stale: the hunter's last report is older than 30 hours"] : []),
       ...(business && business !== "COMPLETE" && business !== "PARTIAL" ? [`hunter_${business.toLowerCase()}: the hunter's last morning did not complete`] : []),
-      ...(backups.state === "NOT_REPORTED" ? ["backups_not_reported: the second home has not reported its copies yet"] : []),
-      ...(backups.state === "STALE" ? ["backups_stale: the second home's last check is older than 3 hours"] : []),
-      ...(backups.failedLast24h ? ["backups_failed: a copy to the second home failed in the last 24 hours"] : []),
-      ...((files || []).some((f) => f.ageHours !== null && f.ageHours > 14 * 24) ? ["backups_old_copy: a file's newest copy is older than 14 days"] : []),
+      ...backups.attention,
     ],
   };
 }

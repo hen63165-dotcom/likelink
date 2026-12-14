@@ -90,7 +90,10 @@ test("the control view answers only the admin token or the machine secret; anyon
   assert.deepEqual([full.memory.state, full.memory.listings, full.memory.ageHours], ["FRESH", 80824, 10]);
   // 14.12: the view gained the hunter's last report and the second home's copies; with neither reported yet it
   // says so (a missing record is never green).
+  // Changed 14.12 (evening): the backups answer four things apart, so with nothing reported the view also says
+  // nothing else about them (one line, not a guess).
   assert.deepEqual(full.attention.map((x) => x.split(":")[0]), ["hunter_not_reported", "backups_not_reported"]);
+  assert.deepEqual([full.backups.report.state, full.backups.completeness.state, full.backups.restore.full.state], ["NOT_REPORTED", "UNKNOWN", "NOT_PROVEN"]);
   // No key, hash, user id or e-mail leaves the server.
   assert.doesNotMatch(JSON.stringify(full), /h1|h2|"u1"|userId|@/);
 });
@@ -177,17 +180,32 @@ test("the hunter reports its statuses through a machine-only door, cleaned; the 
   const ok = await post(body, "machine-secret-1234567890");
   assert.deepEqual([ok.code, ok.body.business], [200, "PARTIAL"]);
   assert.doesNotMatch(JSON.stringify(h.kv.get(HUNTER_STATUS_KEY)), /product name/);
-  h.kv.set(MIRROR_STATUS_KEY, { at: new Date(NOW - 20 * 60_000).toISOString(), failed24h: 0, files: [{ tag: "product-memory", name: "2026-12.enc", at: new Date(NOW - 3_600_000).toISOString(), size: 2765076 }] });
+  // Changed 14.12 (evening): the summary is the report function's (v 2): the source's listings with every promised
+  // file, what the second home holds, the drills. The old shape (a list of copies and a failure count) could say
+  // "fresh, zero failures" with files missing, so it is no longer read at all.
+  const D = (n) => `sha256:${String(n).padStart(64, "0")}`;
+  const A = (name, n, copied = true) => ({ name, digest: D(n), size: 100 + n, updated: new Date(NOW - 30 * 3_600_000).toISOString(), copy: copied ? { ok: true, at: new Date(NOW - 3_600_000).toISOString() } : null, call: null });
+  const listings = [{ tag: "product-memory", state: "OK", assets: [A("index.enc", 1), A("2026-12.enc", 2)] }, { tag: "radar", state: "OK", assets: [A("state.enc", 3)] }, { tag: "radar-v2", state: "OK", assets: [A("state-v2.enc", 4)] }, { tag: "radar-v3", state: "OK", assets: [A("hunter.enc", 5)] }];
+  h.kv.set(MIRROR_STATUS_KEY, { v: 2, at: new Date(NOW - 20 * 60_000).toISOString(), askedAt: new Date(NOW - 35 * 60_000).toISOString(), failed24h: 0, listings, drills: [], have: [{ tag: "product-memory", name: "2026-12.enc", digest: D(2), at: new Date(NOW - 3_600_000).toISOString(), size: 2765076 }] });
   const v = (await h.call({ op: "control", auth: "admin-token" })).body;
   assert.deepEqual([v.hunter.state, v.hunter.statuses.BUSINESS_STATUS, v.hunter.ordersDue, v.hunter.run], ["REPORTED", "PARTIAL", 1, "49275476747"]);
-  assert.deepEqual([v.backups.state, v.backups.files.length, v.backups.files[0].ageHours], ["REPORTED", 1, 1]);
+  assert.deepEqual([v.backups.report.state, v.backups.source.state, v.backups.completeness.state, v.backups.completeness.expected, v.backups.copies.files[0].ageHours], ["FRESH", "READ", "COMPLETE", 5, 1]);
+  // A complete set is not a proven restore: the view says so until the drill reports.
+  assert.deepEqual([v.backups.restore.full.state, v.attention.filter((a) => a.startsWith("restore_")).length], ["NOT_PROVEN", 1]);
+  // The restore drill's report: the machine only; then the view says PROVEN for those files.
+  const rpost = async (b, auth) => { const req = { method: "POST", url: "/api/store?mode=keys&op=restore-status", headers: auth ? { authorization: `Bearer ${auth}` } : {}, body: b }; const res = { code: 200, headers: {}, body: null, status(c) { this.code = c; return this; }, setHeader() {}, json(o) { this.body = o; }, end() {} }; await h.handler(req, res); return res; };
+  const rfiles = listings.flatMap((l) => l.assets.map((a) => ({ tag: l.tag, name: a.name, digest: a.digest.slice(7), bytesEqualSource: true, opened: true, checked: true })));
+  assert.equal((await rpost({ files: rfiles }, "admin-token")).code, 404);
+  assert.equal((await rpost({ files: [{ tag: "x", name: "../etc", digest: "zz" }] }, "machine-secret-1234567890")).code, 400);
+  assert.equal((await rpost({ run: "123456789", files: rfiles }, "machine-secret-1234567890")).code, 200);
+  assert.equal((await h.call({ op: "control", auth: "admin-token" })).body.backups.restore.full.state, "PROVEN");
   assert.equal(v.versions.api, "v1");
   assert.ok(!("score" in v) && !("health" in v), "four areas, no single score");
   // PARTIAL is said as it is and is not an alarm; a morning that did not complete is.
   assert.ok(!v.attention.some((a) => a.startsWith("hunter_")));
   assert.ok(controlView({ hunter: { ...h.kv.get(HUNTER_STATUS_KEY), statuses: { ...body.statuses, BUSINESS_STATUS: "BLOCKED" } }, now: NOW }).attention.some((a) => a.startsWith("hunter_blocked")));
   assert.ok(controlView({ hunter: { ...h.kv.get(HUNTER_STATUS_KEY), reportedAt: new Date(NOW - 40 * 3_600_000).toISOString() }, now: NOW }).attention.some((a) => a.startsWith("hunter_stale")));
-  assert.ok(controlView({ mirror: { at: new Date(NOW - 5 * 3_600_000).toISOString(), files: [] }, now: NOW }).attention.some((a) => a.startsWith("backups_stale")));
+  assert.ok(controlView({ mirror: { v: 2, at: new Date(NOW - 5 * 3_600_000).toISOString(), listings: [] }, now: NOW }).attention.some((a) => a.startsWith("backups_stale")));
   assert.equal(cleanHunterStatus(null), null);
   const wf = readFileSync(".github/workflows/radar-v3.yml", "utf8");
   assert.match(wf, /- name: Report the result to the owner's control view\n        if: \$\{\{ always\(\) && github\.ref == 'refs\/heads\/main' .*\n        continue-on-error: true/);

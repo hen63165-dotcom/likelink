@@ -1,0 +1,45 @@
+# 🛟 The full restore drill (supabase/ops/restore/drill.mjs; the owner, 14.12). Every memory file is downloaded from
+# the SECOND HOME (the site's private bucket), compared byte by byte with the source on GitHub, and opened with its
+# own key, in a folder of its own on this runner. Read only: nothing is written to a release, to the bucket or to
+# a radar. Counts and short hashes in the log. From main the result goes to the owner's control view.
+# Weekly (about 50 MB from the bucket a run: the free plan's storage egress is 5 GB a month), and by hand.
+name: Restore drill
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 15 * * 0"
+  push:
+    branches: ["claude/restore-drill**"]
+    paths:
+      - supabase/ops/restore/**
+      - supabase/ops/mirror/**
+      - .github/workflows/restore-drill.yml
+permissions:
+  contents: read
+concurrency:
+  group: restore-drill
+  cancel-in-progress: false
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore every memory file from the second home, compare with the source, open with its key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          RADAR_V2_STATE_KEY: ${{ secrets.RADAR_V2_STATE_KEY }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+          OPS_MIRROR_URL: https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/ops-mirror
+          RESTORE_STATUS_URL: ${{ github.ref == 'refs/heads/main' && 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=restore-status' || '' }}
+        run: |
+          set -o pipefail
+          node supabase/ops/restore/drill.mjs "$RUNNER_TEMP/restore-drill" | tee "$RUNNER_TEMP/drill.txt"
+      - if: always()
+        run: |
+          { echo "### Restore drill"; echo '```'; cat "$RUNNER_TEMP/drill.txt" 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
