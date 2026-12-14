@@ -15,7 +15,7 @@ const world = ({ mirror = bytes, source = bytes, listing = bytes, noCopy = [] } 
   const res = (body, status = 200) => ({ ok: status < 300, status, json: async () => body, arrayBuffer: async () => body });
   let m;
   if ((m = /api\.github\.com\/repos\/.+\/releases\/tags\/(.+)$/.exec(url))) return res({ assets: [...Object.keys(listing).filter((k) => k.startsWith(`${m[1]}/`)).map(asset), { name: "board-public.json", digest: "sha256:00", size: 1 }] });
-  if (/functions\/v1\/ops-mirror/.test(url)) {
+  if (/functions\/v1\/ops-restore-read/.test(url)) {
     const b = JSON.parse(init.body); const k = `${b.tag}/${b.name}`;
     assert.equal(init.headers.authorization, "Bearer machine-secret-123", "the machine secret, never another");
     if (noCopy.includes(k)) return res({ ok: false, why: "no_copy" }, 404);
@@ -27,7 +27,7 @@ const world = ({ mirror = bytes, source = bytes, listing = bytes, noCopy = [] } 
   throw new Error(`unexpected ${url}`);
 };
 const open = { state: () => ({ opened: true, checked: true, inside: { files: 3, unparsed: 0 } }), v2: () => ({ opened: true, checked: true }), memory: (buf) => (buf.equals(bytes["product-memory/index.enc"]) ? { shards: { "2026-12": {} }, files: { "2026-12": { sha256: sha(bytes["product-memory/2026-12.enc"]) } } } : { days: {} }) };
-const env = { AUTOPILOT_SECRET: "machine-secret-123", OPS_MIRROR_URL: "https://x.test/functions/v1/ops-mirror" };
+const env = { AUTOPILOT_SECRET: "machine-secret-123", OPS_MIRROR_URL: "https://x.test/functions/v1/ops-restore-read" };
 const run = (o = {}, opener = open) => { const lines = []; return drill({ workDir: mkdtempSync(join(tmpdir(), "drill-")), env, fetchImpl: world(o), log: (l) => lines.push(l), open: opener }).then((r) => ({ ...r, lines })); };
 
 test("every promised file comes from the second home, equals the source and opens with its key → proven", async () => {

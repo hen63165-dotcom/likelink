@@ -35,7 +35,7 @@ jobs:
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
           RADAR_V2_STATE_KEY: ${{ secrets.RADAR_V2_STATE_KEY }}
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
-          OPS_MIRROR_URL: https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/ops-mirror
+          OPS_MIRROR_URL: https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/ops-restore-read
           RESTORE_STATUS_URL: ${{ github.ref == 'refs/heads/main' && 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=restore-status' || '' }}
         run: |
           set -o pipefail
