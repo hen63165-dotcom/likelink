@@ -35,7 +35,7 @@ import {
   ERRORS, FREE_KEY, KEY_TERMS, PLANS_URL, RULE_TEXT, allowance, israelDay, isKeyShape, keyAnswer, morningUntil,
   memoryAllowance, nextIsraelMidnight, usageAfter, usageAfterMemory, usageOf,
 } from "../../src/lib/keys/freeKey.js";
-import { COMMERCIAL, accuracyView, alertsView, changesView, competitionView, demandView, evidenceView, forecastView, opportunitiesView, productView } from "../../src/lib/keys/commercial.js";
+import { COMMERCIAL, FEEDBACK, HOOKS, accuracyView, alertsView, changesView, checkFeedback, checkHook, feedbackView, hookEvent, competitionView, demandView, evidenceView, forecastView, opportunitiesView, productView } from "../../src/lib/keys/commercial.js";
 
 export const KEYS_KEY = "keys:free";
 export const USAGE_KEY = "keys:free:usage";
@@ -47,6 +47,24 @@ export const MIRROR_STATUS_KEY = "ops:mirror:status";
 // What the weekly restore drill proved (written by its run, machine only).
 export const RESTORE_STATUS_KEY = "ops:restore:status";
 export const MEMORY_INDEX_KEY = "memory:serve:index";
+// A key's webhook and the partners' own reports (server-only kv keys; src/lib/keys/commercial.js).
+export const HOOKS_KEY = "keys:hooks";
+// The API's availability as an outside probe saw it (written by the guardian's run on GitHub, machine only).
+export const UPTIME_KEY = "ops:api:uptime";
+export const UPTIME_DAYS = 35;
+/** The availability record as it is published (pure): probes counted, never a percentage from under 24 probes. */
+export function uptimeView(stored) {
+  const days = stored && typeof stored.days === "object" && stored.days ? stored.days : {};
+  const names = Object.keys(days).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  const ok = names.reduce((t, d) => t + (Number(days[d].ok) || 0), 0), fail = names.reduce((t, d) => t + (Number(days[d].fail) || 0), 0);
+  return {
+    status: ok + fail ? "MEASURED" : "NOT_MEASURED", from: names[0] || null, to: names.at(-1) || null, probes: ok + fail, answered: ok, failed: fail,
+    answered_pct: ok + fail >= 24 ? Math.round((ok / (ok + fail)) * 10000) / 100 : null,
+    measured_by: "one request to this address from a GitHub runner on each run of the repository's guardian (about hourly when GitHub starts it, and on every push)",
+    limitations: ["it counts the probes that were made; an hour without a probe is unmeasured, not available", "a percentage is printed only from 24 probes", "one outside vantage point"],
+  };
+}
+export const FEEDBACK_KEY = "keys:feedback";
 export const memoryGroupKey = (g) => `memory:serve:${g}`;
 export const memorySlotKey = (slot, g) => `memory:serve:${slot}:${g}`;
 const allGroups = () => Array.from({ length: SERVE.groups }, (_, i) => String(i).padStart(2, "0"));
@@ -202,6 +220,53 @@ export function createKeysHandler({
     return json({ ...publicPassport(id, group && typeof group === "object" ? group[id] : null, index.coverage || {}), usage: { today: next.keys[rec.id], perDay: FREE_KEY.perDay, resetsAt: nextIsraelMidnight(t) } });
   }
 
+  const hooksMap = async () => { const v = await kvGet(HOOKS_KEY); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
+  const feedbackList = async () => { const v = await kvGet(FEEDBACK_KEY); return Array.isArray(v) ? v : []; };
+  // Deliveries are signed with a secret derived from a server secret, the key's id and the day the webhook was set.
+  const hookRoot = () => { const e = rawEnv || process.env; return e.STORE_SIGN_SECRET || e.AUTOPILOT_SECRET || ""; };
+  const hookSecret = (keyId, at) => `llh_${crypto.createHmac("sha256", hookRoot()).update(`hook|${keyId}|${at}`).digest("base64url")}`;
+
+  /**
+   * 🔔 Webhook deliveries, right after the memory's new copy was switched in (called by memoryPut's activate). One
+   * POST per listing the radar read since the last delivery; a redirect is never followed; a failed delivery is
+   * tried again at the next run and the webhook pauses after HOOKS.maxFails in a row. Bounded by a time budget:
+   * what did not fit waits for the next run and is counted, never dropped silently.
+   */
+  async function deliverHooks() {
+    const out = { hooks: 0, sent: 0, failed: 0, waiting: 0 };
+    if (!hookRoot() || typeof fetchImpl !== "function") return out;
+    const hooks = await hooksMap();
+    const ids = Object.keys(hooks).filter((k) => !hooks[k].paused);
+    if (!ids.length) return out;
+    const started = now();
+    let calls = 0;
+    for (const keyId of ids) {
+      const h = hooks[keyId];
+      out.hooks += 1;
+      for (const item of h.items || []) {
+        if (now() - started > HOOKS.budgetMs || calls >= HOOKS.perRun) { out.waiting += 1; continue; }
+        const got = await passportOf(item).catch(() => ({}));
+        const ev = hookEvent(got.passport, h.sent?.[item] || null);
+        if (!ev) continue;
+        const body = JSON.stringify({ ...ev, sent_at: new Date(now()).toISOString() });
+        calls += 1;
+        let ok = false, code = "error";
+        try {
+          const r = await fetchImpl(h.url, { method: "POST", redirect: "manual", headers: { "content-type": "application/json", "user-agent": "LikeLink-Webhook/1", "x-likelink-signature": `sha256=${crypto.createHmac("sha256", hookSecret(keyId, h.at)).update(body).digest("hex")}` }, body, signal: AbortSignal.timeout(HOOKS.timeoutMs) });
+          code = `http_${r.status}`; ok = r.status >= 200 && r.status < 300;
+        } catch (e) { code = e?.name === "TimeoutError" ? "timeout" : "error"; }
+        h.last = { at: new Date(now()).toISOString(), item, result: ok ? "DELIVERED" : "FAILED", code };
+        if (ok) { h.sent = { ...(h.sent || {}), [item]: ev.read_on }; h.fails = 0; h.delivered = (h.delivered || 0) + 1; out.sent += 1; }
+        else { h.fails = (h.fails || 0) + 1; out.failed += 1; if (h.fails >= HOOKS.maxFails) { h.paused = true; break; } }
+      }
+    }
+    // Only the delivery fields of hooks that still exist are written back (a webhook set or removed meanwhile wins).
+    const fresh = await hooksMap();
+    for (const k of ids) if (fresh[k] && fresh[k].at === hooks[k].at) fresh[k] = { ...fresh[k], sent: hooks[k].sent, fails: hooks[k].fails, delivered: hooks[k].delivered, last: hooks[k].last, ...(hooks[k].paused ? { paused: true } : {}) };
+    await kvSet(HOOKS_KEY, fresh);
+    return out;
+  }
+
   /**
    * 🏢 The commercial surface (src/lib/keys/commercial.js). Views read from the memory or the board ask the store
    * nothing: their own daily allowance, and answered during the radar's morning reading. /competition and
@@ -223,7 +288,33 @@ export function createKeysHandler({
     const resetsAt = nextIsraelMidnight(t);
     if (!gate.allowed) return json({ ok: false, error: gate.reason, message: ERRORS[gate.reason], resetsAt }, 429);
     let view;
-    if (["product", "history", "demand", "changes"].includes(op)) {
+    if (op === "alerts" && req.method !== "GET") {
+      // The key's own webhook: set (POST) or removed (DELETE). The signing secret is derived, shown once, never stored.
+      const hooks = await hooksMap();
+      if (req.method === "DELETE") { delete hooks[rec.id]; await kvSet(HOOKS_KEY, hooks); view = { ...alertsView({ site: API_ORIGIN, hook: null, ready: Boolean(hookRoot()) }), removed: true }; }
+      else {
+        if (!hookRoot()) return json({ ok: false, error: "alerts_not_ready", message: ERRORS.alerts_not_ready }, 503);
+        const c = checkHook(await readBody(req).catch(() => null));
+        if (!c.ok) return json({ ok: false, error: c.why, message: ERRORS[c.why] }, 400);
+        const at = new Date(t).toISOString();
+        hooks[rec.id] = { url: c.url, host: c.host, items: c.items, at, sent: {}, fails: 0, delivered: 0 };
+        await kvSet(HOOKS_KEY, hooks);
+        if ((await hooksMap())[rec.id]?.at !== at) return json({ ok: false, error: "read_back_failed" }, 500);
+        view = { ...alertsView({ site: API_ORIGIN, hook: hooks[rec.id], ready: true }), secret: hookSecret(rec.id, at), secret_note: "Shown once. Setting the webhook again makes a new secret." };
+      }
+    } else if (op === "feedback" && req.method === "POST") {
+      const c = checkFeedback(await readBody(req).catch(() => null));
+      if (!c.ok) return json({ ok: false, error: c.why, message: ERRORS[c.why] }, 400);
+      const list = await feedbackList();
+      const row = { k: rec.id, item: c.item, outcome: c.outcome, note: c.note, at: new Date(t).toISOString() };
+      const nextList = [row, ...list].slice(0, FEEDBACK.keep);
+      await kvSet(FEEDBACK_KEY, nextList);
+      const back = await feedbackList();
+      if (back[0]?.at !== row.at || back[0]?.k !== rec.id) return json({ ok: false, error: "read_back_failed" }, 500);
+      view = feedbackView({ stored: row, mine: back.filter((r) => r.k === rec.id).length });
+    } else if (op === "feedback") view = feedbackView({ mine: (await feedbackList()).filter((r) => r.k === rec.id).length });
+    else if (op === "alerts") view = alertsView({ site: API_ORIGIN, hook: (await hooksMap())[rec.id] || null, ready: Boolean(hookRoot()) });
+    else if (["product", "history", "demand", "changes"].includes(op)) {
       const text = String(url.searchParams.get("item") || "").trim().slice(0, 300);
       const id = /^\d{6,20}$/.test(text) ? text : (/aliexpress\.[a-z.]+\/item\/(\d{6,20})\.html/i.exec(text) || [])[1] || null;
       if (!id) return json({ ok: false, error: "item_required", message: { he: "שלחו מספר פריט של אליאקספרס או קישור לעמוד הפריט.", en: "Send an AliExpress item number or a link to the item's page." } }, 400);
@@ -239,7 +330,7 @@ export function createKeysHandler({
       const locked = accessOf((await kvGet("marketplace:settings").catch(() => null)) || {}, { now: t }).locked;
       const board = stored ? sanitizeBoard(locked ? teaserBoard(stored) : stored) : null;
       view = op === "accuracy" ? accuracyView(board, { now: t }) : opportunitiesView(board, { locked, plans: PLANS_URL });
-    } else view = op === "forecast" ? forecastView({ plans: PLANS_URL }) : alertsView({ site: API_ORIGIN });
+    } else view = forecastView({ plans: PLANS_URL });
     const next = usageAfterMemory(usage, rec.id);
     await kvSet(USAGE_KEY, next);
     return json({ ...view, usage: { memoryReadsToday: next.mem[rec.id], memoryReadsPerDay: COMMERCIAL.memoryPerDay, resetsAt } });
@@ -351,7 +442,9 @@ export function createKeysHandler({
       await kvSet(MEMORY_INDEX_KEY, { version: SERVE.version, slot: a.slot, previousSlot: servedSlot, items: rows, coverage: { firstDay: String(c.firstDay || "").slice(0, 10), lastDay: String(c.lastDay || "").slice(0, 10), updatedAt: new Date(now()).toISOString() } });
       const back = await kvGet(MEMORY_INDEX_KEY);
       if (back?.slot !== a.slot) return json({ ok: false, error: "read_back_failed" }, 500);
-      return json({ ok: true, activated: a.slot, previous: servedSlot, rows });
+      // The switch is done and stays done whatever the deliveries do.
+      const hooks = await deliverHooks().catch(() => ({ error: "delivery_failed" }));
+      return json({ ok: true, activated: a.slot, previous: servedSlot, rows, hooks });
     }
     const slot = body?.slot;
     if (slot !== undefined && (!SLOTS.includes(slot) || slot === servedSlot)) return json({ ok: false, error: "slot_not_free" }, 409);
@@ -394,7 +487,22 @@ export function createKeysHandler({
       }
       if (op === "about" && req.method === "GET") {
         res.setHeader?.("Cache-Control", "public, max-age=300");
-        return jsonCors(res, aboutV1(API_ORIGIN), 200, req);
+        return jsonCors(res, { ...aboutV1(API_ORIGIN), availability: uptimeView(await kvGet(UPTIME_KEY).catch(() => null)) }, 200, req);
+      }
+      if (op === "uptime") {
+        // The guardian's outside probe reports here (machine only; anyone else gets the unknown-address answer).
+        if (req.method !== "POST" || !isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean))) return json({ ok: false, error: "not_found" }, 404);
+        const b = await readBody(req).catch(() => null);
+        if (typeof b?.ok !== "boolean") return json({ ok: false, error: "bad_report" }, 400);
+        const day = new Date(now()).toISOString().slice(0, 10);
+        const cur = await kvGet(UPTIME_KEY).catch(() => null);
+        const days = cur && typeof cur.days === "object" && cur.days ? { ...cur.days } : {};
+        const d = { ok: Number(days[day]?.ok) || 0, fail: Number(days[day]?.fail) || 0 };
+        if (b.ok) d.ok += 1; else d.fail += 1;
+        days[day] = d;
+        for (const k of Object.keys(days).sort().slice(0, -UPTIME_DAYS)) delete days[k];
+        await kvSet(UPTIME_KEY, { days, lastAt: new Date(now()).toISOString(), lastOk: b.ok });
+        return json({ ok: true, day, ...d });
       }
       if (op === "control") {
         // The owner's control view: the admin token or the machine secret; anyone else gets the unknown address.
@@ -427,7 +535,8 @@ export function createKeysHandler({
         return json({ ok: true, files: clean.files.length });
       }
       if ([...COMMERCIAL.memory, ...COMMERCIAL.store].includes(op)) {
-        if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
+        const allowed = op === "alerts" ? ["GET", "POST", "DELETE"] : op === "feedback" ? ["GET", "POST"] : ["GET"];
+        if (!allowed.includes(req.method)) return json({ ok: false, error: "method_not_allowed" }, 405);
         return await commercial(op, req, url, json, res);
       }
       if (op === "forecasts") {

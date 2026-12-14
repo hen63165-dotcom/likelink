@@ -47,7 +47,8 @@ test("the ten addresses exist under /api/v1, in the description, the OpenAPI fil
     assert.ok(doc.paths[`/api/v1/${n}`]?.get, n);
     assert.ok(about.endpoints.some((e) => e.id === n && ["memory", "store"].includes(e.reads)), n);
   }
-  assert.deepEqual([...COMMERCIAL.memory, ...COMMERCIAL.store].sort(), [...TEN].sort());
+  // Changed 14.12 (night): /feedback joined the ten (a partner's own report; tests/apiBuildRest.test.mjs).
+  assert.deepEqual([...COMMERCIAL.memory, ...COMMERCIAL.store].sort(), [...TEN, "feedback"].sort());
   assert.equal(about.limits.memoryReadsPerDay, COMMERCIAL.memoryPerDay);
 });
 
@@ -134,16 +135,21 @@ test("accuracy: every statement with its numbers and bar; the ones below their b
   assert.ok(a.statements.every((s) => ["PROVEN", "NOT_MET", "IN_TEST", "RAW"].includes(s.status) && s.id));
   assert.equal(Object.values(a.summary).reduce((x, y) => x + y, 0), a.statements.length, "the summary counts every statement");
   assert.ok(a.statements.some((s) => s.status !== "PROVEN"), "what is not proven is in the list");
-  assert.deepEqual([a.time_advantage.status, a.by_category_and_country.status], ["NOT_AVAILABLE", "NOT_AVAILABLE"]);
+  // Changed 14.12 (night): the split is two parts now. By category is served from the board's own record when it
+  // carries one (this board carries none); by country stays unavailable: one market.
+  assert.deepEqual([a.time_advantage.status, a.by_category.status, a.by_country.status], ["NOT_AVAILABLE", "NOT_AVAILABLE", "NOT_AVAILABLE"]);
   assert.equal(accuracyView(null).status, "NOT_AVAILABLE");
   assert.doesNotMatch(JSON.stringify(a), /best|number one|guarantee|the only one/i);
 });
 
-test("forecast and alerts say what exists: sealed forecasts are not sent on this key, a push is not built", () => {
+test("forecast and alerts say what exists: sealed forecasts are not sent on this key; a webhook is NOT_SET until the key sets one", () => {
   const f = forecastView({ plans: "P" });
   assert.deepEqual([f.status, f.sealed_forecasts.on_api_key.status, f.public_record], ["PAID_ONLY_NOT_ON_THIS_KEY", "NOT_AVAILABLE", "/api/v1/accuracy"]);
   const al = alertsView({ site: "S" });
-  assert.deepEqual([al.status, al.today.map((t) => t.way)], ["NOT_AVAILABLE", ["poll", "on the site"]]);
+  // Changed 14.12 (night): webhook delivery was built, so /alerts says the key's own webhook state (NOT_SET here)
+  // and NOT_AVAILABLE only when the server could not sign a delivery.
+  assert.deepEqual([al.status, al.also.map((t) => t.way)], ["NOT_SET", ["poll", "on the site"]]);
+  assert.equal(alertsView({ site: "S", ready: false }).status, "NOT_AVAILABLE");
   // Views carry nothing invented: no score, no probability, no sales figure.
   assert.doesNotMatch(JSON.stringify([productView({}), demandView({}), f, al]), /"score"|probability|"sales"/);
 });

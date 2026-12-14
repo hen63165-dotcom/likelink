@@ -15,7 +15,7 @@ export const COMMERCIAL = Object.freeze({
   version: "commercial-1",
   // Read from the product memory or the board only: no store reading, so they have their own daily allowance and
   // are answered during the radar's morning reading too.
-  memory: Object.freeze(["product", "history", "demand", "changes", "opportunities", "accuracy", "alerts", "forecast"]),
+  memory: Object.freeze(["product", "history", "demand", "changes", "opportunities", "accuracy", "alerts", "forecast", "feedback"]),
   // Measured at the store at the moment of the call: the same allowance as a check.
   store: Object.freeze(["competition", "evidence"]),
   memoryPerDay: 1000,
@@ -52,7 +52,7 @@ export function demandView(passport) {
     ...base("demand", p.item),
     status: p.status === "IN_MEMORY" && d ? "AVAILABLE" : p.status === "IN_MEMORY" ? "NOT_MEASURED" : "NOT_IN_MEMORY",
     demand: d ? { state: d.state_at_last_reading, measured_on: d.last_day, readings: d.readings, change: d.change_between_first_and_last_reading || null, kind: d.kind, value_status: d.status } : null,
-    acceleration: NA("Only the first and the last reading are served; the daily series stays in the memory's files.", "when the daily series is served"),
+    acceleration: p.acceleration || NA(p.series ? "Fewer than 4 order readings over 6 days for this listing." : "The serving copy for this listing carries no day-by-day series yet.", p.series ? "when the listing has 4 order readings over 6 days" : "after the memory's next morning run"),
     versus_similar_products: NA("Needs the cross-seller identity, which is behind its gate.", "after the identity gate passes"),
     limitations: ["demand is the store's own 30-day order count for this listing, reported as a state and a change; it is not a count of unique buyers", "a day without a reading is unread, never zero", ...(p.limitations || []).slice(0, 2)],
     memory: p.memory || null,
@@ -80,11 +80,29 @@ export function changesView(passport, since) {
     status: readSince ? "AVAILABLE" : "NO_READING_SINCE",
     since, read_since: readSince, last_read_by_radar: p.last_read_by_radar || null,
     changes,
-    resolution: "aggregate",
-    day_by_day: NA("The served copy holds each listing's first, last and usual values; the day-by-day series stays in the memory's files.", "when the daily series is served"),
+    resolution: p.series ? "daily" : "aggregate",
+    day_by_day: p.series ? dayByDay(p.series, since) : NA("The serving copy for this listing carries no day-by-day series yet.", "after the memory's next morning run"),
     limitations: ["NO_READING_SINCE means the radar has not read the listing after that day: it is not a statement that nothing changed", ...(p.limitations || []).slice(0, 3)],
     memory: p.memory || null,
   };
+}
+
+/** The days read after `since`, each with what changed against the reading before it (pure). */
+function dayByDay(series, since) {
+  const out = [];
+  let lastP = null, lastS = null;
+  for (const pt of series) {
+    if (pt.day > since) {
+      const row = { day: pt.day };
+      if (pt.price_ils !== null && lastP !== null && pt.price_ils !== lastP) row.price = { from: lastP, to: pt.price_ils, pct: Math.round(((pt.price_ils - lastP) / lastP) * 1000) / 10 };
+      if (pt.demand_state !== null && lastS !== null && pt.demand_state !== lastS) row.demand_state = { from: lastS, to: pt.demand_state };
+      if (pt.demand_change_pct !== null && pt.demand_change_pct !== 0) row.demand_change_pct = pt.demand_change_pct;
+      out.push({ ...row, changed: Object.keys(row).length > 1 });
+    }
+    if (pt.price_ils !== null) lastP = pt.price_ils;
+    if (pt.demand_state !== null) lastS = pt.demand_state;
+  }
+  return { status: "AVAILABLE", days_read: out.length, days_changed: out.filter((d) => d.changed).length, days: out, kind: "VERIFIED_FACT", note: "A day missing from the list was not read; it is not a day without change." };
 }
 
 /** /competition — how many search results the name returns, against the radar's line (a check's measurement). */
@@ -144,10 +162,22 @@ export function accuracyView(board, { now = Date.now() } = {}) {
     board_at: kit.boardAt, summary: kit.summary, bars: kit.bars,
     statements: kit.claims.map((c) => ({ id: c.id, status: c.status, horizon_days: c.h ?? null, statement: c.statement?.en || null, numbers: c.data || null, test: c.test || null, bar: c.bar || null })),
     read_as: { PROVEN: "met the bar written in advance", NOT_MET: "graded and below its bar", IN_TEST: "sealed and still being graded; no result is claimed", RAW: "a raw count shown as it is" },
-    by_category_and_country: NA("The graded record is not yet split by category or country: the samples are too small to split.", "when a category holds enough graded calls"),
+    by_category: byCategoryView(board),
+    by_country: NA("Every graded call is from one marketplace shipped to one country.", "when a second market's calls are graded"),
     time_advantage: NA("The lead time against an outside clock is registered as an experiment (EXP-003) and has no result yet.", "after its sealed reading day"),
     verify: kit.verify?.run || null,
     limitations: ["every bar was written before its result was read", "IN_TEST and NOT_MET are shown beside PROVEN; nothing is left out"],
+  };
+}
+
+/** The new-product calls' record per shop category, raw. A rate is said only from 20 graded calls; under it the counts stand alone. */
+export function byCategoryView(board, { min = 20 } = {}) {
+  const rows = (Array.isArray(board?.fresh?.byCategory) ? board.fresh.byCategory : []).filter((c) => c && c.calls > 0);
+  if (!rows.length) return NA("The board carries no per-category record (it is kept for the radar's new-product calls, and shown once calls exist).", "when the board carries graded new-product calls by category");
+  return {
+    status: rows.some((c) => c.graded > 0) ? "AVAILABLE" : "NO_GRADED_RECORD", book: "new products", rate_from_graded: min,
+    categories: rows.map((c) => ({ category: c.category, calls: c.calls, graded: c.graded, hits: c.hits, hit_rate_pct: c.graded >= min ? Math.round((c.hits / c.graded) * 1000) / 10 : null })),
+    note: `Counts as they are. A hit rate is printed only from ${min} graded calls in a category; a smaller sample proves nothing.`,
   };
 }
 
@@ -161,10 +191,71 @@ export function forecastView({ plans = "" } = {}) {
   };
 }
 
-/** /alerts — what exists today, said as it is. */
-export function alertsView({ site = "" } = {}) {
+/** /alerts — the key's own webhook as it stands (GET), and how to set one. */
+export function alertsView({ site = "", hook = null, ready = true } = {}) {
   return {
-    ...base("alerts"), ...NA("Push delivery to an outside system (a webhook) is not built.", "when webhook delivery is built"),
-    today: [{ way: "poll", address: "/api/v1/changes?item=<item>&since=<YYYY-MM-DD>", what: "what changed for one listing since a day" }, { way: "on the site", address: `${site}/watch`, what: "a phone alert when a followed product's price is really under its usual recorded price" }],
+    ...base("alerts"),
+    status: !ready ? "NOT_AVAILABLE" : hook ? "ACTIVE" : "NOT_SET",
+    ...(ready ? {} : { why: "The server has no signing secret configured, so a delivery could not be signed.", available_when: "when the server's signing secret is set" }),
+    webhook: hook ? { host: hook.host, items: hook.items, set_at: hook.at, paused: Boolean(hook.paused), failures_in_a_row: hook.fails || 0, last_delivery: hook.last || null, delivered: hook.delivered || 0 } : null,
+    how: {
+      set: { method: "POST", address: "/api/v1/alerts", body: { url: "https://your-server.example/hook", items: ["<item number>"] }, answer: "the signing secret, shown once" },
+      remove: { method: "DELETE", address: "/api/v1/alerts" },
+      delivery: `One POST per listing after the memory's morning run read it again: { event: "listing_read", item, changes }. Header X-LikeLink-Signature: sha256=<HMAC-SHA256 of the body with your secret>. Up to ${HOOKS.items} listings a key.`,
+      when: "Once a day, right after the product memory's new copy is switched in. It is a daily alert, not a live one.",
+      failure: `A delivery that fails is tried again at the next morning's run; after ${HOOKS.maxFails} failures in a row the webhook is paused until it is set again.`,
+    },
+    also: [{ way: "poll", address: "/api/v1/changes?item=<item>&since=<YYYY-MM-DD>", what: "what changed for one listing since a day" }, { way: "on the site", address: `${site}/watch`, what: "a phone alert when a followed product's price is really under its usual recorded price" }],
+    limitations: ["an alert says the radar read the listing again and what differs; it is not advice", "only listings the radar reads are alerted; a listing it does not read stays silent, which says nothing about the product"],
+  };
+}
+
+export const HOOKS = Object.freeze({ items: 20, maxFails: 5, perRun: 200, budgetMs: 15_000, timeoutMs: 4_000 });
+const ITEM = /^\d{6,20}$/;
+
+/** A webhook request, checked (pure): https, a public host name, the default port, no credentials; ≤ 20 item numbers. */
+export function checkHook(body = {}) {
+  let u;
+  try { u = new URL(String(body?.url || "")); } catch { return { ok: false, why: "bad_url" }; }
+  const h = u.hostname.toLowerCase();
+  const named = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(h);
+  if (u.protocol !== "https:" || u.port || u.username || u.password || !named || /(^|\.)(localhost|local|internal|lan|home|corp|test|invalid|example)$/.test(h) || /(^|\.)supabase\.(co|in)$/.test(h)) return { ok: false, why: "bad_url" };
+  const items = [...new Set((Array.isArray(body?.items) ? body.items : []).map((x) => String(x).trim()))];
+  if (!items.length || items.length > HOOKS.items || !items.every((x) => ITEM.test(x))) return { ok: false, why: "bad_items" };
+  return { ok: true, url: u.toString().slice(0, 500), host: h, items };
+}
+
+/** What one delivery carries for a listing, or null when the radar has not read it since the last delivery (pure). */
+export function hookEvent(passport, sentDay) {
+  const p = passport || {};
+  if (p.status !== "IN_MEMORY" || !p.last_read_by_radar || (sentDay && p.last_read_by_radar <= sentDay)) return null;
+  const since = sentDay || p.last_read_by_radar;
+  const v = sentDay ? changesView(p, since) : null;
+  return { event: "listing_read", item: p.item, read_on: p.last_read_by_radar, since: sentDay || null, changes: v ? v.changes : [], day_by_day: v && v.day_by_day?.status === "AVAILABLE" ? v.day_by_day.days : null, price_ils: p.price_ils || null, demand: p.demand || null, method: COMMERCIAL.version };
+}
+
+export const FEEDBACK = Object.freeze({ outcomes: Object.freeze(["stocked", "sold", "not_sold", "skipped"]), keep: 5000, note: 200 });
+
+/** A partner's own report on a listing, checked (pure). */
+export function checkFeedback(body = {}) {
+  const item = String(body?.item || "").trim();
+  const outcome = String(body?.outcome || "");
+  if (!ITEM.test(item)) return { ok: false, why: "item_required" };
+  if (!FEEDBACK.outcomes.includes(outcome)) return { ok: false, why: "bad_outcome" };
+  const note = String(body?.note || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, FEEDBACK.note);
+  return { ok: true, item, outcome, note };
+}
+
+/** /feedback — what was recorded, and what it is used for today (nothing yet). */
+export function feedbackView({ stored = null, mine = 0 } = {}) {
+  return {
+    ...base("feedback", stored?.item),
+    status: stored ? "RECORDED" : "AVAILABLE",
+    recorded: stored ? { item: stored.item, outcome: stored.outcome, at: stored.at, kind: "REPORTED_BY_PARTNER" } : null,
+    reports_from_this_key: mine,
+    outcomes: FEEDBACK.outcomes,
+    used_for: "Kept as the partner's own report. No score, forecast or public number uses it today; a report is never shown as a measurement.",
+    how: { method: "POST", address: "/api/v1/feedback", body: { item: "<item number>", outcome: FEEDBACK.outcomes.join(" | "), note: `optional, up to ${FEEDBACK.note} characters` } },
+    limitations: ["a report is what the key holder says happened in their own business; the radar cannot verify it", "send no personal data in the note"],
   };
 }
