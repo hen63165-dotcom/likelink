@@ -7,14 +7,30 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { MIRROR, checkRequest, copyFolder, hex, manifestOf, partPlan, readBackOk, retention, sourceUrl } from "../supabase/ops/mirror/core.js";
+import { MIRROR, checkRequest, copyFolder, hex, isListed, manifestOf, partPlan, readBackOk, retention, sourceUrl } from "../supabase/ops/mirror/core.js";
 
 const sql = readFileSync(new URL("../supabase/ops/mirror.sql", import.meta.url), "utf8");
 const fn = readFileSync(new URL("../supabase/ops/mirror/index.ts", import.meta.url), "utf8");
 const D = `sha256:${"ab".repeat(32)}`;
 
-test("only the three memory files, from their own public GitHub address, with GitHub's digest", () => {
-  assert.deepEqual(MIRROR.files.map((f) => `${f.tag}/${f.name}`), ["radar/state.enc", "radar-v2/state-v2.enc", "radar-v3/hunter.enc"]);
+// 14.12: the list grew on purpose (the owner's memory directive: a second independent home for the product memory
+// and for the hunter's permanent decision archive). It is still a closed list: exact names, and one pattern.
+test("only the listed memory files, from their own public GitHub address, with GitHub's digest", () => {
+  assert.deepEqual(MIRROR.files.map((f) => `${f.tag}/${f.name || f.pattern}`), ["radar/state.enc", "radar-v2/state-v2.enc", "radar-v3/hunter.enc", "radar-v3/decisions.enc", "product-memory/index.enc", "product-memory/^\\d{4}-(0[1-9]|1[0-2])\\.enc$"]);
+  for (const [tag, name] of [["radar-v3", "decisions.enc"], ["product-memory", "index.enc"], ["product-memory", "2026-11.enc"], ["product-memory", "2027-01.enc"]]) {
+    assert.equal(isListed(tag, name), true, `${tag}/${name}`);
+    assert.equal(checkRequest({ tag, name, digest: D, size: 10, updated: "2026-12-14T00:00:00Z" }).url, sourceUrl(tag, name));
+  }
+  // The leftovers of a replace, another release's file of the same name, a 13th month and a path are refused.
+  for (const [tag, name] of [["product-memory", "2026-12.prev.enc"], ["product-memory", "index.prev.enc"], ["radar-v3", "decisions.prev.enc"], ["radar", "2026-11.enc"], ["radar", "decisions.enc"], ["product-memory", "2026-13.enc"], ["product-memory", "x/2026-11.enc"], ["radar-v3", "view.enc"], ["product-memory", undefined]]) assert.equal(isListed(tag, name), false, `${tag}/${name}`);
+  // The database's own list is the same list: every listed file passes its release's pattern, the leftovers fail.
+  const listed = JSON.parse(/listed constant jsonb := '(\{[^']+\})'::jsonb;/.exec(sql)[1]);
+  assert.deepEqual(Object.keys(listed).sort(), [...MIRROR.tags].sort());
+  for (const [tag, name, want] of [["radar", "state.enc", true], ["radar-v2", "state-v2.enc", true], ["radar-v3", "hunter.enc", true], ["radar-v3", "decisions.enc", true], ["product-memory", "index.enc", true], ["product-memory", "2026-12.enc", true], ["product-memory", "2026-12.prev.enc", false], ["radar-v3", "hunter.prev.enc", false], ["radar-v3", "view.enc", false], ["radar", "board-public.json", false]]) {
+    assert.equal(new RegExp(listed[tag]).test(name), want, `sql ${tag}/${name}`);
+    assert.equal(isListed(tag, name), want);
+  }
+  assert.match(sql, /exit when calls >= max_calls;/);
   const ok = checkRequest({ tag: "radar", name: "state.enc", digest: D, size: 39_443_654, updated: "2026-12-05T06:21:48Z" });
   assert.equal(ok.ok, true);
   assert.equal(ok.url, "https://github.com/hen63165-dotcom/likelink/releases/download/radar/state.enc");
