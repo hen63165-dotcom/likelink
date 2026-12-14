@@ -5,6 +5,15 @@
 name: Radar V3 hunter
 on:
   workflow_dispatch:
+    inputs:
+      # 14.12: GitHub's schedule fired neither planned recovery pass. The database starts one instead
+      # (supabase/ops/hunter_recover.sql) with pass=recovery; such a run behaves exactly like a scheduled pass:
+      # it asks recover.mjs first and does nothing unless today's result is still incomplete. Left empty (a start
+      # by hand), the run is the full morning hunt as before.
+      pass:
+        description: "recovery = one recovery pass (checks first; does nothing when today's result is complete)"
+        required: false
+        default: ""
   # Once this file is on main: every morning by itself, after the radar's own run and after Radar V2
   # has sealed its day (V2 starts when "Trend radar" ends; the hunter starts when V2 ends, so it never
   # asks the store or the search suggestions while either radar is still reading).
@@ -81,7 +90,7 @@ jobs:
           node scripts/radar-v3/state-guard.mjs fetch hunter-out
       - name: Recovery check (the scheduled passes only)
         id: rec
-        if: ${{ github.event_name == 'schedule' }}
+        if: ${{ (github.event_name == 'schedule' || inputs.pass == 'recovery') }}
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
@@ -121,7 +130,7 @@ jobs:
       # result is incomplete the same run waits 25 minutes and reads once more; a reading already made is kept
       # and not asked again, the day's spark seeds are not asked twice. One pass only, no loop.
       - name: A second, quieter pass (only when the morning's result is incomplete)
-        if: ${{ github.event_name != 'push' && !contains(github.event.head_commit.message, '[probe]') && github.event_name != 'schedule' }}
+        if: ${{ github.event_name != 'push' && !contains(github.event.head_commit.message, '[probe]') && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
@@ -191,7 +200,7 @@ jobs:
       # pace-matched twins from the radar's readings. Look only, encrypted; only a morning run keeps it, a push
       # reads and logs counts. A failure here changes nothing of the hunt.
       - name: The campaign study
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') && github.event_name != 'schedule' }}
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -212,7 +221,7 @@ jobs:
       # programme — against pace-matched twins, graded by the store's orders after 3 and 7 days. Look only,
       # encrypted; only a morning run keeps it, a push reads a small practice sample and keeps nothing.
       - name: The promotion-money study
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') && github.event_name != 'schedule' }}
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -234,7 +243,7 @@ jobs:
       # coming", sealed (SHA-256 in this log) with a one-source control before any outcome, graded at 14 and 28 days by
       # the store's own listing counts. Look only, encrypted; only a morning run keeps it.
       - name: The launch door
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') && github.event_name != 'schedule' }}
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -254,7 +263,7 @@ jobs:
       # UK or US customs and a control of as many other kinds, sealed (SHA-256 in this log) before the outcome and
       # graded at 7 days by the radar's own readings. Look only, encrypted; only a morning run keeps it.
       - name: The customs echo
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') && github.event_name != 'schedule' }}
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

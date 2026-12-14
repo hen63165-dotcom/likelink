@@ -4,7 +4,8 @@
 // An unknown caller gets 404 like any unknown address. It downloads only the listed files from their own public
 // GitHub address, checks the bytes against GitHub's SHA-256, stores them in parts in the private bucket, reads the
 // sizes back and keeps a few days and weeks of copies. It never decrypts, never writes to GitHub and never changes
-// anything of the radars.
+// anything of the radars. One more read, for the restore drill only (fetchCopy below): the caller holding the site's
+// machine secret gets the newest copy's manifest and short-lived addresses of its parts.
 import { MIRROR, checkRequest, copyFolder, hex, isListed, manifestOf, partPlan, readBackOk, retention } from "./core.js";
 
 const URL_ = Deno.env.get("SUPABASE_URL") ?? "";
@@ -118,7 +119,49 @@ async function drill(body: Record<string, unknown>) {
   }
 }
 
+// The machine secret the site's own jobs already use (the restore drill's runner holds it; the Vault token never
+// leaves the database). Compared as SHA-256, never echoed.
+async function machine(req: Request) {
+  const want = Deno.env.get("AUTOPILOT_SECRET") ?? "";
+  const got = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
+  const enc = new TextEncoder();
+  return want.length >= 8 && got.length === want.length && (await sha(enc.encode(got))) === (await sha(enc.encode(want)));
+}
+
+// 🛟 For the full restore drill (14.12): the newest copy's manifest and a short-lived address for each part, so a
+// runner can download the copy FROM THE SECOND HOME (not from GitHub), compare it with the source and open it with
+// the key. The files are the same encrypted bytes GitHub serves publicly; nothing is decrypted here.
+async function fetchCopy(body: Record<string, unknown>) {
+  if (!isListed(body.tag as string, body.name as string)) return json({ ok: false, why: "not_listed" }, 400);
+  const f = { tag: String(body.tag), name: String(body.name) };
+  try {
+    const stamps = (await list(`${f.tag}/${f.name}/`)).map((o: { name: string }) => o.name);
+    const newest = retention(stamps).keep[0];
+    if (!newest) return json({ ok: false, why: "no_copy" }, 404);
+    const folder = `${f.tag}/${f.name}/${newest}`;
+    const m = await fetch(`${URL_}/storage/v1/object/authenticated/${MIRROR.bucket}/${folder}/manifest.json`, { headers: svc });
+    if (!m.ok) throw new Error(`manifest_${m.status}`);
+    const manifest = await m.json();
+    const parts = [];
+    for (const p of manifest.parts) {
+      const r = await fetch(`${URL_}/storage/v1/object/sign/${MIRROR.bucket}/${folder}/${p.name}`, { method: "POST", headers: { ...svc, "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 600 }) });
+      if (!r.ok) throw new Error(`sign_${r.status}`);
+      const signed = (await r.json())?.signedURL;
+      if (typeof signed !== "string") throw new Error("sign_shape");
+      parts.push({ name: p.name, size: p.size, sha256: p.sha256, url: `${URL_}/storage/v1${signed}` });
+    }
+    return json({ ok: true, folder, manifest: { githubDigest: manifest.githubDigest, size: manifest.size, mirroredAt: manifest.mirroredAt }, parts });
+  } catch {
+    return json({ ok: false, why: "fetch_failed" }, 502);
+  }
+}
+
 Deno.serve(async (req) => {
+  if (req.method === "POST" && URL_ && KEY && (req.headers.get("authorization") || "") && (await machine(req))) {
+    const body = await req.json().catch(() => ({}));
+    // The machine secret opens only the read for the restore drill; copies and drills stay with the Vault token.
+    return body?.fetch ? fetchCopy(body) : notFound();
+  }
   if (req.method !== "POST" || !URL_ || !KEY || !(await authorised(req))) return notFound();
   const body = await req.json().catch(() => ({}));
   return body?.drill ? drill(body) : copy(body);

@@ -25,6 +25,7 @@ import { linkWords } from "../../src/lib/v2/trapCheck.js";
 import { isAuthorizedCron } from "./cronAuth.mjs";
 import { SERVE, cleanRow, groupOf, publicPassport, SLOTS, groupText, otherSlot } from "../../memory/lib/serve.js";
 import { API_ORIGIN, aboutV1, cleanHunterStatus, controlView } from "../../src/lib/keys/apiV1.js";
+import { cleanRestoreStatus } from "../../supabase/ops/mirror/health.js";
 import { ANSWER, answerCard, historyView, proofRows, publicAnswer } from "../../src/lib/growth/answerCard.js";
 import { PRICES_HOME, dealVerdict, priceShard } from "../../src/lib/growth/realDeal.js";
 import { radarForItem, sanitizeBoard, siteHotFor } from "../../src/lib/growth/radarBoard.js";
@@ -42,6 +43,8 @@ export const USAGE_KEY = "keys:free:usage";
 // and the second home's summary (written by the database's hourly mirror tick).
 export const HUNTER_STATUS_KEY = "ops:hunter:status";
 export const MIRROR_STATUS_KEY = "ops:mirror:status";
+// What the weekly restore drill proved (written by its run, machine only).
+export const RESTORE_STATUS_KEY = "ops:restore:status";
 export const MEMORY_INDEX_KEY = "memory:serve:index";
 export const memoryGroupKey = (g) => `memory:serve:${g}`;
 export const memorySlotKey = (slot, g) => `memory:serve:${slot}:${g}`;
@@ -354,8 +357,8 @@ export function createKeysHandler({
         let admin = null;
         try { admin = verifyAdminToken(bearer(req)); } catch { admin = null; }
         if (req.method !== "GET" || (!admin && !isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean)))) return json({ ok: false, error: "not_found" }, 404);
-        const [keys, usage, index, hunter, mirror] = await Promise.all([kvGet(KEYS_KEY), kvGet(USAGE_KEY), kvGet(MEMORY_INDEX_KEY), kvGet(HUNTER_STATUS_KEY), kvGet(MIRROR_STATUS_KEY)]);
-        return json(controlView({ keys, usage: usageOf(usage, israelDay(now())), index, hunter, mirror, now: now() }));
+        const [keys, usage, index, hunter, mirror, restore] = await Promise.all([kvGet(KEYS_KEY), kvGet(USAGE_KEY), kvGet(MEMORY_INDEX_KEY), kvGet(HUNTER_STATUS_KEY), kvGet(MIRROR_STATUS_KEY), kvGet(RESTORE_STATUS_KEY)]);
+        return json(controlView({ keys, usage: usageOf(usage, israelDay(now())), index, hunter, mirror, restore, now: now() }));
       }
       if (op === "hunter-status") {
         // The hunter's run reports its eight statuses (machine only; anyone else: the unknown address). Words and
@@ -367,6 +370,17 @@ export function createKeysHandler({
         const back = await kvGet(HUNTER_STATUS_KEY);
         if (back?.reportedAt !== clean.reportedAt) return json({ ok: false, error: "read_back_failed" }, 500);
         return json({ ok: true, day: clean.day, business: clean.statuses.BUSINESS_STATUS });
+      }
+      if (op === "restore-status") {
+        // The restore drill reports what it proved (machine only; anyone else: the unknown address): per file, the
+        // bytes equal the source's, the file opened with its key, its contents checked. Cleaned, written, read back.
+        if (req.method !== "POST" || !isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean))) return json({ ok: false, error: "not_found" }, 404);
+        const clean = cleanRestoreStatus(await readBody(req).catch(() => null), { now: now() });
+        if (!clean) return json({ ok: false, error: "bad_status" }, 400);
+        await kvSet(RESTORE_STATUS_KEY, clean);
+        const back = await kvGet(RESTORE_STATUS_KEY);
+        if (back?.at !== clean.at) return json({ ok: false, error: "read_back_failed" }, 500);
+        return json({ ok: true, files: clean.files.length });
       }
       if (op === "forecasts") {
         return json({ ok: false, error: "forecasts_paid_only", message: ERRORS.forecasts_paid_only, plans: PLANS_URL }, 402);

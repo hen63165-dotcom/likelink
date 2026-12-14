@@ -65,12 +65,15 @@ test("the hunt's own order is as it was: due readings, then the sparks, then the
 test("wired: two scheduled passes, the check first, the studies and the 25-minute pass stay the morning's", () => {
   const wf = readFileSync(".github/workflows/radar-v3.yml", "utf8");
   assert.match(wf, /schedule:\n\s+- cron: "23 10 \* \* \*"\n\s+- cron: "23 14 \* \* \*"/);
-  assert.match(wf, /id: rec\n\s+if: \$\{\{ github\.event_name == 'schedule' \}\}/);
+  // Changed 14.12 (evening): GitHub's schedule fired neither pass, so the database may start one with the input
+  // pass=recovery (supabase/ops/hunter_recover.sql); such a run is treated exactly like a scheduled pass.
+  assert.match(wf, /id: rec\n\s+if: \$\{\{ \(github\.event_name == 'schedule' \|\| inputs\.pass == 'recovery'\) \}\}/);
+  assert.doesNotMatch(wf.replace(/\(github\.event_name [!=]= 'schedule' (\|\||&&) inputs\.pass [!=]= 'recovery'\)/g, ""), /github\.event_name [!=]= 'schedule'/, "no condition reads the schedule alone");
   assert.ok(wf.includes("node scripts/radar-v3/recover.mjs hunter-in hunter-out"));
   assert.ok(wf.includes('echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0'), "a radar running, or an unreadable answer, is no pass");
   const step = (name) => wf.slice(wf.indexOf(`- name: ${name}`), wf.indexOf("- name:", wf.indexOf(`- name: ${name}`) + 10));
   for (const n of ["The hunt", "Keep (encrypted files only)", "The morning's business result"]) assert.ok(step(n).includes("steps.rec.outputs.skip != '1'"), n);
-  for (const n of ["A second, quieter pass", "The campaign study", "The promotion-money study", "The launch door", "The customs echo"]) assert.ok(step(n).includes("github.event_name != 'schedule'"), n);
+  for (const n of ["A second, quieter pass", "The campaign study", "The promotion-money study", "The launch door", "The customs echo"]) assert.ok(step(n).includes("(github.event_name != 'schedule' && inputs.pass != 'recovery')"), n);
   // The check reads only: no upload, no network source, no write but the step's own output.
   const rec = readFileSync("scripts/radar-v3/recover.mjs", "utf8");
   assert.doesNotMatch(rec, /fetch\(|writeFileSync|gh release|upload/);
