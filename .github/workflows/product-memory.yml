@@ -75,3 +75,12 @@ jobs:
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
         run: node scripts/research/missed-winners.mjs research-out
+      # Source value and the external benchmark (research/lib/sourceValue.js, EXP-002 and EXP-003): read only,
+      # counts only, from the sealed race sheets as they are kept. A failure here changes nothing.
+      - name: Source value and the external benchmark (research, read only)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: node scripts/research/source-value.mjs research-out
