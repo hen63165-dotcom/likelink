@@ -33,8 +33,9 @@ import { RADAR_BOARD_KEY, teaserBoard } from "../../src/lib/growth/radarGate.js"
 import { accessOf } from "../../src/lib/growth/radarPlans.js";
 import {
   ERRORS, FREE_KEY, KEY_TERMS, PLANS_URL, RULE_TEXT, allowance, israelDay, isKeyShape, keyAnswer, morningUntil,
-  nextIsraelMidnight, usageAfter, usageOf,
+  memoryAllowance, nextIsraelMidnight, usageAfter, usageAfterMemory, usageOf,
 } from "../../src/lib/keys/freeKey.js";
+import { COMMERCIAL, accuracyView, alertsView, changesView, competitionView, demandView, evidenceView, forecastView, opportunitiesView, productView } from "../../src/lib/keys/commercial.js";
 
 export const KEYS_KEY = "keys:free";
 export const USAGE_KEY = "keys:free:usage";
@@ -199,6 +200,49 @@ export function createKeysHandler({
     const next = usageAfter(usage, rec.id, { readStore: false });
     await kvSet(USAGE_KEY, next);
     return json({ ...publicPassport(id, group && typeof group === "object" ? group[id] : null, index.coverage || {}), usage: { today: next.keys[rec.id], perDay: FREE_KEY.perDay, resetsAt: nextIsraelMidnight(t) } });
+  }
+
+  /**
+   * 🏢 The commercial surface (src/lib/keys/commercial.js). Views read from the memory or the board ask the store
+   * nothing: their own daily allowance, and answered during the radar's morning reading. /competition and
+   * /evidence are a check and an answer, projected, on the measurements' own allowance.
+   */
+  async function commercial(op, req, url, json, res) {
+    if (op === "competition") return check(req, url, (o, st) => json(st && st !== 200 ? o : competitionView(o), st), res);
+    if (op === "evidence") return answer(req, url, (o, st) => json(st && st !== 200 ? o : evidenceView(o), st), res);
+    const raw = bearer(req);
+    if (!raw) return json({ ok: false, error: "key_required", message: ERRORS.key_required }, 401);
+    if (!isKeyShape(raw)) return json({ ok: false, error: "invalid_key", message: ERRORS.invalid_key }, 401);
+    const rec = (await keysMap())[hashKey(raw)];
+    if (!rec || rec.revokedAt) return json({ ok: false, error: "invalid_key", message: ERRORS.invalid_key }, 401);
+    const burst = keyLimiter(rec.id);
+    if (!burst.allowed) { res.setHeader?.("Retry-After", String(burst.retryAfter || 60)); return json({ ok: false, error: "rate_limited", message: ERRORS.rate_limited, retryAfter: burst.retryAfter }, 429); }
+    const t = now();
+    const usage = usageOf(await kvGet(USAGE_KEY), israelDay(t));
+    const gate = memoryAllowance(usage, rec.id, { perDay: COMMERCIAL.memoryPerDay });
+    const resetsAt = nextIsraelMidnight(t);
+    if (!gate.allowed) return json({ ok: false, error: gate.reason, message: ERRORS[gate.reason], resetsAt }, 429);
+    let view;
+    if (["product", "history", "demand", "changes"].includes(op)) {
+      const text = String(url.searchParams.get("item") || "").trim().slice(0, 300);
+      const id = /^\d{6,20}$/.test(text) ? text : (/aliexpress\.[a-z.]+\/item\/(\d{6,20})\.html/i.exec(text) || [])[1] || null;
+      if (!id) return json({ ok: false, error: "item_required", message: { he: "שלחו מספר פריט של אליאקספרס או קישור לעמוד הפריט.", en: "Send an AliExpress item number or a link to the item's page." } }, 400);
+      const since = String(url.searchParams.get("since") || "");
+      if (op === "changes" && !/^\d{4}-\d{2}-\d{2}$/.test(since)) return json({ ok: false, error: "since_required", message: ERRORS.since_required }, 400);
+      const got = await passportOf(id);
+      // A memory that cannot be read is said as that; it is never "the listing is unknown".
+      if (got.error) return json({ ok: false, error: got.error, message: { he: "זיכרון המוצר אינו זמין כרגע. אפשר לנסות שוב מאוחר יותר.", en: "The product memory is unavailable right now. Try again later." } }, got.status);
+      view = op === "product" ? productView(got.passport) : op === "demand" ? demandView(got.passport) : op === "changes" ? changesView(got.passport, since) : { ...got.passport, endpoint: "history" };
+    } else if (op === "opportunities" || op === "accuracy") {
+      // The board exactly as a visitor without a radar subscription may read it.
+      const stored = await kvGet(RADAR_BOARD_KEY).catch(() => null);
+      const locked = accessOf((await kvGet("marketplace:settings").catch(() => null)) || {}, { now: t }).locked;
+      const board = stored ? sanitizeBoard(locked ? teaserBoard(stored) : stored) : null;
+      view = op === "accuracy" ? accuracyView(board, { now: t }) : opportunitiesView(board, { locked, plans: PLANS_URL });
+    } else view = op === "forecast" ? forecastView({ plans: PLANS_URL }) : alertsView({ site: API_ORIGIN });
+    const next = usageAfterMemory(usage, rec.id);
+    await kvSet(USAGE_KEY, next);
+    return json({ ...view, usage: { memoryReadsToday: next.mem[rec.id], memoryReadsPerDay: COMMERCIAL.memoryPerDay, resetsAt } });
   }
 
   /**
@@ -381,6 +425,10 @@ export function createKeysHandler({
         const back = await kvGet(RESTORE_STATUS_KEY);
         if (back?.at !== clean.at) return json({ ok: false, error: "read_back_failed" }, 500);
         return json({ ok: true, files: clean.files.length });
+      }
+      if ([...COMMERCIAL.memory, ...COMMERCIAL.store].includes(op)) {
+        if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
+        return await commercial(op, req, url, json, res);
       }
       if (op === "forecasts") {
         return json({ ok: false, error: "forecasts_paid_only", message: ERRORS.forecasts_paid_only, plans: PLANS_URL }, 402);

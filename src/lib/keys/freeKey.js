@@ -163,7 +163,7 @@ export function keyAnswer({ kind, phrase, hype, measuredAt, remembered = false, 
 /** The usage record of a day, started again when the day changed. */
 export function usageOf(stored, day) {
   const ok = stored && typeof stored === "object" && stored.day === day;
-  return { day, total: ok && Number.isFinite(stored.total) ? stored.total : 0, keys: ok && stored.keys && typeof stored.keys === "object" ? { ...stored.keys } : {} };
+  return { day, total: ok && Number.isFinite(stored.total) ? stored.total : 0, keys: ok && stored.keys && typeof stored.keys === "object" ? { ...stored.keys } : {}, mem: ok && stored.mem && typeof stored.mem === "object" ? { ...stored.mem } : {} };
 }
 
 /** What a key may do now: { allowed, reason } — the key's own day first, then (for a new reading) all keys together. */
@@ -177,13 +177,27 @@ export function allowance(usage, keyId, { needsStore, rules = FREE_KEY } = {}) {
 /** The usage after one answered check. */
 export function usageAfter(usage, keyId, { readStore }) {
   const keys = { ...(usage.keys || {}), [keyId]: (Number(usage.keys?.[keyId]) || 0) + 1 };
-  return { day: usage.day, total: (Number(usage.total) || 0) + (readStore ? 1 : 0), keys };
+  return { day: usage.day, total: (Number(usage.total) || 0) + (readStore ? 1 : 0), keys, mem: { ...(usage.mem || {}) } };
+}
+
+/**
+ * Reads from the radar's own memory and board (14.12): they ask the store nothing, so they neither use the 50
+ * measurements a day nor the shared store allowance, and are answered during the radar's morning reading too.
+ * Their own count per key and day keeps one key from emptying the database's free allowance.
+ */
+export function memoryAllowance(usage, keyId, { perDay }) {
+  return (Number(usage?.mem?.[keyId]) || 0) >= perDay ? { allowed: false, reason: "memory_daily_limit" } : { allowed: true };
+}
+export function usageAfterMemory(usage, keyId) {
+  return { day: usage.day, total: Number(usage.total) || 0, keys: { ...(usage.keys || {}) }, mem: { ...(usage.mem || {}), [keyId]: (Number(usage.mem?.[keyId]) || 0) + 1 } };
 }
 
 export const ERRORS = Object.freeze({
   key_required: { he: "הבדיקה עובדת עם מפתח: מוסיפים את הכותרת Authorization: Bearer <המפתח>.", en: "The check works with a key: send Authorization: Bearer <your key>." },
   invalid_key: { he: "המפתח הזה סגור: הוא בוטל או הוקלד בטעות. אפשר להנפיק מפתח חדש בעמוד המפתחות.", en: "This key is closed: revoked or mistyped. Get a new one on the keys page." },
   daily_limit: { he: `הגעתם ל־${FREE_KEY.perDay} הבדיקות של היום. המכסה מתחילה מחדש בחצות, שעון ישראל.`, en: `You reached today's ${FREE_KEY.perDay} checks. The allowance starts again at midnight, Israel time.` },
+  memory_daily_limit: { he: "הגעתם למכסת הקריאות מהזיכרון של היום. המכסה מתחילה מחדש בחצות, שעון ישראל.", en: "You reached today's allowance of reads from the memory. It starts again at midnight, Israel time." },
+  since_required: { he: "שלחו since=<YYYY-MM-DD>: מאיזה יום להשוות.", en: "Send since=<YYYY-MM-DD>: the day to compare from." },
   service_busy: { he: "המכסה המשותפת של היום נגמרה. אפשר לבדוק שוב מחר.", en: "Today's shared allowance is used up. Try again tomorrow." },
   radar_morning: { he: "הרדאר באמצע קריאת הבוקר. בשעה הזו עונים רק ממדידות של חצי השעה האחרונה; אפשר לבדוק שוב בסוף הקריאה.", en: "The radar is in its morning reading. Until it ends, only readings from the last 30 minutes are answered." },
   rate_limited: { he: `עד ${FREE_KEY.perMinute} בדיקות בדקה. אפשר לנסות שוב בעוד רגע.`, en: `Up to ${FREE_KEY.perMinute} checks a minute. Try again in a moment.` },
