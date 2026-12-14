@@ -28,10 +28,10 @@ refusal is respected; Product DNA is connected nowhere before its gate; no inven
 | id | Requirement | Acceptance | State | Evidence / what is missing |
 |---|---|---|---|---|
 | M-01 | Product memory archive, append-only, encrypted | kept and read back | LIVE_VERIFIED | run 49237031617: 39 days, 891,740 readings, 81,600 listings, 64 groups sent and read back |
-| M-02 | Every month the index promises is verified before a new version | isolated tests of a missing old month, missing prices/items file, damaged file, missing calendar day, index mismatch, interrupted write, double write, two runs | IN_PROGRESS | covered today: index beside months, kept month missing, release changed during run, size + SHA-256. NOT covered: a month outside the radar's window is not re-read each run; calendar gaps are not computed from a full calendar |
-| M-03 | Versioned, atomic publish of the 64 serving groups | a failed publish leaves the previous version whole | NOT_STARTED | today groups are written in place, the index last |
-| M-04 | Proven restore in isolation | counts, fingerprints and sample passports equal | NOT_STARTED | the radar's three state files have a second home (ops-mirror, drill 5.12); the product-memory release itself has no second copy yet |
-| M-05 | Key rotation plan (no rotation) | written plan with restore and way back | NOT_STARTED | — |
+| M-02 | Every month the index promises is verified before a new version | isolated tests of a missing old month, missing prices/items file, damaged file, missing calendar day, index mismatch, interrupted write, double write, two runs | TESTED (SIMULATED) | tests/productMemory.test.mjs: old month gone / changed, partial and empty input, fingerprints, real-calendar gaps, the replaced copy kept as `.prev.enc`, same morning twice writes nothing, a release changed during the run stops it |
+| M-03 | Versioned, atomic publish of the 64 serving groups | a failed publish leaves the previous version whole | TESTED (SIMULATED) | two slots, `activate` after 64 fingerprints and the total agree, one index write; a cut publish leaves the same answer as before; a missing group answers 503, never NOT_IN_MEMORY |
+| M-04 | Proven restore in isolation | counts, fingerprints and sample passports equal | TESTED (SIMULATED) | `restoreDrill`, a step of every memory run; a second independent home for the memory files is NOT built (only `.prev` copies on the same release) |
+| M-05 | Key rotation plan (no rotation) | written plan with restore and way back | IMPLEMENTED (a document) | docs/memory/README.md "Changing the key later"; nothing rotated |
 | M-06 | Permanent decision archive before the race's 60-day window drops a sheet | every sheet, pick, reading and grade kept elsewhere, verified | NOT_STARTED | `RACE.keepDays` 60; first sheet 5.12 leaves the window about 3.2.2027 |
 
 ## Priority 3 — the public API (A)

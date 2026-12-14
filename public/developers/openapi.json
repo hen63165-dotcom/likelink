@@ -172,7 +172,7 @@
             }
           },
           "503": {
-            "description": "memory_not_published",
+            "description": "memory_not_published | memory_group_unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -239,6 +239,7 @@
               "store_connection_required",
               "item_required",
               "memory_not_published",
+              "memory_group_unavailable",
               "forecasts_paid_only",
               "origin_not_allowed"
             ]

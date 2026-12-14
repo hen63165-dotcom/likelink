@@ -54,3 +54,14 @@ jobs:
           MEMORY_SERVE_URL: https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=memory-put
           DRY: ${{ (github.event_name == 'push' || github.ref != 'refs/heads/main' || inputs.dry == true) && '--dry' || '' }}
         run: node scripts/memory/run.mjs memory-state memory-out $DRY
+      # 🛟 A restore drill, read only (14.12): the whole memory is downloaded again into a separate folder and
+      # rebuilt from nothing; every month must equal its index and its fingerprint. It writes nothing anywhere.
+      - name: Restore drill (read only, a separate folder)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+          # The site's own API, straight at the Edge function (as the hourly dispatcher does).
+          MEMORY_SERVE_URL: https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=memory-put
+          DRY: ${{ (github.event_name == 'push' || github.ref != 'refs/heads/main' || inputs.dry == true) && '--dry' || '' }}
+        run: node scripts/memory/run.mjs drill memory-drill

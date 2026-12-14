@@ -43,6 +43,19 @@ export function groupRows(rows = {}) {
   return out;
 }
 
+/**
+ * 14.12, an atomic publish: the serving copy lives in two slots. A new copy is written whole into the slot that
+ * is NOT being served, every group is checked there against the sender's fingerprints, and only then one write
+ * (the index) moves the readers to it. A publish that stops midway leaves the readers on the previous copy, whole,
+ * with its own date. The slot served before stays as it was: the previous version.
+ */
+export const SLOTS = Object.freeze(["a", "b"]);
+export const otherSlot = (slot) => (slot === "a" ? "b" : "a");
+/** A group's canonical text (pure): its rows by sorted item number, so both sides fingerprint the same bytes. */
+export function groupText(group = {}) {
+  return Object.keys(group).sort().map((id) => `${id}|${JSON.stringify(cleanRow(group[id]))}`).join("\n");
+}
+
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const num = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
 /** A row as the API will trust it, or null (the server checks every row it is sent). */
