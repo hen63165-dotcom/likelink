@@ -150,6 +150,18 @@ jobs:
             gh release upload radar-v3 hunter-out/hunter.prev.enc --clobber
           fi
           gh release upload radar-v3 hunter-out/hunter.enc hunter-out/view.enc --clobber
+      # 🗄️ The permanent decision archive (radar-v3/lib/archive.js, 14.12): every race sheet, pick and reading is
+      # kept for good in decisions.enc beside the hunter's state, before the race's 60-day window drops a sheet.
+      # Append only, encrypted with the hunter's own key; a branch run reads and prints counts, keeps nothing.
+      # A failure here changes nothing of the hunt.
+      - name: The decision archive (kept for good)
+        if: ${{ github.event_name != 'push' && !contains(github.event.head_commit.message, '[probe]') && steps.rec.outputs.skip != '1' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: node scripts/radar-v3/archive.mjs hunter-in hunter-out ${{ github.ref != 'refs/heads/main' && '--dry' || '' }}
       # 🧾 Technical success and business success, apart: a green run with no sheet or with grades unread says so.
       - name: The morning's business result
         if: ${{ always() && !contains(github.event.head_commit.message, '[probe]') && steps.rec.outputs.skip != '1' }}
