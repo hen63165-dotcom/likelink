@@ -158,6 +158,15 @@ export function passportOf(shards = [], id) {
     limits: PASSPORT_LIMITS,
   };
 }
+/**
+ * 🕰️ Point in time (14.12): the passport exactly as the memory could have answered on `asOf` — only readings of
+ * days up to and including it. A later reading, a late addition or a correction never changes what was known then.
+ */
+export function passportAsOf(shards = [], id, asOf) {
+  const cut = (shard) => ({ ...shard, days: Object.fromEntries(Object.entries(shard?.days || {}).filter(([d]) => d <= asOf)) });
+  return { ...passportOf(shards.map(cut), id), as_of: asOf };
+}
+
 export const PASSPORT_LIMITS = Object.freeze([
   "one listing by its store item number; the same product at another seller is another passport (no merging before Product DNA passes its gate)",
   "firstSeenByRadar is the radar's first reading of the listing, not the product's first day in the world",
