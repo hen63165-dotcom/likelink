@@ -46,6 +46,9 @@ export const V1_ERRORS = Object.freeze([
 ]);
 
 /** What an AI agent or a developer reads first (GET /api/v1, no key). Facts only. */
+/** The running server's bundle id (set by the Edge build; null in tests and on any host that runs the sources). */
+export const serverBundle = () => { try { return typeof __LL_BUNDLE_ID__ === "string" && /^[0-9a-f]{16}$/.test(__LL_BUNDLE_ID__) ? __LL_BUNDLE_ID__ : null; } catch { return null; } };
+
 export function aboutV1(origin = "") {
   const at = (p) => `${origin}${p}`;
   return {
@@ -65,6 +68,7 @@ export function aboutV1(origin = "") {
     errors: V1_ERRORS.map((e) => ({ code: e.code, status: e.status })),
     openapi: at(API_V1.openapi),
     docs: at(API_V1.docs),
+    server: { bundle: serverBundle() },
   };
 }
 

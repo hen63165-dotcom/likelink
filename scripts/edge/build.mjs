@@ -58,11 +58,18 @@ await build({
   minify: true,
   legalComments: "none",
   banner: { js: banner },
-  define: { "process.env": "__likelinkEnv" },
+  // 🧷 The bundle's own id (14.12): a placeholder here, replaced below by a fingerprint of the built file, so the
+  // running server can say which bundle it is and a check can tell when it is older than main's (on 14.12 the
+  // site published /api/v1 for seven hours while the server still ran the previous bundle).
+  define: { "process.env": "__likelinkEnv", __LL_BUNDLE_ID__: JSON.stringify("@@LL_BUNDLE_ID@@") },
   plugins: [nodePrefix],
   logLevel: "warning",
 });
+const raw = readFileSync(out, "utf8");
+const id = createHash("sha256").update(raw).digest("hex").slice(0, 16);
+writeFileSync(out, raw.split("@@LL_BUNDLE_ID@@").join(id));
+writeFileSync("edge/bundle/api.id", `${id}\n`);
 const bytes = readFileSync(out);
 const sha = createHash("sha256").update(bytes).digest("hex");
 writeFileSync("edge/bundle/api.sha256", `${sha}\n`);
-console.log(`built ${out} ${(bytes.length / 1024).toFixed(0)} KB sha256=${sha.slice(0, 16)}`);
+console.log(`built ${out} ${(bytes.length / 1024).toFixed(0)} KB sha256=${sha.slice(0, 16)} id=${id}`);
