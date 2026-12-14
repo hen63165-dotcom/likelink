@@ -175,3 +175,10 @@ contracts. Blocked: Product DNA (the owner's 270 labels), anything touching the 
 
 Rollback of each package: revert its merge commit and re-pin the loader to the previous merge's bundle. No data is
 deleted by any rollback; `product-memory` and `decisions.enc` are never removed.
+
+## Update, 14.12 evening — the answer card, on the page and as data
+
+- **Missed winners research and EXP-001** (PR 403, merged 565fbf12): registered before any real run; first real read (run 49281459083): 6 sealed sheets, 0 graded at 7 days yet. NOT_PROVEN until 16.12 at the earliest.
+- **The answer card** (requirement A-06): `src/lib/growth/answerCard.js` is one pure function for the magic page and for `GET /api/v1/answer?item=…&role=buy|sell|create` (the same key and allowance). It adds the kind's stage (only when the radar measured it; else "השלב עוד בדרך למדידה"), the evidence coverage as a count of the five measurements, and the three buttons (history → the price record, proofs → `/audit`, follow → `/watch`).
+- **Not built, on purpose:** a grade of evidence quality ("medium"). Nothing measures it; a count of measured readings is what is true.
+- **Honest limits:** the stage is the stage of the item's KIND on the radar, not of the item; the API reads the board as a visitor without a radar subscription does; sentences are Hebrew, the codes beside them are for programs.

@@ -185,6 +185,7 @@ export function KeysPage() {
                 [`GET ${V1_PATHS.about}`, L("תיאור ה־API, הגבולות וקודי השגיאה. פתוח, בלי מפתח.", "The API's description, limits and error codes. Open, no key.")],
                 [`GET ${V1_PATHS.check}?q=…`, L("קריאת הרדאר לשם מוצר או לקישור, נמדדת עכשיו.", "The radar's reading of a product name or link, measured now.")],
                 [`GET ${V1_PATHS.passport}?item=…`, L("מה שזיכרון הרדאר מחזיק על מודעה אחת באליאקספרס: מתי נקראה, טווח המחירים שנרשם ומצב הביקוש.", "What the radar's memory holds of one AliExpress listing: when it was read, the recorded price range and the demand state.")],
+                [`GET ${V1_PATHS.answer}?item=…&role=buy|sell|create`, L("כרטיס התשובה שדף הבדיקה באתר מציג למודעה, כנתונים: המסקנה, שלושת האורות, השלב כשהרדאר מדד אותו, וכמה מהמדידות נמדדו. אותו קוד, אותה תשובה.", "The answer card the site's check page shows for a listing, as data: the conclusion, its three lights, the stage when the radar measured it, and how many measurements were measured. The same code, the same answer.")],
                 [`GET ${V1_PATHS.forecasts}`, L("התחזיות החתומות לפני הפתיחה: למנויים בתשלום.", "Sealed forecasts before they open: paying subscribers.")],
           ].map(([a, b]) => (
             <li key={a} className="lx-card p-4" style={{ boxShadow: "none", border: "1px solid var(--lx-line)", minWidth: 0 }}>

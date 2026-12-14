@@ -66,7 +66,7 @@
 ## Data API for developers and AI agents
 
 - [API description](https://likelink2.vercel.app/api/v1): what the API answers, its limits and error codes (open, no key).
-- [OpenAPI 3.1](https://likelink2.vercel.app/developers/openapi.json): `GET /api/v1/check?q=<product name or link>` (the radar's reading of a name, measured now) and `GET /api/v1/passport?item=<AliExpress item number>` (what the radar's memory holds of one listing). A free key from https://likelink2.vercel.app/keys, sent as `Authorization: Bearer llf_…`, 50 answers a day.
+- [OpenAPI 3.1](https://likelink2.vercel.app/developers/openapi.json): `GET /api/v1/check?q=<product name or link>` (the radar's reading of a name, measured now) and `GET /api/v1/passport?item=<AliExpress item number>` (what the radar's memory holds of one listing), and `GET /api/v1/answer?item=<AliExpress item number>&role=buy|sell|create` (the answer card the site's check page shows for the listing, made by the same code: the conclusion, its three lights, the kind's stage when the radar measured it, and how many of the five measurements were measured). A free key from https://likelink2.vercel.app/keys, sent as `Authorization: Bearer llf_…`, 50 answers a day.
 - What the values mean: a results count is a count of AliExpress search results (never a count of sellers); buzz is what people type beside the name in Google's US suggestions (an indirect sign, never search volume or activity inside TikTok or Amazon); demand is a state (BUYERS / FEW / ZERO / NOT_MEASURED), never a number of buyers; a missing reading is NOT_MEASURED, never zero. One listing by its store item number: nothing is merged across sellers.
 
 ## Usage
