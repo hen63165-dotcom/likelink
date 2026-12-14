@@ -63,6 +63,12 @@
 - The evidence, open to anyone: every new-product call with the store's own daily order readings behind it (from 14 days before the call), its sealed base, its due day and its grade, in one file: https://github.com/hen63165-dotcom/likelink/releases/download/radar/evidence-public.json (graded calls always; open calls while the radar's trial is open). A call is graded 14 days after it was made; until enough calls are graded, the record is open, not proven.
 - Also measured: the Israel gap (is it already searched in Hebrew), the global trend clock (the day a trend reached each country the clock measures, and a sealed "next country" call), a sealed daily store-price ledger behind [the real-deal check](https://likelink2.vercel.app/magic), and the sixth-sense table where people pick against the radar with sealed receipts.
 
+## Data API for developers and AI agents
+
+- [API description](https://likelink2.vercel.app/api/v1): what the API answers, its limits and error codes (open, no key).
+- [OpenAPI 3.1](https://likelink2.vercel.app/developers/openapi.json): `GET /api/v1/check?q=<product name or link>` (the radar's reading of a name, measured now) and `GET /api/v1/passport?item=<AliExpress item number>` (what the radar's memory holds of one listing). A free key from https://likelink2.vercel.app/keys, sent as `Authorization: Bearer llf_…`, 50 answers a day.
+- What the values mean: a results count is a count of AliExpress search results (never a count of sellers); buzz is what people type beside the name in Google's US suggestions (an indirect sign, never search volume or activity inside TikTok or Amazon); demand is a state (BUYERS / FEW / ZERO / NOT_MEASURED), never a number of buyers; a missing reading is NOT_MEASURED, never zero. One listing by its store item number: nothing is merged across sellers.
+
 ## Usage
 
 Quoting short passages with a link back is welcome. Bulk collection, copying the catalog, the scores or the design, and using the content to build a competing service are not permitted — see [Acceptable use](https://likelink2.vercel.app/legal/acceptable-use).

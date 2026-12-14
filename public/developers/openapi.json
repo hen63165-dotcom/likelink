@@ -1,0 +1,567 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LikeLink data API",
+    "version": "1.0.0",
+    "description": "Readings of the LikeLink radar for one product name or one AliExpress listing. Every value says what it is (a verified fact, an observed signal) and whether it was measured. A results count is a count of search results, never a count of sellers; demand is a state, never a number of buyers; a missing reading is NOT_MEASURED, never zero. No score, no forecast, no advice."
+  },
+  "servers": [
+    {
+      "url": "https://likelink2.vercel.app"
+    }
+  ],
+  "security": [
+    {
+      "freeKey": []
+    }
+  ],
+  "paths": {
+    "/api/v1": {
+      "get": {
+        "operationId": "about",
+        "summary": "What this API answers, its limits and its error codes",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The API's own description",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/check": {
+      "get": {
+        "operationId": "checkProductName",
+        "summary": "The radar's reading of a product name or link, measured now",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "description": "A product's name (English, or Hebrew the radar's dictionary knows) or a product link from any store"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reading",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Check"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "no_words | short_link | social_link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "key_required | invalid_key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "store_not_returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited | daily_limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "service_busy | radar_morning | store_connection_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passport": {
+      "get": {
+        "operationId": "listingPassport",
+        "summary": "What the radar's memory holds of one AliExpress listing",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "An AliExpress item number, or a link to the item's page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The passport (status IN_MEMORY or NOT_IN_MEMORY)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Passport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "item_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "key_required | invalid_key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited | daily_limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "memory_not_published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecasts": {
+      "get": {
+        "operationId": "sealedForecasts",
+        "summary": "Sealed forecasts before they open: paying subscribers only",
+        "security": [],
+        "responses": {
+          "402": {
+            "description": "forecasts_paid_only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "freeKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A free key from https://likelink2.vercel.app/keys (50 answers a day, 10 a minute)"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "ok",
+          "error"
+        ],
+        "properties": {
+          "ok": {
+            "const": false
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "key_required",
+              "invalid_key",
+              "rate_limited",
+              "daily_limit",
+              "service_busy",
+              "radar_morning",
+              "no_words",
+              "short_link",
+              "social_link",
+              "store_not_returned",
+              "store_connection_required",
+              "item_required",
+              "memory_not_published",
+              "forecasts_paid_only",
+              "origin_not_allowed"
+            ]
+          },
+          "message": {
+            "type": "object",
+            "properties": {
+              "he": {
+                "type": "string"
+              },
+              "en": {
+                "type": "string"
+              }
+            }
+          },
+          "resetsAt": {
+            "type": "string"
+          },
+          "retryAfter": {
+            "type": "integer"
+          }
+        }
+      },
+      "Check": {
+        "type": "object",
+        "required": [
+          "ok",
+          "market",
+          "conclusion",
+          "demand",
+          "evidence",
+          "limitations"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "input": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "store_link",
+                  "aliexpress"
+                ]
+              },
+              "phrase": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "market": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "SATURATED",
+              "BUZZ",
+              "UNMEASURED"
+            ],
+            "description": "The results count against the radar's line, then the search signs. A label of two measurements, not a business conclusion."
+          },
+          "verdict": {
+            "type": "object",
+            "properties": {
+              "he": {
+                "type": "string"
+              },
+              "en": {
+                "type": "string"
+              }
+            }
+          },
+          "conclusion": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "OBSERVED_SIGNAL",
+                  "INSUFFICIENT_DATA"
+                ]
+              },
+              "he": {
+                "type": "string"
+              },
+              "en": {
+                "type": "string"
+              }
+            }
+          },
+          "demand": {
+            "type": "string",
+            "enum": [
+              "BUYERS",
+              "FEW",
+              "ZERO",
+              "NOT_MEASURED"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "VERIFIED_FACT",
+                    "OBSERVED_SIGNAL"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "MEASURED_VALUE",
+                    "MEASURED_ZERO",
+                    "NOT_MEASURED"
+                  ]
+                },
+                "value": {}
+              }
+            }
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "measuredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remembered": {
+            "type": "boolean"
+          },
+          "forecasts": {
+            "const": "paid_only"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "today": {
+                "type": "integer"
+              },
+              "perDay": {
+                "type": "integer"
+              },
+              "resetsAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "Passport": {
+        "type": "object",
+        "required": [
+          "ok",
+          "item",
+          "status",
+          "limitations"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "item": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_MEMORY",
+              "NOT_IN_MEMORY"
+            ]
+          },
+          "identity": {
+            "type": "object",
+            "properties": {
+              "by": {
+                "const": "store_item_number"
+              },
+              "certainty": {
+                "const": "EXACT_LISTING"
+              },
+              "merged": {
+                "const": false
+              }
+            }
+          },
+          "first_read_by_radar": {
+            "type": "string",
+            "format": "date"
+          },
+          "last_read_by_radar": {
+            "type": "string",
+            "format": "date"
+          },
+          "days_read": {
+            "type": "integer"
+          },
+          "price_ils": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "low": {
+                "type": "number"
+              },
+              "high": {
+                "type": "number"
+              },
+              "usual": {
+                "type": "number"
+              },
+              "last": {
+                "type": "number"
+              },
+              "last_day": {
+                "type": "string"
+              },
+              "readings": {
+                "type": "integer"
+              },
+              "kind": {
+                "const": "VERIFIED_FACT"
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          },
+          "demand": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state_at_last_reading": {
+                "type": "string",
+                "enum": [
+                  "BUYERS",
+                  "FEW",
+                  "ZERO"
+                ]
+              },
+              "readings": {
+                "type": "integer"
+              },
+              "change_between_first_and_last_reading": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "kind": {
+                "const": "VERIFIED_FACT"
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          },
+          "memory": {
+            "type": "object",
+            "properties": {
+              "first_day": {
+                "type": "string"
+              },
+              "last_day": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "today": {
+                "type": "integer"
+              },
+              "perDay": {
+                "type": "integer"
+              },
+              "resetsAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

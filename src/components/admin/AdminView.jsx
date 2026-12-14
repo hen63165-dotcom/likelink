@@ -11,6 +11,7 @@ import PayoutsSection from "./PayoutsSection";
 import PayPalPlansCard from "./PayPalPlansCard";
 import OwnerQueuesCard from "./OwnerQueuesCard";
 import RadarAccessCard from "./RadarAccessCard";
+import DataApiCard from "./DataApiCard";
 import GrowthEnginePanel from "./GrowthEnginePanel";
 import CloudReportSection from "./CloudReportSection";
 import { adminLogin, verifyAdminToken, adminLogout, verifyOwnerSession } from "../../lib/adminAuth.js";
@@ -278,6 +279,7 @@ export default function AdminView() {
           <PayPalPlansCard />
           <OwnerQueuesCard />
           <RadarAccessCard />
+          <DataApiCard />
         </>
       )}
       {section === "growth" && (

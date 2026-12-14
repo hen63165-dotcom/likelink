@@ -1,0 +1,184 @@
+// 📘 LikeLink data API v1: one description of what the key API answers, read by the server (GET /api/v1), by the
+// developers' section of /keys, by the OpenAPI file (public/developers/openapi.json, written from here and pinned
+// by a test) and by the owner's control view. Pure: no node module, no network.
+//
+// What v1 is, exactly: the free check key's three addresses under one versioned path. It adds no new measurement
+// and no new data: /api/v1/check is the check, /api/v1/passport the listing's passport from the product memory,
+// /api/v1/forecasts the paid-only notice. The older /api/keys/* addresses keep working.
+
+import { FREE_KEY, KEY_TERMS, LIMITATIONS, PLANS_URL } from "./freeKey.js";
+
+export const API_V1 = Object.freeze({
+  version: "v1",
+  base: "/api/v1",
+  docs: "/keys#developers",
+  openapi: "/developers/openapi.json",
+});
+
+/** The API's public origin: the one the key's own plans link already names. */
+export const API_ORIGIN = new URL(PLANS_URL).origin;
+
+export const V1_PATHS = Object.freeze({
+  about: "/api/v1",
+  check: "/api/v1/check",
+  passport: "/api/v1/passport",
+  forecasts: "/api/v1/forecasts",
+});
+
+/** Every error code a v1 address answers, with its HTTP status and what the caller does next. */
+export const V1_ERRORS = Object.freeze([
+  { code: "key_required", status: 401, next: "Send the key: Authorization: Bearer llf_…" },
+  { code: "invalid_key", status: 401, next: "Create a new key on /keys; a replaced or revoked key stops at once." },
+  { code: "rate_limited", status: 429, next: "Wait the seconds in Retry-After (10 requests a minute per key)." },
+  { code: "daily_limit", status: 429, next: "The key's daily allowance is used; it starts again at resetsAt (Israel midnight)." },
+  { code: "service_busy", status: 503, next: "All free keys together reached the day's store readings; remembered answers still work." },
+  { code: "radar_morning", status: 503, next: "The radar's morning reading holds the store account until `until`; remembered answers still work." },
+  { code: "no_words", status: 400, next: "Send q=<a product's name or a product link>." },
+  { code: "short_link", status: 400, next: "Send the full product address or the product's name." },
+  { code: "social_link", status: 400, next: "A video or post link names no product; send the product's name." },
+  { code: "store_not_returned", status: 404, next: "The store did not return this item; check the link." },
+  { code: "store_connection_required", status: 503, next: "The store connection is being set up; try later." },
+  { code: "item_required", status: 400, next: "Send item=<AliExpress item number or item page link>." },
+  { code: "memory_not_published", status: 503, next: "The product memory has not reached the server yet; try later." },
+  { code: "forecasts_paid_only", status: 402, next: "Sealed forecasts before they open are for paying subscribers." },
+  { code: "origin_not_allowed", status: 403, next: "Call from a server, without an Origin header." },
+]);
+
+/** What an AI agent or a developer reads first (GET /api/v1, no key). Facts only. */
+export function aboutV1(origin = "") {
+  const at = (p) => `${origin}${p}`;
+  return {
+    ok: true,
+    name: "LikeLink data API",
+    version: API_V1.version,
+    auth: { type: "bearer", header: "Authorization: Bearer llf_…", getKey: at("/keys"), terms: KEY_TERMS.version },
+    limits: { perDay: FREE_KEY.perDay, perMinute: FREE_KEY.perMinute, rememberedMinutes: FREE_KEY.memoryMinutes, morningUtc: FREE_KEY.morning },
+    endpoints: [
+      { id: "check", method: "GET", path: at(V1_PATHS.check), params: { q: "a product's name or a product link" }, answers: "the radar's reading of the name: AliExpress search results against the radar's line, the search signs in Google's US suggestions, the demand state when an item link was sent, and what can be concluded" },
+      { id: "passport", method: "GET", path: at(V1_PATHS.passport), params: { item: "an AliExpress item number or item page link" }, answers: "what the radar's memory holds of one listing: first and last reading, days read, the recorded shekel price range, and the demand state and its change" },
+      { id: "forecasts", method: "GET", path: at(V1_PATHS.forecasts), params: {}, answers: "402: sealed forecasts before they open are for paying subscribers", plans: PLANS_URL },
+    ],
+    evidenceKinds: ["VERIFIED_FACT", "OBSERVED_SIGNAL", "INFERENCE", "FORECAST", "INSUFFICIENT_DATA"],
+    valueStates: ["MEASURED_VALUE", "MEASURED_ZERO", "NOT_MEASURED"],
+    limitations: [...LIMITATIONS, "one listing by its store item number; the same product at another seller is another passport", "AliExpress only; prices in shekels shipped to Israel"],
+    errors: V1_ERRORS.map((e) => ({ code: e.code, status: e.status })),
+    openapi: at(API_V1.openapi),
+    docs: at(API_V1.docs),
+  };
+}
+
+const errorRef = (codes) => ({
+  description: codes.join(" | "),
+  content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+});
+const byStatus = (codes) => {
+  const out = {};
+  for (const e of V1_ERRORS.filter((x) => codes.includes(x.code))) (out[e.status] ||= []).push(e.code);
+  return Object.fromEntries(Object.entries(out).map(([s, list]) => [s, errorRef(list)]));
+};
+
+/** The OpenAPI 3.1 document of v1 (pure; the committed file is exactly this for PRODUCTION_ORIGIN). */
+export function openApiDoc(origin) {
+  const evidence = { type: "object", properties: { id: { type: "string" }, type: { type: "string" }, kind: { type: "string", enum: ["VERIFIED_FACT", "OBSERVED_SIGNAL"] }, source: { type: "string" }, status: { type: "string", enum: ["MEASURED_VALUE", "MEASURED_ZERO", "NOT_MEASURED"] }, value: {} } };
+  const usage = { type: "object", properties: { today: { type: "integer" }, perDay: { type: "integer" }, resetsAt: { type: "string", format: "date-time" } } };
+  const text2 = { type: "object", properties: { he: { type: "string" }, en: { type: "string" } } };
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "LikeLink data API",
+      version: "1.0.0",
+      description: "Readings of the LikeLink radar for one product name or one AliExpress listing. Every value says what it is (a verified fact, an observed signal) and whether it was measured. A results count is a count of search results, never a count of sellers; demand is a state, never a number of buyers; a missing reading is NOT_MEASURED, never zero. No score, no forecast, no advice.",
+    },
+    servers: [{ url: origin }],
+    security: [{ freeKey: [] }],
+    paths: {
+      [V1_PATHS.about]: { get: { operationId: "about", summary: "What this API answers, its limits and its error codes", security: [], responses: { 200: { description: "The API's own description", content: { "application/json": { schema: { type: "object" } } } } } } },
+      [V1_PATHS.check]: {
+        get: {
+          operationId: "checkProductName",
+          summary: "The radar's reading of a product name or link, measured now",
+          parameters: [{ name: "q", in: "query", required: true, schema: { type: "string", maxLength: 300 }, description: "A product's name (English, or Hebrew the radar's dictionary knows) or a product link from any store" }],
+          responses: { 200: { description: "The reading", content: { "application/json": { schema: { $ref: "#/components/schemas/Check" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "daily_limit", "service_busy", "radar_morning", "no_words", "short_link", "social_link", "store_not_returned", "store_connection_required"]) },
+        },
+      },
+      [V1_PATHS.passport]: {
+        get: {
+          operationId: "listingPassport",
+          summary: "What the radar's memory holds of one AliExpress listing",
+          parameters: [{ name: "item", in: "query", required: true, schema: { type: "string" }, description: "An AliExpress item number, or a link to the item's page" }],
+          responses: { 200: { description: "The passport (status IN_MEMORY or NOT_IN_MEMORY)", content: { "application/json": { schema: { $ref: "#/components/schemas/Passport" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "daily_limit", "item_required", "memory_not_published"]) },
+        },
+      },
+      [V1_PATHS.forecasts]: { get: { operationId: "sealedForecasts", summary: "Sealed forecasts before they open: paying subscribers only", security: [], responses: byStatus(["forecasts_paid_only"]) } },
+    },
+    components: {
+      securitySchemes: { freeKey: { type: "http", scheme: "bearer", description: `A free key from ${origin}/keys (${FREE_KEY.perDay} answers a day, ${FREE_KEY.perMinute} a minute)` } },
+      schemas: {
+        Error: { type: "object", required: ["ok", "error"], properties: { ok: { const: false }, error: { type: "string", enum: V1_ERRORS.map((e) => e.code) }, message: text2, resetsAt: { type: "string" }, retryAfter: { type: "integer" } } },
+        Check: {
+          type: "object",
+          required: ["ok", "market", "conclusion", "demand", "evidence", "limitations"],
+          properties: {
+            ok: { const: true },
+            input: { type: "object", properties: { kind: { type: "string", enum: ["name", "store_link", "aliexpress"] }, phrase: { type: ["string", "null"] } } },
+            market: { type: "string", enum: ["OPEN", "SATURATED", "BUZZ", "UNMEASURED"], description: "The results count against the radar's line, then the search signs. A label of two measurements, not a business conclusion." },
+            verdict: text2,
+            conclusion: { type: "object", properties: { state: { type: "string", enum: ["OBSERVED_SIGNAL", "INSUFFICIENT_DATA"] }, he: { type: "string" }, en: { type: "string" } } },
+            demand: { type: "string", enum: ["BUYERS", "FEW", "ZERO", "NOT_MEASURED"] },
+            evidence: { type: "array", items: evidence },
+            method: { type: ["string", "null"] },
+            limitations: { type: "array", items: { type: "string" } },
+            measuredAt: { type: "string", format: "date-time" },
+            remembered: { type: "boolean" },
+            forecasts: { const: "paid_only" },
+            usage,
+          },
+        },
+        Passport: {
+          type: "object",
+          required: ["ok", "item", "status", "limitations"],
+          properties: {
+            ok: { const: true },
+            item: { type: "string" },
+            status: { type: "string", enum: ["IN_MEMORY", "NOT_IN_MEMORY"] },
+            identity: { type: "object", properties: { by: { const: "store_item_number" }, certainty: { const: "EXACT_LISTING" }, merged: { const: false } } },
+            first_read_by_radar: { type: "string", format: "date" },
+            last_read_by_radar: { type: "string", format: "date" },
+            days_read: { type: "integer" },
+            price_ils: { type: ["object", "null"], properties: { low: { type: "number" }, high: { type: "number" }, usual: { type: "number" }, last: { type: "number" }, last_day: { type: "string" }, readings: { type: "integer" }, kind: { const: "VERIFIED_FACT" }, status: { type: "string" } } },
+            demand: { type: ["object", "null"], properties: { state_at_last_reading: { type: "string", enum: ["BUYERS", "FEW", "ZERO"] }, readings: { type: "integer" }, change_between_first_and_last_reading: { type: ["object", "null"] }, kind: { const: "VERIFIED_FACT" }, status: { type: "string" } } },
+            memory: { type: "object", properties: { first_day: { type: "string" }, last_day: { type: "string" }, updated_at: { type: "string" } } },
+            limitations: { type: "array", items: { type: "string" } },
+            usage,
+          },
+        },
+      },
+    },
+  };
+}
+
+const HOUR = 3_600_000;
+/**
+ * The owner's control view (pure): the key API and the product memory as the server holds them now. A count is a
+ * count; a missing record is MISSING, never zero.
+ */
+export function controlView({ keys = null, usage = null, index = null, now = Date.now() } = {}) {
+  const list = keys && typeof keys === "object" ? Object.values(keys).filter(Boolean) : null;
+  const live = list ? list.filter((k) => !k.revokedAt) : null;
+  const updated = Date.parse(index?.coverage?.updatedAt || "");
+  const ageH = Number.isFinite(updated) ? Math.round(((now - updated) / HOUR) * 10) / 10 : null;
+  const memoryState = !index ? "MISSING" : ageH === null ? "UNKNOWN" : ageH <= 30 ? "FRESH" : "STALE";
+  const used = usage?.keys && typeof usage.keys === "object" ? Object.values(usage.keys).reduce((a, n) => a + (Number(n) || 0), 0) : 0;
+  return {
+    ok: true,
+    at: new Date(now).toISOString(),
+    keys: list ? { live: live.length, revoked: list.length - live.length, usedLast24h: live.filter((k) => now - Date.parse(k.lastUsedAt || "") < 24 * HOUR).length } : { state: "NONE_CREATED", live: 0, revoked: 0, usedLast24h: 0 },
+    usageToday: { day: usage?.day || null, answers: used, storeReadings: Number(usage?.total) || 0, storeReadingsCap: FREE_KEY.globalPerDay, perKeyCap: FREE_KEY.perDay },
+    memory: index ? { state: memoryState, listings: Number(index.items) || 0, firstDay: index.coverage?.firstDay || null, lastDay: index.coverage?.lastDay || null, updatedAt: index.coverage?.updatedAt || null, ageHours: ageH } : { state: "MISSING" },
+    attention: [
+      ...(memoryState === "STALE" ? ["memory_stale: the product memory was last sent more than 30 hours ago"] : []),
+      ...(memoryState === "MISSING" ? ["memory_missing: the serving copy of the product memory is absent"] : []),
+      ...((Number(usage?.total) || 0) >= FREE_KEY.globalPerDay ? ["store_readings_cap_reached"] : []),
+    ],
+  };
+}
