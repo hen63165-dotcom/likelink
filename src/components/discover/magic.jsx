@@ -456,6 +456,9 @@ function OneAnswer({ report, deal, hype, link }) {
       <p className="text-[24px] font-black leading-8">{a.title}</p>
       <p className="text-[14.5px] leading-6">{a.line}</p>
       <p className="mt-1 text-[13px] leading-6" data-answer="coverage"><strong>{a.coverage.he}</strong>{a.coverage.measured < a.coverage.of ? ` · בדרך למדידה: ${a.coverage.parts.filter((x) => !x.measured).map((x) => x.he).join(" · ")}` : ""}</p>
+      <ul className="mt-2 grid gap-0.5 text-[13px] leading-6" data-answer="support" data-support={a.support.state}>
+        {a.support.he.slice(1).map((line) => <li key={line}>{line}</li>)}
+      </ul>
       <ul className="mt-3 grid gap-2">
         {a.lights.map((l) => {
           const lt = ANSWER_TONE[l.tone] || ANSWER_TONE.pending;

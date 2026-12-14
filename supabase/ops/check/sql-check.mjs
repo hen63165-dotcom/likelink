@@ -15,7 +15,10 @@ const check = (name, ok, extra = "") => { console.log(`${ok ? "PASS" : "FAIL"} $
 
 psql(`drop database if exists ${DB}; create database ${DB};`, "postgres");
 psql(`
-create schema net; create schema vault; create schema cron;
+create schema net; create schema vault; create schema cron; create schema storage;
+create table storage.objects (bucket_id text, name text, metadata jsonb);
+create table cron.job (jobid int primary key, jobname text); insert into cron.job values (1, 'ops-mirror');
+create table cron.job_run_details (jobid int, status text, start_time timestamptz);
 create table net._http_response (id bigint primary key, status_code int, content text, timed_out boolean, error_msg text, created timestamptz default now());
 create sequence net.req_seq start 1000;
 create table net.sent (id bigint, kind text, url text, body jsonb);
@@ -33,10 +36,15 @@ psql(fn("supabase/ops/mirror_report.sql", "ops_mirror_report"));
 const d = (n) => `sha256:${String(n).padStart(64, "0")}`;
 const asset = (name, n, hoursOld = 30) => ({ name, digest: d(n), size: 1000 + n, updated_at: new Date(Date.now() - hoursOld * 3_600_000).toISOString() });
 const report = () => { psql("select public.ops_mirror_report();"); return JSON.parse(psql("select value from public.kv where key = 'ops:mirror:status';")); };
-const reset = () => psql("truncate public.ops_mirror, net._http_response, public.kv;");
+const reset = () => psql("truncate public.ops_mirror, net._http_response, public.kv, storage.objects, cron.job_run_details, net.sent;");
 const ask = (reqs, minutesAgo = 15) => psql(`insert into public.ops_mirror (step, at, detail) values ('ask', now() - interval '${minutesAgo} minutes', '${JSON.stringify({ reqs })}');`);
 const resp = (id, status, content, timedOut = false) => psql(`insert into net._http_response (id, status_code, content, timed_out) values (${id}, ${status === null ? "null" : status}, ${content === null ? "null" : `'${JSON.stringify(content).replace(/'/g, "''")}'`}, ${timedOut});`);
-const copy = (tag, a, ok = true) => psql(`insert into public.ops_mirror (step, tag, name, digest, size, ok, at) values ('copy', '${tag}', '${a.name}', '${a.digest}', ${a.size}, ${ok}, now() - interval '20 hours');`);
+// A copy as the worker leaves it: the log row, and (when it succeeded) the manifest and one part in the bucket.
+const copy = (tag, a, ok = true, { store = true } = {}) => {
+  const path = `${tag}/${a.name}/20261214T0600Z-${a.digest.slice(7, 19)}`;
+  psql(`insert into public.ops_mirror (step, tag, name, digest, size, ok, path, parts, at) values ('copy', '${tag}', '${a.name}', '${a.digest}', ${a.size}, ${ok}, ${ok ? `'${path}'` : "null"}, ${ok ? 1 : "null"}, now() - interval '20 hours');`);
+  if (ok && store) psql(`insert into storage.objects values ('ops-mirror', '${path}/part-01', '{"size": ${a.size}}'), ('ops-mirror', '${path}/manifest.json', '{"size": 600}');`);
+};
 
 // Case 1 — the owner's case: ten files expected, eight copied, two never started, zero failed copies.
 const mem = [asset("index.enc", 1), ...["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m, i) => asset(`${m}.enc`, 10 + i))];
@@ -107,6 +115,63 @@ const calls = Number(psql("select count(*) from public.ops_mirror where step = '
 psql("alter table public.kv_gone rename to kv;");
 check("with the summary's table gone the report fails and the copy job still makes its calls", reportFailed && tick === "5 call(s)" && calls === 5, `tick: ${tick}`);
 check("the copy job writes nothing to the summary (kv untouched by the tick)", psql("select count(*) from public.kv;").trim() === "0");
+
+// Case 8 — the log says copied and the bucket does not hold it: the summary is checked against the storage itself.
+reset();
+ask({ radar: 71, "radar-v2": 72, "radar-v3": 73, "product-memory": 74 });
+resp(71, 200, { assets: radar }); resp(72, 200, { assets: v2 }); resp(73, 200, { assets: v3 }); resp(74, 200, { assets: mem.slice(0, 2) });
+copy("radar", radar[0], true, { store: false }); copy("radar-v2", v2[0]); copy("radar-v3", v3[0]); copy("product-memory", mem[0]); copy("product-memory", mem[1]);
+s = report(); h = mirrorHealth({ status: s });
+check("a copy the log calls good and the bucket does not hold is COPY_LOST, and the others are seen in storage", h.completeness.missing.length === 1 && h.completeness.missing[0].why === "COPY_LOST" && h.completeness.files.filter((f) => f.level === "COPIED_SEEN_IN_STORAGE").length === 4, JSON.stringify(h.completeness.missing));
+// …and after a restore drill that covered those very versions, they read RESTORED_AND_COMPARED; a newer version does not.
+const drilled = [["radar-v2", v2[0]], ["radar-v3", v3[0]], ["product-memory", mem[0]]].map(([tag, a]) => ({ tag, name: a.name, digest: a.digest.slice(7, 19), bytesEqualSource: true, opened: true, checked: true }));
+h = mirrorHealth({ status: s, restore: { at: new Date().toISOString(), files: drilled } });
+check("copied, seen in storage, and restored-and-compared are three different levels", h.completeness.files.filter((f) => f.level === "RESTORED_AND_COMPARED").length === 3 && h.completeness.files.filter((f) => f.level === "COPIED_SEEN_IN_STORAGE").length === 1 && h.restore.full.state === "PARTIAL");
+
+// Case 9 — the tick twice in a row (a double run): no second call for the same file, the question is asked again.
+reset();
+ask({ radar: 81, "radar-v2": 82, "radar-v3": 83, "product-memory": 84 }, 20);
+resp(81, 200, { assets: radar }); resp(82, 200, { assets: v2 }); resp(83, 200, { assets: v3 }); resp(84, 200, { assets: mem.slice(0, 2) });
+const first = psql("select public.ops_mirror_tick();").trim();
+// the second run reads the same listings again (its own new question has no answers yet, so play the same ones)
+psql("update public.ops_mirror set detail = jsonb_build_object('reqs', jsonb_build_object('radar', 81, 'radar-v2', 82, 'radar-v3', 83, 'product-memory', 84)) where step = 'ask' and id = (select max(id) from public.ops_mirror where step = 'ask');");
+const second = psql("select public.ops_mirror_tick();").trim();
+check("a double run calls each file once", first === "5 call(s)" && second === "0 call(s)" && psql("select count(*) from public.ops_mirror where step = 'call';").trim() === "5", `${first} / ${second}`);
+
+// Case 10 — partial data from the source: a file with no fingerprint is never called, and is named NO_DIGEST.
+reset();
+ask({ radar: 91, "radar-v2": 92, "radar-v3": 93, "product-memory": 94 }, 20);
+resp(91, 200, { assets: [{ name: "state.enc", size: 10, updated_at: new Date().toISOString() }] }); resp(92, 200, { assets: v2 }); resp(93, 200, { assets: v3 }); resp(94, 200, { assets: mem.slice(0, 2) });
+psql("select public.ops_mirror_tick();");
+s = report(); h = mirrorHealth({ status: s });
+check("a listed file without a fingerprint is not copied blind and is named", psql("select count(*) from public.ops_mirror where step = 'call' and name = 'state.enc';").trim() === "0" && h.completeness.missing.some((m) => m.name === "state.enc" && m.why === "NO_DIGEST"));
+
+// Case 11 — a file vanished from the source: the source is incomplete, and the last good copy is still held.
+reset();
+ask({ radar: 101, "radar-v2": 102, "radar-v3": 103, "product-memory": 104 });
+resp(101, 200, { assets: [] }); resp(102, 200, { assets: v2 }); resp(103, 200, { assets: v3 }); resp(104, 200, { assets: mem.slice(0, 2) });
+copy("radar", radar[0]); copy("radar-v2", v2[0]); copy("radar-v3", v3[0]); copy("product-memory", mem[0]); copy("product-memory", mem[1]);
+s = report(); h = mirrorHealth({ status: s });
+check("a file gone from the source is a source problem, and its last good copy is still listed as held", h.source.state === "INCOMPLETE_AT_SOURCE" && h.completeness.state === "INCOMPLETE" && h.copies.files.some((f) => f.name === "state.enc"));
+
+// Case 12 — the source changed while it was being copied: the failed try is logged, the new version is simply due.
+reset();
+const newer = { ...radar[0], digest: d(777), updated_at: new Date(Date.now() - 20 * 60_000).toISOString() };
+ask({ radar: 111, "radar-v2": 112, "radar-v3": 113, "product-memory": 114 });
+resp(111, 200, { assets: [newer] }); resp(112, 200, { assets: v2 }); resp(113, 200, { assets: v3 }); resp(114, 200, { assets: mem.slice(0, 2) });
+copy("radar", radar[0], false); copy("radar-v2", v2[0]); copy("radar-v3", v3[0]); copy("product-memory", mem[0]); copy("product-memory", mem[1]);
+s = report(); h = mirrorHealth({ status: s });
+check("a source replaced mid-copy: the new version is on its way (CATCHING_UP), the failure is counted apart", h.completeness.state === "CATCHING_UP" && s.failed24h === 1 && h.copies.state === "FAILURES");
+
+// Case 13 — the scheduler's own record: failed runs of the copy job are seen even when its log is quiet.
+psql("insert into cron.job_run_details values (1, 'succeeded', now() - interval '2 hours'), (1, 'failed', now() - interval '1 hour');");
+s = report(); h = mirrorHealth({ status: s });
+check("failed runs of the copy job are reported from the scheduler's record", s.tick.failed24h === 1 && s.tick.lastStatus === "failed" && h.attention.some((a) => a.startsWith("backups_tick_failed")));
+
+// Case 14 — the report twice: one summary row, nothing appended, nothing deleted.
+const before = psql("select count(*) from public.ops_mirror;").trim();
+report(); report();
+check("the report run twice leaves one summary row and the log as it was", psql("select count(*) from public.kv;").trim() === "1" && psql("select count(*) from public.ops_mirror;").trim() === before);
 
 export const helpers = { psql, fn, check, DB };
 if (process.argv[1]?.endsWith("sql-check.mjs")) {

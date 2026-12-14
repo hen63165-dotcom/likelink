@@ -27,7 +27,7 @@ export function expectedFiles(listings) {
   for (const tag of MIRROR.tags) {
     const assets = listings?.[tag];
     if (!Array.isArray(assets)) throw new Error(`listing_unread:${tag}`);
-    for (const a of assets) if (isListed(tag, a.name)) out.push({ tag, name: a.name, digest: String(a.digest || "").replace(/^sha256:/, ""), size: a.size });
+    for (const a of assets) if (isListed(tag, a.name)) out.push({ tag, name: a.name, digest: String(a.digest || "").replace(/^sha256:/, ""), size: a.size, updated: a.updated_at || null });
   }
   if (!out.length) throw new Error("nothing_expected");
   return out.sort((a, b) => `${a.tag}/${a.name}`.localeCompare(`${b.tag}/${b.name}`));
@@ -68,6 +68,7 @@ const get = async (url, init, fetchImpl) => { const r = await fetchImpl(url, { .
 
 export async function drill({ workDir, env = process.env, fetchImpl = fetch, log = console.log, open = null } = {}) {
   mkdirSync(workDir, { recursive: true });
+  const started = Date.now();
   const repo = MIRROR.repo, secret = env.AUTOPILOT_SECRET || "", fn = env.OPS_MIRROR_URL || "";
   if (!secret || !fn) throw new Error("drill_needs_the_machine_secret_and_the_mirror_address");
   const o = open || (await openers(env));
@@ -108,7 +109,13 @@ export async function drill({ workDir, env = process.env, fetchImpl = fetch, log
   log(`restore drill: the product memory's index promises ${mem.months} month(s) · absent from the second home ${mem.absent.length} · fingerprint differs ${mem.differs.length}`);
   const ok = out.length > 0 && out.every((v) => v.ok);
   log(`restore drill: ${out.filter((v) => v.ok).length} of ${out.length} file(s) restored from the second home, equal to the source and opened with their keys → ${ok ? "PROVEN for these versions" : "NOT PROVEN"}`);
-  return { ok, files: out };
+  // How long a real restore took, and the newest point it can restore to (the copy of the latest source version).
+  const seconds = Math.round((Date.now() - started) / 1000);
+  const point = files.map((f) => f.updated).filter(Boolean).sort().at(-1) || null;
+  const cov = index?.coverage || null;
+  const memory = cov ? { days: cov.days ?? null, readings: cov.readings ?? null, firstDay: cov.firstDay || null, lastDay: cov.lastDay || null, gaps: Array.isArray(cov.missingDays) ? cov.missingDays.length : null } : null;
+  log(`restore drill: took ${seconds} second(s) · newest point that can be restored: ${point || "unknown"}${memory ? ` · the restored memory: ${memory.days} day(s) from ${memory.firstDay} to ${memory.lastDay}, ${memory.readings} reading(s), calendar gaps ${memory.gaps}` : ""}`);
+  return { ok, files: out, seconds, point, memory };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -116,7 +123,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const res = await drill({ workDir: process.argv[2] || "restore-drill" });
     const url = process.env.RESTORE_STATUS_URL;
     if (url) {
-      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${process.env.AUTOPILOT_SECRET}` }, body: JSON.stringify({ run: process.env.GITHUB_RUN_ID, files: res.files.map((f) => ({ tag: f.tag, name: f.name, digest: f.digest || f.listed || "000000000000", bytesEqualSource: f.bytesEqualSource, opened: f.opened, checked: f.checked })) }), signal: AbortSignal.timeout(20_000) });
+      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${process.env.AUTOPILOT_SECRET}` }, body: JSON.stringify({ run: process.env.GITHUB_RUN_ID, seconds: res.seconds, point: res.point, memory: res.memory, files: res.files.map((f) => ({ tag: f.tag, name: f.name, digest: f.digest || f.listed || "000000000000", bytesEqualSource: f.bytesEqualSource, opened: f.opened, checked: f.checked })) }), signal: AbortSignal.timeout(20_000) });
       console.log(`restore drill: reported to the control view (${r.status})`);
     } else console.log("restore drill: not reported (a branch run)");
     process.exit(res.ok ? 0 : 1);

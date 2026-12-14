@@ -245,3 +245,26 @@ test("the API's answer carries the same history and proofs, and the visitor's hi
   const page = readFileSync("src/components/discover/magic.jsx", "utf8");
   for (const mark of ['data-answer="history"', 'data-answer="proofs"', "op=item-history", "proofRows({ item: report.item", "historyView("]) assert.ok(page.includes(mark), mark);
 });
+
+// 14.12 (late; the owner: "the radar must know when it lacks the information to answer"): what the answer rests on
+// and what is missing are said apart, on the page and to a key holder, from the same object.
+test("the answer says what it rests on and what is missing; a conclusion with a missing measurement is PARTIAL", async () => {
+  const { supportOf, evidenceCoverage, stageOf } = await import("../src/lib/growth/answerCard.js");
+  const hype = { level: "EARLY", listings: 300, buzz: [], orders: "BUYERS" };
+  const full = answerCard({ deal: { state: "SAME" }, hype, weekPct: 12, radar: { stage: "RISING", stageHe: "בעלייה", he: "x", match: "item" } });
+  assert.equal(full.support.state, "FULL");
+  const partial = answerCard({ deal: null, hype, weekPct: 12, radar: null });
+  assert.equal(partial.support.state, "PARTIAL");
+  assert.deepEqual(partial.support.missing.map((m) => m.id), ["price_record", "kind_stage"]);
+  assert.match(partial.support.he.join("\n"), /מה זוהה: .+\nעל מה זה נשען: .+\nמה עוד חסר: .+\nההמלצה כרגע: להמשיך לעקוב/);
+  const none = supportOf({ title: "השוק נמדד עכשיו" }, evidenceCoverage({}), stageOf(null));
+  assert.equal(none.state, "NOT_ENOUGH_DATA");
+  // The same object reaches the key holder, with codes a program reads.
+  const pub = publicAnswer(partial, { itemId: "1" });
+  assert.deepEqual([pub.support.state, pub.support.missing], ["PARTIAL", ["price_record", "kind_stage"]]);
+  assert.ok(pub.limitations.some((l) => /support\.state PARTIAL/.test(l)));
+  const page = readFileSync("src/components/discover/magic.jsx", "utf8");
+  assert.ok(page.includes('data-answer="support"'));
+  // Public wording: what IS.
+  assert.doesNotMatch([...full.support.he, ...partial.support.he, ...none.he].join(" "), /(^|\s)(לא|אין|ללא)(\s|$)/);
+});
