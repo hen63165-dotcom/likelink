@@ -814,6 +814,12 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [dir = "hunter-in", out = "hunter-out"] = process.argv.slice(2);
-  const res = await run({ dir, out });
+  // The request meter (lib/meter.js): it watches the run's own fetch and hands every call on unchanged. The run
+  // still sees `globalThis.fetch` itself (its polite pauses depend on that), now the watched one.
+  const { createMeter, meterLines } = await import("../../radar-v3/lib/meter.js");
+  const meter = createMeter();
+  globalThis.fetch = meter.wrap(globalThis.fetch);
+  let res;
+  try { res = await run({ dir, out }); } finally { try { for (const line of meterLines(meter.summary())) console.log(line); } catch { /* a meter's line never fails a run */ } }
   if (!res.ok) process.exit(1);
 }
