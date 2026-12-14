@@ -12,7 +12,9 @@
 --      NOT_ASKED. A listing that did not answer is never read as "no files";
 --   2. for EVERY file the listings promise (no limit), by its SHA-256: the copy that holds it (or the failed one),
 --      and the call made for it;
---   3. what the second home holds (the newest good copy of every file), the read-back drills, the day's failures;
+--   3. what the second home holds (the newest good copy of every file) AS THE BUCKET ITSELF SHOWS IT NOW (the
+--      objects and bytes under each copy's folder, not the log alone), the read-back drills, the day's failures,
+--      and the copy job's own runs as the scheduler recorded them;
 --   4. writes it to the site's key store as 'ops:mirror:status' (server-only: on no browser allowlist).
 -- The judgement (complete, missing, on its way) is made by supabase/ops/mirror/health.js from these facts.
 -- It copies nothing, calls no function, asks GitHub nothing and deletes nothing.
@@ -40,7 +42,17 @@ declare
   body jsonb;
   listings jsonb := '[]'::jsonb;
   total int := 0;
+  tick jsonb;
 begin
+  -- The copy job's own runs, as the scheduler recorded them (a job that stopped, or runs that fail, is seen here
+  -- even when its log table is quiet). Unreadable is null, never "fine".
+  begin
+    select jsonb_build_object('last', max(d.start_time), 'lastStatus', (array_agg(d.status order by d.start_time desc))[1],
+                              'runs24h', count(*), 'failed24h', count(*) filter (where d.status <> 'succeeded'))
+      into tick from cron.job_run_details d join cron.job j on j.jobid = d.jobid
+      where j.jobname = 'ops-mirror' and d.start_time > now() - interval '24 hours';
+  exception when others then tick := null;
+  end;
   select at, detail into ask_at, ask from public.ops_mirror
     where step = 'ask' and at < now() - interval '2 minutes' order by at desc limit 1;
   for t in select k from jsonb_object_keys(listed) k order by k loop
@@ -58,7 +70,13 @@ begin
           else
             select coalesce(jsonb_agg(jsonb_build_object(
                 'name', e->>'name', 'digest', e->>'digest', 'size', (e->>'size')::bigint, 'updated', e->>'updated_at',
-                'copy', (select jsonb_build_object('ok', c.ok is true, 'at', c.at) from public.ops_mirror c
+                'copy', (select jsonb_build_object('ok', c.ok is true, 'at', c.at, 'path', c.path, 'parts', c.parts,
+                                  -- Not the log alone: what the bucket itself holds under that copy's folder, now.
+                                  'stored', case when c.ok is true and c.path is not null then
+                                    (select jsonb_build_object('objects', count(*), 'bytes', coalesce(sum((o.metadata->>'size')::bigint), 0),
+                                                               'manifest', coalesce(bool_or(o.name = c.path || '/manifest.json'), false))
+                                       from storage.objects o where o.bucket_id = 'ops-mirror' and o.name like c.path || '/%') end)
+                           from public.ops_mirror c
                            where c.step = 'copy' and c.tag = t and c.name = e->>'name' and c.digest = e->>'digest'
                            order by (c.ok is true) desc, c.at desc limit 1),
                 'call', (select jsonb_build_object('at', max(c.at), 'n', count(*)) from public.ops_mirror c
@@ -81,8 +99,11 @@ begin
     'at', now(),
     'askedAt', ask_at,
     'listings', listings,
-    'have', coalesce((select jsonb_agg(jsonb_build_object('tag', x.tag, 'name', x.name, 'digest', x.digest, 'at', x.at, 'size', x.size) order by x.tag, x.name)
-                      from (select distinct on (tag, name) tag, name, digest, at, size from public.ops_mirror where step = 'copy' and ok order by tag, name, at desc) x), '[]'::jsonb),
+    'have', coalesce((select jsonb_agg(jsonb_build_object('tag', x.tag, 'name', x.name, 'digest', x.digest, 'at', x.at, 'size', x.size, 'parts', x.parts,
+                        'stored', (select jsonb_build_object('objects', count(*), 'bytes', coalesce(sum((o.metadata->>'size')::bigint), 0))
+                                     from storage.objects o where o.bucket_id = 'ops-mirror' and x.path is not null and o.name like x.path || '/%')) order by x.tag, x.name)
+                      from (select distinct on (tag, name) tag, name, digest, at, size, path, parts from public.ops_mirror where step = 'copy' and ok order by tag, name, at desc) x), '[]'::jsonb),
+    'tick', tick,
     'drills', coalesce((select jsonb_agg(jsonb_build_object('tag', x.tag, 'name', x.name, 'digest', x.digest, 'ok', x.ok is true, 'at', x.at) order by x.tag, x.name)
                         from (select distinct on (tag, name) tag, name, digest, ok, at from public.ops_mirror where step = 'drill' order by tag, name, at desc) x), '[]'::jsonb),
     'failed24h', (select count(*) from public.ops_mirror where step = 'copy' and ok is false and at > now() - interval '24 hours')

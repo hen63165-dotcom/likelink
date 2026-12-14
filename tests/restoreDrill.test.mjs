@@ -35,7 +35,10 @@ test("every promised file comes from the second home, equals the source and open
   assert.equal(r.ok, true);
   assert.deepEqual(r.files.map((f) => `${f.tag}/${f.name}`), Object.keys(bytes).sort());
   assert.ok(r.files.every((f) => f.partsOk && f.bytesEqualSource && f.equalsListed && f.opened && f.checked));
-  assert.match(r.lines.at(-1), /5 of 5 file\(s\) restored from the second home, equal to the source and opened with their keys → PROVEN for these versions/);
+  // Changed 14.12 (late): the drill's last line is now how long it took and the newest point it can restore to.
+  assert.match(r.lines.at(-1), /took \d+ second\(s\) · newest point that can be restored/);
+  assert.ok(Number.isSafeInteger(r.seconds));
+  assert.match(r.lines.at(-2), /5 of 5 file\(s\) restored from the second home, equal to the source and opened with their keys → PROVEN for these versions/);
 });
 
 test("it fails when: a copy is absent, bytes differ, a part is damaged, a key does not open, the memory's index promises a month that is not there", async () => {

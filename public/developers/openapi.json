@@ -661,6 +661,41 @@
               }
             }
           },
+          "support": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What the answer rests on and what is still missing. PARTIAL or NOT_ENOUGH_DATA: do not read the title as a whole conclusion.",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "FULL",
+                  "PARTIAL",
+                  "NOT_ENOUGH_DATA"
+                ]
+              },
+              "based_on": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "he": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "evidence_coverage": {
             "type": "object",
             "description": "A count of the measurements that were measured, not a grade of their quality",

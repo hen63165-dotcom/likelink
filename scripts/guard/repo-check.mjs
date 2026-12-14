@@ -97,6 +97,23 @@ if (silent && secret) {
   check("guard_awake", !silent, guard?.at ? `last check ${guard.minutesAgo} min ago · ${guard.state}` : "unread");
 }
 
+// 7. The watcher's watcher (14.12): the second home reports from inside the database, so a database job that stopped
+// cannot report its own silence. This run lives on GitHub, outside the database, and reads the owner's control
+// view with the machine secret. Once the backups have reported at all, a stale report, a copy job that stopped
+// asking, an incomplete set or an empty list fails this run (GitHub then tells the owner). Before the first report
+// exists it is said as pending and is not counted as passed.
+if (secret) {
+  const cv = await get(`${API}/store?mode=keys&op=control`, { headers: { authorization: `Bearer ${secret}` } });
+  let b = null;
+  try { b = JSON.parse(cv.text).backups || null; } catch { b = null; }
+  if (cv.status !== 200 || !b) check("backups_watch", false, `the control view did not answer (HTTP ${cv.status})`);
+  else if (b.report?.state === "NOT_REPORTED") console.log("· backups_watch: pending (the second home has not reported yet; not counted as passed)");
+  else {
+    const bad = [b.report?.state !== "FRESH" && `report ${b.report?.state}`, b.source?.tick !== "RUNNING" && `copy job ${b.source?.tick}`, !["COMPLETE", "CATCHING_UP"].includes(b.completeness?.state) && `completeness ${b.completeness?.state}`, b.copies?.failedLast24h > 0 && `${b.copies.failedLast24h} failed copies`].filter(Boolean);
+    check("backups_watch", bad.length === 0, bad.length ? bad.join(" · ") : `report fresh · ${b.completeness.copied}/${b.completeness.expected} files · restore ${b.restore?.full?.state}`);
+  }
+}
+
 // The result goes to the guard's one report.
 const failed = results.filter((r) => !r.ok).map((r) => ({ check: r.check, detail: r.detail }));
 if (secret) {

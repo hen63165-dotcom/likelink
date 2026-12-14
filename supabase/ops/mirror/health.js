@@ -34,7 +34,13 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])\.enc$/;
 
 /** One expected file's state (pure). */
 export function fileState(a, { now, cfg = MIRROR_HEALTH } = {}) {
-  if (a?.copy?.ok === true) return "COPIED";
+  if (a?.copy?.ok === true) {
+    // The log says copied; the bucket must agree: the manifest and every part there, the bytes at least the file's.
+    const st = a.copy.stored;
+    if (!st) return "COPIED";
+    const parts = Number(a.copy.parts) || 0;
+    return st.manifest === true && st.objects >= parts + 1 && st.bytes >= (Number(a.size) || 0) ? "COPIED" : "COPY_LOST";
+  }
   const callAge = a?.call?.at ? (now - (ms(a.call.at) ?? now)) / 60_000 : null;
   const copyAt = ms(a?.copy?.at), callAt = ms(a?.call?.at);
   // A failed copy counts until a later call is still in flight.
@@ -57,6 +63,7 @@ export function mirrorHealth({ status = null, restore = null, now = Date.now(), 
 
   const askedMin = status.askedAt ? (now - (ms(status.askedAt) ?? 0)) / 60_000 : null;
   const tick = askedMin === null ? "NEVER_ASKED" : askedMin <= cfg.tickFreshMinutes ? "RUNNING" : "STALE";
+  const tickRuns = status.tick && typeof status.tick === "object" ? { last: status.tick.last || null, lastStatus: status.tick.lastStatus || null, runs24h: Number(status.tick.runs24h) || 0, failed24h: Number(status.tick.failed24h) || 0 } : null;
   const byTag = new Map((Array.isArray(status.listings) ? status.listings : []).filter((l) => l && typeof l.tag === "string").map((l) => [l.tag, l]));
   const tags = cfg.tags.map((tag) => {
     const l = byTag.get(tag);
@@ -70,9 +77,13 @@ export function mirrorHealth({ status = null, restore = null, now = Date.now(), 
     return { tag, state, httpStatus: l?.status ?? null, files: assets.length, absent, assets };
   });
   const unread = tags.filter((t) => !["OK", "EMPTY_LISTING", "MISSING_AT_SOURCE"].includes(t.state));
-  const source = { state: tick !== "RUNNING" ? "NOT_READ" : unread.length ? "PARTLY_UNREAD" : tags.some((t) => t.state !== "OK") ? "INCOMPLETE_AT_SOURCE" : "READ", tick, askedAt: status.askedAt || null, tags: tags.map(({ assets, ...t }) => t) };
+  const source = { state: tick !== "RUNNING" ? "NOT_READ" : unread.length ? "PARTLY_UNREAD" : tags.some((t) => t.state !== "OK") ? "INCOMPLETE_AT_SOURCE" : "READ", tick, askedAt: status.askedAt || null, tickRuns, tags: tags.map(({ assets, ...t }) => t) };
 
-  const judged = tags.flatMap((t) => t.assets.map((a) => ({ tag: t.tag, name: a.name, digest: short(a.digest), size: Number(a.size) || null, updated: a.updated || null, state: a.digest && short(a.digest) ? fileState(a, { now, cfg }) : "NO_DIGEST" })));
+  // Five different things, never merged (the owner, 14.12): changed and not copied; copied by the log only;
+  // copied and seen in the bucket; restored from the bucket, compared and opened; and a file not yet due.
+  const restoredDigest = new Map((Array.isArray(restore?.files) ? restore.files : []).filter((f) => f && f.bytesEqualSource === true && f.opened === true && f.checked === true).map((f) => [`${f.tag}/${f.name}`, String(f.digest || "").slice(0, 12)]));
+  const levelOf = (tag, a, state) => state !== "COPIED" ? "NOT_COPIED" : restoredDigest.get(`${tag}/${a.name}`) === short(a.digest) ? "RESTORED_AND_COMPARED" : a.copy?.stored ? "COPIED_SEEN_IN_STORAGE" : "COPIED_BY_LOG_ONLY";
+  const judged = tags.flatMap((t) => t.assets.map((a) => { const state = a.digest && short(a.digest) ? fileState(a, { now, cfg }) : "NO_DIGEST"; return { tag: t.tag, name: a.name, digest: short(a.digest), size: Number(a.size) || null, sourceUpdated: a.updated || null, copiedAt: a.copy?.ok === true ? a.copy.at || null : null, storedBytes: a.copy?.stored?.bytes ?? null, state, level: levelOf(t.tag, a, state) }; }));
   const copied = judged.filter((f) => f.state === "COPIED");
   const onTheWay = judged.filter((f) => f.state === "PENDING" || f.state === "IN_FLIGHT");
   const missing = judged.filter((f) => !["COPIED", "PENDING", "IN_FLIGHT"].includes(f.state));
@@ -89,6 +100,7 @@ export function mirrorHealth({ status = null, restore = null, now = Date.now(), 
   const attention = [
     ...(report.state === "STALE" ? [`backups_stale: the second home's last report is older than ${cfg.reportFreshHours} hours`] : []),
     ...(tick !== "RUNNING" ? ["backups_tick_stale: the copy job has not asked the source in the last hour and a half"] : []),
+    ...(tickRuns && tickRuns.failed24h ? [`backups_tick_failed: ${tickRuns.failed24h} run(s) of the copy job failed in the last 24 hours`] : []),
     ...unread.map((t) => `backups_source_unread: the source's list of ${t.tag} did not answer (${t.state}${t.httpStatus ? ` ${t.httpStatus}` : ""})`),
     ...tags.filter((t) => t.state === "EMPTY_LISTING").map((t) => `backups_source_empty: the source's list of ${t.tag} holds none of its files`),
     ...tags.filter((t) => t.state === "MISSING_AT_SOURCE").map((t) => `backups_source_missing: ${t.tag} lacks ${t.absent.join(", ")} at the source`),
@@ -120,7 +132,7 @@ function restoreView(restore, judged, now, cfg) {
   const cur = judged ? new Map(judged.map((f) => [`${f.tag}/${f.name}`, f.digest])) : null;
   const uncovered = cur ? [...cur.keys()].filter((k) => !files.some((f) => `${f.tag}/${f.name}` === k)) : [];
   const state = !allOk ? "FAILED" : age === null || age > cfg.restoreFreshDays * 24 ? "STALE" : uncovered.length ? "PARTIAL" : "PROVEN";
-  return { full: { state, at: restore.at, ageHours: age, run: restore.run || null, files, uncovered, note: "PROVEN covers the files' versions at the time of the drill; the radars replace their files every morning" }, readBack: [] };
+  return { full: { state, at: restore.at, ageHours: age, run: restore.run || null, seconds: restore.seconds ?? null, point: restore.point || null, memory: restore.memory || null, files, uncovered, note: "PROVEN covers the files' versions at the time of the drill; the radars replace their files every morning" }, readBack: [] };
 }
 
 /** What a restore drill may report (pure): the cleaned record, or null. */
@@ -131,5 +143,8 @@ export function cleanRestoreStatus(body, { now = Date.now() } = {}) {
     if (!f || !/^[a-z0-9-]{2,30}$/.test(String(f.tag || "")) || !/^[A-Za-z0-9._-]{3,60}$/.test(String(f.name || "")) || !/^[0-9a-f]{12,64}$/.test(String(f.digest || ""))) return null;
     files.push({ tag: f.tag, name: f.name, digest: String(f.digest).slice(0, 12), bytesEqualSource: f.bytesEqualSource === true, opened: f.opened === true, checked: f.checked === true });
   }
-  return { at: new Date(now).toISOString(), run: /^\d{6,14}$/.test(String(body.run || "")) ? String(body.run) : null, files };
+  const n = (v) => (Number.isSafeInteger(v) && v >= 0 && v < 1e9 ? v : null);
+  const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? v : null);
+  const mem = body.memory && typeof body.memory === "object" ? { days: n(body.memory.days), readings: n(body.memory.readings), firstDay: day(body.memory.firstDay), lastDay: day(body.memory.lastDay), gaps: n(body.memory.gaps) } : null;
+  return { at: new Date(now).toISOString(), run: /^\d{6,14}$/.test(String(body.run || "")) ? String(body.run) : null, seconds: n(body.seconds), point: Number.isFinite(Date.parse(body.point || "")) ? new Date(Date.parse(body.point)).toISOString() : null, memory: mem, files };
 }

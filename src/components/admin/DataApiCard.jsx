@@ -3,9 +3,10 @@
 // record is said as missing.
 import React, { useState } from "react";
 
+const LIGHT = { green: { dot: "#1F9D55", line: "#1F9D5555", text: "#15803D", he: "אומת" }, yellow: { dot: "#D9A400", line: "#D9A40066", text: "#8A6A00", he: "עם מגבלה" }, red: { dot: "#D64545", line: "#D6454566", text: "#B42318", he: "כשל" }, grey: { dot: "#9AA0A6", line: "#9AA0A655", text: "#5F6368", he: "חסר מידע" } };
 const BACKUP_HE = { FRESH: "עדכני", STALE: "ישן", READ: "נקראה במלואה", PARTLY_UNREAD: "חלק מהרשימות נשארו בלי תשובה", NOT_READ: "תהליך הגיבוי הפסיק לשאול את המקור", INCOMPLETE_AT_SOURCE: "חסר קובץ במקור עצמו", COMPLETE: "שלם", CATCHING_UP: "קבצים חדשים בדרך", INCOMPLETE: "חסרים קבצים", EMPTY: "רשימה ריקה (זו תקלה)", UNKNOWN: "חסר מידע", PROVEN: "הוכח", PARTIAL: "הוכח לחלק מהקבצים", FAILED: "נכשל", NOT_PROVEN: "עוד בדרך להוכחה" };
-const MISSING_HE = { NOT_STARTED: "ההעתקה שלו טרם התחילה", CALLED_NOT_FINISHED: "ההעתקה נשלחה ונשארה בלי סיום", COPY_FAILED: "ההעתקה נכשלה", NO_DIGEST: "חסרה טביעת אצבע במקור" };
-const ATTENTION_HE = { memory_stale: "זיכרון המוצרים עודכן לפני יותר מ־30 שעות", memory_missing: "העותק של זיכרון המוצרים חסר בשרת", store_readings_cap_reached: "קריאות החנות של היום הגיעו לתקרה" , hunter_not_reported: "הצייד עוד בדרך לדווח לשרת את תוצאת הבוקר", hunter_stale: "הדיווח האחרון של הצייד ישן מ־30 שעות", hunter_incomplete: "הבוקר האחרון של הצייד נשאר חלקי", hunter_blocked: "הבוקר האחרון של הצייד נחסם אצל מקור", hunter_unknown: "תוצאת הצייד חסרה", backups_not_reported: "הבית השני עוד בדרך לדווח על העותקים", backups_stale: "הדיווח האחרון של הבית השני ישן מ־3 שעות", backups_tick_stale: "תהליך הגיבוי הפסיק לשאול את המקור", backups_source_unread: "רשימת קבצים במקור נשארה בלי תשובה", backups_source_empty: "רשימת קבצים במקור חזרה ריקה", backups_source_missing: "קובץ חובה חסר במקור", backups_empty: "רשימת הקבצים הצפויים ריקה", backups_missing: "קובץ חסר בבית השני", restore_not_proven: "שחזור מלא עם פענוח עוד בדרך להוכחה", restore_stale: "השחזור המלא האחרון ישן משבוע", restore_partial: "השחזור המלא כיסה רק חלק מהקבצים", restore_failed: "השחזור המלא האחרון נכשל", backups_failed: "העתקה לבית השני נכשלה ביממה האחרונה", backups_old_copy: "לאחד הקבצים העותק האחרון ישן מ־14 יום" };
+const MISSING_HE = { COPY_LOST: "היומן אומר שהועתק, והאחסון אינו מחזיק אותו", NOT_STARTED: "ההעתקה שלו טרם התחילה", CALLED_NOT_FINISHED: "ההעתקה נשלחה ונשארה בלי סיום", COPY_FAILED: "ההעתקה נכשלה", NO_DIGEST: "חסרה טביעת אצבע במקור" };
+const ATTENTION_HE = { memory_stale: "זיכרון המוצרים עודכן לפני יותר מ־30 שעות", memory_missing: "העותק של זיכרון המוצרים חסר בשרת", store_readings_cap_reached: "קריאות החנות של היום הגיעו לתקרה" , hunter_not_reported: "הצייד עוד בדרך לדווח לשרת את תוצאת הבוקר", hunter_stale: "הדיווח האחרון של הצייד ישן מ־30 שעות", hunter_incomplete: "הבוקר האחרון של הצייד נשאר חלקי", hunter_blocked: "הבוקר האחרון של הצייד נחסם אצל מקור", hunter_unknown: "תוצאת הצייד חסרה", backups_not_reported: "הבית השני עוד בדרך לדווח על העותקים", backups_stale: "הדיווח האחרון של הבית השני ישן מ־3 שעות", backups_tick_stale: "תהליך הגיבוי הפסיק לשאול את המקור", backups_tick_failed: "ריצות של תהליך הגיבוי נכשלו ביממה האחרונה", backups_source_unread: "רשימת קבצים במקור נשארה בלי תשובה", backups_source_empty: "רשימת קבצים במקור חזרה ריקה", backups_source_missing: "קובץ חובה חסר במקור", backups_empty: "רשימת הקבצים הצפויים ריקה", backups_missing: "קובץ חסר בבית השני", restore_not_proven: "שחזור מלא עם פענוח עוד בדרך להוכחה", restore_stale: "השחזור המלא האחרון ישן משבוע", restore_partial: "השחזור המלא כיסה רק חלק מהקבצים", restore_failed: "השחזור המלא האחרון נכשל", backups_failed: "העתקה לבית השני נכשלה ביממה האחרונה", backups_old_copy: "לאחד הקבצים העותק האחרון ישן מ־14 יום" };
 const HUNTER_HE = { TECHNICAL_STATUS: "הריצה עצמה", FORECAST_SHEET_STATUS: "גיליון התחזיות", ORDERS_COVERAGE: "קריאות ההזמנות", WORLD_COVERAGE: "קריאות העולם", SOURCE_HEALTH: "בריאות המקורות", SIGNATURE_STATUS: "חתימה", DATA_COMPLETENESS: "שלמות הנתונים", BUSINESS_STATUS: "התוצאה העסקית" };
 const WORD_HE = { COMPLETE: "מלא", PARTIAL: "חלקי", INCOMPLETE: "חסר", BLOCKED: "חסום", UNKNOWN: "חסר מידע", HASH_CREATED: "טביעת אצבע נוצרה", NO_SHEET: "בלי גיליון" };
 const STATE_HE = { FRESH: "מעודכן", STALE: "ישן מ־30 שעות", MISSING: "חסר בשרת", UNKNOWN: "זמן העדכון חסר" };
@@ -33,6 +34,34 @@ export default function DataApiCard() {
       <p className="text-sm font-semibold">מרכז בקרה: מפתחות, זיכרון המוצרים, הצייד והגיבויים</p>
       <button type="button" onClick={load} className="btn mt-3 text-sm">{view ? "רענון" : "הצגת המצב עכשיו"}</button>
       {msg ? <p className="mt-2 text-xs text-muted" role="status">{msg}</p> : null}
+      {view?.lights ? (
+        <div className="mt-3" data-control="lights">
+          <p className="text-xs text-muted leading-relaxed">רמזור לכל תחום בנפרד, בלי ציון כולל. ירוק: התנאים אומתו. צהוב: עובד עם מגבלה. אדום: כשל. אפור: חסר מידע לקביעה (אפור אינו "תקין").</p>
+          <ul className="mt-2 grid gap-2">
+            {view.lights.map((l) => (
+              <li key={l.id} className="rounded-xl border p-3" style={{ borderColor: LIGHT[l.color].line }}>
+                <details>
+                  <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold" style={{ minHeight: 44 }}>
+                    <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: LIGHT[l.color].dot }} />
+                    <span>{l.he}</span>
+                    <span className="ms-auto text-xs font-bold" style={{ color: LIGHT[l.color].text }}>{LIGHT[l.color].he}</span>
+                  </summary>
+                  <ul className="mt-2 grid gap-1 text-xs leading-relaxed">
+                    {l.evidence.map((e) => <li key={e}><bdi>{e}</bdi></li>)}
+                    {l.at ? <li className="text-muted">נמדד: <span dir="ltr">{String(l.at).replace("T", " ").slice(0, 16)} UTC</span></li> : null}
+                  </ul>
+                </details>
+                {l.action ? <p className="mt-1 text-xs font-semibold" role="alert">נדרש: {l.action}</p> : null}
+              </li>
+            ))}
+          </ul>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+            <dt className="text-muted">האימות האחרון</dt><dd dir="ltr">{view.lastVerifiedAt ? `${view.lastVerifiedAt.replace("T", " ").slice(0, 16)} UTC` : "—"}</dd>
+            <dt className="text-muted">הגיבוי הבא הצפוי</dt><dd dir="ltr">{view.next.backup.replace("T", " ").slice(0, 16)} UTC</dd>
+            <dt className="text-muted">הדיווח הבא הצפוי</dt><dd dir="ltr">{view.next.report.replace("T", " ").slice(0, 16)} UTC</dd>
+          </dl>
+        </div>
+      ) : null}
       {view ? (
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           <dt className="text-muted">מפתחות פעילים</dt><dd>{view.keys.live}</dd>

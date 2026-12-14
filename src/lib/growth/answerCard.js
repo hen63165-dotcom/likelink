@@ -52,7 +52,30 @@ export function answerCard({ verdict = "OK", deal = null, hype = null, weekPct =
   const r = ANSWER.roles.includes(role) ? role : "buy";
   const a = oneAnswer({ verdict, deal, hype, weekPct, role: r });
   if (!a) return null;
-  return { ...a, role: r, coverage: evidenceCoverage({ deal, hype, weekPct }), stage: stageOf(radar) };
+  const coverage = evidenceCoverage({ deal, hype, weekPct });
+  const stage = stageOf(radar);
+  return { ...a, role: r, coverage, stage, support: supportOf(a, coverage, stage) };
+}
+
+/**
+ * What the answer rests on, said apart (the owner, 14.12: "the radar must know when it lacks the information to
+ * answer": a rise was detected / it rests on the orders that were available / the spread to other markets is
+ * still missing / for now, keep following). Pure, from the same card: what was concluded, the measurements it
+ * rests on, the ones still missing, and what to do while they are missing. It changes no conclusion; it marks a
+ * conclusion made with a measurement missing as PARTIAL so neither the page nor a key holder reads it as whole.
+ */
+export function supportOf(a, coverage, stage) {
+  const basedOn = coverage.parts.filter((p) => p.measured).map((p) => ({ id: p.id, he: p.he, en: p.en }));
+  const missing = coverage.parts.filter((p) => !p.measured).map((p) => ({ id: p.id, he: p.he, en: p.en }));
+  if (!stage.measured) missing.push({ id: "kind_stage", he: "שלב הסוג ברדאר, כולל ההתפשטות לשווקים נוספים", en: "the kind's stage on the radar, including its spread to other markets" });
+  const state = !basedOn.length ? "NOT_ENOUGH_DATA" : missing.length ? "PARTIAL" : "FULL";
+  const he = [
+    `מה זוהה: ${a.title}`,
+    basedOn.length ? `על מה זה נשען: ${basedOn.map((p) => p.he).join(" · ")}` : "על מה זה נשען: המדידות עוד בדרך, ולכן זו עדיין אינה מסקנה",
+    ...(missing.length ? [`מה עוד חסר: ${missing.map((p) => p.he).join(" · ")}`] : []),
+    state === "FULL" ? "כל המדידות שמאחורי התשובה נמדדו ברגע הבדיקה." : state === "PARTIAL" ? "ההמלצה כרגע: להמשיך לעקוב ולבדוק שוב. המדידות החסרות יכולות לשנות את המסקנה." : "ההמלצה כרגע: לבדוק שוב בעוד כמה דקות, כשהמדידות יגיעו.",
+  ];
+  return { state, detected: a.title, basedOn, missing, he };
 }
 
 const dmy = (d) => (typeof d === "string" && d.length >= 10 ? `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}` : "");
@@ -142,6 +165,8 @@ export function publicAnswer(card, { itemId, measuredAt = null, site = "", api =
     answer: { tone: card.tone, code: card.code || null, basis: card.basis || null, title: card.title, line: card.line, ...(card.angle ? { angle: card.angle } : {}), missing: card.missing || [], next: card.next || null },
     lights: card.lights.map((l) => ({ id: l.id, tone: l.tone, label: l.label, text: l.text })),
     stage: card.stage,
+    // PARTIAL = a measurement behind the answer is missing; NOT_ENOUGH_DATA = none was measured. Read it before the title.
+    support: card.support ? { state: card.support.state, based_on: card.support.basedOn.map((p) => p.id), missing: card.support.missing.map((p) => p.id), he: card.support.he } : null,
     evidence_coverage: { measured: card.coverage.measured, of: card.coverage.of, he: card.coverage.he, en: card.coverage.en, parts: card.coverage.parts.map((p) => ({ id: p.id, measured: p.measured })) },
     history: history || null,
     proofs: Array.isArray(proofs) ? proofs.map((r) => ({ id: r.id, measured: r.measured, value: r.value, source: r.source, at: r.at, check: r.check, ...(r.link ? { link: r.link, sha256: r.sha256 } : {}) })) : [],
@@ -151,6 +176,7 @@ export function publicAnswer(card, { itemId, measuredAt = null, site = "", api =
       "evidence_coverage is a count of measurements that were measured, not a grade of their quality",
       "stage is the radar's stage of the item's kind, present only when the radar measured that kind",
       "a measurement of the moment: no forecast and no promise",
+      "support.state PARTIAL or NOT_ENOUGH_DATA means measurements behind the answer are missing: a missing measurement is not a zero and not a quiet sign, and it may change the conclusion",
     ],
     measuredAt,
     ...(usage ? { usage } : {}),

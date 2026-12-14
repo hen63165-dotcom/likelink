@@ -7,6 +7,7 @@
 // /api/v1/forecasts the paid-only notice. The older /api/keys/* addresses keep working.
 
 import { mirrorHealth } from "../../../supabase/ops/mirror/health.js";
+import { controlLights } from "./controlLights.js";
 import { FREE_KEY, KEY_TERMS, LIMITATIONS, PLANS_URL } from "./freeKey.js";
 
 export const API_V1 = Object.freeze({
@@ -168,6 +169,7 @@ export function openApiDoc(origin) {
             answer: { type: "object", properties: { tone: { type: "string", enum: ["good", "warn", "fair", "pending"] }, code: { type: ["string", "null"] }, basis: { type: ["string", "null"], enum: ["INFERENCE", "OBSERVED_SIGNAL", "INSUFFICIENT_DATA", null] }, title: { type: "string" }, line: { type: "string" }, missing: { type: "array", items: { type: "string" } }, next: { type: ["string", "null"] } } },
             lights: { type: "array", items: { type: "object", properties: { id: { type: "string", enum: ["price", "market", "direction"] }, tone: { type: "string" }, label: { type: "string" }, text: { type: "string" } } } },
             stage: { type: "object", description: "The radar's stage of the item's kind; measured false when the radar did not measure that kind", properties: { measured: { type: "boolean" }, code: { type: ["string", "null"] }, he: { type: "string" }, en: { type: "string" }, kind: { type: ["string", "null"] }, by: { type: ["string", "null"], enum: ["ITEM_ON_RADAR", "TITLE_WORDS", null] } } },
+            support: { type: ["object", "null"], description: "What the answer rests on and what is still missing. PARTIAL or NOT_ENOUGH_DATA: do not read the title as a whole conclusion.", properties: { state: { type: "string", enum: ["FULL", "PARTIAL", "NOT_ENOUGH_DATA"] }, based_on: { type: "array", items: { type: "string" } }, missing: { type: "array", items: { type: "string" } }, he: { type: "array", items: { type: "string" } } } },
             evidence_coverage: { type: "object", description: "A count of the measurements that were measured, not a grade of their quality", properties: { measured: { type: "integer" }, of: { type: "integer" }, he: { type: "string" }, en: { type: "string" }, parts: { type: "array", items: { type: "object", properties: { id: { type: "string" }, measured: { type: "boolean" } } } } } },
             links: { type: "object", properties: { history: { type: "string" }, proofs: { type: "string" }, follow: { type: "string" }, page: { type: "string" } } },
             limitations: { type: "array", items: { type: "string" } },
@@ -240,7 +242,10 @@ export function controlView({ keys = null, usage = null, index = null, hunter = 
   // answer, is every promised file in the second home, and what has a restore really proven. No count is cut.
   const backups = mirrorHealth({ status: mirror, restore, now });
   const business = hunterView.statuses?.BUSINESS_STATUS;
-  return {
+  const view = controlBody();
+  // One light per area with its evidence; no score for all (controlLights.js).
+  return { ...view, ...controlLights(view, { now }) };
+  function controlBody() { return {
     ok: true,
     at: new Date(now).toISOString(),
     keys: list ? { live: live.length, revoked: list.length - live.length, usedLast24h: live.filter((k) => now - Date.parse(k.lastUsedAt || "") < 24 * HOUR).length } : { state: "NONE_CREATED", live: 0, revoked: 0, usedLast24h: 0 },
@@ -258,5 +263,5 @@ export function controlView({ keys = null, usage = null, index = null, hunter = 
       ...(business && business !== "COMPLETE" && business !== "PARTIAL" ? [`hunter_${business.toLowerCase()}: the hunter's last morning did not complete`] : []),
       ...backups.attention,
     ],
-  };
+  }; }
 }
