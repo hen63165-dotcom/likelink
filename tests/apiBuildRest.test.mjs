@@ -258,3 +258,37 @@ test("/profit: what one sale leaves from the caller's costs and the recorded pri
   const hard = profitView(passport, profitInput(new URLSearchParams("fee_pct=90&margin_pct=50")));
   assert.equal(hard.from_last_price.planned.status, "NOT_REACHABLE");
 });
+
+// 15.12 (the owner, 14.12: "the product's life cycle… every stage change needs evidence; keep the market's clocks
+// apart"): /lifecycle — the listing's stage from its own public series; never an order count; what cannot be seen named.
+import { LIFECYCLE, lifecycleView } from "../src/lib/keys/commercial.js";
+const dayOf = (n) => new Date(Date.parse("2026-12-01") + n * 864e5).toISOString().slice(0, 10);
+const lcPass = (series, extra = {}) => ({ item: "9", status: "IN_MEMORY", first_read_by_radar: dayOf(0), last_read_by_radar: series.at(-1).day, series, memory: { last_day: series.at(-1).day }, limitations: [], ...extra });
+const mk = (n, f) => [...Array(n)].map((_, i) => ({ day: dayOf(i), ...f(i) }));
+test("/lifecycle: each stage from the record with its evidence and day, a caveat for a rise with a price cut, never a count", () => {
+  const rise = mk(14, (i) => ({ price_ils: i > 9 ? 18 : 20, demand_state: i < 2 ? "ZERO" : "FEW", demand_change_pct: i < 2 ? null : i < 7 ? 1 : 8 }));
+  const acc = lcPass(rise, { acceleration: { direction: "FASTER", earlier: { pct_per_week: 7 }, recent: { from: dayOf(7), pct_per_week: 56 } } });
+  const a = lifecycleView(acc);
+  assert.equal(a.stage, "ACCELERATION");
+  assert.equal(a.clocks.first_orders.day, dayOf(2));
+  assert.ok(a.caveats.some((c) => c.id === "RISE_WITH_PRICE_CUT"));
+  assert.equal(lifecycleView({ ...acc, acceleration: null }).stage, "EARLY_GROWTH");
+  const fall = mk(15, () => ({ price_ils: 20, demand_state: "BUYERS", demand_change_pct: -2 }));
+  assert.equal(lifecycleView(lcPass(fall)).stage, "DECLINE");
+  const back = mk(15, (i) => ({ price_ils: 20, demand_state: "BUYERS", demand_change_pct: i < 8 ? -2 : 2 }));
+  assert.equal(lifecycleView(lcPass(back)).stage, "RECOVERY");
+  const flat = mk(10, () => ({ price_ils: 20, demand_state: "BUYERS", demand_change_pct: 0 }));
+  assert.equal(lifecycleView(lcPass(flat)).stage, "MATURITY");
+  const short = mk(3, () => ({ price_ils: 20, demand_state: "FEW", demand_change_pct: 1 }));
+  const s = lifecycleView(lcPass(short));
+  assert.equal(s.status, "TOO_SHORT");
+  assert.equal(s.stage, "UNKNOWN");
+  assert.equal(lifecycleView({ item: "1", status: "NOT_IN_MEMORY" }).status, "NOT_IN_MEMORY");
+  assert.equal(lifecycleView(lcPass(flat, { series: undefined })).status, "NO_SERIES");
+  for (const v of [a, s]) {
+    for (const k of ["GEOGRAPHIC_SPREAD", "SELLER_EXPANSION", "COMPETITION_GROWTH"]) assert.equal(v.not_measured[k].status, "NOT_AVAILABLE");
+    assert.equal(v.clocks.radar_forecast_sealed.status, "NOT_AVAILABLE");
+    assert.doesNotMatch(JSON.stringify(v), /"orders?"\s*:\s*\d/, "never an order count");
+  }
+  assert.equal(LIFECYCLE.movePct, 5);
+});

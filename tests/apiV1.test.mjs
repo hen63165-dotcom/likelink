@@ -67,7 +67,8 @@ test("the description is open, carries facts only, and its limits are the key's 
   assert.deepEqual(res.body.endpoints.map((e) => e.id).filter((id) => ["check", "passport", "answer", "forecasts"].includes(id)), ["check", "passport", "answer", "forecasts"]);
   // Changed 14.12 (night): setting a webhook (alerts_set) and a partner's report (feedback) joined: 16.
   // Changed 15.12: /profit joined (the caller's own costs on the recorded price): 17.
-  assert.equal(res.body.endpoints.length, 17);
+  // Changed 15.12 (later): /lifecycle joined (the listing's stage from its own record; tests/apiBuildRest.test.mjs): 18.
+  assert.equal(res.body.endpoints.length, 18);
   assert.ok(res.body.openapi.endsWith(API_V1.openapi));
   // Changed 14.12 (night): the server adds the availability an outside probe counted (tests/apiBuildRest.test.mjs);
   // everything else is the pure description, unchanged.

@@ -17,7 +17,7 @@ export const COMMERCIAL = Object.freeze({
   version: "commercial-1",
   // Read from the product memory or the board only: no store reading, so they have their own daily allowance and
   // are answered during the radar's morning reading too.
-  memory: Object.freeze(["product", "history", "demand", "changes", "profit", "opportunities", "accuracy", "alerts", "forecast", "feedback"]),
+  memory: Object.freeze(["product", "history", "demand", "changes", "profit", "lifecycle", "opportunities", "accuracy", "alerts", "forecast", "feedback"]),
   // Measured at the store at the moment of the call: the same allowance as a check.
   store: Object.freeze(["competition", "evidence"]),
   memoryPerDay: 1000,
@@ -311,5 +311,91 @@ export function profitView(passport, input = {}) {
     costs_used: { shipping_ils: costs.shipping, fee_pct: costs.feePct, fixed_fee_ils: costs.fixedFee, ad_per_sale_ils: costs.adPerSale, target_margin_pct: costs.marginPct, vat_included: costs.vat },
     costs_not_sent: input.missing || [],
     note: "Arithmetic on the costs you sent and the price the radar recorded; a cost you did not send counts as 0. Shipping to Israel, shekels. Nothing here is a sales forecast, and your costs are not stored.",
+  };
+}
+
+// 🌱 /lifecycle — the listing's stage and its clocks (the owner, 14.12: "the product's life cycle… every stage change
+// needs evidence; never assume every product moves in the same order"; and "keep the market's clocks apart").
+// Pure, from the passport's public series only (prices as read, demand as a state and its day-to-day change; never an
+// order count). A description of the record with the day each step was seen, never a forecast. Written before its
+// first live answer: a window is the last 7 days of readings; a change of 5% or more over it is a rise or a fall;
+// under 4 demand readings over 6 days the stage is UNKNOWN. What the memory cannot see (countries, sellers,
+// competitors) is NOT_MEASURED by name.
+export const LIFECYCLE = Object.freeze({ version: "lifecycle-1", windowDays: 7, movePct: 5, minReadings: 4, minSpan: 6 });
+const compound = (pcts) => Math.round((pcts.reduce((m, p) => m * (1 + p / 100), 1) - 1) * 1000) / 10;
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+export function lifecycleView(passport) {
+  const p = passport || {};
+  const out = { ...base("lifecycle", p.item), method_version: LIFECYCLE.version };
+  if (p.status !== "IN_MEMORY") return { ...out, status: "NOT_IN_MEMORY", stage: "UNKNOWN" };
+  const s = Array.isArray(p.series) ? p.series : null;
+  const notMeasured = {
+    GEOGRAPHIC_SPREAD: NA("The memory reads one marketplace, shipped to Israel.", "when a second market's readings are recorded"),
+    SELLER_EXPANSION: NA("Sellers of the same product are not joined: the identity engine is behind its quality gate.", "after the identity gate passes"),
+    COMPETITION_GROWTH: NA("Needs the same product across sellers.", "after the identity gate passes"),
+  };
+  const clocksBase = { first_read_by_radar: { day: p.first_read_by_radar || null, kind: "VERIFIED_FACT" }, last_read_by_radar: { day: p.last_read_by_radar || null, kind: "VERIFIED_FACT" } };
+  const unclocked = {
+    radar_forecast_sealed: NA("A sealed race sheet is not joined to the memory by listing yet; opened sheets are public on /early.", "when the decision archive is joined to the memory"),
+    simple_ranking_discovery: NA("Not recorded per listing.", "when the candidate pool is recorded outside the frozen race (after 29.12)"),
+    external_index: NA("No outside index is read per listing.", "when an outside reference is registered for listings"),
+  };
+  if (!s) return { ...out, status: "NO_SERIES", stage: "UNKNOWN", why: "The serving copy for this listing carries no day-by-day series.", clocks: { ...clocksBase, ...unclocked }, not_measured: notMeasured, limitations: p.limitations || [], memory: p.memory || null };
+  const d = s.filter((pt) => pt.demand_state !== null);
+  const steps = [{ stage: "FIRST_OBSERVED", day: p.first_read_by_radar, evidence: "the radar's first reading of this listing", kind: "VERIFIED_FACT" }];
+  const clocks = { ...clocksBase };
+  let prev = null;
+  for (const pt of d) {
+    if (prev && prev.demand_state === "ZERO" && pt.demand_state !== "ZERO" && !clocks.first_orders) clocks.first_orders = { day: pt.day, kind: "VERIFIED_FACT", evidence: "the 30-day order count left zero" };
+    if (prev && prev.demand_state !== "BUYERS" && pt.demand_state === "BUYERS" && !clocks.reached_buyers) clocks.reached_buyers = { day: pt.day, kind: "VERIFIED_FACT", evidence: "the 30-day order count reached the buyers line (300)" };
+    if (pt.demand_change_pct > 0 && !clocks.first_rise) clocks.first_rise = { day: pt.day, kind: "VERIFIED_FACT", evidence: `the 30-day order count rose ${pt.demand_change_pct}% against the reading before` };
+    prev = pt;
+  }
+  if (clocks.first_orders) steps.push({ stage: "EARLY_DEMAND", day: clocks.first_orders.day, evidence: clocks.first_orders.evidence, kind: "VERIFIED_FACT" });
+  const span = d.length ? daysBetween(d[0].day, d.at(-1).day) : 0;
+  if (d.length < LIFECYCLE.minReadings || span < LIFECYCLE.minSpan) {
+    return { ...out, status: "TOO_SHORT", stage: "UNKNOWN", why: `${d.length} demand reading(s) over ${span} day(s); a stage needs ${LIFECYCLE.minReadings} over ${LIFECYCLE.minSpan}.`, steps, clocks: { ...clocks, ...unclocked }, not_measured: notMeasured, limitations: p.limitations || [], memory: p.memory || null };
+  }
+  const lastDay = d.at(-1).day;
+  const win = (endDay) => d.filter((pt) => pt.day > new Date(Date.parse(endDay) - LIFECYCLE.windowDays * 86_400_000).toISOString().slice(0, 10) && pt.day <= endDay);
+  const recent = win(lastDay);
+  const recentPct = compound(recent.map((pt) => pt.demand_change_pct).filter((v) => v !== null));
+  const earlierEnd = recent.length ? new Date(Date.parse(recent[0].day) - 86_400_000).toISOString().slice(0, 10) : null;
+  const earlier = earlierEnd ? win(earlierEnd) : [];
+  const earlierPct = earlier.length ? compound(earlier.map((pt) => pt.demand_change_pct).filter((v) => v !== null)) : null;
+  const m = LIFECYCLE.movePct;
+  const acc = p.acceleration || null;
+  let stage, evidence;
+  if (recentPct <= -m && earlierPct !== null && earlierPct <= -m) { stage = "DECLINE"; evidence = `the 30-day order count fell ${recentPct}% over the last 7 days of readings and ${earlierPct}% over the 7 before`; }
+  else if (recentPct <= -m) { stage = "DECLINE"; evidence = `the 30-day order count fell ${recentPct}% over the last 7 days of readings`; }
+  else if (recentPct >= m && earlierPct !== null && earlierPct <= -m) { stage = "RECOVERY"; evidence = `the count rose ${recentPct}% over the last 7 days of readings after falling ${earlierPct}% over the 7 before`; }
+  else if (recentPct >= m && acc?.direction === "FASTER") { stage = "ACCELERATION"; evidence = `the count rose ${recentPct}% over the last 7 days of readings, and its weekly change sped up from ${acc.earlier.pct_per_week}% to ${acc.recent.pct_per_week}%`; }
+  else if (recentPct >= m) { stage = "EARLY_GROWTH"; evidence = `the count rose ${recentPct}% over the last 7 days of readings`; }
+  else if (d.at(-1).demand_state === "BUYERS") { stage = "MATURITY"; evidence = `at the buyers line and within ±${m}% over the last 7 days of readings (${recentPct}%)`; }
+  else if (d.at(-1).demand_state === "FEW") { stage = "EARLY_DEMAND"; evidence = `few orders and within ±${m}% over the last 7 days of readings (${recentPct}%)`; }
+  else { stage = "FIRST_OBSERVED"; evidence = "no orders in the store's 30-day count at the last reading"; }
+  if (!["FIRST_OBSERVED", "EARLY_DEMAND"].includes(stage) || steps.at(-1).stage !== stage) steps.push({ stage, day: recent[0]?.day || lastDay, to: lastDay, evidence, kind: "VERIFIED_FACT" });
+  // A rise that comes with a price cut: said as a caveat, never as a cause (the record cannot tell).
+  const caveats = [];
+  const priced = s.filter((pt) => pt.price_ils !== null && recent.length && pt.day >= recent[0].day);
+  if (recentPct >= m && priced.length >= 2) {
+    const cut = Math.round(((priced.at(-1).price_ils - priced[0].price_ils) / priced[0].price_ils) * 1000) / 10;
+    if (cut <= -m) caveats.push({ id: "RISE_WITH_PRICE_CUT", kind: "OBSERVED_SIGNAL", text: `The rise came with a price cut of ${Math.abs(cut)}% in the same days; the record cannot tell whether the cut caused it.` });
+  }
+  if (!acc) caveats.push({ id: "ACCELERATION_UNMEASURED", kind: "INSUFFICIENT_DATA", text: "Too few order readings to say whether the change is speeding up." });
+  if (stage === "DECLINE") clocks.decline_seen = { day: recent[0]?.day || lastDay, kind: "VERIFIED_FACT", evidence };
+  if (stage === "ACCELERATION") clocks.acceleration_seen = { day: acc.recent.from, kind: "VERIFIED_FACT", evidence };
+  return {
+    ...out,
+    status: "AVAILABLE",
+    stage, stage_kind: "VERIFIED_FACT", evidence,
+    window: { days: LIFECYCLE.windowDays, change_pct: recentPct, earlier_change_pct: earlierPct, readings: recent.length },
+    steps, caveats,
+    clocks: { ...clocks, ...unclocked },
+    not_measured: notMeasured,
+    observed_at: lastDay, freshness_days: p.memory?.last_day ? daysBetween(lastDay, p.memory.last_day) : null,
+    note: "A description of this listing's record, stage by stage, with the day each was seen. It forecasts nothing: a listing can skip a stage or go back.",
+    limitations: p.limitations || [],
+    memory: p.memory || null,
   };
 }

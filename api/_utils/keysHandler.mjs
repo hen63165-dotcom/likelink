@@ -35,7 +35,7 @@ import {
   ERRORS, FREE_KEY, KEY_TERMS, PLANS_URL, RULE_TEXT, allowance, israelDay, isKeyShape, keyAnswer, morningUntil,
   memoryAllowance, nextIsraelMidnight, usageAfter, usageAfterMemory, usageOf,
 } from "../../src/lib/keys/freeKey.js";
-import { COMMERCIAL, FEEDBACK, HOOKS, accuracyView, alertsView, changesView, checkFeedback, checkHook, feedbackView, hookEvent, competitionView, demandView, evidenceView, forecastView, opportunitiesView, productView, profitInput, profitView } from "../../src/lib/keys/commercial.js";
+import { COMMERCIAL, FEEDBACK, HOOKS, accuracyView, alertsView, changesView, checkFeedback, checkHook, feedbackView, hookEvent, competitionView, demandView, evidenceView, forecastView, opportunitiesView, productView, profitInput, profitView, lifecycleView } from "../../src/lib/keys/commercial.js";
 
 export const KEYS_KEY = "keys:free";
 export const USAGE_KEY = "keys:free:usage";
@@ -314,7 +314,7 @@ export function createKeysHandler({
       view = feedbackView({ stored: row, mine: back.filter((r) => r.k === rec.id).length });
     } else if (op === "feedback") view = feedbackView({ mine: (await feedbackList()).filter((r) => r.k === rec.id).length });
     else if (op === "alerts") view = alertsView({ site: API_ORIGIN, hook: (await hooksMap())[rec.id] || null, ready: Boolean(hookRoot()) });
-    else if (["product", "history", "demand", "changes", "profit"].includes(op)) {
+    else if (["product", "history", "demand", "changes", "profit", "lifecycle"].includes(op)) {
       const text = String(url.searchParams.get("item") || "").trim().slice(0, 300);
       const id = /^\d{6,20}$/.test(text) ? text : (/aliexpress\.[a-z.]+\/item\/(\d{6,20})\.html/i.exec(text) || [])[1] || null;
       if (!id) return json({ ok: false, error: "item_required", message: { he: "שלחו מספר פריט של אליאקספרס או קישור לעמוד הפריט.", en: "Send an AliExpress item number or a link to the item's page." } }, 400);
@@ -325,7 +325,7 @@ export function createKeysHandler({
       const got = await passportOf(id);
       // A memory that cannot be read is said as that; it is never "the listing is unknown".
       if (got.error) return json({ ok: false, error: got.error, message: { he: "זיכרון המוצר אינו זמין כרגע. אפשר לנסות שוב מאוחר יותר.", en: "The product memory is unavailable right now. Try again later." } }, got.status);
-      view = op === "product" ? productView(got.passport) : op === "profit" ? profitView(got.passport, costs) : op === "demand" ? demandView(got.passport) : op === "changes" ? changesView(got.passport, since) : { ...got.passport, endpoint: "history" };
+      view = op === "product" ? productView(got.passport) : op === "lifecycle" ? lifecycleView(got.passport) : op === "profit" ? profitView(got.passport, costs) : op === "demand" ? demandView(got.passport) : op === "changes" ? changesView(got.passport, since) : { ...got.passport, endpoint: "history" };
     } else if (op === "opportunities" || op === "accuracy") {
       // The board exactly as a visitor without a radar subscription may read it.
       const stored = await kvGet(RADAR_BOARD_KEY).catch(() => null);
