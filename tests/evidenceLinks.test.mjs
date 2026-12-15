@@ -44,3 +44,19 @@ test("nothing goes out while the evidence is not public; the clean link is activ
   assert.match(fd, /const ev = await evidenceLive\(`\/proof\/\$\{p\.id\}`\);\n    if \(!ev\.ok\) \{ res\.skipped\.push/);
   assert.match(readFileSync(".github/workflows/radar-v2-pages.yml", "utf8"), /cron: "27 \* \* \* \*"/);
 });
+
+test("the numbers: a graded post must equal the day's public claims, and the manifest its own counters", async () => {
+  const { claimCheck, manifestCheck } = await import("../scripts/ops/link-check.mjs");
+  const claims = [
+    ...Array.from({ length: 8 }, (_, i) => ({ contender: "v2", kind: "g", h: 3, result: i < 5 ? "HIT" : "MISS" })),
+    ...Array.from({ length: 12 }, (_, i) => ({ contender: "rank", kind: "g", h: 3, result: i < 9 ? "HIT" : "MISS" })),
+    ...Array.from({ length: 8 }, (_, i) => ({ contender: "v2", kind: "t", h: 3, result: i < 2 ? "HIT" : "MISS" })),
+  ];
+  const good = { id: "grade-20261212-h3", text: "x\nצמיחה · רדאר V2: 5 מתוך 8\nצמיחה · הדירוג הפשוט: 9 מתוך 12\nמלכודות של רדאר V2 (נשארו מתחת לקו): 2 מתוך 8" };
+  assert.equal(claimCheck(good, claims).ok, true);
+  assert.equal(claimCheck({ id: "grade-20261212-h3", text: "רדאר V2: 7 מתוך 16" }, claims).ok, false, "the 12.12 mixed line is caught");
+  assert.equal(claimCheck({ id: "grade-20261212-h3", text: "צמיחה · רדאר V2: 7 מתוך 16" }, claims).ok, false);
+  const measures = { growth_closed: 349, trap_closed: 178, arrival_closed: 78, growth_vs_ranking_points: -39.6 };
+  assert.equal(manifestCheck({ trap_closed: 178, sample_size_closed: 605, verified_alpha_spread_vs_ranking: -39.6, measures }).ok, true);
+  assert.equal(manifestCheck({ trap_closed: 106, sample_size_closed: 343, verified_alpha_spread_vs_ranking: -43.6, measures }).ok, false, "the 1,000-row cut is caught");
+});
