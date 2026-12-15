@@ -1,6 +1,8 @@
 # 📄 Radar V2's proof pages as the site's own static files. Supabase answers a function's HTML as text/plain, so the
 # pages the radar-v2 function renders (commitments and results only) are saved here and served by the site from its
-# GitHub Pages mirror as text/html: /proof/<id> and /sitemap-v2.xml (vercel.json). After every V2 run and every six
+# GitHub Pages mirror as text/html: /proof/<id> and /sitemap-v2.xml (vercel.json). After every V2 run and every hour at
+# :27, fifteen minutes after the feed (15.12: a grade post made at 08:12 linked to a page the 6-hourly run had not saved);
+# the feed itself waits for the page before it sends (radar-v2/edge/feed.js). Before 15.12: after every V2 run and every six
 # hours: read and check every page (scripts/radar-v2/pages.mjs), keep them on the branch ops/proof only when
 # something changed (a normal commit, never a force push), then ask the Pages deploy to copy them into the mirror.
 # A failed read changes nothing: the branch keeps the last good copy.
@@ -11,7 +13,7 @@ on:
     workflows: ["Radar V2 (shadow)"]
     types: [completed]
   schedule:
-    - cron: "47 */6 * * *"
+    - cron: "27 * * * *"
   workflow_dispatch: {}
 
 permissions:

@@ -16,6 +16,7 @@ import { alert } from "./owner.js";
 import { announce } from "./geo.js";
 import { channelDetails, sendTo } from "./channels.js";
 import { livePrefs } from "./evolve.js";
+import { evidenceLive } from "./creative.js";
 
 export const FEED = Object.freeze({ keep: 60, perRun: 2, maxAttempts: 3, gradeDays: 3 });
 export const CLICK_CHANNELS = Object.freeze(["web", "telegram", "bluesky", "mastodon", "threads", "youtube", "rss", "webhook", "instagram", "tiktok", "facebook", "whatsapp"]);
@@ -188,6 +189,10 @@ export async function runFeed(now = Date.now()) {
   let details = {};
   if (owed.length) { try { details = await channelDetails(); } catch { details = {}; } }
   for (const p of owed) {
+    // A post goes out only once its proof page is public (15.12: grade-20261212-h3 was sent while /proof/<id> answered
+    // 404; the pages are saved by their own workflow). It waits without spending an attempt.
+    const ev = await evidenceLive(`/proof/${p.id}`);
+    if (!ev.ok) { res.skipped.push(`${p.id}:evidence_${ev.why}`); continue; }
     const sent = { ...(p.sent || {}) };
     if (sent.telegram == null) { const t = await sendTelegram(p.text_he, p.link ? `${p.link}?c=telegram` : null).catch(() => ({ error: "telegram_unreachable" })); if (t.id) sent.telegram = t.id; else if (t.skip) sent.telegram_state = t.skip; else sent.telegram_error = t.error; }
     if (sent.webhook == null) { const w = await sendWebhook(p).catch(() => ({ error: "webhook_unreachable" })); if (w.status) sent.webhook = w.status; else if (w.skip) sent.webhook_state = w.skip; else sent.webhook_error = w.error; }
