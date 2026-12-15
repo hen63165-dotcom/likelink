@@ -3,6 +3,7 @@ import { ClipEarbuds, TOTAL_SECONDS } from "./ClipEarbuds";
 import { STUDIO_SECONDS, StudioSteps } from "./StudioSteps";
 import { RADAR_OPEN_SECONDS, RadarOpen } from "./RadarOpen";
 import { RADAR_OWN_SECONDS, RadarOwn } from "./RadarOwn";
+import { RADAR_EXPLAIN_SECONDS, RadarExplain } from "./RadarExplain";
 import { BUTTERFLY_SECONDS, ButterflyFix } from "./ButterflyFix";
 import { BUTTERFLY_UGC_SECONDS, ButterflyUgc } from "./ButterflyUgc";
 import { GARLIC, HandsReel, RINGS, totalSeconds } from "./HandsReel";
@@ -18,6 +19,14 @@ const TALK_SOAP = SOAP.soap;
 export const RemotionRoot: React.FC = () => {
   return (
     <>
+      <Composition
+        id="RadarExplain"
+        component={RadarExplain}
+        durationInFrames={Math.round(RADAR_EXPLAIN_SECONDS * 30)}
+        fps={30}
+        width={1080}
+        height={1920}
+      />
       <Composition
         id="RadarOwn"
         component={RadarOwn}
