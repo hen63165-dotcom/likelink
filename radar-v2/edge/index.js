@@ -21,6 +21,7 @@ import { creativeRoute } from "./creative.js";
 import { codeFingerprint } from "./fingerprint.js";
 import { watchRoute, wakeWatchers } from "./watch.js";
 import { manifestOf, openApiOf, otsBytes } from "./manifest.js";
+import { allRows, measuresOf } from "../../measures/v2.js";
 import { anchorsView, b64ToBytes, latestAnchor, runAnchors } from "./anchors.js";
 import { gateOfText } from "../lib/gate.js";
 import { bundleOf } from "../lib/bundle.js";
@@ -138,11 +139,17 @@ async function route(req) {
       const pulse = await pulseView(days, sha256hex, await atOnceOf());
       const [k] = days.length ? ((await db("v2_ledger_reveals?book=eq.k&select=d,text&order=d.asc&limit=1")) || []) : [];
       const leads = (await db("v2_outcomes?select=lead_days,v2_predictions!inner(contender)&v2_predictions.contender=eq.v2&result=eq.HIT&lead_days=not.is.null&limit=5000")) || [];
-      const closed = days.length ? ((await db("v2_outcomes?select=result,v2_predictions!inner(kind,h,contender)&result=in.(HIT,MISS)&limit=20000")) || []) : [];
+      // Every page (15.12: one request returned 1,000 of the 1,700 closed outcomes, so the older counters were a cut).
+      const graded = days.length ? await allRows(db, "v2_outcomes?select=result,v2_predictions!inner(kind,h,contender)&order=prediction_id.asc") : [];
+      const closed = graded.filter((r) => r.result === "HIT" || r.result === "MISS");
       const body = manifestOf({ pulse, keyText: k?.text || null, keyDay: k?.d || null, leads, closed, board: await v1Board(), latestOts: Array.isArray(days.at(-1)?.ots) ? days.at(-1).ots.length : 0 });
       let anchor = null;
       try { anchor = latestAnchor((await db("v2_anchors?select=d,n,height,block,block_time&order=d.desc&limit=10")) || []); } catch { anchor = null; }
-      return out({ ...body, bitcoin_anchor: anchor }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
+      // Open = V2's sealed claims with no outcome row yet (due later); every page read.
+      let open = null;
+      try { const preds = await allRows(db, "v2_predictions?select=id&contender=eq.v2&order=id.asc"); const done = graded.filter((r) => r.v2_predictions?.contender === "v2").length; open = Math.max(0, preds.length - done); } catch { open = null; }
+      const measures = measuresOf(graded, { asOf: body.generated_at, open });
+      return out({ ...body, bitcoin_anchor: anchor, measures }, 200, { ...cors(req), "cache-control": "public, max-age=300" });
     }
 
     // One OpenTimestamps proof of a sealed day, as the .ots file opentimestamps.org and the ots client read.
