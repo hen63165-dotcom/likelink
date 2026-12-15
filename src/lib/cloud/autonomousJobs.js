@@ -772,6 +772,19 @@ registerJob("affiliate-earnings", {
     const { syncAffiliateEarnings } = await import("../../../api/_utils/aliexpressAffiliate.mjs");
     const env = typeof process !== "undefined" ? process.env : {};
     const r = await syncAffiliateEarnings({ kvGet, kvSet, env, now: Number(now) || Date.now() });
+    // 🧾 Both lists answered "The result is empty" (405): a measured zero, not a refusal (earningsEmpty.js; 15.12).
+    if (r?.outcome === "PROVIDER_ERROR") {
+      const { EARNINGS_RECORD_KEY, emptyIsZero } = await import("../growth/earningsEmpty.js");
+      const { record, changed } = emptyIsZero(await kvGet(EARNINGS_RECORD_KEY, null));
+      if (changed) {
+        await kvSet(EARNINGS_RECORD_KEY, record);
+        const back = await kvGet(EARNINGS_RECORD_KEY, null);
+        if (back?.state === "OK" && back?.emptyAnswer === true && back?.checkedAt === record.checkedAt) {
+          return { cycle: "affiliate-earnings", timestamp: now, ok: true, outcome: "OK", paid: 0, confirmed: 0, emptyAnswer: true, answers: record.answers };
+        }
+        return { cycle: "affiliate-earnings", timestamp: now, ...r, ok: false, readBack: "failed" };
+      }
+    }
     return { cycle: "affiliate-earnings", timestamp: now, ...r };
   },
 });
