@@ -11,6 +11,9 @@
 //     (radarBoard.js radarForItem). An unmeasured stage is said as on its way, never guessed.
 
 import { oneAnswer, demandState } from "./oneAnswer.js";
+import { lifecycleView, LIFECYCLE } from "../keys/commercial.js";
+
+const LIFECYCLE_MIN = { readings: LIFECYCLE.minReadings, span: LIFECYCLE.minSpan };
 
 export const ANSWER = Object.freeze({ version: "answer-1", roles: Object.freeze(["buy", "sell", "create"]) });
 
@@ -114,7 +117,26 @@ export function historyView(passport) {
       ...(ch ? [{ id: "demand_change", he: `שינוי בהזמנות מ־${dmy(ch.from)} עד ${dmy(ch.to)}`, value: `${ch.pct > 0 ? "+" : ""}${ch.pct}%` }] : []),
     ] : [{ id: "demand", he: "הזמנות", value: "בדרך למדידה" }]),
   ];
-  return { state: "IN_MEMORY", he: `הרדאר קרא את המודעה הזאת ב־${passport.days_read} בקרים, מ־${dmy(passport.first_read_by_radar)}.`, rows, limits };
+  return { state: "IN_MEMORY", he: `הרדאר קרא את המודעה הזאת ב־${passport.days_read} בקרים, מ־${dmy(passport.first_read_by_radar)}.`, rows, limits, lifecycle: lifecycleHe(passport) };
+}
+
+/** The listing's stage, in Hebrew, from the very function /api/v1/lifecycle answers with (commercial.js
+ * lifecycleView), so the site and a key holder read one stage. A description of the record, never a forecast. */
+export const STAGE_HE = Object.freeze({
+  FIRST_OBSERVED: "נקראה לראשונה", EARLY_DEMAND: "הזמנות ראשונות", EARLY_GROWTH: "צמיחה מוקדמת",
+  ACCELERATION: "האצה", MATURITY: "יציבה בקו הקונים", DECLINE: "ירידה", RECOVERY: "התאוששות", UNKNOWN: "בדרך למדידה",
+});
+export function lifecycleHe(passport) {
+  const v = lifecycleView(passport);
+  const steps = (v.steps || []).map((st) => ({ stage: st.stage, he: STAGE_HE[st.stage] || st.stage, day: dmy(st.day) }));
+  const note = "תיאור של מה שנרשם עד עכשיו. מודעה יכולה לדלג על שלב או לחזור לשלב קודם.";
+  if (v.status === "AVAILABLE") {
+    const w = v.window || {};
+    const caveats = (v.caveats || []).flatMap((c) => c.id === "RISE_WITH_PRICE_CUT" ? ["העלייה הגיעה יחד עם הורדת מחיר באותם ימים. הרישום מראה את שניהם, והסיבה נשארת פתוחה."] : c.id === "ACCELERATION_UNMEASURED" ? ["האצה נמדדת מ־6 קריאות הזמנה ומעלה."] : []);
+    return { status: v.status, stage: v.stage, method: v.method_version, he: `שלב המודעה לפי הרישום שלה: ${STAGE_HE[v.stage]}.`, change: Number.isFinite(w.change_pct) ? `${w.change_pct > 0 ? "+" : ""}${w.change_pct}%` : null, steps, caveats, note };
+  }
+  if (v.status === "TOO_SHORT") return { status: v.status, stage: "UNKNOWN", method: v.method_version, he: `השלב נקבע מ־${LIFECYCLE_MIN.readings} קריאות הזמנה על פני ${LIFECYCLE_MIN.span} ימים לפחות. הרישום של המודעה עוד מתמלא.`, change: null, steps, caveats: [], note };
+  return { status: v.status, stage: "UNKNOWN", method: v.method_version, he: "השלב יחושב מהקריאות היומיות של המודעה, כשהן יגיעו לזיכרון.", change: null, steps, caveats: [], note };
 }
 
 /**
