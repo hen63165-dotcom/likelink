@@ -48,7 +48,8 @@ test("the ten addresses exist under /api/v1, in the description, the OpenAPI fil
     assert.ok(about.endpoints.some((e) => e.id === n && ["memory", "store"].includes(e.reads)), n);
   }
   // Changed 14.12 (night): /feedback joined the ten (a partner's own report; tests/apiBuildRest.test.mjs).
-  assert.deepEqual([...COMMERCIAL.memory, ...COMMERCIAL.store].sort(), [...TEN, "feedback"].sort());
+  // Changed 15.12: /profit joined (the caller's own costs on the recorded price; tests/apiBuildRest.test.mjs).
+  assert.deepEqual([...COMMERCIAL.memory, ...COMMERCIAL.store].sort(), [...TEN, "feedback", "profit"].sort());
   assert.equal(about.limits.memoryReadsPerDay, COMMERCIAL.memoryPerDay);
 });
 

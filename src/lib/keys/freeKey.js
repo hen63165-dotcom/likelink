@@ -202,6 +202,7 @@ export const ERRORS = Object.freeze({
   bad_outcome: { he: "שלחו outcome: stocked, sold, not_sold או skipped.", en: "Send outcome: stocked, sold, not_sold or skipped." },
   item_required: { he: "שלחו מספר פריט של אליאקספרס.", en: "Send an AliExpress item number." },
   alerts_not_ready: { he: "ההתראות עוד בהכנה בשרת. אפשר לנסות שוב מאוחר יותר.", en: "Alerts are being set up on the server. Try again later." },
+  bad_cost: { he: "שלחו כל עלות כמספר מאפס ומעלה (אחוזים עד 100, מרווח עד 95).", en: "A cost is not valid: a number from 0 (percent up to 100, margin up to 95)." },
   since_required: { he: "שלחו since=<YYYY-MM-DD>: מאיזה יום להשוות.", en: "Send since=<YYYY-MM-DD>: the day to compare from." },
   service_busy: { he: "המכסה המשותפת של היום נגמרה. אפשר לבדוק שוב מחר.", en: "Today's shared allowance is used up. Try again tomorrow." },
   radar_morning: { he: "הרדאר באמצע קריאת הבוקר. בשעה הזו עונים רק ממדידות של חצי השעה האחרונה; אפשר לבדוק שוב בסוף הקריאה.", en: "The radar is in its morning reading. Until it ends, only readings from the last 30 minutes are answered." },

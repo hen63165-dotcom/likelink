@@ -254,6 +254,10 @@
       "destination": "/api/store?mode=keys&op=feedback"
     },
     {
+      "source": "/api/v1/profit",
+      "destination": "/api/store?mode=keys&op=profit"
+    },
+    {
       "source": "/api/v1/accuracy",
       "destination": "/api/store?mode=keys&op=accuracy"
     },
