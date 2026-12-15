@@ -173,7 +173,10 @@ test("the server says which bundle it runs, and the guardian fails when that is 
   assert.match(guard, /check\("server_serves_main", got === want/);
   assert.match(guard, /edge\/bundle\/api\.id/);
   const build = readFileSync("scripts/edge/build.mjs", "utf8");
-  assert.ok(build.includes('writeFileSync("edge/bundle/api.id"'));
+  // Changed 15.12: the build writes the id beside the bundle in its output folder (edge/bundle unless EDGE_OUT_DIR names a
+  // temporary one for tests/edgeBundleCurrent.test.mjs); the default folder is still edge/bundle.
+  assert.ok(build.includes('writeFileSync(`${dir}/api.id`'));
+  assert.ok(build.includes('process.env.EDGE_OUT_DIR || "edge/bundle"'));
 });
 
 // 14.12: the control view's four areas (register R-10). The hunter's run reports its eight statuses through a
