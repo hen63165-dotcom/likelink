@@ -108,24 +108,13 @@ export const RACE = Object.freeze({
   councilBudgetMs: 6 * 60_000, // the lens council reads for at most this long, on its own clock
   creatorsK: 20, // the creators' side keeps up to this many early names a morning
   creatorsBudgetMs: 6 * 60_000, // the creators' side reads for at most this long, on its own clock
-  durableBudgetMs: 6 * 60_000, // the durable side reads for at most this long, on its own clock
-  durableMinBase: 50, // the durable side's smallest base: 30-day orders at the sheet
 });
-// 🧱 The eighth side, durable (15.12, the owner: "the weak point, fix it from now, without lying"). Written on 15.12
-// BEFORE its first sheet, after the lens council read 15/27 at +10% in 3 days and 0/12 doubled in 7: a jump from a tiny
-// base is not growth that lasts. Its rule, fixed here: a name with a base of at least 50 orders in 30 days, rising in
-// BOTH its recent windows (the week's pace and the last three days' pace above zero), named by at least one source
-// outside the store's own order count (a creator's haul video, or new sellers listing the name: the creators or
-// sellers lens votes 1), the radar's memory not knowing it; read in the ranking's pace order, kept only early, five a
-// morning, on its own clock. Graded like every side; its STRICT rule is the gated side's: it leads only when its hits
-// beat ALL the simple ranking's hits on more graded mornings than they lose, sign test p <= 0.05, at 7 AND 14 days.
-// Sheets before 16.12 have no durable side and are never counted for it. Nothing of the other sides changes.
-export const SIDES = Object.freeze(["radar", "rank", "chance", "doors", "gated", "council", "creators", "durable"]);
+export const SIDES = Object.freeze(["radar", "rank", "chance", "doors", "gated", "council", "creators"]);
 // The sides with the strict rule: their hits against ALL the simple ranking's hits.
-export const STRICT_SIDES = Object.freeze(["gated", "council", "creators", "durable"]);
+export const STRICT_SIDES = Object.freeze(["gated", "council", "creators"]);
 // The strict sides judged by their share of hits (they pick more than the ranking's five).
 export const SHARE_SIDES = Object.freeze(["creators"]);
-const triedKey = { gated: "triedGated", council: "triedCouncil", creators: "triedCreators", durable: "triedDurable" };
+const triedKey = { gated: "triedGated", council: "triedCouncil", creators: "triedCreators" };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -167,8 +156,6 @@ export function racePools(state = {}, today, { race = RACE, weights = {}, doorKe
     councilSkipped: councilRows.filter((r) => r.known).length,
     // 🎥 The creators' side: names a creator's haul video showed (the creators lens votes 1), fastest first.
     creators: rows.filter((r) => r.key && r.lens?.creators === 1 && !r.known).sort(byPace).slice(0, race.tries),
-    // 🧱 The durable side (rule above SIDES): a real base, rising in both windows, named by a source outside the order count.
-    durable: rows.filter((r) => r.key && !r.known && r.o >= (race.durableMinBase ?? 50) && r.pace > 0 && Number(r.pace3) > 0 && (r.lens?.creators === 1 || r.lens?.sellers === 1)).sort(byPace).slice(0, race.tries),
     weights: { ...weights },
     chance: [...rows].sort((a, b) => mix(`race|${today}|${a.id}`) - mix(`race|${today}|${b.id}`) || (a.id < b.id ? -1 : 1)).slice(0, race.k),
   };
@@ -210,7 +197,7 @@ export function reasonOf(g = {}) {
  * The morning's sheet. `read(row)` → { market, worldWhy } for a name (the runner's network; a row without a
  * name reads as unread). The radar's way walks its order and keeps the first `k` read early.
  */
-export async function raceSheet(pools, today, read, { race = RACE, stop = () => false, stopGated = stop, stopCouncil = stop, stopCreators = stop, stopDurable = stop, lens = LENS } = {}) {
+export async function raceSheet(pools, today, read, { race = RACE, stop = () => false, stopGated = stop, stopCouncil = stop, stopCreators = stop, lens = LENS } = {}) {
   const cache = new Map();
   const readOnce = async (r) => {
     if (!r.key) return { market: null, worldWhy: "WORLD_UNREAD" };
@@ -291,20 +278,7 @@ export async function raceSheet(pools, today, read, { race = RACE, stop = () => 
     creatorsWhys[why] = (creatorsWhys[why] || 0) + 1;
     if (p.early === true) picks.push(p);
   }
-  // 🧱 The durable side: the ranking's pace order over its own pool, read the same way, kept only early, its own clock.
-  let triedDurable = 0;
-  let stoppedDurable = false;
-  const durableWhys = {};
-  for (const r of pools.durable || []) {
-    if (picks.filter((p) => p.side === "durable").length >= race.k) break;
-    if (stopDurable()) { stoppedDurable = true; break; }
-    triedDurable++;
-    const p = await pick("durable", r);
-    const why = reasonOf(await readOnce(r));
-    durableWhys[why] = (durableWhys[why] || 0) + 1;
-    if (p.early === true) picks.push(p);
-  }
-  return { d: today, v: race.v, n: pools.n, nNew: pools.nNew, tried, read: whys, ...(pools.doors ? { doors: (pools.doors || []).length, triedDoors, readDoors: doorWhys } : {}), ...(pools.gated ? { triedGated, readGated: gatedWhys, ...(stoppedGated ? { stoppedGated: true } : {}) } : {}), ...(pools.council ? { triedCouncil, readCouncil: councilWhys, councilEarly: early.length, ...(Number.isFinite(pools.councilSkipped) ? { councilSkipped: pools.councilSkipped } : {}), weights: { ...(pools.weights || {}) }, ...(stoppedCouncil ? { stoppedCouncil: true } : {}) } : {}), ...(pools.creators ? { creators: pools.creators.length, triedCreators, readCreators: creatorsWhys, ...(stoppedCreators ? { stoppedCreators: true } : {}) } : {}), ...(pools.durable ? { durable: pools.durable.length, triedDurable, readDurable: durableWhys, ...(stoppedDurable ? { stoppedDurable: true } : {}) } : {}), ...(stopped ? { stopped: true } : {}), picks };
+  return { d: today, v: race.v, n: pools.n, nNew: pools.nNew, tried, read: whys, ...(pools.doors ? { doors: (pools.doors || []).length, triedDoors, readDoors: doorWhys } : {}), ...(pools.gated ? { triedGated, readGated: gatedWhys, ...(stoppedGated ? { stoppedGated: true } : {}) } : {}), ...(pools.council ? { triedCouncil, readCouncil: councilWhys, councilEarly: early.length, ...(Number.isFinite(pools.councilSkipped) ? { councilSkipped: pools.councilSkipped } : {}), weights: { ...(pools.weights || {}) }, ...(stoppedCouncil ? { stoppedCouncil: true } : {}) } : {}), ...(pools.creators ? { creators: pools.creators.length, triedCreators, readCreators: creatorsWhys, ...(stoppedCreators ? { stoppedCreators: true } : {}) } : {}), ...(stopped ? { stopped: true } : {}), picks };
 }
 
 /** Today's book: a new sheet once per reading day, readings for due picks kept, sheets past keepDays dropped. */
@@ -516,12 +490,12 @@ export function raceTables(book = {}, today, { race = RACE } = {}) {
     out[h] = { h, line: race.line[h], ruled, side, mornings, early: { wins, losses, ties, p: r4(p) }, raw: { wins: rawWins, losses: rawLosses, ties: rawTies, p: r4(signTest(rawWins, rawLosses)) },
       pooled: { radar: side.radar.earlyHits, of: side.radar.graded, rank: side.rank.earlyHits, rankOf: side.rank.graded, p: r4(pooledP) }, vsRanking,
       leads: ruled && mornings > 0 && wins > losses && p !== null && p <= 0.05,
-      gated: strictOut(strict.gated), council: strictOut(strict.council), creators: strictOut(strict.creators, true), durable: strictOut(strict.durable) };
+      gated: strictOut(strict.gated), council: strictOut(strict.council), creators: strictOut(strict.creators, true) };
   }
   return out;
 }
 
-const SIDE_NAME = Object.freeze({ radar: "the radar's way (new, the market open, the world quiet)", rank: "the simple ranking (fastest now)", chance: "chance", doors: "the doors outside the marketplace (makers, press, YouTube's box)", gated: "the ranking gated early (its order over the whole pool, kept only early)", council: "the lens council (every giant's lens votes, weighted by the record, kept only early)", creators: "the creators' side (shown in a haul video or named by a door outside, fastest first, kept only early, up to twenty)", durable: "the durable side (base 50+, rising in both windows, named outside the order count, kept only early)" });
+const SIDE_NAME = Object.freeze({ radar: "the radar's way (new, the market open, the world quiet)", rank: "the simple ranking (fastest now)", chance: "chance", doors: "the doors outside the marketplace (makers, press, YouTube's box)", gated: "the ranking gated early (its order over the whole pool, kept only early)", council: "the lens council (every giant's lens votes, weighted by the record, kept only early)", creators: "the creators' side (shown in a haul video or named by a door outside, fastest first, kept only early, up to twenty)" });
 
 /** The sheet's own lines: counts only, never a name or an item number. */
 export function sheetLines(sheet, { race = RACE } = {}) {
@@ -540,7 +514,6 @@ export function sheetLines(sheet, { race = RACE } = {}) {
     }
     if (sheet.triedGated !== undefined) out.push(`race ${sheet.d} gated: the ranking's order over the whole pool read ${sheet.triedGated} names and kept ${by("gated").length} early · why ${tally(sheet.readGated || {})}${sheet.stoppedGated ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
     if (sheet.triedCouncil !== undefined) out.push(`race ${sheet.d} council: read ${sheet.triedCouncil} names in the fusion's order (the pace times every voting lens's lift)${Number.isFinite(sheet.councilSkipped) ? ` (skipped ${sheet.councilSkipped} the radar itself measured saturated or buzzing this week)` : ""}, ${sheet.councilEarly ?? 0} early, kept ${by("council").length} · why ${tally(sheet.readCouncil || {})} · weights ${Object.entries(sheet.weights || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}${sheet.stoppedCouncil ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
-    if (sheet.triedDurable !== undefined) out.push(`race ${sheet.d} durable: ${sheet.durable ?? 0} names with a base of ${race.durableMinBase ?? 50}+, rising in both windows and named outside the order count, read ${sheet.triedDurable}, kept ${by("durable").length} early · why ${tally(sheet.readDurable || {})}${sheet.stoppedDurable ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
     if (sheet.triedCreators !== undefined) out.push(`race ${sheet.d} creators: ${sheet.creators ?? 0} names a haul video or a door outside showed, read ${sheet.triedCreators} fastest first, kept ${by("creators").length} early (up to ${race.creatorsK ?? race.k}) · why ${tally(sheet.readCreators || {})}${sheet.stoppedCreators ? " · its own reading clock ran out (the sheet keeps what was read)" : ""}`);
     if (sheet.stopped) out.push(`race ${sheet.d}: the race's time budget ran out before every name was read (the sheet keeps what was read)`);
   }
@@ -580,7 +553,7 @@ export function raceLines(sheet, tables, { race = RACE, world = null } = {}) {
   for (const h of race.horizons) {
     const t = tables[h];
     const strictPart = (g, label, LEAD) => (g ? ` · ${label} against ALL the ranking's hits, mornings ${g.wins}-${g.losses}-${g.ties} (p ${g.p ?? "-"}) · pooled ${g.pooled.hits}/${g.pooled.of} against ${g.pooled.rank}/${g.pooled.rankOf} (Fisher p ${g.pooled.p ?? "-"}) · against the radar's way ${g.vsRadar.wins}-${g.vsRadar.losses}-${g.vsRadar.ties} · ${g.leads ? LEAD : `${label}: no lead shown`}` : "");
-    const gatedPart = strictPart(t.gated, "the ranking gated early", "THE GATED RANKING LEADS").replace("the ranking gated early: no lead shown", "the gated ranking: no lead shown") + strictPart(t.council, "the lens council", "THE LENS COUNCIL LEADS") + strictPart(t.creators, "the creators' side by share", "THE CREATORS' SIDE LEADS") + strictPart(t.durable, "the durable side", "THE DURABLE SIDE LEADS");
+    const gatedPart = strictPart(t.gated, "the ranking gated early", "THE GATED RANKING LEADS").replace("the ranking gated early: no lead shown", "the gated ranking: no lead shown") + strictPart(t.council, "the lens council", "THE LENS COUNCIL LEADS") + strictPart(t.creators, "the creators' side by share", "THE CREATORS' SIDE LEADS");
     const beside = t.ruled === false ? " [beside the rules: no lead is read from this line]" : "";
     out.push(`race ${h} days (${h === 7 ? "doubled" : `+${race.line[h]}%`})${beside}: ${SIDES.filter((s) => s !== "doors").map((s) => `${name[s]} ${t.side[s].hits}/${t.side[s].graded} hits, early hits ${t.side[s].earlyHits} (open ${t.side[s].open}, unread ${t.side[s].unread})`).join(" · ")} · mornings the radar's early hits beat the ranking's ${t.early.wins}-${t.early.losses}-${t.early.ties} (p ${t.early.p ?? "-"}) · raw hits ${t.raw.wins}-${t.raw.losses}-${t.raw.ties} · pooled beside the rule: early hits ${t.pooled.radar}/${t.pooled.of} against the ranking's ${t.pooled.rank}/${t.pooled.rankOf} (Fisher p ${t.pooled.p ?? "-"}) · the radar's early hits in the ranking's five: the same morning ${t.vsRanking.same}, later ${t.vsRanking.later} (median ${t.vsRanking.medianDays ?? "-"} days), never ${t.vsRanking.never} · ${t.leads ? "THE RADAR LEADS" : "no lead shown"}${gatedPart}`);
   }
