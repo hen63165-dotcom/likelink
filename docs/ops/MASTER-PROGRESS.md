@@ -196,3 +196,5 @@ deleted by any rollback; `product-memory` and `decisions.enc` are never removed.
 ## 15.12 — /api/v1/lifecycle (stage and clocks per listing)
 
 On the owner's "build and merge everything not yet done today": her 14.12 messages were read again in full. Built: `/api/v1/lifecycle` (LC-01). Checked in the database: the serving slot `a` (switched 14.12 23:46 UTC) carries the day-by-day series in all 64 groups, so `/history` serves `series` from now on. Still blocked on her: sealed forecasts through a key (terms and price), Product DNA (her 270 labels), a second market, the first stores. Frozen until 29.12: the race's rejected candidates.
+
+Live check 15.12 07:40 UTC (Edge `api` v130): with a temporary key whose hash was added to `keys:free` and removed right after (none existed before or after; the probe's usage count removed), `/api/v1/history` answered 200 with the day-by-day series and acceleration, `/api/v1/profit` 200 COMPUTED, `/api/v1/lifecycle` 200 (MATURITY, with days and evidence), and an unknown item 400 `item_required`.
