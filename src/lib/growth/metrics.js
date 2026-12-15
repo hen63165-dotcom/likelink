@@ -31,6 +31,12 @@ export function growthMetrics({ funnel = [], clicks = [], earnings = null, produ
   const sources = new Map();
   for (const l of landings.filter(within(30))) sources.set(l.src || "direct", (sources.get(l.src || "direct") || 0) + 1);
 
+  // Sections opened in a visit (type "page", once per section per session, from 15.12) and the address used.
+  const pagesOf = (days) => { const m = new Map(); for (const e of (Array.isArray(funnel) ? funnel : []).filter((x) => x?.type === "page").filter(within(days))) m.set(e.place || "?", (m.get(e.place || "?") || 0) + 1); return top(m, 12); };
+  const hosts = new Map();
+  for (const l of landings.filter(within(30))) hosts.set(l.host || "unrecorded", (hosts.get(l.host || "unrecorded") || 0) + 1);
+  const pageSince = (Array.isArray(funnel) ? funnel : []).filter((x) => x?.type === "page").reduce((m, x) => Math.min(m, Number(x.ts) || Infinity), Infinity);
+
   const recent = events.filter(within(30));
   const views = recent.filter(isView);
   const outbound = recent.filter(isOutbound);
@@ -58,6 +64,8 @@ export function growthMetrics({ funnel = [], clicks = [], earnings = null, produ
     exposure: { search: "SEARCH_CONSOLE (the owner's account)", networks: "each network's own insights" },
     visits,
     sources: top(sources),
+    pages: { d7: pagesOf(7), d30: pagesOf(30), since: Number.isFinite(pageSince) ? new Date(pageSince).toISOString() : null },
+    hosts: top(hosts),
     views: { d30: views.length, top: count(views) },
     outbound: { d30: outbound.length, top: count(outbound), bySource: top(outboundBySource) },
     // A share of sessions that went on to the store; null without visits (never 0% of nothing).
