@@ -200,7 +200,7 @@ function solve(A, y) {
   return M.map((row, i) => row[n] / row[i]);
 }
 
-const SCORES = {
+export const SCORES = {
   rank: (r) => r.f.pace,
   council: (r, w) => GIANT_LENSES.reduce((s, l) => s + (r.lens[l] === 1 ? w[l] : 0), 0) * 10 + r.f.pace,
   fusion: (r, w) => { const m = GIANT_LENSES.reduce((p, l) => p * (r.lens[l] === 1 ? w[l] : 1), 1); return r.f.pace > 0 ? r.f.pace * m : r.f.pace; },
