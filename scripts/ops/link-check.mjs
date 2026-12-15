@@ -26,7 +26,7 @@ export function plan(site, posts = []) {
   }
   out.push({ name: "ledger", url: `${site}/ledger`, must: ["<html"] });
   out.push({ name: "early receipts", url: `${site}/early`, must: ["<html"] });
-  out.push({ name: "audit kit", url: `${site}/audit.json`, must: ['"statements"'] });
+  out.push({ name: "audit kit", url: `${site}/audit.json`, must: ['"claims"', '"format"'] });
   out.push({ name: "proof manifest", url: `${site}/.well-known/likelink-proof.json`, must: ['"latest_merkle_root"'] });
   out.push({ name: "V2 sitemap", url: `${site}/sitemap-v2.xml`, must: ["/proof/"] });
   return out;
