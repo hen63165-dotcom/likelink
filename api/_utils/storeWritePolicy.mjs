@@ -199,7 +199,9 @@ function recentTs(ts, now) {
 }
 
 // Funnel steps (src/lib/funnel.js): known types, recent, attribution fields only.
-const FUNNEL_TYPES = new Set(["studio_cta", "signup_completed", "signup_confirm_sent", "login_completed", "landing", "magic_check"]);
+const FUNNEL_TYPES = new Set(["studio_cta", "signup_completed", "signup_confirm_sent", "login_completed", "landing", "magic_check", "page"]);
+// The site's own addresses a funnel step may name (src/lib/funnel.js SITE_HOSTS); any other value is dropped.
+const FUNNEL_HOSTS = new Set(["likelink.ai", "www.likelink.ai", "likelink2.vercel.app", "hen63165-dotcom.github.io"]);
 const policyFunnel = appendOnly({
   cap: 5000,
   maxNew: 3,
@@ -209,6 +211,7 @@ const policyFunnel = appendOnly({
     if (typeof n.place === "string" && n.place) out.place = n.place.slice(0, 60);
     for (const [k, max] of [["src", 80], ["med", 60], ["camp", 80], ["cnt", 60]]) if (typeof n[k] === "string" && n[k]) out[k] = n[k].slice(0, max);
     if (typeof n.cid === "string" && /^[A-Za-z0-9_-]{1,60}$/.test(n.cid)) out.cid = n.cid;
+    if (typeof n.host === "string" && FUNNEL_HOSTS.has(n.host)) out.host = n.host;
     // The crowd sensor: a magic check keeps only the item number (no identifier of any kind).
     if (n.type === "magic_check" && typeof n.item === "string" && /^\d{6,20}$/.test(n.item)) out.item = n.item;
     // The lens: the kind a screenshot looked like (an id from public/lens/labels.json), never the picture.

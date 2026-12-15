@@ -9,7 +9,7 @@ import { parsePath } from "./utils/routing.js";
 import { stripBase, withBase } from "./lib/basePath.js";
 import { updatePageSEO, getDefaultSEO, setNoIndex } from "./lib/seo.js";
 import { initReferral } from "./lib/referral.js";
-import { trackLanding } from "./lib/funnel.js";
+import { trackLanding, trackPage } from "./lib/funnel.js";
 
 // Modern Layout & UI
 import { Toast, LoadingScreen } from "./components/ui";
@@ -133,6 +133,13 @@ function App() {
     // A landing from a marketing-engine creative (cid mk_…) is measured once per session.
     trackLanding();
   }, []);
+
+  // Every section a visit opens (the radar, the magic check, a product…), once per section per visit (15.12).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const t = setTimeout(() => trackPage(stripBase(window.location.pathname)), 0);
+    return () => clearTimeout(t);
+  }, [route]);
 
   // The seller Studio is a dark premium surface. The public site paints its own
   // light editorial canvas (.lx) on top of the dark root, which also keeps the
