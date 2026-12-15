@@ -495,6 +495,14 @@ function OneAnswer({ report, deal, hype, link }) {
             <>
               <p>{history.he}</p>
               {history.rows.length ? <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">{history.rows.map((r) => <React.Fragment key={r.id}><dt>{r.he}</dt><dd className="font-bold" dir="ltr">{r.value}</dd></React.Fragment>)}</dl> : null}
+              {history.lifecycle ? (
+                <div className="mt-3" data-answer="lifecycle" data-stage={history.lifecycle.stage}>
+                  <p className="font-bold">{history.lifecycle.he}{history.lifecycle.change ? <> <span dir="ltr">({history.lifecycle.change} ב־7 ימי הקריאות האחרונים)</span></> : null}</p>
+                  {history.lifecycle.steps.length ? <ol className="mt-1 grid gap-0.5 text-[12.5px]">{history.lifecycle.steps.map((st, i) => <li key={`${st.stage}-${i}`}>{st.he} · <span dir="ltr">{st.day}</span></li>)}</ol> : null}
+                  {history.lifecycle.caveats.map((c) => <p key={c} className="mt-1 text-[12px]">{c}</p>)}
+                  <p className="mt-1 text-[12px]">{history.lifecycle.note}</p>
+                </div>
+              ) : null}
               <ul className="mt-2 grid gap-1 text-[12px]">{history.limits.map((l) => <li key={l}>• {l}</li>)}</ul>
             </>
           )}

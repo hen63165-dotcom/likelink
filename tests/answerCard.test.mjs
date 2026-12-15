@@ -268,3 +268,34 @@ test("the answer says what it rests on and what is missing; a conclusion with a 
   // Public wording: what IS.
   assert.doesNotMatch([...full.support.he, ...partial.support.he, ...none.he].join(" "), /(^|\s)(לא|אין|ללא)(\s|$)/);
 });
+
+// 15.12 (the owner, 14.12: "one source of truth — the site and the API say the same"): the history panel shows the
+// listing's lifecycle stage computed by the very function /api/v1/lifecycle answers with.
+test("the site's lifecycle stage is the API's: one function, Hebrew words only on top", async () => {
+  const { lifecycleView } = await import("../src/lib/keys/commercial.js");
+  const { lifecycleHe, STAGE_HE } = await import("../src/lib/growth/answerCard.js");
+  const day = (i) => new Date(Date.parse("2026-12-01") + i * 86_400_000).toISOString().slice(0, 10);
+  const mk = (pcts, state = "BUYERS", prices = null) => ({
+    ok: true, status: "IN_MEMORY", item: "1005000000000001", first_read_by_radar: day(0), last_read_by_radar: day(pcts.length - 1), days_read: pcts.length,
+    price_ils: { status: "MEASURED_VALUE", usual: 20, low: 18, high: 22, last: 20, last_day: day(pcts.length - 1), readings: pcts.length },
+    demand: { state_at_last_reading: state, last_day: day(pcts.length - 1) },
+    series: pcts.map((p, i) => ({ day: day(i), price_ils: prices ? prices[i] : 20, demand_state: state, demand_change_pct: i ? p : null })),
+    memory: { last_day: day(pcts.length - 1) },
+  });
+  const cases = [mk([0, 3, 3, 3, 3, 3, 3, 3, 3, 3]), mk([0, -2, -2, -2, -2, -2, -2, -2, -2, -2]), mk([0, 0, 1, 0, -1, 0, 1, 0, 0, 0]), mk([0, 1]), { ok: true, status: "NOT_IN_MEMORY" }];
+  for (const p of cases) {
+    const api = lifecycleView(p), site = lifecycleHe(p);
+    assert.equal(site.stage, api.stage);
+    assert.equal(site.status, api.status);
+    assert.equal(site.he.includes(STAGE_HE[api.stage]) || api.status !== "AVAILABLE", true);
+    for (const line of [site.he, site.note, ...site.caveats]) assert.doesNotMatch(line, /(^|[\s(])(לא|אין|ללא)([\s,.)]|$)/, line);
+  }
+  assert.equal(lifecycleHe(cases[0]).stage, "EARLY_GROWTH");
+  assert.equal(lifecycleHe(cases[1]).stage, "DECLINE");
+  assert.equal(lifecycleHe(cases[2]).stage, "MATURITY");
+  assert.equal(lifecycleHe(cases[3]).status, "TOO_SHORT");
+  // historyView carries it; the order count still never appears.
+  const h = historyView(cases[0]);
+  assert.equal(h.lifecycle.stage, "EARLY_GROWTH");
+  assert.doesNotMatch(JSON.stringify(h), /"orders"/);
+});
