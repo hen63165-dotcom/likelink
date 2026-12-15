@@ -258,6 +258,10 @@
       "destination": "/api/store?mode=keys&op=profit"
     },
     {
+      "source": "/api/v1/lifecycle",
+      "destination": "/api/store?mode=keys&op=lifecycle"
+    },
+    {
       "source": "/api/v1/accuracy",
       "destination": "/api/store?mode=keys&op=accuracy"
     },
