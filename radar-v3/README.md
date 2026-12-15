@@ -747,6 +747,15 @@ exactly that, forward, every morning, for all three sides alike:
   judged by its SHARE of hits against the simple ranking's share of all its hits — more graded mornings won than lost
   (a morning where either side has nothing graded is left out), two-sided sign test p ≤ 0.05, and a higher pooled
   share; beside it the pooled Fisher reading. Look only; its first sheet is the morning of 9.12, first 7-day grades on 16.12.
+- **🧱 The eighth side, durable (added 15.12, before its first sheet and before any grade; the owner: "the weak point,
+  fix it from now, without lying"; `race.js` `durable`, `tests/v3RaceDurable.test.mjs`).** The lens council read 15/27 at
+  +10% in 3 days and 0/12 doubled in 7: a jump from a tiny base is not growth that lasts. The council's rule is NOT
+  changed (that would be choosing a rule after its results). A new side beside it: a base of 50+ orders in 30 days,
+  rising in both windows (the week's pace and the last three days' pace above zero), named outside the store's own
+  order count (the creators or sellers lens votes 1), never a name the memory knows; in the ranking's order, read the
+  same way, kept only early, five a morning, on its own 6-minute clock. Its strict rule is the gated side's: it leads
+  only when its hits beat ALL the simple ranking's hits on more graded mornings than they lose, sign test p ≤ 0.05.
+  First sheet 16.12; first 7-day grades about 23.12. No other side reads anything different.
 
 ## 🏛️ The giants lab: the lenses united, on the radar's real history (5.12 evening, run 47565028848)
 
