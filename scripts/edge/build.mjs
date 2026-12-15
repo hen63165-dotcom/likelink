@@ -45,7 +45,10 @@ const __likelinkEnv = (() => {
 })();
 `.trim();
 
-const out = "edge/bundle/api.mjs";
+// EDGE_OUT_DIR (15.12): build into another folder, so a test can rebuild and compare without touching the committed
+// bundle (the guardian found main's bundle older than its code twice on 15.12; now the PR's own tests find it first).
+const dir = process.env.EDGE_OUT_DIR || "edge/bundle";
+const out = `${dir}/api.mjs`;
 await build({
   entryPoints: ["edge/entry.mjs"],
   bundle: true,
@@ -68,8 +71,8 @@ await build({
 const raw = readFileSync(out, "utf8");
 const id = createHash("sha256").update(raw).digest("hex").slice(0, 16);
 writeFileSync(out, raw.split("@@LL_BUNDLE_ID@@").join(id));
-writeFileSync("edge/bundle/api.id", `${id}\n`);
+writeFileSync(`${dir}/api.id`, `${id}\n`);
 const bytes = readFileSync(out);
 const sha = createHash("sha256").update(bytes).digest("hex");
-writeFileSync("edge/bundle/api.sha256", `${sha}\n`);
+writeFileSync(`${dir}/api.sha256`, `${sha}\n`);
 console.log(`built ${out} ${(bytes.length / 1024).toFixed(0)} KB sha256=${sha.slice(0, 16)} id=${id}`);
