@@ -17,6 +17,7 @@ import { announce } from "./geo.js";
 import { channelDetails, sendTo } from "./channels.js";
 import { livePrefs } from "./evolve.js";
 import { evidenceLive } from "./creative.js";
+import { allRows, sheetLines, sheetOf } from "../../measures/v2.js";
 
 export const FEED = Object.freeze({ keep: 60, perRun: 2, maxAttempts: 3, gradeDays: 3 });
 export const CLICK_CHANNELS = Object.freeze(["web", "telegram", "bluesky", "mastodon", "threads", "youtube", "rss", "webhook", "instagram", "tiktok", "facebook", "whatsapp"]);
@@ -61,26 +62,47 @@ export function sealFacts(row) {
   return { id: `seal-${row.d.replace(/-/g, "")}`, angle: "proof", event_kind: "sealed_day", d: row.d, claims, root: short(row.root), signed: Boolean(row.sig?.b64), bitcoin: Array.isArray(row.ots) ? row.ots.length : 0 };
 }
 
-/** The graded claims per sealed day and horizon: hits and graded per contender (UNREAD left out). */
+/** The graded claims per sealed day and horizon, counted by the one shared count (measures/v2.js sheetOf): growth per
+ *  contender, V2's traps apart, UNREAD left out. 15.12: this used to put V2's growth and trap claims on one line
+ *  ("7 of 16" on 12.12 at 3 days) while the proof page said growth 5 of 8 and traps 2 of 8. */
 export function gradeFacts(rows = []) {
-  const groups = new Map();
+  const keys = new Map();
   for (const r of Array.isArray(rows) ? rows : []) {
     const p = r?.v2_predictions;
     if (!p || !ORDER.includes(p.contender) || r.result === "UNREAD") continue;
-    const key = `${p.d}|${p.h}`;
-    const g = groups.get(key) || { d: p.d, h: p.h, by: {} };
-    const c = g.by[p.contender] || { hits: 0, graded: 0 };
-    c.graded += 1;
-    if (r.result === "HIT") c.hits += 1;
-    g.by[p.contender] = c;
-    groups.set(key, g);
+    keys.set(`${p.d}|${p.h}`, { d: p.d, h: Number(p.h) });
   }
-  return [...groups.values()].filter((g) => g.by.v2?.graded).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.h - b.h)).map((g) => ({
-    id: `grade-${g.d.replace(/-/g, "")}-h${g.h}`, angle: "log", event_kind: "graded", d: g.d, h: g.h,
-    graded: Object.values(g.by).reduce((s, c) => s + c.graded, 0),
-    lines: ORDER.filter((k) => g.by[k]).map((k) => `${WHO[k]}: ${g.by[k].hits} מתוך ${g.by[k].graded}`),
-    linesEn: ORDER.filter((k) => g.by[k]).map((k) => `${WHO_EN[k]}: ${g.by[k].hits} of ${g.by[k].graded}`),
-  }));
+  return [...keys.values()].map(({ d, h }) => ({ d, h, sheet: sheetOf(rows, { d, h }) }))
+    .filter((x) => x.sheet.growth.v2?.closed || x.sheet.trap.closed)
+    .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.h - b.h))
+    .map(({ d, h, sheet }) => {
+      const { lines, linesEn } = sheetLines(sheet, { order: ORDER, who: WHO, whoEn: WHO_EN });
+      const graded = ORDER.reduce((s, c) => s + (sheet.growth[c]?.closed || 0), 0) + sheet.trap.closed;
+      return { id: `grade-${d.replace(/-/g, "")}-h${h}`, angle: "log", event_kind: "graded", d, h, graded, lines, linesEn };
+    });
+}
+
+/** The outcome rows of the days some graded posts name (every page). */
+async function rowsForPosts(posts) {
+  const days = [...new Set((posts || []).map((p) => /^grade-(\d{4})(\d{2})(\d{2})-h\d+$/.exec(String(p?.id || ""))).filter(Boolean).map((m) => `${m[1]}-${m[2]}-${m[3]}`))];
+  if (!days.length) return [];
+  return allRows(db, `v2_outcomes?select=result,v2_predictions!inner(d,h,contender,kind)&v2_predictions.d=in.(${days.join(",")})&order=prediction_id.asc`);
+}
+/** Every graded post corrected by today's records; a failed read keeps the posts as stored. */
+export async function corrected(posts) {
+  try { const rows = await rowsForPosts(posts); return posts.map((p) => correctedPost(p, rows)); } catch { return posts; }
+}
+
+/** A graded post as every door shows it: its text rebuilt from today's records by the same count (the stored text of
+ *  posts made before 15.12 mixed growth and traps). Its wording variant and link stay; nothing is stored. */
+export function correctedPost(p, rows) {
+  if (p?.event_kind !== "graded") return p;
+  const m = /^grade-(\d{4})(\d{2})(\d{2})-h(\d+)$/.exec(String(p.id || ""));
+  if (!m) return p;
+  const f = gradeFacts(rows).find((x) => x.id === p.id);
+  if (!f) return p;
+  const t = render(f, Number.isInteger(p.variant) ? p.variant : 0);
+  return { ...p, text_he: t.text_he, text_en: t.text_en };
 }
 
 // A Gamma(k, 1) draw for k ≥ 1 (Marsaglia–Tsang), enough for clicks + 1.
@@ -176,7 +198,7 @@ export async function runFeed(now = Date.now()) {
   // Only the newest sealed day, and only while it is fresh: a catch-up never posts a run of old days.
   if (seal && !have.has(seal.id) && seal.d >= israelDay(now - 2 * 86_400_000)) facts.push(seal);
   const since = israelDay(now - FEED.gradeDays * 86_400_000);
-  const graded = (await db(`v2_outcomes?graded_on=gte.${since}&select=result,graded_on,v2_predictions(d,h,contender)&limit=5000`)) || [];
+  const graded = await allRows(db, `v2_outcomes?graded_on=gte.${since}&select=result,graded_on,v2_predictions(d,h,contender,kind)&order=prediction_id.asc`);
   for (const g of gradeFacts(graded)) if (!have.has(g.id)) facts.push(g);
   for (const f of facts.slice(0, FEED.perRun)) {
     const variant = chooseVariant(made.filter((p) => p.angle === f.angle), VARIANTS[f.angle].length, rng(now ^ f.id.length), prefs[f.angle] ?? null);
@@ -185,7 +207,9 @@ export async function runFeed(now = Date.now()) {
     try { await db("v2_growth_posts?on_conflict=id", { method: "POST", body: JSON.stringify(row), headers: { prefer: "resolution=ignore-duplicates,return=minimal" } }); res.created.push(f.id); } catch { res.skipped.push(`${f.id}:db`); }
   }
   // Sends still owed (a channel that failed is tried again on the next beats, at most 3 times).
-  const owed = (await db(`v2_growth_posts?published=is.true&event_kind=neq.creative&attempts=lt.${FEED.maxAttempts}&created_at=gt.${encodeURIComponent(new Date(now - 2 * 86_400_000).toISOString())}&select=id,event_kind,text_he,text_en,link,sent,attempts,created_at&order=created_at.asc&limit=${FEED.perRun}`)) || [];
+  const owed = (await db(`v2_growth_posts?published=is.true&event_kind=neq.creative&attempts=lt.${FEED.maxAttempts}&created_at=gt.${encodeURIComponent(new Date(now - 2 * 86_400_000).toISOString())}&select=id,event_kind,variant,text_he,text_en,link,sent,attempts,created_at&order=created_at.asc&limit=${FEED.perRun}`)) || [];
+  const owedNow = await corrected(owed);
+  owed.splice(0, owed.length, ...owedNow);
   let details = {};
   if (owed.length) { try { details = await channelDetails(); } catch { details = {}; } }
   for (const p of owed) {
@@ -243,7 +267,8 @@ export async function feedRoute(req, path, ctx) {
     if (person) headers["set-cookie"] = `ll2_src=${p.id}.${ch}; Path=/api/v2; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`;
     return new Response(null, { status: 302, headers });
   }
-  const posts = (await db(`v2_growth_posts?published=is.true&event_kind=neq.creative&select=id,event_kind,angle,text_he,text_en,link,created_at&order=created_at.desc&limit=${FEED.keep}`)) || [];
-  if (path === "/api/v2/feed.xml") return new Response(atom(posts), { status: 200, headers: { "content-type": "application/atom+xml; charset=utf-8", "cache-control": "public, max-age=600", "x-content-type-options": "nosniff", "access-control-allow-origin": "*" } });
-  return out({ posts: posts.map((p) => ({ id: p.id, kind: p.event_kind, text: p.text_he, text_en: p.text_en, link: p.link, at: p.created_at })) }, 200, { "cache-control": "public, max-age=300" });
+  const posts = (await db(`v2_growth_posts?published=is.true&event_kind=neq.creative&select=id,event_kind,angle,variant,text_he,text_en,link,created_at&order=created_at.desc&limit=${FEED.keep}`)) || [];
+  const shown = await corrected(posts);
+  if (path === "/api/v2/feed.xml") return new Response(atom(shown), { status: 200, headers: { "content-type": "application/atom+xml; charset=utf-8", "cache-control": "public, max-age=600", "x-content-type-options": "nosniff", "access-control-allow-origin": "*" } });
+  return out({ posts: shown.map((p) => ({ id: p.id, kind: p.event_kind, text: p.text_he, text_en: p.text_en, link: p.link, at: p.created_at })) }, 200, { "cache-control": "public, max-age=300" });
 }

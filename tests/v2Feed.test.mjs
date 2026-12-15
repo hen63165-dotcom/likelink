@@ -38,7 +38,9 @@ test("the posts say only what the record says, in the owner's tone", () => {
     { result: "UNREAD", v2_predictions: { d: "2026-11-30", h: 7, contender: "random" } },
   ]);
   assert.equal(graded.length, 1);
-  assert.deepEqual(graded[0].lines, ["רדאר V2: 6 מתוך 20", "הדירוג הפשוט: 5 מתוך 20"], "an unread claim is never counted");
+  // Changed 15.12: every line names its kind of claim ("צמיחה ·"), since the traps get a line of their own
+  // (tests/v2Measures.test.mjs: the 12.12 post had added them into V2's growth line). The counts are unchanged.
+  assert.deepEqual(graded[0].lines, ["צמיחה · רדאר V2: 6 מתוך 20", "צמיחה · הדירוג הפשוט: 5 מתוך 20"], "an unread claim is never counted");
   for (const f of [seal, graded[0]]) for (const v of [0, 1]) {
     const t = feed.render(f, v);
     assert.ok(!HYPE.test(t.text_he), t.text_he);
