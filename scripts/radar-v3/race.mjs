@@ -145,6 +145,9 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
       const stopCouncil = () => { councilEnd ??= Date.now() + race.councilBudgetMs; return Date.now() > councilEnd; };
       let creatorsEnd = null;
       const stopCreators = () => { creatorsEnd ??= Date.now() + race.creatorsBudgetMs; return Date.now() > creatorsEnd; };
+      // 🧱 The durable side reads on its own clock too (written 15.12, before its first sheet).
+      let durableEnd = null;
+      const stopDurable = () => { durableEnd ??= Date.now() + race.durableBudgetMs; return Date.now() > durableEnd; };
       // 🔭 The lenses' weights from their graded record so far (1 until each has enough grades).
       const weights = lensWeights(lensRecord(book, today, { race }));
       const doorKeys = (Array.isArray(doorNames) ? doorNames : []).map((x) => keyOf(String(x?.name || ""))).filter(Boolean);
@@ -154,7 +157,7 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
       // ones on the next mornings); a practice sheet remembers nothing.
       const reads = {};
       const readKept = async (r) => { const g = await read(r); if (r.key && g?.market) reads[r.key] = g.market; return g; };
-      const made = await raceSheet(pools, today, readKept, { race, stop: () => Date.now() > deadline, stopGated, stopCouncil, stopCreators });
+      const made = await raceSheet(pools, today, readKept, { race, stop: () => Date.now() > deadline, stopGated, stopCouncil, stopCreators, stopDurable });
       // 🔏 The sheet's fingerprint, printed before any outcome; sent to the Bitcoin calendars when the hunter seals.
       const sha = createHash("sha256").update(raceSheetText(made)).digest("hex");
       // A morning with no usable market reading for any name (the store or the suggestion host) is a failed reading, never a quiet one: no sheet is
@@ -188,7 +191,7 @@ export async function racePass({ mine, state, today, net, env, fetchImpl, log, m
         const asIfYesterday = rememberReads(book.memory, reads, yesterday);
         const next = racePools(state, today, { race, weights, doorKeys, memory: asIfYesterday });
         let nextEnd = null;
-        const nextSheet = await raceSheet({ ...next, rank: [], chance: [], radar: [], doors: undefined, gated: undefined, creators: undefined }, today, read, { race, stop: () => false, stopCouncil: () => { nextEnd ??= Date.now() + race.councilBudgetMs; return Date.now() > nextEnd; } });
+        const nextSheet = await raceSheet({ ...next, rank: [], chance: [], radar: [], doors: undefined, gated: undefined, creators: undefined, durable: undefined }, today, read, { race, stop: () => false, stopCouncil: () => { nextEnd ??= Date.now() + race.councilBudgetMs; return Date.now() > nextEnd; } });
         const fresh = nextSheet.picks.filter((p) => p.side === "council");
         log(`practice, kept nowhere: with this morning's readings as memory the council skips ${next.councilSkipped} names, reads ${nextSheet.triedCouncil} others, ${nextSheet.councilEarly ?? 0} early, kept ${fresh.length} · why ${Object.entries(nextSheet.readCouncil || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}`);
       }

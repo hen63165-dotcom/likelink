@@ -57,3 +57,7 @@ candidate of the frozen race. It answers four questions:
 Control: the simple ranking's picks of the same mornings, split the same way. Method: one-sided Fisher test per split,
 p ≤ 0.05, and ≥ 20 graded a side before any reading. It is written down here before the outcomes exist and is read
 after 29.12.
+
+Forward, from 16.12: the hunter's race has an eighth side, durable (`radar-v3/README.md`), written before its first
+sheet: a base of 50+ orders, rising in both windows, named outside the order count, kept only early. The council keeps
+its rule; the two are graded side by side. Neither is called a lead until the strict rule says so.
