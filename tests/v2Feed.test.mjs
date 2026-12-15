@@ -74,6 +74,7 @@ const T = {
 };
 const telegram = [];
 let telegramOk = true;
+let proofLive = true;
 let clock = Date.parse("2026-12-07T08:00:00Z"); // the database's now() for rows the stand-in writes
 const cmp = (a, b) => String(a).localeCompare(String(b));
 function keep(row, q) {
@@ -97,6 +98,9 @@ globalThis.fetch = async (u, init = {}) => {
     telegram.push(body);
     return new Response(JSON.stringify(telegramOk ? { ok: true, result: { message_id: 100 + telegram.length } } : { ok: false }), { status: telegramOk ? 200 : 400 });
   }
+  // Changed 15.12: the feed sends a post only once its /proof page is public (radar-v2/edge/feed.js evidenceLive), so
+  // the stand-in site answers a proof page with its own id; `proofLive = false` shows the post waiting.
+  if (url.pathname.startsWith("/proof/")) return proofLive ? new Response(`<html><a href="${url.pathname}">${url.pathname.slice(7)}</a></html>`, { status: 200 }) : new Response("", { status: 404 });
   if (url.host !== "db.test") return new Response("", { status: 404 });
   const rest = url.pathname.replace("/rest/v1/", "");
   if (rest === "rpc/v2_feed_step") { const p = T.v2_growth_posts.find((x) => x.id === body.p_id); if (p && body.p_stage === "click") p.clicks = (p.clicks || 0) + 1; return new Response(null, { status: 204 }); }
@@ -128,13 +132,20 @@ test("the schedule's beat: one post per event, Telegram's own id, nothing twice,
   assert.equal((await req("/api/v2/feed/run", { method: "POST" })).status, 404, "no token: the door does not exist");
   assert.equal((await req("/api/v2/feed/run", { method: "POST", headers: { "x-v2-cron": "b".repeat(64) } })).status, 404, "a wrong token");
   const now = Date.parse("2026-12-07T08:00:00Z"); // Monday
+  proofLive = false;
+  const r0 = await feed.runFeed(now);
+  assert.deepEqual(r0.created.sort(), ["grade-20261130-h7"], "the sealed day of 30.11 is no longer fresh on 7.12; the grades are");
+  assert.deepEqual(r0.sent, [], "while its proof page is not public nothing is sent");
+  assert.ok(r0.skipped.some((s) => /:evidence_http_404$/.test(s)));
+  assert.equal(T.v2_growth_posts[0].attempts, 0, "waiting spends no attempt");
+  proofLive = true;
   const r1 = await feed.runFeed(now);
   assert.equal(r1.quiet, false);
-  assert.deepEqual(r1.created.sort(), ["grade-20261130-h7"], "the sealed day of 30.11 is no longer fresh on 7.12; the grades are");
+  assert.deepEqual(r1.created, [], "made once, sent when its page is public");
   assert.equal(r1.sent[0].telegram, "PUBLISHED");
   assert.equal(T.v2_growth_posts[0].sent.telegram, 101, "published only with Telegram's message id");
   assert.equal(T.v2_growth_posts[0].sent.webhook_state, "webhook_not_connected", "a channel without its secret is named, never pretended");
-  assert.equal(r1.digest, true, "her device is told the daily report is in the room");
+  assert.equal(r0.digest, true, "her device is told the daily report is in the room (once a day, on the first beat)");
   clock = now + 3_600_000;
   const r2 = await feed.runFeed(now + 3_600_000);
   assert.deepEqual(r2.created, [], "the next beat makes nothing twice");

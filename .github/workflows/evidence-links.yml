@@ -1,0 +1,25 @@
+# 🔗 Every public evidence link opened and read, hourly at :52 (after the feed at :12 and the proof pages at :27).
+# Read only; red when a link does not end at its own content (scripts/ops/link-check.mjs).
+name: Evidence links
+
+on:
+  schedule:
+    - cron: "52 * * * *"
+  workflow_dispatch: {}
+  push:
+    branches: ["claude/**"]
+    paths: ["scripts/ops/link-check.mjs", ".github/workflows/evidence-links.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/ops/link-check.mjs

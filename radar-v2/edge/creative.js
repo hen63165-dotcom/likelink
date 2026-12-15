@@ -85,6 +85,31 @@ async function growthRows(row) {
   }
 }
 
+/** The page a package's "דף האימות" link opens (15.12, the owner: the clean link answered 404 before approval and, once
+ *  published, landed on the home page): a receipt's evidence is the grade page of the claim it shows, any other
+ *  package's the seal page of its subject's day. V1 subjects have no /proof page: their evidence is the radar's ledger. */
+export function evidencePath(facts) {
+  const compact = (d) => String(d || "").replaceAll("-", "");
+  const hit = facts?.hit;
+  if (hit && DAY.test(String(hit.d)) && [3, 7, 14].includes(Number(hit.h))) return `/proof/grade-${compact(hit.d)}-h${Number(hit.h)}`;
+  const s = facts?.subject;
+  if (s?.system === "V2" && DAY.test(String(s.d))) return `/proof/seal-${compact(s.d)}`;
+  return "/radar#ledger";
+}
+
+/** Is the evidence public right now? The page itself is read: HTTP 200, HTML, and for a /proof page its own id in the
+ *  text (a 200 from the app's fallback shell is not the evidence). */
+export async function evidenceLive(path, fetchImpl = fetch) {
+  try {
+    const r = await fetchImpl(`${SITE}${path}`, { headers: { "user-agent": "likelink-evidence-check" }, signal: AbortSignal.timeout(15_000) });
+    if (r.status !== 200) return { ok: false, why: `http_${r.status}` };
+    const t = await r.text();
+    const id = /^\/proof\/([a-z0-9-]+)$/.exec(path)?.[1];
+    if (id && !t.includes(id) && !t.includes(`/proof/${id}`)) return { ok: false, why: "not_the_page" };
+    return { ok: true };
+  } catch { return { ok: false, why: "unreachable" }; }
+}
+
 /** The gate as it stands today, run again on a stored package: a package made before a rule joined the gate (29.11:
  *  the morning's "13 ספרים" reel, made before no_books_word) is held, never approved or published on its old result. */
 export const gateNow = (row) => (row?.qa?.ok === true && row.pkg && row.facts ? creativeQa(row.pkg, row.facts, { measured: row.measured || null }) : { ok: false, checks: row?.qa?.checks || [] });
@@ -93,6 +118,9 @@ export const gateNow = (row) => (row?.qa?.ok === true && row.pkg && row.facts ? 
 export async function publish(row, now = Date.now(), { details = null } = {}) {
   if (quietIsrael(now)) return { deferred: "quiet" };
   if (!gateNow(row).ok) return { refused: "qa" };
+  // Nothing goes out while the page its link opens is not public (15.12): the package waits, the next beat tries again.
+  const ev = await evidenceLive(evidencePath(row.facts));
+  if (!ev.ok) return { deferred: `evidence_${ev.why}` };
   await growthRows(row);
   const sent = { ...(row.sent || {}) };
   const det = details || (await channelDetails().catch(() => ({})));
@@ -134,12 +162,17 @@ export async function creativeRoute(req, path, ctx) {
     if (!(await ctx.enabled("feed"))) return fail("creative", "paused", 503);
     const k = parseCleanSlug(slug[1]);
     if (!k) return fail("creative", "unknown_link", 404);
+    // The link is active from the moment its package passed the gate (15.12: activation apart from distribution);
+    // a click is counted only once the post is published.
+    const [q] = (await db(`v2_creative_queue?id=eq.${k.post.slice(0, 11)}&status=in.(PENDING,APPROVED,PUBLISHED)&select=id,facts,qa`)) || [];
+    if (!q || q.qa?.ok !== true) return fail("creative", "unknown_link", 404);
     const [p] = (await db(`v2_growth_posts?id=eq.${k.post}&published=is.true&select=id`)) || [];
-    if (!p) return fail("creative", "unknown_link", 404);
     const person = !/bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram|slurp|bluesky|mastodon|discord|embed/i.test(req.headers.get("user-agent") || "");
-    if (person) { try { await db("rpc/v2_feed_step", { method: "POST", body: JSON.stringify({ p_id: k.post, p_channel: k.channel, p_stage: "click" }) }); } catch { /* the redirect never waits on the count */ } }
-    const headers = { location: `${SITE}/?utm_source=${k.channel}&utm_medium=radar_v2_creative&utm_campaign=${k.post}`, "cache-control": "no-store", "referrer-policy": "no-referrer" };
-    if (person) headers["set-cookie"] = `ll2_src=${k.post}.${k.channel}; Path=/api/v2; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`;
+    if (p && person) { try { await db("rpc/v2_feed_step", { method: "POST", body: JSON.stringify({ p_id: k.post, p_channel: k.channel, p_stage: "click" }) }); } catch { /* the redirect never waits on the count */ } }
+    const dest = evidencePath(q.facts);
+    const sep = dest.includes("#") ? dest.replace("#", `?utm_source=${k.channel}&utm_medium=radar_v2_creative&utm_campaign=${k.post}#`) : `${dest}?utm_source=${k.channel}&utm_medium=radar_v2_creative&utm_campaign=${k.post}`;
+    const headers = { location: `${SITE}${sep}`, "cache-control": "no-store", "referrer-policy": "no-referrer" };
+    if (p && person) headers["set-cookie"] = `ll2_src=${k.post}.${k.channel}; Path=/api/v2; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`;
     return new Response(null, { status: 302, headers });
   }
   if (!path.startsWith("/api/v2/creative/")) return null;
