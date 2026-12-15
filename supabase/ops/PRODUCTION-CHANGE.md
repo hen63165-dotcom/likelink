@@ -1,6 +1,6 @@
 # The production database change waiting for the owner's yes (prepared 14.12.2026)
 
-Nothing in this file has been applied. It is what would be applied, and how to go back.
+**Applied 14.12.2026 on the owner's yes** ("תפעיל תמזג ותחבר", her answer to the focused question): `ops_mirror_report()` + cron `ops-mirror-report` (job 13) at 23:0x UTC, `ops_hunter_recover` table + function + cron `ops-hunter-recover` (job 14) at 23:11 UTC. `ops_mirror_tick()` read before and after: md5 `5470de72e1916ec99666fe4a0ab0ad19`, unchanged. First reads: the report ran by itself at 22:50 UTC (6 expected files, 6 copied, a manifest beside each, the copy job 24 of 24 runs succeeded, 0 failed copies); one hand run of `ops_hunter_recover()` at 23:11 UTC answered `ok` (outside its hours nothing to start; GitHub answered its three questions with 200). Its first scheduled tick is 15.12 09:10 UTC. Below: what was applied, and how to go back.
 
 ## What runs today (read from the database, read only, 14.12 19:05 UTC)
 
