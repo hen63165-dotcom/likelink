@@ -103,13 +103,31 @@ export async function v2GradedFacts(pulse, today, { fetchImpl = fetch, maxDays =
       try {
         const b = await (await fetchImpl(`${FN}/api/v2/proof/${d}/${c.i}`, { signal: AbortSignal.timeout(20_000) })).json();
         const v = verifyBundle(b);
-        if (v.ok && Number.isFinite(Number(b.grade?.pct))) out[key] = { ok: true, d, h: Number(c.h), pct: Number(b.grade.pct), line: V2.growLine[Number(c.h)], graded: b.grade.graded_on, ...(c.gold === true ? { gold: true } : {}) };
+        if (v.ok && Number.isFinite(Number(b.grade?.pct))) out[key] = { ok: true, d, h: Number(c.h), pct: Number(b.grade.pct), line: V2.growLine[Number(c.h)], graded: b.grade.graded_on, ...(c.gold === true ? { gold: true } : {}), ...(kind === "g" ? receiptFacts(b, c, list, d) : {}) };
         log(`v2 ${key} ${d} #${c.i}: bundle ${v.ok ? "verified" : `REFUSED (${v.steps.filter((x) => !x.ok).map((x) => x.step).join(",")})`}`);
       } catch (e) { log(`v2 ${key} ${d}: ${String(e.message || e).slice(0, 60)}`); }
     }
     if (out.hit && out.trap) break;
   }
   return out;
+}
+
+/** A growth hit's measured counter, read from its own sealed line (the bundle's Merkle inclusion verified it), its
+ *  sheet (the same day and horizon, growth claims of V2 and of the simple ranking, closed only) and its two public
+ *  proofs (15.12, the owner: every package about one product says what was measured and links that product's proof). */
+export function receiptFacts(b, c, list, d) {
+  const SITE = "https://likelink2.vercel.app";
+  const base = Number(String(b?.claim?.line || "").split("|")[5]);
+  const pct = Number(b?.grade?.pct);
+  if (!(base > 0) || !Number.isFinite(pct)) return {};
+  const count = (who) => {
+    const rows = (list || []).filter((x) => x.contender === who && x.kind === "g" && Number(x.h) === Number(c.h) && (x.result === "HIT" || x.result === "MISS"));
+    return { hits: rows.filter((x) => x.result === "HIT").length, closed: rows.length };
+  };
+  return {
+    base, final: Math.round(base * (1 + pct / 100)), sheet: { v2: count("v2"), rank: count("rank") }, leaf: c.i,
+    proofPage: `${SITE}/proof/grade-${d.replace(/-/g, "")}-h${c.h}`, bundle: `${SITE}/api/v2/proof/${d}/${c.i}`,
+  };
 }
 
 /* ------------------------------------------------------------------------------ 4. the frames */

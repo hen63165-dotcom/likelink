@@ -32,6 +32,41 @@ export function plan(site, posts = []) {
   return out;
 }
 
+/** A graded post's numbers against the day's public claims list (/api/v2/proofs/<d>): every "צמיחה · <who>: X מתוך Y"
+ *  and the traps line must be the count of that day and horizon's closed claims (15.12: the feed said 7 of 16 where
+ *  the proof page said 5 of 8). Pure; returns the lines that differ. */
+const WHO = { "רדאר V2": "v2", "הדירוג הפשוט": "rank", "הגרלה": "random", "התאום": "twin" };
+export function claimCheck(post, claims = []) {
+  const m = /^grade-(\d{4})(\d{2})(\d{2})-h(\d+)$/.exec(String(post?.id || ""));
+  if (!m) return { ok: true, skipped: true };
+  const h = Number(m[4]);
+  const count = (who, kind) => {
+    const rows = claims.filter((c) => c.contender === who && (c.kind || "g") === kind && Number(c.h) === h && (c.result === "HIT" || c.result === "MISS"));
+    return { hits: rows.filter((c) => c.result === "HIT").length, closed: rows.length };
+  };
+  const bad = [];
+  const text = String(post.text || "");
+  for (const line of text.split("\n")) {
+    const g = /^צמיחה · (.+?): (\d+) מתוך (\d+)$/.exec(line);
+    const t = /^מלכודות של רדאר V2 \(נשארו מתחת לקו\): (\d+) מתוך (\d+)$/.exec(line);
+    if (g && WHO[g[1]]) { const c = count(WHO[g[1]], "g"); if (c.hits !== Number(g[2]) || c.closed !== Number(g[3])) bad.push(`${line} ≠ ${c.hits}/${c.closed}`); }
+    if (t) { const c = count("v2", "t"); if (c.hits !== Number(t[1]) || c.closed !== Number(t[2])) bad.push(`${line} ≠ ${c.hits}/${c.closed}`); }
+  }
+  if (!/^צמיחה · רדאר V2:/m.test(text) && !/^מלכודות/m.test(text)) bad.push("no counted line");
+  return { ok: bad.length === 0, bad };
+}
+
+/** The manifest's older fields against its explicit counters (15.12: the older fields were read from a 1,000-row cut). */
+export function manifestCheck(man) {
+  const m = man?.measures;
+  if (!m) return { ok: false, bad: ["no measures block"] };
+  const bad = [];
+  if (Number(man.trap_closed) !== m.trap_closed) bad.push(`trap_closed ${man.trap_closed} ≠ ${m.trap_closed}`);
+  if (Number(man.sample_size_closed) !== m.growth_closed + m.trap_closed + m.arrival_closed) bad.push(`sample_size_closed ${man.sample_size_closed} ≠ ${m.growth_closed + m.trap_closed + m.arrival_closed}`);
+  if (man.verified_alpha_spread_vs_ranking != null && Number(man.verified_alpha_spread_vs_ranking) !== m.growth_vs_ranking_points) bad.push(`vs_ranking ${man.verified_alpha_spread_vs_ranking} ≠ ${m.growth_vs_ranking_points}`);
+  return { ok: bad.length === 0, bad };
+}
+
 async function open(url) {
   const r = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow", signal: AbortSignal.timeout(30_000) });
   return { status: r.status, body: await r.text(), finalUrl: r.url };
@@ -47,6 +82,21 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     try { res = judge(await open(l.url), l.must); } catch (e) { res = { ok: false, why: `unreachable:${String(e?.message || e).slice(0, 40)}` }; }
     if (!res.ok) bad++;
     console.log(`${res.ok ? "✓" : "✗"} ${l.name} — ${l.url}${res.ok ? "" : ` · ${res.why}`}`);
+  }
+  // The numbers themselves: each graded post against the day's public claims, and the manifest against its counters.
+  for (const p of posts.slice(0, 12)) {
+    const m = /^grade-(\d{4})(\d{2})(\d{2})-h\d+$/.exec(String(p.id || ""));
+    if (!m) continue;
+    let res;
+    try { res = claimCheck(p, JSON.parse((await open(`${SITE}/api/v2/proofs/${m[1]}-${m[2]}-${m[3]}`)).body).claims || []); } catch (e) { res = { ok: false, bad: [`unreadable:${String(e?.message || e).slice(0, 40)}`] }; }
+    if (!res.ok) bad++;
+    console.log(`${res.ok ? "✓" : "✗"} numbers ${p.id}${res.ok ? "" : ` · ${res.bad.join(" ; ").slice(0, 200)}`}`);
+  }
+  {
+    let res;
+    try { res = manifestCheck(JSON.parse((await open(`${SITE}/.well-known/likelink-proof.json`)).body)); } catch (e) { res = { ok: false, bad: [`unreadable:${String(e?.message || e).slice(0, 40)}`] }; }
+    if (!res.ok) bad++;
+    console.log(`${res.ok ? "✓" : "✗"} numbers manifest${res.ok ? "" : ` · ${res.bad.join(" ; ")}`}`);
   }
   console.log(`EVIDENCE_LINKS ${JSON.stringify({ checked: links.length, failed: bad, feedPosts: posts.length })}`);
   if (!posts.length) { console.log("::error::the feed answered no posts (read failed)"); process.exit(1); }

@@ -417,7 +417,8 @@ test("no unproven timing claim: the gate refuses it, the active templates and ev
   }
   assert.doesNotMatch("ננעל ב־1.12 לפני יום הבדיקה", UNPROVEN_LEAD);
   // Every active template, with every format's facts, says nothing the gate refuses; the retired ones are never built.
-  const all = { ...f, hit: { d: "2026-11-24", pct: 64, h: 7, graded: "2026-11-29" }, trap: { d: "2026-11-24", line: 10, h: 7, graded: "2026-11-29" } };
+  // Changed 15.12: a receipt now carries its measured counter, its sheet and its proofs (receipt@3), so the fixture has them.
+  const all = { ...f, hit: { d: "2026-11-24", pct: 64, h: 7, graded: "2026-11-29", base: 100, final: 164, window: 30, sheet: { v2: { hits: 5, closed: 8 }, rank: { hits: 9, closed: 12 } }, proofPage: "https://likelink2.vercel.app/proof/grade-20261124-h7", bundle: "https://likelink2.vercel.app/api/v2/proof/2026-11-24/1" }, trap: { d: "2026-11-24", line: 10, h: 7, graded: "2026-11-29" } };
   for (const kind of ["reel", "carousel", "post"]) {
     for (const i of activeIndices(kind)) {
       const t = TEMPLATES[kind][i];

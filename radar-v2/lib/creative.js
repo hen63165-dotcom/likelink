@@ -103,7 +103,7 @@ export function creativeFacts({ pulse = null, board = null, today, verified = {}
   // A graded V2 claim, used only when its offline proof bundle verified on the runner (verified.hit / verified.trap).
   for (const k of ["hit", "trap"]) {
     const x = verified[k];
-    if (x && x.ok === true && DAY.test(String(x.d)) && x.d < today && Number.isFinite(Number(x.pct)) && Number.isInteger(Number(x.h))) facts[k] = { d: x.d, h: Number(x.h), pct: Math.round(Number(x.pct)), line: Number(x.line) || null, graded: x.graded, ...(x.gold === true ? { gold: true } : {}) };
+    if (x && x.ok === true && DAY.test(String(x.d)) && x.d < today && Number.isFinite(Number(x.pct)) && Number.isInteger(Number(x.h))) facts[k] = { d: x.d, h: Number(x.h), pct: Math.round(Number(x.pct)), line: Number(x.line) || null, graded: x.graded, ...(x.gold === true ? { gold: true } : {}), ...measuredOf(x) };
   }
   // V2's trap warnings sealed on its newest day (a count, the seal day and the first check day: never a product
   // before its reveal) and the day of the week in Israel (the warning package runs on Sundays and Wednesdays).
@@ -115,6 +115,20 @@ export function creativeFacts({ pulse = null, board = null, today, verified = {}
   const t = CREATIVE.test;
   if (today >= t.start && today <= t.end) facts.test = { morning: dayNum(today) - dayNum(t.start) + 1, of: t.mornings };
   return facts;
+}
+
+/** A graded claim's measured counter, its sheet and its public proof (15.12, the owner: a package about one product
+ *  says what was measured, from what to what, over which window, the whole sheet's result beside the ranking's under
+ *  the same conditions, and the proof of that product). Kept only when every part is there and consistent. */
+function measuredOf(x) {
+  const base = Number(x?.base);
+  const final = Number(x?.final);
+  const sh = x?.sheet;
+  const okN = (n) => Number.isInteger(n) && n >= 0;
+  if (!(base > 0) || !(final >= 0) || !sh || !okN(sh.v2?.hits) || !okN(sh.v2?.closed) || !okN(sh.rank?.hits) || !okN(sh.rank?.closed) || !(sh.v2.closed > 0) || !(sh.rank.closed > 0)) return {};
+  if (!/^https:\/\/[a-z0-9.-]+\/proof\/grade-\d{8}-h\d+$/.test(String(x.proofPage || "")) || !/^https:\/\/[a-z0-9.-]+\/api\/v2\/proof\/\d{4}-\d{2}-\d{2}\/\d+$/.test(String(x.bundle || ""))) return {};
+  if (Math.abs(((final - base) / base) * 100 - Number(x.pct)) > 1) return {};
+  return { base, final, window: 30, sheet: { v2: { hits: sh.v2.hits, closed: sh.v2.closed }, rank: { hits: sh.rank.hits, closed: sh.rank.closed } }, proofPage: x.proofPage, bundle: x.bundle, leaf: Number.isInteger(Number(x.leaf)) ? Number(x.leaf) : null };
 }
 
 /** The system's own name is a name, never a number the package says ("רדאר V2", like "SHA-256"): 2.12, a live V2
@@ -135,6 +149,7 @@ export function factWhitelist(f) {
   if (f?.open) { addN(f.open.inDays); addN(f.open.products); addN(f.open.trends); }
   if (f?.lockedDays) addN(f.lockedDays);
   for (const k of ["hit", "trap"]) if (f?.[k]) { addN(Math.abs(f[k].pct)); addN(f[k].h); addN(f[k].line); past.add(dm(f[k].d)); if (DAY.test(String(f[k].graded || ""))) past.add(dm(f[k].graded)); }
+  if (f?.hit?.sheet) { addN(f.hit.base); addN(f.hit.final); addN(f.hit.window); for (const c of ["v2", "rank"]) { addN(f.hit.sheet[c].hits); addN(f.hit.sheet[c].closed); } }
   if (f?.trapsOpen) { addN(f.trapsOpen.n); past.add(dm(f.trapsOpen.d)); due.add(dm(f.trapsOpen.due)); }
   if (f?.today) past.add(dm(f.today));
   return { numbers, past, due };
@@ -178,7 +193,7 @@ const ctaScene = () => ({ key: "cta", caption: `כתבו "${CREATIVE.trigger}"\n
 // A date never shares a line with another number; every caption line has at least two words.
 export const FORMATS = Object.freeze({
   live: (f) => Boolean(f?.open?.pending && f.open.due),
-  receipt: (f) => Boolean(f?.hit && f.hit.pct > 0),
+  receipt: (f) => Boolean(f?.hit && f.hit.pct > 0 && f.hit.sheet && f.hit.proofPage),
   trap: (f) => Boolean(f?.trap),
   // format D, "אזהרת מלכודת חתומה" (29.11): twice a week (Sunday and Wednesday, Israel), the count of trap warnings V2
   // sealed on its newest day, the day it sealed them and the first day they are checked; never which products.
@@ -333,7 +348,7 @@ const LEAD_FREE = Object.freeze({
       ],
     }),
     Object.freeze({
-      id: "reel.receipt@2", hook: "result", format: "receipt",
+      id: "reel.receipt@2", retired: "2026-12-15", hook: "result", format: "receipt",
       scenes: (f) => [
         { key: "hook", caption: `מוצר אחד זינק\nב־${f.hit.pct}% אחרי הנעילה`, say: `מוצר אחד זינק ב־${f.hit.pct} אחוז, אחרי הנעילה.`, visual: "curve" },
         { key: "when", caption: `ננעל ב־${dm(f.hit.d)}\nלפני יום הבדיקה`, say: `הוא ננעל מראש ב־${dm(f.hit.d)}.`, visual: "envelope" },
@@ -356,7 +371,7 @@ const LEAD_FREE = Object.freeze({
       ],
     }),
     Object.freeze({
-      id: "carousel.receipt@2", hook: "result", format: "receipt",
+      id: "carousel.receipt@2", retired: "2026-12-15", hook: "result", format: "receipt",
       slides: (f) => [
         { key: "hook", title: `מוצר אחד זינק ב־${f.hit.pct}%\nאחרי שנעלנו אותו`, body: "הקבלה נחתמה מראש, לפני יום הבדיקה.", visual: "curve" },
         { key: "when", title: `ננעל ב־${dm(f.hit.d)}`, body: "השורה שלו נכנסה לעץ החתום של אותו בוקר.", visual: "envelope" },
@@ -384,7 +399,7 @@ const LEAD_FREE = Object.freeze({
       lines: (f) => ["מה יימכר בשבוע הבא? את זה נועלים מראש ובודקים בפומבי.", `${f.subject.name} נעל ${whatLocked(f)}.`, `המעטפה הראשונה נפתחת ב־${dm(f.open.due)}, גם אם זו החטאה.`, f.anchor ? `הכל חתום ומעוגן בביטקוין, בבלוק ${num(f.anchor.height)}.` : "הכל חתום במפתח של הרדאר.", triggerLine()],
     }),
     Object.freeze({
-      id: "post.receipt@2", hook: "result", format: "receipt",
+      id: "post.receipt@2", retired: "2026-12-15", hook: "result", format: "receipt",
       lines: (f) => [`מוצר אחד זינק ב־${f.hit.pct}% אחרי שהרדאר נעל אותו.`, `התחזית ננעלה מראש ב־${dm(f.hit.d)}.`, `הציון ניתן אחרי ${f.hit.h} ימים, באותו כלל לכולם.`, f.anchor ? "הקבלה חתומה ומעוגנת בביטקוין." : "הקבלה חתומה במפתח של הרדאר.", triggerLine()],
     }),
     Object.freeze({
@@ -393,6 +408,55 @@ const LEAD_FREE = Object.freeze({
     }),
   ],
 });
+/* ------------------------------------------------- the receipt, version 3 (15.12) */
+// The owner, 15.12: the 12.12 package said "one product jumped 21%" alone. A rise of a rolling 30-day order counter read
+// twice, 3 days apart, is said as exactly that (never "21 sales in 3 days"), with the lock and check days, and beside it
+// the whole sheet's growth result and the simple ranking's under the same day, horizon and line. The product's own
+// public proof goes in the pinned comment and the DM (a post body carries no link).
+const sheetLine = (f) => `רדאר V2 ${f.hit.sheet.v2.hits} מתוך ${f.hit.sheet.v2.closed} · הדירוג הפשוט ${f.hit.sheet.rank.hits} מתוך ${f.hit.sheet.rank.closed}`;
+// Who hit more of the same sheet, said as it is (a loss included).
+const sheetSay = (f) => {
+  const a = f.hit.sheet.v2.hits / f.hit.sheet.v2.closed;
+  const b = f.hit.sheet.rank.hits / f.hit.sheet.rank.closed;
+  return a > b ? "ובאותו גיליון, רדאר V2 פגע יותר." : a < b ? "ובאותו גיליון, הדירוג הפשוט פגע יותר." : "ובאותו גיליון, שניהם פגעו באותה מידה.";
+};
+const RECEIPT_V3 = Object.freeze({
+  reel: Object.freeze({
+    id: "reel.receipt@3", hook: "result", format: "receipt",
+    scenes: (f) => [
+      { key: "hook", caption: `מונה ההזמנות של מוצר\nעלה ב־${f.hit.pct}%`, say: "מונה ההזמנות של מוצר עלה.", visual: "curve" },
+      { key: "what", caption: `מ־${f.hit.base} ל־${f.hit.final} הזמנות\nמונה של ${f.hit.window} יום`, say: "מונה של שלושים יום, שנמדד פעמיים.", visual: "curve" },
+      { key: "when", caption: `ננעל ב־${dm(f.hit.d)}\nנבדק ב־${dm(f.hit.graded)}`, say: "ננעל מראש, ונבדק בפומבי.", visual: "envelope" },
+      { key: "sheet", caption: `באותו גיליון, רדאר V2\n${f.hit.sheet.v2.hits} מתוך ${f.hit.sheet.v2.closed} · הדירוג ${f.hit.sheet.rank.hits} מתוך ${f.hit.sheet.rank.closed}`, say: sheetSay(f), visual: "curve" },
+      sealScene(f),
+      ctaV2(),
+    ],
+  }),
+  carousel: Object.freeze({
+    id: "carousel.receipt@3", hook: "result", format: "receipt",
+    slides: (f) => [
+      { key: "hook", title: `מונה ההזמנות של מוצר אחד\nעלה ב־${f.hit.pct}%`, body: "המספר הזה נמדד, והתחזית עליו ננעלה מראש.", visual: "curve" },
+      { key: "what", title: `מ־${f.hit.base} ל־${f.hit.final} הזמנות`, body: `המונה סופר הזמנות של ${f.hit.window} יום אחורה. הוא נמדד פעמיים, בהפרש של ${f.hit.h} ימים, וזה השינוי בין שתי המדידות.`, visual: "curve" },
+      { key: "when", title: `ננעל ב־${dm(f.hit.d)}`, body: `ונבדק ב־${dm(f.hit.graded)}, באותו כלל לכל המתמודדים.`, visual: "envelope" },
+      { key: "sheet", title: "צמיחה באותו גיליון", body: `${sheetLine(f)}. אותו יום, אותו אופק ואותו קו.`, visual: "curve" },
+      { key: "seal", title: f.anchor ? "חתום ומעוגן בביטקוין" : "חתום במפתח של הרדאר", mono: short(f.subject.root), body: "שינוי של אות אחת משנה את כל החתימה.", visual: "stamp" },
+      { key: "cta", title: `כתבו "${CREATIVE.trigger}" בתגובות`, body: "ונשלח לכם את ההוכחה של המוצר הזה ואת דף הגיליון.", visual: "cta" },
+    ],
+  }),
+  post: Object.freeze({
+    id: "post.receipt@3", hook: "result", format: "receipt",
+    lines: (f) => [
+      `מונה ההזמנות של מוצר אחד עלה ב־${f.hit.pct}%, מ־${f.hit.base} ל־${f.hit.final}.`,
+      `המונה סופר הזמנות של ${f.hit.window} יום אחורה, ונמדד פעמיים בהפרש של ${f.hit.h} ימים.`,
+      `התחזית ננעלה ב־${dm(f.hit.d)}.`,
+      `היא נבדקה ב־${dm(f.hit.graded)}.`,
+      `באותו גיליון, תחזיות הצמיחה: ${sheetLine(f)}.`,
+      f.anchor ? "הקבלה חתומה ומעוגנת בביטקוין." : "הקבלה חתומה במפתח של הרדאר.",
+      triggerLine(),
+    ],
+  }),
+});
+
 /** A timing claim the sealed records do not prove yet (1.12): the gate refuses it in every text. */
 export const UNPROVEN_LEAD = /לפני\s+(?:ש?השוק|כולם|שכולם|שמישהו)|before\s+(?:the\s+market|everyone|anyone)/i;
 
@@ -427,6 +491,7 @@ export const REEL_TEMPLATES = Object.freeze([
   }),
   ...REEL_V2,
   ...LEAD_FREE.reel,
+  RECEIPT_V3.reel,
 ]);
 
 const hookSlides = Object.freeze({
@@ -451,6 +516,7 @@ export const CAROUSEL_TEMPLATES = Object.freeze([
   Object.freeze({ id: "carousel.mistake@1", hook: "mistake", retired: "2026-11-29", slides: (f) => carouselBody(f, "mistake") }),
   ...CAROUSEL_V2,
   ...LEAD_FREE.carousel,
+  RECEIPT_V3.carousel,
 ]);
 
 export const POST_TEMPLATES = Object.freeze([
@@ -464,6 +530,7 @@ export const POST_TEMPLATES = Object.freeze([
   }),
   ...POST_V2,
   ...LEAD_FREE.post,
+  RECEIPT_V3.post,
 ]);
 export const TEMPLATES = Object.freeze({ reel: REEL_TEMPLATES, carousel: CAROUSEL_TEMPLATES, post: POST_TEMPLATES });
 
@@ -525,14 +592,15 @@ export function buildPackage(facts, { variants = {} } = {}) {
     variants: { reel: REEL_TEMPLATES.indexOf(reelT), carousel: CAROUSEL_TEMPLATES.indexOf(carT), post: POST_TEMPLATES.indexOf(postT) },
     templates: { reel: reelT.id, carousel: carT.id, post: postT.id },
     format: reelT.format || null,
+    ...(reelT.format === "receipt" && facts.hit ? { claim: { d: facts.hit.d, h: facts.hit.h, leaf: facts.hit.leaf, base: facts.hit.base, final: facts.hit.final, pct: facts.hit.pct, sheet: facts.hit.sheet, proofPage: facts.hit.proofPage, bundle: facts.hit.bundle } } : {}),
     subject: { system: facts.subject.system, d: facts.subject.d, root: facts.subject.root },
     reel: { scenes: reelT.scenes(facts) },
     carousel: { slides: carT.slides(facts) },
     posts,
     youtube: { title: String(lines[0]).slice(0, 95), description: [body(1800), "", CREATIVE.voiceLabel, "#Shorts"].join("\n") },
     links,
-    pinned: { reel: `דף האימות 👈 ${links.reel.instagram}`, carousel: `דף האימות 👈 ${links.carousel.instagram}` },
-    dm: `היי, הנה דף האימות של הרדאר: ${links.reel.instagram}\nעדכוני הבוקר של הרדאר גם בערוץ הטלגרם: ${CREATIVE.telegram}`,
+    pinned: { reel: `דף האימות 👈 ${links.reel.instagram}`, carousel: `דף האימות 👈 ${links.carousel.instagram}`, ...(reelT.format === "receipt" && facts.hit?.bundle ? { proof: `ההוכחה של המוצר הזה 👈 ${facts.hit.bundle}\nהגיליון המלא 👈 ${facts.hit.proofPage}` } : {}) },
+    dm: [`היי, הנה דף האימות של הרדאר: ${links.reel.instagram}`, reelT.format === "receipt" && facts.hit?.bundle ? `ההוכחה של המוצר הזה: ${facts.hit.bundle}\nהגיליון המלא: ${facts.hit.proofPage}` : null, `עדכוני הבוקר של הרדאר גם בערוץ הטלגרם: ${CREATIVE.telegram}`].filter(Boolean).join("\n"),
     trigger: CREATIVE.trigger,
     sound: {
       shorts: "קריינות בלבד, בלי מוזיקה.",

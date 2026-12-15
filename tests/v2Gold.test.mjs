@@ -192,7 +192,9 @@ test("the creative: a fresh receipt first, a trap that held next, a sealed trap 
   assert.equal(forcedFormat(f(sunday)), "trapwarn");
   assert.equal(forcedFormat(f(monday)), null, "Monday: the bandit chooses");
   assert.ok(!eligible("reel", f(monday)).some((i) => eligible("reel", f(sunday)).includes(i) && false));
-  const hit = { ok: true, d: "2026-11-30", h: 3, pct: 42, line: 10, graded: wednesday };
+  // Changed 15.12: a receipt needs its measured counter, sheet and proofs (receipt@3); without them it is never made.
+  const hit = { ok: true, d: "2026-11-30", h: 3, pct: 42, line: 10, graded: wednesday, base: 100, final: 142, sheet: { v2: { hits: 5, closed: 8 }, rank: { hits: 9, closed: 12 } }, proofPage: "https://likelink2.vercel.app/proof/grade-20261130-h3", bundle: "https://likelink2.vercel.app/api/v2/proof/2026-11-30/1" };
+  assert.equal(forcedFormat(f(wednesday, { hit: { ok: true, d: "2026-11-30", h: 3, pct: 42, line: 10, graded: wednesday } })), "trapwarn", "a hit without its sheet and proofs is no receipt");
   assert.equal(forcedFormat(f(wednesday, { hit })), "receipt", "a fresh receipt beats the warning day");
   assert.equal(forcedFormat(f(wednesday, { trap: { ...hit, pct: 3 } })), "trap");
   const pkg = buildPackage(f(sunday));
