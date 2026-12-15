@@ -11,11 +11,13 @@
 //   - accuracy shows every statement with its numbers, the ones that did not meet their bar included.
 import { auditKit } from "../radar/auditKit.js";
 
+import { markupPrice, planPrice } from "../merchant/merchantUnit.js";
+
 export const COMMERCIAL = Object.freeze({
   version: "commercial-1",
   // Read from the product memory or the board only: no store reading, so they have their own daily allowance and
   // are answered during the radar's morning reading too.
-  memory: Object.freeze(["product", "history", "demand", "changes", "opportunities", "accuracy", "alerts", "forecast", "feedback"]),
+  memory: Object.freeze(["product", "history", "demand", "changes", "profit", "opportunities", "accuracy", "alerts", "forecast", "feedback"]),
   // Measured at the store at the moment of the call: the same allowance as a check.
   store: Object.freeze(["competition", "evidence"]),
   memoryPerDay: 1000,
@@ -257,5 +259,57 @@ export function feedbackView({ stored = null, mine = 0 } = {}) {
     used_for: "Kept as the partner's own report. No score, forecast or public number uses it today; a report is never shown as a measurement.",
     how: { method: "POST", address: "/api/v1/feedback", body: { item: "<item number>", outcome: FEEDBACK.outcomes.join(" | "), note: `optional, up to ${FEEDBACK.note} characters` } },
     limitations: ["a report is what the key holder says happened in their own business; the radar cannot verify it", "send no personal data in the note"],
+  };
+}
+
+/**
+ * /profit (15.12, the owner: "build everything as I wrote"): what one sale leaves, from the merchant's OWN costs sent
+ * with the call and the store's shekel price the radar recorded for the listing. The server stores none of the
+ * costs and invents none: a cost not sent is 0 and the answer names it. The merchant unit's own pure functions
+ * (planPrice, markupPrice) do the arithmetic, the same ones the site's merchant unit runs on her device.
+ */
+export const PROFIT_INPUTS = Object.freeze(["shipping", "fee_pct", "fixed_fee", "ad_per_sale", "margin_pct", "vat"]);
+export function profitInput(params) {
+  const get = (k) => (params && typeof params.get === "function" ? params.get(k) : params?.[k]);
+  const num = (k, max) => {
+    const raw = get(k);
+    if (raw == null || raw === "") return { v: 0, sent: false };
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 && n <= max ? { v: n, sent: true } : { bad: k };
+  };
+  const out = {}, sent = [], missing = [];
+  for (const [k, max] of [["shipping", 100000], ["fee_pct", 100], ["fixed_fee", 100000], ["ad_per_sale", 100000], ["margin_pct", 95]]) {
+    const r = num(k, max);
+    if (r.bad) return { ok: false, why: "bad_cost", field: k };
+    out[k] = r.v;
+    (r.sent ? sent : missing).push(k);
+  }
+  if (!sent.includes("margin_pct")) out.margin_pct = 30;
+  const vat = String(get("vat") ?? "").toLowerCase();
+  out.vat = vat === "1" || vat === "true" || vat === "yes";
+  return { ok: true, input: out, sent, missing: missing.filter((k) => k !== "margin_pct") };
+}
+export function profitView(passport, input = {}) {
+  const p = passport || {};
+  const out = { ...base("profit", p.item) };
+  const price = p.price_ils || {};
+  if (p.status !== "IN_MEMORY" || !(price.last > 0)) {
+    return { ...out, status: p.status === "IN_MEMORY" ? "NO_PRICE" : "NOT_IN_MEMORY", plan: NA("The radar has no shekel price recorded for this listing.", "after the radar records the listing's price") };
+  }
+  const i = input.input || {};
+  const costs = { shipping: i.shipping || 0, feePct: i.fee_pct || 0, fixedFee: i.fixed_fee || 0, adPerSale: i.ad_per_sale || 0, marginPct: i.margin_pct ?? 30, vat: Boolean(i.vat) };
+  const at = (cost, label, day) => {
+    const plan = planPrice({ cost, ...costs });
+    const times2 = markupPrice({ cost, ...costs, vatPct: costs.vat ? undefined : 0 }, 2);
+    return { cost_ils: cost, cost_is: label, ...(day ? { cost_day: day } : {}), planned: plan.ok ? { price_ils: plan.price, profit_per_sale_ils: plan.profit, margin_pct: plan.marginPct, break_even_ad_ils: plan.breakEvenAd } : { status: "NOT_REACHABLE", why: plan.reason }, at_twice_cost: times2 ? { price_ils: times2.price, profit_per_sale_ils: times2.profit, break_even_ad_ils: times2.breakEvenAd } : null };
+  };
+  return {
+    ...out,
+    status: "COMPUTED",
+    from_last_price: at(price.last, "the store's price at the radar's last reading", price.last_day || null),
+    ...(price.usual > 0 ? { from_usual_price: at(price.usual, "the usual price the radar recorded") } : {}),
+    costs_used: { shipping_ils: costs.shipping, fee_pct: costs.feePct, fixed_fee_ils: costs.fixedFee, ad_per_sale_ils: costs.adPerSale, target_margin_pct: costs.marginPct, vat_included: costs.vat },
+    costs_not_sent: input.missing || [],
+    note: "Arithmetic on the costs you sent and the price the radar recorded; a cost you did not send counts as 0. Shipping to Israel, shekels. Nothing here is a sales forecast, and your costs are not stored.",
   };
 }

@@ -230,3 +230,31 @@ test("availability: probes counted as they came, no percentage from a few, only 
   const about = await h.call("about", { auth: null });
   assert.deepEqual([about.body.availability.status, about.body.availability.probes, about.body.availability.answered_pct], ["MEASURED", 2, null]);
 });
+
+// 15.12 (the owner: "build everything as I wrote"): /profit — the caller's own costs and the price the radar recorded.
+import { planPrice as planPriceP } from "../src/lib/merchant/merchantUnit.js";
+import { profitInput, profitView } from "../src/lib/keys/commercial.js";
+test("/profit: what one sale leaves from the caller's costs and the recorded price, a missing cost named, nothing stored", () => {
+  const q = new URLSearchParams("shipping=5&fee_pct=3&ad_per_sale=12&vat=1");
+  const c = profitInput(q);
+  assert.equal(c.ok, true);
+  assert.deepEqual(c.missing, ["fixed_fee"]);
+  const passport = { item: "1005006861665924", status: "IN_MEMORY", price_ils: { low: 18, high: 25, usual: 21.5, last: 19.9, last_day: "2026-12-14", readings: 9 } };
+  const v = profitView(passport, c);
+  assert.equal(v.status, "COMPUTED");
+  const want = planPriceP({ cost: 19.9, shipping: 5, feePct: 3, fixedFee: 0, adPerSale: 12, marginPct: 30, vat: true });
+  assert.equal(v.from_last_price.planned.price_ils, want.price);
+  assert.equal(v.from_last_price.planned.profit_per_sale_ils, want.profit);
+  assert.equal(v.from_last_price.cost_day, "2026-12-14");
+  assert.ok(v.from_usual_price.cost_ils === 21.5);
+  assert.deepEqual(v.costs_not_sent, ["fixed_fee"]);
+  assert.match(v.note, /not stored/);
+  // Invalid input is refused by name; an unknown listing or one without a price computes nothing.
+  assert.deepEqual(profitInput(new URLSearchParams("fee_pct=140")), { ok: false, why: "bad_cost", field: "fee_pct" });
+  assert.deepEqual(profitInput(new URLSearchParams("shipping=-1")), { ok: false, why: "bad_cost", field: "shipping" });
+  assert.equal(profitView({ item: "1", status: "NOT_IN_MEMORY" }, c).status, "NOT_IN_MEMORY");
+  assert.equal(profitView({ item: "1", status: "IN_MEMORY", price_ils: { status: "NOT_MEASURED" } }, c).plan.status, "NOT_AVAILABLE");
+  // A margin that cannot be reached is said, never a price.
+  const hard = profitView(passport, profitInput(new URLSearchParams("fee_pct=90&margin_pct=50")));
+  assert.equal(hard.from_last_price.planned.status, "NOT_REACHABLE");
+});

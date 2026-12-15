@@ -98,8 +98,15 @@ const weekOf = (stamp) => {
  * Which copies of one file stay: the newest `keepNewest`, and the newest copy of each of the last `keepWeeks` weeks.
  * Folders that are not copies (another shape of name) are never touched. Returns { keep, drop } (folder stamps).
  */
-export function retention(stamps = [], { keepNewest = MIRROR.keepNewest, keepWeeks = MIRROR.keepWeeks } = {}) {
-  const copies = [...new Set(stamps.filter((s) => STAMP.test(String(s))))].sort().reverse();
+export function retention(stamps = [], { keepNewest = MIRROR.keepNewest, keepWeeks = MIRROR.keepWeeks, complete = null } = {}) {
+  const all = [...new Set(stamps.filter((s) => STAMP.test(String(s))))].sort().reverse();
+  // 15.12 (a cut mid-write, and two runs at once): a folder whose manifest is not stored is NOT a copy. It never
+  // counts toward the newest copies or a week's copy (else three cut writes could push every good copy out), and it
+  // is never deleted here either (it may be a parallel run still writing; a person decides). Without `complete`
+  // every copy-shaped folder counts, as before.
+  const done = complete == null ? null : new Set(complete);
+  const copies = done ? all.filter((s) => done.has(s)) : all;
+  const partial = done ? all.filter((s) => !done.has(s)) : [];
   const keep = new Set(copies.slice(0, keepNewest));
   const weeks = [];
   for (const s of copies) {
@@ -108,7 +115,12 @@ export function retention(stamps = [], { keepNewest = MIRROR.keepNewest, keepWee
     weeks.push(w);
     if (weeks.length <= keepWeeks) keep.add(s);
   }
-  return { keep: copies.filter((s) => keep.has(s)), drop: copies.filter((s) => !keep.has(s)) };
+  return { keep: copies.filter((s) => keep.has(s)), drop: copies.filter((s) => !keep.has(s)), partial };
+}
+
+/** The stamps whose folder holds its manifest (a copy that finished; the manifest is written after every part). */
+export function completeStamps(folders = {}) {
+  return Object.entries(folders).filter(([, names]) => Array.isArray(names) && names.some((n) => (typeof n === "string" ? n : n?.name) === "manifest.json")).map(([s]) => s);
 }
 
 /** Lower-case hex of a byte digest. */

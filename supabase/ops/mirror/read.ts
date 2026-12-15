@@ -5,7 +5,7 @@
 // short-lived address (10 minutes) for each of its parts in the private bucket, so a runner can download the copy
 // FROM THE SECOND HOME, compare it with the source and open it with the key. The files are the same encrypted bytes
 // GitHub serves publicly; nothing is decrypted here, nothing is written, and an unknown caller gets 404.
-import { MIRROR, hex, isListed, retention } from "./core.js";
+import { MIRROR, completeStamps, hex, isListed, retention } from "./core.js";
 
 const URL_ = Deno.env.get("SUPABASE_URL") ?? "";
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -34,7 +34,10 @@ Deno.serve(async (req) => {
   const f = { tag: String(body.tag), name: String(body.name) };
   try {
     const stamps = (await list(`${f.tag}/${f.name}/`)).map((o: { name: string }) => o.name);
-    const newest = retention(stamps).keep[0];
+    // The newest FINISHED copy (its manifest stored): a write cut in the middle is never handed to a restore.
+    const folders: Record<string, unknown[]> = {};
+    for (const s of stamps) { try { folders[s] = await list(`${f.tag}/${f.name}/${s}/`); } catch { folders[s] = []; } }
+    const newest = retention(stamps, { complete: completeStamps(folders) }).keep[0];
     if (!newest) return json({ ok: false, why: "no_copy" }, 404);
     const folder = `${f.tag}/${f.name}/${newest}`;
     const m = await fetch(`${URL_}/storage/v1/object/authenticated/${MIRROR.bucket}/${folder}/manifest.json`, { headers: svc });

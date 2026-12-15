@@ -7,7 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { MIRROR, checkRequest, copyFolder, hex, isListed, manifestOf, partPlan, readBackOk, retention, sourceUrl } from "../supabase/ops/mirror/core.js";
+import { MIRROR, checkRequest, completeStamps, copyFolder, hex, isListed, manifestOf, partPlan, readBackOk, retention, sourceUrl } from "../supabase/ops/mirror/core.js";
 
 const sql = readFileSync(new URL("../supabase/ops/mirror.sql", import.meta.url), "utf8");
 const fn = readFileSync(new URL("../supabase/ops/mirror/index.ts", import.meta.url), "utf8");
@@ -142,5 +142,43 @@ test("the restore drill's read is its own function: the machine secret only, a r
   assert.doesNotMatch(read, /x-upsert|method: "DELETE"|rest\/v1\/ops_mirror|githubusercontent|releases\/download/, "it writes nothing and downloads nothing");
   const worker = readFileSync(new URL("../supabase/ops/mirror/index.ts", import.meta.url), "utf8");
   assert.doesNotMatch(worker, /AUTOPILOT_SECRET|fetchCopy/);
-  assert.equal(createHash("sha256").update(worker).digest("hex"), "435fb5ba9faeb8d40f21ca15515801cff7f36befc67691794004c64ae8aafcad");
+  // Changed 15.12 (the owner: "build everything… then merge and connect"): the worker's retention and drill now
+  // count only finished copies (a cut mid-write never pushes a good copy out); deployed as ops-mirror v4.
+  assert.equal(createHash("sha256").update(worker).digest("hex"), "c5924efae3981cd1d0a2afe66e28b5909a67bfa64ff0edbec753f468d8ae8e93");
+});
+
+// 15.12, faults the copy worker can meet: a write cut in the middle, and two runs at once.
+test("a write cut in the middle is never a copy: it neither displaces good copies nor gets deleted", () => {
+  const req = checkRequest({ tag: "radar", name: "state.enc", digest: `sha256:${"a".repeat(64)}`, size: 45 * 1024 * 1024, updated: "2026-12-15T05:40:00Z" });
+  const plan = partPlan(req.size);
+  // Cut after the first two parts: no manifest, and the read-back refuses it.
+  const stored = plan.slice(0, 2).map((p) => ({ name: p.name, metadata: { size: p.end - p.start } }));
+  const m = manifestOf(req, plan.map((p) => ({ name: p.name, size: p.end - p.start, sha256: "x" })));
+  assert.equal(readBackOk(m, stored), false);
+  const good = ["20261210T0600Z-111111111111", "20261211T0600Z-222222222222", "20261212T0600Z-333333333333"];
+  const cut = ["20261213T0600Z-444444444444", "20261214T0600Z-555555555555", "20261215T0600Z-666666666666"];
+  const folders = Object.fromEntries([...good.map((s) => [s, [{ name: "part-01" }, { name: "manifest.json" }]]), ...cut.map((s) => [s, [{ name: "part-01" }]])]);
+  const done = completeStamps(folders);
+  assert.deepEqual(done.sort(), [...good].sort());
+  const r = retention([...good, ...cut], { complete: done });
+  assert.deepEqual(r.keep, [...good].reverse(), "three cut writes leave every good copy kept");
+  assert.deepEqual(r.drop, []);
+  assert.deepEqual(r.partial, [...cut].reverse(), "named, never deleted");
+  // Before the fix the three cut folders took the three newest places and a good copy of the same week left.
+  assert.ok(retention([...good, ...cut]).keep.slice(0, 3).every((s) => cut.includes(s)));
+  // A restore takes the newest FINISHED copy.
+  assert.equal(r.keep[0], "20261212T0600Z-333333333333");
+});
+
+test("two runs on the same file write the same folder with the same parts, so the second only rewrites equal bytes", () => {
+  const body = { tag: "radar-v2", name: "state-v2.enc", digest: `sha256:${"b".repeat(64)}`, size: 5_650_583, updated: "2026-12-15T06:00:00Z" };
+  const a = checkRequest(body), b = checkRequest({ ...body });
+  assert.equal(copyFolder(a), copyFolder(b));
+  assert.deepEqual(partPlan(a.size), partPlan(b.size));
+  // A run that is still writing (no manifest yet) is not a copy for the other run's retention, so it is never deleted under it.
+  const writing = copyFolder(a).split("/").pop();
+  const r = retention(["20261201T0600Z-777777777777", writing], { complete: ["20261201T0600Z-777777777777"] });
+  assert.ok(!r.drop.includes(writing) && r.partial.includes(writing));
+  // A folder that could not be listed counts as unfinished, never as a copy.
+  assert.deepEqual(completeStamps({ [writing]: [] }), []);
 });

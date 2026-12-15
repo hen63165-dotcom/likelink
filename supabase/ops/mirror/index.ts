@@ -5,7 +5,7 @@
 // GitHub address, checks the bytes against GitHub's SHA-256, stores them in parts in the private bucket, reads the
 // sizes back and keeps a few days and weeks of copies. It never decrypts, never writes to GitHub and never changes
 // anything of the radars.
-import { MIRROR, checkRequest, copyFolder, hex, isListed, manifestOf, partPlan, readBackOk, retention } from "./core.js";
+import { MIRROR, checkRequest, completeStamps, copyFolder, hex, isListed, manifestOf, partPlan, readBackOk, retention } from "./core.js";
 
 const URL_ = Deno.env.get("SUPABASE_URL") ?? "";
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -43,6 +43,13 @@ async function remove(paths: string[]) {
   const r = await fetch(`${URL_}/storage/v1/object/${MIRROR.bucket}`, { method: "DELETE", headers: { ...svc, "content-type": "application/json" }, body: JSON.stringify({ prefixes: paths }) });
   if (!r.ok) throw new Error(`delete_${r.status}`);
 }
+// Every copy folder of one file, and which of them finished (its manifest stored). A folder that cannot be listed
+// counts as unfinished: it is then neither kept as a copy nor deleted.
+async function finished(prefix: string, stamps: string[]) {
+  const folders: Record<string, unknown[]> = {};
+  for (const s of stamps) { try { folders[s] = await list(`${prefix}${s}/`); } catch { folders[s] = []; } }
+  return completeStamps(folders);
+}
 async function already(name: string, digest: string) {
   const r = await rest(`ops_mirror?name=eq.${encodeURIComponent(name)}&digest=eq.${encodeURIComponent(digest)}&ok=is.true&step=eq.copy&select=id&limit=1`, { headers: { Prefer: "" } });
   const rows = r.ok ? await r.json().catch(() => []) : [];
@@ -74,7 +81,7 @@ async function copy(body: Record<string, unknown>) {
     if (!readBackOk(manifest, await list(`${folder}/`))) throw new Error("read_back");
     // Retention, only after this copy stands: the newest few, one a week for a few weeks.
     const stamps = (await list(`${req.tag}/${req.name}/`)).map((o: { name: string }) => o.name);
-    const { drop } = retention(stamps);
+    const { drop } = retention(stamps, { complete: await finished(`${req.tag}/${req.name}/`, stamps) });
     for (const s of drop) {
       const inside = await list(`${req.tag}/${req.name}/${s}/`);
       await remove(inside.map((o: { name: string }) => `${req.tag}/${req.name}/${s}/${o.name}`));
@@ -96,7 +103,7 @@ async function drill(body: Record<string, unknown>) {
   const base = { tag: f.tag, name: f.name, step: "drill" };
   try {
     const stamps = (await list(`${f.tag}/${f.name}/`)).map((o: { name: string }) => o.name);
-    const newest = retention(stamps).keep[0];
+    const newest = retention(stamps, { complete: await finished(`${f.tag}/${f.name}/`, stamps) }).keep[0];
     if (!newest) throw new Error("no_copy");
     const folder = `${f.tag}/${f.name}/${newest}`;
     const get = async (p: string) => {
