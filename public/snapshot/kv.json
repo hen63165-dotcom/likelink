@@ -5867,6 +5867,43 @@
     ],
     "originalPrice": 41.42,
     "aliexpressId": "1005010285569235"
+   },
+   {
+    "id": "ae-1005013761328539",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "גופייה בסגנון בוהו לנשים",
+    "storeTitle": "גופייה בסגנון בוהו לנשים, עשויה פרווה סינתטית, עם רקמה גיאומטרית, ללא שרוולים, עם צווארון, מתאימה ללבישה חיצונית, חמה לחורף, בסגנון היפי, אלגנטית, אתנית.",
+    "category": "Men",
+    "kind": "men",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/S967d9ba8c179456f89f8a105883c1ed89.jpg",
+    "affiliateUrl": "https://s.click.aliexpress.com/s/pyFri10M6ltAv61YZY9TfrxiDaaFXRreuZWJMeLtD8jig1wPxn51K2eq59ds8iT5Wl5L3w5KJyrl7SjOO3B0oJ0Xjwnc7n8AQA7gf5qnT4sCyU05LNms9JvyWQNFHNKtzBcoBpSguMg3UBR1FOODkmGTloXosMhqhnKgzzuJPYPxewVvzupiAiKSJA5SK0iQRxmaQ7UPG0AP2HC7uLitVpvXIfjMl7RnsnN7B8FrGfP9TWP7emQeaXV90Bp9fLEiLe5mOF3ZxRkgXTxDel4NhdR1WLVYSoygR9Mm1fajL9UmwmCVRVHwLPp0N3CoJsoxUeq6Fb8f219tQp7t5iCqUpiCpgNLHQbeaOXXEQltmsaph86qNdwDppj9uqWq4pdr84NU3hV6d8hLYRsyWPDb42pT2AtWu7cZPOylYJcsDBq0xjr4wPIr2nGPoZXNnDcwzxjIKfAC13c9PXxZ7w8hEizLjLRAlLrBu1bLDdD4HwCyPGB9Kwg1q9br2HGQhIA1XslB9AnrWtbwRBuItlEwSDEMY9W1o8w6cBvgZwaf8wOMKoFGRAY0zBqV78OVh5ReLguZy4EIburGlV5tet4HgKnsvDpaSdj5jSIPwc9M7kGefE3jvb9DMhSqqPcu6L2N5KcHWbmHjb1T0v9s3u6ucrk5oyYzyHwb0m4NFKmf2nVA2nYhDqzVAA4oIWK7SqTnBBLYKPUlAD2QKLPoAFhXXce3q6WV2YhUfjnSKyD3u8ZcJ99YmJXJiQ64Im5XH4ZuuJQYvrN9PfFsN51ZCAoowC21IRtcnBkcRQaTFNpT4DLK8irzCwC1Y5HSvSBU4aCSCBhxYevttDtwegcKoXvxldOjkVB8o7UeO8ZZdVkOBP2WJ2ZljoSPTLXuiRJI5HAOf3WYUzGgGVperVSNCH3bui3rH0qxDsQVzdEVjOVuKlOqSWVUgVhHbkiUxe0H3efsBshYgVEb7jX85v65cOuDRpAogyB733wfYIU9OGYqcdrNUmmcBFkwEOgaffgMYqPV8DBd3ov6",
+    "aliexpressId": "1005013761328539",
+    "price": 103.69,
+    "currency": "ILS",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-15T01:37:05.854Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/S967d9ba8c179456f89f8a105883c1ed89.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sc6ed44041a9c4fa7a8e33da726a7c1adA.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S1e52c718f37f4284a0f71e16ca2fc2fb4.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S02df6f344abe462bab33464c886d7a7cE.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S8a9adf47bf6e49379448ef4902afbb5cI.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S0955f67d40db43e89e3f41d83ab97de9t.jpg"
+    ],
+    "createdAt": 1797298625854,
+    "updatedAt": 1797298625854,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005013761328539",
+     "itemUrl": "https://he.aliexpress.com/item/1005013761328539.html?pdp_npi=6%40dis%21ILS%21207.32%21103.69%21%21%21408.03%21204.08%21%4021013cc017972986267347242e0fe0%2112000062135364572%21affd%21%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-15T01:37:05.854Z"
+    },
+    "importSource": "aliexpress-trend-board",
+    "originalPrice": 207.32
    }
   ],
   "marketplace:marketers": [
