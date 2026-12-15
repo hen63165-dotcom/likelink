@@ -57,3 +57,9 @@ candidate of the frozen race. It answers four questions:
 Control: the simple ranking's picks of the same mornings, split the same way. Method: one-sided Fisher test per split,
 p ≤ 0.05, and ≥ 20 graded a side before any reading. It is written down here before the outcomes exist and is read
 after 29.12.
+
+A "durable" race side (base 50+, rising, named outside the order count) was merged on 15.12 and withdrawn the same
+day, before its first sheet, so no sealed record was made or removed. Its practice read on the real pool read 46
+names and all 46 were saturated: it looked where the market is already full, which is not the radar's goal. The gate
+kept every one of them out, and `tests/v3RaceGuard.test.mjs` now pins that no choosing side ever keeps a saturated,
+buzzing, world-known or unread name.
