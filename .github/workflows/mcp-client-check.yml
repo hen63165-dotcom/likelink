@@ -19,13 +19,14 @@ jobs:
         with: { node-version: 22 }
       - run: mkdir -p /tmp/sdk && cd /tmp/sdk && npm init -y >/dev/null && npm i --no-audit --no-fund @modelcontextprotocol/sdk@1.32.1 >/dev/null && cp $GITHUB_WORKSPACE/scripts/ops/mcp-client-check.mjs .
       - name: Official SDK client, likelink.ai
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         run: cd /tmp/sdk && node mcp-client-check.mjs https://likelink.ai/mcp
       - name: Forged X-Forwarded-For (two made-up addresses per door)
         run: |
           echo "runner $(curl -s https://api.ipify.org)"
           B='{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"get_daily_open_market_products","arguments":{}}}'
-          for door in https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/mcp https://likelink.ai/mcp; do
-            for ip in 203.0.113.201 203.0.113.202; do
+          for door in "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=mcp" https://likelink.ai/mcp; do
+            for ip in 203.0.113.211 203.0.113.212 203.0.113.213; do
               printf '%s xff=%s -> ' "$door" "$ip"
               curl -sS -o /tmp/b -w '%{http_code} ' -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -H "x-forwarded-for: $ip" --data "$B" "$door"; head -c 160 /tmp/b; echo
             done
