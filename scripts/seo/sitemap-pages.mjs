@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { PRODUCTION_ORIGIN } from "../../src/constants/domain.js";
+import { CANONICAL_ORIGIN } from "../../src/lib/siteHosts.js";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const BLINDTEST = Object.freeze({ he: "/blindtest", en: "/en/blindtest", "x-default": "/en/blindtest" });
@@ -46,7 +47,7 @@ export function gitDay(file, { run = (args) => execFileSync("git", args, { encod
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The XML for entries [{ path, lastmod|null, alternates|null }]. */
-export function pagesSitemapXml(entries, origin = PRODUCTION_ORIGIN) {
+export function pagesSitemapXml(entries, origin = CANONICAL_ORIGIN) {
   const urls = entries.map((e) => {
     const lines = [`    <loc>${esc(origin + e.path)}</loc>`];
     if (e.lastmod && DAY.test(e.lastmod)) lines.push(`    <lastmod>${e.lastmod}</lastmod>`);

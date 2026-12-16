@@ -13,7 +13,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { PRODUCTION_ORIGIN } from "../src/constants/domain.js";
+// The sitemaps name likelink.ai from 16.12 (the owner), so IndexNow announces that host.
+import { CANONICAL_ORIGIN as PRODUCTION_ORIGIN } from "../src/lib/siteHosts.js";
 
 export const INDEXNOW_KEY = "1caa053a0d899c42b9c92e13e7a7cc2c";
 export const INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow";

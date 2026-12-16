@@ -22,7 +22,7 @@ export const HOME = Object.freeze({
   seoDescription: "רדאר V2 של LikeLink מסמן כל בוקר מוצרים שההזמנות שלהם מתחילות לעלות. כל תחזית ננעלת מראש, נחתמת ומקבלת חותמת זמן של ביטקוין (OpenTimestamps), והציון שלה מתפרסם בפומבי ביום שנקבע לה. מסלולים בשקלים: Free, Pro ו־Business.",
 });
 
-const SITE = "https://likelink2.vercel.app"; // src/constants/domain.js PRODUCTION_ORIGIN (a test keeps them equal)
+const SITE = "https://likelink.ai"; // src/lib/siteHosts.js CANONICAL_ORIGIN (a test keeps them equal; 16.12, the owner)
 
 // 🧭 The three paths (the owner, 30.11: "a smart path router, three clean cards, one click").
 export const ROUTES = Object.freeze([
@@ -326,10 +326,10 @@ export function homeStaticMain() {
           <ul>${[HOME_PLANS.free, HOME_PLANS.pro, HOME_PLANS.biz].map(plan).join("")}</ul>
           <p>${esc(HOME.cap)}. התשלום ב־PayPal, בשקלים. ${esc(CANCEL.badge)}: ${esc(CANCEL.line)}</p>
           <nav aria-label="ניווט ראשי">
-            <a href="/v2-account">החשבון והמסלולים</a> · <a href="/v2">ספר החתימות ואימות בדפדפן</a> · <a href="/radar">הרדאר</a> · <a href="/shop">ההמלצות של היוצרים</a> · <a href="/magic">כפתור הקסם</a> · <a href="/join">פתיחת סטודיו</a>
+            <a href="/v2-account">החשבון והמסלולים</a> · <a href="/v2">ספר החתימות ואימות בדפדפן</a> · <a href="/radar">הרדאר</a> · <a href="/shop">ההמלצות של היוצרים</a> · <a href="/magic">כפתור הקסם</a> · <a href="/api-keys">מפתח API ושרת MCP לסוכני AI</a> · <a href="/join">פתיחת סטודיו</a>
           </nav>
           <noscript>
-            <p>הפעילו JavaScript כדי לראות את ספר החתימות והמסלולים.</p>
+            <p>ספר החתימות המלא, עם האימות בדפדפן, בכתובת <a href="/v2">/v2</a>; הקובץ הקריא למכונות: <a href="/.well-known/likelink-proof.json">/.well-known/likelink-proof.json</a>.</p>
           </noscript>
         </main>`;
 }

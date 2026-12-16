@@ -1,0 +1,16 @@
+name: Host probe
+# An outside, read-only look at both addresses (no redirect followed): what a visitor, a crawler and an AI agent get.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/host-**"]
+    paths: ["scripts/ops/host-probe.sh", ".github/workflows/host-probe.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/ops/host-probe.sh

@@ -4,6 +4,7 @@
 // globals — so scripts/generate-static-pages.mjs and the tests can render
 // exactly the same HTML.
 import { PRODUCTION_ORIGIN } from "../../constants/domain.js";
+import { CANONICAL_ORIGIN } from "../siteHosts.js";
 import { LEGAL_DOCS, legalPath } from "../legal/catalog.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -43,7 +44,7 @@ export function footerHtml() {
 }
 
 export function pageShell({ title, description, path, body, extraCss = "", jsonLd = null, dataJson = null }) {
-  const canonical = `${PRODUCTION_ORIGIN}${path}`;
+  const canonical = `${CANONICAL_ORIGIN}${path}`;
   return `<!doctype html>
 <html lang="he" dir="rtl">
 <head>

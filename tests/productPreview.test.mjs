@@ -56,13 +56,13 @@ test("prerender writes one page per product, the Netlify rules before the SPA fa
   assert.equal(result.pages, products.length);
   for (const { product } of products) {
     const page = readFileSync(join(dist, "p", `${product.id}.html`), "utf8");
-    assert.match(page, new RegExp(`<meta property="og:url" content="https://likelink2\\.vercel\\.app/p/${product.id}" />`));
+    assert.match(page, new RegExp(`<meta property="og:url" content="https://likelink\\.ai/p/${product.id}" />`));  // 16.12: likelink.ai is the canonical host
     assert.doesNotMatch(page, /api\/og\?mode=media|supabase\.co\/storage/, "no preview points at our own cloud media");
   }
   const rules = readFileSync(join(dist, "_redirects"), "utf8");
   assert.ok(rules.indexOf(`/p/${products[0].product.id}  /p/${products[0].product.id}.html  200`) < rules.search(/^\/\*\s+\/index\.html\s+200/m));
   const sitemap = readFileSync(join(dist, "sitemap-static.xml"), "utf8");
-  assert.match(sitemap, /<loc>https:\/\/likelink2\.vercel\.app\/p\/p-live-02<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/likelink\.ai\/p\/p-live-02<\/loc>/);  // 16.12: likelink.ai is the canonical host
   assert.doesNotMatch(sitemap, /likelink\.com/);
 });
 

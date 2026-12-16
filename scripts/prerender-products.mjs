@@ -20,6 +20,7 @@ import { buildPublicGraph } from "../src/lib/publicDiscovery.js";
 import { buildProductSeo, canonicalProduct } from "../src/lib/discovery/surfaces.js";
 import { withoutCloudMedia } from "../src/lib/catalogSnapshot.js";
 import { PRODUCTION_ORIGIN } from "../src/constants/domain.js";
+import { CANONICAL_ORIGIN } from "../src/lib/siteHosts.js";
 import { GUIDE_CHECK_PATHS, SECTION_SEO, guideCheckSeo, saleSeo, sectionSeo } from "../src/lib/publicSeo.js";
 import { SALE_PATHS, SALE_SEASONS } from "../src/lib/saleSeason.js";
 import { GUIDE } from "../src/lib/guide.js";
@@ -84,7 +85,7 @@ export function pageHead(shell, { title, description, canonical, jsonLd = null, 
 }
 
 /** Section pages a search can land on, each with its own head (publicSeo.js — the same head the app sets). */
-export function sectionPages(origin = PRODUCTION_ORIGIN) {
+export function sectionPages(origin = CANONICAL_ORIGIN) {
   // The sections, then one answer page per guide check (/guide/<id>): the
   // question people search, each with its own head.
   return [...Object.keys(SECTION_SEO).map((type) => sectionSeo(type, { origin })),
@@ -94,7 +95,7 @@ export function sectionPages(origin = PRODUCTION_ORIGIN) {
 }
 
 /** A creator's storefront head (the same getCreatorSEO the app uses). */
-export function creatorPage(creator, products, origin = PRODUCTION_ORIGIN) {
+export function creatorPage(creator, products, origin = CANONICAL_ORIGIN) {
   const seo = getCreatorSEO(creator, products);
   const canonical = `${origin}/u/${encodeURIComponent(creator.slug)}`;
   return { path: `/u/${creator.slug}`, title: seo.title, description: seo.description, canonical, image: /^https?:\/\//i.test(seo.image || "") ? seo.image : "", type: "profile", jsonLd: seo.jsonLd };
@@ -124,7 +125,7 @@ export function listedFromSnapshot(doc) {
 
 // `catalog`: the catalog doc to publish (the build passes the copy merged with
 // the live cloud, scripts/catalog/live-catalog.mjs); without it, the copy alone.
-export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "public/snapshot/kv.json"), origin = PRODUCTION_ORIGIN, now = new Date(), catalog = null, radarBoard = null } = {}) {
+export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "public/snapshot/kv.json"), origin = CANONICAL_ORIGIN, now = new Date(), catalog = null, radarBoard = null } = {}) {
   const shellPath = join(dist, "index.html");
   if (!existsSync(shellPath) || (!catalog && !existsSync(snapshot))) return { pages: 0, skipped: true };
   const shell = readFileSync(shellPath, "utf8");
@@ -168,7 +169,7 @@ export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "pu
     writeFileSync(redirectsPath, at >= 0 ? text.slice(0, at) + block + text.slice(at) : `${text}\n${block}`);
   }
   const today = now.toISOString().slice(0, 10);
-  const paths = ["/", "/shop", "/discover", "/products", "/creators", "/reels", "/trends", "/collections", "/deals", "/guide", ...GUIDE_CHECK_PATHS, ...SALE_PATHS, "/size", "/magic", "/radar", "/en/radar", "/ledger", "/radar-pro", "/join", "/keys", "/pricing", "/legal",
+  const paths = ["/", "/shop", "/discover", "/products", "/creators", "/reels", "/trends", "/collections", "/deals", "/guide", ...GUIDE_CHECK_PATHS, ...SALE_PATHS, "/size", "/magic", "/radar", "/en/radar", "/ledger", "/radar-pro", "/join", "/keys", "/api-keys", "/pricing", "/legal",
     ...creators.map((c) => `/u/${c.slug}`), ...products.map(({ product }) => `/p/${product.id}`)];
   writeFileSync(join(dist, "sitemap-static.xml"), sitemapXml(origin, paths, today));
   return { pages: products.length, urls: paths.length };

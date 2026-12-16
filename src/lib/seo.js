@@ -6,7 +6,7 @@
  * Private/admin/studio surfaces use noindex.
  */
 
-import { PRODUCTION_ORIGIN } from "../constants/domain.js";
+import { CANONICAL_ORIGIN } from "./siteHosts.js";
 import { INDEX_ROBOTS } from "../constants/seo.js";
 
 /**
@@ -16,7 +16,7 @@ import { INDEX_ROBOTS } from "../constants/seo.js";
  * so a preview URL can never leak into a canonical tag. Legacy `likelink.com`
  * is never emitted. Source of truth: src/constants/domain.js.
  */
-export const PUBLIC_ORIGIN = PRODUCTION_ORIGIN;
+export const PUBLIC_ORIGIN = CANONICAL_ORIGIN;
 
 export function updatePageSEO(options) {
   const {
@@ -116,7 +116,7 @@ export function getCreatorSEO(creator, products = []) {
   const slug = creator?.slug || creator?.id;
   const url = `${PUBLIC_ORIGIN}/u/${encodeURIComponent(slug || "")}`;
 
-  const title = `${name} — חנות אונליין | LikeLink2`;
+  const title = `${name} — חנות אונליין | LikeLink`;
   const description =
     productCount > 0
       ? `החנות של ${name} בלייקלינק: ${productNames}. מוצרים שנבחרו על ידי ${name}, עם קישור ישיר לחנות וגילוי נאות.`

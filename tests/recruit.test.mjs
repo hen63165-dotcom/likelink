@@ -1,6 +1,8 @@
 // Creator recruitment posts (src/lib/growth/recruit.js): every angle says
 // only something live today, never income, user counts or "spots left", and
 // every link is the site's own /join with its own UTM.
+// 16.12, the owner: page heads, robots, sitemaps and llms.txt name likelink.ai (src/lib/siteHosts.js CANONICAL_ORIGIN).
+import { CANONICAL_ORIGIN } from "../src/lib/siteHosts.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CREATOR_ANGLES, RECRUIT_FORBIDDEN, recruitSafe, buildCreatorPost } from "../src/lib/growth/recruit.js";
@@ -91,7 +93,7 @@ test("/join is a real public page: free plan from plans.js, a mail to the legal 
   assert.ok(JSON.parse(read("vercel.json")).rewrites.some((r) => r.source === JOIN_PATH));
   assert.match(read("src/App.jsx"), /"join"/);
   const page = sectionPages().find((p) => p.path === JOIN_PATH);
-  assert.equal(page.canonical, `${PRODUCTION_ORIGIN}${JOIN_PATH}`, "a shared /join link gets its own preview");
+  assert.equal(page.canonical, `${CANONICAL_ORIGIN}${JOIN_PATH}`, "a shared /join link gets its own preview");
 
   const free = freePlanFeatures();
   assert.ok(free.length > 0);

@@ -78,7 +78,7 @@ function InstantKey() {
   );
 }
 
-export function KeysPage() {
+export function KeysPage({ instant = false } = {}) {
   const { L, lang } = useL();
   const he = lang === "he";
   const [token, setToken] = useState(undefined);
@@ -129,7 +129,7 @@ export function KeysPage() {
     setTrial(b || { ok: false });
   };
 
-  const curl = `curl -H "Authorization: Bearer ${fresh ? `${fresh.slice(0, 8)}…` : "llf_…"}" \\\n  "https://likelink2.vercel.app${CHECK_PATH}?q=moon%20lamp"`;
+  const curl = `curl -H "Authorization: Bearer ${fresh ? `${fresh.slice(0, 8)}…` : "llf_…"}" \\\n  "https://likelink.ai${CHECK_PATH}?q=moon%20lamp"`;
 
   return (
     <>
@@ -266,7 +266,7 @@ export function KeysPage() {
   "mcpServers": {
     "likelink-radar": {
       "type": "http",
-      "url": "https://likelink2.vercel.app/mcp",
+      "url": "https://likelink.ai/mcp",
       "headers": { "Authorization": "Bearer llf_…" }
     }
   }

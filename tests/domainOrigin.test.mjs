@@ -10,6 +10,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { CANONICAL_ORIGIN } from "../src/lib/siteHosts.js";
+// 16.12, the owner: the page heads (index.html, robots.txt) name likelink.ai; PRODUCTION_ORIGIN (frozen domain.js)
+// stays the radars' own link base until 29.12, and the old host forwards to likelink.ai.
 
 import {
   PRODUCTION_ORIGIN,
@@ -79,15 +82,15 @@ test("index.html canonical, og:url, og:image, twitter:image and JSON-LD all use 
     const tag = html.split("\n").find((line) => line.includes(marker));
     assert.ok(tag, `index.html is missing ${marker}`);
     assert.ok(
-      tag.includes(PRODUCTION_ORIGIN),
-      `${marker} must use ${PRODUCTION_ORIGIN}, got: ${tag.trim()}`,
+      tag.includes(CANONICAL_ORIGIN),
+      `${marker} must use ${CANONICAL_ORIGIN}, got: ${tag.trim()}`,
     );
   }
   // JSON-LD @id / url / logo / search target.
   for (const line of html.split("\n")) {
     if (!/(@id|"url"|urlTemplate|ImageObject)/.test(line)) continue;
     if (!/likelink/i.test(line)) continue;
-    assert.ok(line.includes(PRODUCTION_ORIGIN), `JSON-LD must use the canonical origin: ${line.trim()}`);
+    assert.ok(line.includes(CANONICAL_ORIGIN), `JSON-LD must use the canonical origin: ${line.trim()}`);
   }
 });
 
@@ -95,7 +98,7 @@ test("robots.txt advertises the canonical sitemap URL", () => {
   const robots = read("public/robots.txt");
   const sitemapLine = robots.split("\n").find((line) => /^sitemap:/i.test(line.trim()));
   assert.ok(sitemapLine, "robots.txt must declare a Sitemap line");
-  assert.ok(sitemapLine.includes(`${PRODUCTION_ORIGIN}/sitemap.xml`), `unexpected sitemap line: ${sitemapLine.trim()}`);
+  assert.ok(sitemapLine.includes(`${CANONICAL_ORIGIN}/sitemap.xml`), `unexpected sitemap line: ${sitemapLine.trim()}`);
 });
 
 // ─── Source guard ───────────────────────────────────────────────────────────

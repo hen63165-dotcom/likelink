@@ -18,7 +18,7 @@ test("11-11: the checks are the guide's own, and the FAQ JSON-LD is exactly what
   assert.equal(checks.length, s.checks.length, "every check id is a guide check");
   for (const c of checks) assert.equal(c.body.he, guideCheck(c.id).body.he);
   const seo = saleSeo("11-11");
-  assert.equal(seo.canonical, "https://likelink2.vercel.app/11-11");
+  assert.equal(seo.canonical, "https://likelink.ai/11-11");  // 16.12: likelink.ai is the canonical host
   assert.match(seo.title, /^11\.11 באליאקספרס/);
   const faq = seo.jsonLd.find((j) => j["@type"] === "FAQPage");
   assert.deepEqual(faq.mainEntity.map((q) => [q.name, q.acceptedAnswer.text]), checks.map((c) => [c.q.he, c.body.he]));
@@ -42,7 +42,7 @@ test("11-11: route, rewrite, prerendered head and sitemap", () => {
   assert.ok(page, "prerendered");
   const shell = '<html><head><title>x</title><meta name="description" content="" /><link rel="canonical" href="https://likelink2.vercel.app/" /></head></html>';
   const html = pageHead(shell, page);
-  assert.match(html, /<link rel="canonical" href="https:\/\/likelink2\.vercel\.app\/11-11" \/>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/likelink\.ai\/11-11" \/>/);  // 16.12: likelink.ai is the canonical host
   assert.match(html, /FAQPage/);
   assert.ok(Object.keys(SALE_SEASONS).length >= 1);
 });
@@ -58,7 +58,7 @@ test("every season: the guide's own checks, its FAQ is what the page shows, and 
     const checks = saleChecks(s);
     assert.equal(checks.length, s.checks.length, `${id}: every check id is a guide check`);
     const seo = saleSeo(id);
-    assert.equal(seo.canonical, `https://likelink2.vercel.app/${id}`);
+    assert.equal(seo.canonical, `https://likelink.ai/${id}`);  // 16.12: likelink.ai is the canonical host
     const faq = seo.jsonLd.find((j) => j["@type"] === "FAQPage");
     assert.deepEqual(faq.mainEntity.map((q) => [q.name, q.acceptedAnswer.text]), checks.map((c) => [c.q.he, c.body.he]));
     const words = JSON.stringify([s.title, s.intro, s.kicker, s.note || ""]).replaceAll(seasonName(s, "he"), "");

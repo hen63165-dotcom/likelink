@@ -203,6 +203,18 @@ export function createMcpHandler({
     res.setHeader("access-control-allow-methods", "POST, GET, OPTIONS");
     res.setHeader("cache-control", "no-store");
     if (method === "OPTIONS") { res.statusCode = 204; return res.end(); }
+    // A plain GET (a browser, a crawler, a link checker) gets what this address is; an MCP client asking for an
+    // event stream gets 405, as the Streamable HTTP spec asks of a server that offers none.
+    if (method === "GET" && !/text\/event-stream/i.test(String((typeof req.headers?.get === "function" ? req.headers.get("accept") : req.headers?.accept) || ""))) {
+      res.statusCode = 200;
+      res.setHeader("content-type", "application/json; charset=utf-8");
+      return res.end(JSON.stringify({
+        server: SERVER, endpoint: `${SITE}/mcp`, transport: "streamable-http (JSON-RPC 2.0 over POST)", protocolVersion: MCP_VERSION,
+        tools: TOOLS.map((t) => ({ name: t.name, description: t.description })),
+        auth: { header: "Authorization: Bearer llf_... or X-API-Key: llf_...", freeWithoutKey: `${TRIAL.perDay} tool calls a day`, freeKey: `${TRIAL.keyPerDay} requests a day`, getKey: `${SITE}/api-keys` },
+        registry: "ai.likelink/radar",
+      }, null, 2));
+    }
     if (method !== "POST") { res.statusCode = 405; res.setHeader("allow", "POST, OPTIONS"); res.setHeader("content-type", "application/json"); return res.end(JSON.stringify(rpcError(null, -32000, "This server answers POST with JSON (MCP Streamable HTTP without a stream)."))); }
     if (!limiter(clientIp(req)).allowed) { res.statusCode = 429; res.setHeader("content-type", "application/json"); return res.end(JSON.stringify(rpcError(null, -32000, "Too many requests"))); }
     const h = req.headers || {};

@@ -15,7 +15,8 @@ import { PAGES, gitDay, pageEntries, pageUpdated, pagesSitemapXml } from "../scr
 import { INDEXNOW_KEY, notify } from "../scripts/indexnow.mjs";
 
 const read = (f) => readFileSync(f, "utf8");
-const ORIGIN = "https://likelink2.vercel.app";
+// 16.12, the owner: page heads, robots, sitemaps and llms.txt name likelink.ai (src/lib/siteHosts.js CANONICAL_ORIGIN).
+const ORIGIN = "https://likelink.ai";
 const PAGE_FILES = { he: "public/blindtest.html", en: "public/en/blindtest.html" };
 
 // ── robots.txt ──
@@ -147,7 +148,7 @@ test("the pages' sitemap carries each page's own day, hreflang for the blind tes
   assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
   assert.ok(xml.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
   assert.ok(xml.includes(`<loc>${ORIGIN}/blindtest</loc>\n    <lastmod>${day}</lastmod>`));
-  assert.ok(!/<loc>https:\/\/likelink2\.vercel\.app\/en<\/loc>\n {4}<lastmod>/.test(xml), "/en without a known day carries no lastmod");
+  assert.ok(!/<loc>https:\/\/likelink\.ai\/en<\/loc>\n {4}<lastmod>/.test(xml), "/en without a known day carries no lastmod");  // 16.12: likelink.ai is the canonical host
   for (const l of ["he", "en", "x-default"]) assert.ok(xml.includes(`hreflang="${l}"`), l);
   assert.equal((xml.match(/<url>/g) || []).length, PAGES.length);
   // npm run build writes it.

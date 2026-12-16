@@ -80,14 +80,14 @@ test("/size is a real public page on every host, with its own head for search", 
   assert.ok(SPA_SECTIONS.includes("size"));
   assert.match(read("src/App.jsx"), /"size"/);
   const size = sectionPages().find((p) => p.path === "/size");
-  assert.equal(size.canonical, `${PRODUCTION_ORIGIN}/size`);
+  assert.equal(size.canonical, "https://likelink.ai/size");  // 16.12: likelink.ai is the canonical host
   // The structured FAQ is exactly the FAQ a person reads on the page.
   const faq = size.jsonLd.find((x) => x["@type"] === "FAQPage");
   assert.deepEqual(faq.mainEntity.map((q) => q.name), SIZE_PAGE.faq.map((f) => f.q.he));
   const shell = '<html><head><title>x</title><meta name="description" content="d" /><link rel="canonical" href="https://likelink2.vercel.app/" /></head><body></body></html>';
   const html = pageHead(shell, size);
   assert.match(html, /<title>מה מידת הטבעת שלי\?/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/likelink2\.vercel\.app\/size" \/>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/likelink\.ai\/size" \/>/);  // 16.12: likelink.ai is the canonical host
   assert.match(html, /application\/ld\+json/);
 });
 
@@ -95,16 +95,16 @@ test("IndexNow: the key file the site serves, only our own URLs, nothing sent wi
   const keyFile = `public/${INDEXNOW_KEY}.txt`;
   assert.ok(existsSync(new URL(`../${keyFile}`, import.meta.url)));
   assert.equal(read(keyFile).trim(), INDEXNOW_KEY);
-  const urls = sitemapUrls("<urlset><url><loc>https://likelink2.vercel.app/size</loc></url><url><loc>https://likelink2.vercel.app/size</loc></url><url><loc>https://evil.example/x</loc></url></urlset>");
+  const urls = sitemapUrls("<urlset><url><loc>https://likelink.ai/size</loc></url><url><loc>https://likelink.ai/size</loc></url><url><loc>https://evil.example/x</loc></url></urlset>");
   const payload = indexNowPayload(urls);
-  assert.equal(payload.host, "likelink2.vercel.app");
-  assert.equal(payload.keyLocation, `${PRODUCTION_ORIGIN}/${INDEXNOW_KEY}.txt`);
-  assert.deepEqual(payload.urlList, ["https://likelink2.vercel.app/size"]);
+  assert.equal(payload.host, "likelink.ai");
+  assert.equal(payload.keyLocation, `https://likelink.ai/${INDEXNOW_KEY}.txt`);  // 16.12: IndexNow announces likelink.ai
+  assert.deepEqual(payload.urlList, ["https://likelink.ai/size"]);
 
   const { mkdtempSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const dir = mkdtempSync(`${tmpdir()}/indexnow-`);
-  writeFileSync(`${dir}/sitemap-static.xml`, "<urlset><url><loc>https://likelink2.vercel.app/size</loc></url></urlset>");
+  writeFileSync(`${dir}/sitemap-static.xml`, "<urlset><url><loc>https://likelink.ai/size</loc></url></urlset>");
   const calls = [];
   const offline = async (url, init) => { calls.push([url, init?.method || "GET"]); return new Response("not found", { status: 404 }); };
   const r1 = await notify({ dist: dir, fetchImpl: offline });

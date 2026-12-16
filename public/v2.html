@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>תחזיות נעולות · רדאר V2 · LikeLink2</title>
+<title>תחזיות נעולות · רדאר V2 · LikeLink</title>
 <meta name="description" content="כל תחזית של רדאר V2 ננעלת מראש ונשארת בדיוק כפי שנחתמה. הציון של כל אחת מתפרסם בפומבי, ואת הנעילה בודקים בדפדפן.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="stylesheet" href="/fonts/fonts.css">
-<link rel="canonical" href="https://likelink2.vercel.app/v2">
-<link rel="alternate" hreflang="en" href="https://likelink2.vercel.app/en">
-<link rel="alternate" type="application/atom+xml" href="https://likelink2.vercel.app/api/v2/feed.xml" title="LikeLink · רדאר V2">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Dataset","@id":"https://likelink2.vercel.app/v2#ledger","name":"LikeLink Radar V2 · ספר התחזיות החתום","url":"https://likelink2.vercel.app/v2","isAccessibleForFree":true,"inLanguage":"he","temporalCoverage":"2026-11-30/..","creator":{"@type":"Organization","name":"LikeLink","url":"https://likelink2.vercel.app/"},"description":"כל יום: טביעת אצבע SHA-256 של כל גיליון תחזיות, שורש יומי שנקשר ליום שלפניו, חתימה דיגיטלית Ed25519 ועיגון בביטקוין דרך OpenTimestamps. הציונים של כל תחזית (3, 7, 14 ו־30 ימים) מתפרסמים בדפי ההוכחה, גם ההחטאות. כל תחזית היא עלה מומלח בעץ מרקל יומי, ואפשר להוכיח אותה לבד בחבילת אימות אופליין.","measurementTechnique":["SHA-256 hash chain","Ed25519 signature","OpenTimestamps (Bitcoin)"],"distribution":[{"@type":"DataDownload","encodingFormat":"application/atom+xml","contentUrl":"https://likelink2.vercel.app/api/v2/feed.xml"},{"@type":"DataDownload","encodingFormat":"application/xml","contentUrl":"https://likelink2.vercel.app/sitemap-v2.xml"}]},{"@type":"SoftwareApplication","@id":"https://likelink2.vercel.app/#radar","name":"LikeLink Radar V2","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://likelink2.vercel.app/","offers":[{"@type":"Offer","name":"Free","price":"0","priceCurrency":"ILS"},{"@type":"Offer","name":"Pro","price":"149","priceCurrency":"ILS"},{"@type":"Offer","name":"Business","price":"399","priceCurrency":"ILS"}]}]}</script>
+<link rel="canonical" href="https://likelink.ai/v2">
+<link rel="alternate" hreflang="en" href="https://likelink.ai/en">
+<link rel="alternate" type="application/atom+xml" href="https://likelink.ai/api/v2/feed.xml" title="LikeLink · רדאר V2">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Dataset","@id":"https://likelink.ai/v2#ledger","name":"LikeLink Radar V2 · ספר התחזיות החתום","url":"https://likelink.ai/v2","isAccessibleForFree":true,"inLanguage":"he","temporalCoverage":"2026-11-30/..","creator":{"@type":"Organization","name":"LikeLink","url":"https://likelink.ai/"},"description":"כל יום: טביעת אצבע SHA-256 של כל גיליון תחזיות, שורש יומי שנקשר ליום שלפניו, חתימה דיגיטלית Ed25519 ועיגון בביטקוין דרך OpenTimestamps. הציונים של כל תחזית (3, 7, 14 ו־30 ימים) מתפרסמים בדפי ההוכחה, גם ההחטאות. כל תחזית היא עלה מומלח בעץ מרקל יומי, ואפשר להוכיח אותה לבד בחבילת אימות אופליין.","measurementTechnique":["SHA-256 hash chain","Ed25519 signature","OpenTimestamps (Bitcoin)"],"distribution":[{"@type":"DataDownload","encodingFormat":"application/atom+xml","contentUrl":"https://likelink.ai/api/v2/feed.xml"},{"@type":"DataDownload","encodingFormat":"application/xml","contentUrl":"https://likelink.ai/sitemap-v2.xml"}]},{"@type":"SoftwareApplication","@id":"https://likelink.ai/#radar","name":"LikeLink Radar V2","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://likelink.ai/","offers":[{"@type":"Offer","name":"Free","price":"0","priceCurrency":"ILS"},{"@type":"Offer","name":"Pro","price":"149","priceCurrency":"ILS"},{"@type":"Offer","name":"Business","price":"399","priceCurrency":"ILS"}]}]}</script>
 <style>
   :root { --bg: #ffffff; --ink: #0b0b0c; --muted: #4a4f57; --line: #e3e7ec; --sky: #e8f4fd; --sky-ink: #0b4a75; --ok: #0f6b3f; --ok-bg: #e7f6ee; --warn: #8a4b00; --card: #ffffff; --focus: #1167b1; color-scheme: light; }
   @media (prefers-color-scheme: dark) {
@@ -84,7 +84,7 @@
 <body>
 <a class="skip" href="#main">דילוג לתוכן</a>
 <header>
-  <a href="/radar">LikeLink2 · הרדאר</a>
+  <a href="/radar">LikeLink · הרדאר</a>
   <span><a href="/v1-benchmark">מבחן 30 הבקרים של V1</a> · <a href="/v2-account">החשבון שלי</a> · <a href="/en" hreflang="en" lang="en">English</a></span>
 </header>
 <main id="main">
@@ -126,7 +126,7 @@
       <h2 id="bundle">חבילת אימות אופליין</h2>
       <p>קובץ אחד עם כל מה שצריך כדי לבדוק יום חתום במחשב שלך, בלי שרתי LikeLink: השרשרת מהיום הראשון, המפתח, החתימה, שורש המרקל וחותמות הזמן.</p>
       <p><a class="btn" data-bundle-link hidden>הורדת חבילת האימות של היום האחרון</a></p>
-      <p>ואז בטרמינל:<code class="block" dir="ltr">curl -sO https://raw.githubusercontent.com/hen63165-dotcom/likelink/main/scripts/radar-v2/verify-bundle.mjs &amp;&amp; node verify-bundle.mjs likelink-v2-proof-YYYY-MM-DD.json</code></p>
+      <p>ואז בטרמינל:<code class="block" dir="ltr">curl -sO https://likelink.ai/verify-bundle.mjs &amp;&amp; node verify-bundle.mjs likelink-v2-proof-YYYY-MM-DD.json</code></p>
       <label>או בדיקה כאן בדפדפן: <input type="file" accept="application/json,.json" data-bundle-file></label>
       <ul class="checks" data-bundle-out aria-live="polite"></ul>
       <p class="note">תחזית אחת מוכחת לבד: לכל תחזית שקיבלה ציון יש קובץ משלה בדף ההוכחה של היום, עם העלה המומלח שלה ומסלול המרקל, בלי לפתוח אף תחזית אחרת.</p>
@@ -171,7 +171,7 @@
   <div data-cert-body></div>
 </dialog>
 <footer>
-  <span>LikeLink2 · ספר החתימות של רדאר V2</span>
+  <span>LikeLink · ספר החתימות של רדאר V2</span>
   <a href="/radar#proof">ההוכחות של הרדאר הקיים</a>
   <a href="/legal">תנאים ופרטיות</a>
   <a href="https://t.me/likelink_deals" rel="noopener">עדכוני הבוקר בטלגרם</a>
