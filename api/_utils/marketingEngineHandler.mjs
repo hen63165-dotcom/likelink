@@ -229,7 +229,16 @@ export function createMarketingEngineHandler({
           kvGet("marketplace:funnel", []), kvGet("marketplace:clicks", []),
           kvGet("affiliate:earnings", null), kvGet("marketplace:products", []),
         ]);
-        json(res, { ok: true, ...growthMetrics({ funnel, clicks, earnings, products, now: now() }) }, 200, req);
+        // 🔑 The API's own rows (keys issued, keys in use, MCP calls; counts only, src/lib/growth/apiMetrics.js).
+        // Strict reads: a row that could not be read is null (said as unread), a row never written is undefined.
+        const { apiMetrics, lastDays } = await import("../../src/lib/growth/apiMetrics.js");
+        const { kvReadVersioned } = await import("../autopilot.mjs");
+        const t = now();
+        const strict = async (k) => { const r = await kvReadVersioned(k).catch(() => ({ ok: false })); return !r?.ok ? null : r.found ? r.value : undefined; };
+        const names = lastDays(t, 7).flatMap((d) => [`keys:instant:${d}`, `mcp:trial:${d}`, `mcp:usage:${d}`]);
+        const [keysMapRow, usageRow, ...dayRows] = await Promise.all([strict("keys:free"), strict("keys:free:usage"), ...names.map(strict)]);
+        const rows = Object.fromEntries(names.map((k, i) => [k, dayRows[i]]));
+        json(res, { ok: true, ...growthMetrics({ funnel, clicks, earnings, products, now: t }), api: apiMetrics({ keys: keysMapRow, usage: usageRow, rows, now: t }) }, 200, req);
         return;
       }
 
