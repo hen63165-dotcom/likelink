@@ -24,6 +24,8 @@ jobs:
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
+        env:
+          LIVE_CATALOG_READ: "0" # a check build reads no live rows (egress, 16.12)
       - run: npm run portable:check
       - name: Portable runtime smoke test
         run: |

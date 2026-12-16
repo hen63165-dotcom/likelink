@@ -70,6 +70,9 @@ export async function loadLiveKeys(opts = {}) {
   const cacheFile = opts.cacheFile !== undefined ? opts.cacheFile : (real && env.LIVE_CATALOG_CACHE !== "0" ? CACHE_FILE : null);
   const now = Number.isFinite(opts.now) ? opts.now : Date.now();
   if ((opts.preview !== undefined ? opts.preview : real) && env.VERCEL_ENV === "preview") return { ok: false, reason: "preview_build" };
+  // 16.12 (the 402): a test build (CI, a Netlify deploy preview) never needs the live rows; each one read
+  // ~1.1 MB from the database, six or more per push. The production builds still read them.
+  if (real && (env.LIVE_CATALOG_READ === "0" || ["deploy-preview", "branch-deploy"].includes(env.CONTEXT))) return { ok: false, reason: "test_build" };
   const build = buildIdOf(env);
   if (cacheFile) {
     const hit = readCache(cacheFile, now, build);

@@ -31,4 +31,6 @@ jobs:
       run: npm install
 
     - name: Build
+      env:
+        LIVE_CATALOG_READ: "0" # a check build reads no live rows (egress, 16.12)
       run: npm run build
