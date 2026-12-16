@@ -101,7 +101,7 @@ function client({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
   /** Write only if the row is still the version that was read (compare-and-swap). → true | false (changed meanwhile) */
   async function kvSwap(k, value, version) {
     assertKvWritable(k);
-    const res = await fetchImpl(`${url}/rest/v1/kv?key=eq.${encodeURIComponent(k)}&updated_at=eq.${encodeURIComponent(version)}`, {
+    const res = await fetchImpl(`${url}/rest/v1/kv?key=eq.${encodeURIComponent(k)}&updated_at=eq.${encodeURIComponent(version)}&select=key`, {
       method: "PATCH",
       headers: { ...h, "content-type": "application/json", Prefer: "return=representation" },
       body: JSON.stringify({ value: JSON.stringify(value) }),

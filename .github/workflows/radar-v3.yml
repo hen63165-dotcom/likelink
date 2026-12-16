@@ -56,7 +56,14 @@ jobs:
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
         run: |
-          curl -sS -m 15 -o /dev/null -w 'lease %{http_code}\n' -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H 'content-type: application/json' --data '{"holder":"hunter","minutes":120}' 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=store-lease' || true
+          # Three tries, 5 s and 15 s apart: a run that could not take the lease says so in its log (16.12).
+          for wait in 0 5 15; do
+            sleep $wait
+            code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H 'content-type: application/json' --data '{"holder":"hunter","minutes":120}' 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=store-lease' || echo 000)
+            echo "lease $code"
+            [ "$code" = 200 ] && exit 0
+          done
+          echo "::warning::store lease not taken (last answer $code): free-key checks may read the store during this run"
       - uses: actions/setup-node@v4
         with:
           node-version: 22

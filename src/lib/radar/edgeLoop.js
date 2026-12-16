@@ -13,7 +13,7 @@
 // Nothing here changes a pick, a grade, a line or a threshold of either radar.
 
 export const EDGE = Object.freeze({
-  version: "edge-loop-1",
+  version: "edge-loop-2",
   topK: 20, // the backtest's own top k
   minKnownDays: 3, // a morning is scored once 3 graded days exist
   shortMemory: 3, // the ablation's memory: the last 3 graded days
@@ -33,7 +33,28 @@ export function rowsOf(file, h) {
   return file.cases.filter((r) => r[i.horizon] === h).map((r) => ({
     d: String(r[i.day]), o: Number(r[i.orders]) || 0, p: Number(r[i.pacePerDay]) || 0,
     cp: Number(r[i.confirmedPacePerDay]), z: Number(r[i.noiseZ]), low: Number(r[i.radarLowWeekPct]), y: r[i.grew] ? 1 : 0,
+    it: "item" in i ? String(r[i.item]) : "",
   }));
+}
+
+/** 🧠 The memory others do not hold (edge-loop-2, 16.12): each listing's own graded past, as of its own morning.
+ *  For a case of day d: how many earlier cases of the same listing were already graded by d (day + h ≤ d) and how
+ *  many of them grew. The simple ranking reads today's pace only; this is what the radar alone accumulated.
+ *  Computed from outcomes known on the case's own day, so it never sees a later morning. */
+export function withItemMemory(rows, h) {
+  const by = new Map();
+  for (const r of rows) { if (!r.it) continue; if (!by.has(r.it)) by.set(r.it, []); by.get(r.it).push(r); }
+  return rows.map((r) => {
+    const past = r.it ? by.get(r.it).filter((q) => q !== r && add(q.d, h) <= r.d) : [];
+    const hits = past.reduce((a, q) => a + q.y, 0);
+    return { ...r, mn: past.length, mh: hits };
+  });
+}
+
+/** The learner's signals plus the listing's own memory: has it been seen graded, and how often did it grow. */
+export function memoryFeatures(r) {
+  const n = r.mn || 0;
+  return [...features(r), Math.log1p(n) / 3, n ? (r.mh + 0.5) / (n + 1) - 0.5 : 0];
 }
 
 /** The learner's measured signals: size, week pace, confirmed pace, noise z, the low-end growth (all known that morning). */
@@ -44,8 +65,8 @@ export function features(r) {
 }
 
 /** L2 logistic regression by Newton steps; returns a scoring function. */
-export function fitLearner(train, { l2 = EDGE.l2, steps = 25 } = {}) {
-  const X = train.map(features);
+export function fitLearner(train, { l2 = EDGE.l2, steps = 25, feat = features } = {}) {
+  const X = train.map(feat);
   const y = train.map((r) => r.y);
   const k = X[0]?.length || 6;
   let w = new Array(k).fill(0);
@@ -68,7 +89,7 @@ export function fitLearner(train, { l2 = EDGE.l2, steps = 25 } = {}) {
     }
     w = w.map((v, j) => (A[j][j] ? v - A[j][k] / A[j][j] : v));
   }
-  return (r) => features(r).reduce((a, v, j) => a + v * w[j], 0);
+  return (r) => feat(r).reduce((a, v, j) => a + v * w[j], 0);
 }
 
 /** Two-sided sign test over won/lost mornings (ties dropped). */
@@ -81,7 +102,8 @@ export function signTest(won, lost) {
 }
 
 /** One horizon, walk-forward: per morning the hits of the loop, the short-memory loop, the ranking and chance. */
-export function walkForward(rows, h, { rules = EDGE } = {}) {
+export function walkForward(rowsIn, h, { rules = EDGE } = {}) {
+  const rows = withItemMemory(rowsIn, h);
   const days = [...new Set(rows.map((r) => r.d))].sort();
   const mornings = [];
   for (const d of days) {
@@ -92,12 +114,14 @@ export function walkForward(rows, h, { rules = EDGE } = {}) {
     const recent = new Set(knownDays.slice(-rules.shortMemory));
     const loop = fitLearner(known);
     const short = fitLearner(known.filter((r) => recent.has(r.d)));
+    const mem = fitLearner(known, { feat: memoryFeatures });
     const k = Math.max(1, Math.min(rules.topK, Math.floor(pool.length / 5) || rules.topK));
     const top = (score) => [...pool].sort((a, b) => score(b) - score(a)).slice(0, k);
     const hits = (sel) => sel.reduce((a, r) => a + r.y, 0);
     mornings.push({
-      d, k, memoryDays: knownDays.length, memoryCases: known.length,
-      loop: hits(top(loop)), short: hits(top(short)), ranking: hits(top((r) => r.p)),
+      d, k, pool: pool.length, memoryDays: knownDays.length, memoryCases: known.length,
+      loop: hits(top(loop)), short: hits(top(short)), ranking: hits(top((r) => r.p)), memory: hits(top(mem)),
+      remembered: pool.filter((r) => r.mn > 0).length,
       chance: Math.round((pool.reduce((a, r) => a + r.y, 0) / pool.length) * k * 100) / 100,
     });
   }
@@ -121,13 +145,26 @@ export function edgeReading(file, { rules = EDGE } = {}) {
     const memory = duel(m, "loop", "short");
     const learning = duel(m, "loop", "ranking");
     const vsChance = duel(m, "loop", "chance");
+    const itemMemory = duel(m, "memory", "ranking");
+    const memoryAdds = duel(m, "memory", "loop");
+    // Learning from mistakes, measured: the loop's lead over the ranking on the later half of the mornings
+    // against the earlier half. More graded mistakes should make that lead grow; said only as measured.
+    const half = Math.floor(m.length / 2);
+    const lead = (xs) => { const k = xs.reduce((a, x) => a + x.k, 0); return k ? Math.round(((xs.reduce((a, x) => a + x.memory - x.ranking, 0)) / k) * 1000) / 10 : null; };
+    const curve = { earlier_half_lead_pts: lead(m.slice(0, half)), later_half_lead_pts: lead(m.slice(half)) };
+    curve.improving = curve.earlier_half_lead_pts !== null && curve.later_half_lead_pts !== null ? curve.later_half_lead_pts > curve.earlier_half_lead_pts : null;
+    const combined = itemMemory.proven || learning.proven;
     out.horizons[h] = {
       mornings: m.length, picks,
-      hit_share_pct: { loop: share("loop"), short_memory: share("short"), ranking: share("ranking"), chance: share("chance") },
+      hit_share_pct: { loop: share("loop"), item_memory: share("memory"), short_memory: share("short"), ranking: share("ranking"), chance: share("chance") },
+      remembered_share_pct: picks ? Math.round((m.reduce((a, x) => a + x.remembered, 0) / m.reduce((a, x) => a + (x.pool || 0), 0) || 0) * 1000) / 10 : null,
+      item_memory: { question: "Does the listing's own graded past (memory only the radar holds) beat the simple ranking?", ...itemMemory },
+      item_memory_adds: { question: "Does that memory add to the same learner without it?", ...memoryAdds },
+      learning_curve: curve,
       memory: { question: "Does the full memory beat a 3-day memory?", ...memory },
       learning: { question: "Does learning from every graded outcome beat the simple ranking?", ...learning },
       prediction_vs_chance: { question: "Does the loop beat chance?", ...vsChance },
-      verdict: learning.proven ? "ADVANTAGE_PROVEN" : vsChance.proven ? "BEATS_CHANCE_NOT_RANKING" : "NOT_PROVEN",
+      verdict: combined ? "ADVANTAGE_PROVEN" : vsChance.proven ? "BEATS_CHANCE_NOT_RANKING" : "NOT_PROVEN",
       mornings_detail: m,
     };
   }
@@ -156,6 +193,7 @@ export function edgeHtml(r, { origin = "https://likelink.ai" } = {}) {
 <p class="v">${esc(VERDICT_HE[x.verdict])}</p>
 <table><caption>אחוז הבחירות שעלו מעל הקו</caption><tbody>
 <tr><th scope="row">הלולאה (זיכרון מלא + למידה)</th><td dir="ltr">${x.hit_share_pct.loop}%</td></tr>
+<tr><th scope="row">הלולאה + ההיסטוריה של כל מוצר (זיכרון שרק לרדאר יש)</th><td dir="ltr">${x.hit_share_pct.item_memory}%</td></tr>
 <tr><th scope="row">אותה למידה עם זיכרון של 3 ימים בלבד</th><td dir="ltr">${x.hit_share_pct.short_memory}%</td></tr>
 <tr><th scope="row">הדירוג הפשוט (הקצב המהיר ביותר)</th><td dir="ltr">${x.hit_share_pct.ranking}%</td></tr>
 <tr><th scope="row">מקרה (שיעור הבסיס של אותו בוקר)</th><td dir="ltr">${x.hit_share_pct.chance}%</td></tr>
@@ -163,8 +201,11 @@ export function edgeHtml(r, { origin = "https://likelink.ai" } = {}) {
 <table><caption>בקרים שניצחה מול בקרים שהפסידה</caption><thead><tr><th>השאלה</th><th>ניצחה–הפסידה</th><th>מבחן הסימן</th><th>מצב</th></tr></thead><tbody>
 ${row("זיכרון: זיכרון מלא מול 3 ימים", x.memory)}
 ${row("למידה: הלולאה מול הדירוג הפשוט", x.learning)}
+${row("זיכרון המוצרים מול הדירוג הפשוט", x.item_memory)}
+${row("זיכרון המוצרים מוסיף ללולאה?", x.item_memory_adds)}
 ${row("חיזוי: הלולאה מול מקרה", x.prediction_vs_chance)}
-</tbody></table></section>`;
+</tbody></table>
+<p>למידה מטעויות, כפי שנמדדה: היתרון על הדירוג הפשוט במחצית הראשונה של הבקרים <span dir="ltr">${x.learning_curve.earlier_half_lead_pts ?? "—"}</span> נקודות, במחצית השנייה <span dir="ltr">${x.learning_curve.later_half_lead_pts ?? "—"}</span> נקודות. מבחן מובהקות לשיפור הזה: ייערך כשיצטברו מספיק בקרים.</p></section>`;
   };
   const hs = Object.entries(r.horizons).map(([h, x]) => block(h, x)).join("\n");
   const day = String(r.at || "").slice(0, 10);

@@ -75,7 +75,7 @@ export function client({ env = process.env, fetchImpl = globalThis.fetch } = {})
   }
   async function kvSwap(k, value, version) {
     assertKvWritable(k);
-    const res = await fetchImpl(`${url}/rest/v1/kv?key=eq.${encodeURIComponent(k)}&updated_at=eq.${encodeURIComponent(version)}`, { method: "PATCH", headers: { ...h, "content-type": "application/json", Prefer: "return=representation" }, body: JSON.stringify({ value: JSON.stringify(value) }), signal: AbortSignal.timeout(10000) });
+    const res = await fetchImpl(`${url}/rest/v1/kv?key=eq.${encodeURIComponent(k)}&updated_at=eq.${encodeURIComponent(version)}&select=key`, { method: "PATCH", headers: { ...h, "content-type": "application/json", Prefer: "return=representation" }, body: JSON.stringify({ value: JSON.stringify(value) }), signal: AbortSignal.timeout(10000) });
     if (!res.ok) throw new Error(`kv_write_failed_${res.status}`);
     const rows = await res.json().catch(() => []);
     return Array.isArray(rows) && rows.length === 1;

@@ -38,8 +38,8 @@ export function kvClient({ env = process.env, fetchImpl = (...a) => globalThis.f
       assertKvWritable(k);
       const hj = { ...h, "content-type": "application/json" };
       const res = version
-        ? await fetchImpl(`${url}/rest/v1/kv?key=eq.${encodeURIComponent(k)}&updated_at=eq.${encodeURIComponent(version)}`, { method: "PATCH", headers: { ...hj, Prefer: "return=representation" }, body: JSON.stringify({ value: JSON.stringify(value) }), signal: AbortSignal.timeout(10_000) })
-        : await fetchImpl(`${url}/rest/v1/kv?on_conflict=key`, { method: "POST", headers: { ...hj, Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ key: k, value: JSON.stringify(value) }), signal: AbortSignal.timeout(10_000) });
+        ? await fetchImpl(`${url}/rest/v1/kv?key=eq.${encodeURIComponent(k)}&updated_at=eq.${encodeURIComponent(version)}&select=key`, { method: "PATCH", headers: { ...hj, Prefer: "return=representation" }, body: JSON.stringify({ value: JSON.stringify(value) }), signal: AbortSignal.timeout(10_000) })
+        : await fetchImpl(`${url}/rest/v1/kv?on_conflict=key&select=key`, { method: "POST", headers: { ...hj, Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ key: k, value: JSON.stringify(value) }), signal: AbortSignal.timeout(10_000) });
       if (!res.ok) throw new Error(`kv_write_failed_${res.status}`);
       const rows = await res.json().catch(() => []);
       return Array.isArray(rows) && rows.length === 1;

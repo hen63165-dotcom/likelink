@@ -2,6 +2,7 @@
 // with the API rewrites from vercel.json (the one route table).
 import vercel from "../vercel.json" with { type: "json" };
 import { createFetchHandler } from "./adapter.mjs";
+import { installKvCache } from "./kvCache.mjs";
 import store from "../api/store.mjs";
 import og from "../api/og.mjs";
 import autopilot from "../api/autopilot.mjs";
@@ -29,6 +30,9 @@ export const FILES = Object.freeze({
   "/api/payouts/process": payoutsProcess,
   "/api/paypal/connect": paypalConnect,
 });
+
+// The big kv rows are read once per change, not once per job (edge/kvCache.mjs, 16.12).
+installKvCache();
 
 export const handle = createFetchHandler({ files: FILES, rewrites: vercel.rewrites });
 export default handle;

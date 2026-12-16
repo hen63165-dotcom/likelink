@@ -1151,9 +1151,9 @@ export async function kvSwapVersioned(key, value, version) {
   assertKvWritable(key);
   const h = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "content-type": "application/json" };
   const res = version
-    ? await fetch(`${SB_URL}/rest/v1/kv?key=eq.${encodeURIComponent(key)}&updated_at=eq.${encodeURIComponent(version)}`, { method: "PATCH", headers: { ...h, Prefer: "return=representation" }, body: JSON.stringify({ value: JSON.stringify(value) }), signal: AbortSignal.timeout(10000) })
+    ? await fetch(`${SB_URL}/rest/v1/kv?key=eq.${encodeURIComponent(key)}&updated_at=eq.${encodeURIComponent(version)}&select=key`, { method: "PATCH", headers: { ...h, Prefer: "return=representation" }, body: JSON.stringify({ value: JSON.stringify(value) }), signal: AbortSignal.timeout(10000) })
     // No row yet: a row another run inserted first wins (ignore-duplicates answers with no row).
-    : await fetch(`${SB_URL}/rest/v1/kv?on_conflict=key`, { method: "POST", headers: { ...h, Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ key, value: JSON.stringify(value) }), signal: AbortSignal.timeout(10000) });
+    : await fetch(`${SB_URL}/rest/v1/kv?on_conflict=key&select=key`, { method: "POST", headers: { ...h, Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ key, value: JSON.stringify(value) }), signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error(`kv_write_failed_${res.status}`);
   const rows = await res.json().catch(() => []);
   return Array.isArray(rows) && rows.length === 1;
