@@ -47,7 +47,8 @@ test("home: the exact proof sentence and badge, the spec left to right, no hype"
   assert.match(page, /<dl dir="ltr">/, "the technical spec is isolated left to right");
   assert.match(page, /<summary>\{L\(HOME\.spec/);
   assert.match(readFileSync(new URL("../src/components/discover/signin.jsx", import.meta.url), "utf8"), /\/v2-account/, "the passkey sign-in is one click away, on /signin (7.12)");
-  assert.match(page, /\/api\/v2\/plans/);
+  // 16.12, the owner: the plans left the home (they stay on /v2-account and /radar-pro), so the home reads no plans.
+  assert.doesNotMatch(page, /<SB name="Plans"/);
   assert.doesNotMatch(page, /localStorage|sessionStorage/);
 });
 
@@ -64,7 +65,7 @@ test("home: the seal shows a real root or placeholders, and envelopes never say 
 
 test("home: the first paint says the home's own words, and the creators' home lives at /shop", () => {
   const main = homeStaticMain();
-  assert.ok(main.includes(HOME.title) && main.includes(HOME.sentence) && main.includes("₪149") && main.includes("₪3,790"));
+  assert.ok(main.includes(HOME.title) && main.includes(HOME.sentence) && main.includes('href="/api-keys"') && !main.includes("₪149")); // 16.12: the doors, no price
   assert.match(main, /href="\/shop"/);
   const html = withHomeMain("<html><body><main>old</main></body></html>");
   assert.ok(html.includes(HOME.title) && !html.includes("old"));
@@ -91,7 +92,8 @@ test("cancel any time, in one click: shown next to every price, with the real te
   const account = read("public/v2-account.html");
   assert.match(account, /data-cancel-badge>ביטול בכל רגע, בלחיצה אחת</);
   assert.ok(account.includes(CANCEL.line), "the account page says the same terms");
-  assert.ok(homeStaticMain().includes(CANCEL.line), "the first paint says them too");
+  // 16.12, the owner: the first paint shows no price, so it carries no cancel terms; the account page does (above).
+  assert.doesNotMatch(homeStaticMain(), /₪149|₪399|149 ₪|399 ₪/, "no price on the first paint");
   // The words match what the code applies (radar-v2/edge/paypal.js cancelTerms).
   const day = 86_400_000, t0 = Date.parse("2026-12-01T10:00:00Z");
   const early = cancelTerms({ planKey: "pro_m", startedAt: new Date(t0).toISOString(), now: t0 + 3 * day });

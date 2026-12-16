@@ -1,13 +1,13 @@
 // The home page, built on LTK's idea (a white page, a light-blue hero with a
 // big serif headline over a collage of real images and a phone playing a
 // product video, then "how it works" told by three phone screens), for
-// LikeLink2 and in Hebrew first.
+// LikeLink and in Hebrew first.
 //
 // Every image shows the product it names: a clean frame from the seller's
 // own video, or a store photo checked by eye (src/lib/looks.js). A product
 // without one stays on /products and off this page. Videos are footage of the
 // real product only, named by whose they are (homeShowcase.js). The phone
-// screens are LikeLink2's own pages drawn with the same real records. No
+// screens are LikeLink's own pages drawn with the same real records. No
 // counters. Everything comes from the public graph (src/lib/publicDiscovery.js).
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Compass, Heart, Home, Lock, Play, Ruler, Search, Send, ShoppingBag, Sparkles } from "lucide-react";
@@ -94,12 +94,12 @@ function HeroSearch() {
 
 /* ------------------------------------------------------------------ phone */
 
-/** A phone drawn around one of LikeLink2's own screens. The whole phone is one link. */
+/** A phone drawn around one of LikeLink's own screens. The whole phone is one link. */
 function Phone({ to, label, className = "", children }) {
   return (
     <Go to={to} className={`lx-phone ${className}`} aria-label={label}>
       <span className="lx-phone-screen" aria-hidden="true">
-        <span className="lx-phone-bar">LikeLink2</span>
+        <span className="lx-phone-bar">LikeLink</span>
         {children}
       </span>
     </Go>
@@ -406,7 +406,7 @@ function Creators() {
   return (
     <section className="lx-wrap lx-luxe-section" aria-labelledby="h-creators">
       <div className="lx-luxe-band">
-        <p className="lx-luxe-kicker">LikeLink2 Studio</p>
+        <p className="lx-luxe-kicker">LikeLink Studio</p>
         <h2 id="h-creators" className="lx-luxe-band-title">{L("הבחירות שלך, בחנות משלך.", "Your picks, in a shop of your own.")}</h2>
         <p className="lx-luxe-lead">{L("עמוד אישי עם המוצרים והסרטונים שלך, קישור אחד לשתף, וכלים ליצירת תוכן עם סימון כן של מה שנוצר במחשב.", "Your own page with your products and videos, one link to share, and content tools that honestly label what a computer made.")}</p>
         <div className="lx-luxe-ctas">

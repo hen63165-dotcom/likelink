@@ -1,5 +1,5 @@
 /**
- * StudioShell — LikeLink2 dark premium Studio shell (2026 redesign).
+ * StudioShell — LikeLink dark premium Studio shell (2026 redesign).
  *
  * A Hebrew-first (RTL) command center that replaces the old cream marketplace
  * shell for the seller studio. Everything wired here reuses the REAL existing
@@ -636,11 +636,11 @@ function CampaignsPanel({ onNavigate }) {
 }
 
 // Publish outcome → honest Hebrew label. PUBLISHED from this panel is the
-// product's own page on LikeLink2 (provider "likelink2"): it is live on the
+// product's own page on LikeLink (provider "likelink2"): it is live on the
 // site, and nothing was sent to Instagram, Facebook or TikTok (the owner,
 // 2026-11-06: "מה זה אומר פורסם ואיפה?"). The networks are in "פרסום לרשתות".
 const PUBLISH_STATUS_HE = {
-  PUBLISHED: "מופיע באתר שלך ✅ (עמוד המוצר ב־LikeLink2; לא נשלח לרשתות)",
+  PUBLISHED: "מופיע באתר שלך ✅ (עמוד המוצר ב־LikeLink; לא נשלח לרשתות)",
   ASSISTED: "מוכן לפרסום ידני — העתיקי את התוכן לערוץ",
   PROCESSING: "נשלח לערוצים המחוברים — ממתין לאישור",
   CONNECT_REQUIRED: "צריך לחבר ערוץ חיצוני בהגדרות",
@@ -705,8 +705,8 @@ function PublishingPanel({ onNavigate }) {
       </h3>
       <p className="text-sm" style={{ color: "var(--text-muted)" }}>
         {lang === "he"
-          ? "כאן מעלים את עמוד המוצר שלך באתר LikeLink2. זה לא שולח לאינסטגרם, לפייסבוק או לטיקטוק: לשם נכנסים ב„פרסום לרשתות”, שפותח את חלון השיתוף של כל רשת עם טקסט מוכן."
-          : "This puts your product's page live on LikeLink2. It does not post to Instagram, Facebook or TikTok: for that, open \"Share to networks\", which opens each network's own share window with ready text."}
+          ? "כאן מעלים את עמוד המוצר שלך באתר LikeLink. זה לא שולח לאינסטגרם, לפייסבוק או לטיקטוק: לשם נכנסים ב„פרסום לרשתות”, שפותח את חלון השיתוף של כל רשת עם טקסט מוכן."
+          : "This puts your product's page live on LikeLink. It does not post to Instagram, Facebook or TikTok: for that, open \"Share to networks\", which opens each network's own share window with ready text."}
       </p>
       <Button variant="secondary" onClick={() => onNavigate(VIEW_IDS.SHARE)}>
         {lang === "he" ? "לפרסום ברשתות ←" : "Share to networks →"}
@@ -896,7 +896,7 @@ function RecommendationsPanel({ onNavigate }) {
 function AdsPanel() {
   const { lang } = useI18n();
   const { currentMarketer: marketer } = useMarketplace();
-  if (!marketer) return <AuthGate onNavigate={() => {}} feature={lang === "he" ? "מודעות LikeLink2" : "LikeLink2 Ads OS"} />;
+  if (!marketer) return <AuthGate onNavigate={() => {}} feature={lang === "he" ? "מודעות LikeLink" : "LikeLink Ads OS"} />;
   return <AdsStudio />;
 }
 
@@ -1001,7 +1001,7 @@ function IntelligencePanel({ highlight }) {
   const { lang } = useI18n();
   const { currentMarketer: marketer, products, sales, clicks, showToast } = useMarketplace();
   const title = highlight === "self"
-    ? (lang === "he" ? "שיווק עצמי · LikeLink2 — מנוע השיווק האמיתי" : "Self-Marketing · LikeLink2 — the real marketing engine")
+    ? (lang === "he" ? "שיווק עצמי · LikeLink — מנוע השיווק האמיתי" : "Self-Marketing · LikeLink — the real marketing engine")
     : (lang === "he" ? "תבונת מוצר — יכולות אמיתיות" : "Product Intelligence — real capabilities");
   return (
     <div className="space-y-4">
@@ -1283,7 +1283,7 @@ const NAV_SECTIONS = [
       { view: VIEW_IDS.CAMPAIGNS, icon: Send, he: "קמפיינים", en: "Campaigns" },
       { view: VIEW_IDS.TRENDS, icon: TrendingUp, he: "טרנדים", en: "Trends" },
       { view: VIEW_IDS.PUBLISHING, icon: Send, he: "פרסום", en: "Publishing" },
-      { view: VIEW_IDS.ADS, icon: Megaphone, he: "מודעות LikeLink2", en: "LikeLink2 Ads" },
+      { view: VIEW_IDS.ADS, icon: Megaphone, he: "מודעות LikeLink", en: "LikeLink Ads" },
     ],
   },
   {
@@ -1395,8 +1395,8 @@ const VIEW_SUBTITLES = {
     en: "Account, language, theme, payouts and system health.",
   },
   [VIEW_IDS.ADS]: {
-    he: "מערכת מודעות LikeLink2 עם אפשרויות מותאמות אישית — קמפיינים אוטונומיים וסטטוס בזמן אמת.",
-    en: "LikeLink2 Ads OS with personalized campaigns and real-time status — autonomous ad management.",
+    he: "מערכת מודעות LikeLink עם אפשרויות מותאמות אישית — קמפיינים אוטונומיים וסטטוס בזמן אמת.",
+    en: "LikeLink Ads OS with personalized campaigns and real-time status — autonomous ad management.",
   },
 };
 

@@ -187,7 +187,7 @@ export default function StudioHub({ marketer, products, sales, clicks, onLaunchC
     }
   }, [marketer, products, clicks, showToast, onLaunchComplete]);
 
-  // פרסום מוצר לערוצים מחוברים או LikeLink2 פנימי
+  // פרסום מוצר לערוצים מחוברים או LikeLink פנימי
   const handlePublish = useCallback(async (product, provider = null) => {
     if (!product) return;
     // Real publishing work: creator-initiated publish for a real product.
@@ -213,7 +213,7 @@ export default function StudioHub({ marketer, products, sales, clicks, onLaunchC
       setPublishResult(result);
       if (result.ok) {
         if (result.status === 'PUBLISHED' && result.provider === 'likelink2') {
-          showToast?.('המוצר פורסם ב-LikeLink2 בהצלחה! 🚀');
+          showToast?.('המוצר פורסם ב-LikeLink בהצלחה! 🚀');
         } else if (result.status === 'ASSISTED') {
           showToast?.('המוצר מוכן לפרסום — השתמש בכלים להלן 📋');
         } else if (result.status === 'PROCESSING') {
@@ -666,7 +666,7 @@ const DashboardTab = ({
             }}
           >
             <Rocket size={14} />
-            פרסם מוצר ל-LikeLink2
+            פרסם מוצר ל-LikeLink
           </button>
         </div>
       )}
@@ -1164,7 +1164,7 @@ const PublishCenterTab = ({ product, marketer, brandChannelsConfigured, publishR
           <div className="flex-1">
             <p className="text-xs font-bold text-green-400">
               {publishResult.status === 'PUBLISHED' && publishResult.provider === 'likelink2'
-                ? 'פורסם ב-LikeLink2 בהצלחה!'
+                ? 'פורסם ב-LikeLink בהצלחה!'
                 : 'המוצר פורסם בהצלחה!'}
             </p>
             <p className="text-[10px] text-muted mt-0.5">מזהה פרסום: {publishResult.publicationId || publishResult.idempotencyKey}</p>
@@ -1263,10 +1263,10 @@ const PublishCenterTab = ({ product, marketer, brandChannelsConfigured, publishR
       <div className="p-4 rounded-xl" style={{ background: 'var(--bg-elevated)', border: '1px solid #00C896' }}>
         <div className="flex items-center gap-2 mb-3">
           <Globe size={18} style={{ color: '#00C896' }} />
-          <span className="text-xs font-bold text-green-400">פרסום פנימי ל-LikeLink2</span>
+          <span className="text-xs font-bold text-green-400">פרסום פנימי ל-LikeLink</span>
         </div>
         <p className="text-[10px] text-muted mb-3">
-          פרסם את המוצר ישירות ל-LikeLink2 — קבלת כתובת ציבורית, קישור מעקב, וכלים לשיתוף.
+          פרסם את המוצר ישירות ל-LikeLink — קבלת כתובת ציבורית, קישור מעקב, וכלים לשיתוף.
           אין צורך בחיבור חיצוני.
         </p>
         <button
@@ -1286,7 +1286,7 @@ const PublishCenterTab = ({ product, marketer, brandChannelsConfigured, publishR
           ) : (
             <>
               <Rocket size={14} />
-              פרסם ל-LikeLink2
+              פרסם ל-LikeLink
             </>
           )}
         </button>
@@ -1356,7 +1356,7 @@ const PublishCenterTab = ({ product, marketer, brandChannelsConfigured, publishR
         <div className="p-4 rounded-xl" style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}>
           <p className="text-xs font-semibold mb-2">אין לך ערוצים חיצוניים מחוברים.</p>
           <p className="text-[10px] text-muted mb-3">
-            פרסם ל-LikeLink2 בחינם — אין צורך בחיבור חיצוני.
+            פרסם ל-LikeLink בחינם — אין צורך בחיבור חיצוני.
           </p>
         </div>
       )}

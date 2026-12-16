@@ -3,7 +3,7 @@
  * to post on each network in one tap (src/lib/growth/shareCenter.js).
  *
  * Each button opens the network's own share window with the post and a
- * tracked link; the creator presses "post" there. LikeLink2 cannot post into
+ * tracked link; the creator presses "post" there. LikeLink cannot post into
  * a personal profile, so nothing here says "published": a post is the
  * creator's own mark ("סימנת שפרסמת", kept on this device) until a network
  * returns an id. The clicks that come back show in "ביצועים וקליקים".
@@ -98,7 +98,7 @@ function StudioVideo({ product, entry, showToast }) {
         preload="metadata"
       />
       <p className="mt-1.5 text-[10.5px]" style={{ color: "var(--text-muted)" }}>
-        צילום המוצר: המוכר, מעמוד המוצר בחנות · נערך ב־LikeLink2. על כל פריים כתוב #פרסומת · קישור שותפים.
+        צילום המוצר: המוכר, מעמוד המוצר בחנות · נערך ב־LikeLink. על כל פריים כתוב #פרסומת · קישור שותפים.
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5 text-[11.5px]">
         <a href={entry.video} target="_blank" rel="noopener noreferrer" className="ll-tap inline-flex items-center gap-1 rounded-full px-3 py-1.5 font-bold" style={{ background: "var(--accent)", color: "#fff" }}>
@@ -357,7 +357,7 @@ export default function ShareCenter({ onNavigate }) {
         </ol>
         <p className="mt-3 flex items-start gap-1.5 rounded-xl px-3 py-2.5 text-[11.5px] leading-5" style={{ background: "var(--bg-subtle)", border: "1px solid var(--border)", color: "var(--text-secondary)" }}>
           <CircleAlert size={14} className="mt-0.5 shrink-0" />
-          פייסבוק, אינסטגרם וטיקטוק לא מאפשרים לאף אתר לפרסם בשמך בפרופיל אישי. לכן LikeLink2 לא כותב "פורסם" בשבילך: הפוסט עולה רק כשאת לוחצת "פרסם" ברשת. בכל פוסט כבר כתוב #פרסומת · קישור שותפים, כדי שיהיה ברור לקונים שזה קישור שותפים.
+          פייסבוק, אינסטגרם וטיקטוק לא מאפשרים לאף אתר לפרסם בשמך בפרופיל אישי. לכן LikeLink לא כותב "פורסם" בשבילך: הפוסט עולה רק כשאת לוחצת "פרסם" ברשת. בכל פוסט כבר כתוב #פרסומת · קישור שותפים, כדי שיהיה ברור לקונים שזה קישור שותפים.
         </p>
       </section>
 

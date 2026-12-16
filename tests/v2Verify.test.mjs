@@ -83,5 +83,5 @@ test("the terminal command recomputes the same root and chain with curl, jq and 
   const script = V.cliCommand(e.d).split("\n").slice(1).join("\n");
   const out = execFileSync("bash", ["-c", `D=${e.d}; ${script}`], { cwd: dir, encoding: "utf8" }).trim().split("\n");
   assert.deepEqual(out, [e.root, e.root, e.chain, e.chain], "the recomputed root and chain equal the recorded ones");
-  assert.match(V.cliCommand(e.d).split("\n")[0], /^D=2026-12-01; curl -s https:\/\/likelink2\.vercel\.app\/api\/v2\/verify\/\$D > v\.json$/);
+  assert.match(V.cliCommand(e.d).split("\n")[0], /^D=2026-12-01; curl -s https:\/\/likelink\.ai\/api\/v2\/verify\/\$D > v\.json$/);
 });

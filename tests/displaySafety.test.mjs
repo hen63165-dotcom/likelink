@@ -25,7 +25,7 @@ test("every part of the radar page, the V2 home and the Wix page fails alone", (
   for (const part of ["SignalsHero", "SignalsExplorer", "Envelopes", "Verdict", "HeadToHead", "TenYears", "Ledger", "plans"]) assert.match(page, new RegExp(`<SB name="${part}"`), part);
   assert.match(readFileSync("src/components/discover/radarDisplay.jsx", "utf8"), /measuringWords\(plainWords\(/);
   const home = readFileSync("src/components/discover/radarHome.jsx", "utf8");
-  for (const part of ["EnvelopeCard", "SealCard", "Plans"]) assert.match(home, new RegExp(`<SB name="${part}"`), part);
+  for (const part of ["EnvelopeCard", "SealCard"]) // 16.12: the plans left the home assert.match(home, new RegExp(`<SB name="${part}"`), part);
   assert.match(readFileSync("src/wix/main.jsx", "utf8"), /<SectionBoundary name="wix"/);
   const sb = readFileSync("src/components/SectionBoundary.jsx", "utf8");
   assert.doesNotMatch(sb.slice(sb.indexOf("render()")), /error\.(message|stack)|componentStack/, "no error text reaches the screen");

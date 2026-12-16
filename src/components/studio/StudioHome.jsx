@@ -1,5 +1,5 @@
 /**
- * StudioHome — LikeLink2 Studio home ("סטודיו UGC · הדמני שלך").
+ * StudioHome — LikeLink Studio home ("סטודיו UGC · הדמני שלך").
  *
  * Visual layout follows the approved design (dark neon RTL dashboard):
  * hero + recent activity, top products / featured creators / KPIs,

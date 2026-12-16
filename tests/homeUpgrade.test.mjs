@@ -12,10 +12,11 @@ const kv = JSON.parse(read("public/snapshot/kv.json"));
 const raw = kv.keys["marketplace:products"];
 const catalog = (typeof raw === "string" ? JSON.parse(raw) : raw).filter((p) => p.status === "approved");
 
-test("the switch opens on the shop unless merchants were chosen", () => {
-  assert.equal(modeOf(null), "buyers");
-  assert.equal(modeOf("x"), "buyers");
-  assert.equal(modeOf("merchants"), "merchants");
+// 16.12, the owner: the first screen is the radar; the shop opens when chosen and lives on /shop.
+test("the switch opens on the radar unless the shop was chosen", () => {
+  assert.equal(modeOf(null), "merchants");
+  assert.equal(modeOf("x"), "merchants");
+  assert.equal(modeOf("buyers"), "buyers");
 });
 
 test("the collection's tabs on the real catalog: all first, every tab with products, none over the cap", () => {

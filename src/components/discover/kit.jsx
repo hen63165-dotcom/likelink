@@ -1,4 +1,4 @@
-// LikeLink2 public component kit — the visual building blocks of the public
+// LikeLink public component kit — the visual building blocks of the public
 // discovery experience. Every card renders data from buildPublicGraph only;
 // every badge is backed by a real field (see src/lib/publicDiscovery.js).
 import React, { useCallback, createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -306,7 +306,7 @@ export function MediaBadge({ state, showImage = false, style = "" }) {
   // A seller's video is named by its style badge ("סרטון של המוכר"), never
   // "real": nobody here knows how the seller made it.
   if (state === MEDIA_TRUTH.REAL_VIDEO && style === "seller_video") return null;
-  // The same for the seller's photos and clip in LikeLink2's edit (the Creative Engine's lookbook).
+  // The same for the seller's photos and clip in LikeLink's edit (the Creative Engine's lookbook).
   if (state === MEDIA_TRUTH.REAL_VIDEO && (style === "seller_lookbook" || style === "seller_photo_reel")) return null;
   // The truth label said positively on the site (30.11): an animation is named as one, without a negative word.
   const label = state === MEDIA_TRUTH.SYNTHETIC_ANIMATION ? L("אנימציה ממוחשבת", "Computer animation") : MEDIA_TRUTH_LABEL[state]?.[lang] || "";
@@ -936,7 +936,7 @@ export function CollectionCard({ collection, wide = false }) {
         <Media src={covers[2]} alt="" ratio={wide ? "3 / 4" : "1 / 1"} width={300} label={collection.title[lang]} />
       </div>
       <div className="p-4">
-        <p className="lx-kicker">{collection.kind === "curated" ? L("אוסף של יוצר/ת", "Creator collection") : collection.kind === "creator" ? L("בחירות יוצר/ת", "Creator picks") : L("אוסף LikeLink2", "LikeLink2 collection")}</p>
+        <p className="lx-kicker">{collection.kind === "curated" ? L("אוסף של יוצר/ת", "Creator collection") : collection.kind === "creator" ? L("בחירות יוצר/ת", "Creator picks") : L("אוסף LikeLink", "LikeLink collection")}</p>
         <h3 className="lx-display mt-1 text-[22px]">{collection.title[lang]}</h3>
         <p className="lx-mute mt-1 text-[13px] leading-5">{collection.description[lang]}</p>
       </div>

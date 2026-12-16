@@ -94,7 +94,7 @@ export async function loadRows({ url, anonKey, fetchImpl = fetch }) {
 }
 
 /** The independent check for a terminal (curl, jq, sha256sum): recomputes a day's root and chain. */
-export function cliCommand(day, origin = "https://likelink2.vercel.app") {
+export function cliCommand(day, origin = "https://likelink.ai") {
   const d = DAY.test(String(day)) ? day : "YYYY-MM-DD";
   return [
     `D=${d}; curl -s ${origin}/api/v2/verify/$D > v.json`,
