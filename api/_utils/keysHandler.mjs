@@ -75,6 +75,20 @@ export const INSTANT_PER_DAY = 2;
 export const INSTANT_ALL_PER_DAY = 300;
 // At most this many instant keys are stored; past it new ones are refused, never an old one removed (16.12).
 export const INSTANT_STORE_MAX = 20_000;
+// A reservation token older than this with no key holding it is given back by the next request (16.12).
+export const RESERVE_STALE_MS = 120_000;
+// 🏹 The store lease (16.12): while the hunter or the shelf runs, key checks make no new store reads, so the
+// owner's AliExpress account serves the radar first. Each run takes a lease at its start and gives it back at its
+// end; a lease ends by itself after its minutes (≤ 150), so a crashed run never blocks the keys for long.
+export const STORE_LEASE_KEY = "ops:store-lease";
+export const LEASE_MAX_MINUTES = 150;
+export const LEASE_HOLDERS = Object.freeze(["hunter", "shelf", "radar"]);
+/** The latest end among the live leases, or null. */
+export function leaseUntil(row, t) {
+  const h = row && typeof row === "object" && row.holders && typeof row.holders === "object" ? row.holders : {};
+  const ends = Object.values(h).map((x) => Date.parse(x)).filter((x) => Number.isFinite(x) && x > t);
+  return ends.length ? new Date(Math.max(...ends)).toISOString() : null;
+}
 export const TRIAL_KEY_ID = "fk_mcp_trial";
 export const hashKey = (raw) => crypto.createHash("sha256").update(String(raw)).digest("hex");
 export const newFreeKey = () => `${FREE_KEY.prefix}${crypto.randomBytes(32).toString("base64url")}`;
@@ -104,8 +118,10 @@ export function createKeysHandler({
     return true;
   });
   /** Read, change, swap. change(value) → { value } to write, { refuse } to stop; a failed read never writes. */
-  async function update(key, change, attempts = 8) {
+  async function update(key, change, attempts = 16) {
     for (let i = 0; i < attempts; i++) {
+      // After a lost race, a short random wait (grows with each try) so parallel writers stop colliding.
+      if (i > 0) await new Promise((r) => setTimeout(r, Math.floor(Math.random() * 10 * Math.min(i, 6))));
       const cur = await readV(key).catch(() => null);
       if (!cur?.ok) return { ok: false, error: "storage_unavailable" };
       const out = change(cur.found ? cur.value : null);
@@ -129,6 +145,18 @@ export function createKeysHandler({
     const resetsAt = nextIsraelMidnight(t);
     res.setHeader?.("Retry-After", String(Math.max(60, Math.ceil((Date.parse(resetsAt) - t) / 1000))));
     return json({ ok: false, error: reason, message: ERRORS[reason], resetsAt }, reason === "service_busy" ? 503 : 429);
+  };
+  /** While a radar run holds the store lease, a new store read waits: { until } or null; a failed read → { error }. */
+  async function storeBusy(t) {
+    const r = await readV(STORE_LEASE_KEY).catch(() => null);
+    if (!r?.ok) return { error: true };
+    const until = leaseUntil(r.found ? r.value : null, t);
+    return until ? { until } : null;
+  }
+  const busyAnswer = (b, json, res, t) => {
+    if (b.error) return storageDown(json);
+    res.setHeader?.("Retry-After", String(Math.max(60, Math.ceil((Date.parse(b.until) - t) / 1000))));
+    return json({ ok: false, error: "radar_busy", message: { he: "הרדאר קורא עכשיו את החנות, ובזמן הזה הבדיקות החדשות ממתינות. תשובות שכבר נבדקו זמינות כרגיל.", en: "The radar is reading the store right now; new checks wait until it ends. Answers already measured are served as usual." }, until: b.until }, 503);
   };
   const storageDown = (json) => json({ ok: false, error: "storage_unavailable", message: { he: "המערכת לא הצליחה לקרוא את רישום המפתחות. שום דבר לא נכתב; אפשר לנסות שוב בעוד דקה.", en: "The key records could not be read. Nothing was written; try again in a minute." } }, 503);
   /** One listing's passport from the serving copy: { passport } or { error, status }. It asks the store nothing. */
@@ -217,6 +245,8 @@ export function createKeysHandler({
         return json({ ok: false, error: "radar_morning", message: ERRORS.radar_morning, until }, 503);
       }
       if (!aeStatus(readEnv()).configured) return json({ ok: false, error: "store_connection_required", message: ERRORS.store_connection_required }, 503);
+      const busy = await storeBusy(t);
+      if (busy) return busyAnswer(busy, json, res, t);
     }
     // The use is counted atomically BEFORE the store is asked, so parallel requests can never pass a limit together.
     const booked = await reserve(rec.id, day, { readStore: !hit });
@@ -429,6 +459,8 @@ export function createKeysHandler({
         res.setHeader?.("Retry-After", String(Math.max(60, Math.ceil((Date.parse(until) - t) / 1000))));
         return json({ ok: false, error: "radar_morning", message: ERRORS.radar_morning, until }, 503);
       }
+      const busy = await storeBusy(t);
+      if (busy) return busyAnswer(busy, json, res, t);
       // Counted atomically before the store is asked (as in check).
       booked = await reserve(rec.id, israelDay(t), { readStore: true });
       if (!booked.ok) return booked.error ? storageDown(json) : refused(booked.refuse, t, json, res);
@@ -633,6 +665,24 @@ export function createKeysHandler({
         if (req.method !== "POST") return json({ ok: false, error: "not_found" }, 404);
         return await memoryPut(req, json);
       }
+      if (op === "store-lease") {
+        // The machine's door only (anyone else: the unknown address).
+        if (req.method !== "POST" || !isAuthorizedCron(req, [(rawEnv || process.env).AUTOPILOT_SECRET].filter(Boolean))) return json({ ok: false, error: "not_found" }, 404);
+        const b = (await readBody(req).catch(() => null)) || {};
+        const holder = String(b.holder || "");
+        if (!LEASE_HOLDERS.includes(holder)) return json({ ok: false, error: "holder_unknown" }, 400);
+        const t = now();
+        const minutes = Math.max(1, Math.min(LEASE_MAX_MINUTES, Number(b.minutes) || 90));
+        const r = await update(STORE_LEASE_KEY, (row) => {
+          const holders = { ...(objOf(row).holders || {}) };
+          for (const [k, v] of Object.entries(holders)) if (!(Date.parse(v) > t)) delete holders[k];
+          if (b.release === true) delete holders[holder];
+          else holders[holder] = new Date(t + minutes * 60_000).toISOString();
+          return { value: { holders, at: new Date(t).toISOString() } };
+        });
+        if (!r.ok) return storageDown(json);
+        return json({ ok: true, holder, released: b.release === true, until: leaseUntil(r.value, t) });
+      }
       if (op === "check") {
         if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
         return await check(req, url, json, res);
@@ -647,19 +697,35 @@ export function createKeysHandler({
         const day = israelDay(t);
         const who = crypto.createHash("sha256").update(`instant|${day}|${(rawEnv || process.env).AUTOPILOT_SECRET || ""}|${addressBucket(clientIp(req))}`).digest("hex").slice(0, 24);
         const dayKey = `keys:instant:${day}`;
-        // The address's and the day's counts are taken in ONE compare-and-swap: parallel requests cannot both pass.
+        // A reservation is a token in the day's row (`_res`), written in the same compare-and-swap as the counts; the key
+        // record carries the token. A token older than RESERVE_STALE_MS with no key holding it is given back here, by
+        // any later request, in that same single compare-and-swap: a return that failed once is never lost, and a
+        // return happens at most once (the token is removed with it).
+        const token = crypto.randomBytes(8).toString("hex");
+        const known = await readV(KEYS_KEY).catch(() => null);
+        const claimed = known?.ok ? new Set(Object.values(objOf(known.value)).map((r) => r?.res).filter(Boolean)) : null;
         const counted = await update(dayKey, (c) => {
-          const counts = objOf(c);
+          const counts = { ...objOf(c) };
+          const res = { ...objOf(counts._res) };
+          if (claimed) for (const [tk, r] of Object.entries(res)) {
+            if (!(t - Number(r?.t) > RESERVE_STALE_MS)) continue;
+            if (!claimed.has(tk)) {
+              counts[r.w] = Math.max(0, (Number(counts[r.w]) || 0) - 1);
+              counts._all = Math.max(0, (Number(counts._all) || 0) - 1);
+            }
+            delete res[tk];
+          }
           if ((Number(counts._all) || 0) >= INSTANT_ALL_PER_DAY) return { refuse: "instant_daily_capacity" };
           if ((Number(counts[who]) || 0) >= INSTANT_PER_DAY) return { refuse: "instant_limit" };
-          return { value: { ...counts, [who]: (Number(counts[who]) || 0) + 1, _all: (Number(counts._all) || 0) + 1 } };
+          res[token] = { w: who, t };
+          return { value: { ...counts, [who]: (Number(counts[who]) || 0) + 1, _all: (Number(counts._all) || 0) + 1, _res: res } };
         });
         if (counted.refuse === "instant_daily_capacity") return json({ ok: false, error: "instant_daily_capacity", message: "Today's instant keys are all issued. New keys open at midnight, Israel time." }, 429);
         if (counted.refuse === "instant_limit") return json({ ok: false, error: "instant_limit", message: "Two instant keys a day from one address. Keep the key you have: it renews its 50 requests every day." }, 429);
         if (!counted.ok) return storageDown(json);
         const raw = newFreeKey();
         const id = `fk_${crypto.randomBytes(6).toString("hex")}`;
-        const rec = { id, prefix: raw.slice(0, 8), userId: null, anon: true, createdAt: new Date(t).toISOString(), terms: KEY_TERMS.version };
+        const rec = { id, prefix: raw.slice(0, 8), userId: null, anon: true, createdAt: new Date(t).toISOString(), terms: KEY_TERMS.version, res: token };
         // Added to the map by compare-and-swap: a key another request added a moment before is never written over.
         // No key is ever removed to make room (the terms give a key no end date): a full store refuses new keys.
         const added = await update(KEYS_KEY, (m) => {
@@ -667,17 +733,26 @@ export function createKeysHandler({
           if (Object.values(cur).filter((r) => r?.anon && !r.trial).length >= INSTANT_STORE_MAX) return { refuse: "instant_store_full" };
           return { value: { ...cur, [hashKey(raw)]: rec } };
         });
+        const settle = (giveBack) => update(dayKey, (c) => {
+          const counts = { ...objOf(c) };
+          const res = { ...objOf(counts._res) };
+          if (!res[token]) return null; // already settled: nothing done twice
+          delete res[token];
+          if (giveBack) { counts[who] = Math.max(0, (Number(counts[who]) || 0) - 1); counts._all = Math.max(0, (Number(counts._all) || 0) - 1); }
+          return { value: { ...counts, _res: res } };
+        }).catch(() => ({ ok: false }));
         if (!added.ok) {
-          // The allowance taken above is given back, so a failed save never costs a key the person did not get.
-          const back = await update(dayKey, (c) => {
-            const counts = objOf(c);
-            const mine = Number(counts[who]) || 0;
-            if (mine <= 0) return null;
-            return { value: { ...counts, [who]: mine - 1, _all: Math.max(0, (Number(counts._all) || 0) - 1) } };
-          }).catch(() => ({ ok: false }));
-          if (added.refuse === "instant_store_full") return json({ ok: false, error: "instant_store_full", released: back.ok === true, message: "Instant keys are at capacity. Keys already issued keep working. Sign in to take an account key." }, 503);
-          return json({ ok: false, error: "storage_unavailable", released: back.ok === true, message: { he: "המפתח לא נשמר, ולכן לא נוצר. המכסה של היום הוחזרה; אפשר לנסות שוב בעוד דקה.", en: "The key could not be saved, so none was issued. Today's allowance was given back; try again in a minute." } }, 503);
+          // The save failed or its answer was lost. If the key is in the map after all, its token keeps the allowance
+          // (a later sweep drops only the token); else the allowance goes back now, or by the next request's sweep.
+          const back = await settle(true);
+          const released = back.ok === true;
+          const how = released
+            ? { he: "המכסה של היום הוחזרה.", en: "Today's allowance was given back." }
+            : { he: "המכסה נרשמה להחזרה, והיא תוחזר אוטומטית בבקשה הבאה למפתח.", en: "The allowance is recorded for return and is given back automatically with the next key request." };
+          if (added.refuse === "instant_store_full") return json({ ok: false, error: "instant_store_full", released, pending_return: !released, message: { he: `מכסת המפתחות המיידיים מלאה. מפתחות שכבר הונפקו ממשיכים לעבוד. ${how.he}`, en: `Instant keys are at capacity. Keys already issued keep working. ${how.en}` } }, 503);
+          return json({ ok: false, error: "storage_unavailable", released, pending_return: !released, message: { he: `המפתח לא נשמר, ולכן לא נוצר. ${how.he} אפשר לנסות שוב בעוד דקה.`, en: `The key could not be saved, so none was issued. ${how.en} Try again in a minute.` } }, 503);
         }
+        await settle(false); // best effort: a token left here is dropped by a later sweep, since its key exists
         return json({ ok: true, id, key: raw, prefix: raw.slice(0, 8), perDay: FREE_KEY.perDay, mcp: "https://likelink.ai/mcp" }, 201);
       }
       if (op === "mine" || op === "create" || op === "revoke") {

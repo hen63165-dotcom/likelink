@@ -41,6 +41,14 @@ jobs:
         id: day
         run: if [ "$(TZ=Asia/Jerusalem date +%u)" = "6" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+      # 🏹 The store lease (keysHandler.mjs op=store-lease): while this run reads the store, free-key checks make no
+      # new store reads. Never blocks this run; the lease ends by itself after its minutes.
+      - name: Take the store lease
+        continue-on-error: true
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: |
+          curl -sS -m 15 -o /dev/null -w 'lease %{http_code}\n' -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H 'content-type: application/json' --data '{"holder":"shelf","minutes":35}' 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=store-lease' || true
         if: steps.day.outputs.skip == '0'
       - uses: actions/setup-node@v4
         if: steps.day.outputs.skip == '0'
@@ -129,3 +137,10 @@ jobs:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           TREND_IDS: ${{ steps.pick.outputs.ids }}
         run: node scripts/catalog/push-picks.mjs
+      - name: Give the store lease back
+        if: always()
+        continue-on-error: true
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: |
+          curl -sS -m 15 -o /dev/null -w 'release %{http_code}\n' -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H 'content-type: application/json' --data '{"holder":"shelf","release":true}' 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=store-lease' || true

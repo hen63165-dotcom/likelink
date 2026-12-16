@@ -13,7 +13,7 @@ import {
 import { KEYS_KEY, USAGE_KEY, createKeysHandler, hashKey } from "../api/_utils/keysHandler.mjs";
 import { SATURATION } from "../src/lib/growth/saturation.js";
 
-const ENV = { ALIEXPRESS_APP_KEY: "key_77", ALIEXPRESS_APP_SECRET: "secret_77", ALIEXPRESS_TRACKING_ID: "tid_77" };
+const ENV = { ALIEXPRESS_APP_KEY: "key_77", ALIEXPRESS_APP_SECRET: "secret_77", ALIEXPRESS_TRACKING_ID: "tid_77", AUTOPILOT_SECRET: "machine-secret-for-tests-0123456789" };
 const NOON = Date.parse("2026-12-07T10:00:00Z"); // 12:00 in Israel, after the radar's morning
 const MORNING = Date.parse("2026-12-07T06:10:00Z");
 
@@ -400,7 +400,9 @@ test("a failed key save gives the day's allowance back: no allowance lost withou
   const dayKey = [...store.rows.keys()].find((k) => k.startsWith("keys:instant:"));
   const counts = store.rows.get(dayKey).value;
   assert.equal(counts._all, 0);
-  assert.equal(Object.entries(counts).filter(([k]) => k !== "_all").every(([, n]) => n === 0), true, "the address's count is back to 0");
+  // 16.12: the row also holds `_res` (open reservation tokens); only the address counters are counts.
+  assert.equal(Object.entries(counts).filter(([k]) => !k.startsWith("_")).every(([, n]) => n === 0), true, "the address's count is back to 0");
+  assert.deepEqual(counts._res, {}, "the reservation is settled");
 });
 
 test("a full instant-key store refuses new keys and never removes an issued key", async () => {
@@ -418,4 +420,74 @@ test("a full instant-key store refuses new keys and never removes an issued key"
   const after = store.rows.get(KEYS_KEY).value;
   assert.equal(Object.keys(after).length, INSTANT_STORE_MAX + 1, "every issued key is still there");
   assert.ok(after.h0, "the oldest key kept");
+});
+
+
+test("a failed return is never lost: the next request gives it back once, from its own reservation token", async () => {
+  const store = slowVersionedKv();
+  let failKeys = true, failDay = false;
+  const swap = async (k, v, ver) => {
+    if (k === KEYS_KEY && failKeys) throw new Error("kv_write_failed_500");
+    if (k.startsWith("keys:instant:") && failDay) throw new Error("kv_write_failed_500");
+    return store.swap(k, v, ver);
+  };
+  let clock = NOON;
+  const h = harness({ kv: store.view, read: store.read, swap });
+  // The save fails, and so does the return right after it (the day's row is unwritable for that moment).
+  const realSwap = swap;
+  const first = await (async () => {
+    // Fail the day's row only after the reservation was taken: the next write to it is the return.
+    let n = 0;
+    const s2 = async (k, v, ver) => { if (k.startsWith("keys:instant:") && n++ >= 1) throw new Error("kv_write_failed_500"); return realSwap(k, v, ver); };
+    const h2 = harness({ kv: store.view, read: store.read, swap: s2 });
+    return h2.call({ ...INSTANT, ip: "203.0.113.95" });
+  })();
+  assert.equal(first.code, 503);
+  assert.equal(first.body.released, false, "never claimed when the return did not happen");
+  assert.equal(first.body.pending_return, true);
+  const dayKey = [...store.rows.keys()].find((k) => k.startsWith("keys:instant:"));
+  assert.equal(Object.keys(store.rows.get(dayKey).value._res).length, 1, "the reservation stays recorded");
+  // Two minutes later the store works again: any request sweeps it, exactly once.
+  failKeys = false;
+  const h3 = harness({ kv: store.view, read: store.read, swap, now: NOON + 3 * 60_000 });
+  const [a, b] = await Promise.all([h3.call({ ...INSTANT, ip: "203.0.113.96" }), h3.call({ ...INSTANT, ip: "203.0.113.97" })]);
+  assert.equal(a.code, 201); assert.equal(b.code, 201);
+  const row = store.rows.get(dayKey).value;
+  const total = Object.entries(row).filter(([k]) => !k.startsWith("_")).reduce((s, [, n]) => s + n, 0);
+  assert.equal(row._all, 2, "the failed one was given back once; the two new keys counted");
+  assert.equal(total, 2);
+  assert.ok(!Object.values(row._res || {}).some((r) => r.t === NOON), "the stale token is gone");
+  void clock; void h;
+});
+
+test("an ambiguous save (written, answer lost) keeps the key and its allowance; the sweep drops only the token", async () => {
+  const store = slowVersionedKv();
+  const swap = async (k, v, ver) => { const ok = await store.swap(k, v, ver); if (k === KEYS_KEY && ok) throw new Error("timeout_after_write"); return ok; };
+  const h = harness({ kv: store.view, read: store.read, swap });
+  const r = await h.call({ ...INSTANT, ip: "203.0.113.98" });
+  assert.equal(r.code, 503, "the caller never got the key");
+  // The key exists in the map (written), so its allowance was legitimately used.
+  assert.equal(Object.values(store.rows.get(KEYS_KEY).value).filter((x) => x.anon).length, 1);
+});
+
+test("the store lease: while a radar run holds it, key checks ask the store nothing; it ends by release or by time", async () => {
+  const store = slowVersionedKv();
+  const h = harnessOn(store);
+  const k = (await h.call({ ...INSTANT, ip: "203.0.113.60" })).body;
+  const lease = (body, auth = `Bearer ${ENV.AUTOPILOT_SECRET}`) => h.call({ op: "store-lease", method: "POST", body, ...(auth ? { auth: auth.replace(/^Bearer /, "") } : {}) });
+  assert.equal((await h.call({ op: "store-lease", method: "POST", body: { holder: "hunter" } })).code, 404, "an unknown caller sees an unknown address");
+  const got = await lease({ holder: "hunter", minutes: 90 });
+  assert.equal(got.code, 200);
+  assert.ok(got.body.until);
+  const before = h.calls.length;
+  const busy = await h.call({ op: "check", q: "moon lamp", auth: k.key });
+  assert.equal(busy.code, 503);
+  assert.equal(busy.body.error, "radar_busy");
+  assert.equal(h.calls.length, before, "the store was not asked");
+  assert.equal((await lease({ holder: "hunter", release: true })).body.until, null);
+  assert.equal((await h.call({ op: "check", q: "moon lamp", auth: k.key })).code, 200, "after the release the check runs");
+  // A lease that is never released ends by itself.
+  await lease({ holder: "shelf", minutes: 1 });
+  h.tick(2 * 60_000);
+  assert.equal((await h.call({ op: "check", q: "moon lamp two", auth: k.key })).code, 200);
 });
