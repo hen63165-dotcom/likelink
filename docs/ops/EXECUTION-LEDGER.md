@@ -125,3 +125,10 @@ Next eligible: PR 443 merge + Edge deploy + outside check of `value` → next mo
 | V1c | rate/shop flow from the morning scan into user-facing results | PENDING_MEASUREMENT | The next normal hunter morning (17.12) publishes them; nothing triggered early. |
 | S2b | Why the history matters, on the home | IMPLEMENTED, TESTED (browser) | `RadarHistory`: only the public pulse's own numbers (days in a row since the first seal, the Bitcoin block of the newest anchored day; forecasts of the latest morning and "0 records edited" show only when the pulse's filter passes them), links to /ledger, /audit, /blindtest. Chromium 1366/390 with the real pulse values of 16.12: 2 facts shown, 0 overflow, 0 errors, three doors 200. The remaining sections of the home (envelopes, proof band) are unchanged this round. |
 | R4 | Noted while checking | OPEN (not this round's code) | The V2 pulse on 16.12 18:00 UTC still names 15.12 as the latest sealed day. |
+
+## Round 4 (16.12): the edge loop — memory, learning, prediction as one measured mechanism
+
+- `src/lib/radar/edgeLoop.js` (pure, outside every frozen engine), `/edge` + `/edge.json` built every deploy from the public walk-forward cases (`radar/backtest.json`), `tests/edgeLoop.test.mjs` (no future leakage, the bar, the sign test, the page).
+- Memory = a learner that remembers every graded morning against one that remembers only the last 3; learning = that learner against the simple ranking; prediction = against chance. Bar written in the code before the run: more mornings won than lost, two-sided sign test p ≤ 0.05.
+- First reading (13,199 cases, 26 days). 3 days, 21 mornings: loop 27.1%, short memory 25.7%, ranking 26.4%, chance 2.5%; memory 5-1 (p 0.219), learning vs ranking 4-2 (p 0.688), vs chance 20-1. 7 days, 6 mornings: loop 15.8%, ranking 15.8%, chance 1.2%; vs chance 6-0 (p 0.031).
+- Status: TESTED. Verdict NOT_PROVEN — the three together beat chance about tenfold and tie the simple ranking; the memory's direction is positive and not significant. An advantage over the ranking needs information the ranking lacks and the forward sealed record (29.12).

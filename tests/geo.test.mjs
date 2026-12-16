@@ -141,9 +141,11 @@ test("the pages' sitemap carries each page's own day, hreflang for the blind tes
   writeFileSync(join(dist, "audit.html"), '<p><time datetime="2026-12-06" data-updated>2026-12-06</time></p>');
   // The five conditions (9.12) carry their own day the same way.
   writeFileSync(join(dist, "five.html"), '<p><time datetime="2026-12-09" data-updated>2026-12-09</time></p>');
+  // The edge loop (16.12) carries the day of the public cases it read.
+  writeFileSync(join(dist, "edge.html"), '<p><time datetime="2026-12-16" data-updated dir="ltr">2026-12-16</time></p>');
   const entries = pageEntries(dist, { today: "2026-12-05", git: () => null });
   const day = pageUpdated(read(PAGE_FILES.he));
-  assert.deepEqual(entries.map((e) => [e.path, e.lastmod]), [["/", "2026-12-05"], ["/en", null], ["/blindtest", day], ["/en/blindtest", day], ["/audit", "2026-12-06"], ["/five", "2026-12-09"]]);
+  assert.deepEqual(entries.map((e) => [e.path, e.lastmod]), [["/", "2026-12-05"], ["/en", null], ["/blindtest", day], ["/en/blindtest", day], ["/audit", "2026-12-06"], ["/five", "2026-12-09"], ["/edge", "2026-12-16"]]);
   const xml = pagesSitemapXml(entries);
   assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
   assert.ok(xml.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
