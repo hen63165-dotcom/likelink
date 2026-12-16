@@ -19,8 +19,18 @@ jobs:
         with: { node-version: 22 }
       - run: mkdir -p /tmp/sdk && cd /tmp/sdk && npm init -y >/dev/null && npm i --no-audit --no-fund @modelcontextprotocol/sdk@1.32.1 >/dev/null && cp $GITHUB_WORKSPACE/scripts/ops/mcp-client-check.mjs .
       - name: Official SDK client, likelink.ai
-        if: ${{ github.event_name == 'workflow_dispatch' }}
         run: cd /tmp/sdk && node mcp-client-check.mjs https://likelink.ai/mcp
+      - name: Five parallel instant-key requests from one address (exactly 2 must be issued; keys never printed)
+        run: |
+          B='{"accept":true,"terms":"keys-2026-12-06"}'
+          for i in 1 2 3 4 5; do
+            ( curl -sS -o /tmp/k$i -w '%{http_code}' -H 'content-type: application/json' -H 'origin: https://likelink.ai' --data "$B" 'https://likelink.ai/api/store?mode=keys&op=instant' > /tmp/c$i ) &
+          done; wait
+          for i in 1 2 3 4 5; do echo "request $i -> $(cat /tmp/c$i) $(sed -E 's/"key":"[^"]+"/"key":"<hidden>"/' /tmp/k$i | head -c 200)"; done
+          K=$(for i in 1 2 3 4 5; do grep -o '"key":"llf_[^"]*"' /tmp/k$i; done | head -1 | sed -E 's/"key":"(.*)"/\1/')
+          echo "::add-mask::$K"
+          printf 'keyed MCP call -> '; curl -sS -H 'content-type: application/json' -H "authorization: Bearer $K" --data '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"verify_deal_authenticity","arguments":{"item":"1005006861665924"}}}' https://likelink.ai/mcp | head -c 200; echo
+          printf 'sixth request -> '; curl -sS -w ' %{http_code}' -H 'content-type: application/json' -H 'origin: https://likelink.ai' --data "$B" 'https://likelink.ai/api/store?mode=keys&op=instant' | sed -E 's/"key":"[^"]+"/"key":"<hidden>"/'; echo
       - name: Forged X-Forwarded-For (two made-up addresses per door)
         run: |
           echo "runner $(curl -s https://api.ipify.org)"
