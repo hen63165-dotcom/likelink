@@ -18,26 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: mkdir -p /tmp/sdk && cd /tmp/sdk && npm init -y >/dev/null && npm i --no-audit --no-fund @modelcontextprotocol/sdk@1.32.1 >/dev/null && cp $GITHUB_WORKSPACE/scripts/ops/mcp-client-check.mjs .
-      - name: Official SDK client, likelink.ai
-        run: cd /tmp/sdk && node mcp-client-check.mjs https://likelink.ai/mcp
-      - name: Five parallel instant-key requests from one address (exactly 2 must be issued; keys never printed)
+      - name: Which addresses does this runner leave from (IPv4 / IPv6), and four MCP trial calls on each
         run: |
-          B='{"accept":true,"terms":"keys-2026-12-06"}'
-          for i in 1 2 3 4 5; do
-            ( curl -sS -o /tmp/k$i -w '%{http_code}' -H 'content-type: application/json' -H 'origin: https://likelink.ai' --data "$B" 'https://likelink.ai/api/store?mode=keys&op=instant' > /tmp/c$i ) &
-          done; wait
-          for i in 1 2 3 4 5; do echo "request $i -> $(cat /tmp/c$i) $(sed -E 's/"key":"[^"]+"/"key":"<hidden>"/' /tmp/k$i | head -c 200)"; done
-          K=$(for i in 1 2 3 4 5; do grep -o '"key":"llf_[^"]*"' /tmp/k$i; done | head -1 | sed -E 's/"key":"(.*)"/\1/')
-          echo "::add-mask::$K"
-          printf 'keyed MCP call -> '; curl -sS -H 'content-type: application/json' -H "authorization: Bearer $K" --data '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"verify_deal_authenticity","arguments":{"item":"1005006861665924"}}}' https://likelink.ai/mcp | head -c 200; echo
-          printf 'sixth request -> '; curl -sS -w ' %{http_code}' -H 'content-type: application/json' -H 'origin: https://likelink.ai' --data "$B" 'https://likelink.ai/api/store?mode=keys&op=instant' | sed -E 's/"key":"[^"]+"/"key":"<hidden>"/'; echo
-      - name: Forged X-Forwarded-For (two made-up addresses per door)
-        run: |
-          echo "runner $(curl -s https://api.ipify.org)"
+          echo "ipv4 $(curl -4 -s --max-time 8 https://api.ipify.org || echo none)"
+          echo "ipv6 $(curl -6 -s --max-time 8 https://api6.ipify.org || echo none)"
           B='{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"get_daily_open_market_products","arguments":{}}}'
-          for door in "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=mcp" https://likelink.ai/mcp; do
-            for ip in 203.0.113.211 203.0.113.212 203.0.113.213; do
-              printf '%s xff=%s -> ' "$door" "$ip"
-              curl -sS -o /tmp/b -w '%{http_code} ' -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -H "x-forwarded-for: $ip" --data "$B" "$door"; head -c 160 /tmp/b; echo
-            done
-          done
+          for fam in -4 -6; do for i in 1 2 3 4; do printf 'mcp %s call %s -> ' "$fam" "$i"; curl $fam -sS --max-time 15 -H 'content-type: application/json' --data "$B" https://likelink.ai/mcp | grep -o '"error\\":\\"[a-z_]*\|"status\\":\\"[A-Z_]*' | head -1 || echo unreachable; echo; done; done
+          echo "likelink.ai A: $(dig +short A likelink.ai | tr '\n' ' ') AAAA: $(dig +short AAAA likelink.ai | tr '\n' ' ')"
