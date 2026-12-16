@@ -135,7 +135,8 @@ test("the page is static, says what IS in Hebrew, and carries every claim and th
   const html = auditHtml(kit);
   assert.doesNotMatch(html, /<script/i, "no script on the page");
   for (const c of kit.claims) assert.ok(html.includes(`id="${c.id}"`), c.id);
-  assert.match(html, /python3 audit\.py https:\/\/likelink2\.vercel\.app\/audit\.json/);
+  // 16.12: the kit names the address people see (likelink.ai); likelink2.vercel.app/audit.json still serves the same file.
+  assert.match(html, /python3 audit\.py https:\/\/likelink\.ai\/audit\.json/);
   assert.match(html, /<time datetime="2026-12-06" data-updated>/);
   const src = read("src/lib/radar/auditKit.js");
   const hebrew = (src.match(/he: [`"][^`"]*[`"]/g) || []).join(" ") + " " + (src.match(/[֐-׿][^<"`]*/g) || []).join(" ");

@@ -39,6 +39,8 @@ export function createMarketingEngineHandler({
   kvGet, kvSet, verifyToken, verifyAdminToken, env = process.env, now = () => Date.now(),
   requestVideo = null, channelCredentials = null, publishPost = null, cronAuthorized = (req) => isAuthorizedCron(req, [env.AUTOPILOT_SECRET]),
   rateMap = new Map(), fetchImpl = (...a) => fetch(...a),
+  // The strict versioned read for the API metrics (null when unread); production uses autopilot.mjs's kvReadVersioned.
+  readVersioned = null,
 }) {
   const json = (res, obj, status, req) => jsonCors(res, obj, status, req, { allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["content-type", "authorization"] });
 
@@ -232,9 +234,9 @@ export function createMarketingEngineHandler({
         // 🔑 The API's own rows (keys issued, keys in use, MCP calls; counts only, src/lib/growth/apiMetrics.js).
         // Strict reads: a row that could not be read is null (said as unread), a row never written is undefined.
         const { apiMetrics, lastDays } = await import("../../src/lib/growth/apiMetrics.js");
-        const { kvReadVersioned } = await import("../autopilot.mjs");
+        const reader = readVersioned || (await import("../autopilot.mjs")).kvReadVersioned;
         const t = now();
-        const strict = async (k) => { const r = await kvReadVersioned(k).catch(() => ({ ok: false })); return !r?.ok ? null : r.found ? r.value : undefined; };
+        const strict = async (k) => { const r = await reader(k).catch(() => ({ ok: false })); return !r?.ok ? null : r.found ? r.value : undefined; };
         const names = lastDays(t, 7).flatMap((d) => [`keys:instant:${d}`, `mcp:trial:${d}`, `mcp:usage:${d}`]);
         const [keysMapRow, usageRow, ...dayRows] = await Promise.all([strict("keys:free"), strict("keys:free:usage"), ...names.map(strict)]);
         const rows = Object.fromEntries(names.map((k, i) => [k, dayRows[i]]));
