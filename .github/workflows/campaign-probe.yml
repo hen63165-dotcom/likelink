@@ -1,0 +1,48 @@
+name: Campaign lists probe
+
+# Look only: AliExpress's standing campaign lists and how many products enter them from one run to the next
+# (scripts/radar-v3/campaign-probe.mjs). Keeps one snapshot on the `campaign-probe` pre-release for the next
+# run's comparison; prints counts and list names only. Never runs during the radar's morning reading.
+on:
+  push:
+    branches: ["claude/campaign-probe**"]
+    paths: ["scripts/radar-v3/campaign-probe.mjs", ".github/workflows/campaign-probe.yml", "scripts/radar-v3/campaign-probe.run"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: campaign-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Not during the morning reading
+        run: |
+          h=$(date -u +%H%M)
+          if [ "$h" -ge 0540 ] && [ "$h" -le 0740 ]; then echo "the radar's morning reading: no probe now"; exit 1; fi
+      - name: Previous snapshot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p prev out
+          gh release download campaign-probe --dir prev --pattern snapshot.json --clobber || echo "no earlier snapshot"
+      - name: Probe
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+        run: node scripts/radar-v3/campaign-probe.mjs out prev/snapshot.json
+      - name: Keep the snapshot for the next run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view campaign-probe >/dev/null 2>&1 || gh release create campaign-probe --prerelease --title "Campaign lists probe" --notes "Look only: list snapshots for the next run's comparison."
+          gh release upload campaign-probe out/snapshot.json --clobber
