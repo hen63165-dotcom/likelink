@@ -66,3 +66,19 @@ export function sendGuardRefusal(res, refusal) {
   if (refusal.retryAfter) res.setHeader("retry-after", String(refusal.retryAfter));
   res.end(refusal.status === 429 ? "Too many requests — please slow down." : "Automated access is not permitted. See /legal/acceptable-use");
 }
+
+/**
+ * The address a daily allowance is counted on (16.12): IPv4 as is; IPv6 by its /64 network, because one home or
+ * one server holds a whole /64 and could otherwise take a new allowance with every address in it.
+ */
+export function addressBucket(ip) {
+  const s = String(ip || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!s.includes(":")) return s || "unknown";
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(s);
+  if (mapped) return mapped[1];
+  const [head, tail = ""] = s.split("::");
+  const a = head ? head.split(":") : [];
+  const b = tail ? tail.split(":") : [];
+  const full = s.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+  return `${full.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}

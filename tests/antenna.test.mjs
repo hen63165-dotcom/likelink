@@ -217,3 +217,14 @@ test("English only: no Hebrew string reaches an agent", async () => {
   const { englishOnly } = await import("../api/_utils/mcpHandler.mjs");
   assert.deepEqual(englishOnly({ a: "ok", b: "המחיר הרגיל", c: ["x", "שלום"], d: { e: 1 } }), { a: "ok", c: ["x"], d: { e: 1 } });
 });
+
+test("MCP fails closed when the usage records cannot be read: nothing answered, nothing counted", async () => {
+  let store = 0;
+  const h = createMcpHandler({ fetchImpl: async () => ({ ok: false }), read: async () => ({ ok: false }), swap: async () => true, env: { AUTOPILOT_SECRET: "s" },
+    now: () => Date.parse("2026-12-16T10:00:00Z"), keyIdOf: async () => "fk_a", keysCheck: async () => { store++; return { status: 200, body: { ok: true } }; } });
+  for (const headers of [{ "x-forwarded-for": "7.7.7.8" }, { "x-forwarded-for": "7.7.7.8", authorization: `Bearer llf_${"k".repeat(40)}` }]) {
+    const r = await mcp(h, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "check_product_saturation", arguments: { query: "moon lamp" } } }, headers);
+    assert.match(JSON.stringify(r.json), /storage_unavailable/);
+  }
+  assert.equal(store, 0, "the store was never asked");
+});
