@@ -74,8 +74,7 @@ test("public words say what IS: no לא, אין or ללא in the Hebrew texts", 
 
 // ── the server, with a fake kv, a fake sign-in and a fake store ──
 
-function harness({ now = NOON, listings = 412, suggestions = ["moon lamp for bedroom", "moon lamp diy"], user = { id: "u1", email_confirmed_at: "2026-11-01T00:00:00Z" } } = {}) {
-  const kv = new Map();
+function harness({ now = NOON, listings = 412, suggestions = ["moon lamp for bedroom", "moon lamp diy"], user = { id: "u1", email_confirmed_at: "2026-11-01T00:00:00Z" }, kv = new Map(), read, swap } = {}) {
   const calls = [];
   let clock = now;
   const fetchImpl = async (url, init = {}) => {
@@ -96,11 +95,11 @@ function harness({ now = NOON, listings = 412, suggestions = ["moon lamp for bed
     kvGet: async (k) => (kv.has(k) ? structuredClone(kv.get(k)) : null),
     kvSet: async (k, v) => { kv.set(k, structuredClone(v)); },
     verifyToken: async (t) => (t === "session-1" ? user : null),
-    env: ENV, fetchImpl, now: () => clock, sleep: async () => {},
+    env: ENV, fetchImpl, now: () => clock, sleep: async () => {}, read, swap,
   });
-  const call = async ({ op, method = "GET", q, auth, body, origin }) => {
+  const call = async ({ op, method = "GET", q, auth, body, origin, ip }) => {
     const qs = new URLSearchParams({ mode: "keys", op, ...(q !== undefined ? { q } : {}) });
-    const headers = { ...(auth ? { authorization: `Bearer ${auth}` } : {}), ...(origin ? { origin } : {}) };
+    const headers = { ...(auth ? { authorization: `Bearer ${auth}` } : {}), ...(origin ? { origin } : {}), ...(ip ? { "x-forwarded-for": ip } : {}) };
     const req = { method, url: `/api/store?${qs}`, headers, body: body ? JSON.stringify(body) : undefined };
     const res = { code: 200, headers: {}, body: null, status(c) { this.code = c; return this; }, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, json(o) { this.body = o; }, end() {} };
     await handler(req, res);
@@ -265,4 +264,127 @@ test("instant keys: a day-wide cap across every address answers 429 before anyth
   assert.equal(r.body.error, "instant_daily_capacity");
   assert.equal(Object.keys(h.kv.get(KEYS_KEY)).length, before);
   void day;
+});
+
+
+// ── 16.12, the outside audit: read, check and a separate write let parallel requests pass a limit together ──
+
+/** A kv like Postgres behind PostgREST: each row has a version, every read and write waits a random moment. */
+function slowVersionedKv({ failReads = false } = {}) {
+  const rows = new Map();
+  let n = 0;
+  const pause = () => new Promise((r) => setTimeout(r, Math.floor(Math.random() * 4)));
+  const view = new Map();
+  return {
+    rows, view,
+    read: async (k) => { await pause(); if (failReads) return { ok: false }; const r = rows.get(k); return r ? { ok: true, found: true, value: structuredClone(r.value), version: r.version } : { ok: true, found: false, value: null, version: null }; },
+    swap: async (k, value, version) => { await pause(); const cur = rows.get(k); if ((cur?.version || null) !== (version || null)) return false; rows.set(k, { value: structuredClone(value), version: `v${++n}` }); view.set(k, structuredClone(value)); await pause(); return true; },
+    kvGet: async (k) => { await pause(); if (failReads) return null; return rows.has(k) ? structuredClone(rows.get(k).value) : null; },
+    kvSet: async (k, v) => { await pause(); rows.set(k, { value: structuredClone(v), version: `v${++n}` }); view.set(k, structuredClone(v)); },
+  };
+}
+function harnessOn(store) {
+  const h = harness({ kv: store.view, read: store.read, swap: store.swap });
+  return h;
+}
+const INSTANT = { op: "instant", method: "POST", body: { accept: true, terms: KEY_TERMS.version } };
+
+test("the reproduction: the old read-check-write lets parallel requests past the limit of 2", async () => {
+  // The exact pattern of commit e8599132 (kvGet, compare, kvSet), on the same slow store: it is the cause.
+  const store = slowVersionedKv();
+  const naive = async () => {
+    const counts = (await store.kvGet("keys:instant:d")) || {};
+    if ((counts.who || 0) >= 2) return 429;
+    await store.kvSet("keys:instant:d", { ...counts, who: (counts.who || 0) + 1 });
+    return 201;
+  };
+  let worst = 0;
+  for (let round = 0; round < 5; round++) {
+    store.rows.clear();
+    const out = await Promise.all(Array.from({ length: 10 }, naive));
+    worst = Math.max(worst, out.filter((c) => c === 201).length);
+  }
+  assert.ok(worst > 2, `the old pattern issued ${worst} of 10 (the bug)`);
+});
+
+test("instant keys under 10 parallel requests from one address: exactly 2 issued, 8 refused with 429", async () => {
+  for (let round = 0; round < 5; round++) {
+    const store = slowVersionedKv();
+    const h = harnessOn(store);
+    const out = await Promise.all(Array.from({ length: 10 }, () => h.call({ ...INSTANT, ip: "203.0.113.9" })));
+    assert.equal(out.filter((r) => r.code === 201).length, 2, `round ${round}`);
+    assert.equal(out.filter((r) => r.code === 429 && r.body.error === "instant_limit").length, 8);
+    const map = store.rows.get(KEYS_KEY).value;
+    assert.equal(Object.values(map).filter((r) => r.anon).length, 2, "exactly the two issued keys are stored");
+    for (const r of out.filter((x) => x.code === 201)) assert.ok(map[hashKey(r.body.key)], "every issued key is in the map");
+  }
+});
+
+test("the day-wide cap of 300 holds under parallel requests from many addresses", async () => {
+  const { INSTANT_ALL_PER_DAY } = await import("../api/_utils/keysHandler.mjs");
+  const store = slowVersionedKv();
+  const h = harnessOn(store);
+  await h.call({ ...INSTANT, ip: "198.51.100.1" });
+  const dayKey = [...store.rows.keys()].find((k) => k.startsWith("keys:instant:"));
+  const row = store.rows.get(dayKey);
+  store.rows.set(dayKey, { value: { ...row.value, _all: INSTANT_ALL_PER_DAY - 3 }, version: "seed" });
+  const out = await Promise.all(Array.from({ length: 12 }, (_, i) => h.call({ ...INSTANT, ip: `198.51.100.${20 + i}` })));
+  assert.equal(out.filter((r) => r.code === 201).length, 3);
+  assert.equal(out.filter((r) => r.code === 429 && r.body.error === "instant_daily_capacity").length, 9);
+  assert.equal(store.rows.get(dayKey).value._all, INSTANT_ALL_PER_DAY);
+});
+
+test("parallel keys from different addresses: none written over, a revoked key closed, another key untouched", async () => {
+  const store = slowVersionedKv();
+  const h = harnessOn(store);
+  const out = await Promise.all(Array.from({ length: 8 }, (_, i) => h.call({ ...INSTANT, ip: `192.0.2.${i + 1}` })));
+  assert.equal(out.filter((r) => r.code === 201).length, 8);
+  const map = store.rows.get(KEYS_KEY).value;
+  for (const r of out) assert.ok(map[hashKey(r.body.key)], "each of the 8 keys survived");
+  // An account key made and revoked in parallel with more instant keys: only that key closes.
+  const mine = await take(h);
+  await Promise.all([h.call({ op: "revoke", method: "POST", auth: "session-1", body: {} }), ...Array.from({ length: 3 }, (_, i) => h.call({ ...INSTANT, ip: `192.0.2.${50 + i}` }))]);
+  assert.equal((await h.call({ op: "check", q: "moon lamp", auth: mine.key })).code, 401, "a revoked key answers 401");
+  assert.equal((await h.call({ op: "check", q: "moon lamp", auth: out[0].body.key })).code, 200, "the other keys still work");
+  assert.equal(Object.values(store.rows.get(KEYS_KEY).value).filter((r) => r.anon).length, 11);
+});
+
+test("a key's 50 a day hold under parallel checks: at 48, six at once give exactly 2 answers", async () => {
+  const store = slowVersionedKv();
+  const h = harnessOn(store);
+  const k = (await h.call({ ...INSTANT, ip: "203.0.113.50" })).body;
+  const { USAGE_KEY } = await import("../api/_utils/keysHandler.mjs");
+  const day = "2026-12-07";
+  store.rows.set(USAGE_KEY, { value: { day, total: 48, keys: { [k.id]: 48 }, mem: {} }, version: "seed" });
+  const before = h.calls.length;
+  const out = await Promise.all(Array.from({ length: 6 }, (_, i) => h.call({ op: "check", q: `moon lamp ${i}`, auth: k.key })));
+  assert.equal(out.filter((r) => r.code === 200).length, 2, JSON.stringify(out.map((r) => r.code)));
+  assert.equal(out.filter((r) => r.code === 429 && r.body.error === "daily_limit").length, 4);
+  assert.equal(store.rows.get(USAGE_KEY).value.keys[k.id], 50);
+  assert.ok(h.calls.length - before <= 2 * 4, "the refused checks asked the store nothing");
+});
+
+test("a storage failure fails closed: no key issued, no check answered, the store never asked", async () => {
+  const store = slowVersionedKv({ failReads: true });
+  const h = harnessOn(store);
+  const r = await h.call({ ...INSTANT, ip: "203.0.113.77" });
+  assert.equal(r.code, 503);
+  assert.equal(r.body.error, "storage_unavailable");
+  assert.equal(store.rows.size, 0, "nothing written");
+  const before = h.calls.length;
+  const c = await h.call({ op: "check", q: "moon lamp", auth: `llf_${"x".repeat(40)}` });
+  assert.ok([401, 503].includes(c.code));
+  assert.equal(h.calls.length, before, "the store was not asked");
+});
+
+test("an allowance is counted per IPv4 address and per IPv6 /64 network", async () => {
+  const { addressBucket } = await import("../api/_utils/botGuard.mjs");
+  assert.equal(addressBucket("40.81.7.225"), "40.81.7.225");
+  assert.equal(addressBucket("::ffff:40.81.7.225"), "40.81.7.225");
+  assert.equal(addressBucket("2a01:6000:abcd:12::1"), addressBucket("2a01:6000:abcd:12:ffff:1:2:3"));
+  assert.notEqual(addressBucket("2a01:6000:abcd:12::1"), addressBucket("2a01:6000:abcd:13::1"));
+  const store = slowVersionedKv();
+  const h = harnessOn(store);
+  const out = await Promise.all(["2a01:6000:abcd:12::1", "2a01:6000:abcd:12::2", "2a01:6000:abcd:12::3"].map((ip) => h.call({ ...INSTANT, ip })));
+  assert.equal(out.filter((r) => r.code === 201).length, 2, "three addresses of one /64 share two keys");
 });

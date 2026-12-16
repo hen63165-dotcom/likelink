@@ -10,7 +10,7 @@
 // Every check is logged as an anonymous demand signal (server-only kv `antenna:checks:<Israel day>`: the item or the
 // name, the moment, the source mcp_agent / web_seller; never who). Dispatched from api/store.mjs.
 import crypto from "node:crypto";
-import { clientIp, createRateLimiter } from "./botGuard.mjs";
+import { addressBucket, clientIp, createRateLimiter } from "./botGuard.mjs";
 import { readBody } from "./readBody.mjs";
 import { itemOf } from "../../src/lib/antenna/antenna.js";
 import { OPEN_LIST_URL, cleanOpenList } from "../../src/lib/growth/openListView.js";
@@ -26,6 +26,7 @@ export const SITE = "https://likelink.ai";
 export const TRIAL = Object.freeze({ perDay: 3, keyPerDay: 50, cacheHours: 12 });
 // 🔌 The circuit breaker (16.12, the owner): past these calls in one Israel day the server answers 429 at once, before
 // any store read or any write, so a flood can never take the site, the database or the free plans past their limits.
+export const STORAGE_MESSAGE = "The usage records could not be read, so nothing was answered. Try again in a minute.";
 export const BREAKER = Object.freeze({ trialPerDay: 1000, keyedPerDay: 20000 });
 export const BREAKER_MESSAGE = "Daily capacity for free MCP calls is reached. It renews at midnight, Israel time.";
 export const TRIAL_MESSAGE = `Free trial limit (${TRIAL.perDay}/day) reached. Get an instant free API key (${TRIAL.keyPerDay} requests/day) at ${SITE}/api-keys and add it as Bearer token.`;
@@ -71,16 +72,17 @@ export function createMcpHandler({
   fetchImpl = globalThis.fetch, keysCheck = null, keyIdOf = null, read = null, swap = null, env = {}, now = () => Date.now(),
   resolveItem = null, limiter = createRateLimiter({ windowMs: 60_000, max: 30 }), cache = new Map(),
 } = {}) {
-  async function update(key, change, attempts = 4) {
-    if (!read || !swap) return false;
+  // Returns true (written), false (the change refused) or "failed" (storage unread or busy): the gate fails closed.
+  async function update(key, change, attempts = 6) {
+    if (!read || !swap) return "failed";
     for (let i = 0; i < attempts; i++) {
       const cur = await read(key).catch(() => null);
-      if (!cur?.ok) return false;
+      if (!cur?.ok) return "failed";
       const out = change(cur.value);
       if (!out) return false;
       if (await swap(key, out, cur.version).catch(() => false)) return true;
     }
-    return false;
+    return "failed";
   }
 
   /** The gate: a valid key (its own 50 a day), else 3 trial calls a day per address. */
@@ -95,14 +97,16 @@ export function createMcpHandler({
       const done = await update(`mcp:usage:${day}`, (u) => { const m = u && typeof u === "object" ? u : {}; if ((m._all || 0) >= BREAKER.keyedPerDay) { tripped = true; return null; } if ((m[id] || 0) >= TRIAL.keyPerDay) { left = false; return null; } return { ...m, [id]: (m[id] || 0) + 1, _all: (m._all || 0) + 1 }; });
       if (tripped) return { ok: false, breaker: true };
       if (!left) return { ok: false, error: "daily_limit", message: `This key's ${TRIAL.keyPerDay} requests for today are used; they renew at Israel midnight.` };
+      if (done === "failed") return { ok: false, error: "storage_unavailable", message: STORAGE_MESSAGE };
       return { ok: true, key: raw, counted: done };
     }
-    const who = sha(`mcp-trial|${day}|${env.AUTOPILOT_SECRET || ""}|${clientIp(req)}`).slice(0, 24);
+    const who = sha(`mcp-trial|${day}|${env.AUTOPILOT_SECRET || ""}|${addressBucket(clientIp(req))}`).slice(0, 24);
     let left = true;
     let tripped = false;
-    await update(`mcp:trial:${day}`, (u) => { const m = u && typeof u === "object" ? u : {}; if ((m._all || 0) >= BREAKER.trialPerDay) { tripped = true; return null; } if ((m[who] || 0) >= TRIAL.perDay) { left = false; return null; } return { ...m, [who]: (m[who] || 0) + 1, _all: (m._all || 0) + 1 }; });
+    const trialDone = await update(`mcp:trial:${day}`, (u) => { const m = u && typeof u === "object" ? u : {}; if ((m._all || 0) >= BREAKER.trialPerDay) { tripped = true; return null; } if ((m[who] || 0) >= TRIAL.perDay) { left = false; return null; } return { ...m, [who]: (m[who] || 0) + 1, _all: (m._all || 0) + 1 }; });
     if (tripped) return { ok: false, breaker: true };
     if (!left) return { ok: false, error: "trial_limit", message: TRIAL_MESSAGE };
+    if (trialDone === "failed") return { ok: false, error: "storage_unavailable", message: STORAGE_MESSAGE };
     return { ok: true, key: null, trial: true };
   }
 

@@ -17,7 +17,7 @@
 import crypto from "node:crypto";
 import { jsonCors, isApprovedOrigin } from "./cors.js";
 import { aeEnv, aeStatus } from "./aliexpressAffiliate.mjs";
-import { clientIp, createRateLimiter } from "./botGuard.mjs";
+import { addressBucket, clientIp, createRateLimiter } from "./botGuard.mjs";
 import { readBody } from "./readBody.mjs";
 import { createMagicHandler, measureHype, measureName, namePhrase, resolveMagicLink } from "./magicHandler.mjs";
 import { firstLink, isStoreLink } from "../../src/lib/growth/magic.js";
@@ -85,8 +85,50 @@ const header = (req, name) => {
 export function createKeysHandler({
   kvGet, kvSet, verifyToken, verifyAdminToken = () => null, env: rawEnv, fetchImpl = globalThis.fetch, now = () => Date.now(), sleep,
   keyLimiter = createRateLimiter({ windowMs: 60_000, max: FREE_KEY.perMinute }), cache = new Map(), magic = null,
-  visitorLimiter = createRateLimiter({ windowMs: 60_000, max: 10 }),
+  visitorLimiter = createRateLimiter({ windowMs: 60_000, max: 10 }), read = null, swap = null,
 } = {}) {
+  // 🔒 Every shared row this handler changes (the keys, the day's counters, the usage) is changed by compare-and-swap
+  // on the row's version (16.12, an outside audit: a read, a check and a separate write let two requests both pass a
+  // limit and let one write erase a key another request had just added). Production passes the database's own
+  // versioned read and swap; without them (tests) an in-process stand-in keeps the same contract.
+  const versions = new Map();
+  const readV = read || (async (key) => { const v = await kvGet(key); return { ok: true, found: v != null, value: v, version: v == null ? null : String(versions.get(key) || 0) }; });
+  const swapV = swap || (async (key, value, version) => {
+    const cur = await kvGet(key);
+    const at = cur == null ? null : String(versions.get(key) || 0);
+    if (at !== (version ?? null)) return false;
+    versions.set(key, (versions.get(key) || 0) + 1);
+    await kvSet(key, value);
+    return true;
+  });
+  /** Read, change, swap. change(value) → { value } to write, { refuse } to stop; a failed read never writes. */
+  async function update(key, change, attempts = 8) {
+    for (let i = 0; i < attempts; i++) {
+      const cur = await readV(key).catch(() => null);
+      if (!cur?.ok) return { ok: false, error: "storage_unavailable" };
+      const out = change(cur.found ? cur.value : null);
+      if (!out || out.refuse) return { ok: false, refuse: out?.refuse || "refused", detail: out?.detail };
+      if (await swapV(key, out.value, cur.version).catch(() => false)) return { ok: true, value: out.value, detail: out.detail };
+    }
+    return { ok: false, error: "storage_busy" };
+  }
+  const objOf = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+  /** One use of a key, counted atomically before anything is read: the key's day and (for a store read) all keys. */
+  async function reserve(keyId, day, { readStore = false, memory = false, perDay = null } = {}) {
+    return update(USAGE_KEY, (stored) => {
+      const usage = usageOf(stored, day);
+      const gate = memory ? memoryAllowance(usage, keyId, { perDay }) : allowance(usage, keyId, { needsStore: readStore });
+      if (!gate.allowed) return { refuse: gate.reason };
+      const next = memory ? usageAfterMemory(usage, keyId) : usageAfter(usage, keyId, { readStore });
+      return { value: next, detail: next };
+    });
+  }
+  const refused = (reason, t, json, res) => {
+    const resetsAt = nextIsraelMidnight(t);
+    res.setHeader?.("Retry-After", String(Math.max(60, Math.ceil((Date.parse(resetsAt) - t) / 1000))));
+    return json({ ok: false, error: reason, message: ERRORS[reason], resetsAt }, reason === "service_busy" ? 503 : 429);
+  };
+  const storageDown = (json) => json({ ok: false, error: "storage_unavailable", message: { he: "המערכת לא הצליחה לקרוא את רישום המפתחות. שום דבר לא נכתב; אפשר לנסות שוב בעוד דקה.", en: "The key records could not be read. Nothing was written; try again in a minute." } }, 503);
   /** One listing's passport from the serving copy: { passport } or { error, status }. It asks the store nothing. */
   const passportOf = async (id) => {
     const index = await kvGet(MEMORY_INDEX_KEY);
@@ -166,26 +208,28 @@ export function createKeysHandler({
     }
     let hype;
     let measuredAt;
-    if (hit) { hype = hit.value; measuredAt = new Date(hit.at).toISOString(); }
-    else {
+    if (!hit) {
       const until = morningUntil(t);
       if (until) {
         res.setHeader?.("Retry-After", String(Math.max(60, Math.ceil((Date.parse(until) - t) / 1000))));
         return json({ ok: false, error: "radar_morning", message: ERRORS.radar_morning, until }, 503);
       }
-      const env = readEnv();
-      if (!aeStatus(env).configured) return json({ ok: false, error: "store_connection_required", message: ERRORS.store_connection_required }, 503);
-      const deps = { env, fetchImpl, now: t, sleep };
+      if (!aeStatus(readEnv()).configured) return json({ ok: false, error: "store_connection_required", message: ERRORS.store_connection_required }, 503);
+    }
+    // The use is counted atomically BEFORE the store is asked, so parallel requests can never pass a limit together.
+    const booked = await reserve(rec.id, day, { readStore: !hit });
+    if (!booked.ok) return booked.error ? storageDown(json) : refused(booked.refuse, t, json, res);
+    const next = booked.detail;
+    if (hit) { hype = hit.value; measuredAt = new Date(hit.at).toISOString(); }
+    else {
+      const deps = { env: readEnv(), fetchImpl, now: t, sleep };
       hype = itemId ? await measureHype(itemId, null, deps) : await measureName(phrase, deps);
       measuredAt = new Date(t).toISOString();
       if (hype && hype.level !== "MEASURING") remember(memoryKey, hype);
     }
-    const next = usageAfter(usage, rec.id, { readStore: !hit });
-    await kvSet(USAGE_KEY, next);
     // The key's last use, at most once an hour (read-mostly).
     if (!rec.lastUsedAt || t - Date.parse(rec.lastUsedAt) > 3_600_000) {
-      const fresh = await keysMap();
-      if (fresh[h] && !fresh[h].revokedAt) { fresh[h] = { ...fresh[h], lastUsedAt: new Date(t).toISOString() }; await kvSet(KEYS_KEY, fresh); }
+      await update(KEYS_KEY, (m) => { const map = objOf(m); return map[h] && !map[h].revokedAt ? { value: { ...map, [h]: { ...map[h], lastUsedAt: new Date(t).toISOString() } } } : null; }).catch(() => null);
     }
     return json(keyAnswer({
       kind, phrase: hype?.phrase || phrase, hype, measuredAt, remembered: Boolean(hit),
@@ -219,8 +263,9 @@ export function createKeysHandler({
     const group = await kvGet(SLOTS.includes(index.slot) ? memorySlotKey(index.slot, g) : memoryGroupKey(g));
     // A group that cannot be read is not "the listing is unknown": the answer says the memory is unavailable.
     if (!group || typeof group !== "object") return json({ ok: false, error: "memory_group_unavailable", message: { he: "חלק מזיכרון המוצר אינו זמין כרגע. אפשר לנסות שוב מאוחר יותר.", en: "A part of the product memory is unavailable right now. Try again later." } }, 503);
-    const next = usageAfter(usage, rec.id, { readStore: false });
-    await kvSet(USAGE_KEY, next);
+    const booked = await reserve(rec.id, israelDay(t), { readStore: false });
+    if (!booked.ok) return booked.error ? storageDown(json) : refused(booked.refuse, t, json, res);
+    const next = booked.detail;
     return json({ ...publicPassport(id, group && typeof group === "object" ? group[id] : null, index.coverage || {}), usage: { today: next.keys[rec.id], perDay: FREE_KEY.perDay, resetsAt: nextIsraelMidnight(t) } });
   }
 
@@ -337,8 +382,9 @@ export function createKeysHandler({
       const board = stored ? sanitizeBoard(locked ? teaserBoard(stored) : stored) : null;
       view = op === "accuracy" ? accuracyView(board, { now: t }) : opportunitiesView(board, { locked, plans: PLANS_URL });
     } else view = forecastView({ plans: PLANS_URL });
-    const next = usageAfterMemory(usage, rec.id);
-    await kvSet(USAGE_KEY, next);
+    const booked = await reserve(rec.id, israelDay(t), { memory: true, perDay: COMMERCIAL.memoryPerDay });
+    if (!booked.ok) return booked.error ? storageDown(json) : refused(booked.refuse, t, json, res);
+    const next = booked.detail;
     return json({ ...view, usage: { memoryReadsToday: next.mem[rec.id], memoryReadsPerDay: COMMERCIAL.memoryPerDay, resetsAt } });
   }
 
@@ -374,12 +420,16 @@ export function createKeysHandler({
     }
     let read = hit?.value || null;
     let measuredAt = hit ? new Date(hit.at).toISOString() : new Date(t).toISOString();
+    let booked = null;
     if (!read) {
       const until = morningUntil(t);
       if (until) {
         res.setHeader?.("Retry-After", String(Math.max(60, Math.ceil((Date.parse(until) - t) / 1000))));
         return json({ ok: false, error: "radar_morning", message: ERRORS.radar_morning, until }, 503);
       }
+      // Counted atomically before the store is asked (as in check).
+      booked = await reserve(rec.id, israelDay(t), { readStore: true });
+      if (!booked.ok) return booked.error ? storageDown(json) : refused(booked.refuse, t, json, res);
       const m = magicOf();
       const checked = (await m.check(`https://www.aliexpress.com/item/${id}.html`))?.body;
       if (!checked?.ok || !checked.report) {
@@ -410,8 +460,11 @@ export function createKeysHandler({
         seal, boardDay: board?.at || null, item: { price: item.currency === "ILS" ? item.price : null, checkedAt: item.checkedAt || null }, passport: mem.passport || null };
       if (hype.level !== "MEASURING") remember(memoryKey, read);
     }
-    const next = usageAfter(usage, rec.id, { readStore: !hit });
-    await kvSet(USAGE_KEY, next);
+    if (!booked) {
+      booked = await reserve(rec.id, israelDay(t), { readStore: false });
+      if (!booked.ok) return booked.error ? storageDown(json) : refused(booked.refuse, t, json, res);
+    }
+    const next = booked.detail;
     return json({
       ...publicAnswer(answerCard({ ...read, role }), {
         itemId: id, measuredAt, site: API_ORIGIN, api: API_ORIGIN, usage: { today: next.keys[rec.id], perDay: FREE_KEY.perDay, resetsAt: nextIsraelMidnight(t) },
@@ -590,20 +643,30 @@ export function createKeysHandler({
         if (body.accept !== true || body.terms !== KEY_TERMS.version) return json({ ok: false, error: "terms_required", terms: KEY_TERMS.version }, 428);
         const t = now();
         const day = israelDay(t);
-        const who = crypto.createHash("sha256").update(`instant|${day}|${(rawEnv || process.env).AUTOPILOT_SECRET || ""}|${clientIp(req)}`).digest("hex").slice(0, 24);
+        const who = crypto.createHash("sha256").update(`instant|${day}|${(rawEnv || process.env).AUTOPILOT_SECRET || ""}|${addressBucket(clientIp(req))}`).digest("hex").slice(0, 24);
         const dayKey = `keys:instant:${day}`;
-        const counts = (await kvGet(dayKey)) || {};
-        if ((Number(counts._all) || 0) >= INSTANT_ALL_PER_DAY) return json({ ok: false, error: "instant_daily_capacity", message: "Today's instant keys are all issued. New keys open at midnight, Israel time." }, 429);
-        if ((Number(counts[who]) || 0) >= INSTANT_PER_DAY) return json({ ok: false, error: "instant_limit", message: "Two instant keys a day from one address. Keep the key you have: it renews its 50 requests every day." }, 429);
-        await kvSet(dayKey, { ...counts, [who]: (Number(counts[who]) || 0) + 1, _all: (Number(counts._all) || 0) + 1 });
-        const map = await keysMap();
+        // The address's and the day's counts are taken in ONE compare-and-swap: parallel requests cannot both pass.
+        const counted = await update(dayKey, (c) => {
+          const counts = objOf(c);
+          if ((Number(counts._all) || 0) >= INSTANT_ALL_PER_DAY) return { refuse: "instant_daily_capacity" };
+          if ((Number(counts[who]) || 0) >= INSTANT_PER_DAY) return { refuse: "instant_limit" };
+          return { value: { ...counts, [who]: (Number(counts[who]) || 0) + 1, _all: (Number(counts._all) || 0) + 1 } };
+        });
+        if (counted.refuse === "instant_daily_capacity") return json({ ok: false, error: "instant_daily_capacity", message: "Today's instant keys are all issued. New keys open at midnight, Israel time." }, 429);
+        if (counted.refuse === "instant_limit") return json({ ok: false, error: "instant_limit", message: "Two instant keys a day from one address. Keep the key you have: it renews its 50 requests every day." }, 429);
+        if (!counted.ok) return storageDown(json);
         const raw = newFreeKey();
         const id = `fk_${crypto.randomBytes(6).toString("hex")}`;
-        map[hashKey(raw)] = { id, prefix: raw.slice(0, 8), userId: null, anon: true, createdAt: new Date(t).toISOString(), terms: KEY_TERMS.version };
-        // Bounded: past 20,000 instant keys the oldest instant ones go first; account keys and the trial key stay.
-        const anon = Object.entries(map).filter(([, r]) => r?.anon && !r.trial).sort((a, b) => String(a[1].createdAt).localeCompare(String(b[1].createdAt)));
-        for (const [h] of anon.slice(0, Math.max(0, anon.length - 20_000))) delete map[h];
-        await kvSet(KEYS_KEY, map);
+        const rec = { id, prefix: raw.slice(0, 8), userId: null, anon: true, createdAt: new Date(t).toISOString(), terms: KEY_TERMS.version };
+        // Added to the map by compare-and-swap: a key another request added a moment before is never written over.
+        const added = await update(KEYS_KEY, (m) => {
+          const map = { ...objOf(m), [hashKey(raw)]: rec };
+          // Bounded: past 20,000 instant keys the oldest instant ones go first; account keys and the trial key stay.
+          const anon = Object.entries(map).filter(([, r]) => r?.anon && !r.trial).sort((a, b) => String(a[1].createdAt).localeCompare(String(b[1].createdAt)));
+          for (const [hh] of anon.slice(0, Math.max(0, anon.length - 20_000))) delete map[hh];
+          return { value: map };
+        });
+        if (!added.ok) return storageDown(json);
         const back = await keysMap();
         if (!back[hashKey(raw)]) return json({ ok: false, error: "storage_failed" }, 500);
         return json({ ok: true, id, key: raw, prefix: raw.slice(0, 8), perDay: FREE_KEY.perDay, mcp: "https://likelink.ai/mcp" }, 201);
@@ -624,21 +687,31 @@ export function createKeysHandler({
         const at = new Date(now()).toISOString();
         if (op === "revoke") {
           if (!live) return json({ ok: false, error: "not_found" }, 404);
-          map[live[0]] = { ...live[1], revokedAt: at };
-          await kvSet(KEYS_KEY, map);
-          return json({ ok: true, revoked: live[1].id });
+          // Only this user's live key is closed, inside one compare-and-swap; every other key stays as stored.
+          let closed = null;
+          const r = await update(KEYS_KEY, (m) => { const cur = objOf(m); const l = liveOf(cur, who.userId); if (!l) return { refuse: "not_found" }; closed = l[1].id; return { value: { ...cur, [l[0]]: { ...l[1], revokedAt: at } } }; });
+          if (r.refuse === "not_found") return json({ ok: false, error: "not_found" }, 404);
+          if (!r.ok) return storageDown(json);
+          return json({ ok: true, revoked: closed });
         }
         // create: the terms of this version, accepted on the page; a new key replaces the live one.
         if (body.accept !== true || body.terms !== KEY_TERMS.version) return json({ ok: false, error: "terms_required", terms: KEY_TERMS.version }, 428);
-        if (live) map[live[0]] = { ...live[1], revokedAt: at };
         const raw = newFreeKey();
         const id = `fk_${crypto.randomBytes(6).toString("hex")}`;
-        map[hashKey(raw)] = { id, prefix: raw.slice(0, 8), userId: who.userId, createdAt: at, terms: KEY_TERMS.version };
-        await kvSet(KEYS_KEY, map);
+        let replaced = null;
+        const r = await update(KEYS_KEY, (m) => {
+          const cur = { ...objOf(m) };
+          const l = liveOf(cur, who.userId);
+          replaced = l ? l[1].id : null;
+          if (l) cur[l[0]] = { ...l[1], revokedAt: at };
+          cur[hashKey(raw)] = { id, prefix: raw.slice(0, 8), userId: who.userId, createdAt: at, terms: KEY_TERMS.version };
+          return { value: cur };
+        });
+        if (!r.ok) return storageDown(json);
         const back = await keysMap();
         if (!back[hashKey(raw)]) return json({ ok: false, error: "storage_failed" }, 500);
         // The raw key is returned ONCE and never stored.
-        return json({ ok: true, id, key: raw, prefix: raw.slice(0, 8), replaced: live ? live[1].id : null, perDay: FREE_KEY.perDay }, 201);
+        return json({ ok: true, id, key: raw, prefix: raw.slice(0, 8), replaced, perDay: FREE_KEY.perDay }, 201);
       }
       return json({ ok: false, error: "not_found" }, 404);
     } catch {
@@ -664,11 +737,15 @@ export async function ensureTrialKey(env = process.env) {
   const secret = env.AUTOPILOT_SECRET || "";
   if (!secret) return null;
   const raw = `${FREE_KEY.prefix}${crypto.createHmac("sha256", secret).update("likelink-mcp-trial-key").digest("base64url")}`;
-  const { kvGet, kvSet } = await import("../store.mjs");
-  const map = (await kvGet(KEYS_KEY)) || {};
-  if (!map[hashKey(raw)]) {
-    map[hashKey(raw)] = { id: TRIAL_KEY_ID, prefix: raw.slice(0, 8), userId: null, anon: true, trial: true, createdAt: new Date().toISOString(), terms: KEY_TERMS.version };
-    await kvSet(KEYS_KEY, map);
+  const { kvReadVersioned, kvSwapVersioned } = await import("../autopilot.mjs");
+  // Added by compare-and-swap only; a failed read writes nothing (an unread map is never written back empty).
+  for (let i = 0; i < 6; i++) {
+    const cur = await kvReadVersioned(KEYS_KEY).catch(() => null);
+    if (!cur?.ok) return raw;
+    const map = cur.value && typeof cur.value === "object" && !Array.isArray(cur.value) ? cur.value : {};
+    if (map[hashKey(raw)]) return raw;
+    const next = { ...map, [hashKey(raw)]: { id: TRIAL_KEY_ID, prefix: raw.slice(0, 8), userId: null, anon: true, trial: true, createdAt: new Date().toISOString(), terms: KEY_TERMS.version } };
+    if (await kvSwapVersioned(KEYS_KEY, next, cur.version).catch(() => false)) return raw;
   }
   return raw;
 }
@@ -676,7 +753,8 @@ export async function ensureTrialKey(env = process.env) {
 export default async function keysHandler(req, res) {
   if (!defaultHandler) {
     const [{ kvGet, kvSet }, { verifyToken }, { verifyAdminToken }, magicModule] = await Promise.all([import("../store.mjs"), import("./authVerify.js"), import("./adminAuth.js"), import("./magicHandler.mjs")]);
-    defaultHandler = createKeysHandler({ kvGet, kvSet, verifyToken, verifyAdminToken, magic: magicModule.default });
+    const { kvReadVersioned, kvSwapVersioned } = await import("../autopilot.mjs");
+    defaultHandler = createKeysHandler({ kvGet, kvSet, verifyToken, verifyAdminToken, magic: magicModule.default, read: kvReadVersioned, swap: kvSwapVersioned });
   }
   return defaultHandler(req, res);
 }
