@@ -389,6 +389,8 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
         res.setHeader?.("Retry-After", String(v.retryAfter || 60));
         return json({ ok: false, reason: "rate_limited", retryAfter: v.retryAfter }, 429);
       }
+      // 📡 One anonymous demand line (src/lib/antenna/signals.js): this item was checked by a seller, now. Never who.
+      try { await logSignal(id, now()); } catch { /* the answer never waits on the signal */ }
       return json(await hypeFor(id));
     }
     if (url.searchParams.has("name")) {
@@ -440,6 +442,18 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
     return out;
   };
   return handler;
+}
+
+/** The seller-side demand signal, written compare-and-swap into the day's ledger; a failure changes nothing. */
+async function logSignal(itemId, at) {
+  const [{ kvReadVersioned, kvSwapVersioned }, { addCheck }, { israelDay }] = await Promise.all([import("../autopilot.mjs"), import("../../src/lib/antenna/signals.js"), import("../../src/lib/growth/clickLedger.js")]);
+  const key = `antenna:checks:${israelDay(at)}`;
+  for (let i = 0; i < 3; i++) {
+    const cur = await kvReadVersioned(key);
+    if (!cur?.ok) return;
+    const next = addCheck(cur.value, { key: itemId, at, source: "web_seller" });
+    if (!next || (await kvSwapVersioned(key, next, cur.version))) return;
+  }
 }
 
 export default createMagicHandler();

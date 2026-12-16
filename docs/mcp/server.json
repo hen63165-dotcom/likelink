@@ -1,15 +1,16 @@
 {
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "ai.likelink/radar",
   "title": "LikeLink Radar",
-  "description": "Ecommerce saturation checker, fake-discount detector and open-market product radar for AliExpress: similar-listing counts, buzz in Google's suggestions, a sealed daily price record, and anonymous buyer presses on creators' smart links.",
-  "version": "1.0.0",
-  "websiteUrl": "https://likelink2.vercel.app/keys#mcp",
+  "description": "Live e-commerce product saturation checker, fake-discount radar & daily open-market product feed.",
+  "version": "2.0.0",
+  "websiteUrl": "https://likelink.ai/api-keys",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://likelink2.vercel.app/mcp",
+      "url": "https://likelink.ai/mcp",
       "headers": [
-        { "name": "Authorization", "description": "Bearer llf_… — the free LikeLink key (https://likelink2.vercel.app/keys), needed for check_product_saturation only", "isRequired": false, "isSecret": true }
+        { "name": "Authorization", "description": "Bearer llf_... free key from https://likelink.ai/api-keys (50 requests a day). Without it: 3 tool calls a day.", "isRequired": false, "isSecret": true }
       ]
     }
   ]

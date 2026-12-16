@@ -54,8 +54,9 @@ const r1 = (x) => Math.round(x * 10) / 10;
 
 // Read by eye on the first two mornings (16.12) and kept out by name: a "[brand]" placeholder, storage drives
 // (a capacity the store cannot check), glue (a tool, the store's gate's own rule), licensed characters the
-// identity check missed, and idol groups.
-export const EXCLUDE = /\[(מותג|brand)\]|\bssd\b|hard drive|flash drive|כונן|\bglue\b|דבק|zootopia|judy\b.*\bnick|ג'ודי|kpop|k-pop|idol group|קבוצת בנות/i;
+// identity check missed, and idol groups. Maker labels the strict check let through on 16.12 (Mallard, Lihong,
+// Maruko) are kept out by name: a capitalised word cannot be told from Title Case in the store's English titles.
+export const EXCLUDE = /\b(mallard|lihong|maruko)\b|\[(מותג|brand)\]|\bssd\b|hard drive|flash drive|כונן|\bglue\b|דבק|zootopia|judy\b.*\bnick|ג'ודי|kpop|k-pop|idol group|קבוצת בנות/i;
 
 /** The morning's candidates in the simple ranking's order: read today, rising, small enough, a clean name. */
 export function candidates(pool = {}, items = {}, today, { rules = OPEN_LIST } = {}) {
