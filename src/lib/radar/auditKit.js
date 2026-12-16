@@ -23,7 +23,8 @@ import { PROVEN_BAR, fisherGreater, highCalls, radarPickOf } from "./proven.js";
 import { PROVEN } from "../growth/radarPromise.js";
 
 export const AUDIT_FORMAT = "likelink-radar-audit/1";
-export const ORIGIN = "https://likelink2.vercel.app";
+// The address people see (16.12, the completion audit: /audit named the old host as its canonical).
+export const ORIGIN = "https://likelink.ai";
 export const BLIND_TEST_READ = "2026-12-29";
 export const PINNED_KEY = Object.freeze({ kid: "8bf2d5afd249affc", pub: "4oMcOPLvIm7cQy+BLSTx41xox397CuEkvCloqZuI/tw=", since: "2026-11-27" });
 // Radar 2's key, sealed in its genesis key book on 30.11.2026 (that day's root is in Bitcoin); audit.py pins the same.

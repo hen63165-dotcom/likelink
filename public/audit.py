@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """LikeLink Radar: the reviewer's kit. Standard library only (Python 3.8+), nothing to install.
 
-    python3 audit.py                                   # reads https://likelink2.vercel.app/audit.json
-    python3 audit.py https://likelink2.vercel.app/audit.json
+    python3 audit.py                                   # reads https://likelink.ai/audit.json
+    python3 audit.py https://likelink.ai/audit.json
     python3 audit.py audit.json                        # a downloaded copy
 
 It recomputes, from the radars' published records and by the bars written in advance:
@@ -22,7 +22,7 @@ import math
 import sys
 import urllib.request
 
-DEFAULT = "https://likelink2.vercel.app/audit.json"
+DEFAULT = "https://likelink.ai/audit.json"
 PINNED_KEY = {"kid": "8bf2d5afd249affc", "pub": "4oMcOPLvIm7cQy+BLSTx41xox397CuEkvCloqZuI/tw="}
 # Radar 2's key, sealed in its genesis key book on 2026-11-30.
 PINNED_KEY_2 = {"kid": "c6149feaa7faac2c", "pub": "wY6ZTXH7LhwMhyvVdlV+6ZYs6INE5NTtQ0CPOa5yRvI="}
@@ -253,7 +253,7 @@ def check_radar2(r2):
     lines, ok = [], True
     b = r2.get("bundle")
     if not b:
-        return ["radar 2 %s: bundle missing from this kit; check it at https://likelink2.vercel.app/v2" % r2.get("latestDay")], True
+        return ["radar 2 %s: bundle missing from this kit; check it at https://likelink.ai/v2" % r2.get("latestDay")], True
     for name, passed in verify_bundle_2(b):
         lines.append("radar 2: %s %s" % (name, "PASSES" if passed else "FAILS"))
         ok &= passed
