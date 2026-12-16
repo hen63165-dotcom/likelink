@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { measureName } from "./run.mjs";
-import { OPEN_LIST, NICHES, candidates, chooseOpen, outcomesOf, withToday } from "../../radar-v3/lib/openList.js";
+import { OPEN_LIST, NICHES, EXCLUDE, candidates, chooseOpen, outcomesOf, withToday } from "../../radar-v3/lib/openList.js";
 import { identityRefusalStrict } from "../../src/lib/growth/storeGate.js";
 
 const [stateDir = "state", outDir = "out", prevPath] = process.argv.slice(2);
@@ -60,7 +60,7 @@ if (store && open.length) {
     } catch (err) { console.log(`open list: Hebrew titles unread (${String(err.message).slice(0, 60)})`); }
   }
 }
-const shown = open.filter((o) => !o.titleHe || !identityRefusalStrict(o.titleHe));
+const shown = open.filter((o) => !o.titleHe || (!identityRefusalStrict(o.titleHe) && !EXCLUDE.test(o.titleHe)));
 
 const history = withToday(prev.history || [], today, shown);
 const outcomes = outcomesOf(history.slice(1), items, today);
@@ -77,6 +77,11 @@ writeFileSync(join(outDir, "open-list.json"), JSON.stringify(doc));
 console.log(`open list ${today}: ${cands.length} rising listings, read ${tally.read} (store ${store ? "yes" : "no keys"}, suggestions ${suggest ? "open" : "closed"}) · saturated ${tally.saturated} · buzz ${tally.buzz} · unread ${tally.unread} · open ${tally.open} · shown ${shown.length}`);
 const per = {}; for (const o of open) per[o.niche] = (per[o.niche] || 0) + 1;
 console.log(`open list Hebrew titles: ${open.filter((o) => o.titleHe).length} of ${open.length} · niches before the Hebrew check: ${JSON.stringify(per)} · held back by the Hebrew title: ${open.length - shown.length}`);
-// A working-branch run prints the list itself, for a look by eye before anything is published.
-if (process.env.GITHUB_REF && process.env.GITHUB_REF !== "refs/heads/main") for (const o of shown) console.log(`  ${o.niche} · +${o.weekPct}%/wk · ${o.orders} orders · ${o.listings} similar · ₪${o.cost} → ₪${o.sale} · ${o.titleHe || o.title} · https://www.aliexpress.com/item/${o.id}.html`);
+// The trial (radar-v3/open-list-mode.json `publish: false`): the list is printed in the run's log for the owner's
+// look by eye and kept for its outcomes, and nothing reaches the site until she switches it on.
+const mode = readJson(join(process.cwd(), "radar-v3", "open-list-mode.json"), {});
+const publish = mode.publish === true && process.env.GITHUB_REF === "refs/heads/main";
+if (publish) writeFileSync(join(outDir, "publish.ok"), "1");
+console.log(`open list: ${publish ? "published" : "trial: printed here, kept off the site"}`);
+if (!publish) for (const o of shown) console.log(`  ${o.niche} · +${o.weekPct}%/wk · ${o.orders} orders · ${o.listings} similar · ₪${o.cost} → ₪${o.sale} · ${o.titleHe || o.title} · https://www.aliexpress.com/item/${o.id}.html`);
 for (const o of outcomes.slice(0, 7)) console.log(`open list of ${o.d}: read ${o.read} of ${o.rows.length} on ${o.due}, grew +${OPEN_LIST.grewPct}%: ${o.grew}`);

@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["claude/open-list**"]
-    paths: ["radar-v3/lib/openList.js", "scripts/radar-v3/open-list.mjs", ".github/workflows/open-list.yml"]
+    paths: ["radar-v3/lib/openList.js", "scripts/radar-v3/open-list.mjs", ".github/workflows/open-list.yml", "radar-v3/open-list-mode.json"]
 
 permissions:
   contents: write
@@ -39,17 +39,21 @@ jobs:
           mkdir -p state out prev
           gh release download radar --dir state --pattern state.enc --clobber
           node scripts/catalog/radar-state.mjs unpack state
-          gh release download open-list --dir prev --pattern open-list.json --clobber || echo "no earlier list"
+          gh release download open-list --dir prev --pattern open-list.json --clobber || gh release download open-list --dir prev --pattern open-list-trial.json --clobber || echo "no earlier list"
+          [ -f prev/open-list.json ] || { [ -f prev/open-list-trial.json ] && mv prev/open-list-trial.json prev/open-list.json; } || true
       - name: The list
         env:
           ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
         run: node scripts/radar-v3/open-list.mjs state out prev/open-list.json
-      - name: Publish (main only)
+      - name: Keep the history (main only)
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The history is kept from the first trial morning, so last week's outcomes are real from day one.
+          # The site copies the file only after radar-v3/open-list-mode.json says publish (publish.ok).
+          if [ ! -f out/publish.ok ]; then mv out/open-list.json out/open-list-trial.json; gh release delete-asset open-list open-list.json -y 2>/dev/null || true; gh release view open-list >/dev/null 2>&1 || gh release create open-list --prerelease --title "Morning open list" --notes "Trial: kept off the site until the owner switches it on."; gh release upload open-list out/open-list-trial.json --clobber; exit 0; fi
           gh release view open-list >/dev/null 2>&1 || gh release create open-list --prerelease --title "Morning open list" --notes "The listings rising fastest whose market is still open, and what happened to earlier lists."
           gh release upload open-list out/open-list.json --clobber

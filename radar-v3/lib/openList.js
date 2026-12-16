@@ -13,12 +13,12 @@
 //
 // Pure: no network, no file, no clock. Frozen helpers are imported read only.
 import { itemMomentum, HOT } from "../../src/lib/growth/radarOpportunity.js";
-import { FRESH, freshPhrase, isSeasonal } from "../../src/lib/growth/freshRisers.js";
+import { freshPhrase, isSeasonal } from "../../src/lib/growth/freshRisers.js";
 import { identityRefusalStrict } from "../../src/lib/growth/storeGate.js";
 
 export const OPEN_LIST = Object.freeze({
   v: 1,
-  minOrders: FRESH.minOrders,   // under 30 orders a week's growth is noise (the radar's own floor)
+  minOrders: 100,               // 16.12, the first look by eye: 31–37 orders read +170% a week and were noise
   maxOrders: 5000,              // 5,000+ orders in 30 days is saturated with no question asked (saturation.js)
   minWeekPct: HOT.risingWeek,   // +10% a week: the radar's own "rising"
   read: 60,                     // names read on the market a morning, at most
@@ -52,6 +52,11 @@ const dayNum = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000);
 const addDays = (d, n) => new Date((dayNum(d) + n) * 86_400_000).toISOString().slice(0, 10);
 const r1 = (x) => Math.round(x * 10) / 10;
 
+// Read by eye on the first two mornings (16.12) and kept out by name: a "[brand]" placeholder, storage drives
+// (a capacity the store cannot check), glue (a tool, the store's gate's own rule), licensed characters the
+// identity check missed, and idol groups.
+export const EXCLUDE = /\[(מותג|brand)\]|\bssd\b|hard drive|flash drive|כונן|\bglue\b|דבק|zootopia|judy\b.*\bnick|ג'ודי|kpop|k-pop|idol group|קבוצת בנות/i;
+
 /** The morning's candidates in the simple ranking's order: read today, rising, small enough, a clean name. */
 export function candidates(pool = {}, items = {}, today, { rules = OPEN_LIST } = {}) {
   const out = [];
@@ -63,7 +68,7 @@ export function candidates(pool = {}, items = {}, today, { rules = OPEN_LIST } =
     if (!Number.isFinite(m.weekPct) || m.weekPct < rules.minWeekPct) continue;
     if (!(m.orders >= rules.minOrders && m.orders < rules.maxOrders)) continue;
     // The strict identity check: no brand, maker's brand, seller label or model code (the store's gate, read only).
-    if (isSeasonal(e.title) || identityRefusalStrict(e.title)) continue;
+    if (isSeasonal(e.title) || identityRefusalStrict(e.title) || EXCLUDE.test(e.title)) continue;
     const phrase = freshPhrase(e.title);
     if (!phrase) continue;
     out.push({ id: e.id, title: e.title, image: e.image, link: e.link, price: e.price, niche: nicheOf(e.category, e.title), orders: m.orders, weekPct: m.weekPct, phrase });
