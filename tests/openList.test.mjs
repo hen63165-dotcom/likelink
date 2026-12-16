@@ -103,3 +103,10 @@ test("one listing per name: two sellers of the same thing are one product", () =
   const r = chooseOpen(two, Object.fromEntries(two.map((m) => [m.id, { unknown: true, reason: "OPEN", similar: 240 }])));
   assert.equal(r.open.length, 1);
 });
+
+test("the store's long /s/ affiliate links are kept (16.12: the first published list had only those)", async () => {
+  const { cleanOpenList } = await import("../src/lib/growth/openListView.js");
+  const o = { id: "1005012888999453", title: "x", link: `https://s.click.aliexpress.com/s/${"pyFri10M6l".repeat(80)}`, image: "https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg" };
+  assert.equal(cleanOpenList({ d: "2026-12-16", open: [o] }).open.length, 1);
+  assert.equal(cleanOpenList({ d: "2026-12-16", open: [{ ...o, link: "https://evil.example/s/abc" }] }).open.length, 0);
+});
