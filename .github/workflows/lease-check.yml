@@ -1,0 +1,23 @@
+name: Lease check
+# A production check of the store lease (keysHandler.mjs op=store-lease) with the real machine secret: take a
+# 2-minute lease as "radar", read the answer, give it back. No store read, nothing of a radar run touched.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/host-**"]
+    paths: [".github/workflows/lease-check.yml"]
+permissions:
+  contents: read
+jobs:
+  lease:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Take, read, give back
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: |
+          U='https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=store-lease'
+          echo "take:    $(curl -sS -m 15 -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H 'content-type: application/json' --data '{"holder":"radar","minutes":2}' "$U")"
+          echo "no auth: $(curl -sS -m 15 -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' --data '{"holder":"radar"}' "$U")"
+          echo "release: $(curl -sS -m 15 -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H 'content-type: application/json' --data '{"holder":"radar","release":true}' "$U")"
