@@ -14,7 +14,7 @@
 // Pure: no network, no file, no clock. Frozen helpers are imported read only.
 import { itemMomentum, HOT } from "../../src/lib/growth/radarOpportunity.js";
 import { FRESH, freshPhrase, isSeasonal } from "../../src/lib/growth/freshRisers.js";
-import { identityRefusal } from "../../src/lib/growth/storeGate.js";
+import { identityRefusalStrict } from "../../src/lib/growth/storeGate.js";
 
 export const OPEN_LIST = Object.freeze({
   v: 1,
@@ -37,7 +37,15 @@ export const NICHES = Object.freeze({
   kids: { he: "ילדים ותינוקות", keys: ["kids", "squishy"] },
   style: { he: "טיפוח, אופנה ותכשיטים", keys: ["beauty", "hair", "rings", "earrings", "necklaces", "bracelets", "watches", "bags", "clothing", "men", "mensocks", "mentanks"] },
 });
-export const nicheOf = (category = "") => Object.entries(NICHES).find(([, n]) => n.keys.includes(String(category)))?.[0] || "more";
+// A category the radar reads outside these keys (its world categories) is placed by the listing's own words.
+const WORDS = Object.freeze({
+  home: /\b(kitchen|cook|bath|home|house|storage|organizer|cleaning|pet|dog|cat|car|garden|lamp|light|towel|cup|bottle)\b/i,
+  gadgets: /\b(phone|usb|charger|keyboard|mouse|bluetooth|earphone|headphone|speaker|camera|smart|led|gadget|fitness|yoga|gym|sport)\b/i,
+  kids: /\b(kid|kids|baby|child|children|toddler|toy|toys|infant)\b/i,
+  style: /\b(women|woman|men|dress|sweater|cardigan|shirt|skirt|pants|jacket|coat|shoe|shoes|boots|bag|earring|earrings|necklace|bracelet|ring|jewelry|hair|makeup|beauty|nail|skin|watch)\b/i,
+});
+export const nicheOf = (category = "", title = "") => Object.entries(NICHES).find(([, n]) => n.keys.includes(String(category)))?.[0]
+  || Object.entries(WORDS).find(([, re]) => re.test(String(title)))?.[0] || "more";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const dayNum = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000);
@@ -54,10 +62,11 @@ export function candidates(pool = {}, items = {}, today, { rules = OPEN_LIST } =
     const m = itemMomentum(series);
     if (!Number.isFinite(m.weekPct) || m.weekPct < rules.minWeekPct) continue;
     if (!(m.orders >= rules.minOrders && m.orders < rules.maxOrders)) continue;
-    if (isSeasonal(e.title) || identityRefusal(e.title)) continue;
+    // The strict identity check: no brand, maker's brand, seller label or model code (the store's gate, read only).
+    if (isSeasonal(e.title) || identityRefusalStrict(e.title)) continue;
     const phrase = freshPhrase(e.title);
     if (!phrase) continue;
-    out.push({ id: e.id, title: e.title, image: e.image, link: e.link, price: e.price, niche: nicheOf(e.category), orders: m.orders, weekPct: m.weekPct, phrase });
+    out.push({ id: e.id, title: e.title, image: e.image, link: e.link, price: e.price, niche: nicheOf(e.category, e.title), orders: m.orders, weekPct: m.weekPct, phrase });
   }
   return out.sort((a, b) => b.weekPct - a.weekPct || b.orders - a.orders || (a.id < b.id ? -1 : 1));
 }

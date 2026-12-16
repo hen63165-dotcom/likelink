@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { measureName } from "./run.mjs";
 import { OPEN_LIST, NICHES, candidates, chooseOpen, outcomesOf, withToday } from "../../radar-v3/lib/openList.js";
-import { identityRefusal } from "../../src/lib/growth/storeGate.js";
+import { identityRefusalStrict } from "../../src/lib/growth/storeGate.js";
 
 const [stateDir = "state", outDir = "out", prevPath] = process.argv.slice(2);
 const readJson = (p, d) => { try { return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : d; } catch { return d; } };
@@ -56,10 +56,11 @@ if (store && open.length) {
         const he = String(p?.product_title || "").replace(/\s+/g, " ").trim();
         if (o && he) o.titleHe = he.slice(0, 120);
       }
-    } catch { /* the English title stays */ }
+      if (Number(rr?.resp_code) !== 200) console.log(`open list: Hebrew titles answered ${rr?.resp_code ?? "nothing"}`);
+    } catch (err) { console.log(`open list: Hebrew titles unread (${String(err.message).slice(0, 60)})`); }
   }
 }
-const shown = open.filter((o) => !o.titleHe || !identityRefusal(o.titleHe));
+const shown = open.filter((o) => !o.titleHe || !identityRefusalStrict(o.titleHe));
 
 const history = withToday(prev.history || [], today, shown);
 const outcomes = outcomesOf(history.slice(1), items, today);
@@ -75,7 +76,7 @@ mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "open-list.json"), JSON.stringify(doc));
 console.log(`open list ${today}: ${cands.length} rising listings, read ${tally.read} (store ${store ? "yes" : "no keys"}, suggestions ${suggest ? "open" : "closed"}) · saturated ${tally.saturated} · buzz ${tally.buzz} · unread ${tally.unread} · open ${tally.open} · shown ${shown.length}`);
 const per = {}; for (const o of open) per[o.niche] = (per[o.niche] || 0) + 1;
-console.log(`open list niches before the Hebrew check: ${JSON.stringify(per)} · held back by the Hebrew title: ${open.length - shown.length}`);
+console.log(`open list Hebrew titles: ${open.filter((o) => o.titleHe).length} of ${open.length} · niches before the Hebrew check: ${JSON.stringify(per)} · held back by the Hebrew title: ${open.length - shown.length}`);
 // A working-branch run prints the list itself, for a look by eye before anything is published.
 if (process.env.GITHUB_REF && process.env.GITHUB_REF !== "refs/heads/main") for (const o of shown) console.log(`  ${o.niche} · +${o.weekPct}%/wk · ${o.orders} orders · ${o.listings} similar · ₪${o.cost} → ₪${o.sale} · ${o.titleHe || o.title} · https://www.aliexpress.com/item/${o.id}.html`);
 for (const o of outcomes.slice(0, 7)) console.log(`open list of ${o.d}: read ${o.read} of ${o.rows.length} on ${o.due}, grew +${OPEN_LIST.grewPct}%: ${o.grew}`);
