@@ -46,7 +46,7 @@ Base: server `api` version 139 (merge e8599132) at start. Now: version 140, load
 | M5 | Measurement time, sources, certainty, limits in answers | IMPLEMENTED | `scanned_on`, `source`, `readings`, `note` fields |
 | M6 | Real product links | VERIFIED_IN_PRODUCTION | open list returns item ids and the store's own links |
 | M7 | Registry and discovery files | VERIFIED_IN_PRODUCTION | `ai.likelink/radar` active (16.12); `/.well-known/mcp-registry-auth` 200 |
-| M8 | Other platforms' free registration | OPEN | needs per-platform review; nothing registered beyond the official MCP registry |
+| M8 | Other platforms' free registration | BLOCKED (accounts) | The official MCP registry is done (`ai.likelink/radar`). Smithery, Glama and mcp.so list a server only from a signed-in account; the brief allows no new accounts. Clients that read the official registry find it there. |
 
 ## 4. Brand reliability engine
 
