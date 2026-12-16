@@ -1,0 +1,32 @@
+name: MCP client check
+# An outside MCP client (the official SDK) against the live server: initialize → tools/list → tools/call, no key.
+# Then the address check: two trial calls each carrying a made-up X-Forwarded-For, straight to the function and
+# through likelink.ai; the counter rows are read afterwards from the database to see whether the header moved them.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/host-**"]
+    paths: ["scripts/ops/mcp-client-check.mjs", ".github/workflows/mcp-client-check.yml"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir -p /tmp/sdk && cd /tmp/sdk && npm init -y >/dev/null && npm i --no-audit --no-fund @modelcontextprotocol/sdk@1.32.1 >/dev/null && cp $GITHUB_WORKSPACE/scripts/ops/mcp-client-check.mjs .
+      - name: Official SDK client, likelink.ai
+        run: cd /tmp/sdk && node mcp-client-check.mjs https://likelink.ai/mcp
+      - name: Forged X-Forwarded-For (two made-up addresses per door)
+        run: |
+          echo "runner $(curl -s https://api.ipify.org)"
+          B='{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"get_daily_open_market_products","arguments":{}}}'
+          for door in https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/mcp https://likelink.ai/mcp; do
+            for ip in 203.0.113.201 203.0.113.202; do
+              printf '%s xff=%s -> ' "$door" "$ip"
+              curl -sS -o /tmp/b -w '%{http_code} ' -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -H "x-forwarded-for: $ip" --data "$B" "$door"; head -c 160 /tmp/b; echo
+            done
+          done
