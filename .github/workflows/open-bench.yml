@@ -1,0 +1,53 @@
+name: Open trend test
+
+# 🏟️ The open trend test (docs/standard/OPEN-BENCHMARK.md): after every morning reading, the day's sealed pool
+# and the leaderboard. Reads the radar's state read only; writes only the `open-bench` pre-release, and only
+# from main. A branch run prints counts and keeps nothing.
+on:
+  workflow_run:
+    workflows: ["Trend radar"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: ["claude/open-bench**"]
+    paths: ["src/lib/standard/openBench.js", "scripts/standard/open-bench.mjs", ".github/workflows/open-bench.yml"]
+
+permissions:
+  contents: write
+  issues: read
+
+concurrency:
+  group: open-bench
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The radar's state, read only
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          mkdir -p state out
+          gh release download radar --dir state --pattern state.enc --clobber
+          node scripts/catalog/radar-state.mjs unpack state
+      - name: Pools and the leaderboard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/standard/open-bench.mjs state out
+      - name: Publish (main only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view open-bench >/dev/null 2>&1 || gh release create open-bench --prerelease --title "Open trend test" --notes "The day's sealed pools and the leaderboard. Rules: docs/standard/OPEN-BENCHMARK.md"
+          gh release upload open-bench out/pools.json out/board.json --clobber
