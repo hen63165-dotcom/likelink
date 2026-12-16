@@ -71,6 +71,8 @@ const allGroups = () => Array.from({ length: SERVE.groups }, (_, i) => String(i)
 const CACHE_MAX = 500;
 
 export const INSTANT_PER_DAY = 2;
+// A day-wide cap on instant keys across every address (16.12, the owner: the database is never flooded).
+export const INSTANT_ALL_PER_DAY = 300;
 export const TRIAL_KEY_ID = "fk_mcp_trial";
 export const hashKey = (raw) => crypto.createHash("sha256").update(String(raw)).digest("hex");
 export const newFreeKey = () => `${FREE_KEY.prefix}${crypto.randomBytes(32).toString("base64url")}`;
@@ -591,8 +593,9 @@ export function createKeysHandler({
         const who = crypto.createHash("sha256").update(`instant|${day}|${(rawEnv || process.env).AUTOPILOT_SECRET || ""}|${clientIp(req)}`).digest("hex").slice(0, 24);
         const dayKey = `keys:instant:${day}`;
         const counts = (await kvGet(dayKey)) || {};
+        if ((Number(counts._all) || 0) >= INSTANT_ALL_PER_DAY) return json({ ok: false, error: "instant_daily_capacity", message: "Today's instant keys are all issued. New keys open at midnight, Israel time." }, 429);
         if ((Number(counts[who]) || 0) >= INSTANT_PER_DAY) return json({ ok: false, error: "instant_limit", message: "Two instant keys a day from one address. Keep the key you have: it renews its 50 requests every day." }, 429);
-        await kvSet(dayKey, { ...counts, [who]: (Number(counts[who]) || 0) + 1 });
+        await kvSet(dayKey, { ...counts, [who]: (Number(counts[who]) || 0) + 1, _all: (Number(counts._all) || 0) + 1 });
         const map = await keysMap();
         const raw = newFreeKey();
         const id = `fk_${crypto.randomBytes(6).toString("hex")}`;

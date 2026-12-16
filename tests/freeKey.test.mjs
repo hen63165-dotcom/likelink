@@ -249,3 +249,20 @@ test("the MCP registry: one name under the domain, a description of at most 100 
   assert.match(readFileSync(new URL("../public/.well-known/mcp-registry-auth", import.meta.url), "utf8"), /^v=MCPv1; k=ed25519; p=[A-Za-z0-9+/]{43}=\n$/);
   assert.match(readFileSync(new URL("../src/lib/legal/documents.js", import.meta.url), "utf8"), /בדיקות מוצר, מפתחות API וסוכני AI/);
 });
+
+test("instant keys: a day-wide cap across every address answers 429 before anything is written", async () => {
+  const h = harness();
+  const { INSTANT_ALL_PER_DAY } = await import("../api/_utils/keysHandler.mjs");
+  const day = new Date(Date.now()).toISOString().slice(0, 10);
+  for (const [k] of h.kv) if (k.startsWith("keys:instant:")) h.kv.delete(k);
+  const first = await h.call({ op: "instant", method: "POST", body: { accept: true, terms: KEY_TERMS.version } });
+  assert.equal(first.code, 201);
+  const dayKey = [...h.kv.keys()].find((k) => k.startsWith("keys:instant:"));
+  h.kv.set(dayKey, { ...h.kv.get(dayKey), _all: INSTANT_ALL_PER_DAY });
+  const before = Object.keys(h.kv.get(KEYS_KEY)).length;
+  const r = await h.call({ op: "instant", method: "POST", body: { accept: true, terms: KEY_TERMS.version } });
+  assert.equal(r.code, 429);
+  assert.equal(r.body.error, "instant_daily_capacity");
+  assert.equal(Object.keys(h.kv.get(KEYS_KEY)).length, before);
+  void day;
+});
