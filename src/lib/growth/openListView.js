@@ -1,4 +1,4 @@
-// 🟢 The morning's open list on the site (radar-v3/lib/openList.js makes it; deploy-frontend copies it to
+// 🟢 The morning's open list on the site (the morning job makes it; deploy-frontend copies it to
 // /radar/open-list.json). Pure: the one way the file reaches React, and the words it is said with.
 // What IS only: how many were read, how many were already full, the open ones; a margin is "before ads and
 // shipping" at a stated markup, never a profit; a quiet morning says the work that was done and when the next is.
