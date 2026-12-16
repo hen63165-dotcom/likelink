@@ -97,3 +97,9 @@ test("the words promise nothing and use no negative word", () => {
     assert.doesNotMatch(s, /מובטח|בטוח|הכי טוב|תרוויח/u, s);
   }
 });
+
+test("one listing per name: two sellers of the same thing are one product", () => {
+  const two = [{ id: "1007000000001", niche: "more", phrase: "fishing line", price: 16 }, { id: "1007000000002", niche: "more", phrase: "fishing line", price: 16 }];
+  const r = chooseOpen(two, Object.fromEntries(two.map((m) => [m.id, { unknown: true, reason: "OPEN", similar: 240 }])));
+  assert.equal(r.open.length, 1);
+});

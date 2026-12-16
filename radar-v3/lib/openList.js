@@ -81,6 +81,7 @@ export function chooseOpen(cands = [], readings = {}, { rules = OPEN_LIST } = {}
   const tally = { read: 0, open: 0, saturated: 0, buzz: 0, unread: 0 };
   const per = {};
   const open = [];
+  const phrases = new Set(); // one listing per name: two sellers of the same fishing line are one product (16.12)
   for (const c of cands) {
     const r = readings[c.id];
     if (!r) continue;
@@ -90,7 +91,8 @@ export function chooseOpen(cands = [], readings = {}, { rules = OPEN_LIST } = {}
     if (reason === "BUZZ") { tally.buzz++; continue; }
     if (!r.unknown) { tally.unread++; continue; }
     tally.open++;
-    if ((per[c.niche] || 0) >= rules.perNiche || open.length >= rules.total) continue;
+    if ((per[c.niche] || 0) >= rules.perNiche || open.length >= rules.total || (c.phrase && phrases.has(c.phrase))) continue;
+    if (c.phrase) phrases.add(c.phrase);
     per[c.niche] = (per[c.niche] || 0) + 1;
     open.push({ ...c, listings: Number.isFinite(r.similar) ? r.similar : null, ...marginOf(c.price, rules) });
   }
