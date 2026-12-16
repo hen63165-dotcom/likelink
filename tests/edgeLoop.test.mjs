@@ -58,3 +58,15 @@ test("the page: static, canonical on likelink.ai, what IS in Hebrew, the bar pri
   const he = html.replace(/<[^>]+>/g, " ").replace(/class="en"[\s\S]*$/, "");
   assert.doesNotMatch(he, /(^|[\s(])(לא|אין|ללא)([\s,.)]|$)/);
 });
+
+test("the listing's own memory is built only from outcomes graded by that case's own morning", async () => {
+  const { withItemMemory } = await import("../src/lib/radar/edgeLoop.js");
+  const rows = [
+    { d: "2026-11-01", it: "a", y: 1 }, { d: "2026-11-02", it: "a", y: 0 },
+    { d: "2026-11-04", it: "a", y: 1 }, { d: "2026-11-05", it: "a", y: 0 },
+  ];
+  const m = withItemMemory(rows, 3);
+  assert.deepEqual(m.map((r) => [r.mn, r.mh]), [[0, 0], [0, 0], [1, 1], [2, 1]]);
+  const r = edgeReading(market());
+  assert.ok("item_memory" in r.horizons[3] && "learning_curve" in r.horizons[3]);
+});
