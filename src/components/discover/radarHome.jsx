@@ -643,7 +643,7 @@ function RadarHistory({ pulse }) {
           {facts.map((f) => (<div key={f.he} className="v2h-history-fact"><dt>{f.n}</dt><dd>{L(f.he, f.en)}</dd></div>))}
         </dl>
         <p className="v2h-history-links">
-          <a href="/ledger">{L("ספר ההוכחות הפתוח", "The open proof ledger")}</a> · <a href="/audit">{L("ערכת הבודק: לחשב בעצמכם", "The reviewer's kit: recompute it yourself")}</a> · <a href="/blindtest">{L("המבחן העיוור (התוצאה ב־29.12)", "The blind test (result on 29 Dec)")}</a>
+          <a href="/ledger">{L("ספר ההוכחות הפתוח", "The open proof ledger")}</a> · <a href="/audit">{L("ערכת הבודק: לחשב בעצמכם", "The reviewer's kit: recompute it yourself")}</a> · <a href="/edge">{L("זיכרון, למידה וחיזוי: המדידה", "Memory, learning, prediction: the measurement")}</a> · <a href="/blindtest">{L("המבחן העיוור (התוצאה ב־29.12)", "The blind test (result on 29 Dec)")}</a>
         </p>
       </div>
     </section>

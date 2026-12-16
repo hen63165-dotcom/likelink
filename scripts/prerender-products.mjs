@@ -241,6 +241,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const res = await fetch(`${PRODUCTION_ORIGIN}/api/v2/plans`, { signal: AbortSignal.timeout(8000) });
       if (res.ok) plans = await res.json();
     } catch { /* condition 5 stays in test */ }
+    // 🔁 The edge loop (src/lib/radar/edgeLoop.js; the owner, 16.12): memory, learning and prediction as one
+    // mechanism, read from the public graded cases; an unread file leaves the page out.
+    try {
+      const res = await fetch("https://hen63165-dotcom.github.io/likelink/radar/backtest.json", { signal: AbortSignal.timeout(15000) });
+      if (res.ok) {
+        const { edgeReading, edgeHtml } = await import("../src/lib/radar/edgeLoop.js");
+        const reading = edgeReading(await res.json());
+        writeFileSync(join(ROOT, "dist/edge.json"), `${JSON.stringify(reading, null, 1)}\n`);
+        writeFileSync(join(ROOT, "dist/edge.html"), edgeHtml(reading));
+      }
+    } catch { /* the page waits for a readable file */ }
     const five = fiveConditions(radarBoard, { plans });
     writeFileSync(join(ROOT, "dist/five.json"), `${JSON.stringify(five, null, 1)}\n`);
     writeFileSync(join(ROOT, "dist/five.html"), fiveHtml(five));
