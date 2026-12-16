@@ -210,6 +210,21 @@ export function KeysPage() {
         )}</p>
       </section>
 
+      <section id="mcp" className="lx-wrap mt-12" aria-labelledby="keys-mcp">
+        <h2 id="keys-mcp" className="lx-display text-[26px] md:text-[34px]">{L("חיבור לסוכני AI (MCP)", "Connect AI agents (MCP)")}</h2>
+        <p className="mt-3 max-w-[64ch] text-[15px] leading-7">{L("סוכני AI כמו Claude, ChatGPT ו־Cursor מתחברים לראדאר בכתובת אחת, ושואלים אותו בעצמם: האם השוק של מוצר רווי, האם מבצע אמיתי, ומה פתוח הבוקר. הבדיקה החיה משתמשת במפתח החינמי שלמעלה.", "AI agents such as Claude, ChatGPT and Cursor connect to the radar at one address and ask it themselves: is a product's market saturated, is a discount real, what is open this morning. The live check uses the free key above.")}</p>
+        <pre dir="ltr" className="mt-3 overflow-x-auto rounded-2xl p-4 text-[13px]" style={{ background: "#0b0b0b", color: "#e2e8f0" }}>{`{
+  "mcpServers": {
+    "likelink-radar": {
+      "type": "http",
+      "url": "https://likelink2.vercel.app/mcp",
+      "headers": { "Authorization": "Bearer llf_…" }
+    }
+  }
+}`}</pre>
+        <p className="lx-mute mt-2 text-[13px]" dir="ltr">get_open_market_products · check_product_saturation · verify_deal_authenticity · get_buyer_click_signal</p>
+      </section>
+
       <section className="lx-wrap mt-12" aria-labelledby="keys-paid">
         <div className="lx-card p-5" style={{ boxShadow: "none", border: "1px solid var(--lx-line-strong)" }}>
           <h2 id="keys-paid" className="flex items-center gap-2 text-[20px] font-black"><Lock size={18} aria-hidden="true" /> {L("התחזיות החתומות: למנויים בתשלום", "The sealed forecasts: for paying subscribers")}</h2>

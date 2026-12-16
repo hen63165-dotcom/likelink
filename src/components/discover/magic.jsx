@@ -28,6 +28,7 @@ import { withBase } from "../../lib/basePath.js";
 import { askAfterLink, inputOf as linkInputOf } from "../../lib/v2/trapCheck.js";
 import { OpenList, useOpenList } from "./OpenList.jsx";
 import { isFull, quickMargin } from "../../lib/growth/openListView.js";
+import { SmartLink } from "./SmartLink.jsx";
 
 const STEPS = [
   ["באפליקציה של אליאקספרס, בטיקטוק או באינסטגרם: „שיתוף” ← „העתקת קישור”", "In AliExpress, TikTok or Instagram: Share → Copy link"],
@@ -927,6 +928,7 @@ export function MagicPage({ graph }) {
               {state.deal?.verdict?.state === "UNTRACKED" ? <p className="mt-2 text-[13.5px] font-bold leading-6">{L("את הראשונה שבודקת את המוצר הזה. הוספה למעקב מתחילה לרשום את המחיר שלו מהיום, ותקבלי הודעה כשהוא יורד באמת.", "You're the first to check this product. Following it starts its price record today, with an alert when it really drops.")}</p> : null}
               {report.item.id ? <Go to={`/watch?u=${encodeURIComponent(state.link)}`} className="lx-btn lx-btn-ghost mt-3" style={{ display: "inline-flex" }}>{L("👀 הוספה למעקב מחיר: הודעה לטלפון כשהמחיר יורד באמת", "👀 Follow the price: a phone alert when it really drops")}</Go> : null}
               <HypeMeter hype={state.hype} title={report.item.title} link={state.link} />
+              {report.verdict !== "STOP" ? <SmartLink link={state.link} verdict={state.deal?.verdict?.state || null} /> : null}
               <FullToOpen hype={state.hype} />
               {report.item.currency === "ILS" ? <QuickMargin price={report.item.price} /> : null}
 

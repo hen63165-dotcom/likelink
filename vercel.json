@@ -194,6 +194,14 @@
       "destination": "/api/google-feed?kind=story&id=:id"
     },
     {
+      "source": "/k/:code",
+      "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=link&op=go&c=:code"
+    },
+    {
+      "source": "/mcp",
+      "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=mcp"
+    },
+    {
       "source": "/out/:id",
       "destination": "https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=out&p=:id"
     },
