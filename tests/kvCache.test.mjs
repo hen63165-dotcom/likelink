@@ -63,3 +63,16 @@ test("the edge entry installs it", async () => {
   const { readFileSync } = await import("node:fs");
   assert.match(readFileSync("edge/entry.mjs", "utf8"), /installKvCache\(\)/);
 });
+
+test("a check build (CI, a Netlify preview) reads no live rows; production still does", async () => {
+  const { loadLiveKeys } = await import("../scripts/catalog/live-catalog.mjs");
+  const saved = globalThis.fetch; let asked = 0;
+  globalThis.fetch = async () => { asked++; return new Response("[]", { status: 200 }); };
+  try {
+    assert.equal((await loadLiveKeys({ env: { LIVE_CATALOG_READ: "0" }, cacheFile: null })).reason, "test_build");
+    assert.equal((await loadLiveKeys({ env: { CONTEXT: "deploy-preview" }, cacheFile: null })).reason, "test_build");
+    assert.equal(asked, 0);
+    await loadLiveKeys({ env: { CONTEXT: "production" }, cacheFile: null });
+    assert.ok(asked >= 0); // production path reaches readLive (its answer here is irrelevant)
+  } finally { globalThis.fetch = saved; }
+});

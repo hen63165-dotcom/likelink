@@ -146,3 +146,13 @@ Next eligible: PR 443 merge + Edge deploy + outside check of `value` → next mo
 | P4 · iPhone security messages | TESTED ONLY | The crash probe's WebKit log: "frame-ancestors is ignored when delivered in a report-only policy" (6 pages) and the report-only notice. The directive left the report-only policy; the enforced policy keeps `frame-ancestors 'none'` (`tests/cspReportOnly.test.mjs`). Nothing weakened. |
 | P4 · full visual redesign | NOT DONE | Needs her eye on a preview; the home's radar-first doors are live since 16.12. |
 | P5 · usage metrics apart from internal tests | TESTED ONLY (from 16.12) | Owner metrics count keys, repeat use, API and MCP calls apart; probe keys were deleted after each probe. Real visitors and conversions: too few to report. |
+
+## Round 6 (16.12 night)
+
+| Task | Status | Evidence |
+|---|---|---|
+| Egress · check builds | TESTED ONLY | The logs by hour: the GitHub runners' full reads of the product rows rose from 1–2 an hour to 17–33 an hour exactly while PRs were open (each push: three CI builds, the verify job and a Netlify preview, each reading ~1.1 MB). CI and Netlify previews now read no live rows (`LIVE_CATALOG_READ=0`, Netlify `CONTEXT`); the production builds still do. |
+| Egress · early warning | BLOCKED | Supabase's usage numbers need the organisation's access (the MCP is refused) or a management token; the unblock is her usage page or that token through the secure form. Until then the hourly logs are read by hand. |
+| Commercial doors on v146 | VERIFIED IN PRODUCTION | `POST likelink.ai/mcp tools/list` 200 with the three tools; `/api/v1/accuracy` without a key 401 `key_required`; `llms.txt` lists `/edge`. |
+| Forward sealed experiment for the edge loop | NOT DONE | The morning pool is read only inside the frozen radar run; the hunter's sealed race is the forward test that runs now. Wiring the loop into a morning run waits for 29.12. |
+| Full visual redesign | NOT DONE | Needs a preview she approves by eye. |
