@@ -55,6 +55,11 @@ if (store && open.length) {
         const o = open.find((x) => x.id === String(p?.product_id || ""));
         const he = String(p?.product_title || "").replace(/\s+/g, " ").trim();
         if (o && he) o.titleHe = he.slice(0, 120);
+        // The store's own facts from the same answer (no extra call): its positive-feedback share, said as the store
+        // gives it (a percentage, never turned into stars), and the store's id (an identifier, never a brand claim).
+        const rate = Number(String(p?.evaluate_rate ?? "").replace("%", ""));
+        if (o && Number.isFinite(rate) && rate > 0 && rate <= 100) o.rate = rate;
+        if (o && /^\d{3,20}$/.test(String(p?.shop_id ?? ""))) o.shop = String(p.shop_id);
       }
       if (Number(rr?.resp_code) !== 200) console.log(`open list: Hebrew titles answered ${rr?.resp_code ?? "nothing"}`);
     } catch (err) { console.log(`open list: Hebrew titles unread (${String(err.message).slice(0, 60)})`); }

@@ -21,6 +21,8 @@ export function cleanOpenList(raw) {
     id: String(o.id), title: text(o.titleHe || o.title, 120), image: String(o.image), link: String(o.link),
     niche: /^[a-z]+$/.test(String(o.niche || "")) ? o.niche : "more",
     weekPct: num(o.weekPct), orders: num(o.orders), listings: num(o.listings), cost: num(o.cost), sale: num(o.sale), margin: num(o.margin), markup: num(o.markup),
+    rate: num(o.rate) !== null && num(o.rate) > 0 && num(o.rate) <= 100 ? num(o.rate) : null,
+    shop: /^\d{3,20}$/.test(String(o.shop ?? "")) ? String(o.shop) : null,
   }));
   const outcomes = (Array.isArray(raw.outcomes) ? raw.outcomes : []).filter((x) => DAY.test(String(x?.d || ""))).slice(0, 7).map((x) => ({
     d: x.d, due: DAY.test(String(x.due || "")) ? x.due : null, read: num(x.read) || 0, grew: num(x.grew) || 0,

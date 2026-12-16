@@ -73,6 +73,8 @@ const CACHE_MAX = 500;
 export const INSTANT_PER_DAY = 2;
 // A day-wide cap on instant keys across every address (16.12, the owner: the database is never flooded).
 export const INSTANT_ALL_PER_DAY = 300;
+// At most this many instant keys are stored; past it new ones are refused, never an old one removed (16.12).
+export const INSTANT_STORE_MAX = 20_000;
 export const TRIAL_KEY_ID = "fk_mcp_trial";
 export const hashKey = (raw) => crypto.createHash("sha256").update(String(raw)).digest("hex");
 export const newFreeKey = () => `${FREE_KEY.prefix}${crypto.randomBytes(32).toString("base64url")}`;
@@ -659,16 +661,23 @@ export function createKeysHandler({
         const id = `fk_${crypto.randomBytes(6).toString("hex")}`;
         const rec = { id, prefix: raw.slice(0, 8), userId: null, anon: true, createdAt: new Date(t).toISOString(), terms: KEY_TERMS.version };
         // Added to the map by compare-and-swap: a key another request added a moment before is never written over.
+        // No key is ever removed to make room (the terms give a key no end date): a full store refuses new keys.
         const added = await update(KEYS_KEY, (m) => {
-          const map = { ...objOf(m), [hashKey(raw)]: rec };
-          // Bounded: past 20,000 instant keys the oldest instant ones go first; account keys and the trial key stay.
-          const anon = Object.entries(map).filter(([, r]) => r?.anon && !r.trial).sort((a, b) => String(a[1].createdAt).localeCompare(String(b[1].createdAt)));
-          for (const [hh] of anon.slice(0, Math.max(0, anon.length - 20_000))) delete map[hh];
-          return { value: map };
+          const cur = objOf(m);
+          if (Object.values(cur).filter((r) => r?.anon && !r.trial).length >= INSTANT_STORE_MAX) return { refuse: "instant_store_full" };
+          return { value: { ...cur, [hashKey(raw)]: rec } };
         });
-        if (!added.ok) return storageDown(json);
-        const back = await keysMap();
-        if (!back[hashKey(raw)]) return json({ ok: false, error: "storage_failed" }, 500);
+        if (!added.ok) {
+          // The allowance taken above is given back, so a failed save never costs a key the person did not get.
+          const back = await update(dayKey, (c) => {
+            const counts = objOf(c);
+            const mine = Number(counts[who]) || 0;
+            if (mine <= 0) return null;
+            return { value: { ...counts, [who]: mine - 1, _all: Math.max(0, (Number(counts._all) || 0) - 1) } };
+          }).catch(() => ({ ok: false }));
+          if (added.refuse === "instant_store_full") return json({ ok: false, error: "instant_store_full", released: back.ok === true, message: "Instant keys are at capacity. Keys already issued keep working. Sign in to take an account key." }, 503);
+          return json({ ok: false, error: "storage_unavailable", released: back.ok === true, message: { he: "המפתח לא נשמר, ולכן לא נוצר. המכסה של היום הוחזרה; אפשר לנסות שוב בעוד דקה.", en: "The key could not be saved, so none was issued. Today's allowance was given back; try again in a minute." } }, 503);
+        }
         return json({ ok: true, id, key: raw, prefix: raw.slice(0, 8), perDay: FREE_KEY.perDay, mcp: "https://likelink.ai/mcp" }, 201);
       }
       if (op === "mine" || op === "create" || op === "revoke") {

@@ -4,7 +4,7 @@ One row per requirement. Statuses are never interchanged:
 IMPLEMENTED (code merged) · TESTED (automated tests pass) · VERIFIED_IN_PRODUCTION (seen on the live system from outside) ·
 PENDING_MEASUREMENT (built; needs data that does not exist yet) · BLOCKED (cannot be done; the blocker named) · OPEN (not started).
 
-Base: server `api` version 139 (merge e8599132) at start. Now: version 140, loader → merge `c03e2dec` (PR 441), bundle sha256 `6e75b1bb…`.
+Base: server `api` version 139 (merge e8599132) at start. Then 140 (PR 441, merge `c03e2dec`), 141 (PR 442, merge `1c16b991`, bundle `ee6809bb…`). The continuation round (PR 443) is recorded below with its own version once deployed.
 
 ## 1. Keys: the race in keysHandler.mjs (e8599132, lines 593–609)
 
@@ -17,6 +17,8 @@ Base: server `api` version 139 (merge e8599132) at start. Now: version 140, load
 | K5 | Separate server instances | Counting lives in the database row, not in memory | IMPLEMENTED | CAS on `kv` (updated_at trigger) |
 | K6 | Deleting a key or redeploying does not reset quotas | Counters are per day in kv, independent of keys and deploys | IMPLEMENTED | `keys:instant:<day>`, `keys:free:usage`, `mcp:*:<day>` |
 | K7 | Storage failure stops issuing | A failed read → 503 `storage_unavailable`, nothing written, store never asked | TESTED | test "a storage failure fails closed"; MCP test "fails closed" |
+| K9 | No allowance lost without a key (reservation and save are two steps) | IMPLEMENTED, TESTED | A failed key save gives the day's allowance back by compare-and-swap (`released: true`); test "a failed key save gives the day's allowance back" |
+| K10 | No silent invalidation of issued keys | IMPLEMENTED, TESTED | The 20,000 eviction is removed (the terms give a key no end date; a key is stopped only for misuse). A full store answers 503 `instant_store_full` and keeps every key; test "a full instant-key store refuses new keys" |
 | K8 | Limit holds per real address | — | VERIFIED_IN_PRODUCTION, with a named limit | One machine behind several public IPv4 addresses (GitHub's NAT pool, run 49856…) gets one allowance per address; IPv6 counted per /64; the 300-a-day cap bounds the total |
 
 ## 2. Quotas and resources
@@ -31,7 +33,7 @@ Base: server `api` version 139 (merge e8599132) at start. Now: version 140, load
 | Q6 | 20,000 keyed calls/day (breaker) | TESTED | same |
 | Q7 | Reset by Israel day | IMPLEMENTED | `israelDay` in every counter key |
 | Q8 | Keys stored as SHA-256 only, never logged | VERIFIED_IN_PRODUCTION | `keys:free` rows hold hashes; probe logs mask the key |
-| Q9 | Store (AliExpress) allowance apart from users' | IMPLEMENTED | 1,000 store reads/day for all keys (`FREE_KEY.globalPerDay`), counted before the read; no store reads during the radar's morning (05:40–07:40 UTC). AliExpress's own account quota is not published to us: PENDING_MEASUREMENT |
+| Q9 | Store (AliExpress) allowance apart from users' | IMPLEMENTED (internal limits); external quota BLOCKED | Internal: 1,000 store reads/day for all keys (`FREE_KEY.globalPerDay`), counted before the read; no key store reads 05:40–07:40 UTC (the radar's morning). Observed (production receipt on `radar:board`, run of 15.12): 697 AliExpress requests, 6 refused `err_ApiCallLimit`; 49 such refusals over the last 30 runs; valid-answer rate 99.7%. AliExpress publishes no daily number to this account; confirming it needs the owner's Open Platform console. The hunter and shelf run partly after 07:40 UTC, so the key reads share the account then (bounded by the 1,000/day cap). |
 | Q10 | No key → cached data only, no live store read, no new tracking | VERIFIED_IN_PRODUCTION | SDK run: `check_product_saturation` without key → `NOT_IN_CACHE`; `verify_deal_authenticity` → `tracking_started: false` |
 | Q11 | Pricing, key validity, user rights unchanged | IMPLEMENTED | nothing changed there |
 
@@ -52,7 +54,7 @@ Base: server `api` version 139 (merge e8599132) at start. Now: version 140, load
 
 | ID | Requirement | Status | Evidence / blocker |
 |---|---|---|---|
-| B1 | Official-store evidence, seller verification, brand attribution | BLOCKED (data) | The AliExpress affiliate API (the only legal door) returns no official-store, seller-verification or brand-authorization field; the store's pages answer servers with a slider check, which is never worked around. Without a field, any "official" verdict would be invented. |
+| B1 | Official-store evidence, seller verification, brand attribution | PARTIAL: store id IMPLEMENTED; official-store BLOCKED (data) | The open list now keeps the store's `shop_id` (MCP `store_id`, `value.brand.store_id`), an identifier only. `official_store` is always `UNVERIFIED`. | The AliExpress affiliate API (the only legal door) returns no official-store, seller-verification or brand-authorization field; the store's pages answer servers with a slider check, which is never worked around. Without a field, any "official" verdict would be invented. |
 | B2 | Brand named → warning; unbranded look kept | IMPLEMENTED (existing) | `identityRefusal`, `hasBrandName` warning on /magic; counterfeit/replica wording refused |
 | B3 | "Cannot verify" shown when data is missing | IMPLEMENTED (existing) | /magic says a brand-name item is unchecked |
 
@@ -60,6 +62,7 @@ Base: server `api` version 139 (merge e8599132) at start. Now: version 140, load
 
 | ID | Requirement | Status | Evidence / blocker |
 |---|---|---|---|
+| V1a | Evidence-based value engine | IMPLEMENTED, TESTED | `src/lib/growth/valueCheck.js` inside `verify_deal_authenticity` (`value`): the price record's verdict + the store's positive-feedback % + 30-day orders + weekly growth + similar listings, bars 95%/300 (the deal gate's); verdicts GOOD_VALUE_BY_EVIDENCE / PRICE_GOOD_QUALITY_SIGNALS_WEAK / PRICE_GOOD_QUALITY_UNMEASURED / NOT_A_DEAL_NOW / INSUFFICIENT_EVIDENCE; `tests/valueCheck.test.mjs`. Feedback % and store id come from the open-list scan's existing productdetail.get answer (no extra store call) and appear from the next morning's list: PENDING_MEASUREMENT until then. |
 | V1 | Rating 4.8+ and review counts | BLOCKED (data) | The affiliate API returns `evaluate_rate` (positive feedback %), no star rating and no review count. A "4.8" filter cannot be measured. Mapping positive % to stars would be a new rule: her decision. |
 | V2 | Real price vs usual, history | IMPLEMENTED (existing) | `dealVerdict` on the radar's sealed daily record; MCP `verify_deal_authenticity` |
 | V3 | Unsaturated market, demand trend | IMPLEMENTED (existing) | open list, saturation rule |
@@ -78,7 +81,7 @@ Base: server `api` version 139 (merge e8599132) at start. Now: version 140, load
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
 | S1 | Radar first, three doors | VERIFIED_IN_PRODUCTION (PR 439) | first paint `href="/api-keys"`, doors on the home |
-| S2 | Apple-level simplicity redesign | OPEN | not started this round; the security fixes came first by the order of work |
+| S2 | Radar-first first screen | IMPLEMENTED, TESTED (browser) | One sentence of what the radar does; this morning's real scan (read / crowded / open, up to 3 products with their measured numbers, from `open-list.json`; nothing shown when the file is unread); three journeys by audience (buyers & sellers, creators, developers & AI agents). Chromium at 1366×900 and 390×844 with the real 16.12 list: 3 products, 0 px horizontal overflow, 0 page errors, all three doors answer 200. A deeper visual system pass of the rest of the home is not done. |
 | S3 | /shop, keys page, pricing in account kept | VERIFIED_IN_PRODUCTION | 200 on each (probe 49836422572) |
 
 ## 8. Organic exposure
@@ -87,14 +90,16 @@ Base: server `api` version 139 (merge e8599132) at start. Now: version 140, load
 |---|---|---|---|
 | G1 | canonical, sitemap, robots, llms.txt, 308 | VERIFIED_IN_PRODUCTION (PR 438) | 308 likelink2 → likelink.ai; canonicals on likelink.ai |
 | G2 | Search Console | BLOCKED (her step) | not connected to this session |
+| G3 | llms.txt opens with the radar | IMPLEMENTED | first paragraph: what the radar does, the three doors, the MCP server and registry name, stars/reviews named as outside the source data |
+| G4 | Registry and discovery files live | VERIFIED_IN_PRODUCTION | registry search returns `ai.likelink/radar` (2025-12-11 schema, streamable-http); `/.well-known/mcp-registry-auth`, `/llms.txt`, `/sitemap-pages.xml` all 200 from likelink.ai (pg_net, 16.12) |
 
 ## 9. Business measurement
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
 | D1 | Visits, sources, product clicks, purchases | IMPLEMENTED (existing) | `op=metrics` (`growthMetrics`) |
-| D2 | Keys issued, keys in use, MCP calls, repeat use | IMPLEMENTED, TESTED | `src/lib/growth/apiMetrics.js` in `op=metrics` (`api`), owner only, counts only |
-| D3 | Unique visitors | BLOCKED (privacy design) | no visitor id is stored by design; sessions only |
+| D2 | Keys issued, keys in use, MCP calls, repeat use | IMPLEMENTED, TESTED, deployed (v141); the owner's view itself NOT VERIFIED (needs her sign-in) — the door answers 401 to anyone else (checked) | `src/lib/growth/apiMetrics.js` in `op=metrics` (`api`), owner only, counts only |
+| D3 | Unique visitors | BLOCKED (privacy design) | No visitor id is stored, by design. Measured: visits = one `landing` per browser session (`trackLanding`), product views, exits to the store (clicks), purchases from the store's own report. Users = account holders only. Repeat API use = keys used today that were created earlier. An aggregate unique-visitor count would need a persistent id or fingerprint: not built. |
 | D4 | Separate test / internal / bot traffic | IMPLEMENTED (partial) | bots dropped (`BOT_UA`); the MCP trial key excluded; test traffic named in this ledger and deleted |
 
 ## 10. Release
@@ -107,4 +112,4 @@ Base: server `api` version 139 (merge e8599132) at start. Now: version 140, load
 
 ## Continuation checkpoint
 
-Next eligible: D2 PR merge + deploy → S2 (site redesign, show her first) → M8. B1/V1 wait for a data source or her rule decision.
+Next eligible: PR 443 merge + Edge deploy + outside check of `value` → next morning: confirm `rate`/`shop` in open-list.json → a fuller design pass of the rest of the home (with her eye). V1 (stars) and B1 (official store) stay BLOCKED by the source's data.

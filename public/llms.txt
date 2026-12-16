@@ -1,6 +1,6 @@
 # LikeLink
 
-> LikeLink is a Hebrew-first studio for creators: product pages, tracking links and content drafts (hooks, scripts, captions) for products they recommend. It does not promise sales, income or traffic, and it does not post to social networks on a creator's behalf without explicit approval per post.
+> LikeLink Radar reads e-commerce demand every morning and tells buyers, sellers, creators and AI agents three things about a product: whether its market is still open or already saturated, whether a "sale" price is real against the radar's own daily price record, and which rising products have an open market today. Every forecast is sealed in advance and graded in public, misses included. Three doors: a product and price check (https://likelink.ai/magic), smart links for creators (https://likelink.ai/magic#smart-link), and API & MCP keys for developers and agents (https://likelink.ai/api-keys; MCP server https://likelink.ai/mcp, registry name ai.likelink/radar). Star ratings and review counts are not part of the source data; the store's positive-feedback share is reported as a percentage. The shop is at https://likelink.ai/shop.
 
 ## Start here
 
