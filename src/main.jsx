@@ -6,10 +6,10 @@ import './index.css'
 // redesign ships with every production build. Keep in sync with the
 // /public/luxury.css copy that index.html & login.html also load via <link>.
 import './luxury.css'
-// LikeLink2 Studio — dark premium command-center surface (2026 redesign).
+// LikeLink Studio — dark premium command-center surface (2026 redesign).
 import './studio.css'
 import './studio-home.css'
-// LikeLink2 public site — editorial commerce design system (scoped to .lx).
+// LikeLink public site — editorial commerce design system (scoped to .lx).
 import './public.css'
 // AURA phase 1: the shell's additions (the saved drawer, the header's counts, the top line), after the editorial look.
 import './aura.css'

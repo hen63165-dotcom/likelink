@@ -5,7 +5,7 @@ import { getSessionToken } from '../../lib/auth.js';
 import { toHebrewError } from '../../lib/errorMessages.js';
 
 const messages = {
-  UNAUTHENTICATED: 'נדרשת התחברות מאובטחת ל־LikeLink2.',
+  UNAUTHENTICATED: 'נדרשת התחברות מאובטחת ל־LikeLink.',
   PAYMENT_PROVIDER_REQUIRED: 'התשלום עדיין אינו מופעל. הסטודיו נשאר זמין.',
   PAYMENT_STORAGE_REQUIRED: 'התשלום טרם הופעל בענן. לא בוצע חיוב.',
   PAYMENT_RECONCILIATION_REQUIRED: 'ממתינים לאימות התשלום. אין לבצע תשלום נוסף; אפשר לרענן את הסטטוס.',
@@ -69,7 +69,7 @@ export default function StudioCheckout() {
     finally { lock.current = false; setBusy(false); }
   }
   return <section dir="rtl" className="rounded-2xl p-4 my-5 border" style={{ borderColor: 'var(--border)', background: 'var(--bg-elevated)' }}>
-    <h2 className="disp text-lg font-bold">LikeLink2 · חבילות Studio</h2>
+    <h2 className="disp text-lg font-bold">LikeLink · חבילות Studio</h2>
     <p className="text-xs text-muted mt-2">מנוי חודשי או שנתי. החיוב מתבצע בדף הרשמי המאובטח של PayPal, והמנוי מופעל רק לאחר אישור שרת מאומת.</p>
     <label className="block text-sm my-3">תקופת גישה
       <select aria-label="תקופת גישה" value={period} onChange={e => setPeriod(e.target.value)} disabled={busy} className="surface rounded-lg p-2 mx-2">

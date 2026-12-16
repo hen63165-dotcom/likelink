@@ -57,12 +57,12 @@ export function JoinPage({ graph }) {
           <p className="lx-kicker mb-3"><Sparkles size={14} aria-hidden="true" /> {L("ליוצרות וליוצרים", "For creators")}</p>
           <h1 className="lx-profile-name">{L("הקישור בביו שלך, כחנות קטנה בעברית", "Your link in bio, as a small shop")}</h1>
           <p className="lx-profile-bio" style={{ fontSize: 16 }}>
-            {L("ב־LikeLink2 כל מה שאת ממליצה עליו נכנס לדף אחד: פוסטים עם סרטון, וכל מוצר עם קישור ישיר לחנות. בעברית, ומתחילים בחינם.", "On LikeLink2 everything you recommend lives on one page: video posts, each product with a direct store link. In Hebrew, and free to start.")}
+            {L("ב־LikeLink כל מה שאת ממליצה עליו נכנס לדף אחד: פוסטים עם סרטון, וכל מוצר עם קישור ישיר לחנות. בעברית, ומתחילים בחינם.", "On LikeLink everything you recommend lives on one page: video posts, each product with a direct store link. In Hebrew, and free to start.")}
           </p>
           {paused ? <p role="status" className="lx-profile-facts" style={{ maxWidth: "52ch" }}>{he ? CLOUD_PAUSED_HE : "Opening a Studio is back soon. Write to us and we will open your page with you."}</p> : null}
           <div className="lx-profile-actions mt-6">
             {cta}
-            <ShareButton path={JOIN_PATH} title={L("דף יוצרת ב־LikeLink2", "A creator page on LikeLink2")} variant="button" />
+            <ShareButton path={JOIN_PATH} title={L("דף יוצרת ב־LikeLink", "A creator page on LikeLink")} variant="button" />
           </div>
         </div>
       </section>

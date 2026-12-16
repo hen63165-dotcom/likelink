@@ -61,7 +61,7 @@ export default function MarketingHub({ product, sellerId, onClose, video, showTo
       <div className="ll-card w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl p-5 md:p-6">
         <div className="flex items-start justify-between gap-4 border-b pb-4" style={{ borderColor: "var(--border)" }}>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[.18em]" style={{ color: "var(--accent)" }}>LikeLink2 Distribution</p>
+            <p className="text-[10px] font-black uppercase tracking-[.18em]" style={{ color: "var(--accent)" }}>LikeLink Distribution</p>
             <h2 className="mt-1 text-2xl font-black" style={{ color: "var(--text)" }}>מרכז יצירה והפצה</h2>
             <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>הכיני תוכן, שתפי ידנית, או חברי AutoPilot לפרסום חיצוני אמיתי.</p>
           </div>

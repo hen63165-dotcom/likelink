@@ -3,7 +3,7 @@
 // its own calls, plus the Israel gap (src/lib/growth/israelGap.js: is it already searched in
 // Hebrew here?) and the opportunity window. The board comes from .github/workflows/trend-radar.yml
 // (board.json next to the site) and passes radarBoard.js sanitizeBoard before anything renders.
-// Free during the trial. The store buttons are LikeLink2's tracked links, with the
+// Free during the trial. The store buttons are LikeLink's tracked links, with the
 // disclosure above them; an exit is one click event (med "radar") in the owner's numbers.
 import { radarSide } from "../../lib/growth/radarField.js";
 import { scorecard } from "../../lib/growth/radarScorecard.js";
@@ -695,7 +695,7 @@ function PicksBox({ board }) {
         </div>
       ) : null}
       <p className="mt-2 text-[14px] font-extrabold" style={{ color: "#fbbf24" }}>{lead}</p>
-      {radarToday && name(radarToday.concept) ? <p className="mt-1 flex flex-wrap items-center gap-2 text-[14px]">{L(`🤖 הבחירה של הרדאר היום: ${name(radarToday.concept)} · הציון ב־${dm(radarToday.due)}`, `🤖 The radar's pick today: ${name(radarToday.concept)} · graded ${dm(radarToday.due)}`)}{radarToday.rid ? <ShareButton path={`/radar?r=${radarToday.rid}#duel`} title={L(`🤖 הרדאר של LikeLink2 בחר היום את ${name(radarToday.concept)}, חתום מראש בביטקוין. הציון בפומבי ב־${dm(radarToday.due)}. יש לך חוש שישי לטרנדים?`, `LikeLink2's radar picked ${name(radarToday.concept)} today, sealed in advance in Bitcoin; graded in public on ${dm(radarToday.due)}.`)} /> : null}</p> : null}
+      {radarToday && name(radarToday.concept) ? <p className="mt-1 flex flex-wrap items-center gap-2 text-[14px]">{L(`🤖 הבחירה של הרדאר היום: ${name(radarToday.concept)} · הציון ב־${dm(radarToday.due)}`, `🤖 The radar's pick today: ${name(radarToday.concept)} · graded ${dm(radarToday.due)}`)}{radarToday.rid ? <ShareButton path={`/radar?r=${radarToday.rid}#duel`} title={L(`🤖 הרדאר של LikeLink בחר היום את ${name(radarToday.concept)}, חתום מראש בביטקוין. הציון בפומבי ב־${dm(radarToday.due)}. יש לך חוש שישי לטרנדים?`, `LikeLink's radar picked ${name(radarToday.concept)} today, sealed in advance in Bitcoin; graded in public on ${dm(radarToday.due)}.`)} /> : null}</p> : null}
       {(duel?.recent || []).filter((r) => r.result).slice(0, 3).map((r) => <p key={r.at + r.concept} className="mt-1 text-[13px]" style={{ opacity: 0.9 }}>{dm(r.at)} · {name(r.concept) || r.concept} · {RESULT_HE[r.result]} ({r.growth > 0 ? "+" : ""}{r.growth}%)</p>)}
       <button type="button" onClick={() => { if (box.current) { box.current.open = true; box.current.scrollIntoView({ behavior: "smooth", block: "start" }); } }} className="lx-btn mt-3" style={{ minHeight: 48, background: "#fbbf24", color: "#0b0b0b", fontWeight: 900 }}>{L("🔮 לבחור את שלי", "🔮 Make my pick")}</button>
     </div>
@@ -767,7 +767,7 @@ function Verdict({ board, gated = false }) {
   const v = verdictOf({ ledger: board.early.ledger || [], concepts: board.concepts || [], day });
   const ledger = board.early.ledger || [];
   const name = (id) => (board.concepts || []).find((c) => c.id === id)?.he || id;
-  const shareTitle = (e) => L(`הרדאר של LikeLink2 קבע ב־${dm(e.at)}: ${e.concept.he} מתחיל לעלות. הקביעה חתומה מראש בביטקוין, והציון יתפרסם בפומבי ב־${dm(e.due)}.`, `LikeLink2's radar called it on ${dm(e.at)}: ${e.concept.he} is starting to rise. Sealed in advance in Bitcoin; graded in public on ${dm(e.due)}, hit or miss.`);
+  const shareTitle = (e) => L(`הרדאר של LikeLink קבע ב־${dm(e.at)}: ${e.concept.he} מתחיל לעלות. הקביעה חתומה מראש בביטקוין, והציון יתפרסם בפומבי ב־${dm(e.due)}.`, `LikeLink's radar called it on ${dm(e.at)}: ${e.concept.he} is starting to rise. Sealed in advance in Bitcoin; graded in public on ${dm(e.due)}, hit or miss.`);
   return (
     <section className="lx-wrap mt-8" id="verdict">
       <div className="lx-card lx-rdr-panel p-5 md:p-6">
@@ -916,7 +916,7 @@ function Envelopes({ list, onOpen, anchored = new Set() }) {
     const what = L(ENVELOPE_BOOK[e.book][0].replace(/^\S+\s/, ""), ENVELOPE_BOOK[e.book][1].replace(/^\S+\s/, ""));
     const where = e.area && AREA_HE[e.area] ? L(` בתחום ${AREA_HE[e.area]}`, "") : "";
     const moved = Number.isFinite(e.change) && e.change > 0 ? L(` ומאז ההזמנות עלו +${e.change}%`, ` and its orders are up +${e.change}% since`) : "";
-    return L(`✉️ ברדאר של LikeLink2 יש מעטפה חתומה: ${what}${where}. הרדאר חתם עליה בביטקוין ב־${dm(e.sealed)}${moved}. היא נפתחת לכולם ב־${dm(e.due)}. מה לדעתך יש בפנים?`, `✉️ LikeLink2's radar holds a sealed envelope: ${what}. Sealed in Bitcoin on ${dm(e.sealed)}${moved}. It opens to everyone on ${dm(e.due)}. What do you think is inside?`);
+    return L(`✉️ ברדאר של LikeLink יש מעטפה חתומה: ${what}${where}. הרדאר חתם עליה בביטקוין ב־${dm(e.sealed)}${moved}. היא נפתחת לכולם ב־${dm(e.due)}. מה לדעתך יש בפנים?`, `✉️ LikeLink's radar holds a sealed envelope: ${what}. Sealed in Bitcoin on ${dm(e.sealed)}${moved}. It opens to everyone on ${dm(e.due)}. What do you think is inside?`);
   };
   return (
     <section className="lx-wrap mt-6" id="envelopes">
@@ -2258,7 +2258,7 @@ function DataPool({ board }) {
         <ul className="mt-1 text-[13px] leading-6">
           {OPEN_FILES.map((f) => <li key={f.id}><a className="font-bold underline" href={f.url} target="_blank" rel="noopener noreferrer" dir="ltr" style={{ overflowWrap: "anywhere" }}>{f.url.replace(/^https:\/\//, "")}</a>{L(` · ${f.he}`, ` · ${f.en}`)}</li>)}
         </ul>
-        <p className="mt-3 text-[13px] leading-6">{L("רוצים לחבר את הרדאר לפלטפורמה, לחנות או למחקר שלכם?", "Want to connect the radar to your platform, store or research?")} <a className="font-bold underline" href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("LikeLink2 radar data")}`}>{L("כתבו לנו", "Write to us")}</a></p>
+        <p className="mt-3 text-[13px] leading-6">{L("רוצים לחבר את הרדאר לפלטפורמה, לחנות או למחקר שלכם?", "Want to connect the radar to your platform, store or research?")} <a className="font-bold underline" href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("LikeLink radar data")}`}>{L("כתבו לנו", "Write to us")}</a></p>
         <p className="mt-1 text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(card.use.he, card.use.en)}</p>
       </div>
     </section>
@@ -3039,7 +3039,7 @@ export function RadarPage({ routeLang = "he" }) {
               {measuring.length ? <SB name="MarketMap" reset={rk}><MarketMap list={measuring} openId={hashId} /></SB> : null}
               <SB name="SiteHot" reset={rk}><SiteHot site={board.site} /></SB>
               <p className="mt-6 text-[12px] leading-5" style={{ color: "var(--lx-muted)" }}>
-                {L("#פרסומת · קישורי שותפים: הכפתורים לחנות הם קישורים של LikeLink2, ואם קונים דרכם נקבל עמלה קטנה מהחנות. המחיר שלך נשאר אותו מחיר. המספרים הם של אליאקספרס (הזמנות ב־30 הימים האחרונים ומספר המודעות), נמדדים פעם ביום. ״בישראל״ נמדד בהשלמה האוטומטית הציבורית של גוגל ושל יוטיוב בישראל בעברית (ובגוגל בארה״ב באנגלית), בטרנדים היומיים של Google Trends לישראל ובכניסות של מבקרי LikeLink2 לחנות: זה סימן לחיפושים. ״בעברית עוד שקט״ נקבע רק כששני מקורות החיפוש מסכימים, ובחנויות בארץ ייתכן שכבר יש. הרדאר מראה סימנים מדודים, וההחלטה מה לקנות ומה למכור היא שלכם.", "#ad · affiliate links: the store buttons are LikeLink2's links; if you buy through them we get a small commission from the store. Your price doesn't change. The numbers are AliExpress's (orders in the last 30 days and the number of listings), measured once a day. “In Israel” is measured with Google's and YouTube's public autocomplete in Israel in Hebrew (and Google in the US in English), Google Trends' daily Israel feed and LikeLink2 visitors' exits to the store: a sign of searches, not a count. “Not here yet” needs both search sources to agree. The radar shows measured signs; what to buy or sell is your call.")}
+                {L("#פרסומת · קישורי שותפים: הכפתורים לחנות הם קישורים של LikeLink, ואם קונים דרכם נקבל עמלה קטנה מהחנות. המחיר שלך נשאר אותו מחיר. המספרים הם של אליאקספרס (הזמנות ב־30 הימים האחרונים ומספר המודעות), נמדדים פעם ביום. ״בישראל״ נמדד בהשלמה האוטומטית הציבורית של גוגל ושל יוטיוב בישראל בעברית (ובגוגל בארה״ב באנגלית), בטרנדים היומיים של Google Trends לישראל ובכניסות של מבקרי LikeLink לחנות: זה סימן לחיפושים. ״בעברית עוד שקט״ נקבע רק כששני מקורות החיפוש מסכימים, ובחנויות בארץ ייתכן שכבר יש. הרדאר מראה סימנים מדודים, וההחלטה מה לקנות ומה למכור היא שלכם.", "#ad · affiliate links: the store buttons are LikeLink's links; if you buy through them we get a small commission from the store. Your price doesn't change. The numbers are AliExpress's (orders in the last 30 days and the number of listings), measured once a day. “In Israel” is measured with Google's and YouTube's public autocomplete in Israel in Hebrew (and Google in the US in English), Google Trends' daily Israel feed and LikeLink visitors' exits to the store: a sign of searches, not a count. “Not here yet” needs both search sources to agree. The radar shows measured signs; what to buy or sell is your call.")}
               </p>
             </>
           ) : null}

@@ -147,9 +147,10 @@ test("MCP tools answer only what is measured; the trial gate stops the 4th call 
   assert.equal(open.json.result.structuredContent.status, "OK");
   assert.equal(open.json.result.structuredContent.products[0].item_id, "1005009000000001");
   assert.match(open.json.result.structuredContent.note, /none were added to fill a quota/);
+  // 16.12, the owner: without a key only the cache answers; nothing cached yet → no live store read.
   const sat = await call("check_product_saturation", { query: "cat shrimp toy" });
-  assert.equal(sat.json.result.structuredContent.saturation, "Open");
-  assert.equal(sat.json.result.structuredContent.radar_agent_checks_24h, 1);
+  assert.equal(sat.json.result.structuredContent.status, "NOT_IN_CACHE");
+  assert.equal(store, 0);
   const deal = await call("verify_deal_authenticity", { item: "https://www.aliexpress.com/item/1005006861665924.html" });
   assert.ok(["REAL_LOW", "LOWER"].includes(deal.json.result.structuredContent.state));
   const fourth = await call("check_product_saturation", { query: "cat shrimp toy" });
@@ -157,7 +158,10 @@ test("MCP tools answer only what is measured; the trial gate stops the 4th call 
   assert.match(fourth.json.result.content[0].text, /Free trial limit \(3\/day\) reached\. Get an instant free API key \(50 requests\/day\) at https:\/\/likelink\.ai\/api-keys/);
   // A key of one's own: through Authorization or X-API-Key, and the 12-hour cache asks the store once.
   const keyed = await call("check_product_saturation", { query: "cat shrimp toy" }, { "x-api-key": `llf_${"k".repeat(40)}` });
-  assert.equal(keyed.json.result.structuredContent.cached, true);
+  assert.equal(keyed.json.result.structuredContent.saturation, "Open");
+  assert.equal(keyed.json.result.structuredContent.radar_agent_checks_24h, 1);
+  const again = await call("check_product_saturation", { query: "cat shrimp toy" }, { authorization: `Bearer llf_${"k".repeat(40)}` });
+  assert.equal(again.json.result.structuredContent.cached, true); // the 12-hour cache asked the store once
   assert.equal(store, 1);
   const bad = await call("check_product_saturation", { query: "x" }, { authorization: `Bearer llf_${"z".repeat(40)}` });
   assert.equal(bad.json.result.structuredContent.error, "invalid_key");
@@ -193,4 +197,23 @@ test("wired: the store dispatches both modes, the public addresses reach them, t
   assert.match(redirects, /^\/k\/\*\s+\S+mode=link&op=go&c=:splat\s+200$/m);
   assert.match(redirects, /^\/mcp\s+\S+mode=mcp\s+200$/m);
   assert.match(readFileSync(new URL("../src/components/discover/magic.jsx", import.meta.url), "utf8"), /<SmartLink /);
+});
+
+test("the circuit breaker: past the day's cap every free call is a cheap 429, nothing read from the store", async () => {
+  const kv = memoryKv();
+  const day = "2026-12-16";
+  await kv.swap(`mcp:trial:${day}`, { _all: 1000 }, null);
+  let store = 0;
+  const h = createMcpHandler({ fetchImpl: async () => ({ ok: false }), read: kv.read, swap: kv.swap, env: { AUTOPILOT_SECRET: "s" },
+    now: () => Date.parse("2026-12-16T10:00:00Z"), keysCheck: async () => { store++; return { status: 200, body: { ok: true } }; } });
+  const r = await mcp(h, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_daily_open_market_products", arguments: {} } }, { "x-forwarded-for": "7.7.7.7" });
+  assert.equal(r.status, 429);
+  assert.equal(r.json.error.code, -32029);
+  assert.equal(store, 0);
+  assert.equal(kv.rows.get(`mcp:trial:${day}`).value._all, 1000, "nothing written past the cap");
+});
+
+test("English only: no Hebrew string reaches an agent", async () => {
+  const { englishOnly } = await import("../api/_utils/mcpHandler.mjs");
+  assert.deepEqual(englishOnly({ a: "ok", b: "המחיר הרגיל", c: ["x", "שלום"], d: { e: 1 } }), { a: "ok", c: ["x"], d: { e: 1 } });
 });

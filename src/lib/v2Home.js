@@ -323,8 +323,11 @@ export function homeStaticMain() {
           <ul>${ROUTES.map((r) => `<li><a href="${esc(r.to)}">${esc(r.he)}</a> · ${esc(r.lineHe)}</li>`).join("")}</ul>
           <h2>${esc(HOME.how)}</h2>
           <p>${esc(HOME.lead)} ${esc(HOME.sentence)} ${esc(HOME.graded)}</p>
-          <ul>${[HOME_PLANS.free, HOME_PLANS.pro, HOME_PLANS.biz].map(plan).join("")}</ul>
-          <p>${esc(HOME.cap)}. התשלום ב־PayPal, בשקלים. ${esc(CANCEL.badge)}: ${esc(CANCEL.line)}</p>
+          <ul>
+            <li><a href="/magic">בדיקת שוק ומחיר אמת</a>: כמה מוכרים כבר יש, והאם המבצע אמיתי לפי רישום המחירים של הרדאר.</li>
+            <li><a href="/magic#smart-link">קישור חכם ליוצרים</a>: קישור קצר likelink.ai/k/… שמעביר בדיוק לקישור השותפים שלכם.</li>
+            <li><a href="/api-keys">API &amp; MCP Keys</a>: מפתח חינמי מיידי, 50 בקשות ביום, ושרת MCP לסוכני AI.</li>
+          </ul>
           <nav aria-label="ניווט ראשי">
             <a href="/v2-account">החשבון והמסלולים</a> · <a href="/v2">ספר החתימות ואימות בדפדפן</a> · <a href="/radar">הרדאר</a> · <a href="/shop">ההמלצות של היוצרים</a> · <a href="/magic">כפתור הקסם</a> · <a href="/api-keys">מפתח API ושרת MCP לסוכני AI</a> · <a href="/join">פתיחת סטודיו</a>
           </nav>

@@ -576,6 +576,30 @@ function HowItWorks({ pulse, verify, board, open, onToggle }) {
   );
 }
 
+/** The first screen (16.12, the owner): three doors before anything else — the product check, the creators' smart
+ *  link and the free API/MCP key. Plain links to pages that already work; nothing measured is claimed here. */
+const DOORS = [
+  { to: "/magic", he: "בדיקת שוק ומחיר אמת", en: "Saturation and real-price check", lineHe: "מדביקים קישור או שם מוצר: כמה מוכרים כבר יש, והאם המבצע אמיתי לפי רישום המחירים של הרדאר.", lineEn: "Paste a link or a product name: how many sellers already, and whether the deal is real by the radar's price record." },
+  { to: "/magic#smart-link", he: "קישור חכם ליוצרים", en: "Smart link for creators", lineHe: "קישור קצר likelink.ai/k/… שמעביר בדיוק לקישור השותפים שלכם: העמלה נשארת שלכם, ונספרות רק לחיצות של אנשים.", lineEn: "A short likelink.ai/k/… link that forwards to exactly your affiliate link: your commission stays yours; only people's presses are counted." },
+  { to: "/api-keys", he: "API & MCP Keys", en: "API & MCP Keys", lineHe: "מפתח חינמי מיידי, בלי חשבון: 50 בקשות ביום, ושרת MCP לסוכני AI ב-likelink.ai/mcp.", lineEn: "An instant free key, no account: 50 requests a day, and an MCP server for AI agents at likelink.ai/mcp." },
+];
+function RadarDoors() {
+  const { L } = useL();
+  return (
+    <section className="v2h-wrap" aria-labelledby="v2h-doors" style={{ paddingBlock: 20 }}>
+      <h2 id="v2h-doors" className="v2h-h2">{L("הרדאר של LikeLink", "LikeLink Radar")}</h2>
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", marginTop: 12 }}>
+        {DOORS.map((d) => (
+          <a key={d.to} href={d.to} className="v2h-door" style={{ display: "block", padding: 18, border: "1px solid var(--lx-line, #e4e4e7)", background: "var(--lx-card, #fff)", color: "inherit", textDecoration: "none" }}>
+            <strong style={{ display: "block", fontSize: 18 }}>{L(d.he, d.en)}</strong>
+            <span style={{ display: "block", marginTop: 6, fontSize: 14, lineHeight: 1.6 }}>{L(d.lineHe, d.lineEn)}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function RadarHome() {
   const { L } = useL();
   const rawPulse = useJson("/api/v2/pulse");
@@ -584,7 +608,6 @@ export function RadarHome() {
   const rawVerify = useJson(latest ? `/api/v2/verify/${latest}` : null);
   const verify = trustedVerify(rawVerify, latest);
   const board = useJson("/radar/board.json");
-  const plans = useJson("/api/v2/plans");
   const [howOpen, setHowOpen] = useState(false);
   const verifyRef = useRef(null);
 
@@ -609,6 +632,9 @@ export function RadarHome() {
     <div className="v2h">
       {/* 1. Top Thin Trust Bar */}
       <TrustStrip pulse={pulse} board={board} />
+
+      {/* 1b. The three doors, first on the screen (16.12) */}
+      <RadarDoors />
 
       {/* 2. Sticky Segmented Mode Switcher ("קונים" / "רדאר וסוחרים") */}
       <div className="hu-top">
@@ -686,8 +712,7 @@ export function RadarHome() {
 
           <VerifyPanel dialogRef={verifyRef} />
 
-          {/* Clean Pricing Plans */}
-          <SB name="Plans" reset={rk}><Plans plans={plans} open={plans?.on === true} /></SB>
+          {/* The paid plans live on /v2-account and /radar-pro; the home shows the doors and the proof (16.12). */}
 
           {/* Quick Navigation Paths */}
           <Router />

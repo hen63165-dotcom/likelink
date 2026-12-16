@@ -1,4 +1,4 @@
-// LikeLink2 public pages. All data comes from the public graph
+// LikeLink public pages. All data comes from the public graph
 // (src/lib/publicDiscovery.js); every section that lacks real evidence shows
 // an honest state instead of a filler.
 import { dealLine } from "../../lib/growth/dealTruth.js";
@@ -642,7 +642,7 @@ export function CreatorPage({ graph, slug, navigate }) {
           </div>
           <div className="lx-profile-actions">
             <FollowButton creatorId={creator.id} />
-            <ShareButton variant="button" path={creatorPath(creator.slug)} title={`${creator.name} | LikeLink2`} marketerId={creator.id} />
+            <ShareButton variant="button" path={creatorPath(creator.slug)} title={`${creator.name} | LikeLink`} marketerId={creator.id} />
           </div>
         </div>
       </section>
@@ -791,7 +791,7 @@ export function ProductPage({ graph, id, navigate }) {
             <div className="mt-5 flex flex-wrap gap-2">
               <ShopButton product={product} className="flex-1" />
               <SaveButton productId={product.id} className="!h-11 !w-11" />
-              <ShareButton path={productPath(product.id)} title={`${product.displayTitle} | LikeLink2`} image={product.media?.image || ""} productId={product.id} marketerId={creator.id} className="!h-11 !w-11" />
+              <ShareButton path={productPath(product.id)} title={`${product.displayTitle} | LikeLink`} image={product.media?.image || ""} productId={product.id} marketerId={creator.id} className="!h-11 !w-11" />
             </div>
             <PriceAnswer product={product} />
             <div className="mt-3"><Disclosure product={product} /></div>
@@ -1040,12 +1040,12 @@ export function CollectionsPage({ graph, id, navigate }) {
     const others = graph.collections.filter((c) => c.id !== col.id).slice(0, 8);
     return (
       <>
-        <PageHero kicker={col.kind === "curated" ? L("אוסף של יוצר/ת", "Creator collection") : col.kind === "creator" ? L("בחירות יוצר/ת", "Creator picks") : L("אוסף LikeLink2", "LikeLink2 collection")} title={col.title[lang]} sub={col.description[lang]}>
+        <PageHero kicker={col.kind === "curated" ? L("אוסף של יוצר/ת", "Creator collection") : col.kind === "creator" ? L("בחירות יוצר/ת", "Creator picks") : L("אוסף LikeLink", "LikeLink collection")} title={col.title[lang]} sub={col.description[lang]}>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             {creators.map((c) => (
               <Go key={c.id} to={creatorPath(c.slug)} className="lx-chip"><CreatorAvatar creator={c} size={22} /> {c.name}</Go>
             ))}
-            <ShareButton variant="button" path={`/collections/${encodeURIComponent(col.id)}`} title={`${col.title[lang]} | LikeLink2`} className="lx-btn-sm" />
+            <ShareButton variant="button" path={`/collections/${encodeURIComponent(col.id)}`} title={`${col.title[lang]} | LikeLink`} className="lx-btn-sm" />
           </div>
         </PageHero>
         <section className="lx-wrap mt-8"><Masonry products={products} graph={graph} eagerFirst /></section>
@@ -1112,7 +1112,7 @@ export function GuidePage({ graph }) {
     <>
       <PageHero kicker={<><BookOpen size={14} /> {t(GUIDE.kicker)}</>} title={t(GUIDE.title)} sub={t(GUIDE.intro)}>
         <div className="mt-6 flex flex-wrap gap-2 print:hidden">
-          <ShareButton path={GUIDE_PATH} title={`${t(GUIDE.title)} | LikeLink2`} variant="button" />
+          <ShareButton path={GUIDE_PATH} title={`${t(GUIDE.title)} | LikeLink`} variant="button" />
           <button type="button" className="lx-btn lx-btn-ghost" onClick={() => window.print()} data-tip={L("שמירה כ־PDF או הדפסה, מתפריט ההדפסה של הדפדפן", "Save as PDF or print, from the browser's print menu")}>
             <Printer size={16} aria-hidden="true" /> {L("שמירה כ־PDF", "Save as PDF")}
           </button>
@@ -1174,7 +1174,7 @@ export function GuideCheckPage({ graph, id }) {
         <div className="mt-6 flex flex-wrap gap-2 print:hidden">
           {sizeTool ? <Go to={SIZE_PATH} className="lx-btn lx-btn-rose">{L("למודד החינמי", "Open the free size meter")}</Go> : null}
           <Go to={GUIDE_PATH} className="lx-btn lx-btn-ghost">{L(`כל ${GUIDE.checks.length} הבדיקות`, `All ${GUIDE.checks.length} checks`)}</Go>
-          <ShareButton path={guideCheckPath(c.id)} title={`${t(c.q)} | LikeLink2`} variant="button" />
+          <ShareButton path={guideCheckPath(c.id)} title={`${t(c.q)} | LikeLink`} variant="button" />
         </div>
       </PageHero>
       {examples.length ? (
@@ -1241,7 +1241,7 @@ function GiftFinder({ graph, path }) {
         <p className="lx-mute mt-4 text-[14px]">{L("אין כרגע מוצר שמתאים לבחירה הזאת. נסי תקציב אחר.", "No product fits this choice right now. Try another budget.")}</p>
       )}
       <div className="mt-3 print:hidden">
-        <ShareButton path={`${path}${finderQuery(choice)}`} title={L("מצאתי מתנות לחנוכה לפי תקציב | LikeLink2", "Hanukkah gifts by budget | LikeLink2")} variant="button" />
+        <ShareButton path={`${path}${finderQuery(choice)}`} title={L("מצאתי מתנות לחנוכה לפי תקציב | LikeLink", "Hanukkah gifts by budget | LikeLink")} variant="button" />
       </div>
     </Section>
   );
@@ -1287,7 +1287,7 @@ export function SalePage({ graph, id }) {
           {season.priceMemory ? <Go to={MAGIC_PATH} className="lx-btn lx-btn-ink">✨ {L("בודקים מחיר עכשיו, ושוב במבצע: כפתור הקסם", "Check a price now and again in the sale: the magic button")}</Go> : null}
           <Go to={GUIDE_PATH} className="lx-btn lx-btn-rose">{L(`המדריך המלא: ${GUIDE.checks.length} בדיקות`, `The full guide: ${GUIDE.checks.length} checks`)}</Go>
           <Go to={SIZE_PATH} className="lx-btn lx-btn-ghost">{L("מודד מידות חינמי", "Free size meter")}</Go>
-          <ShareButton path={salePath(season.id)} title={`${t(season.title)} | LikeLink2`} variant="button" />
+          <ShareButton path={salePath(season.id)} title={`${t(season.title)} | LikeLink`} variant="button" />
         </div>
       </PageHero>
       {season.priceMemory ? <SaleReport /> : null}
@@ -1305,7 +1305,7 @@ export function SalePage({ graph, id }) {
       </Section>
       {picks.length ? (
         <Section>
-          <h2 className="text-[22px] font-extrabold">{L(`בחירות של LikeLink2 לקראת ${seasonName(season, "he")}`, `LikeLink2 picks for ${seasonName(season, "en")}`)}</h2>
+          <h2 className="text-[22px] font-extrabold">{L(`בחירות של LikeLink לקראת ${seasonName(season, "he")}`, `LikeLink picks for ${seasonName(season, "en")}`)}</h2>
           <p className="lx-mute mt-1 text-[13px]">{L("תמונות המוכרים. החומרים והמידות לפי תיאור המוכר. קישורי שותפים (#פרסומת).", "The sellers' photos. Materials and sizes as the seller states. Affiliate links (#ad).")}{season.note ? ` ${t(season.note)}` : ""}</p>
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             {picks.map((p) => <ProductCard key={p.id} product={p} creator={graph.creatorById.get(p.marketerId)} />)}
@@ -1415,7 +1415,7 @@ export function SizePage({ graph }) {
     <>
       <PageHero kicker={<><Ruler size={14} /> {t(SIZE_PAGE.kicker)}</>} title={t(SIZE_PAGE.title)} sub={t(SIZE_PAGE.intro)}>
         <div className="mt-6 flex flex-wrap gap-2">
-          <ShareButton path={SIZE_PATH} title={L("מה מידת הטבעת שלך? מודדים מהמסך תוך דקה | LikeLink2", "What's your ring size? Measure it on your screen | LikeLink2")} variant="button" />
+          <ShareButton path={SIZE_PATH} title={L("מה מידת הטבעת שלך? מודדים מהמסך תוך דקה | LikeLink", "What's your ring size? Measure it on your screen | LikeLink")} variant="button" />
           <Go to={GUIDE_PATH} className="lx-btn lx-btn-ghost"><BookOpen size={16} aria-hidden="true" /> {L("המדריך החינמי", "The free guide")}</Go>
         </div>
       </PageHero>

@@ -8,7 +8,8 @@
 // Telegram: the deals channel @likelink_deals, opened by the owner on 2026-11-08
 // (the Studio's AutoPilot posts to it through her bot).
 export const SOCIAL_ACCOUNTS = Object.freeze({
-  tiktok: Object.freeze({ handle: "likelink", label: { he: "טיקטוק", en: "TikTok" }, url: (h) => `https://www.tiktok.com/@${h}` }),
+  // 16.12, the owner: the @likelink link was wrong (no TikTok account is connected to her accounts); empty until hers.
+  tiktok: Object.freeze({ handle: "", label: { he: "טיקטוק", en: "TikTok" }, url: (h) => `https://www.tiktok.com/@${h}` }),
   telegram: Object.freeze({ handle: "likelink_deals", label: { he: "טלגרם", en: "Telegram" }, url: (h) => `https://t.me/${h}` }),
 });
 

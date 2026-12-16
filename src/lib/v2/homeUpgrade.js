@@ -15,9 +15,10 @@ export const MODE_KEY = "ll.home.mode";
 export const COLLECTION_MAX = 24;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The switch's value: "merchants" only when chosen, buyers otherwise (a first visit opens on the shop). */
+/** The switch's value: "buyers" only when chosen, the radar otherwise (16.12, the owner: a first visit opens on the
+ *  radar; the shop is one press away and on /shop). */
 export function modeOf(value) {
-  return value === "merchants" ? "merchants" : "buyers";
+  return value === "buyers" ? "buyers" : "merchants";
 }
 
 const dealPct = (p) => Number(p?.deal?.discountPct) || 0;

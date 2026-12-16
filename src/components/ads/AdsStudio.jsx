@@ -511,7 +511,7 @@ export default function AdsStudio() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="text-xl font-bold" style={{ color: "var(--text)" }}>
-          LikeLink2 Ads OS — Studio
+          LikeLink Ads OS — Studio
         </h2>
         <div className="flex items-center gap-2">
           <span className="text-xs" style={{ color: "var(--text-muted)" }}>

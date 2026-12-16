@@ -546,7 +546,7 @@ function Footer({ graph = null }) {
       {preferredSourceLive() ? (
         <p className="lx-wrap mt-6 text-[12.5px]">
           <a href={PREFERRED_SOURCE.url} target="_blank" rel="noopener" className="lx-mute hover:underline" data-tip={L("בגוגל אפשר לבחור אתרים מועדפים: התוכן שלהם יופיע לך יותר בחיפוש.", "In Google you can choose preferred sites: you will see more of them in Search.")}>
-            {L("להוסיף את LikeLink2 כמקור מועדף בגוגל", "Add LikeLink2 as a preferred source on Google")}
+            {L("להוסיף את LikeLink כמקור מועדף בגוגל", "Add LikeLink as a preferred source on Google")}
           </a>
         </p>
       ) : null}

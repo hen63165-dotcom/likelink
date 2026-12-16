@@ -150,9 +150,8 @@ test("the account kit and the page: the owner opens the account; the bio fits, d
   const html = tiktokPage(day);
   assert.match(html, /<meta name="robots" content="noindex,nofollow">/);
   // The owner opened @likelink herself (2026-10-16): the page names it and links to it instead of the opening steps.
-  assert.match(html, /<summary>החשבון: <span dir="ltr">@likelink<\/span><\/summary>/);
-  assert.match(html, /href="https:\/\/www\.tiktok\.com\/@likelink"/);
-  assert.doesNotMatch(html, /נרשמים עם הטלפון או המייל שלך/, "no sign-up steps for an account that exists");
+  // 16.12, the owner: the @likelink link was wrong and was taken out; the page shows the opening steps until hers is set.
+  assert.doesNotMatch(html, /tiktok\.com\/@likelink"/);
   assert.doesNotMatch(html, /התפרסם|פורסם בהצלחה|PUBLISHED/, "nothing claims a post went out");
   const slide = slideHtml({ text: "כותרת", image: "data:image/png;base64,AA" }, { index: 0, total: 5, base: "file:///x/" });
   assert.match(slide, /#פרסומת · קישור שותפים/);
@@ -162,7 +161,7 @@ test("the account kit and the page: the owner opens the account; the bio fits, d
 
 test("the site links to our TikTok only once the account exists, in the footer and Google's sameAs alike", () => {
   assert.deepEqual(socialProfiles({ tiktok: { ...SOCIAL_ACCOUNTS.tiktok, handle: "" } }), [], "no handle → no link to a page that isn't there");
-  assert.deepEqual(socialProfiles().map((a) => a.url), ["https://www.tiktok.com/@likelink", "https://t.me/likelink_deals"], "the accounts the owner opened (TikTok 2026-10-16, the Telegram channel 2026-11-08)");
+  assert.deepEqual(socialProfiles().map((a) => a.url), ["https://t.me/likelink_deals"], "16.12: the TikTok link left until the owner names her account");
   const withHandle = socialProfiles({ tiktok: { ...SOCIAL_ACCOUNTS.tiktok, handle: "likelink2" } });
   assert.deepEqual(withHandle.map((a) => a.url), ["https://www.tiktok.com/@likelink2"]);
   assert.deepEqual(socialProfiles({ tiktok: { ...SOCIAL_ACCOUNTS.tiktok, handle: "bad handle/../" } }), []);

@@ -18,11 +18,16 @@ import { PRICES_HOME, dealVerdict, priceShard } from "../../src/lib/growth/realD
 import { mergeSeries } from "../../src/lib/growth/watchlist.js";
 import { israelDay } from "../../src/lib/growth/clickLedger.js";
 import { addCheck, checksIn24h } from "../../src/lib/antenna/signals.js";
+import { clickSignal } from "../../src/lib/antenna/antenna.js";
 
 export const MCP_VERSION = "2025-06-18";
 export const SERVER = Object.freeze({ name: "likelink-radar", title: "LikeLink Radar", version: "2.0.0" });
 export const SITE = "https://likelink.ai";
 export const TRIAL = Object.freeze({ perDay: 3, keyPerDay: 50, cacheHours: 12 });
+// 🔌 The circuit breaker (16.12, the owner): past these calls in one Israel day the server answers 429 at once, before
+// any store read or any write, so a flood can never take the site, the database or the free plans past their limits.
+export const BREAKER = Object.freeze({ trialPerDay: 1000, keyedPerDay: 20000 });
+export const BREAKER_MESSAGE = "Daily capacity for free MCP calls is reached. It renews at midnight, Israel time.";
 export const TRIAL_MESSAGE = `Free trial limit (${TRIAL.perDay}/day) reached. Get an instant free API key (${TRIAL.keyPerDay} requests/day) at ${SITE}/api-keys and add it as Bearer token.`;
 export const TRACK_KEY = "antenna:track";
 export const checksKey = (day) => `antenna:checks:${day}`;
@@ -50,7 +55,15 @@ export const TOOLS = Object.freeze([
 
 const rpc = (id, result) => ({ jsonrpc: "2.0", id, result });
 const rpcError = (id, code, message) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
-const toolResult = (data, isError = false) => ({ content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data, ...(isError ? { isError: true } : {}) });
+// English only (16.12, the owner): any string that carries Hebrew letters is left out of an agent's answer.
+const HEBREW = /[\u0590-\u05FF]/;
+export function englishOnly(v) {
+  if (typeof v === "string") return HEBREW.test(v) ? undefined : v;
+  if (Array.isArray(v)) return v.map(englishOnly).filter((x) => x !== undefined);
+  if (v && typeof v === "object") { const o = {}; for (const [k, x] of Object.entries(v)) { const y = englishOnly(x); if (y !== undefined) o[k] = y; } return o; }
+  return v;
+}
+const toolResult = (raw, isError = false) => { const data = englishOnly(raw); return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data, ...(isError ? { isError: true } : {}) }; };
 const sha = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 const MARKET = { OPEN: "Open", BUZZ: "Moderate", SATURATED: "Saturated" };
 
@@ -78,13 +91,17 @@ export function createMcpHandler({
       const id = keyIdOf ? await keyIdOf(raw) : null;
       if (!id) return { ok: false, error: "invalid_key", message: `The API key was not recognised. Get a free key at ${SITE}/api-keys.` };
       let left = true;
-      const done = await update(`mcp:usage:${day}`, (u) => { const m = u && typeof u === "object" ? u : {}; if ((m[id] || 0) >= TRIAL.keyPerDay) { left = false; return null; } return { ...m, [id]: (m[id] || 0) + 1 }; });
+      let tripped = false;
+      const done = await update(`mcp:usage:${day}`, (u) => { const m = u && typeof u === "object" ? u : {}; if ((m._all || 0) >= BREAKER.keyedPerDay) { tripped = true; return null; } if ((m[id] || 0) >= TRIAL.keyPerDay) { left = false; return null; } return { ...m, [id]: (m[id] || 0) + 1, _all: (m._all || 0) + 1 }; });
+      if (tripped) return { ok: false, breaker: true };
       if (!left) return { ok: false, error: "daily_limit", message: `This key's ${TRIAL.keyPerDay} requests for today are used; they renew at Israel midnight.` };
       return { ok: true, key: raw, counted: done };
     }
     const who = sha(`mcp-trial|${day}|${env.AUTOPILOT_SECRET || ""}|${clientIp(req)}`).slice(0, 24);
     let left = true;
-    await update(`mcp:trial:${day}`, (u) => { const m = u && typeof u === "object" ? u : {}; if ((m[who] || 0) >= TRIAL.perDay) { left = false; return null; } return { ...m, [who]: (m[who] || 0) + 1 }; });
+    let tripped = false;
+    await update(`mcp:trial:${day}`, (u) => { const m = u && typeof u === "object" ? u : {}; if ((m._all || 0) >= BREAKER.trialPerDay) { tripped = true; return null; } if ((m[who] || 0) >= TRIAL.perDay) { left = false; return null; } return { ...m, [who]: (m[who] || 0) + 1, _all: (m._all || 0) + 1 }; });
+    if (tripped) return { ok: false, breaker: true };
     if (!left) return { ok: false, error: "trial_limit", message: TRIAL_MESSAGE };
     return { ok: true, key: null, trial: true };
   }
@@ -101,12 +118,25 @@ export function createMcpHandler({
     return checksIn24h(days, key, t);
   }
 
+  /** Buyers' presses on creators' smart links (likelink.ai/k/…) for this item, today and yesterday (Israel days). */
+  async function creatorPresses(item) {
+    if (!read) return null;
+    const links = (await read("antenna:links").catch(() => null))?.value?.links || {};
+    const t = now();
+    const days = {};
+    for (const d of [israelDay(t), israelDay(t - 86_400_000)]) { const r = await read(`antenna:clicks:${d}`).catch(() => null); if (r?.ok && r.value) days[d] = r.value; }
+    const hit = clickSignal(links, days).find((x) => x.item === item);
+    return hit ? { presses: hit.presses, links: hit.links } : { presses: 0, links: 0 };
+  }
+
   async function openList(args) {
     const r = await fetchImpl(OPEN_LIST_URL, { headers: { accept: "application/json" } }).catch(() => null);
-    const list = r?.ok ? cleanOpenList(await r.json().catch(() => null)) : null;
+    const raw = r?.ok ? await r.json().catch(() => null) : null;
+    const list = cleanOpenList(raw);
+    const en = new Map((Array.isArray(raw?.open) ? raw.open : []).map((o) => [String(o?.id), String(o?.title || "")]));
     if (!list) return { status: "NOT_PUBLISHED", products: [], note: "Today's open list has not been published yet; check_product_saturation works meanwhile." };
     const products = list.open.filter((o) => !args?.niche || o.niche === args.niche).map((o) => ({
-      item_id: o.id, title: o.title, niche: o.niche, weekly_order_growth_pct: o.weekPct, orders_30d: o.orders, similar_listings: o.listings,
+      item_id: o.id, title: en.get(o.id) || null, niche: o.niche, weekly_order_growth_pct: o.weekPct, orders_30d: o.orders, similar_listings: o.listings,
       cost_ils: o.cost, suggested_sale_ils: o.sale, gross_margin_before_ads_and_shipping_ils: o.margin, markup: o.markup,
       url: `https://www.aliexpress.com/item/${o.id}.html`, affiliate_link: o.link,
     }));
@@ -128,8 +158,10 @@ export function createMcpHandler({
     let body = null;
     if (hit && now() - hit.at < TRIAL.cacheHours * 3_600_000) body = { ...hit.body, cached: true };
     else {
+      // Without a key: only what is already in the cache, never a live store read (16.12, the owner).
+      if (!g.key) return { query: q, status: "NOT_IN_CACHE", saturation: null, cached: false, note: `No reading of this product is cached yet. A free API key (${TRIAL.keyPerDay} requests/day) runs a live check: ${SITE}/api-keys`, get_key: `${SITE}/api-keys` };
       if (!keysCheck) return { error: "unavailable" };
-      const key = g.key || env.__trialKey || null;
+      const key = g.key;
       if (!key) return { error: "unavailable" };
       const r = await keysCheck(q, key);
       if (r.status !== 200 || !r.body?.ok) {
@@ -143,15 +175,16 @@ export function createMcpHandler({
     }
     await logCheck(signalKey, "mcp_agent");
     const c = await checks24h(signalKey);
+    const presses = item ? await creatorPresses(item) : null;
     const verdict = body?.market || body?.verdict || null;
     return {
       query: q, saturation: MARKET[verdict] || "Unmeasured", verdict, similar_listings: body?.listings ?? body?.similar ?? null,
       buzz: body?.buzz ?? null, measured_at: body?.measuredAt || null, cached: Boolean(body?.cached),
-      radar_agent_checks_24h: c, detail: { ...body, usage: undefined },
+      radar_agent_checks_24h: c, creator_link_presses_24h: presses, detail: { ...body, usage: undefined },
     };
   }
 
-  async function deal(args) {
+  async function deal(args, g = {}) {
     let id = /^\d{9,20}$/.test(String(args?.item || "")) ? String(args.item) : itemOf(args?.item);
     if (!id && resolveItem && /^https:\/\//.test(String(args?.item || ""))) id = await resolveItem(String(args.item)).catch(() => null);
     if (!id) return { error: "item_required", message: "An AliExpress item number or item URL." };
@@ -159,6 +192,7 @@ export function createMcpHandler({
     const own = read ? ((await read("watch:prices").catch(() => null))?.value || {})[id] || [] : [];
     const series = mergeSeries(Array.isArray(shard?.[id]) ? shard[id] : [], Array.isArray(own) ? own : []);
     await logCheck(id, "mcp_agent");
+    if (!series.length && !g.key) return { item: id, state: "UNTRACKED", tracking_started: false, note: `No recorded price yet. With a free API key (${SITE}/api-keys) this item joins the radar's daily price reading.` };
     if (!series.length) {
       const started = await update(TRACK_KEY, (list) => { const l = Array.isArray(list) ? list : []; if (l.some((x) => x.id === id)) return null; return [{ id, c: "IL", at: new Date(now()).toISOString() }, ...l].slice(0, 300); });
       const tracked = started || ((await read?.(TRACK_KEY).catch(() => null))?.value || []).some?.((x) => x.id === id);
@@ -172,11 +206,11 @@ export function createMcpHandler({
   async function call(name, args, g) {
     if (name === "get_daily_open_market_products") return toolResult(await openList(args));
     if (name === "check_product_saturation") { const r = await saturation(args, g); return toolResult(r, Boolean(r.error)); }
-    if (name === "verify_deal_authenticity") { const r = await deal(args); return toolResult(r, Boolean(r.error)); }
+    if (name === "verify_deal_authenticity") { const r = await deal(args, g); return toolResult(r, Boolean(r.error)); }
     return null;
   }
 
-  async function one(msg, req, raw) {
+  async function one(msg, req, raw, flags = {}) {
     if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return rpcError(msg?.id, -32600, "Invalid Request");
     if (msg.id === undefined || msg.id === null) return null;
     if (msg.method === "initialize") {
@@ -190,6 +224,7 @@ export function createMcpHandler({
       const name = String(msg.params?.name || "");
       if (!TOOLS.some((t) => t.name === name)) return rpcError(msg.id, -32602, "Unknown tool");
       const g = await gate(req, raw);
+      if (g.breaker) { flags.breaker = true; return rpcError(msg.id, -32029, BREAKER_MESSAGE); }
       if (!g.ok) return rpc(msg.id, toolResult({ error: g.error, message: g.message, get_key: `${SITE}/api-keys` }, true));
       return rpc(msg.id, await call(name, msg.params?.arguments || {}, g));
     }
@@ -223,7 +258,9 @@ export function createMcpHandler({
     const raw = /^llf_[A-Za-z0-9_-]{20,}$/.test(bearer) ? bearer : null;
     const body = await readBody(req).catch(() => null);
     if (!body || typeof body !== "object") { res.statusCode = 400; res.setHeader("content-type", "application/json"); return res.end(JSON.stringify(rpcError(null, -32700, "Parse error"))); }
-    const answers = Array.isArray(body) ? (await Promise.all(body.slice(0, 20).map((m) => one(m, req, raw)))).filter(Boolean) : await one(body, req, raw);
+    const flags = {};
+    const answers = Array.isArray(body) ? (await Promise.all(body.slice(0, 20).map((m) => one(m, req, raw, flags)))).filter(Boolean) : await one(body, req, raw, flags);
+    if (flags.breaker) { res.statusCode = 429; res.setHeader("retry-after", "3600"); res.setHeader("content-type", "application/json"); return res.end(JSON.stringify(answers)); }
     if (!answers || (Array.isArray(answers) && !answers.length)) { res.statusCode = 202; return res.end(); }
     res.statusCode = 200;
     res.setHeader("content-type", "application/json");

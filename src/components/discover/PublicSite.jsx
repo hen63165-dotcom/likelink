@@ -1,4 +1,4 @@
-// LikeLink2 public site — one lazy chunk for every public discovery surface.
+// LikeLink public site — one lazy chunk for every public discovery surface.
 // App.jsx mounts this for the public route types; the Studio and Admin keep
 // their own shells.
 import React, { Suspense, lazy, useEffect } from "react";
@@ -67,7 +67,7 @@ export const PUBLIC_ROUTE_TYPES = Object.freeze([
 function pageSEO(route, graph, lang) {
   const he = lang === "he";
   const base = getDefaultSEO("home");
-  const page = (path, title, description, extra = {}) => ({ ...base, title: `${title} | LikeLink2`, description, url: publicUrl(path), robots: INDEX_ROBOTS, ...extra });
+  const page = (path, title, description, extra = {}) => ({ ...base, title: `${title} | LikeLink`, description, url: publicUrl(path), robots: INDEX_ROBOTS, ...extra });
   // A whole section: the same head the build writes into its static HTML (publicSeo.js).
   const section = (type) => {
     const s = sectionSeo(type, { lang: he ? "he" : "en" });
@@ -80,7 +80,7 @@ function pageSEO(route, graph, lang) {
     case "product": {
       const p = graph.byId.get(route.id);
       const owner = p ? graph.creatorById.get(p.marketerId) : null;
-      if (!p || !owner) return { ...base, title: "מוצר לא נמצא | LikeLink2", robots: "noindex,follow" };
+      if (!p || !owner) return { ...base, title: "מוצר לא נמצא | LikeLink", robots: "noindex,follow" };
       // The one builder the static page, /p/:id on the server and the engine's
       // audit use: no price without a store source, no stock claim, the
       // recommending creator is never the brand.
@@ -89,7 +89,7 @@ function pageSEO(route, graph, lang) {
     }
     case "creator": {
       const c = findCreator(graph, route.slug);
-      return c ? getCreatorSEO(c, c.productIds.map((id) => graph.byId.get(id))) : { ...base, title: "יוצר/ת לא נמצא/ה | LikeLink2", robots: "noindex,follow" };
+      return c ? getCreatorSEO(c, c.productIds.map((id) => graph.byId.get(id))) : { ...base, title: "יוצר/ת לא נמצא/ה | LikeLink", robots: "noindex,follow" };
     }
     case "discover":
       return route.category

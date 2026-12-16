@@ -40,7 +40,7 @@ const StudioShell = lazy(() => import("./components/studio/StudioShell").then((m
 const AdminGate = lazy(() => import("./components/admin/AdminGate"));
 const OwnerConsole = lazy(() => import("./components/admin/OwnerConsole"));
 const MerchantAcquisition = lazy(() => import("./components/public/MerchantAcquisition"));
-// The public LikeLink2 site (home, discover, products, creators, reels, trends,
+// The public LikeLink site (home, discover, products, creators, reels, trends,
 // collections, deals, search, saved, product + creator pages) — one chunk. The radar, the
 // magic button, the ledger, /join and /status are chunks of their own (pageChunks.js); on a
 // first visit to one of them its chunk is asked for together with the site's, never after it.
@@ -248,7 +248,7 @@ function App() {
   // /feed (legacy shopper feed) is now the Discover experience.
   const publicRoute = route.type === "app" && route.tab === "feed" ? { type: "discover", category: null, nav: route.nav } : route;
 
-  // Public LikeLink2 site — real catalog only (see src/lib/publicDiscovery.js).
+  // Public LikeLink site — real catalog only (see src/lib/publicDiscovery.js).
   if (PUBLIC_TYPES.has(publicRoute.type)) {
     return (
       <>
@@ -273,7 +273,7 @@ function App() {
     );
   }
 
-  // Seller Studio — the dark premium LikeLink2 Studio shell, visually separate
+  // Seller Studio — the dark premium LikeLink Studio shell, visually separate
   // from the public site.
   if (tab === "sell") {
     return (

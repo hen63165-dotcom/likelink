@@ -156,7 +156,7 @@ function FindOnAli() {
           {state.items.length ? (
             <>
               <p className="lx-mute max-w-[70ch] text-[13px] leading-6">
-                {L("#פרסומת · קישורי שותפים: הכפתורים לחנות הם קישורים של LikeLink2, ואם תקני דרכם נקבל עמלה קטנה מהחנות. המחיר שלך לא משתנה. בחרנו לפי הנתונים של החנות: רק מוצרים עם הרבה הזמנות ושביעות רצון גבוהה, בלי חיקויים של מותגים. המחיר הוא „החל מ־”, נבדק עכשיו.", "#ad · affiliate links: the store buttons are LikeLink2's links, and if you buy through them we get a small commission. Your price does not change. Chosen by the store's own data: only items with many orders and high satisfaction, no brand imitations. Prices are \"from\", checked just now.")}
+                {L("#פרסומת · קישורי שותפים: הכפתורים לחנות הם קישורים של LikeLink, ואם תקני דרכם נקבל עמלה קטנה מהחנות. המחיר שלך לא משתנה. בחרנו לפי הנתונים של החנות: רק מוצרים עם הרבה הזמנות ושביעות רצון גבוהה, בלי חיקויים של מותגים. המחיר הוא „החל מ־”, נבדק עכשיו.", "#ad · affiliate links: the store buttons are LikeLink's links, and if you buy through them we get a small commission. Your price does not change. Chosen by the store's own data: only items with many orders and high satisfaction, no brand imitations. Prices are \"from\", checked just now.")}
               </p>
               <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
                 {state.items.map((it) => (
@@ -854,7 +854,7 @@ export function MagicPage({ graph }) {
     <>
       <section className="lx-profile">
         <div className="lx-wrap py-10 md:py-16">
-          <p className="lx-kicker mb-3"><Sparkles size={14} aria-hidden="true" /> {L("חדש ב־LikeLink2 · בחינם, בלי הרשמה", "New on LikeLink2 · free, no sign-up")}</p>
+          <p className="lx-kicker mb-3"><Sparkles size={14} aria-hidden="true" /> {L("חדש ב־LikeLink · בחינם, בלי הרשמה", "New on LikeLink · free, no sign-up")}</p>
           <h1 className="lx-profile-name">{L("כפתור הקסם ✨", "The magic button ✨")}</h1>
           <div role="tablist" aria-label={L("מה עושים", "What to do")} className="mt-4 flex flex-wrap gap-2">
             {[["link", L("🔗 קישור מכל חנות בעולם", "🔗 A link from any store")], ["find", L("🔎 חיפוש לפי שם המוצר", "🔎 Search by name")], ["lens", L("📸 צילום מסך", "📸 A screenshot")]].map(([id, label]) => (
@@ -1009,7 +1009,7 @@ export function MagicPage({ graph }) {
               ) : null}
 
               <div className="mt-4 flex flex-wrap gap-2">
-                <ShareButton path={`${MAGIC_PATH}?u=${encodeURIComponent(state.link)}`} title={L("בדקתי את זה בכפתור הקסם של LikeLink2", "I checked this with LikeLink2's magic button")} image={report.item.image || ""} variant="button" />
+                <ShareButton path={`${MAGIC_PATH}?u=${encodeURIComponent(state.link)}`} title={L("בדקתי את זה בכפתור הקסם של LikeLink", "I checked this with LikeLink's magic button")} image={report.item.image || ""} variant="button" />
                 <button type="button" className="lx-btn lx-btn-ghost" onClick={() => { setState({ phase: "idle" }); setText(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                   {L("בדיקה של מוצר אחר", "Check another product")}
                 </button>
@@ -1039,7 +1039,7 @@ export function MagicPage({ graph }) {
           {[
             ["בלי מספרים מומצאים", "לא מציגים דירוגים, כמות הזמנות או „הנחות” שהמוכר כתב. רק את מה שהחנות החזירה עכשיו."],
             ["קישור של יוצרת נשאר שלה", "קיבלת קישור ממשפיענית? הכפתור משאיר אותו כמו שהוא, כדי שהעמלה תגיע אליה."],
-            ["כתוב מתי יש עמלה", "כשהכפתור הוא הקישור של LikeLink2, כתוב מתחתיו #פרסומת. המחיר שלך לא משתנה."],
+            ["כתוב מתי יש עמלה", "כשהכפתור הוא הקישור של LikeLink, כתוב מתחתיו #פרסומת. המחיר שלך לא משתנה."],
           ].map(([t, b]) => (
             <div key={t} className="lx-card p-5" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
               <p className="text-[16px] font-extrabold">{t}</p>
