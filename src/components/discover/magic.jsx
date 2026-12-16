@@ -26,6 +26,8 @@ import { PRICES_HOME, dealLines, dealShareText, dealVerdict, priceShard } from "
 import { LENS, firstKindThisSession, rankKinds } from "../../lib/growth/lens.js";
 import { withBase } from "../../lib/basePath.js";
 import { askAfterLink, inputOf as linkInputOf } from "../../lib/v2/trapCheck.js";
+import { OpenList, useOpenList } from "./OpenList.jsx";
+import { isFull, quickMargin } from "../../lib/growth/openListView.js";
 
 const STEPS = [
   ["באפליקציה של אליאקספרס, בטיקטוק או באינסטגרם: „שיתוף” ← „העתקת קישור”", "In AliExpress, TikTok or Instagram: Share → Copy link"],
@@ -530,6 +532,44 @@ function OneAnswer({ report, deal, hype, link }) {
 }
 
 /** 🏷️ המבצע האמיתי (realDeal.js): the price now against the radar's recorded, Bitcoin-sealed daily prices. */
+/** The stages a check really goes through, said while it runs (the store, then the market, then the price record). */
+const STAGES = [["קוראת את המוצר באליאקספרס…", "Reading the product on AliExpress…"], ["סופרת מוכרים דומים בכל אליאקספרס…", "Counting similar sellers on AliExpress…"], ["בודקת את החיפושים בגוגל…", "Checking Google's searches…"], ["משווה למחירים שהרדאר רשם כל בוקר…", "Comparing with the prices the radar recorded…"]];
+function LoadingStage() {
+  const { L } = useL();
+  const [i, setI] = useState(0);
+  useEffect(() => { const t = setInterval(() => setI((x) => Math.min(x + 1, STAGES.length - 1)), 1800); return () => clearInterval(t); }, []);
+  return <span aria-live="polite">{L(...STAGES[i])}</span>;
+}
+
+/** A full market is never a dead end: the morning's open list is one press away. */
+function FullToOpen({ hype }) {
+  const list = useOpenList();
+  if (!isFull(hype) || !list || !list.open.length) return null;
+  return (
+    <a href="#open-list" className="lx-btn mt-3" style={{ display: "inline-flex", background: "#16a34a", color: "#fff", minHeight: 48 }}>
+      {`המוצר הזה כבר עמוס במוכרים · ל־${list.open.length} המוצרים שהשוק שלהם עוד פתוח הבוקר`}
+    </a>
+  );
+}
+
+/** The gross margin at once, at a markup the visitor moves: before ads and shipping, said as such. */
+function QuickMargin({ price }) {
+  const { he } = useL();
+  const [markup, setMarkup] = useState(2.5);
+  const q = quickMargin(price, markup);
+  if (!he || !q) return null;
+  return (
+    <div className="mt-3 rounded-2xl p-3" style={{ border: "1px solid var(--lx-line)" }}>
+      <p className="text-[13px] font-bold">מרווח מהיר למוכרים</p>
+      <p className="mt-1 text-[15px] font-extrabold">{`עלות ₪${q.cost} · מכירה ב־₪${q.sale} · מרווח לפני פרסום ומשלוח ₪${q.margin}`}</p>
+      <label className="mt-2 flex items-center gap-2 text-[12.5px]" htmlFor="magic-markup">
+        <span>{`מכפיל ×${q.markup}`}</span>
+        <input id="magic-markup" type="range" min="1.5" max="4" step="0.5" value={markup} onChange={(e) => setMarkup(Number(e.target.value))} style={{ flex: 1 }} />
+      </label>
+    </div>
+  );
+}
+
 function RealDeal({ deal, title, link }) {
   const { L } = useL();
   if (!deal) return null;
@@ -822,7 +862,7 @@ export function MagicPage({ graph }) {
           <div className="mt-6 grid max-w-xl gap-3">
             <button type="button" onClick={pasteAndCheck} className="lx-btn lx-btn-ink" style={{ minHeight: 60, fontSize: 18, justifyContent: "center" }} disabled={state.phase === "loading"}>
               {state.phase === "loading" ? <Spinner /> : <ClipboardPaste size={20} aria-hidden="true" />}
-              {state.phase === "loading" ? L("בודקת בחנות…", "Checking the store…") : L("הדבקה ובדיקה", "Paste and check")}
+              {state.phase === "loading" ? <LoadingStage /> : L("הדבקה ובדיקה", "Paste and check")}
             </button>
             <form
               className="flex gap-2"
@@ -884,8 +924,11 @@ export function MagicPage({ graph }) {
               {report.verdict === "OK" ? <ProvenChance item={report.item} /> : null}
               <PriceMemory memory={state.memory} saved={state.saved} price={report.item.price} />
               <RealDeal deal={state.deal} title={report.item.title} link={state.link} />
+              {state.deal?.verdict?.state === "UNTRACKED" ? <p className="mt-2 text-[13.5px] font-bold leading-6">{L("את הראשונה שבודקת את המוצר הזה. הוספה למעקב מתחילה לרשום את המחיר שלו מהיום, ותקבלי הודעה כשהוא יורד באמת.", "You're the first to check this product. Following it starts its price record today, with an alert when it really drops.")}</p> : null}
               {report.item.id ? <Go to={`/watch?u=${encodeURIComponent(state.link)}`} className="lx-btn lx-btn-ghost mt-3" style={{ display: "inline-flex" }}>{L("👀 הוספה למעקב מחיר: הודעה לטלפון כשהמחיר יורד באמת", "👀 Follow the price: a phone alert when it really drops")}</Go> : null}
               <HypeMeter hype={state.hype} title={report.item.title} link={state.link} />
+              <FullToOpen hype={state.hype} />
+              {report.item.currency === "ILS" ? <QuickMargin price={report.item.price} /> : null}
 
               {report.verdict === "LOOK" ? <p className="mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[13.5px] font-extrabold" style={{ background: "#fef0c7", color: "#7a2e0e" }}><AlertTriangle size={15} aria-hidden="true" /> {L("כדאי לשים לב", "Worth a closer look")}</p> : null}
               {report.verdict === "STOP" ? <p className="mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[13.5px] font-extrabold" style={{ background: "#fee4e2", color: "#7a271a" }}><Octagon size={15} aria-hidden="true" /> {L("לא ממליצים", "Not recommended")}</p> : null}
@@ -955,6 +998,8 @@ export function MagicPage({ graph }) {
           ) : null}
         </section>
       ) : null}
+
+      {tab === "link" ? <OpenList /> : null}
 
       <section className="lx-wrap mt-12 md:mt-16" aria-labelledby="magic-how">
         <h2 id="magic-how" className="lx-display text-[28px] md:text-[38px]">{L("איך זה עובד", "How it works")}</h2>
