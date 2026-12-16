@@ -9,7 +9,7 @@ on:
     branches: [main]
   # New reels (luna-reels and reels releases) and synced store prices reach the site right away.
   workflow_run:
-    workflows: ["Luna reels", "Catalog sync", "Product video reels", "Creative engine", "Add trend products", "Studio videos", "3D studio", "Trend radar", "Radar dupe clock", "TikTok results", "Radar V3 hunter"]
+    workflows: ["Luna reels", "Catalog sync", "Product video reels", "Creative engine", "Add trend products", "Studio videos", "3D studio", "Trend radar", "Radar dupe clock", "TikTok results", "Morning open list", "Radar V3 hunter"]
     types: [completed]
   # Every morning (06:40 Israel summer time): a fresh daily drop with today's trends.
   schedule:
@@ -210,6 +210,8 @@ jobs:
           gh release download radar-dupe --pattern dupe-public.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/dupe-public.json dist/radar/dupe.json || echo "::notice::no dupe clock yet"
           # 🧾 The early receipts (radar-v3/lib/receipts.js; the owner, 12.12): the race's sealed sheets, each opened
           # 7 days after its morning, as a file for tools (/early.json) and a static page (/early).
+          # 🟢 The morning's open list (radar-v3/lib/openList.js): read by /magic from /radar/open-list.json.
+          gh release download open-list --pattern open-list.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/open-list.json dist/radar/open-list.json || echo "::notice::no open list yet"
           gh release download radar-v3 --pattern early-public.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/early-public.json dist/radar/early.json && node scripts/radar-v3/receipts.mjs page dist/radar/early.json dist/early.html || echo "::notice::no early receipts yet"
           # The promotion kits (alpha.js kitOf) → /radar/kits/, only while the trial is open.
           rm -rf /tmp/radar-kits && mkdir -p /tmp/radar-kits
