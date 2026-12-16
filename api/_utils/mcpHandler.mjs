@@ -14,6 +14,7 @@ import { addressBucket, clientIp, createRateLimiter } from "./botGuard.mjs";
 import { readBody } from "./readBody.mjs";
 import { itemOf } from "../../src/lib/antenna/antenna.js";
 import { OPEN_LIST_URL, cleanOpenList } from "../../src/lib/growth/openListView.js";
+import { valueOf } from "../../src/lib/growth/valueCheck.js";
 import { PRICES_HOME, dealVerdict, priceShard } from "../../src/lib/growth/realDeal.js";
 import { mergeSeries } from "../../src/lib/growth/watchlist.js";
 import { israelDay } from "../../src/lib/growth/clickLedger.js";
@@ -49,7 +50,7 @@ export const TOOLS = Object.freeze([
   {
     name: "verify_deal_authenticity",
     title: "Fake-discount check",
-    description: "Checks tracked price history to detect fake discounts or inflated original prices on e-commerce listings.",
+    description: "Checks tracked price history to detect fake discounts or inflated original prices on e-commerce listings, and gives an evidence-based value-for-money reading (price vs usual, the store's positive-feedback share, 30-day orders). Star ratings and review counts are not provided by the source and are reported as unavailable.",
     inputSchema: { type: "object", properties: { item: { type: "string", description: "An AliExpress item number or item URL." }, price: { type: "number", description: "Optional: today's price in ILS." } }, required: ["item"], additionalProperties: false },
   },
 ]);
@@ -141,6 +142,7 @@ export function createMcpHandler({
     if (!list) return { status: "NOT_PUBLISHED", products: [], note: "Today's open list has not been published yet; check_product_saturation works meanwhile." };
     const products = list.open.filter((o) => !args?.niche || o.niche === args.niche).map((o) => ({
       item_id: o.id, title: en.get(o.id) || null, niche: o.niche, weekly_order_growth_pct: o.weekPct, orders_30d: o.orders, similar_listings: o.listings,
+      positive_feedback_pct: o.rate, store_id: o.shop,
       cost_ils: o.cost, suggested_sale_ils: o.sale, gross_margin_before_ads_and_shipping_ils: o.margin, markup: o.markup,
       url: `https://www.aliexpress.com/item/${o.id}.html`, affiliate_link: o.link,
     }));
@@ -195,16 +197,19 @@ export function createMcpHandler({
     const shard = await fetchImpl(`${PRICES_HOME}/${priceShard(id)}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => null);
     const own = read ? ((await read("watch:prices").catch(() => null))?.value || {})[id] || [] : [];
     const series = mergeSeries(Array.isArray(shard?.[id]) ? shard[id] : [], Array.isArray(own) ? own : []);
+    // The morning's open list (a public file, no store call): the store's own feedback share and orders when listed.
+    const listed = cleanOpenList(await fetchImpl(OPEN_LIST_URL, { headers: { accept: "application/json" } }).then((r) => (r?.ok ? r.json() : null)).catch(() => null));
+    const entry = listed?.open?.find((o) => o.id === id) || null;
     await logCheck(id, "mcp_agent");
-    if (!series.length && !g.key) return { item: id, state: "UNTRACKED", tracking_started: false, note: `No recorded price yet. With a free API key (${SITE}/api-keys) this item joins the radar's daily price reading.` };
+    if (!series.length && !g.key) return { item: id, state: "UNTRACKED", tracking_started: false, value: valueOf({ verdict: null, entry }), note: `No recorded price yet. With a free API key (${SITE}/api-keys) this item joins the radar's daily price reading.` };
     if (!series.length) {
       const started = await update(TRACK_KEY, (list) => { const l = Array.isArray(list) ? list : []; if (l.some((x) => x.id === id)) return null; return [{ id, c: "IL", at: new Date(now()).toISOString() }, ...l].slice(0, 300); });
       const tracked = started || ((await read?.(TRACK_KEY).catch(() => null))?.value || []).some?.((x) => x.id === id);
-      return { item: id, state: "UNTRACKED", tracking_started: Boolean(tracked), note: "No recorded price yet. The radar reads this item's price every morning from now on; a verdict needs 3 readings over 5 days." };
+      return { item: id, state: "UNTRACKED", tracking_started: Boolean(tracked), value: valueOf({ verdict: null, entry }), note: "No recorded price yet. The radar reads this item's price every morning from now on; a verdict needs 3 readings over 5 days." };
     }
     const price = Number(args?.price);
     const v = dealVerdict(series, { price: Number.isFinite(price) && price > 0 ? price : null });
-    return { item: id, ...v, tracking_started: false, record: series.slice(-30).map(([d, p]) => ({ day: d, price_ils: p })), source: `${PRICES_HOME}/${priceShard(id)}.json` };
+    return { item: id, ...v, tracking_started: false, value: valueOf({ verdict: v, entry }), record: series.slice(-30).map(([d, p]) => ({ day: d, price_ils: p })), source: `${PRICES_HOME}/${priceShard(id)}.json` };
   }
 
   async function call(name, args, g) {

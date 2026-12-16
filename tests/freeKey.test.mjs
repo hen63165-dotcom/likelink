@@ -388,3 +388,34 @@ test("an allowance is counted per IPv4 address and per IPv6 /64 network", async 
   const out = await Promise.all(["2a01:6000:abcd:12::1", "2a01:6000:abcd:12::2", "2a01:6000:abcd:12::3"].map((ip) => h.call({ ...INSTANT, ip })));
   assert.equal(out.filter((r) => r.code === 201).length, 2, "three addresses of one /64 share two keys");
 });
+
+test("a failed key save gives the day's allowance back: no allowance lost without a key", async () => {
+  const store = slowVersionedKv();
+  const swap = async (k, v, ver) => { if (k === KEYS_KEY) throw new Error("kv_write_failed_500"); return store.swap(k, v, ver); };
+  const h = harness({ kv: store.view, read: store.read, swap });
+  const r = await h.call({ ...INSTANT, ip: "203.0.113.90" });
+  assert.equal(r.code, 503);
+  assert.equal(r.body.released, true);
+  assert.equal(store.rows.has(KEYS_KEY), false, "no key stored");
+  const dayKey = [...store.rows.keys()].find((k) => k.startsWith("keys:instant:"));
+  const counts = store.rows.get(dayKey).value;
+  assert.equal(counts._all, 0);
+  assert.equal(Object.entries(counts).filter(([k]) => k !== "_all").every(([, n]) => n === 0), true, "the address's count is back to 0");
+});
+
+test("a full instant-key store refuses new keys and never removes an issued key", async () => {
+  const { INSTANT_STORE_MAX } = await import("../api/_utils/keysHandler.mjs");
+  const store = slowVersionedKv();
+  const full = {};
+  for (let i = 0; i < INSTANT_STORE_MAX; i++) full[`h${i}`] = { id: `fk_${i}`, anon: true, createdAt: "2026-12-01T00:00:00Z" };
+  full.acct = { id: "fk_acct", userId: "u9", createdAt: "2026-11-01T00:00:00Z" };
+  store.rows.set(KEYS_KEY, { value: full, version: "seed" });
+  const h = harnessOn(store);
+  const r = await h.call({ ...INSTANT, ip: "203.0.113.91" });
+  assert.equal(r.code, 503);
+  assert.equal(r.body.error, "instant_store_full");
+  assert.equal(r.body.released, true);
+  const after = store.rows.get(KEYS_KEY).value;
+  assert.equal(Object.keys(after).length, INSTANT_STORE_MAX + 1, "every issued key is still there");
+  assert.ok(after.h0, "the oldest key kept");
+});

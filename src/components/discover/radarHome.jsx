@@ -1,6 +1,7 @@
 // The home page of LikeLink / Radar V2 (the owner, 29.11). One promise, readable in three seconds: product
 // forecasts locked in advance. Every number is read from a record (the V2 function's pulse, verify, feed and plans;
 // the existing radar's public board). Layout aligned 1:1 with the owner's clean 0px demo prototype.
+import { useOpenList } from "./OpenList.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useL } from "./kit";
@@ -576,25 +577,69 @@ function HowItWorks({ pulse, verify, board, open, onToggle }) {
   );
 }
 
-/** The first screen (16.12, the owner): three doors before anything else — the product check, the creators' smart
- *  link and the free API/MCP key. Plain links to pages that already work; nothing measured is claimed here. */
+/** The first screen (16.12, the owner): what the radar does, a live demonstration from this morning's real scan,
+ *  and three journeys by who is asking. Every number comes from the open list file the hunter writes each morning
+ *  (openListView.js); a list that cannot be read shows the journeys alone, never a made-up demo. */
 const DOORS = [
-  { to: "/magic", he: "בדיקת שוק ומחיר אמת", en: "Saturation and real-price check", lineHe: "מדביקים קישור או שם מוצר: כמה מוכרים כבר יש, והאם המבצע אמיתי לפי רישום המחירים של הרדאר.", lineEn: "Paste a link or a product name: how many sellers already, and whether the deal is real by the radar's price record." },
-  { to: "/magic#smart-link", he: "קישור חכם ליוצרים", en: "Smart link for creators", lineHe: "קישור קצר likelink.ai/k/… שמעביר בדיוק לקישור השותפים שלכם: העמלה נשארת שלכם, ונספרות רק לחיצות של אנשים.", lineEn: "A short likelink.ai/k/… link that forwards to exactly your affiliate link: your commission stays yours; only people's presses are counted." },
-  { to: "/api-keys", he: "API & MCP Keys", en: "API & MCP Keys", lineHe: "מפתח חינמי מיידי, בלי חשבון: 50 בקשות ביום, ושרת MCP לסוכני AI ב-likelink.ai/mcp.", lineEn: "An instant free key, no account: 50 requests a day, and an MCP server for AI agents at likelink.ai/mcp." },
+  { to: "/magic", whoHe: "לקונים ולמוכרים", whoEn: "Buyers and sellers", he: "בדיקת שוק ומחיר אמת", en: "Saturation and real-price check", lineHe: "מדביקים קישור או שם מוצר: כמה מוכרים כבר יש, והאם המבצע אמיתי לפי רישום המחירים של הרדאר.", lineEn: "Paste a link or a product name: how many sellers already, and whether the deal is real by the radar's price record.", ctaHe: "לבדיקת מוצר", ctaEn: "Check a product" },
+  { to: "/magic#smart-link", whoHe: "ליוצרים", whoEn: "Creators", he: "קישור חכם ליוצרים", en: "Smart link for creators", lineHe: "קישור קצר likelink.ai/k/… שמעביר בדיוק לקישור השותפים שלכם: העמלה נשארת שלכם, ונספרות רק לחיצות של אנשים.", lineEn: "A short likelink.ai/k/… link that forwards to exactly your affiliate link: your commission stays yours; only people's presses are counted.", ctaHe: "ליצירת קישור", ctaEn: "Make a link" },
+  { to: "/api-keys", whoHe: "למפתחים ולסוכני AI", whoEn: "Developers and AI agents", he: "API & MCP Keys", en: "API & MCP Keys", lineHe: "מפתח חינמי מיידי, בלי חשבון: 50 בקשות ביום, ושרת MCP לסוכני AI ב-likelink.ai/mcp.", lineEn: "An instant free key, no account: 50 requests a day, and an MCP server for AI agents at likelink.ai/mcp.", ctaHe: "למפתח חינמי", ctaEn: "Get a free key" },
 ];
+const dmOf = (d) => String(d || "").split("-").reverse().slice(0, 2).map(Number).join(".");
+function RadarDemo() {
+  const { L } = useL();
+  const list = useOpenList();
+  if (!list || !list.read) return null;
+  const crowded = (list.saturated || 0) + (list.buzz || 0);
+  const top = list.open.slice(0, 3);
+  return (
+    <div className="v2h-demo" aria-live="polite">
+      <p className="v2h-demo-line">
+        {L(`הבוקר (${dmOf(list.d)}) הרדאר קרא ${list.read} מוצרים שעולים מהר. ${crowded} מהם כבר עמוסים במוכרים או באזז.`,
+          `This morning (${list.d}) the radar read ${list.read} fast-rising products. ${crowded} of them are already crowded with sellers or buzz.`)}
+        {" "}
+        <strong>{top.length ? L(`${list.open.length} עם שוק פתוח:`, `${list.open.length} with an open market:`) : L("הרשימה הבאה נבנית מחר בבוקר.", "The next list is built tomorrow morning.")}</strong>
+      </p>
+      {top.length ? (
+        <ul className="v2h-demo-list">
+          {top.map((o) => (
+            <li key={o.id}>
+              <a className="v2h-demo-item" href={`/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${o.id}.html`)}`}>
+                <span className="v2h-demo-img" aria-hidden="true" style={{ backgroundImage: `url("${o.image}")` }} />
+                <span className="v2h-demo-text">
+                  <span className="v2h-demo-name">{o.title || L("מוצר מהרשימה", "Listed product")}</span>
+                  <span className="v2h-demo-facts">
+                    {Number.isFinite(o.weekPct) ? L(`+${Math.round(o.weekPct)}% הזמנות בשבוע`, `+${Math.round(o.weekPct)}% orders a week`) : null}
+                    {Number.isFinite(o.listings) ? L(` · ${o.listings.toLocaleString("en-US")} מוכרים דומים`, ` · ${o.listings.toLocaleString("en-US")} similar sellers`) : null}
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="v2h-demo-note">{L("מתוך סריקת הבוקר של הרדאר, כפי שנקראה. עלייה בהזמנות היא מדידה של מה שכבר קרה.", "From the radar's morning scan, as read. A rise in orders is a measurement of what happened.")}</p>
+    </div>
+  );
+}
 function RadarDoors() {
   const { L } = useL();
   return (
-    <section className="v2h-wrap" aria-labelledby="v2h-doors" style={{ paddingBlock: 20 }}>
-      <h2 id="v2h-doors" className="v2h-h2">{L("הרדאר של LikeLink", "LikeLink Radar")}</h2>
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", marginTop: 12 }}>
-        {DOORS.map((d) => (
-          <a key={d.to} href={d.to} className="v2h-door" style={{ display: "block", padding: 18, border: "1px solid var(--lx-line, #e4e4e7)", background: "var(--lx-card, #fff)", color: "inherit", textDecoration: "none" }}>
-            <strong style={{ display: "block", fontSize: 18 }}>{L(d.he, d.en)}</strong>
-            <span style={{ display: "block", marginTop: 6, fontSize: 14, lineHeight: 1.6 }}>{L(d.lineHe, d.lineEn)}</span>
-          </a>
-        ))}
+    <section className="v2h-first" aria-labelledby="v2h-doors">
+      <div className="v2h-wrap">
+        <p className="v2h-first-kicker">{L("הרדאר של LikeLink · נקרא כל בוקר", "LikeLink Radar · read every morning")}</p>
+        <h2 id="v2h-doors" className="v2h-first-h">{L("לדעת לפני שקונים, מוכרים או מפרסמים: האם השוק עוד פתוח, והאם המחיר אמיתי.", "Know before you buy, sell or promote: is the market still open, and is the price real.")}</h2>
+        <RadarDemo />
+        <div className="v2h-doors">
+          {DOORS.map((d) => (
+            <a key={d.to} href={d.to} className="v2h-door">
+              <span className="v2h-door-who">{L(d.whoHe, d.whoEn)}</span>
+              <strong className="v2h-door-title">{L(d.he, d.en)}</strong>
+              <span className="v2h-door-line">{L(d.lineHe, d.lineEn)}</span>
+              <span className="v2h-door-cta">{L(d.ctaHe, d.ctaEn)} <span aria-hidden="true">←</span></span>
+            </a>
+          ))}
+        </div>
       </div>
     </section>
   );
