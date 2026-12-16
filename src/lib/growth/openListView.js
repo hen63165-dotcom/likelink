@@ -6,7 +6,8 @@ export const OPEN_LIST_URL = "https://hen63165-dotcom.github.io/likelink/radar/o
 
 const ID = /^\d{6,20}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const BUY = /^https:\/\/s\.click\.aliexpress\.com\/e\/[A-Za-z0-9_-]+$/;
+// The store sends short /e/ links and, since 12.2026, long /s/ ones (16.12: every link of the first published list).
+const BUY = /^https:\/\/s\.click\.aliexpress\.com\/[es]\/[A-Za-z0-9_-]{4,2000}$/;
 const IMG = /^https:\/\/[a-z0-9.-]*(alicdn|aliexpress-media|aliexpress)\.com\//i;
 const num = (x) => (Number.isFinite(Number(x)) ? Number(x) : null);
 const text = (s, n) => String(s || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
