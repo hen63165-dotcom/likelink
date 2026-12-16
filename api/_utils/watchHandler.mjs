@@ -77,6 +77,9 @@ export function createWatchHandler({ kvGet, kvSet, sendPush, env = process.env, 
     const book = await prices();
     const wanted = new Map();
     for (const u of Object.values(all)) for (const x of u.items || []) wanted.set(keyOfItem(x), x);
+    // 📡 Items an AI agent asked about with no price record (the MCP server's tracking_started), read the same way.
+    const tracked = await kvGet("antenna:track").catch(() => null);
+    for (const x of (Array.isArray(tracked) ? tracked : []).slice(0, 300)) if (/^\d{6,20}$/.test(String(x?.id || ""))) { const it = { id: String(x.id), c: "IL" }; if (!wanted.has(keyOfItem(it))) wanted.set(keyOfItem(it), it); }
     const tally = { people: Object.keys(all).length, products: wanted.size, read: 0, alerts: 0, sent: 0 };
     for (const [key, x] of wanted) {
       if ((book[key] || []).some((r) => r[0] === day)) continue;

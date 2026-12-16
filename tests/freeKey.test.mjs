@@ -220,3 +220,32 @@ test("wired: the store's mode, the pretty URLs, the page's route, and no new fun
   assert.equal(rw("/api/keys/forecasts"), "/api/store?mode=keys&op=forecasts");
   assert.equal(rw("/keys"), "/");
 });
+
+test("an instant key at /api-keys: no account, no e-mail, terms, two a day per address, stored as its hash", async () => {
+  const h = harness();
+  assert.equal((await h.call({ op: "instant", method: "POST", body: { accept: true } })).code, 428);
+  const a = await h.call({ op: "instant", method: "POST", body: { accept: true, terms: KEY_TERMS.version } });
+  assert.equal(a.code, 201);
+  assert.ok(isKeyShape(a.body.key));
+  assert.equal(a.body.mcp, "https://likelink.ai/mcp");
+  const rec = h.kv.get(KEYS_KEY)[hashKey(a.body.key)];
+  assert.equal(rec.anon, true);
+  assert.equal(rec.userId, null);
+  assert.doesNotMatch(JSON.stringify([...h.kv.entries()]), /@|\d+\.\d+\.\d+\.\d+/, "no e-mail and no address stored");
+  assert.equal((await h.call({ op: "instant", method: "POST", body: { accept: true, terms: KEY_TERMS.version } })).code, 201);
+  const third = await h.call({ op: "instant", method: "POST", body: { accept: true, terms: KEY_TERMS.version } });
+  assert.equal(third.code, 429);
+  assert.equal(third.body.error, "instant_limit");
+  const v = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.equal(v.rewrites.find((r) => r.source === "/api-keys")?.destination, "/");
+  assert.match(readFileSync(new URL("../src/utils/routing.js", import.meta.url), "utf8"), /"api-keys"\) return \{ type: "keys"/);
+});
+
+test("the MCP registry: one name under the domain, a description of at most 100 characters, the domain's public key", () => {
+  const s = JSON.parse(readFileSync(new URL("../docs/mcp/server.json", import.meta.url), "utf8"));
+  assert.equal(s.name, "ai.likelink/radar");
+  assert.ok(s.description.length <= 100);
+  assert.equal(s.remotes[0].url, "https://likelink.ai/mcp");
+  assert.match(readFileSync(new URL("../public/.well-known/mcp-registry-auth", import.meta.url), "utf8"), /^v=MCPv1; k=ed25519; p=[A-Za-z0-9+/]{43}=\n$/);
+  assert.match(readFileSync(new URL("../src/lib/legal/documents.js", import.meta.url), "utf8"), /בדיקות מוצר, מפתחות API וסוכני AI/);
+});

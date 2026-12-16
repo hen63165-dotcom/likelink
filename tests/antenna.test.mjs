@@ -1,5 +1,6 @@
 // The antenna: a creator's own store link forwarded exactly as pasted, one anonymous count per person per day,
-// never an open redirect; and the radar's MCP server for AI agents (four tools, honest answers, the key's limits).
+// never an open redirect; and the radar's MCP server for AI agents (three tools, honest answers, three free calls a day, then a key).
+import { addCheck, checksIn24h } from "../src/lib/antenna/signals.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -103,7 +104,9 @@ async function mcp(h, body, headers = {}) {
   return { status: res.statusCode, json: res.body ? JSON.parse(res.body) : null };
 }
 
-test("MCP: initialize, tools/list, notifications, unknown tool", async () => {
+// 16.12, the owner's MCP spec replaced the four v1 tools (get_open_market_products, get_buyer_click_signal …)
+// with exactly three named tools and a free-trial gate; these two tests were rewritten for that contract.
+test("MCP: initialize, exactly the three tools, notifications, unknown tool", async () => {
   const h = createMcpHandler({ fetchImpl: async () => ({ ok: false }) });
   const init = await mcp(h, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
   assert.equal(init.json.result.serverInfo.name, "likelink-radar");
@@ -112,8 +115,8 @@ test("MCP: initialize, tools/list, notifications, unknown tool", async () => {
   const note = await mcp(h, { jsonrpc: "2.0", method: "notifications/initialized" });
   assert.equal(note.status, 202);
   const list = await mcp(h, { jsonrpc: "2.0", id: 2, method: "tools/list" });
-  assert.deepEqual(list.json.result.tools.map((t) => t.name), ["get_open_market_products", "check_product_saturation", "verify_deal_authenticity", "get_buyer_click_signal"]);
-  assert.equal(TOOLS.every((t) => t.inputSchema?.type === "object"), true);
+  assert.deepEqual(list.json.result.tools.map((t) => t.name), ["get_daily_open_market_products", "check_product_saturation", "verify_deal_authenticity"]);
+  assert.equal(TOOLS.every((t) => t.inputSchema?.type === "object" && t.description.length > 40), true);
   const unknown = await mcp(h, { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "nope", arguments: {} } });
   assert.equal(unknown.json.error.code, -32602);
   const get = fakeRes();
@@ -121,24 +124,60 @@ test("MCP: initialize, tools/list, notifications, unknown tool", async () => {
   assert.equal(get.statusCode, 405);
 });
 
-test("MCP tools answer only what is measured", async () => {
+const OPEN_FILE = { v: 1, d: "2026-12-16", read: 60, saturated: 44, buzz: 2, open: [{ id: "1005009000000001", title: "שעון קיר", niche: "home", weekPct: 31, orders: 420, listings: 310, price: 20, link: "https://s.click.aliexpress.com/e/_abc", image: "https://ae-pic-a1.aliexpress-media.com/kf/S1.jpg" }], outcomes: [] };
+function feeds(u) {
+  const s = String(u);
+  if (s.endsWith("open-list.json")) return { ok: true, json: async () => OPEN_FILE };
+  if (s.endsWith("/24.json")) return { ok: true, json: async () => ({ "1005006861665924": [["2026-12-01", 30], ["2026-12-03", 30], ["2026-12-05", 30], ["2026-12-07", 30], ["2026-12-15", 25]] }) };
+  return { ok: false };
+}
+
+test("MCP tools answer only what is measured; the trial gate stops the 4th call without a key", async () => {
+  const kv = memoryKv();
+  let store = 0;
   const h = createMcpHandler({
-    fetchImpl: async (u) => (String(u).endsWith("/24.json") ? { ok: true, json: async () => ({ "1005006861665924": [["2026-12-01", 30], ["2026-12-03", 30], ["2026-12-05", 30], ["2026-12-07", 30], ["2026-12-15", 25]] }) } : { ok: false }),
-    keysCheck: async (q, key) => ({ status: 200, body: { ok: true, query: q, market: "OPEN", key: key.slice(0, 4) } }),
+    fetchImpl: async (u) => feeds(u), read: kv.read, swap: kv.swap, env: { AUTOPILOT_SECRET: "s", __trialKey: `llf_${"t".repeat(40)}` },
+    now: () => Date.parse("2026-12-16T10:00:00Z"),
+    keysCheck: async (q) => { store++; return { status: 200, body: { ok: true, query: q, market: "OPEN", listings: 310 } }; },
+    keyIdOf: async (raw) => (raw === `llf_${"k".repeat(40)}` ? "fk_1" : null),
   });
   const call = (name, args, headers) => mcp(h, { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: args } }, headers);
-  const open = await call("get_open_market_products", {});
-  assert.equal(open.json.result.structuredContent.status, "TRIAL");
-  const noKey = await call("check_product_saturation", { query: "cat shrimp toy" });
-  assert.equal(noKey.json.result.isError, true);
-  assert.equal(noKey.json.result.structuredContent.error, "key_required");
-  const withKey = await call("check_product_saturation", { query: "cat shrimp toy" }, { authorization: `Bearer llf_${"x".repeat(40)}` });
-  assert.equal(withKey.json.result.structuredContent.market, "OPEN");
+  const open = await call("get_daily_open_market_products", {});
+  assert.equal(open.json.result.structuredContent.status, "OK");
+  assert.equal(open.json.result.structuredContent.products[0].item_id, "1005009000000001");
+  assert.match(open.json.result.structuredContent.note, /none were added to fill a quota/);
+  const sat = await call("check_product_saturation", { query: "cat shrimp toy" });
+  assert.equal(sat.json.result.structuredContent.saturation, "Open");
+  assert.equal(sat.json.result.structuredContent.radar_agent_checks_24h, 1);
   const deal = await call("verify_deal_authenticity", { item: "https://www.aliexpress.com/item/1005006861665924.html" });
-  assert.equal(deal.json.result.structuredContent.item, "1005006861665924");
   assert.ok(["REAL_LOW", "LOWER"].includes(deal.json.result.structuredContent.state));
-  const sig = await call("get_buyer_click_signal", {});
-  assert.equal(sig.json.result.isError, true); // no store wired in this test: said as unavailable, never zero
+  const fourth = await call("check_product_saturation", { query: "cat shrimp toy" });
+  assert.equal(fourth.json.result.isError, true);
+  assert.match(fourth.json.result.content[0].text, /Free trial limit \(3\/day\) reached\. Get an instant free API key \(50 requests\/day\) at https:\/\/likelink\.ai\/api-keys/);
+  // A key of one's own: through Authorization or X-API-Key, and the 12-hour cache asks the store once.
+  const keyed = await call("check_product_saturation", { query: "cat shrimp toy" }, { "x-api-key": `llf_${"k".repeat(40)}` });
+  assert.equal(keyed.json.result.structuredContent.cached, true);
+  assert.equal(store, 1);
+  const bad = await call("check_product_saturation", { query: "x" }, { authorization: `Bearer llf_${"z".repeat(40)}` });
+  assert.equal(bad.json.result.structuredContent.error, "invalid_key");
+  // An item with no record starts its tracking and says so.
+  const fresh = await call("verify_deal_authenticity", { item: "1005001111111111" }, { authorization: `Bearer llf_${"k".repeat(40)}` });
+  assert.equal(fresh.json.result.structuredContent.state, "UNTRACKED");
+  assert.equal(fresh.json.result.structuredContent.tracking_started, true);
+  assert.equal(kv.rows.get("antenna:track").value[0].id, "1005001111111111");
+});
+
+test("signals: anonymous counts by source, bounded, read over 24 hours", () => {
+  const t = Date.parse("2026-12-16T10:00:00Z");
+  const id = "1005006861665924";
+  let day = addCheck(null, { key: id, at: t - 3_600_000, source: "web_seller" });
+  day = addCheck(day, { key: id, at: t, source: "mcp_agent" });
+  assert.equal(addCheck(day, { key: id, at: t, source: "someone_else" }), null); // only the two named sources
+  assert.equal(addCheck(day, { key: "1.2.3.4", at: t }), null); // an address is never a key
+  assert.equal(checksIn24h([day], id, t), 2);
+  assert.equal(checksIn24h([day], id, t + 86_400_000 - 1), 1);
+  assert.deepEqual(day.items[id].s, { web_seller: 1, mcp_agent: 1 });
+  assert.doesNotMatch(JSON.stringify(day), /\d+\.\d+\.\d+\.\d+/); // no address of any kind
 });
 
 test("wired: the store dispatches both modes, the public addresses reach them, the page offers the smart link", () => {

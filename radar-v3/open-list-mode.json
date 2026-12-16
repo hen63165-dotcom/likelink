@@ -1,4 +1,4 @@
 {
-  "publish": false,
-  "why": "Trial from 16.12: three mornings printed in the run log for the owner's look by eye before the list reaches /magic."
+  "publish": true,
+  "why": "Published from 16.12 on the owner's approval to connect the MCP feed (get_daily_open_market_products serves this file). The trial mornings 16.12 printed 13-18 open names of 60 read."
 }

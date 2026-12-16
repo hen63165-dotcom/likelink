@@ -70,6 +70,8 @@ export const memorySlotKey = (slot, g) => `memory:serve:${slot}:${g}`;
 const allGroups = () => Array.from({ length: SERVE.groups }, (_, i) => String(i).padStart(2, "0"));
 const CACHE_MAX = 500;
 
+export const INSTANT_PER_DAY = 2;
+export const TRIAL_KEY_ID = "fk_mcp_trial";
 export const hashKey = (raw) => crypto.createHash("sha256").update(String(raw)).digest("hex");
 export const newFreeKey = () => `${FREE_KEY.prefix}${crypto.randomBytes(32).toString("base64url")}`;
 
@@ -578,6 +580,31 @@ export function createKeysHandler({
         if (req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
         return await check(req, url, json, res);
       }
+      // ⚡ An instant key with no account and no e-mail (/api-keys; the owner, 16.12): the terms accepted on the page,
+      // at most 2 a day per address (counted as 24 hex of SHA-256, the address never kept), stored as its hash only.
+      if (op === "instant") {
+        if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
+        const body = (await readBody(req).catch(() => null)) || {};
+        if (body.accept !== true || body.terms !== KEY_TERMS.version) return json({ ok: false, error: "terms_required", terms: KEY_TERMS.version }, 428);
+        const t = now();
+        const day = israelDay(t);
+        const who = crypto.createHash("sha256").update(`instant|${day}|${(rawEnv || process.env).AUTOPILOT_SECRET || ""}|${clientIp(req)}`).digest("hex").slice(0, 24);
+        const dayKey = `keys:instant:${day}`;
+        const counts = (await kvGet(dayKey)) || {};
+        if ((Number(counts[who]) || 0) >= INSTANT_PER_DAY) return json({ ok: false, error: "instant_limit", message: "Two instant keys a day from one address. Keep the key you have: it renews its 50 requests every day." }, 429);
+        await kvSet(dayKey, { ...counts, [who]: (Number(counts[who]) || 0) + 1 });
+        const map = await keysMap();
+        const raw = newFreeKey();
+        const id = `fk_${crypto.randomBytes(6).toString("hex")}`;
+        map[hashKey(raw)] = { id, prefix: raw.slice(0, 8), userId: null, anon: true, createdAt: new Date(t).toISOString(), terms: KEY_TERMS.version };
+        // Bounded: past 20,000 instant keys the oldest instant ones go first; account keys and the trial key stay.
+        const anon = Object.entries(map).filter(([, r]) => r?.anon && !r.trial).sort((a, b) => String(a[1].createdAt).localeCompare(String(b[1].createdAt)));
+        for (const [h] of anon.slice(0, Math.max(0, anon.length - 20_000))) delete map[h];
+        await kvSet(KEYS_KEY, map);
+        const back = await keysMap();
+        if (!back[hashKey(raw)]) return json({ ok: false, error: "storage_failed" }, 500);
+        return json({ ok: true, id, key: raw, prefix: raw.slice(0, 8), perDay: FREE_KEY.perDay, mcp: "https://likelink.ai/mcp" }, 201);
+      }
       if (op === "mine" || op === "create" || op === "revoke") {
         const who = await sessionUser(req);
         if (who.error) return json({ ok: false, error: who.error }, who.status);
@@ -618,6 +645,31 @@ export function createKeysHandler({
 }
 
 let defaultHandler = null;
+/** The key id for a raw key, or null (live keys only). Used by the MCP server's gate. */
+export async function keyIdOf(raw) {
+  const { kvGet } = await import("../store.mjs");
+  const map = (await kvGet(KEYS_KEY)) || {};
+  const rec = map[hashKey(raw)];
+  return rec && !rec.revokedAt ? rec.id : null;
+}
+
+/**
+ * The MCP trial's own key: derived from the machine secret (never stored in the clear), its record added once. Every
+ * anonymous trial check goes through it, so the trial as a whole has the free key's 50 store readings a day.
+ */
+export async function ensureTrialKey(env = process.env) {
+  const secret = env.AUTOPILOT_SECRET || "";
+  if (!secret) return null;
+  const raw = `${FREE_KEY.prefix}${crypto.createHmac("sha256", secret).update("likelink-mcp-trial-key").digest("base64url")}`;
+  const { kvGet, kvSet } = await import("../store.mjs");
+  const map = (await kvGet(KEYS_KEY)) || {};
+  if (!map[hashKey(raw)]) {
+    map[hashKey(raw)] = { id: TRIAL_KEY_ID, prefix: raw.slice(0, 8), userId: null, anon: true, trial: true, createdAt: new Date().toISOString(), terms: KEY_TERMS.version };
+    await kvSet(KEYS_KEY, map);
+  }
+  return raw;
+}
+
 export default async function keysHandler(req, res) {
   if (!defaultHandler) {
     const [{ kvGet, kvSet }, { verifyToken }, { verifyAdminToken }, magicModule] = await Promise.all([import("../store.mjs"), import("./authVerify.js"), import("./adminAuth.js"), import("./magicHandler.mjs")]);

@@ -31,6 +31,53 @@ const ERR_HE = {
   storage_failed: "השמירה נכשלה. אפשר לנסות שוב בעוד רגע.",
 };
 
+/** ⚡ An instant key with no account and no e-mail (/api-keys): stored on the server as its hash only. */
+function InstantKey() {
+  const { L } = useL();
+  const [accept, setAccept] = useState(false);
+  const [st, setSt] = useState({ phase: "idle" });
+  const [copied, setCopied] = useState("");
+  const make = async () => {
+    if (!accept || st.phase === "loading") return;
+    setSt({ phase: "loading" });
+    try {
+      const r = await fetch(`${API}&op=instant`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ accept: true, terms: KEY_TERMS.version }) });
+      const j = await r.json();
+      if (!r.ok || !j?.ok) { setSt({ phase: "error", message: j?.message || "" }); return; }
+      setSt({ phase: "done", key: j.key });
+    } catch { setSt({ phase: "error", message: "" }); }
+  };
+  const config = (key) => JSON.stringify({ mcpServers: { "likelink-radar": { type: "http", url: "https://likelink.ai/mcp", headers: { Authorization: `Bearer ${key}` } } } }, null, 2);
+  const copy = async (what, text) => { try { await navigator.clipboard.writeText(text); setCopied(what); } catch { setCopied(""); } };
+  return (
+    <section id="instant" className="lx-wrap mt-10" aria-labelledby="keys-instant">
+      <div className="lx-card p-5 md:p-7" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
+        <h2 id="keys-instant" className="text-[22px] font-extrabold">{L("מפתח מיידי, בלי חשבון", "An instant key, no account")}</h2>
+        <p className="mt-2 max-w-[62ch] text-[15px] leading-7">{L(`לוחצים ומקבלים מפתח על המסך. בלי מייל ובלי שם: בשרת נשמר רק ערך מגובב של המפתח. ${FREE_KEY.perDay} בקשות ביום, לאתר, ל־API ולסוכני AI דרך MCP.`, `Press and get a key on the screen. No e-mail, no name: the server keeps only the key's hash. ${FREE_KEY.perDay} requests a day, for the API and for AI agents over MCP.`)}</p>
+        {st.phase === "done" ? (
+          <div className="mt-4 grid gap-3">
+            <p className="text-[13px] font-bold">{L("המפתח מוצג פעם אחת בלבד. שמרי אותו עכשיו:", "The key is shown once. Save it now:")}</p>
+            <pre dir="ltr" className="overflow-x-auto rounded-xl p-3 text-[13px]" style={{ background: "#0b0b0b", color: "#e2e8f0" }}>{st.key}</pre>
+            <button type="button" className="lx-btn lx-btn-ink" onClick={() => copy("key", st.key)}>{copied === "key" ? L("הועתק", "Copied") : L("העתקת המפתח", "Copy the key")}</button>
+            <p className="text-[13px] font-bold">{L("הגדרה מוכנה ל־Claude Desktop או Cursor:", "Ready config for Claude Desktop or Cursor:")}</p>
+            <pre dir="ltr" className="overflow-x-auto rounded-xl p-3 text-[12.5px]" style={{ background: "#0b0b0b", color: "#e2e8f0" }}>{config(st.key)}</pre>
+            <button type="button" className="lx-btn lx-btn-ghost" onClick={() => copy("config", config(st.key))}>{copied === "config" ? L("הועתק", "Copied") : L("העתקת ההגדרה", "Copy the config")}</button>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-3">
+            <label className="flex items-start gap-2 text-[14px]" htmlFor="instant-accept">
+              <input id="instant-accept" type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
+              <span>{L("קראתי ואני מסכימה לתנאי המפתח החינמי שבהמשך העמוד", "I accept the free key's terms below")}</span>
+            </label>
+            <button type="button" className="lx-btn lx-btn-ink" onClick={make} disabled={!accept || st.phase === "loading"}>{st.phase === "loading" ? L("יוצרת מפתח…", "Creating…") : L("קבלת מפתח עכשיו", "Get a key now")}</button>
+            {st.phase === "error" ? <p role="alert" className="text-[13.5px] font-bold" style={{ color: "#b42318" }}>{st.message || L("המפתח עוד לא נוצר. נסי שוב בעוד דקה.", "The key wasn't created yet. Try again in a minute.")}</p> : null}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function KeysPage() {
   const { L, lang } = useL();
   const he = lang === "he";
@@ -98,6 +145,8 @@ export function KeysPage() {
           </p>
         </div>
       </section>
+
+      <InstantKey />
 
       <section className="lx-wrap mt-10" aria-labelledby="keys-get">
         <h2 id="keys-get" className="lx-display text-[26px] md:text-[34px]">{L("המפתח שלכם", "Your key")}</h2>

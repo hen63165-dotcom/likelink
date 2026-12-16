@@ -458,6 +458,10 @@
       "destination": "/"
     },
     {
+      "source": "/api-keys",
+      "destination": "/"
+    },
+    {
       "source": "/watch",
       "destination": "/"
     },
