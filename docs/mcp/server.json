@@ -1,0 +1,16 @@
+{
+  "name": "ai.likelink/radar",
+  "title": "LikeLink Radar",
+  "description": "Ecommerce saturation checker, fake-discount detector and open-market product radar for AliExpress: similar-listing counts, buzz in Google's suggestions, a sealed daily price record, and anonymous buyer presses on creators' smart links.",
+  "version": "1.0.0",
+  "websiteUrl": "https://likelink2.vercel.app/keys#mcp",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://likelink2.vercel.app/mcp",
+      "headers": [
+        { "name": "Authorization", "description": "Bearer llf_… — the free LikeLink key (https://likelink2.vercel.app/keys), needed for check_product_saturation only", "isRequired": false, "isSecret": true }
+      ]
+    }
+  ]
+}

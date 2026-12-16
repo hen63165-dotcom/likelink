@@ -1125,6 +1125,16 @@ export default async function handler(req, res) {
     const { default: outHandler } = await import('./_utils/outHandler.mjs');
     return outHandler(req, res);
   }
+  // 📡 The antenna (/k/<code>, src/lib/antenna/antenna.js): a creator's own store link, forwarded as it is; one anonymous count.
+  if (new URL(req.url, 'https://x').searchParams.get('mode') === 'link') {
+    const { default: antennaHandler } = await import('./_utils/antennaHandler.mjs');
+    return antennaHandler(req, res);
+  }
+  // 🔌 The radar as an MCP server (/mcp, api/_utils/mcpHandler.mjs): four tools for AI agents.
+  if (new URL(req.url, 'https://x').searchParams.get('mode') === 'mcp') {
+    const { default: mcpHandler } = await import('./_utils/mcpHandler.mjs');
+    return mcpHandler(req, res);
+  }
   // 👀 The watch list (/watch, src/lib/growth/watchlist.js): a real deal or a fake one, by the radar's own price record.
   if (new URL(req.url, 'https://x').searchParams.get('mode') === 'watch') {
     const { default: watchHandler } = await import('./_utils/watchHandler.mjs');
