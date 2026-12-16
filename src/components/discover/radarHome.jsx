@@ -622,6 +622,33 @@ function RadarDemo() {
     </div>
   );
 }
+/** Why the history matters (16.12): only the public pulse's own numbers; each line shows only when its number exists. */
+function RadarHistory({ pulse }) {
+  const { L } = useL();
+  const days = Number(pulse?.unbrokenDays) > 0 ? Number(pulse.unbrokenDays) : null;
+  const claims = Number(pulse?.latest?.claims) > 0 ? Number(pulse.latest.claims) : null;
+  const height = Number(pulse?.anchor?.height) > 0 ? Number(pulse.anchor.height) : null;
+  const facts = [
+    days ? { n: days.toLocaleString("en-US"), he: `ימים ברצף שכל אחד מהם ננעל מראש, מ־${dmOf(pulse.first)}`, en: `days in a row, each locked in advance, since ${pulse.first}` } : null,
+    claims ? { n: claims.toLocaleString("en-US"), he: `תחזיות ננעלו בבוקר האחרון (${dmOf(pulse.latest.d)})`, en: `forecasts locked on the latest morning (${pulse.latest.d})` } : null,
+    height ? { n: height.toLocaleString("en-US"), he: `הבלוק בביטקוין שבו עוגן היום ${dmOf(pulse.anchor.d)}`, en: `the Bitcoin block that anchors ${pulse.anchor.d}` } : null,
+    pulse?.chainOk === true && Number(pulse?.tampered) === 0 ? { n: "0", he: "רשומות שנערכו בדיעבד, לפי בדיקת השרשרת", en: "records edited after the fact, by the chain check" } : null,
+  ].filter(Boolean);
+  if (!facts.length) return null;
+  return (
+    <section className="v2h-history" aria-labelledby="v2h-history-h">
+      <div className="v2h-wrap">
+        <h2 id="v2h-history-h" className="v2h-first-h v2h-history-h">{L("למה ההיסטוריה חשובה: כל תחזית ננעלת לפני התוצאה, ומקבלת ציון בפומבי, כולל הטעויות.", "Why the history matters: every forecast is locked before the outcome and graded in public, misses included.")}</h2>
+        <dl className="v2h-history-grid">
+          {facts.map((f) => (<div key={f.he} className="v2h-history-fact"><dt>{f.n}</dt><dd>{L(f.he, f.en)}</dd></div>))}
+        </dl>
+        <p className="v2h-history-links">
+          <a href="/ledger">{L("ספר ההוכחות הפתוח", "The open proof ledger")}</a> · <a href="/audit">{L("ערכת הבודק: לחשב בעצמכם", "The reviewer's kit: recompute it yourself")}</a> · <a href="/blindtest">{L("המבחן העיוור (התוצאה ב־29.12)", "The blind test (result on 29 Dec)")}</a>
+        </p>
+      </div>
+    </section>
+  );
+}
 function RadarDoors() {
   const { L } = useL();
   return (
@@ -680,6 +707,7 @@ export function RadarHome() {
 
       {/* 1b. The three doors, first on the screen (16.12) */}
       <RadarDoors />
+      <RadarHistory pulse={pulse} />
 
       {/* 2. Sticky Segmented Mode Switcher ("קונים" / "רדאר וסוחרים") */}
       <div className="hu-top">

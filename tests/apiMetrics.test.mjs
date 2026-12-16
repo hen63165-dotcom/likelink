@@ -28,3 +28,13 @@ test("API metrics: counts only, a failed read is null, the trial key left out, r
   assert.equal(apiMetrics({ keys: null }).keys, null);
   assert.equal(lastDays(NOW, 7).length, 7);
 });
+
+test("API metrics: the instant-key store's room and how long it lasts at the last week's pace", () => {
+  const keys = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`h${i}`, { id: `fk_${i}`, anon: true, createdAt: "2026-12-10T00:00:00Z" }]));
+  const rows = { "keys:instant:2026-12-16": { _all: 10 }, "keys:instant:2026-12-15": { _all: 4 } };
+  const m = apiMetrics({ keys, rows, now: NOW, capacityMax: 100 });
+  assert.equal(m.capacity.instant_keys_stored, 50);
+  assert.equal(m.capacity.left, 50);
+  assert.equal(m.capacity.per_day_last_7, 2, "14 keys over 7 read days");
+  assert.equal(m.capacity.days_left_at_that_pace, 25);
+});

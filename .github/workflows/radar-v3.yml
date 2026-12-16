@@ -49,6 +49,14 @@ jobs:
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
+      # 🏹 The store lease (keysHandler.mjs op=store-lease): while this run reads the store, free-key checks make no
+      # new store reads. Never blocks this run; the lease ends by itself after its minutes.
+      - name: Take the store lease
+        continue-on-error: true
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: |
+          curl -sS -m 15 -o /dev/null -w 'lease %{http_code}\n' -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H 'content-type: application/json' --data '{"holder":"hunter","minutes":120}' 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=store-lease' || true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -276,3 +284,10 @@ jobs:
           if [ "$CUSTOMS_WRITE" = "1" ] && [ -s hunter-out/customs.enc ]; then
             gh release upload radar-v3 hunter-out/customs.enc --clobber
           fi
+      - name: Give the store lease back
+        if: always()
+        continue-on-error: true
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+        run: |
+          curl -sS -m 15 -o /dev/null -w 'release %{http_code}\n' -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H 'content-type: application/json' --data '{"holder":"hunter","release":true}' 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=store-lease' || true

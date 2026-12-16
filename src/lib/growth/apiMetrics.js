@@ -13,14 +13,14 @@ export function lastDays(now, n = 7) {
 }
 
 const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
-const allOf = (row) => { const r = obj(row); if (!r) return null; const n = Number(r._all); return Number.isFinite(n) ? n : Object.entries(r).filter(([k]) => k !== "_all").reduce((s, [, v]) => s + (Number(v) || 0), 0); };
-const addressesOf = (row) => { const r = obj(row); return r ? Object.keys(r).filter((k) => k !== "_all").length : null; };
+const allOf = (row) => { const r = obj(row); if (!r) return null; const n = Number(r._all); return Number.isFinite(n) ? n : Object.entries(r).filter(([k]) => !k.startsWith("_")).reduce((s, [, v]) => s + (Number(v) || 0), 0); };
+const addressesOf = (row) => { const r = obj(row); return r ? Object.keys(r).filter((k) => !k.startsWith("_")).length : null; };
 
 /**
  * keys: the keys map (hash → record); usage: keys:free:usage; rows: { "keys:instant:<d>", "mcp:trial:<d>", "mcp:usage:<d>" }
  * (a missing row is undefined = never written, a failed read is null); now: ms.
  */
-export function apiMetrics({ keys, usage, rows = {}, now = Date.now(), trialKeyId = "fk_mcp_trial" } = {}) {
+export function apiMetrics({ keys, usage, rows = {}, now = Date.now(), trialKeyId = "fk_mcp_trial", capacityMax = 20000 } = {}) {
   const map = obj(keys);
   const today = israelDay(now);
   const recs = map ? Object.values(map).filter((r) => r && typeof r === "object") : [];
@@ -52,6 +52,15 @@ export function apiMetrics({ keys, usage, rows = {}, now = Date.now(), trialKeyI
       checks_today: usedToday.reduce((s, [, n]) => s + Number(n), 0),
       store_reads_today: u && u.day === today ? Number(u.total) || 0 : 0,
     } : null,
+    // The instant-key store's room (keysHandler.mjs INSTANT_STORE_MAX): issued keys are never removed to make room,
+    // so this says how long the room lasts at the last 7 days' pace.
+    capacity: map ? (() => {
+      const stored = real.filter((r) => r.anon).length;
+      const issued = days.map((d) => d.instant_keys_issued).filter((n) => Number.isFinite(n));
+      const pace = issued.length ? issued.reduce((a, b) => a + b, 0) / issued.length : null;
+      const left = Math.max(0, capacityMax - stored);
+      return { instant_keys_stored: stored, max: capacityMax, left, per_day_last_7: pace === null ? null : Math.round(pace * 10) / 10, days_left_at_that_pace: pace ? Math.floor(left / pace) : null };
+    })() : null,
     days,
     notes: [
       "Counts from the server's own rows; a row that could not be read is null.",
