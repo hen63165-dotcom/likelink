@@ -20,7 +20,8 @@ import { join } from "node:path";
 import { SECTION_SEO, sectionSeo } from "../src/lib/publicSeo.js";
 import { prerender, sectionPages, listedFromSnapshot } from "../scripts/prerender-products.mjs";
 import { buildProductSeo, canonicalProduct } from "../src/lib/discovery/surfaces.js";
-import { PRODUCTION_ORIGIN } from "../src/constants/domain.js";
+// 16.12, the owner: every head names likelink.ai and LikeLink (src/lib/siteHosts.js CANONICAL_ORIGIN).
+import { CANONICAL_ORIGIN as PRODUCTION_ORIGIN } from "../src/lib/siteHosts.js";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const read = (f) => readFileSync(join(ROOT, f), "utf8");
@@ -33,12 +34,12 @@ test("every sitemap section has its own head, never the home page's", () => {
     const page = byPath.get(path);
     assert.ok(page, `${path}: has a head`);
     assert.equal(page.canonical, `${PRODUCTION_ORIGIN}${path}`, `${path}: canonical is itself`);
-    assert.match(page.title, / \| LikeLink2$/);
+    assert.match(page.title, / \| LikeLink$/);
     assert.ok(page.description.length > 20, `${path}: a real description`);
   }
   const titles = sectionPages().map((p) => p.title);
   assert.equal(new Set(titles).size, titles.length, "no two sections share a title");
-  assert.equal(sectionSeo("discover", { lang: "en" }).title, "Discover products through creators | LikeLink2");
+  assert.equal(sectionSeo("discover", { lang: "en" }).title, "Discover products through creators | LikeLink");
 });
 
 test("the app sets the same section head the build writes", () => {

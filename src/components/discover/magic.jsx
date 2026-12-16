@@ -710,6 +710,26 @@ function MagicLens() {
   );
 }
 
+/** 📡 For creators and channels, visible on arrival (/magic#smart-link): their own store link → a short link that
+ *  forwards to exactly what they pasted, so the commission stays theirs. Hebrew page only, like SmartLink itself. */
+function CreatorsSmartLink() {
+  const { he } = useL();
+  const [link, setLink] = useState("");
+  if (!he) return null;
+  return (
+    <section id="smart-link" className="lx-wrap mt-8" aria-labelledby="smart-link-h" style={{ scrollMarginTop: 80 }}>
+      <div className="lx-card p-4 md:p-6" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
+        <h2 id="smart-link-h" className="text-[19px] font-extrabold">ליוצרים ולערוצים: קישור חכם, והעמלה נשארת שלכם</h2>
+        <p className="mt-2 max-w-[62ch] text-[14.5px] leading-7">מדביקים את קישור השותפים שלכם מאליאקספרס, אמזון, טמו או שיין, ומקבלים קישור קצר של LikeLink עם השורה "נבדק בראדאר". מי שלוחץ מגיע בדיוק לקישור שלכם, עם קוד השותף שלכם. אצלנו נשמרת רק ספירה אנונימית של לחיצות.</p>
+        <label htmlFor="smart-link-in" className="mt-3 block text-[13px] font-bold">הקישור שלכם לחנות</label>
+        <input id="smart-link-in" dir="ltr" inputMode="url" className="lx-input mt-1 w-full" style={{ minHeight: 48, borderRadius: 12, padding: "0 14px", border: "1px solid var(--lx-line)", background: "var(--lx-bg, #fff)", fontSize: 16 }} placeholder="https://s.click.aliexpress.com/e/..." value={link} onChange={(e) => setLink(e.target.value.trim())} />
+        <div className="mt-3"><SmartLink link={link} /></div>
+        <p className="lx-mute mt-3 text-[13px]">למפתחים ולסוכני AI: <a href="/api-keys" className="underline">מפתח API חינמי ושרת MCP</a>.</p>
+      </div>
+    </section>
+  );
+}
+
 export function MagicPage({ graph }) {
   const { L, lang } = useL();
   const he = lang === "he";
@@ -908,6 +928,8 @@ export function MagicPage({ graph }) {
           <KeepIt />
         </div>
       </section>
+
+      <CreatorsSmartLink />
 
       {tab === "link" && report ? (
         <section ref={result} className="lx-wrap mt-8 md:mt-12" aria-labelledby="magic-result" style={{ scrollMarginTop: 80 }}>

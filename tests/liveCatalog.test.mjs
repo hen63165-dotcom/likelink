@@ -83,7 +83,7 @@ test("every listed cloud product gets its own page and sitemap entry; a shared l
   assert.ok(!listed.includes(sharedA.id) && !listed.includes(sharedB.id), "a link shared by two products is not promotable");
   assert.equal(r.pages, listed.length);
   const page = readFileSync(join(dist, "p", `${cloudOnly.id}.html`), "utf8");
-  assert.match(page, new RegExp(`<link rel="canonical" href="https://likelink2\\.vercel\\.app/p/${cloudOnly.id}"`));
+  assert.match(page, new RegExp(`<link rel="canonical" href="https://likelink\\.ai/p/${cloudOnly.id}"`));  // 16.12: likelink.ai is the canonical host
   assert.ok(!existsSync(join(dist, "p", `${sharedA.id}.html`)));
   const sitemap = readFileSync(join(dist, "sitemap-static.xml"), "utf8");
   assert.ok(sitemap.includes(`/p/${cloudOnly.id}`));

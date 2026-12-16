@@ -109,7 +109,7 @@
         }
       ],
       "destination": "https://likelink.ai/$1",
-      "permanent": false
+      "permanent": true
     }
   ],
   "rewrites": [

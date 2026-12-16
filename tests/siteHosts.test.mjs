@@ -40,7 +40,7 @@ test("on likelink.ai, the passkey pages go to the sign-in address; www goes to t
   assert.equal(old.length, 1);
   const [rule] = old;
   assert.equal(rule.destination, "https://likelink.ai/$1");
-  assert.equal(rule.permanent, false, "reversible");
+  assert.equal(rule.permanent, true, "16.12, the owner: a permanent 308 so search engines keep one address");
   const re = new RegExp(`^${rule.source.replace(/^\//, "\\/")}$`);
   for (const p of ["/", "/products", "/radar", "/magic", "/signin", "/p/ae-1", "/studio", "/r", "/v2"]) assert.match(p, re, p);
   for (const p of ["/admin", "/admin/x", "/v2-account", "/v2-account.js", "/api/v2/pulse", "/.well-known/likelink-proof.json", "/go/abc", "/l/cr-1.ig", "/proof/x", "/version.json", "/assets/index-1.js", "/radar/board.json", "/media/reels/index.json"]) assert.doesNotMatch(p, re, p);

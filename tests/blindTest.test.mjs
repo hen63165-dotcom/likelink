@@ -137,7 +137,8 @@ function memKv({ failSwaps = 0 } = {}) {
     },
   };
 }
-const ORIGIN = "https://likelink2.vercel.app";
+// 16.12, the owner: page heads, robots, sitemaps and llms.txt name likelink.ai (src/lib/siteHosts.js CANONICAL_ORIGIN).
+const ORIGIN = "https://likelink.ai";
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1";
 function req(method, op, body, headers = {}) {
   return { method, url: `/api/store?mode=blindtest&op=${op}`, headers: { origin: ORIGIN, "user-agent": UA, "x-forwarded-for": "203.0.113.9", ...headers }, body };
@@ -270,7 +271,7 @@ test("the pages run under the strict security policy: one script from the site, 
     assert.ok(!/\son[a-z]+=/i.test(html), `${f}: no inline handler`);
     assert.ok(!/style="/.test(html), `${f}: no inline style`);
     assert.ok(!/<style\b/i.test(html), `${f}: no style block`);
-    assert.match(html, /<link rel="canonical" href="https:\/\/likelink2\.vercel\.app\/(?:en\/)?blindtest">/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/likelink\.ai\/(?:en\/)?blindtest">/);  // 16.12: likelink.ai is the canonical host
   }
   const v = JSON.parse(read("vercel.json"));
   const rule = v.headers.find((h) => h.source === "/(blindtest|en/blindtest)");

@@ -72,7 +72,7 @@ test("create → forward exactly → counted once a day → stats only with the 
   assert.equal(res.statusCode, 201);
   assert.equal(made.to, ITEM);
   assert.equal(made.item, "1005006861665924");
-  assert.match(made.short, /^https:\/\/likelink2\.vercel\.app\/k\/[A-Za-z0-9]{8}$/);
+  assert.match(made.short, /^https:\/\/likelink\.ai\/k\/[A-Za-z0-9]{8}$/); // 16.12: short links on the main address
   assert.notEqual(kv.rows.get(LINKS_KEY).value.links[made.code].owner, made.token); // only its hash is stored
 
   for (const ua of [UA, UA, "TelegramBot (like TwitterBot)"]) {
@@ -120,7 +120,8 @@ test("MCP: initialize, exactly the three tools, notifications, unknown tool", as
   const unknown = await mcp(h, { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "nope", arguments: {} } });
   assert.equal(unknown.json.error.code, -32602);
   const get = fakeRes();
-  await h({ method: "GET", url: "/mcp", headers: {} }, get);
+  // 16.12: a plain GET now gets what the address is (tests/likelinkAi.test.mjs); a stream request still gets 405.
+  await h({ method: "GET", url: "/mcp", headers: { accept: "text/event-stream" } }, get);
   assert.equal(get.statusCode, 405);
 });
 

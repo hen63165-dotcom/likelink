@@ -147,7 +147,7 @@ test("the build writes the kit, the sitemap lists /audit, llms.txt points to it,
   assert.match(read("scripts/prerender-products.mjs"), /writeFileSync\(join\(ROOT, "dist\/audit\.html"\), auditHtml\(kit\)\)/);
   assert.match(read("scripts/seo/sitemap-pages.mjs"), /path: "\/audit", file: "audit\.html"/);
   const llms = read("public/llms.txt");
-  assert.ok(llms.includes("https://likelink2.vercel.app/audit.py") && llms.includes("https://likelink2.vercel.app/audit.json"));
+  assert.ok(llms.includes("https://likelink.ai/audit.py") && llms.includes("https://likelink.ai/audit.json"));
   const v = JSON.parse(read("vercel.json"));
   const page = v.headers.find((h) => h.source === "/(audit|five|early)"); // 9.12: the five conditions share its locked-down policy; 12.12: the early receipts too
   assert.match(page.headers.find((x) => x.key === "Content-Security-Policy").value, /script-src 'none'/);

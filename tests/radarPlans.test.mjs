@@ -67,7 +67,7 @@ test("/radar-pro: routed, rewritten, its own head, bilingual, no price or promis
   const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
   assert.ok((vercel.rewrites || []).some((r) => r.source === "/radar-pro" && r.destination === "/"));
   const seo = sectionSeo("radarPro");
-  assert.equal(seo.canonical, "https://likelink2.vercel.app/radar-pro");
+  assert.equal(seo.canonical, "https://likelink.ai/radar-pro");
   assert.match(readFileSync("scripts/prerender-products.mjs", "utf8"), /"\/radar-pro"/);
   const page = readFileSync("src/components/discover/radarPro.jsx", "utf8");
   // The owner, 2026-11-16: no "doesn't promise" line; the proof is the sealed, public record. Still never a promise.

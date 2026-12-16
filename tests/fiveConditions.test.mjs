@@ -52,5 +52,5 @@ test("the page shows every status as it is, in what-IS wording, locked down like
   assert.match(v.headers.find((h) => h.source === "/(audit|five|early)").headers.find((x) => x.key === "Content-Security-Policy").value, /script-src 'none'/);
   assert.match(read("scripts/seo/sitemap-pages.mjs"), /path: "\/five", file: "five\.html"/);
   assert.match(read("scripts/prerender-products.mjs"), /dist\/five\.html"\), fiveHtml\(five\)/);
-  assert.ok(read("public/llms.txt").includes("https://likelink2.vercel.app/five.json"));
+  assert.ok(read("public/llms.txt").includes("https://likelink.ai/five.json"));
 });

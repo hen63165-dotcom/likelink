@@ -176,6 +176,7 @@ const MENU = [
   { to: "/deals", type: "deals", he: "דילים", en: "Deals", sale: true },
   { to: "/size", type: "size", he: "מודד מידת טבעת וצמיד", en: "Ring & bracelet size meter" },
   { to: "/guide", type: "guide", he: "המדריך: 8 בדיקות לפני שקונים", en: "Guide: 8 checks before you buy" },
+  { to: "/api-keys", type: "keys", he: "מפתח API ושרת MCP לסוכני AI", en: "API key and MCP server for AI agents" },
   { to: "/saved", type: "saved", he: "שמורים", en: "Saved" },
 ];
 
@@ -482,6 +483,8 @@ function Footer({ graph = null }) {
         { to: "/creators", he: "קהילת היוצרים", en: "Creator community" },
         { to: "/merchants", he: "יש לך מוצרים?", en: "Have products?" },
         { to: "/magic", he: "כפתור הקסם: בדיקת מוצר מכל חנות", en: "Magic button: check a product from any store" },
+        { to: "/magic#smart-link", he: "קישור חכם ליוצרים: העמלה נשארת שלך", en: "Smart link for creators: your commission stays yours" },
+        { to: "/api-keys", he: "מפתח API חינמי ושרת MCP לסוכני AI", en: "Free API key and MCP server for AI agents" },
         { to: "/radar", he: "רדאר הטרנדים: מה מתחיל לעלות בעולם", en: "Trend radar: what is starting to rise abroad" },
         { to: "/guide", he: "המדריך החינמי של לונה", en: "Luna's free guide" },
         { to: "/size", he: "מודד מידת טבעת וצמיד", en: "Ring & bracelet size meter" },

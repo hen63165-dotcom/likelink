@@ -132,7 +132,7 @@ function pageSEO(route, graph, lang) {
     case "join":
       return section("join");
     case "keys":
-      return section("keys");
+      return route.instant ? section("apiKeys") : section("keys");
     case "watch":
       return section("watch");
     case "signin":
@@ -283,7 +283,7 @@ export default function PublicSite({ route, navigate }) {
       page = <JoinPage graph={graph} />;
       break;
     case "keys":
-      page = <KeysPage />;
+      page = <KeysPage instant={Boolean(route.instant)} />;
       break;
     case "watch":
       page = <WatchPage />;

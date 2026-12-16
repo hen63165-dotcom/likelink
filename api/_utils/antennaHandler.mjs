@@ -14,7 +14,7 @@ import { readBody } from "./readBody.mjs";
 
 export const LINKS_KEY = "antenna:links";
 export const clicksKey = (day) => `antenna:clicks:${day}`;
-export const SHORT_BASE = "https://likelink2.vercel.app/k/";
+export const SHORT_BASE = "https://likelink.ai/k/"; // the main address (16.12); old /k/ links forward from the old host
 
 const header = (req, name) => {
   const h = req?.headers || {};

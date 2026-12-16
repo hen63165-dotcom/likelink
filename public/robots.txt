@@ -13,7 +13,7 @@
 # and /api/v2/feed.xml stay readable while the rest of /api/ stays closed; the verification manifest
 # (/.well-known/likelink-proof.json) and the OpenTimestamps proof files (/api/v2/ots/) are open too.
 # Automated collection beyond these rules is not permitted — see
-# https://likelink2.vercel.app/legal/acceptable-use
+# https://likelink.ai/legal/acceptable-use
 # ============================================================
 
 User-agent: *
@@ -124,6 +124,6 @@ Allow: /proof/
 Allow: /v2
 Allow: /
 
-Sitemap: https://likelink2.vercel.app/sitemap.xml
-Sitemap: https://likelink2.vercel.app/sitemap-v2.xml
-Sitemap: https://likelink2.vercel.app/sitemap-pages.xml
+Sitemap: https://likelink.ai/sitemap.xml
+Sitemap: https://likelink.ai/sitemap-v2.xml
+Sitemap: https://likelink.ai/sitemap-pages.xml

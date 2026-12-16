@@ -9,7 +9,7 @@ import { RADAR_CLAIM, radarStaticMain, withRadarMain } from "../src/lib/growth/r
 
 test("the radar's HTML says what it is, how to check it and the dated sentence, without a board", () => {
   const html = radarStaticMain(null);
-  assert.match(html, /<h1>רדאר הטרנדים של LikeLink2<\/h1>/);
+  assert.match(html, /<h1>רדאר הטרנדים של LikeLink<\/h1>/);
   assert.match(html, /איך יודעים שזה אמיתי\?/);
   assert.ok(html.includes(RADAR_CLAIM.he) && html.includes(RADAR_CLAIM.en));
   assert.match(RADAR_CLAIM.he, /רדאר טרנדי המוצרים היחיד שמצאנו בעולם/, "product trends, and always 'we found'");
@@ -42,7 +42,7 @@ test("the shell's first paint swaps its <main>, and the build writes it into /ra
   const shell = "<html><body><div id=\"root\"><main><h1>ההמלצות של היוצרים</h1></main></div></body></html>";
   const out = withRadarMain(shell, null);
   assert.doesNotMatch(out, /ההמלצות של היוצרים/);
-  assert.match(out, /רדאר הטרנדים של LikeLink2/);
+  assert.match(out, /רדאר הטרנדים של LikeLink/);
   const build = readFileSync("scripts/prerender-products.mjs", "utf8");
   // /en/radar gets its own English first paint (src/lib/radar/staticEn.js, the owner, 2.12); every other page keeps the shell.
   assert.match(build, /page\.path === "\/radar" \? withRadarMain\(head, radarBoard\) : page\.path === "\/en\/radar" \? withRadarMainEn\(head, radarBoard\) : head/);
