@@ -1,0 +1,55 @@
+name: Morning open list
+
+# 🟢 The morning's open list (radar-v3/lib/openList.js): after the morning reading, the listings rising fastest
+# whose market is still open, by niche, and what happened to the lists of a week ago. Reads the radar's state
+# read only; main writes the `open-list` pre-release (the site copies it at deploy); a branch run prints counts.
+on:
+  workflow_run:
+    workflows: ["Trend radar"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: ["claude/open-list**"]
+    paths: ["radar-v3/lib/openList.js", "scripts/radar-v3/open-list.mjs", ".github/workflows/open-list.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: open-list
+  cancel-in-progress: false
+
+jobs:
+  list:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The radar's state, read only
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          mkdir -p state out prev
+          gh release download radar --dir state --pattern state.enc --clobber
+          node scripts/catalog/radar-state.mjs unpack state
+          gh release download open-list --dir prev --pattern open-list.json --clobber || echo "no earlier list"
+      - name: The list
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+        run: node scripts/radar-v3/open-list.mjs state out prev/open-list.json
+      - name: Publish (main only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view open-list >/dev/null 2>&1 || gh release create open-list --prerelease --title "Morning open list" --notes "The listings rising fastest whose market is still open, and what happened to earlier lists."
+          gh release upload open-list out/open-list.json --clobber
