@@ -226,3 +226,14 @@ Nothing of V1, V2 or the hunter's sealed race changed (freeze until 29.12.2026).
 | 4. YouTube collection | BLOCKED by the freeze guard | The switch (`RADAR_HAULS=0` and deleting `hauls.json`) is in `.github/workflows/trend-radar.yml`, pinned until 29.12; the repository's hook refuses the edit. Waits for the owner's explicit approval to touch the frozen file. |
 | 6. EXP-005 H-AGE14 | REJECTED on the look back | decision half 5.3% (8/150) vs the simple ranking 12.3% (19/154), 0 won 10 lost, p 0.002. |
 | 6. EXP-006 H-SHORT | LEADS on the look back, NOT PROVEN | Pace from the closest earlier reading (1–7 days): decision half 20.1% (48/239) vs the simple ranking 11.2% (27/241), random 0/290, 14 won 2 lost, p 0.004. Not independent: written after EXP-004 read the same period. The untouched future test (outcome from 17.12) runs daily in "Product memory"; so far 1 morning (1/16 vs 1/14). Nothing of the frozen radars changed. |
+
+## Round 12 (17.12 night): the five gaps the owner named
+
+| Gap | State | Evidence |
+|---|---|---|
+| 1. Time advantage, proven independently | BUILT, IN_TEST | EXP-007 (`research/lib/edgeSeal.js`): every morning H-SHORT's, the simple ranking's and chance's 20 are fingerprinted in the public log of "Product memory" before any outcome (first: 17.12, sha256 6367d8a5…b086b2) and graded at 7 days; 20 graded mornings decide (about 13.1.2027). Look back over 35 past mornings (not sealed, written after seeing the data): H-SHORT 61/524 (11.6%) vs the ranking 28/450 (6.2%) vs chance 1/597, 19 mornings won 3 lost; of its 61 hits 37 entered the ranking's 20 later, median 4 days, 18 were there the same morning, 6 never by day 6. |
+| 2. Exclusive intelligence | EXISTS, MEASURED | The product memory: 42 days, 158,666 listing-mornings with orders and prices, kept for good; the sealed ledgers. Gap found: small listings are read on 56% of mornings against 77% for big ones (EXP-004); reading them more is a change to V1, after 29.12. |
+| 3. Learning from its own mistakes | SHOWN ONCE, PENDING EVIDENCE | Error (EXP-001/004: 141 of 197 winners invisible to a 7-day pace) → hypothesis (EXP-006) → sealed forward test (EXP-007). A rejected one is kept too (EXP-005 H-AGE14, 0-10). Proven only when EXP-007 passes. |
+| 4. Commercial decisions that save or make money | NOT PROVEN | Orders only: the median 7-day orders ratio of the picks (look back: short ×1.12, ranking ×1.09, chance ×1.00). Money needs a merchant's own sales; affiliate orders in 30 days: 0 paid, 0 confirmed (17.12). |
+| 5. Real adoption | MEASURED, SMALL | 30 days: 559 site landings (54 in 7 days), 20 product checks, 8 people on the watch list, 1 free API key, 0 Radar 2 accounts, 0 subscribers, 0 affiliate purchases. |
+| YouTube haul collection | DONE, VERIFIED | PR 463; radar run 50167815495 on main: `RADAR_HAULS: 0`, `hauls.json` removed before packing, no haul reading in the log. |
