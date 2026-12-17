@@ -90,7 +90,7 @@ export function runningList(board, max = 4) {
 
 /** The plans (₪, VAT included). The live answer of /api/v2/plans wins; these are its fallback only. */
 export const HOME_PLANS = Object.freeze({
-  free: { name: "Free", m: 0, y: 0, gets: ["התראות נבחרות", "ספר ההוכחות הפתוח: כל תחזית נעולה ואימות שלה בדפדפן"] },
+  free: { name: "Free", m: 0, y: 0, gets: ["בדיקת מוצר: השוק מוצף או פתוח, לפי מדידה של הרגע", "מבצע אמיתי או מזויף, לפי היסטוריית המחירים של הרדאר", "מעקב מחיר עם התראה לטלפון", "המעטפות החתומות נפתחות לכולם ביום הפתיחה, גם ההחטאות"] },
   pro: { name: "Pro", m: 149, y: 1390, tag: "מומלץ", tagEn: "Recommended", gets: ["כל מה שב־Free", "התחזיות הנעולות של היום, לפני שהן נחשפות לציבור ביום הציון שלהן"] },
   biz: { name: "Business", m: 399, y: 3790, gets: ["כל מה שב־Pro", "כל המוצרים והמועמדים הנעולים של היום, כולל הדירוג המלא וייצוא קובץ CSV יומי"] },
 });
@@ -350,7 +350,9 @@ export function homeJsonLd() {
       {
         "@type": "SoftwareApplication", "@id": `${SITE}/#radar`, name: "LikeLink Radar V2", applicationCategory: "BusinessApplication", operatingSystem: "Web", url: `${SITE}/`, inLanguage: ["he", "en"], publisher: { "@id": `${SITE}/#org` },
         description: `${HOME.lead} ${HOME.sentence} ${HOME.graded}`,
-        offers: [offer("Free", 0), offer("Pro · חודשי", HOME_PLANS.pro.m, "P1M"), offer("Pro · שנתי", HOME_PLANS.pro.y, "P1Y"), offer("Business · חודשי", HOME_PLANS.biz.m, "P1M"), offer("Business · שנתי", HOME_PLANS.biz.y, "P1Y")],
+        // The paid predictions are sold only once the public record proves an edge (the owner, 17.12); until then
+        // the structured data offers what is open to everyone today.
+        offers: [offer("Free", 0)],
       },
       {
         "@type": "Dataset", "@id": `${SITE}/#ledger`, name: "LikeLink Radar V2 · ספר התחזיות החתום", url: `${SITE}/v2`, creator: { "@id": `${SITE}/#org` }, isAccessibleForFree: true, inLanguage: "he", temporalCoverage: `${V2_START_DAY}/..`,
