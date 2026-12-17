@@ -62,7 +62,7 @@ test("the live read is the browser's own: anon key, only the allowlisted rows, n
   const r = await loadLiveKeys({ fetchImpl, cloud: { url: "https://x.supabase.co", anonKey: "anon" } });
   assert.equal(r.ok, true);
   assert.deepEqual(Object.keys(r.keys), ["marketplace:products"], "unknown and broken rows are skipped");
-  assert.match(decodeURIComponent(seen[0].url), /\/rest\/v1\/kv\?select=key,value&key=in\.\("marketplace:products","marketplace:marketers"\)/);
+  assert.match(decodeURIComponent(seen[0].url), /\/rest\/v1\/kv\?select=key,value,updated_at&key=in\.\("marketplace:products","marketplace:marketers"\)/);  // 16.12: the read also asks each row's version (updated_at) for the build's CDN copies (dist/kv).
   assert.equal(seen[0].init.headers.apikey, "anon");
   assert.deepEqual(LIVE_KEYS, ["marketplace:products", "marketplace:marketers"]);
   assert.deepEqual(await loadLiveKeys({ fetchImpl: async () => ({ ok: false, status: 402 }), cloud: { url: "u", anonKey: "k" } }), { ok: false, reason: "http_402" });
