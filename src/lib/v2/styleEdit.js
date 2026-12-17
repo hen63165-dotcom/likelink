@@ -48,10 +48,11 @@ function safeIdentity(p) {
   return !!titles.length && titles.every((t) => !identityRefusal(t) && !EXTRA_BRANDS.test(t) && !COPY_WORDS.test(t));
 }
 
-function photoOf(p) {
+function photoOf(p, snapshot) {
   // The card may show only the product's own existing photos, not stock
   // imagery or a generated brand/product stand-in.
-  return picturesOf(p).filter((u) => SAFE_IMAGE.test(String(u)) &&
+  const source = new Set([snapshot.image, ...(Array.isArray(snapshot.images) ? snapshot.images : [])]);
+  return picturesOf(p).filter((u) => source.has(u) && SAFE_IMAGE.test(String(u)) &&
     ([IMAGE_PROVENANCE.MERCHANT, IMAGE_PROVENANCE.OWN].includes(imageProvenance(u)) ||
       /^\/(?!\/)(?:photos|lookbook|product|images|media)\//.test(u)));
 }
@@ -63,10 +64,10 @@ function checkedPrice(p, now) {
     p.currency === "ILS";
 }
 
-function dailyEvidence(p, snapshot, now) {
+function dailyEvidence(p, snapshot, now, ownerId) {
   // The evidence belongs to the static copy committed by the daily scanner,
   // never to a field from a browser-editable live record.
-  if (!snapshot || snapshot.status !== "approved" || !safeIdentity(snapshot) ||
+  if (!ownerId || p.marketerId !== ownerId || snapshot?.marketerId !== ownerId || !snapshot || snapshot.status !== "approved" || !safeIdentity(snapshot) ||
       String(snapshot.id) !== String(p.id) || snapshot.affiliateUrl !== p.affiliateUrl ||
       String(snapshot.aliexpressId || snapshot.id) !== String(p.aliexpressId || p.id) ||
       snapshot.image !== p.image || Number(snapshot.price) !== Number(p.price) ||
@@ -79,8 +80,8 @@ function dailyEvidence(p, snapshot, now) {
  *  A new qualifying item competes automatically in the existing trend order.
  *  No absent evidence is converted into a claim about market popularity.
  */
-export function styleEdit(products = [], { now = Date.now(), max = 4, proofProducts = [] } = {}) {
-  if (!Array.isArray(products) || !Number.isFinite(now)) return [];
+export function styleEdit(products = [], { now = Date.now(), max = 4, proofProducts = [], ownerId = null } = {}) {
+  if (!ownerId || !Array.isArray(products) || !Number.isFinite(now)) return [];
   const limit = Math.max(0, Math.min(MAX, Number.isFinite(max) ? Math.floor(max) : 4));
   if (!limit) return [];
   const shared = sharedAffiliateLinks(products);
@@ -92,11 +93,12 @@ export function styleEdit(products = [], { now = Date.now(), max = 4, proofProdu
     const homeItem = /מתקן סבון|מנורת|מגביר קליטה|\bsoap dispenser\b|\btable lamp\b/i.test(titleText);
     const group = look?.group || (homeItem ? 'home' : groupOf(p)) || 'other';
     if (!p?.id || p.status !== "approved" || !showcaseReady(p) || !safeIdentity(p)) continue;
-    if (!/^https:\/\/[^\s"'<>]+$/.test(String(p.affiliateUrl || "")) || shared.has(String(p.affiliateUrl || "").trim())) continue;
+    if (!/^https:\/\/s\.click\.aliexpress\.com\/[^\s"'<>]+$/.test(String(p.affiliateUrl || "")) || shared.has(String(p.affiliateUrl || "").trim())) continue;
     if (!checkedPrice(p, now)) continue;
-    const reason = dailyEvidence(p, proofById.get(String(p.id)), now);
+    const snapshot = proofById.get(String(p.id));
+    const reason = dailyEvidence(p, snapshot, now, ownerId);
     if (!reason) continue;
-    const images = photoOf(p);
+    const images = photoOf(p, snapshot);
     const title = editorialTitle(p);
     if (!images.length || !title) continue;
     const [he, en] = GROUP_LABELS[group] || GROUP_LABELS.other;

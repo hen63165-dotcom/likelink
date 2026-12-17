@@ -48,14 +48,31 @@ test("shoes and bags join only when the image model screened every photo; others
 });
 
 test("a worthwhile price: at or under the median of the same look's listings; unknown is never worthwhile", () => {
-  const m = lookMedians([{ look: "a", price: 30 }, { look: "a", price: 50 }, { look: "a", price: 70 }, { look: "b", price: 10 }, { look: "b", price: 20 }]);
+  // 17.12: candidates carry the currency read at intake (shekelPrice.js); the fixtures say ILS for that reason.
+  const s = (look, price) => ({ look, price, currency: "ILS" });
+  const m = lookMedians([s("a", 30), s("a", 50), s("a", 70), s("b", 10), s("b", 20)]);
   assert.equal(m.get("a"), 50);
   assert.equal(m.get("b"), 15);
-  assert.equal(worthwhile({ look: "a", price: 49.9 }, m), true);
-  assert.equal(worthwhile({ look: "a", price: 50 }, m), true);
-  assert.equal(worthwhile({ look: "a", price: 51 }, m), false);
-  assert.equal(worthwhile({ look: "c", price: 5 }, m), false);
-  assert.equal(worthwhile({ look: "a" }, m), false);
+  assert.equal(worthwhile(s("a", 49.9), m), true);
+  assert.equal(worthwhile(s("a", 50), m), true);
+  assert.equal(worthwhile(s("a", 51), m), false);
+  assert.equal(worthwhile(s("c", 5), m), false);
+  assert.equal(worthwhile({ look: "a", currency: "ILS" }, m), false);
+});
+
+test("17.12: only shekel prices join a median or pass as worthwhile; another or a missing currency never does", async () => {
+  const { shekelPrice } = await import("../src/lib/growth/shekelPrice.js");
+  assert.deepEqual(shekelPrice({ target_sale_price: "29.9", target_sale_price_currency: "ILS" }), { price: 29.9, currency: "ILS" });
+  assert.deepEqual(shekelPrice({ target_sale_price: "4.2", target_sale_price_currency: "USD", sale_price: "1200", sale_price_currency: "JPY" }), { price: null, currency: null });
+  assert.deepEqual(shekelPrice({ sale_price: "15" }), { price: null, currency: null }, "a price without its currency is never shekels");
+  assert.deepEqual(shekelPrice({ target_sale_price: "0", target_sale_price_currency: "ILS", sale_price: "18", sale_price_currency: "ILS" }), { price: 18, currency: "ILS" });
+  const m = lookMedians([{ look: "a", price: 30, currency: "ILS" }, { look: "a", price: 40, currency: "ILS" }, { look: "a", price: 50, currency: "ILS" }, { look: "a", price: 5000, currency: "JPY" }, { look: "a", price: 1 }]);
+  assert.equal(m.get("a"), 40, "the yen and the unknown price stay out of the median");
+  assert.equal(worthwhile({ look: "a", price: 20, currency: "JPY" }, m), false);
+  assert.equal(worthwhile({ look: "a", price: 20 }, m), false);
+  assert.equal(worthwhile({ look: "a", price: 20, currency: "ILS" }, m), true);
+  const src = readFileSync("scripts/catalog/look-candidates.mjs", "utf8");
+  assert.doesNotMatch(src, /target_sale_price \|\| x\.sale_price/, "no fallback to a price whose currency was not read");
 });
 
 test("the logo screen: every photo (main + gallery, https, unique), and the model's logo share against the line", () => {
