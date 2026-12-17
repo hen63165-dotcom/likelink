@@ -4,7 +4,7 @@
 import { useOpenList } from "./OpenList.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Code2, Link2, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
-import { Go, useL } from "./kit";
+import { Go, useGraph, useL } from "./kit";
 import { StoreFront } from "./StoreFront.jsx";
 import { StyleEdit } from "./StyleEdit.jsx";
 import { Collection, EnvelopeTimeline, ModeSwitch, TrustStrip, useHomeMode } from "./HomeUpgrade.jsx";
@@ -688,8 +688,9 @@ function RadarDoors() {
   );
 }
 
-export function RadarHome({ graph }) {
+export function RadarHome() {
   const { L } = useL();
+  const graph = useGraph();
   const rawPulse = useJson("/api/v2/pulse");
   const pulse = rawPulse === undefined ? undefined : trustedPulse(rawPulse);
   const latest = Number(pulse?.sealedDays) > 0 ? pulse.latest?.d : null;

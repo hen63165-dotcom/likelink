@@ -129,7 +129,7 @@ const MODERATED_STATUSES = new Set(["flagged", "removed", "rejected"]);
 // videoUrl & co. are attached by the server (src/lib/cloud/reelAttach.js) — a
 // stale client list can never drop them (which would make the reel private).
 const PROTECTED_PRODUCT_FIELDS = [
-  "trustState", "verification", "verifiedAt", "merchantEligible", "veritasHash", "importSource", "dailyTrendEvidence",
+  "trustState", "verification", "verifiedAt", "merchantEligible", "veritasHash", "importSource",
   // Product video fields are written by the server only — the studio reel
   // attachment (reelAttach.js) and the native render pipeline (reelPublisher.js).
   "videoUrl", "videoPoster", "videoProvider", "videoSynthetic", "videoStyle", "videoStatus", "videoAssetId", "videoUpdatedAt",
@@ -141,9 +141,6 @@ function policyProducts(stored, next, ctx) {
     counters: { clicks: 1 },
     protect: (s, n) => {
       const out = restoreFields(s, n, PROTECTED_PRODUCT_FIELDS);
-      // A receipt is tied to the checked item and its actual merchant facts. The
-      // owner may edit a listing but cannot carry that receipt onto different facts.
-      if (s.dailyTrendEvidence && ["aliexpressId", "affiliateUrl", "title", "storeTitle", "displayTitle", "image", "images", "imageSource", "price", "priceSource", "priceCheckedAt", "currency"].some((f) => JSON.stringify(s[f]) !== JSON.stringify(n[f]))) delete out.dailyTrendEvidence;
       if (MODERATED_STATUSES.has(String(s.status))) out.status = s.status;
       return out;
     },

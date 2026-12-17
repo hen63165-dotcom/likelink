@@ -78,6 +78,14 @@ export async function snapshotGet(key, { fetchImpl, quiet = false } = {}) {
   return withoutCloudMedia(key, doc.keys[key]);
 }
 
+/** Read today's evidence from the deployment's own public copy. This does not
+ * answer the live catalog from the copy, so it must not mark a key read-only. */
+export async function snapshotProofProducts({ fetchImpl } = {}) {
+  const doc = await loadSnapshot(fetchImpl);
+  const rows = doc?.keys?.["marketplace:products"];
+  return Array.isArray(rows) ? rows.filter((p) => p?.dailyTrendEvidence) : [];
+}
+
 /** True once `key` was answered from the snapshot during this visit. */
 export function servedFromSnapshot(key) {
   return served.has(key);

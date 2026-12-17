@@ -63,8 +63,15 @@ function checkedPrice(p, now) {
     p.currency === "ILS";
 }
 
-function dailyEvidence(p, now) {
-  const proof = checkedDailyTrend(p, now);
+function dailyEvidence(p, snapshot, now) {
+  // The evidence belongs to the static copy committed by the daily scanner,
+  // never to a field from a browser-editable live record.
+  if (!snapshot || snapshot.status !== "approved" || !safeIdentity(snapshot) ||
+      String(snapshot.id) !== String(p.id) || snapshot.affiliateUrl !== p.affiliateUrl ||
+      String(snapshot.aliexpressId || snapshot.id) !== String(p.aliexpressId || p.id) ||
+      snapshot.image !== p.image || Number(snapshot.price) !== Number(p.price) ||
+      snapshot.currency !== p.currency || (snapshot.storeTitle || snapshot.title) !== (p.storeTitle || p.title)) return null;
+  const proof = checkedDailyTrend(snapshot, now);
   if (!proof) return null;
   return { priority: 1, he: "ביקוש עולה שנמדד", en: "Measured rising demand", proof };
 }
@@ -72,11 +79,12 @@ function dailyEvidence(p, now) {
  *  A new qualifying item competes automatically in the existing trend order.
  *  No absent evidence is converted into a claim about market popularity.
  */
-export function styleEdit(products = [], { now = Date.now(), max = 4 } = {}) {
+export function styleEdit(products = [], { now = Date.now(), max = 4, proofProducts = [] } = {}) {
   if (!Array.isArray(products) || !Number.isFinite(now)) return [];
   const limit = Math.max(0, Math.min(MAX, Number.isFinite(max) ? Math.floor(max) : 4));
   if (!limit) return [];
   const shared = sharedAffiliateLinks(products);
+  const proofById = new Map((Array.isArray(proofProducts) ? proofProducts : []).map(p => [String(p?.id), p]));
   const eligible = new Map();
   for (const p of products) {
     const look = styleOf(p);
@@ -86,7 +94,7 @@ export function styleEdit(products = [], { now = Date.now(), max = 4 } = {}) {
     if (!p?.id || p.status !== "approved" || !showcaseReady(p) || !safeIdentity(p)) continue;
     if (!/^https:\/\/[^\s"'<>]+$/.test(String(p.affiliateUrl || "")) || shared.has(String(p.affiliateUrl || "").trim())) continue;
     if (!checkedPrice(p, now)) continue;
-    const reason = dailyEvidence(p, now);
+    const reason = dailyEvidence(p, proofById.get(String(p.id)), now);
     if (!reason) continue;
     const images = photoOf(p);
     const title = editorialTitle(p);

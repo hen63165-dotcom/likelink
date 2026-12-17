@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Go, PriceLine, useL } from "./kit";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { productPath } from "../../lib/acquisition.js";
+import { snapshotProofProducts } from "../../lib/catalogSnapshot.js";
 import { evidenceDay } from "../../lib/growth/dailyTrendEvidence.js";
 import { styleEdit } from "../../lib/v2/styleEdit.js";
 import "./styleEdit.css";
@@ -34,10 +35,16 @@ function EditCard({ row }) {
   );
 }
 
-/** Only the graph already loaded for this page. No additional data requests. */
+/** Existing public graph plus the already cached deployment proof copy. No store or database requests. */
 export function StyleEdit({ graph, id = "style-edit", max = 4, more = true }) {
   const { L, lang } = useL();
   const products = graph?.products;
+  const [proofProducts, setProofProducts] = useState(null);
+  useEffect(() => {
+    let live = true;
+    snapshotProofProducts().then((rows) => { if (live) setProofProducts(rows); }).catch(() => { if (live) setProofProducts([]); });
+    return () => { live = false; };
+  }, []);
   const [day, setDay] = useState(() => evidenceDay(Date.now()));
   useEffect(() => {
     const update = () => setDay(evidenceDay(Date.now()));
@@ -45,8 +52,8 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true }) {
     document.addEventListener("visibilitychange", update);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
-  const rows = useMemo(() => styleEdit(products, { max }), [products, max, day]);
-  if (!products?.length) return null;
+  const rows = useMemo(() => styleEdit(products, { max, proofProducts }), [products, max, day, proofProducts]);
+  if (!products?.length || proofProducts === null) return null;
   return (
     <section className="ll-style-edit" data-size={max > 4 ? "wide" : "standard"} aria-labelledby={`${id}-title`} id={id}>
       <div className="ll-style-top">

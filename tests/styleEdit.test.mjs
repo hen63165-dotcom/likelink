@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { styleEdit } from "../src/lib/v2/styleEdit.js";
-import { applyStoreWritePolicy } from "../api/_utils/storeWritePolicy.mjs";
+import { snapshotProofProducts, servedFromSnapshot, resetSnapshotForTests } from "../src/lib/catalogSnapshot.js";
 import { attestDailyTrend, evidenceDay } from "../src/lib/growth/dailyTrendEvidence.js";
 import { dailyShelfReceipts, readDailyShelfReceipts } from "../scripts/catalog/daily-trend-evidence.mjs";
 
@@ -18,6 +18,7 @@ const item = (id, title, kind, category, extra = {}) => ({
   dailyTrendEvidence: {source:"trend_shelf",itemId:id,day:evidenceDay(now),satisfactionFloor:95,rising:true,photoScreened:true,compared:3,medianILS:40,readPriceILS:29.9},
   ...extra,
 });
+const choose = (products, options = {}) => styleEdit(products, {proofProducts:products,...options});
 const bag = (id, x) => item(id, "תיק יד ארוג לנשים", "bags", "Fashion", x);
 const boots = (id, x) => item(id, "מגפי חורף זמש", "shoes", "Fashion", x);
 const brush = (id, x) => item(id, "סט מברשות איפור", "makeup", "Beauty", x);
@@ -25,15 +26,15 @@ const ring = (id, x) => item(id, "טבעת זרקון", "rings", "Accessories", 
 
 test("the style edit chooses eligible catalog records across style groups, no duplicate ids or images", () => {
   const products = [bag("a"), boots("b"), brush("c"), ring("d"), bag("e"), bag("f", { image: bag("a").image }), item("g", "מעמד מתכת לטלפון", "gadgets", "Tech")];
-  const chosen = styleEdit(products, { now });
+  const chosen = choose(products, { now });
   assert.equal(chosen.length, 4);
   assert.equal(new Set(chosen.map((r) => r.group)).size, 4);
   assert.equal(new Set(chosen.map((r) => r.id)).size, 4);
   assert.equal(new Set(chosen.map((r) => r.images[0])).size, 4);
   assert.ok(chosen.every((r) => products.includes(r.product)));
-  assert.ok(styleEdit([products.at(-1)], { now }).some(r => r.id === "g"));
-  assert.equal(styleEdit(products, { now, max: 0 }).length, 0);
-  assert.ok(styleEdit(products, { now, max: 100 }).length <= 12);
+  assert.ok(choose([products.at(-1)], { now }).some(r => r.id === "g"));
+  assert.equal(choose(products, { now, max: 0 }).length, 0);
+  assert.ok(choose(products, { now, max: 100 }).length <= 12);
 });
 test("the brand/copy gate refuses named brands in original or displayed titles; it never presents a product as an original designer item", () => {
   const branded = [
@@ -46,7 +47,7 @@ test("the brand/copy gate refuses named brands in original or displayed titles; 
     item("g", "מעיל זארה עם לוגו מקורי", "clothing", "Fashion"),
     brush("h", { storeTitle: "Rhode lip balm" }),
   ];
-  assert.deepEqual(styleEdit([...branded, brush("safe")], { now }).map((r) => r.id), ["safe"]);
+  assert.deepEqual(choose([...branded, brush("safe")], { now }).map((r) => r.id), ["safe"]);
 });
 test("no stale, fabricated, wrong-currency, unapproved, shared-link or stock-photo item is promoted", () => {
   const duplicate = bag("same");
@@ -59,14 +60,14 @@ test("no stale, fabricated, wrong-currency, unapproved, shared-link or stock-pho
     bag("wrong-image", { image: "https://invalid.example/unknown.jpg" }),
     duplicate, bag("same2", { affiliateUrl: duplicate.affiliateUrl }),
   ];
-  assert.deepEqual(styleEdit([...rejects, ring("valid")], { now }).map((r) => r.id), ["valid"]);
-  assert.deepEqual(styleEdit([], { now }), []);
+  assert.deepEqual(choose([...rejects, ring("valid")], { now }).map((r) => r.id), ["valid"]);
+  assert.deepEqual(choose([], { now }), []);
 });
 test("featured looks take precedence over unrelated beauty items and correct a mismatched category", () => {
   const misc = item("misc", "מברשת עיסוי", "makeup", "Beauty", { dailyTrendEvidence: null });
   const winter = item("winter", "מגפי שלג לנשים חורף קשמיר", "makeup", "Beauty");
   const combat = item("combat", "מגפונים עם רוכסן קדמי וסוליה עבה", "shoes", "Fashion");
-  const selected = styleEdit([misc, winter, combat, brush("brush"), bag("bag"), ring("ring")], { now, max: 5 });
+  const selected = choose([misc, winter, combat, brush("brush"), bag("bag"), ring("ring")], { now, max: 5 });
   assert.equal(selected.find(r => r.id === "winter").group, "fashion");
   assert.equal(selected.find(r => r.id === "combat").look, "combat-boots");
   assert.ok(!selected.some(r => r.id === "misc"));
@@ -83,9 +84,9 @@ test("only real daily shelf receipts and current prices below the compared media
     bag("wrong-id", {dailyTrendEvidence:good.dailyTrendEvidence}),
     bag("no-rating", {dailyTrendEvidence:{...good.dailyTrendEvidence,itemId:"no-rating",satisfactionFloor:null}}),
   ];
-  assert.deepEqual(styleEdit([...rejects, good], {now}).map(r=>r.id), ["good"]);
-  assert.deepEqual(styleEdit([good], {now:now+day}), []);
-  assert.equal(styleEdit([item("soap","מתקן סבון קצף עם חיישן","clothing","Fashion")],{now})[0].group,"home");
+  assert.deepEqual(choose([...rejects, good], {now}).map(r=>r.id), ["good"]);
+  assert.deepEqual(choose([good], {now:now+day}), []);
+  assert.equal(choose([item("soap","מתקן סבון קצף עם חיישן","clothing","Fashion")],{now})[0].group,"home");
 });
 test("receipts come only from a real selected shelf candidate, screened image, quality and distinct price comparison", () => {
   const one = {id:"10050012345",look:"boots",price:20,positive:97,orders:400,rise:22,screen:{clean:true}};
@@ -105,32 +106,33 @@ test("receipts come only from a real selected shelf candidate, screened image, q
   assert.equal(dailyShelfReceipts({...raw,at:new Date(now-day).toISOString()},[one],{now}).size,0);
   assert.equal(readDailyShelfReceipts({GITHUB_WORKFLOW:"Other",GITHUB_REF:"refs/heads/main"},now).size,0);
 });
-test("browser writes cannot forge evidence or transfer a receipt to edited product facts", () => {
-  const ctx = {ownedMarketerIds:new Set(["m"]),now};
-  const checked = bag("good",{marketerId:"m"});
-  const forge = bag("new",{marketerId:"m"});
-  const added = applyStoreWritePolicy("marketplace:products", [], [forge], ctx);
-  assert.equal(added.value[0].dailyTrendEvidence,undefined);
-  const edited = applyStoreWritePolicy("marketplace:products", [checked], [{...checked,price:1}],ctx);
-  assert.equal(edited.value[0].dailyTrendEvidence,undefined);
-  const untouched = applyStoreWritePolicy("marketplace:products", [checked], [{...checked,description:"new description"}],ctx);
-  assert.deepEqual(untouched.value[0].dailyTrendEvidence,checked.dailyTrendEvidence);
-  const existing = {...checked,dailyTrendEvidence:undefined};
-  const patched = applyStoreWritePolicy("marketplace:products",[existing],[checked],ctx);
-  assert.equal(patched.value[0].dailyTrendEvidence,undefined);
+test("a live browser-editable record cannot forge evidence, change the price or substitute the item’s link", () => {
+  const trusted = bag("real");
+  assert.equal(styleEdit([trusted], {now}).length,0);
+  assert.equal(styleEdit([trusted],{now,proofProducts:[trusted]}).length,1);
+  assert.equal(styleEdit([{...trusted,price:1}],{now,proofProducts:[trusted]}).length,0);
+  assert.equal(styleEdit([{...trusted,affiliateUrl:"https://s.click.aliexpress.com/e/_different"}],{now,proofProducts:[trusted]}).length,0);
+});
+test("the cached proof read does not mark the actual catalog as read-only", async () => {
+  resetSnapshotForTests();
+  try {
+    const trusted = bag("real");
+    const result = await snapshotProofProducts({fetchImpl:async()=>({ok:true,json:async()=>({keys:{"marketplace:products":[trusted,bag("unknown",{dailyTrendEvidence:null})]}})})});
+    assert.deepEqual(result,[trusted]);
+    assert.equal(servedFromSnapshot("marketplace:products"),false);
+  } finally { resetSnapshotForTests(); }
 });
 test("the same graph is reused on home, shop and trends with actual product photos and no new requests", () => {
   const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   const view = file("src/components/discover/StyleEdit.jsx");
   assert.match(file("scripts/catalog/trend-finder.mjs"), /attestDailyTrend\(receipts\.get\(id\)/);
-  assert.match(file("scripts/catalog/push-picks.mjs"), /item\.dailyTrendEvidence = receipts\.get/);
-  assert.match(file("api/_utils/aliexpressAffiliate.mjs"), /attestDailyTrend\(w\.dailyTrendEvidence/);
+  assert.match(view, /snapshotProofProducts\(\)/);
   assert.doesNotMatch(view, /\b(?:fetch|XMLHttpRequest|localStorage|sessionStorage)\b/);
   assert.match(view, /PriceLine product=\{row.product\}/);
   assert.match(view, /productPath\(row.id\)/);
   assert.match(view, /candidates=\{row.images\}/);
   assert.match(file("src/components/discover/radarHome.jsx"), /<StyleEdit graph=\{graph\} id="style-edit-home"/);
-  assert.match(file("src/components/discover/pages.jsx"), /<RadarHome graph=\{graph\}/);
+  assert.match(file("src/components/discover/pages.jsx"), /<RadarHome \/>/);
   assert.match(file("src/components/discover/pages.jsx"), /<StyleEdit graph=\{graph\} id="style-edit-shop"/);
   assert.match(file("src/components/discover/StoreFront.jsx"), /<StyleEdit graph=\{graph\} id="style-edit-trends"/);
 });
