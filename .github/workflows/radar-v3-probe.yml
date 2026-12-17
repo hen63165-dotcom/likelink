@@ -39,6 +39,8 @@ on:
       - scripts/radar-v3/money-probe.mjs
       - scripts/radar-v3/customs.mjs
       - radar-v3/lib/customs.js
+      - radar-v3/lib/discovererLab.js
+      - scripts/radar-v3/discoverer-eval.mjs
 permissions:
   contents: write
 concurrency:
@@ -67,6 +69,7 @@ jobs:
           echo "money=$(echo "$files" | grep -c 'scripts/radar-v3/money-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "customs=$(echo "$files" | grep -cE 'scripts/radar-v3/customs.mjs|radar-v3/lib/customs.js' || true)" >> "$GITHUB_OUTPUT"
           echo "age=$(echo "$files" | grep -cE 'scripts/radar-v3/age-eval.mjs|radar-v3/lib/ageLab.js' || true)" >> "$GITHUB_OUTPUT"
+          echo "disc=$(echo "$files" | grep -cE 'scripts/radar-v3/discoverer-eval.mjs|radar-v3/lib/discovererLab.js' || true)" >> "$GITHUB_OUTPUT"
       - name: The open models' library
         run: |
           for i in 1 2 3; do
@@ -100,7 +103,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -138,6 +141,11 @@ jobs:
       - name: The age lab
         if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.age != '0' }}
         run: node scripts/radar-v3/age-eval.mjs hunter-in
+      # 🔭 The discoverers lab (radar-v3/lib/discovererLab.js): does a store whose earlier new listings took off
+      # pick the next takeoff before its orders show it? A look back, read only, totals only.
+      - name: The discoverers lab
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.disc != '0' }}
+        run: node scripts/radar-v3/discoverer-eval.mjs hunter-in
       - name: The edge lab
         if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.edge != '0' }}
         run: node scripts/radar-v3/edge-eval.mjs hunter-in
