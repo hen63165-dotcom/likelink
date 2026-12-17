@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { styleEdit } from "../src/lib/v2/styleEdit.js";
+import { applyStoreWritePolicy } from "../api/_utils/storeWritePolicy.mjs";
 import { attestDailyTrend, evidenceDay } from "../src/lib/growth/dailyTrendEvidence.js";
 import { dailyShelfReceipts, readDailyShelfReceipts } from "../scripts/catalog/daily-trend-evidence.mjs";
 
@@ -103,6 +104,20 @@ test("receipts come only from a real selected shelf candidate, screened image, q
   assert.equal(dailyShelfReceipts(raw,[three],{now}).size,0);
   assert.equal(dailyShelfReceipts({...raw,at:new Date(now-day).toISOString()},[one],{now}).size,0);
   assert.equal(readDailyShelfReceipts({GITHUB_WORKFLOW:"Other",GITHUB_REF:"refs/heads/main"},now).size,0);
+});
+test("browser writes cannot forge evidence or transfer a receipt to edited product facts", () => {
+  const ctx = {ownedMarketerIds:new Set(["m"]),now};
+  const checked = bag("good",{marketerId:"m"});
+  const forge = bag("new",{marketerId:"m"});
+  const added = applyStoreWritePolicy("marketplace:products", [], [forge], ctx);
+  assert.equal(added.value[0].dailyTrendEvidence,undefined);
+  const edited = applyStoreWritePolicy("marketplace:products", [checked], [{...checked,price:1}],ctx);
+  assert.equal(edited.value[0].dailyTrendEvidence,undefined);
+  const untouched = applyStoreWritePolicy("marketplace:products", [checked], [{...checked,description:"new description"}],ctx);
+  assert.deepEqual(untouched.value[0].dailyTrendEvidence,checked.dailyTrendEvidence);
+  const existing = {...checked,dailyTrendEvidence:undefined};
+  const patched = applyStoreWritePolicy("marketplace:products",[existing],[checked],ctx);
+  assert.equal(patched.value[0].dailyTrendEvidence,undefined);
 });
 test("the same graph is reused on home, shop and trends with actual product photos and no new requests", () => {
   const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");

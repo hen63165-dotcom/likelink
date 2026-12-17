@@ -38,7 +38,8 @@ test("the package says what was measured, the window, both days, the sheet besid
   assert.ok(FORMATS.receipt(f));
   const pkg = buildPackage(f);
   assert.equal(pkg.format, "receipt");
-  assert.deepEqual(pkg.templates, { reel: "reel.receipt@3", carousel: "carousel.receipt@3", post: "post.receipt@3" });
+  // Changed 17.12: reel.receipt@3 retired (its sheet caption passed 28 letters at two-digit counts); @4 says each side on its own line.
+  assert.deepEqual(pkg.templates, { reel: "reel.receipt@4", carousel: "carousel.receipt@3", post: "post.receipt@3" });
   const all = [...pkg.reel.scenes.flatMap((s) => [s.caption, s.say]), ...pkg.carousel.slides.flatMap((s) => [s.title, s.body]), pkg.posts.telegram].join("\n");
   for (const want of ["21%", "100", "121", "30 יום", "12.12", "15.12", "5 מתוך 8", "9 מתוך 12", "הדירוג הפשוט"]) assert.ok(all.includes(want), want);
   assert.match(all, /נמדד פעמיים בהפרש של 3 ימים/, "a counter read twice, never sales in 3 days");
@@ -56,4 +57,18 @@ test("without its sheet or its proof the receipt is never made, and the retired 
   assert.equal(FORMATS.receipt(facts({ proofPage: "https://evil.example/x" })), false);
   assert.equal(FORMATS.receipt(facts({ final: 300 })), false, "a final that disagrees with the measured rise is refused");
   for (const kind of ["reel", "carousel", "post"]) assert.ok(TEMPLATES[kind].find((t) => t.id === `${kind}.receipt@2`).retired);
+});
+
+test("17.12: two- and three-digit sheet counts still fit the reel's two short caption lines", () => {
+  for (const sheet of [{ v2: { hits: 12, closed: 30 }, rank: { hits: 15, closed: 30 } }, { v2: { hits: 120, closed: 300 }, rank: { hits: 150, closed: 300 } }]) {
+    const f = facts({ sheet });
+    const pkg = buildPackage(f);
+    const cap = pkg.reel.scenes.find((s) => s.key === "sheet").caption;
+    const lines = cap.split("\n");
+    assert.equal(lines.length, 2);
+    for (const l of lines) assert.ok([...l].length <= 28, l);
+    assert.ok(cap.includes(`${sheet.v2.hits} מתוך ${sheet.v2.closed}`) && cap.includes(`${sheet.rank.hits} מתוך ${sheet.rank.closed}`));
+    const qa = creativeQa(pkg, f);
+    assert.ok(qa.checks.find((c) => c.id === "captions_short")?.ok, JSON.stringify(qa.checks.filter((c) => !c.ok)));
+  }
 });

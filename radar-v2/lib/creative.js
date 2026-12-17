@@ -457,6 +457,14 @@ const RECEIPT_V3 = Object.freeze({
   }),
 });
 
+/** reel.receipt@4 (17.12): @3 with the sheet said on two short lines, one side each, whatever the counts. */
+const RECEIPT_REEL_V4 = Object.freeze({
+  id: "reel.receipt@4", hook: "result", format: "receipt",
+  scenes: (f) => RECEIPT_V3.reel.scenes(f).map((s) => s.key === "sheet"
+    ? { ...s, caption: `רדאר V2: ${f.hit.sheet.v2.hits} מתוך ${f.hit.sheet.v2.closed}\nהדירוג הפשוט: ${f.hit.sheet.rank.hits} מתוך ${f.hit.sheet.rank.closed}` }
+    : s),
+});
+
 /** A timing claim the sealed records do not prove yet (1.12): the gate refuses it in every text. */
 export const UNPROVEN_LEAD = /לפני\s+(?:ש?השוק|כולם|שכולם|שמישהו)|before\s+(?:the\s+market|everyone|anyone)/i;
 
@@ -491,7 +499,10 @@ export const REEL_TEMPLATES = Object.freeze([
   }),
   ...REEL_V2,
   ...LEAD_FREE.reel,
-  RECEIPT_V3.reel,
+  // Retired 17.12: its sheet line grew past 28 letters once the sheet's counts reached two digits
+  // ("12 מתוך 30 · הדירוג 15 מתוך 30"), so the gate refused the morning's package (captions_short).
+  Object.freeze({ ...RECEIPT_V3.reel, retired: "2026-12-17" }),
+  RECEIPT_REEL_V4,
 ]);
 
 const hookSlides = Object.freeze({
