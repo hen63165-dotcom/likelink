@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { open as openMemory } from "../../memory/lib/vault.js";
 import { studyLines, winnerStudy } from "../../research/lib/winnerStudy.js";
+import { shortLines, shortPaceStudy } from "../../research/lib/shortPace.js";
 
 const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 
@@ -30,7 +31,9 @@ export function run({ workDir, repo, env = process.env, log = console.log, exec 
   const r = winnerStudy(byDay, { registeredOn: exp.registered });
   log(`winner study: memory months ${months.length} · days ${Object.keys(byDay).length} · protocol sha256 ${protocolHash().slice(0, 16)}…`);
   for (const l of studyLines(r)) log(l);
-  writeFileSync(join(workDir, "winner-study.json"), JSON.stringify({ at: new Date().toISOString(), protocol: protocolHash(), ...r }, null, 1));
+  const s = shortPaceStudy(byDay, { registeredOn: "2026-12-17" });
+  for (const l of shortLines(s)) log(l);
+  writeFileSync(join(workDir, "winner-study.json"), JSON.stringify({ at: new Date().toISOString(), protocol: protocolHash(), ...r, exp006: s }, null, 1));
   return r;
 }
 

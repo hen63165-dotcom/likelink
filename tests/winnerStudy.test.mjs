@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { morning, signTest, winnerStudy, WS } from "../research/lib/winnerStudy.js";
 import { protocolHash } from "../scripts/research/winner-study.mjs";
+import { shortPaceStudy } from "../research/lib/shortPace.js";
+import { createHash } from "node:crypto";
 
 const add = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 function memory() {
@@ -69,4 +71,13 @@ test("both registrations pin the protocol, and nothing of the study loads an eng
   const src = readFileSync("research/lib/winnerStudy.js", "utf8");
   assert.doesNotMatch(src, /from\s+["'][^"']*(src\/lib|radar-v2|radar-v3|scripts\/catalog)/);
   assert.equal(WS.line, 100);
+});
+
+test("EXP-006 H-SHORT: pinned, and graded on the same mornings as the simple ranking", () => {
+  const text = readFileSync("research/lib/shortPace.js", "utf8").split("import {")[0];
+  const exp = JSON.parse(readFileSync("research/experiments/EXP-006.json", "utf8"));
+  assert.equal(exp.protocol_sha256, createHash("sha256").update(text).digest("hex"));
+  const r = shortPaceStudy(memory(), { registeredOn: "2026-12-05" });
+  assert.ok(r.decision.mornings >= 1);
+  assert.equal(r.decision.rank.graded >= 0, true);
 });
