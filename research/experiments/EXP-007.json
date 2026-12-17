@@ -1,0 +1,23 @@
+{
+  "id": "EXP-007",
+  "registered": "2026-12-17",
+  "registered_before_any_real_run": true,
+  "title": "The sealed forward test of H-SHORT: every morning's three lists fingerprinted before any outcome, graded at 7 days",
+  "origin": "EXP-006 led on a look back (20.1% vs 11.2%, 14 won 2 lost) but was written after EXP-004 read the same period, so it is not independent. Only mornings sealed before their outcome can show an edge.",
+  "hypothesis_immutable": "On mornings sealed before their outcome, H-SHORT's top 20 double their 30-day orders by day 7 more often than the simple ranking's top 20, and name some of those hits days before the ranking does.",
+  "protocol": "research/lib/edgeSeal.js (the comment block above the imports)",
+  "protocol_sha256": "92a1375b66e982d15984d9c671ad6fb1602448fb30ebdec9da697624bff353f1",
+  "population": "EXP-004's: every listing the memory read on the morning with >= 10 orders",
+  "training_period": "none: nothing is fitted",
+  "untouched_future_test": "every morning sealed from 2026-12-17 on; its SHA-256 is printed in the public run log of \"Product memory\" that morning",
+  "baseline": ["the simple ranking (pace7, top 20)", "a hash-ordered random 20"],
+  "primary_metric": "precision on the target day (on-time readings only), per morning and pooled",
+  "secondary_metrics": ["days before the simple ranking named an H-SHORT hit", "median orders after 7 days over orders at the seal, per side"],
+  "minimum_meaningful_improvement": "at least 20 graded mornings, more won than lost, two-sided sign test p <= 0.05, and a higher pooled precision",
+  "dependence": "listings repeat across overlapping windows, so mornings are the unit of the decision",
+  "stopping_rule": "read once at 20 graded mornings (about 13.1.2027); every morning's numbers are printed as they are before that",
+  "acceptance_criteria": "ACCEPTED only by the decision rule; otherwise REJECTED or NOT_PROVEN, kept here either way",
+  "promotion": "none: the frozen radars change nothing; a pass is a proposal for after 29.12 under docs/radar/UPGRADE-RULE.md",
+  "status": "REGISTERED",
+  "results": []
+}

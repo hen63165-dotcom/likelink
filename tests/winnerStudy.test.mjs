@@ -81,3 +81,25 @@ test("EXP-006 H-SHORT: pinned, and graded on the same mornings as the simple ran
   assert.ok(r.decision.mornings >= 1);
   assert.equal(r.decision.rank.graded >= 0, true);
 });
+
+test("EXP-007: one sheet a morning, fingerprinted before any outcome, never sealed twice, graded on time only", async () => {
+  const { sealNewest, gradeBook, edgeVerdict, sheetText, EDGE } = await import("../research/lib/edgeSeal.js");
+  const by = memory();
+  const days = Object.keys(by).sort();
+  const upto = (d) => Object.fromEntries(days.filter((x) => x <= d).map((x) => [x, by[x]]));
+  let book = {};
+  const firstSeal = sealNewest(book, upto("2026-11-20"));
+  assert.ok(firstSeal.sealed && /^[0-9a-f]{64}$/.test(firstSeal.sealed.sha));
+  assert.equal(firstSeal.sealed.sha, createHash("sha256").update(sheetText("2026-11-20", firstSeal.sealed.lists)).digest("hex"));
+  book = firstSeal.book;
+  assert.equal(sealNewest(book, upto("2026-11-20")).sealed, null, "a morning already sealed is never sealed again");
+  const later = JSON.parse(JSON.stringify(by));
+  for (const d of Object.keys(later)) if (d > "2026-11-20") for (const id of Object.keys(later[d].o)) later[d].o[id] *= 3;
+  assert.deepEqual(sealNewest({}, upto("2026-11-20")).sealed.lists, firstSeal.sealed.lists, "the sheet reads nothing after its morning");
+  const graded = gradeBook(book, by);
+  assert.equal(graded.length, 1);
+  const v = edgeVerdict(graded);
+  assert.equal(v.verdict, "IN_TEST", `under ${EDGE.minMornings} graded mornings`);
+  const text = readFileSync("research/lib/edgeSeal.js", "utf8").split("import {")[0];
+  assert.equal(JSON.parse(readFileSync("research/experiments/EXP-007.json", "utf8")).protocol_sha256, createHash("sha256").update(text).digest("hex"));
+});

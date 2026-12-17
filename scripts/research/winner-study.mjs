@@ -18,7 +18,8 @@ export function protocolHash() {
   return createHash("sha256").update(text).digest("hex");
 }
 
-export function run({ workDir, repo, env = process.env, log = console.log, exec = gh }) {
+/** The whole product memory, opened (read only): { byDay, months }. */
+export function loadMemory({ workDir, repo, env = process.env, exec = gh }) {
   mkdirSync(workDir, { recursive: true });
   const secret = env.MEMORY_KEY || env.AUTOPILOT_SECRET || "";
   const months = JSON.parse(exec(["api", `repos/${repo}/releases/tags/product-memory`])).assets.map((a) => a.name).filter((n) => /^\d{4}-\d{2}\.enc$/.test(n)).sort();
@@ -27,6 +28,11 @@ export function run({ workDir, repo, env = process.env, log = console.log, exec 
     exec(["release", "download", "product-memory", "--repo", repo, "--pattern", name, "--dir", workDir, "--clobber"]);
     for (const [d, day] of Object.entries(openMemory(readFileSync(join(workDir, name)), secret).days || {})) byDay[d] = { o: day.o || {}, p: day.p || {} };
   }
+  return { byDay, months };
+}
+
+export function run({ workDir, repo, env = process.env, log = console.log, exec = gh }) {
+  const { byDay, months } = loadMemory({ workDir, repo, env, exec });
   const exp = JSON.parse(readFileSync(new URL("../../research/experiments/EXP-005.json", import.meta.url), "utf8"));
   const r = winnerStudy(byDay, { registeredOn: exp.registered });
   log(`winner study: memory months ${months.length} · days ${Object.keys(byDay).length} · protocol sha256 ${protocolHash().slice(0, 16)}…`);

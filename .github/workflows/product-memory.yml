@@ -84,6 +84,16 @@ jobs:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
         run: node scripts/research/winner-study.mjs research-out
+      # 🔒 The sealed forward test of H-SHORT (research/lib/edgeSeal.js, EXP-007): the newest morning's three lists
+      # fingerprinted in this log before any outcome; the encrypted sheets kept on the release from main only.
+      - name: Edge seal (research, sealed forward test)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+          WRITE: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'push' && inputs.dry != true) && '--write' || '' }}
+        run: node scripts/research/edge-seal.mjs research-out $WRITE
       # Source value and the external benchmark (research/lib/sourceValue.js, EXP-002 and EXP-003): read only,
       # counts only, from the sealed race sheets as they are kept. A failure here changes nothing.
       - name: Source value and the external benchmark (research, read only)
