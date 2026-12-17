@@ -193,9 +193,18 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
   const haveLinks = new Set(list.map((p) => p.affiliateUrl));
   const added = [];
   const receipts = readDailyShelfReceipts(rawEnv, now);
+  let stamped = 0;
   for (const { id, link, category } of entries) {
     const x = found.get(id);
-    if (haveIds.has(id)) { report.push({ id, status: "ALREADY_ON_SITE" }); continue; }
+    if (haveIds.has(id)) {
+      // 17.12, the re-awakening lane: a product already on the site that passed today's whole shelf gate earns
+      // today's receipt, re-checked against the store's own reading now; nothing else of the product changes.
+      const had = receipts.has(id) && x ? list.find((p) => AE_ITEM_ID(p) === id && p.status === "approved" && p.marketerId === owner) : null;
+      const evidence = had ? attestDailyTrend(receipts.get(id), { id, price: Number(had.price), currency: had.currency, positive: positivePct(x), now }) : null;
+      if (had && evidence) { had.dailyTrendEvidence = evidence; stamped += 1; report.push({ id, status: "REAWAKENED", product: had.id }); }
+      else report.push({ id, status: "ALREADY_ON_SITE" });
+      continue;
+    }
     // The same product the cloud gets (src/lib/growth/deals.js: short title, kind, store facts) when its category is known.
     const cat = x ? dealCategory(category) || guessCategory(x) : null;
     // The same rules the cloud applies to her picks (brand names, unlisted kinds); a
@@ -221,11 +230,11 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
     haveLinks.add(buyLink);
     report.push({ id, status: "ADDED", product: p.id, price: `₪${p.price}`, video: Boolean(p.videoUrl), link: link ? "owner" : "api" });
   }
-  if (write && added.length) {
+  if (write && (added.length || stamped)) {
     doc.keys["marketplace:products"] = [...list, ...added];
     writeFileSync(snapshot, `${JSON.stringify(doc, null, 1)}\n`);
   }
-  return { outcome: "OK", written: write && added.length > 0, report };
+  return { outcome: "OK", written: write && (added.length > 0 || stamped > 0), report };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

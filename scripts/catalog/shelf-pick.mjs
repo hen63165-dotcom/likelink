@@ -32,6 +32,7 @@
 // under 5,000), ≥ 95% satisfaction (the look candidates' floor), no brand, maker's brand, model code, character or
 // copy claim, a price at or under the look's median, every photo screened. Unread is never a dupe. At most two a day,
 // one per look, after the main lane (a look the market has not filled always goes first).
+import { isShekel } from "../../src/lib/growth/shekelPrice.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { addItemReading } from "../../src/lib/growth/radarOpportunity.js";
@@ -47,6 +48,27 @@ export const SHELF = Object.freeze({
   keepDays: 21, // an item no look returned for three weeks leaves the history
   needsHerEye: /boots|slippers|sneaker|flats|loafers|mary-janes|bag|sneakerina/,
 });
+
+// 🔁 The re-awakening lane (17.12, an outside audit: a product already on the site that is hot again never got a
+// fresh daily receipt, because the shelf reads only listings new to the shop). A listing on the site that passed every
+// check before the market today is read by the same market rule, price rule and photo screen, inside the same daily
+// read budget (SHELF.marketReads; the leftover only, at most `maxReads`). It is never added twice: it only earns
+// today's receipt (daily-trend-evidence.mjs), which trend-finder.mjs stamps on the existing product. Quiet = none.
+export const SHELF_REAWAKE = Object.freeze({ maxReads: 3 });
+
+/** Pure: which listings already on the site are read for re-awakening today — fastest rise first, a look once. */
+export function reawakeOrder(onSiteOk = [], used = 0, { rules = SHELF_REAWAKE, shelf = SHELF } = {}) {
+  const room = Math.max(0, Math.min(rules.maxReads, shelf.marketReads - used));
+  const seen = new Set();
+  const out = [];
+  for (const c of [...onSiteOk].sort((a, b) => (b.rise || 0) - (a.rise || 0))) {
+    if (out.length >= room) break;
+    if (!(Number.isFinite(c.listings) && c.listings <= 2000) || seen.has(c.look)) continue;
+    seen.add(c.look);
+    out.push(c);
+  }
+  return out;
+}
 
 // The site's dupe lane: the channel lane's own numbers (DUPE_LANE), never looser.
 export const SHELF_DUPES = Object.freeze({
@@ -126,7 +148,8 @@ export function channelDupes(ok = [], medians = new Map(), { rules = SHELF_DUPES
 /** Pure: the median shekel price of each look's listings (the quality floor already passed in look-candidates.mjs). */
 export function lookMedians(candidates = []) {
   const by = new Map();
-  for (const c of candidates) { const v = Number(c?.price); if (c?.look && Number.isFinite(v) && v > 0) by.set(c.look, [...(by.get(c.look) || []), v]); }
+  // 17.12: only a price read in shekels joins a median; another or an unknown currency never does.
+  for (const c of candidates) { const v = Number(c?.price); if (c?.look && isShekel(c)) by.set(c.look, [...(by.get(c.look) || []), v]); }
   const out = new Map();
   for (const [look, list] of by) { const s = [...list].sort((a, b) => a - b); const m = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; out.set(look, Math.round(m * 100) / 100); }
   return out;
@@ -136,7 +159,7 @@ export function lookMedians(candidates = []) {
 export function worthwhile(c = {}, medians = new Map()) {
   const v = Number(c.price);
   const m = medians.get(c.look);
-  return Number.isFinite(v) && v > 0 && Number.isFinite(m) && v <= m;
+  return isShekel(c) && Number.isFinite(v) && v > 0 && Number.isFinite(m) && v <= m;
 }
 
 /** Pure: the order the market is read in — the fastest rise first, one look at a time before a second of the same look. */
@@ -215,15 +238,31 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const pool = marketPool([...(Array.isArray(doc.pool) ? doc.pool : []), ...cands.map((c) => c.title)]);
   const canSuggest = await suggestionsAllowed();
   const passed = [];
+  let reads = 0;
   for (const c of readOrder(ok)) {
     if (!(Number.isFinite(c.listings) && c.listings <= 2000)) { verdicts.set(String(c.id), { ok: false, reason: Number.isFinite(c.listings) ? "kind_saturated" : "kind_unread" }); continue; }
     const phrase = marketPhrase(c.title, pool);
+    if (phrase) reads += 1;
     const similar = phrase ? await listingsFor(phrase, env) : null;
     const suggestions = phrase && canSuggest ? await suggestionsFor(phrase) : null;
     await pause(300);
     const v = storeVerdict({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [], kindListings: Number.isFinite(c.listings) ? c.listings : null }, { phrase, similar, suggestions });
     verdicts.set(String(c.id), v);
     if (v.ok) passed.push({ ...c, market: v.market });
+  }
+  // The re-awakening lane: listings already on the site, the same market read, inside today's leftover reads.
+  const reawakeRead = [];
+  const reawakePassed = [];
+  for (const c of reawakeOrder(okForChannel.filter((x) => onSite.has(String(x.id))), reads)) {
+    const phrase = marketPhrase(c.title, pool);
+    if (!phrase) continue;
+    reads += 1;
+    const similar = await listingsFor(phrase, env);
+    const suggestions = canSuggest ? await suggestionsFor(phrase) : null;
+    await pause(300);
+    const v = storeVerdict({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [], kindListings: c.listings }, { phrase, similar, suggestions });
+    reawakeRead.push({ id: c.id, look: c.look, ok: v.ok, reason: v.ok ? null : v.reason });
+    if (v.ok) reawakePassed.push({ ...c, market: v.market });
   }
   // Read but beyond today's market reads: a look read saturated needs no further read; the rest wait for tomorrow,
   // never assumed open.
@@ -267,7 +306,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const dupePicks = chooseDupes(dupeScreened, { picks: mainPicks, onSite, withText });
   for (const d of dupePicks) verdicts.set(String(d.id), { ok: true, reason: null, lane: "dupe" });
-  const picks = [...mainPicks, ...dupePicks];
+  // Re-awakened: the same price rule and photo screen; on the site already, so only today's receipt follows.
+  const reawakened = [];
+  for (const c of reawakePassed) {
+    if (!worthwhile(c, medians)) { reawakeRead.find((r) => r.id === c.id).reason = "price_above_look_median"; continue; }
+    const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
+    c.screen = sc;
+    screened.push({ id: c.id, look: c.look, lane: "reawake", ...sc });
+    if (!sc.clean) { reawakeRead.find((r) => r.id === c.id).reason = sc.reason; continue; }
+    reawakened.push({ ...c, lane: "reawake" });
+  }
+  const picks = [...mainPicks, ...dupePicks, ...reawakened];
   const report = {
     day: today,
     candidates: cands.length,
@@ -278,6 +327,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     screened,
     logoSample: sample,
     dupeCandidates: dupeCands.length,
+    marketReads: reads,
+    reawake: { read: reawakeRead.length, passed: reawakened.length, refused: tally(reawakeRead.filter((r) => !r.ok || r.reason).map((r) => ({ ok: false, reason: r.reason }))) },
     chosen: picks.map((p) => ({ id: p.id, look: p.look, lane: p.lane || "main", orders: p.orders, weekPct: p.rise, from: p.momentum?.from, ordersBefore: p.momentum?.ordersBefore, similar: p.market?.similar, phrase: p.market?.phrase })),
   };
   // The channel's dupes of the morning, to the server from main only (op=shelf-dupes, AUTOPILOT_SECRET).
@@ -295,6 +346,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   writeFileSync(process.env.SHELF_OUT || "shelf-picks.json", JSON.stringify(picks, null, 1));
   writeFileSync(process.env.SHELF_REPORT || "shelf-report.json", JSON.stringify(report, null, 1));
   console.error(`channel dupes of the morning: ${forChannel.length}${report.channelDupesSent === undefined ? " (sent from main only)" : ` · sent: ${report.channelDupesSent}`}`);
-  console.error(`shelf ${today}: ${cands.length} candidates, ${fresh.length} new to the shop · ${JSON.stringify(report.verdicts)} · ${picks.length} chosen (${dupePicks.length} by the dupe lane of ${dupeCands.length})${picks.length ? `: ${picks.map((p) => `${p.look}${p.lane === "dupe" ? " (dupe)" : ""} +${p.rise}%/wk`).join(", ")}` : " (עוד שקט)"}`);
+  console.error(`shelf ${today}: ${cands.length} candidates, ${fresh.length} new to the shop · ${JSON.stringify(report.verdicts)} · ${mainPicks.length + dupePicks.length} chosen (${dupePicks.length} by the dupe lane of ${dupeCands.length}) · re-awakened on the site ${reawakened.length} of ${reawakeRead.length} read · market reads ${reads}${picks.length ? `: ${picks.map((p) => `${p.look}${p.lane === "dupe" ? " (dupe)" : ""} +${p.rise}%/wk`).join(", ")}` : " (עוד שקט)"}`);
   console.log(picks.map((p) => p.id).join(","));
 }

@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DAILY_PRICE_FRACTION, evidenceDay } from "../../src/lib/growth/dailyTrendEvidence.js";
+import { isShekel } from "../../src/lib/growth/shekelPrice.js";
 
 export function dailyShelfReceipts(candidates = {}, picks = [], {now = Date.now()} = {}) {
   const day = evidenceDay(now);
@@ -13,10 +14,10 @@ export function dailyShelfReceipts(candidates = {}, picks = [], {now = Date.now(
     if (!/^\d{6,20}$/.test(String(p?.id || "")) || !p.look || p.screen?.clean !== true ||
         !Number.isFinite(p.positive) || p.positive < 95 || p.positive > 100 ||
         !Number.isFinite(p.orders) || p.orders < 300 || !Number.isFinite(p.rise) || p.rise <= 0 ||
-        !Number.isFinite(p.price) || p.price <= 0) continue;
+        !isShekel(p)) continue;
     const distinct = new Map();
     for (const c of candidates.picks) {
-      if (c.look === p.look && /^\d{6,20}$/.test(String(c.id)) && Number.isFinite(c.price) && c.price > 0 &&
+      if (c.look === p.look && /^\d{6,20}$/.test(String(c.id)) && isShekel(c) &&
           Number.isFinite(c.positive) && c.positive >= 95 && c.positive <= 100) distinct.set(String(c.id), c.price);
     }
     if (!distinct.has(String(p.id)) || distinct.get(String(p.id)) !== p.price || distinct.size < 3) continue;

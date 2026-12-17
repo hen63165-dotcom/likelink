@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { styleEdit } from "../src/lib/v2/styleEdit.js";
-import { snapshotProofProducts, servedFromSnapshot, resetSnapshotForTests } from "../src/lib/catalogSnapshot.js";
+import { snapshotProofProducts, snapshotDailyEditData, servedFromSnapshot, resetSnapshotForTests } from "../src/lib/catalogSnapshot.js";
 import { attestDailyTrend, evidenceDay } from "../src/lib/growth/dailyTrendEvidence.js";
 import { dailyShelfReceipts, readDailyShelfReceipts } from "../scripts/catalog/daily-trend-evidence.mjs";
 
 const now = Date.parse("2026-12-17T12:00:00Z");
 const day = 86_400_000;
 const item = (id, title, kind, category, extra = {}) => ({
-  id, title, displayTitle: title, kind, category, status: "approved",
+  id, title, displayTitle: title, kind, category, status: "approved", marketerId: "owner-alyostyle",
   affiliateUrl: `https://s.click.aliexpress.com/e/_${id}`,
   image: `https://ae-pic-a1.aliexpress-media.com/kf/${id}.jpg`,
   price: 29.9, priceSource: "aliexpress_api", currency: "ILS",
@@ -18,7 +18,7 @@ const item = (id, title, kind, category, extra = {}) => ({
   dailyTrendEvidence: {source:"trend_shelf",itemId:id,day:evidenceDay(now),satisfactionFloor:95,rising:true,photoScreened:true,compared:3,medianILS:40,readPriceILS:29.9},
   ...extra,
 });
-const choose = (products, options = {}) => styleEdit(products, {proofProducts:products,...options});
+const choose = (products, options = {}) => styleEdit(products, {proofProducts:products,ownerId:"owner-alyostyle",...options});
 const bag = (id, x) => item(id, "תיק יד ארוג לנשים", "bags", "Fashion", x);
 const boots = (id, x) => item(id, "מגפי חורף זמש", "shoes", "Fashion", x);
 const brush = (id, x) => item(id, "סט מברשות איפור", "makeup", "Beauty", x);
@@ -89,7 +89,7 @@ test("only real daily shelf receipts and current prices below the compared media
   assert.equal(choose([item("soap","מתקן סבון קצף עם חיישן","clothing","Fashion")],{now})[0].group,"home");
 });
 test("receipts come only from a real selected shelf candidate, screened image, quality and distinct price comparison", () => {
-  const one = {id:"10050012345",look:"boots",price:20,positive:97,orders:400,rise:22,screen:{clean:true}};
+  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,screen:{clean:true}};
   const two = {...one,id:"10050012346",price:30};
   const three = {...one,id:"10050012347",price:40};
   const raw = {at:new Date(now).toISOString(),picks:[one,two,three,three]};
@@ -109,9 +109,9 @@ test("receipts come only from a real selected shelf candidate, screened image, q
 test("a live browser-editable record cannot forge evidence, change the price or substitute the item’s link", () => {
   const trusted = bag("real");
   assert.equal(styleEdit([trusted], {now}).length,0);
-  assert.equal(styleEdit([trusted],{now,proofProducts:[trusted]}).length,1);
-  assert.equal(styleEdit([{...trusted,price:1}],{now,proofProducts:[trusted]}).length,0);
-  assert.equal(styleEdit([{...trusted,affiliateUrl:"https://s.click.aliexpress.com/e/_different"}],{now,proofProducts:[trusted]}).length,0);
+  assert.equal(styleEdit([trusted],{now,proofProducts:[trusted],ownerId:"owner-alyostyle"}).length,1);
+  assert.equal(styleEdit([{...trusted,price:1}],{now,proofProducts:[trusted],ownerId:"owner-alyostyle"}).length,0);
+  assert.equal(styleEdit([{...trusted,affiliateUrl:"https://s.click.aliexpress.com/e/_different"}],{now,proofProducts:[trusted],ownerId:"owner-alyostyle"}).length,0);
 });
 test("the cached proof read does not mark the actual catalog as read-only", async () => {
   resetSnapshotForTests();
@@ -126,7 +126,7 @@ test("the same graph is reused on home, shop and trends with actual product phot
   const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   const view = file("src/components/discover/StyleEdit.jsx");
   assert.match(file("scripts/catalog/trend-finder.mjs"), /attestDailyTrend\(receipts\.get\(id\)/);
-  assert.match(view, /snapshotProofProducts\(\)/);
+  assert.match(view, /snapshotDailyEditData\(\)/);
   assert.doesNotMatch(view, /\b(?:fetch|XMLHttpRequest|localStorage|sessionStorage)\b/);
   assert.match(view, /PriceLine product=\{row.product\}/);
   assert.match(view, /productPath\(row.id\)/);
@@ -135,4 +135,42 @@ test("the same graph is reused on home, shop and trends with actual product phot
   assert.match(file("src/components/discover/pages.jsx"), /<RadarHome \/>/);
   assert.match(file("src/components/discover/pages.jsx"), /<StyleEdit graph=\{graph\} id="style-edit-shop"/);
   assert.match(file("src/components/discover/StoreFront.jsx"), /<StyleEdit graph=\{graph\} id="style-edit-trends"/);
+});
+
+test("daily edit rejects mismatched attribution, non-affiliate links and substituted gallery photos", () => {
+  const trusted = bag("real", {images:["https://ae-pic-a1.aliexpress-media.com/kf/legit.jpg"]});
+  const config = {now,proofProducts:[trusted],ownerId:"owner-alyostyle"};
+  assert.equal(styleEdit([trusted],{...config,ownerId:null}).length,0);
+  assert.equal(styleEdit([{...trusted,marketerId:"other"}],config).length,0);
+  assert.equal(styleEdit([trusted],{...config,proofProducts:[{...trusted,marketerId:"other"}]}).length,0);
+  const link = {...trusted,affiliateUrl:"https://example.com/affiliate"};
+  assert.equal(styleEdit([link],{...config,proofProducts:[link]}).length,0);
+  const substituted = "https://ae-pic-a1.aliexpress-media.com/kf/unrelated.jpg";
+  const edited = {...trusted,images:[substituted,...trusted.images]};
+  const selected = styleEdit([edited],config);
+  assert.equal(selected.length,1);
+  assert.ok(!selected[0].images.includes(substituted));
+  assert.ok(selected[0].images.includes(trusted.image));
+  assert.equal(styleEdit([{...trusted,image:substituted}],config).length,0);
+});
+
+test("daily proof distinguishes absent evidence copy, absent owner and real empty shelf; shares cached fetch", async () => {
+  const trusted = bag("real");
+  let calls = 0;
+  const fetchImpl = async () => { calls++; return {ok:true,json:async()=>({keys:{"marketplace:products":[trusted],"marketplace:marketers":[{id:"owner-alyostyle",slug:"alyostyle"}]}})}; };
+  resetSnapshotForTests();
+  try {
+    assert.deepEqual(await snapshotDailyEditData({fetchImpl}),{available:true,ownerId:"owner-alyostyle",products:[trusted]});
+    assert.deepEqual(await snapshotProofProducts({fetchImpl}),[trusted]);
+    assert.equal(calls,1);
+    assert.equal(servedFromSnapshot("marketplace:products"),false);
+  } finally { resetSnapshotForTests(); }
+  for (const marketers of [[],[{id:"a",slug:"alyostyle"},{id:"b",slug:"alyostyle"}]]) {
+    try {
+      assert.deepEqual(await snapshotDailyEditData({fetchImpl:async()=>({ok:true,json:async()=>({keys:{"marketplace:products":[],"marketplace:marketers":marketers}})})}),{available:true,ownerId:null,products:[]});
+    } finally { resetSnapshotForTests(); }
+  }
+  try {
+    assert.deepEqual(await snapshotDailyEditData({fetchImpl:async()=>({ok:false})}),{available:false,ownerId:null,products:[]});
+  } finally { resetSnapshotForTests(); }
 });

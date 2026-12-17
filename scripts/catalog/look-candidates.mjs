@@ -21,6 +21,7 @@ import { aeCall } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { hasBrandName, isNotListedKind, orderCount, positivePct } from "../../src/lib/growth/deals.js";
 import { COPY_CLAIM } from "../../src/lib/growth/storeGate.js";
 import { isMass } from "../../src/lib/growth/saturation.js";
+import { shekelPrice } from "../../src/lib/growth/shekelPrice.js";
 
 const SEARCH = "aliexpress.affiliate.product.query";
 const productsOf = (res) => {
@@ -145,12 +146,12 @@ for (const L of LOOKS) {
   }
   for (const x of list) if (x?.product_title) poolTitles.push(String(x.product_title).slice(0, 200));
   const kept = list
-    .filter((x) => x?.product_id && x.product_main_image_url && Number(x.target_sale_price || x.sale_price) > 0)
+    .filter((x) => x?.product_id && x.product_main_image_url && shekelPrice(x).price > 0)
     .filter((x) => !hasBrandName(x.product_title) && !isNotListedKind(x.product_title) && !COPY_CLAIM.test(String(x.product_title || "")))
     .filter((x) => (positivePct(x) ?? 0) >= 95 && (orderCount(x) ?? 0) >= 300);
   console.log(`${L.id}: ${list.length} read, ${kept.length} kept (${kept.filter((x) => isMass(orderCount(x))).length} sell 5,000+ a month) · ${total ?? "?"} listings for the words`);
   if (!kept.length) continue;
-  for (const x of kept) picks.push({ look: L.id, he: L.he, id: String(x.product_id), mass: isMass(orderCount(x)), title: String(x.product_title).slice(0, 120), price: Number(x.target_sale_price || x.sale_price), orders: orderCount(x), positive: positivePct(x), listings: total, image: x.product_main_image_url, images: (x.product_small_image_urls?.string || []).slice(0, 5), page: `https://www.aliexpress.com/item/${x.product_id}.html` });
+  for (const x of kept) picks.push({ look: L.id, he: L.he, id: String(x.product_id), mass: isMass(orderCount(x)), title: String(x.product_title).slice(0, 120), ...shekelPrice(x), orders: orderCount(x), positive: positivePct(x), listings: total, image: x.product_main_image_url, images: (x.product_small_image_urls?.string || []).slice(0, 5), page: `https://www.aliexpress.com/item/${x.product_id}.html` });
 }
 writeFileSync(join(OUT, "candidates.json"), JSON.stringify({ at: new Date(now).toISOString(), picks, pool: poolTitles }, null, 1));
 console.log(`candidates: ${picks.length} from ${new Set(picks.map((p) => p.look)).size} looks`);
