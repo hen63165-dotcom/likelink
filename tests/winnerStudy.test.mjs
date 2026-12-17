@@ -103,3 +103,30 @@ test("EXP-007: one sheet a morning, fingerprinted before any outcome, never seal
   const text = readFileSync("research/lib/edgeSeal.js", "utf8").split("import {")[0];
   assert.equal(JSON.parse(readFileSync("research/experiments/EXP-007.json", "utf8")).protocol_sha256, createHash("sha256").update(text).digest("hex"));
 });
+
+test("EXP-008: the price advice is judged from earlier prices only, graded by what came after, sealed once", async () => {
+  const { adviceOf, priceSeries, outcomeOf, decisionStudy, sealDecisions, gradeSheets, DP } = await import("../research/lib/decisionProof.js");
+  const by = {};
+  const day = (i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10);
+  // Item a: usual 100, jumps to 120 on day 10 (HIGHER), back to 100 on day 13. Item b: steady 50 (SAME).
+  for (let i = 0; i < 30; i++) by[day(i)] = { o: {}, p: { a: i >= 10 && i < 13 ? 120 : 100, b: 50 } };
+  const s = priceSeries(by);
+  const adv = adviceOf(s, day(10)).list;
+  assert.equal(adv.find((x) => x.id === "a").state, "HIGHER");
+  assert.equal(adv.find((x) => x.id === "b").state, "SAME");
+  const o = outcomeOf(s.a, day(10), 120, "wait");
+  assert.equal(o.move, "down"); assert.equal(o.paid, 100); assert.equal(o.waited, 3);
+  const later = JSON.parse(JSON.stringify(by));
+  for (let i = 11; i < 30; i++) later[day(i)].p.a = 999;
+  assert.deepEqual(adviceOf(priceSeries(later), day(10)).list, adv, "the advice reads nothing after its morning");
+  const r = decisionStudy(by);
+  assert.equal(r.halves.decision.claims.WAIT, "TOO_FEW", `under ${DP.minSide} decisions a side`);
+  const upto = Object.fromEntries(Object.entries(by).filter(([d]) => d <= day(10)));
+  const first = sealDecisions({}, upto);
+  assert.ok(/^[0-9a-f]{64}$/.test(first.sealed.sha));
+  assert.equal(sealDecisions(first.book, upto).sealed, null, "a morning already sealed is never sealed again");
+  assert.ok(gradeSheets(first.book, by).decisions >= 2);
+  const text = readFileSync("research/lib/decisionProof.js", "utf8").split("import {")[0];
+  assert.equal(JSON.parse(readFileSync("research/experiments/EXP-008.json", "utf8")).protocol_sha256, createHash("sha256").update(text).digest("hex"));
+  assert.doesNotMatch(readFileSync("research/lib/decisionProof.js", "utf8"), /export (const|function) dealVerdict|PRICE\s*=/, "the frozen verdict is imported, never copied or changed");
+});

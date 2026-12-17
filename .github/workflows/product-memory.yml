@@ -94,6 +94,16 @@ jobs:
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
           WRITE: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'push' && inputs.dry != true) && '--write' || '' }}
         run: node scripts/research/edge-seal.mjs research-out $WRITE
+      # ⚖️ The decision proof (research/lib/decisionProof.js, EXP-008): the site's own price advice graded by what the
+      # price did next, against buying at once; the newest morning's advice fingerprinted here; sheets kept from main only.
+      - name: Decision proof (research, sealed forward test)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+          WRITE: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'push' && inputs.dry != true) && '--write' || '' }}
+        run: node scripts/research/decision-proof.mjs research-out $WRITE
       # Source value and the external benchmark (research/lib/sourceValue.js, EXP-002 and EXP-003): read only,
       # counts only, from the sealed race sheets as they are kept. A failure here changes nothing.
       - name: Source value and the external benchmark (research, read only)

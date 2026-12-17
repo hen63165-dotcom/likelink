@@ -1,0 +1,182 @@
+// ⚖️ The decision proof (17.12; the owner: "the proof that people make better decisions with the radar"). Pure but
+// for node:crypto. Research only: nothing of a radar reads it or changes. It takes the advice the site really gives a
+// shopper — the frozen price verdict (src/lib/growth/realDeal.js dealVerdict, imported read only, its rules unchanged)
+// — and grades it by what the price did afterwards, against what the same shopper would have done without it.
+//
+// THE PROTOCOL (research/experiments/EXP-008.json pins the hash of this block):
+//   Decision           : an item with a price on morning d, judged by dealVerdict on its own prices up to d (nothing
+//                        later). REAL_LOW or LOWER = the advice "a real deal, buy now"; HIGHER = "above the usual price,
+//                        you can wait"; SAME = the usual price (the control: the radar says nothing about timing).
+//                        RAISED, DROPPED, SHORT and UNTRACKED are left out of the test and counted.
+//   Outcome            : the item's price on d + 7 (the nearest reading on d+6 … d+8, the earlier first); none = UNREAD,
+//                        never counted. A move of 1% or more is a move; less is flat.
+//   Following the wait : on a HIGHER morning the shopper waits and buys on the first later morning (d+1 … d+14) whose
+//                        verdict, from that morning's own prices, is no longer HIGHER, else at the last price read by
+//                        d+14; graded only when that day was read. The baseline buys on d.
+//   One decision each  : per item, per advice, per half, only its first morning counts (items repeat across days).
+//   Halves             : the mornings with an outcome are split in two by date; the earlier half is shown, the later
+//                        half decides. Nothing is fitted: the rules are the frozen verdict's own.
+//   Claim WAIT         : on HIGHER mornings the price fell by d+7 more often than on SAME mornings (one-sided Fisher
+//                        p <= 0.01, at least 30 decisions a side), AND following the wait saved money in more
+//                        decisions than it cost, with a positive median saving.
+//   Claim DEAL         : on REAL_LOW/LOWER mornings the price rose by d+7 more often than on SAME mornings (the deal
+//                        was a moment that passed; one-sided Fisher p <= 0.01, at least 30 decisions a side).
+//   Answer             : each claim SUPPORTED, NOT_SUPPORTED or TOO_FEW on the later half, numbers as they are. A
+//                        look back on the memory is labelled as one; only the sealed forward sheets (decision-sheets
+//                        .enc, their SHA-256 printed in the run log the morning they are made) are independent.
+
+import { createHash } from "node:crypto";
+import { dealVerdict } from "../../src/lib/growth/realDeal.js";
+
+export const DP = Object.freeze({ version: "decision-1", h: 7, slack: 1, wait: 14, move: 0.01, minSide: 30, alpha: 0.01 });
+const DAY = 86_400_000;
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+const sha = (s) => createHash("sha256").update(s).digest("hex");
+const ADVICE = { REAL_LOW: "deal", LOWER: "deal", HIGHER: "wait", SAME: "same" };
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
+
+/** Every item's price series from the memory (pure): { id: [[day, price], …] } sorted by day. */
+export function priceSeries(byDay) {
+  const out = {};
+  for (const d of Object.keys(byDay).sort()) for (const [id, p] of Object.entries(byDay[d]?.p || {})) if (p > 0) (out[id] ||= []).push([d, p]);
+  return out;
+}
+
+const upto = (s, d) => s.filter((r) => r[0] <= d);
+const verdictOn = (s, d, p) => dealVerdict(upto(s, d), { today: d, price: p }).state;
+const priceOn = (s, d) => s.find((r) => r[0] === d)?.[1] ?? null;
+
+/** The advice on morning d for every priced item (pure), read from prices on or before d only. */
+export function adviceOf(series, d) {
+  const out = [], skipped = {};
+  for (const [id, s] of Object.entries(series)) {
+    const p = priceOn(s, d);
+    if (!p) continue;
+    const state = verdictOn(s, d, p);
+    const advice = ADVICE[state];
+    if (advice) out.push({ id, state, advice, price: p });
+    else skipped[state] = (skipped[state] || 0) + 1;
+  }
+  return { list: out.sort((a, b) => (a.id < b.id ? -1 : 1)), skipped };
+}
+
+/** What happened after one decision (pure): the move by d+7 and, for a wait, the price the follower paid. */
+export function outcomeOf(s, d, price, advice) {
+  let later = null;
+  for (const k of [DP.h, DP.h - DP.slack, DP.h + DP.slack]) { const p = priceOn(s, addDays(d, k)); if (p) { later = p; break; } }
+  const move = later == null ? null : later >= price * (1 + DP.move) ? "up" : later <= price * (1 - DP.move) ? "down" : "flat";
+  let paid = null, waited = null;
+  if (advice === "wait") {
+    for (let k = 1; k <= DP.wait; k++) {
+      const e = addDays(d, k), p = priceOn(s, e);
+      if (!p) continue;
+      if (verdictOn(s, e, p) !== "HIGHER" || k === DP.wait) { paid = p; waited = k; break; }
+    }
+  }
+  return { later, move, paid, waited };
+}
+
+const fisherGreater = (a, n1, b, n2) => {
+  // One-sided: P(X >= a) for X ~ hypergeometric with the margins fixed (side 1 has n1 cases, a successes).
+  const K = a + b, N = n1 + n2;
+  const lf = (n) => { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; };
+  const lc = (n, k) => lf(n) - lf(k) - lf(n - k);
+  let p = 0;
+  for (let x = a; x <= Math.min(K, n1); x++) p += Math.exp(lc(n1, x) + lc(n2, K - x) - lc(N, K));
+  return Math.min(1, p);
+};
+
+/** The whole look back (pure): every morning's advice, graded, one decision per item per advice per half. */
+export function decisionStudy(byDay) {
+  const series = priceSeries(byDay);
+  const days = Object.keys(byDay).sort();
+  const rows = [], skipped = {};
+  for (const d of days) {
+    const { list, skipped: sk } = adviceOf(series, d);
+    for (const [k, n] of Object.entries(sk)) skipped[k] = (skipped[k] || 0) + n;
+    for (const a of list) {
+      const o = outcomeOf(series[a.id], d, a.price, a.advice);
+      rows.push({ d, ...a, ...o });
+    }
+  }
+  return judge(rows, skipped);
+}
+
+/** Judges graded decisions (pure): the halves, the two claims, the numbers as they are. */
+export function judge(rows, skipped = {}) {
+  const graded = rows.filter((r) => r.move);
+  const mornings = [...new Set(graded.map((r) => r.d))].sort();
+  const cut = mornings[Math.floor(mornings.length / 2)] || null;
+  const half = (r) => (cut && r.d >= cut ? "decision" : "development");
+  const out = { version: DP.version, mornings: mornings.length, cut, decisions: rows.length, unread: rows.length - graded.length, skipped, halves: {} };
+  for (const h of ["development", "decision"]) {
+    const seen = new Set(), pick = [];
+    for (const r of graded.filter((x) => half(x) === h).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) {
+      const key = `${r.id}|${r.advice}`;
+      if (seen.has(key)) continue;
+      seen.add(key); pick.push(r);
+    }
+    const side = (a) => pick.filter((r) => r.advice === a);
+    const count = (xs, m) => xs.filter((r) => r.move === m).length;
+    const [deal, wait, same] = ["deal", "wait", "same"].map(side);
+    const followed = wait.filter((r) => r.paid != null);
+    const savings = followed.map((r) => (r.price - r.paid) / r.price);
+    const saved = savings.filter((x) => x >= DP.move).length, cost = savings.filter((x) => x <= -DP.move).length;
+    const pWait = fisherGreater(count(wait, "down"), wait.length, count(same, "down"), same.length);
+    const pDeal = fisherGreater(count(deal, "up"), deal.length, count(same, "up"), same.length);
+    const enough = (a) => a.length >= DP.minSide && same.length >= DP.minSide;
+    const medSave = median(savings);
+    out.halves[h] = {
+      same: { n: same.length, down: count(same, "down"), up: count(same, "up") },
+      wait: { n: wait.length, down: count(wait, "down"), up: count(wait, "up"), followed: followed.length, saved, cost, medianSavingPct: medSave == null ? null : Math.round(medSave * 1000) / 10, shekelsSaved: Math.round(followed.reduce((t, r) => t + (r.price - r.paid), 0)), medianWaitDays: median(followed.map((r) => r.waited)), p: pWait },
+      deal: { n: deal.length, down: count(deal, "down"), up: count(deal, "up"), p: pDeal },
+      claims: {
+        WAIT: !enough(wait) ? "TOO_FEW" : pWait <= DP.alpha && saved > cost && medSave > 0 ? "SUPPORTED" : "NOT_SUPPORTED",
+        DEAL: !enough(deal) ? "TOO_FEW" : pDeal <= DP.alpha ? "SUPPORTED" : "NOT_SUPPORTED",
+      },
+    };
+  }
+  return out;
+}
+
+/** The sheet of morning d (pure): every advice of that morning, one line each `item|STATE|price`. */
+export function decisionSheet(byDay, d) {
+  const { list } = adviceOf(priceSeries(Object.fromEntries(Object.entries(byDay).filter(([x]) => x <= d))), d);
+  if (!list.length) return null;
+  const text = [`decision|${DP.version}|${d}`, ...list.map((a) => `${a.id}|${a.state}|${a.price}`)].join("\n");
+  return { d, list: list.map(({ id, state, price }) => ({ id, state, price })), sha: sha(text), text };
+}
+
+/** Seals the newest memory day once (pure). */
+export function sealDecisions(book = {}, byDay) {
+  const d = Object.keys(byDay).sort().at(-1);
+  if (!d || book[d]) return { book, sealed: null };
+  const s = decisionSheet(byDay, d);
+  if (!s) return { book, sealed: null };
+  return { book: { ...book, [d]: { sha: s.sha, list: s.list } }, sealed: s };
+}
+
+/** Grades the sealed sheets by the memory (pure): the same judge, only what each sheet said that morning. */
+export function gradeSheets(book, byDay) {
+  const series = priceSeries(byDay);
+  const rows = [];
+  for (const [d, sheet] of Object.entries(book)) for (const a of sheet.list || []) {
+    const advice = ADVICE[a.state];
+    if (advice && series[a.id]) rows.push({ d, id: a.id, state: a.state, advice, price: a.price, ...outcomeOf(series[a.id], d, a.price, advice) });
+  }
+  return judge(rows);
+}
+
+/** Log lines (pure): counts, shares and p-values only, never an item number. */
+export function decisionLines(r, label = "") {
+  const pct = (a, n) => (n ? `${Math.round((a / n) * 1000) / 10}%` : "—");
+  const lines = [`${label}decision proof ${r.version}: ${r.mornings} mornings graded · ${r.decisions} decisions · ${r.unread} unread at +${DP.h}d · left out ${JSON.stringify(r.skipped)}`];
+  for (const h of ["development", "decision"]) {
+    const x = r.halves[h];
+    if (!x) continue;
+    lines.push(`${label}  ${h} half (from ${h === "decision" ? r.cut : "start"}): usual price ${x.same.n} (fell ${pct(x.same.down, x.same.n)}, rose ${pct(x.same.up, x.same.n)})`);
+    lines.push(`${label}    WAIT ${x.claims.WAIT}: above usual ${x.wait.n}, fell by +7d ${pct(x.wait.down, x.wait.n)} vs usual ${pct(x.same.down, x.same.n)} (p ${x.wait.p.toPrecision(2)}); followed ${x.wait.followed}: saved ${x.wait.saved}, cost ${x.wait.cost}, median ${x.wait.medianSavingPct}% , ₪${x.wait.shekelsSaved} in all, median wait ${x.wait.medianWaitDays} days`);
+    lines.push(`${label}    DEAL ${x.claims.DEAL}: real deals ${x.deal.n}, rose by +7d ${pct(x.deal.up, x.deal.n)} vs usual ${pct(x.same.up, x.same.n)} (p ${x.deal.p.toPrecision(2)})`);
+  }
+  return lines;
+}
