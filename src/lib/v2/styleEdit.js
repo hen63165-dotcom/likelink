@@ -1,16 +1,17 @@
 // The Style Edit is a display-only view of the existing approved public catalog.
 // No new searches, imports, writes, or brand/authenticity assertions. The daily
 // trend shelf and guardian still determine which products enter the catalog.
-import { groupOf, editorialTitle, dealBadge } from "./editorial.js";
-import { rankTrending, showcaseReady, trendScore } from "./trendRank.js";
+import { groupOf, editorialTitle } from "./editorial.js";
+import { rankTrending, showcaseReady } from "./trendRank.js";
 import { picturesOf } from "./storeHome.js";
-import { isNewOnShelf } from "../storeShelf.js";
+import { joinedAt } from "../storeShelf.js";
 import { identityRefusal } from "../growth/storeGate.js";
 import { IMAGE_PROVENANCE, imageProvenance, sharedAffiliateLinks } from "../discovery/catalogIntegrity.js";
 
 const DAY = 86_400_000;
-const STYLE_GROUPS = new Set(["fashion", "accessories", "beauty", "jewelry"]);
-const MAX = 6;
+const israelDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' });
+const dayOf = (t) => Number.isFinite(t) && Number.isFinite(new Date(t).getTime()) ? israelDay.format(t) : null;
+const MAX = 12;
 // Additional spellings specifically for the style market; the store's own
 // identity gate remains the authority, not a way to omit a brand from a title.
 const EXTRA_BRANDS = /(?<![\p{L}\d])(?:rhode|rare\s*beauty|makeup\s*by\s*mario|by\s*mario|ugg|zara|bottega(?:\s*veneta)?|chanel|dr\.?\s*martens|רוד|רייר\s*ביוטי|מייקאפ\s*ביי\s*מריו|זארה|אגג+|אגס|בוטגה|בוטגה\s*ונטה|שאנל|דוקטור\s*מרטינס)(?![\p{L}\d])/iu;
@@ -34,6 +35,8 @@ const GROUP_LABELS = Object.freeze({
   accessories: ["תיקים ואקססוריז", "Bags & accessories"],
   beauty: ["ביוטי וטיפוח", "Beauty & care"],
   jewelry: ["תכשיטים", "Jewelry"],
+  home: ["בית וגאדג׳טים", "Home & gadgets"],
+  other: ["מציאות מכל הקטגוריות", "Finds across categories"],
 });
 
 function styleOf(p) {
@@ -61,19 +64,23 @@ function checkedPrice(p, now) {
     p.currency === "ILS";
 }
 
-function why(p, now) {
-  if (dealBadge(p)) return { he: "מבצע אמיתי", en: "Real deal" };
-  if (isNewOnShelf(p, now)) return { he: "חדש באתר", en: "Just landed" };
-  if ((Number(p.attention?.clicks) || 0) + (Number(p.attention?.views) || 0) > 0) return { he: "התעניינו בו באתר", en: "Interest on LikeLink" };
-  if (trendScore(p, { now }).parts.inSeason > 0) return { he: "מתאים לעונה", en: "In season" };
-  return { he: "בחירת סטייל", en: "Style selection" };
+function dailyEvidence(p, now, dailyInterest) {
+  const born = joinedAt(p);
+  const today = dayOf(now);
+  const measured = dailyInterest?.day === today ? dailyInterest.byId?.get(p.id) : null;
+  if (measured && measured.clicks + measured.views >= 3) return {
+    priority: 2, he: "עניין שנמדד היום באתר", en: "Interest recorded on LikeLink today",
+  };
+  if (p.importSource === "aliexpress-trend-board" && born != null && born <= now && dayOf(born) === today) return {
+    priority: 1, he: "נוסף היום מלוח הטרנדים", en: "Added from the trend board today",
+  };
+  return null;
 }
-
-/** Up to six distinct, eligible public products, diversified by kind/group.
+/** Up to twelve distinct, eligible public products with evidence from today.
  *  A new qualifying item competes automatically in the existing trend order.
  *  No absent evidence is converted into a claim about market popularity.
  */
-export function styleEdit(products = [], { now = Date.now(), max = 4 } = {}) {
+export function styleEdit(products = [], { now = Date.now(), max = 4, dailyInterest = null } = {}) {
   if (!Array.isArray(products) || !Number.isFinite(now)) return [];
   const limit = Math.max(0, Math.min(MAX, Number.isFinite(max) ? Math.floor(max) : 4));
   if (!limit) return [];
@@ -81,19 +88,23 @@ export function styleEdit(products = [], { now = Date.now(), max = 4 } = {}) {
   const eligible = new Map();
   for (const p of products) {
     const look = styleOf(p);
-    const group = look?.group || groupOf(p);
-    if (!p?.id || p.status !== "approved" || !STYLE_GROUPS.has(group) || !showcaseReady(p) || !safeIdentity(p)) continue;
+    const titleText = [p?.title,p?.storeTitle,p?.displayTitle].join(' ');
+    const homeItem = /מתקן סבון|מנורת|מגביר קליטה|\bsoap dispenser\b|\btable lamp\b/i.test(titleText);
+    const group = look?.group || (homeItem ? 'home' : groupOf(p)) || 'other';
+    if (!p?.id || p.status !== "approved" || !showcaseReady(p) || !safeIdentity(p)) continue;
     if (!/^https:\/\/[^\s"'<>]+$/.test(String(p.affiliateUrl || "")) || shared.has(String(p.affiliateUrl || "").trim())) continue;
     if (!checkedPrice(p, now)) continue;
+    const reason = dailyEvidence(p, now, dailyInterest);
+    if (!reason) continue;
     const images = photoOf(p);
     const title = editorialTitle(p);
     if (!images.length || !title) continue;
-    const [he, en] = GROUP_LABELS[group];
-    eligible.set(String(p.id), { product: p, id: String(p.id), title, group, look: look?.id || group, label: look ? { he: look.he, en: look.en } : { he, en }, images, reason: why(p, now) });
+    const [he, en] = GROUP_LABELS[group] || GROUP_LABELS.other;
+    eligible.set(String(p.id), { product: p, id: String(p.id), title, group, look: look?.id || group, label: look ? { he: look.he, en: look.en } : { he, en }, images, reason });
   }
   const ranked = rankTrending([...eligible.values()].map((r) => r.product), { now }).map((p) => eligible.get(String(p.id)));
   // Prefer the featured style families, retaining trend order within each.
-  ranked.sort((a, b) => Number(b.look !== b.group) - Number(a.look !== a.group));
+  ranked.sort((a, b) => b.reason.priority - a.reason.priority || Number(b.look !== b.group) - Number(a.look !== a.group));
   const used = new Set(), firstImages = new Set(), groups = new Set(), looks = new Set();
   const result = [];
   // One of each style group first, then other distinct looks, then remaining

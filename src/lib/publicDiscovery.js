@@ -238,12 +238,20 @@ export function buildPublicGraph({ products = [], marketers = [], collections = 
   // Attention = recorded click + view events in the window (real first-party events only).
   const events = recentEvents(clicks, now);
   const attentionById = new Map();
+  const dateIL = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const dailyInterest = { day: dateIL.format(now), byId: new Map() };
   for (const e of events) {
     if (!byId.has(e.productId)) continue;
     const row = attentionById.get(e.productId) || { clicks: 0, views: 0 };
     if (e.type === "view") row.views += 1;
     else row.clicks += 1;
     attentionById.set(e.productId, row);
+    if (Number(e.ts) <= now && dateIL.format(Number(e.ts)) === dailyInterest.day) {
+      const daily = dailyInterest.byId.get(e.productId) || { clicks: 0, views: 0 };
+      if (e.type === 'view') daily.views += 1;
+      else daily.clicks += 1;
+      dailyInterest.byId.set(e.productId, daily);
+    }
   }
   for (const p of pub) p.attention = attentionById.get(p.id) || { clicks: 0, views: 0 };
 
@@ -390,7 +398,7 @@ export function buildPublicGraph({ products = [], marketers = [], collections = 
   }
   reels.sort((a, b) => b.createdAt - a.createdAt);
 
-  return { products: pub, byId, creators, creatorById, categories, collections: boards, trends, attention, deals, reels, sharedLinks };
+  return { products: pub, byId, creators, creatorById, categories, collections: boards, trends, attention, deals, reels, sharedLinks, dailyInterest };
 }
 
 function score(p) {

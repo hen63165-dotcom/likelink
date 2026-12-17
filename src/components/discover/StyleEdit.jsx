@@ -34,20 +34,20 @@ function EditCard({ row }) {
 export function StyleEdit({ graph, id = "style-edit", max = 4, more = true }) {
   const { L, lang } = useL();
   const products = graph?.products;
-  const rows = useMemo(() => styleEdit(products, { max }), [products, max]);
-  if (!rows.length) return null;
+  const rows = useMemo(() => styleEdit(products, { max, dailyInterest: graph?.dailyInterest }), [products, max, graph?.dailyInterest]);
+  if (!products?.length) return null;
   return (
     <section className="ll-style-edit" data-size={max > 4 ? "wide" : "standard"} aria-labelledby={`${id}-title`} id={id}>
       <div className="ll-style-top">
         <div>
-          <p className="ll-style-kicker" lang="en" dir="ltr">LIKELINK / THE STYLE EDIT</p>
-          <h2 id={`${id}-title`}>{L("הסטייל ששווה למצוא", "Style worth discovering")}</h2>
-          <p className="ll-style-intro">{L("אופנה, ביוטי ואקססוריז מהקטלוג שלנו, נבחרים מחדש לפי העונה, פריטים חדשים, עניין שנמדד באתר ומחירים שנקראו בחנות.", "Fashion, beauty and accessories from our catalog, selected anew using the season, recent arrivals, recorded site interest and store-read prices.")}</p>
+          <p className="ll-style-kicker" lang="en" dir="ltr">LIKELINK / THE DAILY EDIT</p>
+          <h2 id={`${id}-title`}>{L("המציאות של היום", "Today's discoveries")}</h2>
+          <p className="ll-style-intro">{L("בחירות מכל הקטגוריות: מוצרים שנוספו היום מלוח הטרנדים או שזכו לעניין שנמדד היום באתר. המחירים נקראו בחנות.", "Picks across all categories: added from the trend board today or showing interest recorded on LikeLink today. Prices read from the store.")}</p>
         </div>
         {more ? <Go to="/trends" className="ll-style-all">{L("לכל הטרנדים", "All trends")}{lang === "he" ? <ArrowLeft size={19} aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}</Go> : <Go to="/products" className="ll-style-all">{L("לכל המוצרים", "All products")}{lang === "he" ? <ArrowLeft size={19} aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}</Go>}
       </div>
-      <ul className="ll-style-grid">{rows.map((row) => <EditCard key={row.id} row={row} />)}</ul>
-      <p className="ll-style-disclosure">{L("מוצרים בסגנונות אופנתיים, לא מוצגים כמותג מקורי. המחיר הסופי בחנות. #פרסומת · קישורי שותפים.", "Fashionable styles, not represented as original designer brands. Final price at the store. #ad · affiliate links.")}</p>
+      {rows.length ? <ul className="ll-style-grid">{rows.map((row) => <EditCard key={row.id} row={row} />)}</ul> : <p className="ll-style-empty">{L("עדיין אין בחירה מתאימה עם ראיה מהיום. המדף יתעדכן כשיגיעו נתונים מתאימים.", "No eligible pick with evidence from today yet. The shelf updates when qualifying data arrives.")}</p>}
+      <p className="ll-style-disclosure">{L("לא מוצגים כמותגים מקוריים או כטרנד עולמי ללא ראיה. המחיר הסופי בחנות. #פרסומת · קישורי שותפים.", "Not represented as original designer brands or global trends without evidence. Final price at the store. #ad · affiliate links.")}</p>
     </section>
   );
 }
