@@ -41,8 +41,6 @@ on:
       - radar-v3/lib/customs.js
       - radar-v3/lib/discovererLab.js
       - scripts/radar-v3/discoverer-eval.mjs
-      - radar-v3/lib/creatorLab.js
-      - scripts/radar-v3/creator-eval.mjs
 permissions:
   contents: write
 concurrency:
@@ -72,7 +70,6 @@ jobs:
           echo "customs=$(echo "$files" | grep -cE 'scripts/radar-v3/customs.mjs|radar-v3/lib/customs.js' || true)" >> "$GITHUB_OUTPUT"
           echo "age=$(echo "$files" | grep -cE 'scripts/radar-v3/age-eval.mjs|radar-v3/lib/ageLab.js' || true)" >> "$GITHUB_OUTPUT"
           echo "disc=$(echo "$files" | grep -cE 'scripts/radar-v3/discoverer-eval.mjs|radar-v3/lib/discovererLab.js' || true)" >> "$GITHUB_OUTPUT"
-          echo "creator=$(echo "$files" | grep -cE 'scripts/radar-v3/creator-eval.mjs|radar-v3/lib/creatorLab.js' || true)" >> "$GITHUB_OUTPUT"
       - name: The open models' library
         run: |
           for i in 1 2 3; do
@@ -106,7 +103,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' || steps.changed.outputs.creator != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -115,10 +112,6 @@ jobs:
           mkdir -p hunter-in hunter-out
           gh release download radar --dir hunter-in --pattern state.enc --clobber
           node scripts/catalog/radar-state.mjs unpack hunter-in
-          # The hunter's own long creator memory, read only, for the creators lab (absent until its first morning).
-          if gh release download radar-v3 --dir hunter-mine --pattern hunter.enc --clobber 2>/dev/null; then
-            node --input-type=module -e 'import { readFileSync, writeFileSync } from "node:fs"; import { openAny, stateKeys } from "./scripts/catalog/radar-state.mjs"; const m = JSON.parse(openAny(readFileSync("hunter-mine/hunter.enc"), stateKeys(process.env)).files["hunter.json"]); if (m.creators) writeFileSync("hunter-in/creators.json", JSON.stringify(m.creators)); console.log("hunter creator memory: " + (m.creators ? "opened" : "not kept yet"));' || echo "hunter creator memory: unread"
-          fi
       # 🎪 A probe of AliExpress's own featured promotions (scripts/radar-v3/promo-probe.mjs): what the platform
       # pushes before any ad; campaign names, counts and field names only, nothing kept.
       - name: The platform's own promotions (probe)
@@ -151,13 +144,8 @@ jobs:
       # 🔭 The discoverers lab (radar-v3/lib/discovererLab.js): does a store whose earlier new listings took off
       # pick the next takeoff before its orders show it? A look back, read only, totals only.
       - name: The discoverers lab
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.disc != '0' || steps.changed.outputs.creator != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.disc != '0' }}
         run: node scripts/radar-v3/discoverer-eval.mjs hunter-in
-      # 🎥 The creators lab (radar-v3/lib/creatorLab.js): creators with a record of early showings that were
-      # followed by demand, against the simple ranking. A look back, read only, totals only.
-      - name: The creators lab
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.creator != '0' }}
-        run: node scripts/radar-v3/creator-eval.mjs hunter-in
       - name: The edge lab
         if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.edge != '0' }}
         run: node scripts/radar-v3/edge-eval.mjs hunter-in
