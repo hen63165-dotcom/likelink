@@ -106,7 +106,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' || steps.changed.outputs.creator != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -147,7 +147,7 @@ jobs:
       # 🔭 The discoverers lab (radar-v3/lib/discovererLab.js): does a store whose earlier new listings took off
       # pick the next takeoff before its orders show it? A look back, read only, totals only.
       - name: The discoverers lab
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.disc != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.disc != '0' || steps.changed.outputs.creator != '0' }}
         run: node scripts/radar-v3/discoverer-eval.mjs hunter-in
       # 🎥 The creators lab (radar-v3/lib/creatorLab.js): creators with a record of early showings that were
       # followed by demand, against the simple ranking. A look back, read only, totals only.
