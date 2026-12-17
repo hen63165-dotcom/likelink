@@ -28,6 +28,8 @@ import { getSessionToken } from "./auth.js";
 import { servedFromSnapshot, snapshotGet } from "./catalogSnapshot.js";
 import { cloudFailureKind, createBreaker, dedupe, READ_TIMEOUT_MS, withTimeout } from "./cloudBreaker.js";
 import { sparesCloud } from "./automation.js";
+import { withBase } from "./basePath.js";
+import { BIG_PUBLIC_KEYS, versionedRead } from "./kvBrowserCache.js";
 
 // While the cloud is known to be down (402 restricted, or unreachable), reads
 // go straight to the shipped copy and writes fail fast (src/lib/cloudBreaker.js).
@@ -166,6 +168,16 @@ export const storage = {
         // No client retries: postgrest-js retries a network failure 3 times
         // (1 s + 2 s + 4 s), which kept a visitor on "טוען…" for ~8 s before
         // the shipped copy answered. The breaker is the retry policy here.
+        // The big public rows: a few-byte version check, then the CDN or this browser's copy when it matches (16.12).
+        if (BIG_PUBLIC_KEYS.includes(key)) {
+          const run = (q) => withTimeout(typeof q.retry === "function" ? q.retry(false) : q, READ_TIMEOUT_MS, "kv_read");
+          const got = await versionedRead(key, {
+            probe: async () => { const { data, error } = await run(supabase.from("kv").select("updated_at").eq("key", key).maybeSingle()); if (error) throw error; return data ? data.updated_at : null; },
+            full: async () => { const { data, error } = await run(supabase.from("kv").select("value,updated_at").eq("key", key).maybeSingle()); if (error) throw error; return data ? { value: data.value, v: data.updated_at } : null; },
+            cdn: async (path) => { const r = await fetch(withBase(path), { cache: "no-cache" }); return r.ok ? r.json() : null; },
+          });
+          return got ? { key, value: got.value, shared: true } : null;
+        }
         const query = supabase.from("kv").select("value").eq("key", key).maybeSingle();
         const { data, error } = await withTimeout(typeof query.retry === "function" ? query.retry(false) : query, READ_TIMEOUT_MS, "kv_read");
         if (error) throw error;

@@ -72,7 +72,9 @@ test("a check build (CI, a Netlify preview) reads no live rows; production still
     assert.equal((await loadLiveKeys({ env: { LIVE_CATALOG_READ: "0" }, cacheFile: null })).reason, "test_build");
     assert.equal((await loadLiveKeys({ env: { CONTEXT: "deploy-preview" }, cacheFile: null })).reason, "test_build");
     assert.equal(asked, 0);
-    await loadLiveKeys({ env: { CONTEXT: "production" }, cacheFile: null });
-    assert.ok(asked >= 0); // production path reaches readLive (its answer here is irrelevant)
+    // A production build must reach the database: exactly one read (its answer here holds no products).
+    const live = await loadLiveKeys({ env: { CONTEXT: "production" }, cacheFile: null, preview: false });
+    assert.equal(asked, 1, "the production build asked the live rows once");
+    assert.equal(live.reason, "no_products");
   } finally { globalThis.fetch = saved; }
 });
