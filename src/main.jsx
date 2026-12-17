@@ -15,6 +15,8 @@ import './public.css'
 import './aura.css'
 // The Studio in the site's editorial line (the owner, 6.12): last, so it wins over the dark Studio sheets above.
 import './studioEditorial.css'
+// Shared signature: visual only, scoped to the public and Studio surfaces.
+import './signature.css'
 // Auto-Heal runtime — catches errors, repairs corrupt storage, and keeps
 // the app booting cleanly on every visit (self-updating, self-repairing).
 import { installGlobalErrorHealing } from './lib/autoHeal.js'
