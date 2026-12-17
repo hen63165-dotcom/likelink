@@ -9,7 +9,7 @@
 //   • guard:readings, guard:report, guard:log — its own state.
 // The store is read at most once a day (productdetail.get, 20 a request; the market read ≤ 24 a day, the radar's own
 // limit). `GUARD_FIX=0` in the function's environment makes every run a dry run (findings only).
-import { GUARD, applyGuard, boardFindings, channelFindings, finding, guardedProducts, identityVerdict, importFindings, itemOf, productVerdict, report, storeDecisions, withStoreReadings } from "../guard/guardian.js";
+import { GUARD, applyGuard, boardFindings, usageFindings, channelFindings, finding, guardedProducts, identityVerdict, importFindings, itemOf, productVerdict, report, storeDecisions, withStoreReadings } from "../guard/guardian.js";
 import { marketPhrase, marketPool } from "../growth/storeGate.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../growth/israelGap.js";
 import { client as catalogKv } from "./catalogArchive.js";
@@ -80,6 +80,9 @@ export async function runGuard({ kvGet, kvSet, env = process.env, fetchImpl = gl
     const board = await kvGet("radar:board", null);
     findings.push(...boardFindings(board, { now }));
     checked.radar = 2;
+    // 📈 The database's read-volume watch (an estimate, never the official egress).
+    findings.push(...usageFindings(await kvGet("ops:usage", null), { now }));
+    checked.usage = 1;
 
     // 🛍️ The store.
     const kv = catalogKv({ env, fetchImpl });

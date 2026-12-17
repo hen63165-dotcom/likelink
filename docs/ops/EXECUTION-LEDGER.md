@@ -168,3 +168,14 @@ Next eligible: PR 443 merge + Edge deploy + outside check of `value` → next mo
 | CodeQL Swift | IMPLEMENTED, AWAITING VERIFICATION | The Swift job stopped at exactly 15 minutes on 6 of 12 runs of 16.12 (others passed in 13–16 min); one re-run requested. |
 | Forward sealed test of the new model | NOT DONE (checked) | The edge loop needs the morning's pool, read only inside the frozen run; the hunter's sealed race is the forward test until 29.12. |
 | Full visual redesign | NOT DONE | Not started in this round. |
+
+## Round 8 (17.12 morning)
+
+| Task | Status | Evidence |
+|---|---|---|
+| Lease keeper: no lost concurrent write | VERIFIED IN PRODUCTION (rolled-back transaction) | One `insert … on conflict do update` per holder, computed from the row at that instant (the row lock serialises it; the keys doors' CAS sees the new `updated_at` and retries). Test: an existing `shelf` holder was kept and `hunter` added; rolled back. |
+| Usage alert through the existing channel | TESTED ONLY | `usageFindings` in the Radar Guardian: a spike is a `high` finding `read_spike` in the guard report, labelled `estimate_full_value_reads_per_hour` with `official_egress: not_available_here`; a silent watch is a finding too. |
+| Visitors' cache: no private data | VERIFIED IN PRODUCTION | The live `/kv/marketplace-products.json` (1.1 MB) and `/kv/marketplace-marketers.json` (780 B): 0 e-mail addresses, 0 Israeli phone numbers, no payout, PayPal or affiliate-account fields (the one "phone" was "earphones"). The same rows the anon key already reads. |
+| Forward sealed test, prepared | TESTED ONLY | `docs/radar/EDGE-LOOP-PROTOCOL.md` + `src/lib/radar/edgeLoop.js` pinned by SHA-256 (`tests/edgeLoopProtocol.test.mjs`); starts only after 29.12 and her yes. |
+| Design: touch targets | TESTED ONLY | Real phone viewport (iPhone 13), small controls per page before → after: home 22 → 13, products 96 → 53, radar 17 → 10, magic 16 → 10, api-keys 14 → 11; no sideways scroll. The heart on product photos keeps its look with a 44px invisible tap area (still measured 32px). |
+| Full redesign | NOT DONE | Touch targets only in this round. |

@@ -191,6 +191,22 @@ export function boardFindings(board = null, { now = Date.now(), rules = GUARD } 
   return out;
 }
 
+/** 📈 Read volume (supabase/ops/usage_watch.sql → kv 'ops:usage', 16.12). The database's own count of full kv value
+ *  reads per hour: an ESTIMATE of load, never bytes and never the official egress, which only the provider's usage
+ *  page states. A spike the watch flagged this hour is a finding; a watch silent for 3 hours is one too. */
+export function usageFindings(usage = null, { now = Date.now() } = {}) {
+  const official = { official_egress: "not_available_here", where: "Supabase → Organization → Usage" };
+  if (!usage || typeof usage !== "object" || !usage.at) return [finding("usage", "usage_watch_missing", { severity: "medium", evidence: official })];
+  const out = [];
+  const hours = (now - Date.parse(usage.at)) / 3_600_000;
+  if (!(hours <= 3)) out.push(finding("usage", "usage_watch_stale", { severity: "medium", evidence: { at: usage.at, ...official } }));
+  const last = Array.isArray(usage.hours) ? usage.hours[0] : null;
+  if (usage.spike_now === true || last?.spike === true) {
+    out.push(finding("usage", "read_spike", { severity: "high", evidence: { kind: "estimate_full_value_reads_per_hour", reads: last?.reads ?? null, at: last?.at ?? usage.at, ...official }, fix: { kind: "watch", auto: false, what: "see which job or page read the big rows this hour" } }));
+  }
+  return out;
+}
+
 /** The report: counts by area and severity, the open findings, what was fixed this run. Never a secret. */
 export function report({ at, findings = [], fixed = [], repo = null, checked = {} } = {}) {
   const open = arr(findings).filter((f) => !f.fix?.applied);

@@ -1890,3 +1890,17 @@ body:has(#rdr-tabs) .lx[data-theme="dark"] { background: var(--lx-paper); }
 .lx .lx-live::before, .lx .ll-ed-card .ll-card-sale::before, .lx .lx-dot, .lx .v2h-dot, .lx [class*="-dot"]::before { border-radius: 9999px; }
 .lx .lx-top-search { border-radius: 9999px; }
 .lx .lx-dock-tab[aria-current="page"]::before { border-radius: 16px; }
+
+/* ── 17.12 · Touch targets, site-wide (measured on a real phone viewport: 14–96 controls a page were under 40px).
+   On touch screens every control gets at least a 44px tap area (Apple's and Google's minimum). Where the visual must
+   stay small (the heart on a photo) the tap area grows around it, invisibly. ── */
+@media (pointer: coarse) {
+  .lx .lx-icon-btn::after { content: ""; position: absolute; inset: -6px; }
+  .lx a.ll-ed-card-cta { padding-block: 13px !important; }
+  .lx a.lx-mute { display: inline-block; padding: 12px 10px !important; min-width: 44px; text-align: center; }
+  .lx .lx-chip, .lx .lx-rdr-tab, .lx .v2h-sample, .lx .hu-switch-btn, .lx .v2h-paste, .lx .ll-tip-i { min-height: 44px !important; min-width: 44px; }
+  .lx summary { padding-block: 10px; }
+  .lx a.lx-clamp-2 { padding-block: 3px !important; }
+  .lx-top a.flex { padding-block: 7px; }
+  .lx select, .lx input:not([type=checkbox]):not([type=radio]):not(.hp) { min-height: 44px; }
+}
