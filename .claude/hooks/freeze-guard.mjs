@@ -27,10 +27,23 @@ export function pinnedFiles() {
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export function verdict(input, today = new Date().toISOString().slice(0, 10), pins = pinnedFiles()) {
+/**
+ * The owner's written exceptions (tests/fixtures/v1-freeze.json `exceptions`): one file, a window of days, her
+ * words and the reason. Only an Edit/Write of that exact file inside its window passes; a shell write never does.
+ * 17.12: "מאשרת חריג אחד, תכבה ותמזגי" (the YouTube haul collection, a compliance change).
+ */
+export function freezeExceptions() {
+  try {
+    const list = JSON.parse(read("tests/fixtures/v1-freeze.json")).exceptions;
+    return Array.isArray(list) ? list.filter((e) => e && e.file && e.from && e.until && e.approved && e.why) : [];
+  } catch { return []; }
+}
+
+export function verdict(input, today = new Date().toISOString().slice(0, 10), pins = pinnedFiles(), exceptions = freezeExceptions()) {
   const tool = String(input?.tool_name || "");
   const ti = input?.tool_input || {};
-  const live = [...pins].filter(([, until]) => today <= until).map(([f]) => f);
+  const excepted = (f) => /^(Edit|Write|MultiEdit)$/.test(tool) && exceptions.some((e) => e.file === f && e.from <= today && today <= e.until);
+  const live = [...pins].filter(([f, until]) => today <= until && !excepted(f)).map(([f]) => f);
   if (!live.length) return null;
   if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(tool)) {
     const p = String(ti.file_path || ti.notebook_path || "");

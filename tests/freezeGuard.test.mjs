@@ -22,6 +22,12 @@ test("the hook reads one pinned list from the freeze tests and refuses writes to
   assert.equal(verdict(bash(`cat ${F} | head`), day, pins), null);
   assert.equal(verdict({ tool_name: "Edit", tool_input: { file_path: "src/components/discover/radar.jsx" } }, day, pins), null);
   assert.equal(verdict({ tool_name: "Edit", tool_input: { file_path: F } }, "2026-12-30", pins), null);
+  // The owner's written exception: only an Edit of that one file, only inside its window, never a shell write.
+  const ex = [{ file: F, from: "2026-12-17", until: "2026-12-18", approved: "the owner", why: "compliance" }];
+  assert.equal(verdict({ tool_name: "Edit", tool_input: { file_path: F } }, "2026-12-17", pins, ex), null);
+  assert.equal(verdict({ tool_name: "Edit", tool_input: { file_path: F } }, "2026-12-19", pins, ex), F, "after its window the file is frozen again");
+  assert.equal(verdict(bash(`sed -i 's/a/b/' ${F}`), "2026-12-17", pins, ex), F, "a shell write is never excepted");
+  assert.equal(verdict({ tool_name: "Edit", tool_input: { file_path: "scripts/radar-v2/run.mjs" } }, "2026-12-17", pins, ex), "scripts/radar-v2/run.mjs", "only the named file");
   const settings = JSON.parse(readFileSync(".claude/settings.json", "utf8"));
   assert.match(JSON.stringify(settings.hooks.PreToolUse), /freeze-guard\.mjs/);
 });
