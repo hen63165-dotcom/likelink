@@ -238,9 +238,11 @@ export function createMarketingEngineHandler({
         const t = now();
         const strict = async (k) => { const r = await reader(k).catch(() => ({ ok: false })); return !r?.ok ? null : r.found ? r.value : undefined; };
         const names = lastDays(t, 7).flatMap((d) => [`keys:instant:${d}`, `mcp:trial:${d}`, `mcp:usage:${d}`]);
-        const [keysMapRow, usageRow, ...dayRows] = await Promise.all([strict("keys:free"), strict("keys:free:usage"), ...names.map(strict)]);
+        const [keysMapRow, usageRow, dbUsage, ...dayRows] = await Promise.all([strict("keys:free"), strict("keys:free:usage"), strict("ops:usage"), ...names.map(strict)]);
         const rows = Object.fromEntries(names.map((k, i) => [k, dayRows[i]]));
-        json(res, { ok: true, ...growthMetrics({ funnel, clicks, earnings, products, now: t }), api: apiMetrics({ keys: keysMapRow, usage: usageRow, rows, now: t }) }, 200, req);
+        json(res, { ok: true, ...growthMetrics({ funnel, clicks, earnings, products, now: t }), api: apiMetrics({ keys: keysMapRow, usage: usageRow, rows, now: t }),
+          // Read volume from the database's own statistics (supabase/ops/usage_watch.sql): a proxy, never bytes.
+          db_reads: dbUsage && typeof dbUsage === "object" ? dbUsage : null }, 200, req);
         return;
       }
 

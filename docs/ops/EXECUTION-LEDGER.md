@@ -156,3 +156,15 @@ Next eligible: PR 443 merge + Edge deploy + outside check of `value` → next mo
 | Commercial doors on v146 | VERIFIED IN PRODUCTION | `POST likelink.ai/mcp tools/list` 200 with the three tools; `/api/v1/accuracy` without a key 401 `key_required`; `llms.txt` lists `/edge`. |
 | Forward sealed experiment for the edge loop | NOT DONE | The morning pool is read only inside the frozen radar run; the hunter's sealed race is the forward test that runs now. Wiring the loop into a morning run waits for 29.12. |
 | Full visual redesign | NOT DONE | Needs a preview she approves by eye. |
+
+## Round 7 (16–17.12): final execution order
+
+| Task | Status | Evidence |
+|---|---|---|
+| Hunter/shelf lease when the runner cannot take it | VERIFIED IN PRODUCTION (the hold path in a rolled-back transaction) | `supabase/ops/lease_watch.sql`, pg_cron `ops-lease-watch` every 5 min: asks GitHub for runs in progress on main (answers 200, 0 at night); a simulated running hunter wrote `holders.hunter` = now + 15 min (rolled back). Extends only; starts and cancels nothing. First real hold: the 17.12 hunter run. |
+| Visitors' reads of the big public rows | TESTED ONLY | `src/lib/kvBrowserCache.js`: a few-byte version check (anon may read `updated_at`, checked as role anon), then this browser's copy or the build's CDN copy (`dist/kv/*.json`, same version only), else the database. Verify after the merge: the hourly read counter falls. |
+| Early warning on usage | VERIFIED IN PRODUCTION (installed, two ticks) | `supabase/ops/usage_watch.sql`, pg_cron `ops-usage-tick` at :07: full kv value reads per hour from pg_stat_statements (a proxy, never bytes or the official egress), a spike flag at ≥ 3× the 24-hour median and ≥ 500, kv `ops:usage` → the owner metrics' `db_reads`. |
+| kvCache test | TESTED ONLY | The production path must ask exactly once (`asked === 1`), not `asked >= 0`. |
+| CodeQL Swift | IMPLEMENTED, AWAITING VERIFICATION | The Swift job stopped at exactly 15 minutes on 6 of 12 runs of 16.12 (others passed in 13–16 min); one re-run requested. |
+| Forward sealed test of the new model | NOT DONE (checked) | The edge loop needs the morning's pool, read only inside the frozen run; the hunter's sealed race is the forward test until 29.12. |
+| Full visual redesign | NOT DONE | Not started in this round. |
