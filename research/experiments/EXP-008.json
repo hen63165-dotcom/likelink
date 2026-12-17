@@ -6,7 +6,7 @@
   "origin": "The owner, 17.12: the proof that people make better decisions with the radar. The real-user record is too small to grade (20 product checks and 0 purchases in 30 days), so the advice itself is graded on every item the memory prices, by what its price did next.",
   "hypothesis_immutable": "When the frozen price verdict says HIGHER, the price falls within 7 days more often than at the usual price, and a shopper who waits as advised pays less more often than more; when it says REAL_LOW or LOWER, the price rises within 7 days more often than at the usual price.",
   "protocol": "research/lib/decisionProof.js (the comment block above the imports)",
-  "protocol_sha256": "2343b57b414ff843f00a50a85572851b5b857df4273a18253c938bbf7bb33009",
+  "protocol_sha256": "207610d631fe524af9cad704e238992057a62b15cb66feb834cae929b20b767c",
   "advice_rule": "src/lib/growth/realDeal.js dealVerdict and PRICE, frozen, imported read only, unchanged",
   "population": "every item the product memory prices on a morning, with at least 3 earlier readings over 5 days (the verdict's own minimum)",
   "training_period": "none: nothing is fitted",
@@ -71,6 +71,18 @@
         "kept": "no (a branch run); the first kept sheet is main's next run"
       },
       "limits": "not independent until the sealed mornings grade (about 13.1.2027); part of the WAIT effect is a high price returning to its usual level, which is exactly what the advice says, not a forecast; December's prices rose broadly after the November sales, which helps DEAL; these are the store's items, not real shoppers (in 30 days: 20 product checks, 0 purchases)"
+    }
+  ],
+  "amendments": [
+    {
+      "id": "decide-2",
+      "date": "2026-12-17",
+      "before_any_sealed_morning_was_graded": true,
+      "previous_protocol_sha256": "2343b57b414ff843f00a50a85572851b5b857df4273a18253c938bbf7bb33009",
+      "protocol_sha256": "207610d631fe524af9cad704e238992057a62b15cb66feb834cae929b20b767c",
+      "change": "the sealed sheets are read once, on the first 20 mornings with a graded outcome by date, as one decision set; later mornings are printed apart and never change the answer",
+      "reason": "an outside review found that a morning with one side unread could count as a win and that the decision kept moving after the 20th morning",
+      "sheets_unchanged": "the sealed sheet text and its fingerprints are unchanged"
     }
   ]
 }

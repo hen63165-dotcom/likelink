@@ -6,18 +6,42 @@
   "origin": "EXP-006 led on a look back (20.1% vs 11.2%, 14 won 2 lost) but was written after EXP-004 read the same period, so it is not independent. Only mornings sealed before their outcome can show an edge.",
   "hypothesis_immutable": "On mornings sealed before their outcome, H-SHORT's top 20 double their 30-day orders by day 7 more often than the simple ranking's top 20, and name some of those hits days before the ranking does.",
   "protocol": "research/lib/edgeSeal.js (the comment block above the imports)",
-  "protocol_sha256": "92a1375b66e982d15984d9c671ad6fb1602448fb30ebdec9da697624bff353f1",
+  "protocol_sha256": "7d3c332d3d4c4f4719e846ed05f4685cc10b87530fec8c2744314cf701a2a32e",
   "population": "EXP-004's: every listing the memory read on the morning with >= 10 orders",
   "training_period": "none: nothing is fitted",
   "untouched_future_test": "every morning sealed from 2026-12-17 on; its SHA-256 is printed in the public run log of \"Product memory\" that morning",
-  "baseline": ["the simple ranking (pace7, top 20)", "a hash-ordered random 20"],
+  "baseline": [
+    "the simple ranking (pace7, top 20)",
+    "a hash-ordered random 20"
+  ],
   "primary_metric": "precision on the target day (on-time readings only), per morning and pooled",
-  "secondary_metrics": ["days before the simple ranking named an H-SHORT hit", "median orders after 7 days over orders at the seal, per side"],
+  "secondary_metrics": [
+    "days before the simple ranking named an H-SHORT hit",
+    "median orders after 7 days over orders at the seal, per side"
+  ],
   "minimum_meaningful_improvement": "at least 20 graded mornings, more won than lost, two-sided sign test p <= 0.05, and a higher pooled precision",
   "dependence": "listings repeat across overlapping windows, so mornings are the unit of the decision",
   "stopping_rule": "read once at 20 graded mornings (about 13.1.2027); every morning's numbers are printed as they are before that",
   "acceptance_criteria": "ACCEPTED only by the decision rule; otherwise REJECTED or NOT_PROVEN, kept here either way",
   "promotion": "none: the frozen radars change nothing; a pass is a proposal for after 29.12 under docs/radar/UPGRADE-RULE.md",
   "status": "REGISTERED",
-  "results": []
+  "results": [],
+  "amendments": [
+    {
+      "id": "decide-2",
+      "date": "2026-12-17",
+      "before_any_sealed_morning_was_graded": true,
+      "previous_protocol_sha256": "92a1375b66e982d15984d9c671ad6fb1602448fb30ebdec9da697624bff353f1",
+      "protocol_sha256": "7d3c332d3d4c4f4719e846ed05f4685cc10b87530fec8c2744314cf701a2a32e",
+      "change": "a morning counts only when both H-SHORT and the simple ranking had at least 10 of 20 picks read on time (else UNREAD, never a win, loss or tie); the decision is read once on the first 20 counted mornings by date and kept; later mornings are printed apart",
+      "reason": "an outside review found that a morning with one side unread could count as a win and that the decision kept moving after the 20th morning",
+      "sheets_unchanged": "the sealed sheet text and its fingerprints are unchanged"
+    }
+  ],
+  "first_kept_sheet": {
+    "day": "2026-12-17",
+    "sha256": "b2affa3d1a14960f74439d2d0642e7acb1976cf8d3f84057aad43fee417aacb0",
+    "run": "50177324503 (main, kept as edge-sheets.enc on the product-memory release)",
+    "note": "the branch runs' fingerprint 6367d8a5… was a practice sheet and was never kept"
+  }
 }

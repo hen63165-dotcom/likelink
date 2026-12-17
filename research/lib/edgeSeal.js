@@ -19,12 +19,17 @@
 //   Decision           : H-SHORT leads only with at least 20 graded mornings, more mornings won than lost against the
 //                        simple ranking, two-sided sign test p <= 0.05, and a higher pooled precision. Below 20 graded
 //                        mornings the answer is IN_TEST with the numbers as they are.
+//   Amendment decide-2 (17.12, before any sealed morning was graded; an outside review): a morning counts only when
+//                        both H-SHORT and the simple ranking had at least 10 of their 20 picks read on time; any other
+//                        morning is UNREAD, shown and never a win, a loss or a tie. The decision is read once, on the
+//                        first 20 counted mornings by date, and kept as it is; later mornings are printed apart as
+//                        "after the decision" and never change it. The sheets and their text are unchanged.
 
 import { createHash } from "node:crypto";
 import { firstSeen, morning, signTest, wilson, WS } from "./winnerStudy.js";
 import { shortPaceList } from "./shortPace.js";
 
-export const EDGE = Object.freeze({ version: "edge-seal-1", h: 7, top: 20, minMornings: 20 });
+export const EDGE = Object.freeze({ version: "edge-seal-1", decision: "decide-2", h: 7, top: 20, minMornings: 20, minRead: 10 });
 const DAY = 86_400_000;
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -96,24 +101,40 @@ export function gradeBook(book = {}, byDay) {
   return graded;
 }
 
+/** A morning counts only when both H-SHORT and the simple ranking were read on time for at least minRead picks. */
+export const counted = (g) => g.per.short.graded >= EDGE.minRead && g.per.rank.graded >= EDGE.minRead;
+
 export function edgeVerdict(graded = []) {
-  let won = 0, lost = 0, tied = 0;
-  const sum = { short: { graded: 0, hits: 0, ratios: [] }, rank: { graded: 0, hits: 0, ratios: [] }, random: { graded: 0, hits: 0, ratios: [] } };
-  const leads = [];
-  for (const g of graded) {
-    for (const s of Object.keys(sum)) { sum[s].graded += g.per[s].graded; sum[s].hits += g.per[s].hits; sum[s].ratios.push(...g.per[s].ratios); }
-    const a = g.per.short.graded ? g.per.short.hits / g.per.short.graded : 0, r = g.per.rank.graded ? g.per.rank.hits / g.per.rank.graded : 0;
-    if (a > r) won += 1; else if (a < r) lost += 1; else tied += 1;
-    leads.push(...g.leads);
-  }
+  const ordered = [...graded].sort((a, b) => (a.d < b.d ? -1 : 1));
+  const usable = ordered.filter(counted);
+  const unread = ordered.length - usable.length;
+  const decided = usable.length >= EDGE.minMornings;
+  const inDecision = usable.slice(0, EDGE.minMornings);
+  const after = usable.slice(EDGE.minMornings);
+  const tally = (list) => {
+    let won = 0, lost = 0, tied = 0;
+    const sum = { short: { graded: 0, hits: 0, ratios: [] }, rank: { graded: 0, hits: 0, ratios: [] }, random: { graded: 0, hits: 0, ratios: [] } };
+    const leads = [];
+    for (const g of list) {
+      for (const s of Object.keys(sum)) { sum[s].graded += g.per[s].graded; sum[s].hits += g.per[s].hits; sum[s].ratios.push(...g.per[s].ratios); }
+      const a = g.per.short.hits / g.per.short.graded, r = g.per.rank.hits / g.per.rank.graded;
+      if (a > r) won += 1; else if (a < r) lost += 1; else tied += 1;
+      leads.push(...g.leads);
+    }
+    return { won, lost, tied, sum, leads };
+  };
+  const t = tally(inDecision);
   const prec = (v) => (v.graded ? v.hits / v.graded : null);
-  const p = signTest(won, lost);
-  const sides = Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, { graded: v.graded, hits: v.hits, precision: prec(v), ci: wilson(v.hits, v.graded), demand: median(v.ratios) }]));
-  const ahead = leads.filter((x) => typeof x === "number");
-  const verdict = graded.length < EDGE.minMornings ? "IN_TEST"
-    : p != null && p <= 0.05 && won > lost && prec(sum.short) > prec(sum.rank) ? "LEADS"
-    : p != null && p <= 0.05 && lost > won ? "BEHIND" : "NOT_PROVEN";
-  return { version: EDGE.version, mornings: graded.length, won, lost, tied, p, sides, leads: { hits: leads.length, same: leads.filter((x) => x === "same").length, ahead: ahead.length, never: leads.filter((x) => x === "never").length, medianDays: median(ahead) }, verdict };
+  const p = signTest(t.won, t.lost);
+  const sides = Object.fromEntries(Object.entries(t.sum).map(([k, v]) => [k, { graded: v.graded, hits: v.hits, precision: prec(v), ci: wilson(v.hits, v.graded), demand: median(v.ratios) }]));
+  const ahead = t.leads.filter((x) => typeof x === "number");
+  const verdict = !decided ? "IN_TEST"
+    : p != null && p <= 0.05 && t.won > t.lost && prec(t.sum.short) > prec(t.sum.rank) ? "LEADS"
+    : p != null && p <= 0.05 && t.lost > t.won ? "BEHIND" : "NOT_PROVEN";
+  const a = tally(after);
+  return { version: EDGE.version, decision: EDGE.decision, mornings: usable.length, unread, decidedOn: decided ? inDecision.at(-1).d : null, won: t.won, lost: t.lost, tied: t.tied, p, sides,
+    leads: { hits: t.leads.length, same: t.leads.filter((x) => x === "same").length, ahead: ahead.length, never: t.leads.filter((x) => x === "never").length, medianDays: median(ahead) },
+    after: { mornings: after.length, won: a.won, lost: a.lost, tied: a.tied }, verdict };
 }
 
 export function edgeLines(v, sealed) {
@@ -121,9 +142,10 @@ export function edgeLines(v, sealed) {
   const s = v.sides;
   const L = [];
   if (sealed) L.push(`edge sealed ${sealed.d}: sha256 ${sealed.sha}`);
-  L.push(`edge forward test (${v.version}): graded mornings ${v.mornings} of ${EDGE.minMornings} needed · ${v.verdict}`);
+  L.push(`edge forward test (${v.version}, ${v.decision}): counted mornings ${Math.min(v.mornings, EDGE.minMornings)} of ${EDGE.minMornings} needed · unread mornings ${v.unread} (never counted) · ${v.verdict}${v.decidedOn ? ` · decided on ${v.decidedOn}, kept` : ""}`);
   L.push(`  short ${s.short.hits}/${s.short.graded} ${f(s.short.precision)} · rank ${s.rank.hits}/${s.rank.graded} ${f(s.rank.precision)} · random ${s.random.hits}/${s.random.graded} ${f(s.random.precision)} · mornings won ${v.won} lost ${v.lost} tied ${v.tied} · sign p ${v.p == null ? "n/a" : v.p.toFixed(3)}`);
   L.push(`  lead over the simple ranking: of ${v.leads.hits} H-SHORT hits, ${v.leads.same} were in its 20 the same morning, ${v.leads.ahead} entered later (median ${v.leads.medianDays ?? "n/a"} days), ${v.leads.never} never by day 6`);
   L.push(`  demand captured (median orders after 7 days / at the seal): short ${s.short.demand?.toFixed(2) ?? "n/a"} · rank ${s.rank.demand?.toFixed(2) ?? "n/a"} · random ${s.random.demand?.toFixed(2) ?? "n/a"}`);
+  if (v.after?.mornings) L.push(`  after the decision (never changes it): ${v.after.mornings} mornings · won ${v.after.won} lost ${v.after.lost} tied ${v.after.tied}`);
   return L;
 }

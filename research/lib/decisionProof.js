@@ -24,11 +24,14 @@
 //   Answer             : each claim SUPPORTED, NOT_SUPPORTED or TOO_FEW on the later half, numbers as they are. A
 //                        look back on the memory is labelled as one; only the sealed forward sheets (decision-sheets
 //                        .enc, their SHA-256 printed in the run log the morning they are made) are independent.
+//   Amendment decide-2 (17.12, before any sealed morning was graded; an outside review): the sealed sheets are read once,
+//                        on the first 20 mornings with a graded outcome by date, all of them as one decision set (no
+//                        halves: nothing is fitted); later mornings are printed apart and never change the answer.
 
 import { createHash } from "node:crypto";
 import { dealVerdict } from "../../src/lib/growth/realDeal.js";
 
-export const DP = Object.freeze({ version: "decision-1", h: 7, slack: 1, wait: 14, move: 0.01, minSide: 30, alpha: 0.01 });
+export const DP = Object.freeze({ version: "decision-1", decision: "decide-2", minMornings: 20, h: 7, slack: 1, wait: 14, move: 0.01, minSide: 30, alpha: 0.01 });
 const DAY = 86_400_000;
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -103,10 +106,10 @@ export function decisionStudy(byDay) {
 }
 
 /** Judges graded decisions (pure): the halves, the two claims, the numbers as they are. */
-export function judge(rows, skipped = {}) {
+export function judge(rows, skipped = {}, { single = false } = {}) {
   const graded = rows.filter((r) => r.move);
   const mornings = [...new Set(graded.map((r) => r.d))].sort();
-  const cut = mornings[Math.floor(mornings.length / 2)] || null;
+  const cut = single ? mornings[0] || null : mornings[Math.floor(mornings.length / 2)] || null;
   const half = (r) => (cut && r.d >= cut ? "decision" : "development");
   const out = { version: DP.version, mornings: mornings.length, cut, decisions: rows.length, unread: rows.length - graded.length, skipped, halves: {} };
   for (const h of ["development", "decision"]) {
@@ -164,16 +167,24 @@ export function gradeSheets(book, byDay) {
     const advice = ADVICE[a.state];
     if (advice && series[a.id]) rows.push({ d, id: a.id, state: a.state, advice, price: a.price, ...outcomeOf(series[a.id], d, a.price, advice) });
   }
-  return judge(rows);
+  // decide-2: the first 20 mornings with a graded outcome decide, once; later mornings are counted apart.
+  const mornings = [...new Set(rows.filter((r) => r.move).map((r) => r.d))].sort();
+  const last = mornings[DP.minMornings - 1];
+  const r = judge(rows.filter((x) => !last || x.d <= last), {}, { single: true });
+  r.decided = mornings.length >= DP.minMornings;
+  r.decidedOn = r.decided ? mornings[DP.minMornings - 1] : null;
+  r.afterMornings = Math.max(0, mornings.length - DP.minMornings);
+  if (!r.decided) for (const h of Object.values(r.halves)) h.claims = { WAIT: "IN_TEST", DEAL: "IN_TEST" };
+  return r;
 }
 
 /** Log lines (pure): counts, shares and p-values only, never an item number. */
 export function decisionLines(r, label = "") {
   const pct = (a, n) => (n ? `${Math.round((a / n) * 1000) / 10}%` : "—");
-  const lines = [`${label}decision proof ${r.version}: ${r.mornings} mornings graded · ${r.decisions} decisions · ${r.unread} unread at +${DP.h}d · left out ${JSON.stringify(r.skipped)}`];
+  const lines = [`${label}decision proof ${r.version}${r.decided === undefined ? "" : ` (${DP.decision}: ${r.decided ? `decided on ${r.decidedOn}, kept; ${r.afterMornings} mornings after it, never counted` : `${r.mornings} of ${DP.minMornings} mornings`})`}: ${r.mornings} mornings graded · ${r.decisions} decisions · ${r.unread} unread at +${DP.h}d · left out ${JSON.stringify(r.skipped)}`];
   for (const h of ["development", "decision"]) {
     const x = r.halves[h];
-    if (!x) continue;
+    if (!x || (!x.same.n && !x.wait.n && !x.deal.n && h === "development")) continue;
     lines.push(`${label}  ${h} half (from ${h === "decision" ? r.cut : "start"}): usual price ${x.same.n} (fell ${pct(x.same.down, x.same.n)}, rose ${pct(x.same.up, x.same.n)})`);
     lines.push(`${label}    WAIT ${x.claims.WAIT}: above usual ${x.wait.n}, fell by +7d ${pct(x.wait.down, x.wait.n)} vs usual ${pct(x.same.down, x.same.n)} (p ${x.wait.p.toPrecision(2)}); followed ${x.wait.followed}: saved ${x.wait.saved}, cost ${x.wait.cost}, median ${x.wait.medianSavingPct}% , ₪${x.wait.shekelsSaved} in all, median wait ${x.wait.medianWaitDays} days`);
     lines.push(`${label}    DEAL ${x.claims.DEAL}: real deals ${x.deal.n}, rose by +7d ${pct(x.deal.up, x.deal.n)} vs usual ${pct(x.same.up, x.same.n)} (p ${x.deal.p.toPrecision(2)})`);

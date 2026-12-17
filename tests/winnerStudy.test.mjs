@@ -130,3 +130,39 @@ test("EXP-008: the price advice is judged from earlier prices only, graded by wh
   assert.equal(JSON.parse(readFileSync("research/experiments/EXP-008.json", "utf8")).protocol_sha256, createHash("sha256").update(text).digest("hex"));
   assert.doesNotMatch(readFileSync("research/lib/decisionProof.js", "utf8"), /export (const|function) dealVerdict|PRICE\s*=/, "the frozen verdict is imported, never copied or changed");
 });
+
+test("EXP-007 decide-2: an unread morning is never a win, the decision is read once on the first 20 counted mornings", async () => {
+  const { edgeVerdict, EDGE } = await import("../research/lib/edgeSeal.js");
+  const side = (graded, hits) => ({ picks: 20, graded, hits, ratios: [] });
+  const day = (i) => new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10);
+  const m = (i, s, r) => ({ d: day(i), per: { short: s, rank: r, random: side(20, 0) }, leads: [] });
+  // One hit against a side never read: before decide-2 this read as a win.
+  const v1 = edgeVerdict([m(0, side(20, 1), side(0, 0)), m(1, side(0, 0), side(0, 0))]);
+  assert.equal(v1.won + v1.lost + v1.tied, 0, "mornings with a side unread count for nothing");
+  assert.equal(v1.unread, 2);
+  // 20 counted mornings lost by H-SHORT, then 30 won: the decision stays BEHIND.
+  const lost = Array.from({ length: EDGE.minMornings }, (_, i) => m(i, side(20, 1), side(20, 5)));
+  const won = Array.from({ length: 30 }, (_, i) => m(EDGE.minMornings + i, side(20, 9), side(20, 1)));
+  const v = edgeVerdict([...won, ...lost]);
+  assert.equal(v.verdict, "BEHIND");
+  assert.equal(v.decidedOn, day(EDGE.minMornings - 1));
+  assert.equal(v.after.mornings, 30);
+  assert.equal(v.after.won, 30, "later mornings are shown apart and never change the decision");
+  assert.equal(edgeVerdict(lost.slice(0, 19)).verdict, "IN_TEST");
+});
+
+test("EXP-008 decide-2: the sealed advice is read once on its first 20 graded mornings", async () => {
+  const { gradeSheets, DP } = await import("../research/lib/decisionProof.js");
+  const by = {};
+  const day = (i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10);
+  for (let i = 0; i < 40; i++) by[day(i)] = { o: {}, p: { a: 100, b: 50 } };
+  const book = {};
+  for (let i = 5; i < 30; i++) book[day(i)] = { sha: "x", list: [{ id: "a", state: "SAME", price: 100 }, { id: "b", state: "SAME", price: 50 }] };
+  const r = gradeSheets(book, by);
+  assert.equal(r.decided, true);
+  assert.equal(r.mornings, DP.minMornings, "only the first 20 graded mornings are judged");
+  assert.equal(r.afterMornings, 5);
+  const few = gradeSheets(Object.fromEntries(Object.entries(book).slice(0, 3)), by);
+  assert.equal(few.decided, false);
+  assert.equal(few.halves.decision.claims.WAIT, "IN_TEST");
+});
