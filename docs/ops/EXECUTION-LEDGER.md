@@ -245,3 +245,11 @@ Nothing of V1, V2 or the hunter's sealed race changed (freeze until 29.12.2026).
 | The site's price advice graded by what the price did next | LOOK BACK SUPPORTED, SEALED FORWARD STARTED | `research/lib/decisionProof.js`, EXP-008 registered before its first run; the advice is the frozen `dealVerdict`, imported read only. Branch run 50176726347, later half (1–17.12): on 18,664 "above the usual price" mornings the price fell within 7 days 46.9% of the time against 20.6% at the usual price; following the wait saved money in 8,533 of 9,989 decisions and cost money in 698 (median saving 5.6%, ₪128,812 in all, median wait 6 days). On 4,139 "real deal" mornings the price rose within 7 days 83.8% of the time against 58.6% at the usual price. The earlier half agrees. |
 | Limits | STATED | A look back, not independent. Part of the wait effect is a high price returning to its usual level, which is what the advice says, not a forecast. December prices rose broadly after the November sales. Store items, not real shoppers (30 days: 20 product checks, 0 purchases). |
 | Forward | STARTED | Every morning's advice (14,863 lines on 17.12) fingerprinted in the "Product memory" log, kept encrypted from main (`decision-sheets.enc`), graded at 7 days, read at 20 graded mornings. |
+
+## Round 14 (17.12 night): the outside review of EXP-007
+
+| Item | State | Evidence |
+|---|---|---|
+| The first sealed morning was not kept | CHECKED, KEPT | The branch run keeps nothing by design. Main run 50177324503 sealed 17.12 (`b2affa3d…`), printed it in its public log and kept `edge-sheets.enc` on the `product-memory` release. The branch fingerprint `6367d8a5…` was a practice sheet. |
+| A morning with one side unread could count as a win | FIXED before any grade | decide-2: a morning counts only when both H-SHORT and the simple ranking had at least 10 of their 20 picks read on time; otherwise UNREAD, never a win, loss or tie. Tested. |
+| The decision kept moving after 20 mornings | FIXED before any grade | decide-2: read once on the first 20 counted mornings and kept; later mornings printed apart. The same lock for EXP-008's sealed advice. Both amendments are recorded in the experiments' JSON with the old and new protocol hashes; the sheets' text is unchanged. |
