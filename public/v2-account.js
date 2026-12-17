@@ -53,7 +53,7 @@ function paint() {
   for (const b of $$("[data-period]")) b.setAttribute("aria-pressed", String(b.dataset.period === period));
   $("[data-billing-note]").textContent = me?.billing?.on
     ? `התשלום ב־PayPal. נותרו ${nf.format(me.billing.seatsLeft)} מקומות במחזור הראשון.${seats ? ` במסלול Business פנויים ${nf.format(seats.left)} מושבים מתוך ${nf.format(seats.cap)}.` : ""}`
-    : "הרכישה נפתחת בעמוד הזה. המחירים בשקלים, כולל הכול.";
+    : "תחזיות הרדאר נמכרות רק אחרי שהרקורד הציבורי שלו מוכיח יתרון. עד אז כל מעטפה נפתחת לכולם ביום הפתיחה שלה.";
 }
 
 const canBuy = () => Boolean(me && me.billing?.on && me.account.tier === "free");
