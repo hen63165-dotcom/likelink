@@ -45,9 +45,17 @@ test("static public documents use the same local visual layer and keep hidden st
   assert.match(staticCss, /prefers-color-scheme: dark/);
   assert.match(staticCss, /\[hidden\] \{ display: none !important; \}/);
   assert.match(read("src/lib/staticPages/layout.js"), /href="\/signature-static.css"/);
-  for (const rel of ["en.html","v2.html","v1-benchmark.html","v2-account.html","v2-privacy.html","v2-terms.html","blindtest.html","en/blindtest.html","pricing.html","legal.html","legal/privacy.html","legal/terms.html"]) {
+  for (const rel of ["en.html","v2-account.html","blindtest.html","en/blindtest.html","pricing.html","legal.html","legal/privacy.html","legal/terms.html"]) {
     const html = read(`public/${rel}`);
     assert.match(html, /data-ll-doc="/, rel);
     assert.equal((html.match(/href="\/signature-static.css"/g) || []).length, 1, rel);
+  }
+});
+
+test("proof and V2 legal source copies retain their original protected HTML", () => {
+  for (const rel of ["v2.html","v1-benchmark.html","v2-privacy.html","v2-terms.html"]) {
+    const html = read(`public/${rel}`);
+    assert.match(html, /<html lang="he" dir="rtl">/, rel);
+    assert.doesNotMatch(html, /signature-static\.css|data-ll-doc=/, rel);
   }
 });

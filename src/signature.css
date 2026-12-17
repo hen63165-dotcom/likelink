@@ -391,3 +391,6 @@
 .lx[data-ll-page="trends"] .txh-head { border-block-end: 1px solid var(--lx-line); padding-block-end: 12px; }
 .lx[data-ll-page="trends"] .txh-tile-pic { border-radius: 16px; }
 .lx[data-ll-page="status"] .lx-main > .lx-wrap > .lx-kicker { border-block-start: 3px solid var(--ll-sig-focus); padding-block-start: 12px; }
+
+/* Keep the primary product check focused on its single action. */
+.lx[data-ll-page="magic"] .lx-profile > .lx-wrap { max-width: 760px; }
