@@ -57,3 +57,5 @@
 @media (min-width: 768px) { .ll-style-edit[data-size="wide"] .ll-style-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 
 .ll-style-edit .ll-style-empty { padding:18px 0; color:var(--edit-muted); font-size:15px; line-height:1.6; }
+
+.ll-style-edit .ll-style-value { color:var(--edit-action); font-size:13px; line-height:1.4; font-weight:800; }

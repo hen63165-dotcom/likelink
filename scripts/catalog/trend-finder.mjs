@@ -22,7 +22,9 @@ import { aliItemId, applyFacts, resolveFromLink, storeFacts } from "./sync-aliex
 import { readTrends } from "../marketing/daily-drop.mjs";
 import { PER_CATEGORY, TREND_CATEGORIES, buildBoard, parseItems } from "../../src/lib/growth/trendBoard.js";
 import { withoutMaker } from "../../src/lib/growth/storeGate.js";
-import { DEAL_RULES, dealCategory, guessCategory, ownerPickCheck, rankDeals, toDealProduct } from "../../src/lib/growth/deals.js";
+import { readDailyShelfReceipts } from "./daily-trend-evidence.mjs";
+import { attestDailyTrend } from "../../src/lib/growth/dailyTrendEvidence.js";
+import { positivePct, DEAL_RULES, dealCategory, guessCategory, ownerPickCheck, rankDeals, toDealProduct } from "../../src/lib/growth/deals.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const SNAPSHOT = join(ROOT, "public/snapshot/kv.json");
@@ -190,6 +192,7 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
   const haveIds = new Set(list.map(AE_ITEM_ID));
   const haveLinks = new Set(list.map((p) => p.affiliateUrl));
   const added = [];
+  const receipts = readDailyShelfReceipts(rawEnv, now);
   for (const { id, link, category } of entries) {
     const x = found.get(id);
     if (haveIds.has(id)) { report.push({ id, status: "ALREADY_ON_SITE" }); continue; }
@@ -211,6 +214,8 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
     // The commission rate is the owner's business, not a storefront fact.
     const { commission, ...fields } = dealt || applyFacts(base, facts, { now });
     const p = { ...fields, affiliateUrl: buyLink, aliexpressId: id, importSource: link ? "aliexpress-owner-link" : "aliexpress-trend-board" };
+    const evidence = attestDailyTrend(receipts.get(id), { id, price: Number(p.price), currency: p.currency, positive: positivePct(x), now });
+    if (evidence) p.dailyTrendEvidence = evidence;
     added.push(p);
     haveIds.add(id);
     haveLinks.add(buyLink);

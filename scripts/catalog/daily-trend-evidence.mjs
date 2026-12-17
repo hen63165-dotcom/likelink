@@ -1,0 +1,40 @@
+// Read only artifacts the *existing* main Trend shelf run already produced.
+// No provider requests, no new schedule, no writes. Fail closed if a receipt
+// cannot be constructed, but never interrupt the ordinary catalog import.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DAILY_PRICE_FRACTION, evidenceDay } from "../../src/lib/growth/dailyTrendEvidence.js";
+
+export function dailyShelfReceipts(candidates = {}, picks = [], {now = Date.now()} = {}) {
+  const day = evidenceDay(now);
+  if (!day || evidenceDay(Date.parse(candidates?.at || "")) !== day || !Array.isArray(picks) || !Array.isArray(candidates?.picks)) return new Map();
+  const out = new Map();
+  for (const p of picks) {
+    if (!/^\d{6,20}$/.test(String(p?.id || "")) || !p.look || p.screen?.clean !== true ||
+        !Number.isFinite(p.positive) || p.positive < 95 || p.positive > 100 ||
+        !Number.isFinite(p.orders) || p.orders < 300 || !Number.isFinite(p.rise) || p.rise <= 0 ||
+        !Number.isFinite(p.price) || p.price <= 0) continue;
+    const distinct = new Map();
+    for (const c of candidates.picks) {
+      if (c.look === p.look && /^\d{6,20}$/.test(String(c.id)) && Number.isFinite(c.price) && c.price > 0 &&
+          Number.isFinite(c.positive) && c.positive >= 95 && c.positive <= 100) distinct.set(String(c.id), c.price);
+    }
+    if (!distinct.has(String(p.id)) || distinct.get(String(p.id)) !== p.price || distinct.size < 3) continue;
+    const sorted = [...distinct.values()].sort((a,b)=>a-b);
+    const m = sorted.length >> 1;
+    const medianILS = Math.round((sorted.length % 2 ? sorted[m] : (sorted[m-1]+sorted[m])/2) * 100)/100;
+    if (!(p.price <= medianILS * DAILY_PRICE_FRACTION)) continue;
+    out.set(String(p.id), {source:"trend_shelf", itemId:String(p.id), day, satisfactionFloor:95,
+      rising:true, photoScreened:true, compared:distinct.size, medianILS, readPriceILS:p.price});
+  }
+  return out;
+}
+
+export function readDailyShelfReceipts(env = process.env, now = Date.now()) {
+  if (env.GITHUB_WORKFLOW !== "Trend shelf" || env.GITHUB_REF !== "refs/heads/main" || !env.RUNNER_TEMP) return new Map();
+  try {
+    const c = JSON.parse(readFileSync(join(env.RUNNER_TEMP,"looks","candidates.json"),"utf8"));
+    const p = JSON.parse(readFileSync(env.SHELF_OUT || "shelf-picks.json","utf8"));
+    return dailyShelfReceipts(c,p,{now});
+  } catch { return new Map(); }
+}

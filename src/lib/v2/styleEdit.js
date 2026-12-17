@@ -4,13 +4,12 @@
 import { groupOf, editorialTitle } from "./editorial.js";
 import { rankTrending, showcaseReady } from "./trendRank.js";
 import { picturesOf } from "./storeHome.js";
-import { joinedAt } from "../storeShelf.js";
+import { checkedDailyTrend } from "../growth/dailyTrendEvidence.js";
 import { identityRefusal } from "../growth/storeGate.js";
 import { IMAGE_PROVENANCE, imageProvenance, sharedAffiliateLinks } from "../discovery/catalogIntegrity.js";
 
 const DAY = 86_400_000;
-const israelDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' });
-const dayOf = (t) => Number.isFinite(t) && Number.isFinite(new Date(t).getTime()) ? israelDay.format(t) : null;
+
 const MAX = 12;
 // Additional spellings specifically for the style market; the store's own
 // identity gate remains the authority, not a way to omit a brand from a title.
@@ -64,23 +63,16 @@ function checkedPrice(p, now) {
     p.currency === "ILS";
 }
 
-function dailyEvidence(p, now, dailyInterest) {
-  const born = joinedAt(p);
-  const today = dayOf(now);
-  const measured = dailyInterest?.day === today ? dailyInterest.byId?.get(p.id) : null;
-  if (measured && measured.clicks + measured.views >= 3) return {
-    priority: 2, he: "עניין שנמדד היום באתר", en: "Interest recorded on LikeLink today",
-  };
-  if (p.importSource === "aliexpress-trend-board" && born != null && born <= now && dayOf(born) === today) return {
-    priority: 1, he: "נוסף היום מלוח הטרנדים", en: "Added from the trend board today",
-  };
-  return null;
+function dailyEvidence(p, now) {
+  const proof = checkedDailyTrend(p, now);
+  if (!proof) return null;
+  return { priority: 1, he: "ביקוש עולה שנמדד", en: "Measured rising demand", proof };
 }
 /** Up to twelve distinct, eligible public products with evidence from today.
  *  A new qualifying item competes automatically in the existing trend order.
  *  No absent evidence is converted into a claim about market popularity.
  */
-export function styleEdit(products = [], { now = Date.now(), max = 4, dailyInterest = null } = {}) {
+export function styleEdit(products = [], { now = Date.now(), max = 4 } = {}) {
   if (!Array.isArray(products) || !Number.isFinite(now)) return [];
   const limit = Math.max(0, Math.min(MAX, Number.isFinite(max) ? Math.floor(max) : 4));
   if (!limit) return [];
@@ -94,7 +86,7 @@ export function styleEdit(products = [], { now = Date.now(), max = 4, dailyInter
     if (!p?.id || p.status !== "approved" || !showcaseReady(p) || !safeIdentity(p)) continue;
     if (!/^https:\/\/[^\s"'<>]+$/.test(String(p.affiliateUrl || "")) || shared.has(String(p.affiliateUrl || "").trim())) continue;
     if (!checkedPrice(p, now)) continue;
-    const reason = dailyEvidence(p, now, dailyInterest);
+    const reason = dailyEvidence(p, now);
     if (!reason) continue;
     const images = photoOf(p);
     const title = editorialTitle(p);
@@ -104,7 +96,7 @@ export function styleEdit(products = [], { now = Date.now(), max = 4, dailyInter
   }
   const ranked = rankTrending([...eligible.values()].map((r) => r.product), { now }).map((p) => eligible.get(String(p.id)));
   // Prefer the featured style families, retaining trend order within each.
-  ranked.sort((a, b) => b.reason.priority - a.reason.priority || Number(b.look !== b.group) - Number(a.look !== a.group));
+  ranked.sort((a, b) => (a.product.price / a.reason.proof.medianILS) - (b.product.price / b.reason.proof.medianILS) || Number(b.look !== b.group) - Number(a.look !== a.group));
   const used = new Set(), firstImages = new Set(), groups = new Set(), looks = new Set();
   const result = [];
   // One of each style group first, then other distinct looks, then remaining

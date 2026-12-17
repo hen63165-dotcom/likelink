@@ -243,9 +243,10 @@ export async function importChosenItems(items = [], { kvGet, kvSet, env: rawEnv 
   const env = aeEnv(rawEnv);
   const st = aeStatus(env);
   if (!st.configured) return { ok: false, status: 409, error: "requires_connection", missing: st.missing };
-  const { dealCategory, guessCategory, ownerPickCheck, toDealProduct } = await import("../../src/lib/growth/deals.js");
+  const { dealCategory, guessCategory, ownerPickCheck, toDealProduct, positivePct } = await import("../../src/lib/growth/deals.js");
+  const { attestDailyTrend } = await import("../../src/lib/growth/dailyTrendEvidence.js");
   const wanted = arr(items)
-    .map((it) => ({ id: String(it?.id || ""), category: dealCategory(String(it?.category || "")), link: String(it?.link || "").trim() }))
+    .map((it) => ({ id: String(it?.id || ""), category: dealCategory(String(it?.category || "")), link: String(it?.link || "").trim(), dailyTrendEvidence: it?.dailyTrendEvidence }))
     .filter((it) => /^\d{6,20}$/.test(it.id))
     .slice(0, 20);
   if (!wanted.length) return { ok: false, status: 400, error: "no_items" };
@@ -274,6 +275,8 @@ export async function importChosenItems(items = [], { kvGet, kvSet, env: rawEnv 
     const p = toDealProduct(x, { category: w.category, marketerId, now, link: /^https:\/\/s\.click\.aliexpress\.com\//.test(w.link) ? w.link : "" });
     if (!p) { report.push({ id: w.id, status: "MISSING_REAL_FIELDS" }); continue; }
     if (have.links.has(p.affiliateUrl)) { report.push({ id: w.id, status: "LINK_ALREADY_USED" }); continue; }
+    const evidence = attestDailyTrend(w.dailyTrendEvidence, { id: w.id, price: Number(p.price), currency: p.currency, positive: positivePct(x), now });
+    if (evidence) p.dailyTrendEvidence = evidence;
     fresh.push(p);
     have.ids.add(w.id);
     have.links.add(p.affiliateUrl);

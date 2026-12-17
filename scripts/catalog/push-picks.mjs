@@ -12,6 +12,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseItems } from "../../src/lib/growth/trendBoard.js";
+import { readDailyShelfReceipts } from "./daily-trend-evidence.mjs";
 import { aliItemId, resolveFromLink } from "./sync-aliexpress.mjs";
 
 const API = String(process.env.LIKELINK_API || "https://likelink2.vercel.app").replace(/\/+$/, "");
@@ -45,6 +46,8 @@ export function aheadOfCloud(report = [], kv = null) {
 
 async function main() {
   const items = await pickItems(process.env.TREND_IDS ?? process.argv[2] ?? "");
+  const receipts = readDailyShelfReceipts();
+  for (const item of items) if (receipts.has(item.id)) item.dailyTrendEvidence = receipts.get(item.id);
   summary(`## Picks → cloud (${items.length})`);
   if (process.argv.includes("--dry-run")) { console.log(JSON.stringify({ items }, null, 1)); return; }
   if (!items.length) return;
