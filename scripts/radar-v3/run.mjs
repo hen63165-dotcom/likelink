@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cohortLines, cohortStep, cohortTables } from "../../radar-v3/lib/cohort.js";
+import { mergeCreatorMemory } from "../../radar-v3/lib/creatorLab.js";
 import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, AHEAD, aheadVerdict, gradeAhead, pictureRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear, marketPasses, worldMark, storyRefusal } from "../../radar-v3/lib/hunter.js";
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
@@ -548,6 +549,10 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   mine.cohort = co.book;
   const coTables = cohortTables(co.book.sheets);
   for (const line of cohortLines(co, coTables)) log(line);
+  // 🗄️ The long creator memory (radar-v3/lib/creatorLab.js): each phrase's first showing and its early channels,
+  // folded each morning from V1's 21-day haul memory (read only), so a creator's record can form. Counts only.
+  mine.creators = mergeCreatorMemory(mine.creators, state.hauls, today);
+  if (mine.creators) log(`creators memory: kept since ${mine.creators.since} · phrases ${Object.keys(mine.creators.p).length} · channels ${new Set(Object.values(mine.creators.p).flatMap((x) => x[1])).size}`);
   // 🏁 The early race (radar-v3/lib/race.js): the radar's way, the simple ranking and chance write five each
   // from the radar's pool, each pick read in the market and the world that day, graded by the store later.
   // 🌍 The doors outside the marketplace race too: the makers' new products, the press's stories and YouTube's sparks.
