@@ -11,7 +11,11 @@
   "training_period": "none: nothing is fitted; the earlier half of the look-back mornings is development and reported only",
   "validation_period": "the later half of the look-back mornings (outcome before 2026-12-17)",
   "untouched_future_test": "mornings whose day + 7 is on or after 2026-12-17",
-  "baseline": ["the simple ranking (pace7, top 20)", "a hash-ordered random 20", "the population's base rate"],
+  "baseline": [
+    "the simple ranking (pace7, top 20)",
+    "a hash-ordered random 20",
+    "the population's base rate"
+  ],
   "primary_metric": "precision on the target day (on-time readings only), per morning and pooled",
   "minimum_meaningful_improvement": "more mornings won than lost, two-sided sign test p <= 0.05, and a higher pooled precision",
   "multiple_comparisons": "one hypothesis, one decision period; the development half is never used to choose a parameter",
@@ -19,6 +23,18 @@
   "stopping_rule": "read once on the decision half now; the untouched future test is read once at 20 eligible mornings or on 2027-01-31",
   "acceptance_criteria": "ACCEPTED only if both the decision half and the untouched future test lead by the rule; otherwise REJECTED or NOT_PROVEN, kept here either way",
   "promotion": "none: the frozen radars change nothing; a pass is a proposal for after 29.12 under docs/radar/UPGRADE-RULE.md",
-  "status": "REGISTERED",
-  "results": []
+  "status": "REJECTED_ON_LOOK_BACK",
+  "results": [
+    {
+      "day": "2026-12-17",
+      "run": 50141446584,
+      "kind": "look back decision half 2026-11-30..2026-12-09",
+      "rank": "19/154 12.3%",
+      "age14": "8/150 5.3%",
+      "random": "0/189",
+      "mornings": "won 0 lost 10",
+      "signP": 0.002,
+      "verdict": "BEHIND"
+    }
+  ]
 }
