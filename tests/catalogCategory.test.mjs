@@ -32,12 +32,18 @@ test("public graph corrects an existing item without changing source row, owner,
   assert.equal(row.kind,"men");
   assert.equal(categoryName("Men"),"גברים");
 });
-test("new imports use the same correction, with unchanged merchant facts", () => {
+test("new imports keep the frozen importer intact; the public graph corrects presentation without changing merchant facts", () => {
   const src = {product_id:"1005013761328539",product_title:"Women's boho tank top",product_main_image_url:"https://ae-pic-a1.aliexpress-media.com/kf/test.jpg",target_sale_price:30,target_sale_price_currency:"ILS",promotion_link:"https://s.click.aliexpress.com/e/_test"};
   const p = toDealProduct(src,{category:dealCategory("mentanks"),marketerId:"owner",now:Date.parse("2026-12-17T12:00:00Z")});
   assert.ok(p);
-  assert.equal(p.category,"Fashion");
-  assert.equal(p.kind,"clothing");
+  assert.equal(p.category,"Men"); // original importer stays frozen
+  const graph = buildPublicGraph({products:[p],marketers:[{id:"owner",slug:"alyostyle"}]});
+  assert.equal(graph.products.length,1);
+  const visible = graph.products[0];
+  assert.equal(visible.category,"Fashion");
+  assert.equal(visible.kind,"clothing");
+  for (const field of ["id","marketerId","price","currency","affiliateUrl","image","title"]) assert.equal(visible[field],p[field]);
+  assert.equal(p.category,"Men");
   assert.equal(p.price,30);
   assert.equal(p.affiliateUrl,src.promotion_link);
   assert.equal(p.marketerId,"owner");

@@ -18,7 +18,6 @@
 //   • The title is built only from words in the store's own title.
 
 import { TREND_CATEGORIES } from "./trendBoard.js";
-import { catalogPresentationCategory } from "../catalogCategory.js";
 
 /** Choosing rules (AliExpress's own numbers, read the same day). */
 export const DEAL_RULES = Object.freeze({ minPositivePct: 95, minOrders: 300, minPrice: 4 });
@@ -331,7 +330,7 @@ export function toDealProduct(x = {}, { category, marketerId, now = Date.now(), 
   }
   if (facts.originalPrice) p.originalPrice = facts.originalPrice;
   if (facts.sellerVideo) p.sellerVideo = { url: facts.sellerVideo, source: "aliexpress_api", checkedAt: facts.priceCheckedAt };
-  return { ...p, ...catalogPresentationCategory(p) };
+  return p;
 }
 
 /** The next categories in rotation (the server imports a few each day, every category in turn). */
