@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Code2, Link2, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useL } from "./kit";
 import { StoreFront } from "./StoreFront.jsx";
+import { StyleEdit } from "./StyleEdit.jsx";
 import { Collection, EnvelopeTimeline, ModeSwitch, TrustStrip, useHomeMode } from "./HomeUpgrade.jsx";
 import { SmartTip } from "./SmartTip.jsx";
 import { EditorialProductImage } from "./EditorialImage.jsx";
@@ -687,7 +688,7 @@ function RadarDoors() {
   );
 }
 
-export function RadarHome() {
+export function RadarHome({ graph }) {
   const { L } = useL();
   const rawPulse = useJson("/api/v2/pulse");
   const pulse = rawPulse === undefined ? undefined : trustedPulse(rawPulse);
@@ -723,6 +724,7 @@ export function RadarHome() {
       {/* 1b. The three doors, first on the screen (16.12) */}
       <RadarDoors />
       <RadarHistory pulse={pulse} />
+      <SB name="StyleEdit" reset={rk}><StyleEdit graph={graph} id="style-edit-home" /></SB>
 
       {/* 2. Sticky Segmented Mode Switcher ("קונים" / "רדאר וסוחרים") */}
       <div className="hu-top">

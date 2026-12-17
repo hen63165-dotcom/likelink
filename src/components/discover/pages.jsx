@@ -61,6 +61,7 @@ import { imageHandoff, SearchBox } from "./hero";
 import { LuxeHome } from "./luxe";
 import { RadarHome } from "./radarHome";
 import { TrendsFront } from "./StoreFront.jsx";
+import { StyleEdit } from "./StyleEdit.jsx";
 import { dupeLook, lookOfProduct } from "../../lib/dupeLooks.js";
 import { STORE_GALLERY_PICKS, lookLabel, lookOf } from "../../lib/looks.js";
 import { rankProducts } from "../../lib/skills/catalogRules.js";
@@ -240,13 +241,13 @@ const MATCH_LABEL_HE = { same_photo: "נראה כמו אותה תמונה", simi
 const MATCH_LABEL_EN = { same_photo: "Looks like the same photo", similar: "Similar match" };
 /* --------------------------------------------------------------------- home */
 
-export function HomePage() {
+export function HomePage({ graph }) {
   useEffect(() => {
     trackSiteEvent("landing_view", { page: "/" });
   }, []);
   // The home is Radar V2 (the owner, 29.11): product forecasts locked before the market moves
   // (radarHome.jsx). The creators' home moved to /shop, as it was.
-  return <RadarHome />;
+  return <RadarHome graph={graph} />;
 }
 
 /** The creators' home (/shop): one promise, real footage, clean imagery (luxe.jsx). The engine's own
@@ -255,7 +256,7 @@ export function ShopHomePage({ graph }) {
   useEffect(() => {
     trackSiteEvent("landing_view", { page: "/shop" });
   }, []);
-  return <LuxeHome graph={graph} extra={<EnginePicks graph={graph} />} />;
+  return <LuxeHome graph={graph} extra={<><StyleEdit graph={graph} id="style-edit-shop" /><EnginePicks graph={graph} /></>} />;
 }
 
 function pickReason(reason, L) {
