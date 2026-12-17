@@ -183,6 +183,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.env.PRERENDER_LIVE !== "0" && existsSync(snapshotPath)) {
     const { buildCatalog } = await import("./catalog/live-catalog.mjs");
     const built = await buildCatalog(JSON.parse(readFileSync(snapshotPath, "utf8")));
+    // The CDN copies of the live rows (16.12): the same read, cached for this build; nothing new is asked.
+    try {
+      const { loadLiveKeys, writeCdnCopies } = await import("./catalog/live-catalog.mjs");
+      const live = await loadLiveKeys();
+      if (live.ok) console.log(`[prerender] CDN copies of the live rows: ${writeCdnCopies(join(ROOT, "dist"), live.raw).join(", ") || "none"}`);
+    } catch (e) { console.warn(`[prerender] CDN copies skipped: ${e?.message || e}`); }
     catalog = built.doc;
     note = built.live === "ok" ? `copy + ${built.added} live products` : `copy only (live catalog: ${built.live})`;
   }

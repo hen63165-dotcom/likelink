@@ -49,16 +49,16 @@ function readCache(file, now, build = "") {
     const age = now - Number(doc?.at);
     if (!(age >= 0 && age < CACHE_MS) || !Array.isArray(doc?.keys?.["marketplace:products"])) return null;
     if (build && doc?.build !== build) return null;
-    return { ok: true, keys: doc.keys, cached: true };
+    return { ok: true, keys: doc.keys, raw: doc.raw || {}, cached: true };
   } catch {
     return null;
   }
 }
 
-function writeCache(file, keys, now, build = "") {
+function writeCache(file, keys, now, build = "", raw = {}) {
   try {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ at: now, build, keys }));
+    writeFileSync(file, JSON.stringify({ at: now, build, keys, raw }));
   } catch { /* a read-only disk: the next reader asks again */ }
 }
 
@@ -79,14 +79,14 @@ export async function loadLiveKeys(opts = {}) {
     if (hit) return hit;
   }
   const live = await readLive(opts);
-  if (live.ok && cacheFile) writeCache(cacheFile, live.keys, now, build);
+  if (live.ok && cacheFile) writeCache(cacheFile, live.keys, now, build, live.raw);
   return live;
 }
 
 async function readLive({ fetchImpl = globalThis.fetch, cloud = cloudOf(), timeoutMs = 15000 } = {}) {
   if (!cloud || typeof fetchImpl !== "function") return { ok: false, reason: "no_cloud" };
   const list = LIVE_KEYS.map((k) => `"${k}"`).join(",");
-  const url = `${cloud.url}/rest/v1/kv?select=key,value&key=in.(${encodeURIComponent(list)})`;
+  const url = `${cloud.url}/rest/v1/kv?select=key,value,updated_at&key=in.(${encodeURIComponent(list)})`;
   try {
     const res = await fetchImpl(url, {
       headers: { apikey: cloud.anonKey, Authorization: `Bearer ${cloud.anonKey}`, Accept: "application/json" },
@@ -95,15 +95,17 @@ async function readLive({ fetchImpl = globalThis.fetch, cloud = cloudOf(), timeo
     if (!res.ok) return { ok: false, reason: `http_${res.status}` };
     const rows = await res.json();
     const keys = {};
+    const raw = {}; // the row exactly as stored, with its version: the build's CDN copy (public/kv, 16.12)
     for (const row of Array.isArray(rows) ? rows : []) {
       if (!LIVE_KEYS.includes(row?.key)) continue;
+      if (typeof row.value === "string" && typeof row.updated_at === "string") raw[row.key] = { v: row.updated_at, value: row.value };
       try {
         const value = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
         if (Array.isArray(value)) keys[row.key] = value;
       } catch { /* a broken row is skipped, never guessed */ }
     }
     if (!Array.isArray(keys["marketplace:products"])) return { ok: false, reason: "no_products" };
-    return { ok: true, keys };
+    return { ok: true, keys, raw };
   } catch (e) {
     return { ok: false, reason: e?.name === "TimeoutError" ? "timeout" : "network" };
   }
@@ -151,4 +153,22 @@ export async function buildCatalog(snapshotDoc, opts = {}) {
   const live = await loadLiveKeys(opts);
   const { doc, added, archived } = mergeCatalog(snapshotDoc, live);
   return { doc, added, archived, live: live.ok ? "ok" : live.reason };
+}
+
+/** 16.12: the rows the build read, exactly as stored and with their version, as static files the site's CDN serves
+ *  (dist/kv/<key>.json). The browser asks the database only for a row's version (a few bytes) and takes the row
+ *  from here when the versions match; a changed row is read from the database as before. Public rows only. */
+export const CDN_DIR = "kv";
+export const cdnFileOf = (key) => `${key.replace(/[^a-z0-9]+/gi, "-")}.json`;
+export function writeCdnCopies(distDir, raw = {}) {
+  const out = [];
+  for (const key of LIVE_KEYS) {
+    const r = raw?.[key];
+    if (!r || typeof r.v !== "string" || typeof r.value !== "string") continue;
+    const file = `${distDir}/${CDN_DIR}/${cdnFileOf(key)}`;
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ key, v: r.v, value: r.value }));
+    out.push(key);
+  }
+  return out;
 }
