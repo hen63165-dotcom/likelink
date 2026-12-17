@@ -191,3 +191,26 @@ Next eligible: PR 443 merge + Edge deploy + outside check of `value` → next mo
 | Visitors' reads | VERIFIED IN PRODUCTION | 05:40–08:10: browsers made 22 version checks and 2 full reads of the product list; the Edge 24 checks and 9 full reads; GitHub runners 8. Before (16.12): ~444 full reads a day (~46 in the same span). |
 | Read watch | VERIFIED IN PRODUCTION | 250, 375, 367 full kv value reads an hour (an estimate), no spike. |
 | CodeQL | VERIFIED | all four analyses green on main, Swift included. |
+
+## Round 10 (17.12 evening): "MASTER EXECUTION DIRECTIVE", sections 01–15
+
+States: IMPLEMENTED · TESTED · MERGED · DEPLOYED · PRODUCTION VERIFIED · PREDICTIVE ADVANTAGE VERIFIED · PENDING EVIDENCE · BLOCKED.
+Nothing of V1, V2 or the hunter's sealed race changed (freeze until 29.12.2026).
+
+| § | Requirement | State | Evidence |
+|---|---|---|---|
+| 01 | Inspect and repair PR 457 (creator lab) | MERGED (withdrawn) | Its eligibility read demand on the grading day (a look-ahead) and YouTube's Developer Policies (III.E.4: at most 30 days; III.E.6: no aggregated or derived data) forbid its memory. PR 459 removed the lab and the 180-day memory; no hunter run on main stored anything between the merges. |
+| 01 | Why the race's creators side picks nothing | DIAGNOSED, fix after 29.12 | `lensContext` counts a name only when the haul phrase's key equals the listing's one distinct name; the lens record on 17.12: 0/0 with, 1/25 without (missed-winners run). A wider match changes the sealed race, so it waits. |
+| 02 | Reverse discovery of missed opportunities | PRODUCTION VERIFIED (research), PENDING EVIDENCE | EXP-001 (protocol sha256 2c171eab…), run 50112327644: 2 sealed mornings graded at 7 days; 10,498 listings in the population, 8,207 read on the target day, 13 doubled (0.2%); 12 of the 13 picked by no side; the simple ranking 1/10, chance 0/10, council 0/5, gated 0/3, radar's way 0/2; why each was missed: UNKNOWN (the candidate pool is kept only inside the frozen run). Every side INSUFFICIENT_EVIDENCE. |
+| 03 | Demand before products | DEPLOYED, PENDING EVIDENCE | Launch register and birth certificate run every morning; first 7-day births: 0 of 4 reached the world, control 0 of 14 (20 a side needed). |
+| 04 | Discover the discoverers, permitted data only | MERGED (no edge), BLOCKED for YouTube data | Stores as discoverers, run 50101915031: no edge (3 days 18.1% vs ranking 25.8%). Creators from YouTube API data: forbidden by its policy. A permitted source must be data LikeLink may keep (its own visitors, open feeds whose terms allow it). |
+| 05 | Proprietary memory | PRODUCTION VERIFIED | Product memory 42 days, decision archive 13 sheets (9 sealed), sealed daily ledgers in Bitcoin (V1 and V2). |
+| 06 | Global diffusion | DEPLOYED, PENDING EVIDENCE | World gap from 51 countries, race world grades from 13 countries at 7/14/28 days; no 28-day grade yet. |
+| 07 | Commercial window ACT NOW / WAIT / SKIP | DEPLOYED (as GO / CHECK / WAIT), predictive value unverified | `merchantUnit.js decide`; its timing rests on the call gate, which has no proven forecasting edge. |
+| 08 | Self-improving shadow research | TESTED, starts after 29.12 | `docs/radar/EDGE-LOOP-PROTOCOL.md` + `edgeLoop.js` pinned by SHA-256; the pinned upgrade rule chooses only by sealed results. |
+| 09 | First-party intelligence | DEPLOYED, volume not measured in this round | Magic checks, watch list, crowd sensor (counts only). |
+| 10 | Competitive benchmark | BLOCKED | Nextatlas, Exploding Topics, Heuritech, WGSN, Amazon POE, Sell The Trend, FastMoss, Kalodata and TrendMark keep their forecasts closed or paid; a same-items, same-days comparison needs their data. No uniqueness claim is made. |
+| 11 | Pre-registered scientific proof | PREDICTIVE ADVANTAGE: NOT VERIFIED | Walk-forward labs, the sealed race and the blind test. V1's sealed duel at 3 days: noise 25.6% (68/266) vs ranking 24.8%, not significant; the hunter's race at 7 days doubled: radar's way 0/9 vs ranking 9/28. |
+| 12 | States shown to users | DEPLOYED as PROVEN / NOT_MET / IN_TEST / RAW | `proven.js`, `/audit`. The directive's five labels map: VALIDATED FORECAST = PROVEN (momentum, ranges and 3-day chance), EXPERIMENTAL FORECAST = IN_TEST, INSUFFICIENT EVIDENCE = NOT_MET or IN_TEST below its sample. |
+| 13 | Production runs | PRODUCTION VERIFIED | 17.12: trend radar, Radar V2, hunter, product memory all success. |
+| 14 | One execution document | this section | — |
