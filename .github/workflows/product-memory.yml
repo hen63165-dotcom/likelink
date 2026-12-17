@@ -75,6 +75,15 @@ jobs:
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
         run: node scripts/research/missed-winners.mjs research-out
+      # 🔬 The winner study (research/lib/winnerStudy.js, EXP-004 and EXP-005): read only, counts only. The missing
+      # readings, the winners' profile and one pre-registered hypothesis (H-AGE14). A failure here changes nothing.
+      - name: Winner study (research, read only)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+        run: node scripts/research/winner-study.mjs research-out
       # Source value and the external benchmark (research/lib/sourceValue.js, EXP-002 and EXP-003): read only,
       # counts only, from the sealed race sheets as they are kept. A failure here changes nothing.
       - name: Source value and the external benchmark (research, read only)
