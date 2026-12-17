@@ -1,7 +1,7 @@
 // 🎥 The creators lab on the runner (radar-v3/lib/creatorLab.js): do creators whose earlier early showings
 // were followed by demand name the next one before the orders show it? Read only, no network; the log prints
 // totals only, never a phrase or a channel.
-//   node scripts/radar-v3/creator-eval.mjs <radar state dir>
+//   node scripts/radar-v3/creator-eval.mjs <radar state dir>   (Actions → "Radar V3 probe")
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
