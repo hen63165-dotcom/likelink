@@ -83,6 +83,10 @@ jobs:
       # 429 on 24 of 26 searches (the first creators lost the day), so only main's daily reading (the
       # schedule, or a run started by hand) spends it; a push to main reads everything else.
       YOUTUBE_API_KEY: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && secrets.YOUTUBE_API_KEY || '' }}
+      # 🎥 The haul collection is off (the owner, 17.12: "מאשרת חריג אחד, תכבה ותמזגי"; a compliance change inside the
+      # freeze, tests/fixtures/v1-freeze.json `exceptions`). YouTube API Services Developer Policies III.E.6 forbid
+      # aggregating API Data or deriving new metrics from it; the haul signal counted channels per phrase over 21 days.
+      RADAR_HAULS: "0"
       META_ADLIB_TOKEN: ${{ secrets.META_ADLIB_TOKEN }}
       # The US Census Bureau's free API key (optional: without it the open daily limit per address applies).
       CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
@@ -120,6 +124,8 @@ jobs:
           fi
           node scripts/catalog/radar-state.mjs unpack radar-state
           rm -f radar-state/board-public.json radar-state/briefs-public.json
+          # The haul memory built from YouTube API data is deleted, so the packed state no longer keeps it (17.12).
+          rm -f radar-state/hauls.json
           ls -la radar-state
       - name: The radar's sentence and translation models (new kinds by meaning; Korea and Japan in their own words)
         # src/lib/growth/newKinds.js: an open model (all-MiniLM-L6-v2) through transformers.js on this

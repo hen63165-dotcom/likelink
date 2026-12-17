@@ -1,8 +1,17 @@
 {
   "until": "2026-12-29",
   "why": "Radar V1's 30-morning blind test (29.11–28.12.2026): its engine stays exactly as it was. Radar V2 is built beside it in new files only.",
+  "exceptions": [
+    {
+      "file": ".github/workflows/trend-radar.yml",
+      "from": "2026-12-17",
+      "until": "2026-12-18",
+      "approved": "the owner, 17.12: \"מאשרת חריג אחד, תכבה ותמזגי\"",
+      "why": "Compliance with YouTube API Services Developer Policies III.E.6 (no aggregated or derived data from API Data): the haul collection is switched off (RADAR_HAULS=0) and its stored memory hauls.json deleted from the state. No rule, threshold, scoring or grading changed."
+    }
+  ],
   "files": {
-    ".github/workflows/trend-radar.yml": "7516b03ed9ef77d1f0726fdb6ee4591cd85e737ceb03d0deb06150ac2f8bccf3",
+    ".github/workflows/trend-radar.yml": "6d64f8755916068d5ef9f7869f49c2cc2d59fa6afdf435cf5d194d7283e6335c",
     "api/_utils/aliexpressAffiliate.mjs": "6c9bac7c74092e59c2a7d0c2fcbdaf4339fd7cfbd1abbdc196f4b7a617317f2f",
     "public/lens/labels.json": "aa2a526c34cabfb44adc31324bd5c332106c33b821c6c90ed94dc1afcc705985",
     "scripts/catalog/push-archive.mjs": "0b7e6bfbab7f6e76c4fad08bf75a58bccd9655821f1d3ee3db1533f094d87488",
