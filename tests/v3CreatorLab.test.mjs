@@ -61,3 +61,23 @@ test("no future: changing readings after a morning's horizon leaves that morning
   // The first morning's own picks and grades may only use readings up to d + h (+ slack).
   assert.deepEqual(b.find((r) => r.d === first.d)?.v, first.v);
 });
+
+import { mergeCreatorMemory, memoryAsHauls } from "../radar-v3/lib/creatorLab.js";
+
+test("the long memory keeps each phrase's first day and its early channels past the 21-day window", () => {
+  let m = mergeCreatorMemory(null, { "pocket fan": { [day(0)]: ["a"], [day(1)]: ["b"], [day(9)]: ["c"] } }, day(9));
+  assert.deepEqual(m.p["pocket fan"], [day(0), ["a", "b"]]);
+  assert.equal(m.since, day(0));
+  // Weeks later V1's window no longer holds day 0: the first day and early channels stay as kept.
+  m = mergeCreatorMemory(m, { "pocket fan": { [day(30)]: ["z"] }, "new lamp": { [day(30)]: ["y"] } }, day(30));
+  assert.deepEqual(m.p["pocket fan"], [day(0), ["a", "b"]]);
+  assert.deepEqual(m.p["new lamp"], [day(30), ["y"]]);
+  assert.equal(m.since, day(0));
+  assert.deepEqual(memoryAsHauls(m)["pocket fan"], { [day(0)]: ["a", "b"] });
+});
+
+test("the long memory drops a phrase past its keep days and keeps no future", () => {
+  const m = mergeCreatorMemory({ v: 1, since: day(0), p: { "old thing": [day(0), ["a"]] } }, {}, day(200));
+  assert.equal(m.p["old thing"], undefined);
+  assert.equal(mergeCreatorMemory(null, {}, "not a day"), null);
+});

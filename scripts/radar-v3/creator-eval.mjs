@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { CREATOR_RULES, creatorRun, creatorVerdict, firstShowings, phraseListings } from "../../radar-v3/lib/creatorLab.js";
+import { CREATOR_RULES, creatorRun, creatorVerdict, firstShowings, memoryAsHauls, phraseListings } from "../../radar-v3/lib/creatorLab.js";
 
 const readJson = (p, f) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return f; } };
 const SETTINGS = [{ h: 3, line: null, name: "3 days, +10%" }, { h: 7, line: null, name: "7 days, +25%" }, { h: 7, line: 100, name: "7 days, doubled" }];
@@ -24,15 +24,19 @@ export function verdictLines(name, v) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   const dir = process.argv[2] || "hunter-in";
-  const hauls = readJson(join(dir, "hauls.json"), {});
+  // The hunter's long creator memory when its state was opened beside the radar's (creators.json), else V1's 21 days.
+  const memory = readJson(join(dir, "creators.json"), null);
+  const hauls = memory?.p ? memoryAsHauls(memory) : readJson(join(dir, "hauls.json"), {});
+  const since = memory?.since || null;
+  console.log(`creators: memory source ${memory?.p ? `the hunter's own, kept since ${since}` : "the radar's haul memory (21 days)"}`);
   const pool = readJson(join(dir, "fresh.json"), {});
   const items = readJson(join(dir, "items.json"), {});
   const days = [...new Set(Object.values(items).flatMap((s) => (Array.isArray(s) ? s.map((r) => r?.[0]) : [])))].filter(Boolean).sort();
   const today = days.length ? new Date(Date.parse(`${days[days.length - 1]}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : null;
-  const { start, phrases } = firstShowings(hauls);
+  const { start, phrases } = firstShowings(hauls, { start: since });
   const channels = new Set(Object.values(hauls).flatMap((d) => Object.values(d || {}).flat()));
   const matched = phraseListings(pool, new Set(phrases.keys()));
   console.log(`creators: memory from ${start || "-"} · phrases ${phrases.size} · channels ${channels.size} · phrases the store's new listings hold ${matched.size} · reading days ${days.length} through ${today || "-"}`);
   if (!today || !phrases.size) process.exit(0);
-  for (const s of SETTINGS) for (const l of verdictLines(s.name, creatorVerdict(creatorRun(hauls, pool, items, today, { h: s.h, line: s.line })))) console.log(l);
+  for (const s of SETTINGS) for (const l of verdictLines(s.name, creatorVerdict(creatorRun(hauls, pool, items, today, { h: s.h, line: s.line, start: since })))) console.log(l);
 }

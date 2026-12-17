@@ -115,6 +115,10 @@ jobs:
           mkdir -p hunter-in hunter-out
           gh release download radar --dir hunter-in --pattern state.enc --clobber
           node scripts/catalog/radar-state.mjs unpack hunter-in
+          # The hunter's own long creator memory, read only, for the creators lab (absent until its first morning).
+          if gh release download radar-v3 --dir hunter-mine --pattern hunter.enc --clobber 2>/dev/null; then
+            node --input-type=module -e 'import { readFileSync, writeFileSync } from "node:fs"; import { openAny, stateKeys } from "./scripts/catalog/radar-state.mjs"; const m = JSON.parse(openAny(readFileSync("hunter-mine/hunter.enc"), stateKeys(process.env)).files["hunter.json"]); if (m.creators) writeFileSync("hunter-in/creators.json", JSON.stringify(m.creators)); console.log("hunter creator memory: " + (m.creators ? "opened" : "not kept yet"));' || echo "hunter creator memory: unread"
+          fi
       # 🎪 A probe of AliExpress's own featured promotions (scripts/radar-v3/promo-probe.mjs): what the platform
       # pushes before any ad; campaign names, counts and field names only, nothing kept.
       - name: The platform's own promotions (probe)

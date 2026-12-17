@@ -74,10 +74,10 @@ export function demandPair(ids = [], items = {}, a, b, { promise = PROMISE } = {
 
 const grew = (d0, d1, line, rules) => d1 >= d0 * (1 + line / 100) && d1 >= d0 + rules.plus;
 
-/** The creators' first day per phrase and the channels that showed it early. */
-export function firstShowings(hauls = {}, { rules = CREATOR } = {}) {
+/** The creators' first day per phrase and the channels that showed it early (`start`: the memory's own first day). */
+export function firstShowings(hauls = {}, { rules = CREATOR, start: since = null } = {}) {
   const all = Object.values(hauls || {}).flatMap((days) => Object.keys(days || {})).filter((d) => DAY.test(d)).sort();
-  const start = all[0] || null;
+  const start = DAY.test(String(since || "")) ? since : all[0] || null;
   const out = new Map();
   for (const [p, days] of Object.entries(hauls || {})) {
     const ds = Object.keys(days || {}).filter((d) => DAY.test(d)).sort();
@@ -102,9 +102,9 @@ export const CREATOR_RULES = Object.freeze([
  * Every rule, morning by morning, at horizon h and line (percent): rows in the edge lab's shape, plus the
  * proven discoverers' phrases against the rest.
  */
-export function creatorRun(hauls = {}, pool = {}, items = {}, today, { h = 7, line = null, rules = CREATOR, list = CREATOR_RULES, promise = PROMISE } = {}) {
+export function creatorRun(hauls = {}, pool = {}, items = {}, today, { h = 7, line = null, rules = CREATOR, list = CREATOR_RULES, promise = PROMISE, start = null } = {}) {
   const ln = Number.isFinite(line) ? line : promise.chanceLine[h];
-  const { phrases } = firstShowings(hauls, { rules });
+  const { phrases } = firstShowings(hauls, { rules, start });
   const listings = phraseListings(pool, new Set(phrases.keys()));
   const grade = new Map(); // phrase → hit (true/false) at its own first day, or null
   const gradeOf = (p) => {
@@ -178,3 +178,32 @@ export function creatorVerdict(rows = [], list = CREATOR_RULES) {
   const late = test(rows.slice(half));
   return { ...v, provenAll: test(rows), provenLate: late, provenHolds: late.p !== null && late.p <= 0.05 && late.proven.n >= 20 && late.proven.rate > late.rest.rate };
 }
+
+// 🗄️ The hunter's own long creator memory (17.12; the lab's first reading found the radar keeps its creators'
+// record 21 days, too short for any record to form). Each morning the hunter keeps, from V1's haul memory read only,
+// each phrase's first showing and the channels that showed it early — nothing else, so it stays small — for
+// CREATOR_MEMORY.keepDays. `since` is the first morning it was kept: a phrase first seen in its first days may be older.
+export const CREATOR_MEMORY = Object.freeze({ keepDays: 180, maxEarly: 20 });
+
+/** Today's haul memory folded into the long one: { v, since, p: { phrase: [first day, [early channels]] } }. */
+export function mergeCreatorMemory(memory = null, hauls = {}, today, { rules = CREATOR, mem = CREATOR_MEMORY } = {}) {
+  if (!DAY.test(String(today || ""))) return memory;
+  const all = Object.values(hauls || {}).flatMap((days) => Object.keys(days || {})).filter((d) => DAY.test(d)).sort();
+  const since = memory?.since && DAY.test(memory.since) ? memory.since : all[0] || today;
+  const p = { ...(memory?.p || {}) };
+  for (const [phrase, days] of Object.entries(hauls || {})) {
+    const ds = Object.keys(days || {}).filter((d) => DAY.test(d)).sort();
+    if (!ds.length) continue;
+    const prev = Array.isArray(p[phrase]) ? p[phrase] : null;
+    const first = prev && prev[0] < ds[0] ? prev[0] : ds[0];
+    const early = new Set(prev ? prev[1] : []);
+    for (const d of ds) if (dayNum(d) - dayNum(first) <= rules.earlyDays) for (const c of days[d] || []) if (early.size < mem.maxEarly) early.add(c);
+    p[phrase] = [first, [...early]];
+  }
+  const oldest = dayStr(dayNum(today) - mem.keepDays);
+  for (const [k, v] of Object.entries(p)) if (!Array.isArray(v) || v[0] < oldest) delete p[k];
+  return { v: 1, since, p };
+}
+
+/** The long memory in the haul memory's own shape (phrase → day → channels), for the lab. */
+export const memoryAsHauls = (memory) => Object.fromEntries(Object.entries(memory?.p || {}).map(([k, [d, ch]]) => [k, { [d]: ch }]));
