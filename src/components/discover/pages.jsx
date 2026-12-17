@@ -211,7 +211,7 @@ function Section({ children, className = "", id, labelledBy }) {
 
 function PageHero({ kicker, title, sub, children }) {
   return (
-    <div className="lx-wrap pt-8 md:pt-12">
+    <div className="lx-wrap ll-page-hero pt-8 md:pt-12">
       {kicker ? <p className="lx-kicker mb-2">{kicker}</p> : null}
       <h1 className="lx-display text-[36px] md:text-[56px]">{title}</h1>
       {sub ? <p className="lx-mute mt-3 max-w-2xl text-[15px] leading-7 md:text-[17px]">{sub}</p> : null}

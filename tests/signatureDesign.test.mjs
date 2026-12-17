@@ -25,3 +25,29 @@ test("signature does not create data requests, tracking, storage or external ass
   const main = read("src/main.jsx");
   assert.ok(main.indexOf("import './signature.css'") > main.indexOf("import './studioEditorial.css'"));
 });
+
+test("the signature is applied through the existing public shell, shared headings and empty states", () => {
+  const shell = read("src/components/discover/PublicShell.jsx");
+  const pages = read("src/components/discover/pages.jsx");
+  const kit = read("src/components/discover/kit.jsx");
+  assert.match(shell, /data-ll-page=\{routeType\}/);
+  assert.match(pages, /lx-wrap ll-page-hero/);
+  assert.match(kit, /ll-sig-section-head/);
+  assert.match(kit, /ll-sig-empty/);
+  for (const route of ["products","discover","creator","creators","product","reels","trends","collections","deals","shop","guide","sale","size","status","join","keys","watch","signin","search","saved","wish","magic","radar","radarPro","ledger","merchants"]) {
+    assert.ok(css.includes(`[data-ll-page="${route}"]`), `No page-specific rule: ${route}`);
+  }
+  assert.doesNotMatch(css, /\.lx(?:\s|[^\n{])*\.is-(?:green|amber|red|grey)\s*\{/);
+});
+test("static public documents use the same local visual layer and keep hidden states", () => {
+  const staticCss = read("public/signature-static.css");
+  assert.doesNotMatch(staticCss, /@import|url\s*\(/i);
+  assert.match(staticCss, /prefers-color-scheme: dark/);
+  assert.match(staticCss, /\[hidden\] \{ display: none !important; \}/);
+  assert.match(read("src/lib/staticPages/layout.js"), /href="\/signature-static.css"/);
+  for (const rel of ["en.html","v2.html","v1-benchmark.html","v2-account.html","v2-privacy.html","v2-terms.html","blindtest.html","en/blindtest.html","pricing.html","legal.html","legal/privacy.html","legal/terms.html"]) {
+    const html = read(`public/${rel}`);
+    assert.match(html, /data-ll-doc="/, rel);
+    assert.equal((html.match(/href="\/signature-static.css"/g) || []).length, 1, rel);
+  }
+});

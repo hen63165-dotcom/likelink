@@ -5905,6 +5905,43 @@
     },
     "importSource": "aliexpress-trend-board",
     "originalPrice": 204.51
+   },
+   {
+    "id": "ae-1005011692959090",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "מברשת עיסוי מרידיאנים 5 טפרים משרף גואה שא",
+    "storeTitle": "מברשת עיסוי מרידיאנים 5 טפרים משרף גואה שא, כלי לפירוק נקודות אקופונקטורה, כלי לעיסוי פנים וקרקפת, כלי להפגת מתחים",
+    "category": "Beauty",
+    "kind": "makeup",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/S5bd91ad7269c42d5829f46a540fbb344B.jpg",
+    "affiliateUrl": "https://s.click.aliexpress.com/s/pyFri10M6ltAv61YZY9TfrxiDaaFXRreuZWJMeLtD8jig1wPxn51K2eq59ds8iT5Wl5L3w5KJyrl7SjOO3B0oJ0Xjwnc7n8AQA7gf5qnT4sCyU05LNms9JvyWQNFHNKtzBcoBpSguMg3UBR1FOODkmGTloXosMhqhnKgzzuJPYPxewVvzupiAiKSJA5SK0iQRxmaQ7UPG0AP2HC7uLitVpvXIfjMl7RnsnN7B8FrGfP9TWP7emQeaXV90Bp9fLEiLe5mOF3ZxRkgXTxDel4NhdR1WLVYSoygR9Mm1fajL9UmwmCVRVHwLPp0N3CoxBrlujFEWUYOwNpUOGvSM5tPhHuQqATdqs6JY0EcbNQ290Oxa3fB8TMbYrN6jrcjaM6b7LXqOHReqwtb3FBTIKchVx1937R3ywL56XBNlZOwOKTr6qSeJB9SgmyzLolNBFqdDLcJvIwuWJaddWouy7BeTBormJEUKY3wkCyT63HMC5Jyz8mcu7Ajmqlne2ksjmbWSgYkSluWTuUhq46IFHIKKmxTpL3udUhVFJbM8aM2oK06XJKRjLUi95PjXGcG2TAk9hkA8c84pl08TvjiUZBNNI7UjscVqnUfMjzTOdaZisSSg7mbeUyTXhiAo9PHKiqEhsPZX7UWIhGwJiM6nXunuDwmlNKizdkfGYWtwk5yOZawkpvQSVKZfRIMXjc5wCpOeCCl4ZEVjrHSeojY3TEzVXNvWb5tk8TyCREHynEliTrmOb5owvkV4e0ZzEfDFQdcCfKdSO5m87Q7GW618WVHIPPZ6zythfntEjbqWHTRbzl6HnQHzGu2tdyP8IqRghn1TteTIDUZT4Rstw3Ov1PLGRak5wtv4bqS0V7n1UlN9TvamN2eMhZYACPZkHxbQcxruIR74yqmLKAsOcz1n7vkOZZPWqWV5AZAHFHm1rObOAa9Ql7fiOYBobgRhAysgjYEOcZjaw3vqCgCi6FwKuBCEKrBTHNJtVNY5vUngRYOCrIUuqg1IuQHn6T321f75bp556iUiLxS",
+    "aliexpressId": "1005011692959090",
+    "price": 9.09,
+    "currency": "ILS",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-17T08:03:53.971Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/S5bd91ad7269c42d5829f46a540fbb344B.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S4423d5f0f6a742c49f10d4aa92d4658aX.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S1a62f5f505714979b463d233d53836cd9.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S34b5235aacef4d77b640bc5041b74775w.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S207c1648593e4f2a9ef39a186fc85a85e.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S14f97b418b194905a0fcbddc8f3a03edY.jpg"
+    ],
+    "createdAt": 1797494633971,
+    "updatedAt": 1797494633971,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005011692959090",
+     "itemUrl": "https://he.aliexpress.com/item/1005011692959090.html?pdp_npi=6%40dis%21ILS%2118.56%219.09%21%21%2136.04%2117.66%21%402140da8b17974946363203148e0cf1%2112000056256003583%21affd%21%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-17T08:03:53.971Z"
+    },
+    "importSource": "aliexpress-trend-board",
+    "originalPrice": 18.56
    }
   ],
   "marketplace:marketers": [
