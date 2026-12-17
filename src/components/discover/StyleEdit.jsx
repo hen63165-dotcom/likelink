@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Go, PriceLine, useL } from "./kit";
 import { EditorialProductImage } from "./EditorialImage.jsx";
 import { productPath } from "../../lib/acquisition.js";
-import { snapshotProofProducts } from "../../lib/catalogSnapshot.js";
+import { snapshotDailyEditData } from "../../lib/catalogSnapshot.js";
 import { evidenceDay } from "../../lib/growth/dailyTrendEvidence.js";
 import { styleEdit } from "../../lib/v2/styleEdit.js";
 import "./styleEdit.css";
@@ -39,10 +39,10 @@ function EditCard({ row }) {
 export function StyleEdit({ graph, id = "style-edit", max = 4, more = true }) {
   const { L, lang } = useL();
   const products = graph?.products;
-  const [proofProducts, setProofProducts] = useState(null);
+  const [proofData, setProofData] = useState(null);
   useEffect(() => {
     let live = true;
-    snapshotProofProducts().then((rows) => { if (live) setProofProducts(rows); }).catch(() => { if (live) setProofProducts([]); });
+    snapshotDailyEditData().then((rows) => { if (live) setProofData(rows); }).catch(() => { if (live) setProofData({ available: false, ownerId: null, products: [] }); });
     return () => { live = false; };
   }, []);
   const [day, setDay] = useState(() => evidenceDay(Date.now()));
@@ -52,8 +52,8 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true }) {
     document.addEventListener("visibilitychange", update);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
-  const rows = useMemo(() => styleEdit(products, { max, proofProducts }), [products, max, day, proofProducts]);
-  if (!products?.length || proofProducts === null) return null;
+  const rows = useMemo(() => styleEdit(products, { max, proofProducts: proofData?.products, ownerId: proofData?.ownerId }), [products, max, day, proofData]);
+  if (!products?.length || proofData === null) return null;
   return (
     <section className="ll-style-edit" data-size={max > 4 ? "wide" : "standard"} aria-labelledby={`${id}-title`} id={id}>
       <div className="ll-style-top">
@@ -64,7 +64,7 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true }) {
         </div>
         {more ? <Go to="/trends" className="ll-style-all">{L("לכל הטרנדים", "All trends")}{lang === "he" ? <ArrowLeft size={19} aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}</Go> : <Go to="/products" className="ll-style-all">{L("לכל המוצרים", "All products")}{lang === "he" ? <ArrowLeft size={19} aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}</Go>}
       </div>
-      {rows.length ? <ul className="ll-style-grid">{rows.map((row) => <EditCard key={row.id} row={row} />)}</ul> : <p className="ll-style-empty">{L("עדיין אין בחירה מתאימה עם ראיה מהיום. המדף יתעדכן כשיגיעו נתונים מתאימים.", "No eligible pick with evidence from today yet. The shelf updates when qualifying data arrives.")}</p>}
+      {rows.length ? <ul className="ll-style-grid">{rows.map((row) => <EditCard key={row.id} row={row} />)}</ul> : <p className="ll-style-empty">{!proofData.available ? L("עותק הראיות אינו זמין כרגע. לא נציג המלצה ללא הראיה.", "The evidence copy is unavailable. Recommendations are withheld without it.") : !proofData.ownerId ? L("שיוך השותף לא אומת בעותק. המדף ממתין לאימות.", "Affiliate attribution was not confirmed in the copy. The shelf awaits verification.") : L("עדיין אין בחירה מתאימה עם ראיה מהיום. המדף יתעדכן כשיגיעו נתונים מתאימים.", "No eligible pick with evidence from today yet. The shelf updates when qualifying data arrives.")}</p>}
       <p className="ll-style-disclosure">{L("ההשוואה היא בין המודעות שנבדקו, לא הבטחה למחיר הנמוך בעולם. אין הבטחת איכות או מקוריות. המחיר הסופי בחנות. #פרסומת · קישורי שותפים.", "Comparison is limited to checked listings, not a worldwide lowest-price guarantee. No guarantee of quality or authenticity. Final price at the store. #ad · affiliate links.")}</p>
     </section>
   );

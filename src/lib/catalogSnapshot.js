@@ -86,6 +86,19 @@ export async function snapshotProofProducts({ fetchImpl } = {}) {
   return Array.isArray(rows) ? rows.filter((p) => p?.dailyTrendEvidence) : [];
 }
 
+/** Same cached public copy, with explicit availability and single business
+ * attribution. A missing or ambiguous owner may not grant promotion authority.
+ * Attribution is not proof that the merchant paid a commission. */
+export async function snapshotDailyEditData({ fetchImpl } = {}) {
+  const doc = await loadSnapshot(fetchImpl);
+  const rows = doc?.keys?.["marketplace:products"];
+  const marketers = doc?.keys?.["marketplace:marketers"];
+  if (!Array.isArray(rows) || !Array.isArray(marketers)) return { available: false, ownerId: null, products: [] };
+  const owners = marketers.filter(m => typeof m?.id === "string" && m.id && m.slug === "alyostyle");
+  const ownerId = owners.length === 1 ? owners[0].id : null;
+  return { available: true, ownerId, products: rows.filter(p => p?.dailyTrendEvidence) };
+}
+
 /** True once `key` was answered from the snapshot during this visit. */
 export function servedFromSnapshot(key) {
   return served.has(key);

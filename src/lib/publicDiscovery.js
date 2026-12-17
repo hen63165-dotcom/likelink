@@ -21,6 +21,7 @@
 //
 // Pure and isomorphic: no browser globals, so it runs in node:test as-is.
 
+import { catalogPresentationCategory } from "./catalogCategory.js";
 import { dealLine, trustedDeal } from "./growth/dealTruth.js";
 import { isPublicCatalogProduct } from "./cloud/catalog.js";
 import { productMediaTruth, classifyMediaRecord, MEDIA_TRUTH } from "./discovery/mediaTruth.js";
@@ -108,6 +109,7 @@ export function pickSocialLinks(raw) {
 }
 
 export const CATEGORY_META = Object.freeze({
+  Men: { he: "גברים", en: "Men", board: { he: "אופנת גברים", en: "Men’s Fashion" } },
   Fashion: { he: "אופנה", en: "Fashion", board: { he: "עריכת הסטייל", en: "The Style Edit" } },
   Beauty: { he: "יופי וטיפוח", en: "Beauty", board: { he: "בחירות טיפוח", en: "Beauty Picks" } },
   Home: { he: "בית ומטבח", en: "Home", board: { he: "מציאות לבית", en: "Home Finds" } },
@@ -224,6 +226,7 @@ export function buildPublicGraph({ products = [], marketers = [], collections = 
     .filter((p) => isPromotable(p, all, sharedLinks))
     .map((p) => ({
       ...p,
+      ...catalogPresentationCategory(p),
       // A store's own rating/review/sales line is not verified by LikeLink and
       // is never shown as a fact (no invented trust signals).
       description: stripUnverifiedClaims(p.description),
