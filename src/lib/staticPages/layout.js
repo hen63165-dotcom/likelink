@@ -46,7 +46,7 @@ export function footerHtml() {
 export function pageShell({ title, description, path, body, extraCss = "", jsonLd = null, dataJson = null }) {
   const canonical = `${CANONICAL_ORIGIN}${path}`;
   return `<!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-ll-doc="${path === "/pricing" ? "pricing" : "legal"}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,6 +59,8 @@ export function pageShell({ title, description, path, body, extraCss = "", jsonL
 <meta property="og:type" content="website">
 <meta name="color-scheme" content="light dark">
 <style>${CSS}${extraCss}</style>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/signature-static.css">
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>` : ""}
 ${dataJson ? `<script type="application/json" id="likelink-data">${JSON.stringify(dataJson).replace(/</g, "\\u003c")}</script>` : ""}
 </head>

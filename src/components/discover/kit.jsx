@@ -336,7 +336,7 @@ export function StyleBadge({ style }) {
 export function SectionHead({ kicker, title, sub, to, linkLabel, id }) {
   const { L, Forward } = useL();
   return (
-    <div className="mb-4 flex items-end justify-between gap-4">
+    <div className="ll-sig-section-head mb-4 flex items-end justify-between gap-4">
       <div className="min-w-0">
         {kicker ? <p className="lx-kicker mb-1.5">{kicker}</p> : null}
         <h2 id={id} className="lx-display text-[26px] md:text-[34px]">{title}</h2>
@@ -364,7 +364,7 @@ export function Rail({ children, item = "minmax(200px, 240px)", label }) {
 
 export function EmptyState({ icon: Icon = Sparkles, title, body, children, heading: H = "h3" }) {
   return (
-    <div className="rounded-[20px] border border-dashed px-6 py-10 text-center" style={{ borderColor: "var(--lx-line)", background: "var(--lx-surface)" }}>
+    <div className="ll-sig-empty rounded-[20px] border border-dashed px-6 py-10 text-center" style={{ borderColor: "var(--lx-line)", background: "var(--lx-surface)" }}>
       <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full" style={{ background: "var(--lx-sunk)" }}>
         <Icon size={20} />
       </span>

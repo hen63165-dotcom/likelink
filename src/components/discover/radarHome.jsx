@@ -3,7 +3,7 @@
 // the existing radar's public board). Layout aligned 1:1 with the owner's clean 0px demo prototype.
 import { useOpenList } from "./OpenList.jsx";
 import React, { useEffect, useRef, useState } from "react";
-import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
+import { Award, Bell, Check, ChevronDown, ChevronLeft, ClipboardPaste, Code2, Link2, Mail, ShieldCheck, ShoppingBag, Store, TrendingUp } from "lucide-react";
 import { Go, useL } from "./kit";
 import { StoreFront } from "./StoreFront.jsx";
 import { Collection, EnvelopeTimeline, ModeSwitch, TrustStrip, useHomeMode } from "./HomeUpgrade.jsx";
@@ -654,12 +654,27 @@ function RadarDoors() {
   return (
     <section className="v2h-first" aria-labelledby="v2h-doors">
       <div className="v2h-wrap">
-        <p className="v2h-first-kicker">{L("הרדאר של LikeLink · נקרא כל בוקר", "LikeLink Radar · read every morning")}</p>
-        <h2 id="v2h-doors" className="v2h-first-h">{L("לדעת לפני שקונים, מוכרים או מפרסמים: האם השוק עוד פתוח, והאם המחיר אמיתי.", "Know before you buy, sell or promote: is the market still open, and is the price real.")}</h2>
+        <div className="ll-sig-hero">
+          <div className="ll-sig-copy">
+            <p className="v2h-first-kicker"><span className="ll-sig-mark" aria-hidden="true">LL</span> {L("הרדאר של LikeLink", "LikeLink Radar")}</p>
+            <h2 id="v2h-doors" className="v2h-first-h">{L("לדעת לפני שמחליטים.", "Know before you decide.")}</h2>
+            <p className="ll-sig-lead">{L("האם השוק עוד פתוח? האם המחיר אמיתי? בדקו מוצר לפני שקונים, מוכרים או מפרסמים.", "Is the market still open? Is the price real? Check a product before you buy, sell or promote.")}</p>
+            <div className="ll-sig-actions">
+              <a href="/magic" className="ll-sig-action ll-sig-primary">{L("בדיקת מוצר", "Check a product")} <ChevronLeft size={18} aria-hidden="true" /></a>
+              <a href="/ledger" className="ll-sig-action ll-sig-secondary"><ShieldCheck size={18} aria-hidden="true" />{L("ספר ההוכחות", "Proof ledger")}</a>
+            </div>
+            <p className="ll-sig-footnote">{L("מבוסס על מדידות. כשאין מספיק מידע, אומרים זאת.", "Based on measurements. When evidence is insufficient, we say so.")}</p>
+          </div>
+          {/* Brand illustration only: no points, numbers, status or implied live reading. */}
+          <div className="ll-sig-visual" aria-hidden="true">
+            <div className="ll-sig-orbit"><span className="ll-sig-orbit-core">LL</span></div>
+          </div>
+        </div>
         <RadarDemo />
         <div className="v2h-doors">
           {DOORS.map((d) => (
             <a key={d.to} href={d.to} className="v2h-door">
+              <span className="ll-sig-door-icon" aria-hidden="true">{d.to === "/magic" ? <TrendingUp size={23} strokeWidth={1.7} /> : d.to === "/magic#smart-link" ? <Link2 size={23} strokeWidth={1.7} /> : <Code2 size={23} strokeWidth={1.7} />}</span>
               <span className="v2h-door-who">{L(d.whoHe, d.whoEn)}</span>
               <strong className="v2h-door-title">{L(d.he, d.en)}</strong>
               <span className="v2h-door-line">{L(d.lineHe, d.lineEn)}</span>

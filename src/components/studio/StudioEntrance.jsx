@@ -125,7 +125,7 @@ export default function StudioEntrance() {
 
   return (
     <div dir={he ? "rtl" : "ltr"} className="mx-auto max-w-3xl space-y-5">
-      <section className="ll-card rounded-3xl p-6 text-center sm:p-9">
+      <section className="ll-entrance-hero ll-card rounded-3xl p-6 text-center sm:p-9">
         <p className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
           <Sparkles size={14} /> LikeLink Studio · {he ? "חינם" : "free"}
         </p>

@@ -415,7 +415,7 @@ export function PublicShell({ routeType, navigate, children, immersive = false, 
   const authTip = L("כניסה או הרשמה: לסטודיו עם מייל, או למנוי הרדאר עם מפתח גישה. הקנייה פתוחה לכולם, גם בלי חשבון.", "Sign in or sign up: the Studio with e-mail, or the radar subscription with a passkey. Shopping is open to everyone, account or none.");
 
   return (
-    <div className="lx" dir={he ? "rtl" : "ltr"} data-theme={theme}>
+    <div className="lx" dir={he ? "rtl" : "ltr"} data-theme={theme} data-ll-page={routeType}>
       <a href="#lx-main" className="lx-sr lx-skip">{L("דילוג לתוכן", "Skip to content")}</a>
       {SHOP_ROUTES.has(routeType) ? (
         <p className="aura-topline">{L("כל מוצר נקנה ישירות בחנות המקורית שלו · הקנייה פתוחה לכולם", "Every product is bought straight from its original store · open to everyone")}</p>
