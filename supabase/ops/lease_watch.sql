@@ -35,9 +35,7 @@ declare
   ans jsonb;
   holder text;
   running text[] := '{}';
-  until_at timestamptz := now() + interval '15 minutes';
-  cur jsonb;
-  kept text;
+  until_txt text := to_char((now() + interval '15 minutes') at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
   rh bigint;
   rs bigint;
 begin
@@ -60,20 +58,21 @@ begin
     end loop;
   end if;
 
-  -- 2. Hold the lease for every run in progress (extend only).
+  -- 2. Hold the lease for every run in progress (extend only). One statement per holder, computed from the row as it
+  -- is at that instant (17.12): the row lock serialises it with any other write, and the keys doors' compare-and-swap
+  -- sees the new updated_at and retries, so nothing written meanwhile is lost.
+  foreach holder in array running loop
+    insert into kv (key, value) values ('ops:store-lease', jsonb_build_object('holders', jsonb_build_object(holder, until_txt))::text)
+    on conflict (key) do update set value = (
+      with cur as (select case when jsonb_typeof(kv.value::jsonb) = 'object' then kv.value::jsonb else '{}'::jsonb end as j)
+      select case
+        when (cur.j->'holders'->>holder) is not null and (cur.j->'holders'->>holder)::timestamptz >= until_txt::timestamptz then kv.value
+        else jsonb_set(case when jsonb_typeof(cur.j->'holders') = 'object' then cur.j else jsonb_set(cur.j, '{holders}', '{}'::jsonb) end,
+                       array['holders', holder], to_jsonb(until_txt))::text
+      end from cur);
+  end loop;
   if array_length(running, 1) > 0 then
-    select value::jsonb into cur from kv where key = 'ops:store-lease';
-    if cur is null or jsonb_typeof(cur) <> 'object' then cur := '{}'::jsonb; end if;
-    if jsonb_typeof(cur->'holders') is distinct from 'object' then cur := jsonb_set(cur, '{holders}', '{}'::jsonb); end if;
-    foreach holder in array running loop
-      kept := cur->'holders'->>holder;
-      if kept is null or kept::timestamptz < until_at then
-        cur := jsonb_set(cur, array['holders', holder], to_jsonb(to_char(until_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')));
-      end if;
-    end loop;
-    insert into kv (key, value) values ('ops:store-lease', cur::text)
-      on conflict (key) do update set value = excluded.value;
-    insert into ops_lease_watch (kind, detail) values ('hold', jsonb_build_object('running', to_jsonb(running), 'until', until_at));
+    insert into ops_lease_watch (kind, detail) values ('hold', jsonb_build_object('running', to_jsonb(running), 'until', until_txt));
   end if;
 
   -- 3. Ask again: runs in progress on main.
