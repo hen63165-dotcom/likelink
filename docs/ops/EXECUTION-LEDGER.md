@@ -179,3 +179,15 @@ Next eligible: PR 443 merge + Edge deploy + outside check of `value` → next mo
 | Forward sealed test, prepared | TESTED ONLY | `docs/radar/EDGE-LOOP-PROTOCOL.md` + `src/lib/radar/edgeLoop.js` pinned by SHA-256 (`tests/edgeLoopProtocol.test.mjs`); starts only after 29.12 and her yes. |
 | Design: touch targets | TESTED ONLY | Real phone viewport (iPhone 13), small controls per page before → after: home 22 → 13, products 96 → 53, radar 17 → 10, magic 16 → 10, api-keys 14 → 11; no sideways scroll. The heart on product photos keeps its look with a 44px invisible tap area (still measured 32px). |
 | Full redesign | NOT DONE | Touch targets only in this round. |
+
+## Round 9 (17.12, the morning verified)
+
+| Check | Status | Evidence |
+|---|---|---|
+| Trend radar, Radar V2, hunter on main | VERIFIED IN PRODUCTION | runs 49986848352 (05:50), 49991997308 (06:26), 49992282648 (06:28–07:37) all success. |
+| Hunter lease | VERIFIED IN PRODUCTION | hunter log: `lease 200`, `release 200`; the keeper wrote 15 `hold` rows while it ran and kept the runner's later end; the lease is empty again after the release. |
+| 16.12 self-heal | VERIFIED IN PRODUCTION | `v2_ledger` holds 15.12, 16.12, 17.12; `radar:board` updated 06:26. |
+| Store rate and store id | VERIFIED IN PRODUCTION | `open-list.json` of 17.12: all 6 open items carry `rate` (89.2–100) and `shop`. |
+| Visitors' reads | VERIFIED IN PRODUCTION | 05:40–08:10: browsers made 22 version checks and 2 full reads of the product list; the Edge 24 checks and 9 full reads; GitHub runners 8. Before (16.12): ~444 full reads a day (~46 in the same span). |
+| Read watch | VERIFIED IN PRODUCTION | 250, 375, 367 full kv value reads an hour (an estimate), no spike. |
+| CodeQL | VERIFIED | all four analyses green on main, Swift included. |
