@@ -2,27 +2,27 @@
  "pages": [
   {
    "id": "grade-20261213-h3",
-   "sha256": "7029963b0c0ef97148df581f2ad40703c92bf86d7313de3864866cb6e75732bc"
+   "sha256": "df11a2092c431d75fa30c3575363744b64931e34424d238c92f2d2f1e3d2187d"
   },
   {
    "id": "en/grade-20261213-h3",
-   "sha256": "b00379a2379511c05cf166b2f9d86e40b4d3d65b78ae471b2add7d9505882b2e"
+   "sha256": "cf10ecbafbbec3ea901711fa8008faea26f872ab52bff6606cbdd1a94147b0fd"
   },
   {
    "id": "grade-20261209-h7",
-   "sha256": "d61138d3481e572a3bb1d537255aa74f404473ad1f8a3ed13c25ce1d3b99acdb"
+   "sha256": "17237ec75d2ed5436f6c10b88b2f93c8804610339bef80c5dc9e48651996f5dc"
   },
   {
    "id": "en/grade-20261209-h7",
-   "sha256": "50c6b1cc56ad7f03efc075baa8803345fbc9cc09e69c73c890de0e4fa216929b"
+   "sha256": "855d72b6b8c42801e935fb436c70fd29f37c14698657637b5a5cfa138782ab27"
   },
   {
    "id": "grade-20261202-h14",
-   "sha256": "40cd856f2aef58549e9c82c7efebe0118cc80be2eed62e922fcf646df88cef48"
+   "sha256": "33a3bacf56d8d969ce1697efd8908eee9404842fafdb7313bbf3c102a1c110ba"
   },
   {
    "id": "en/grade-20261202-h14",
-   "sha256": "dbdd0cbca62ddf445628ba60c018f72d779b0467d91ba9d18c0a13386235ee15"
+   "sha256": "55a1b2c57004706433d576de2e8d52de93cce30dda417c63e12042db5de7719e"
   },
   {
    "id": "seal-20261216",
@@ -34,11 +34,11 @@
   },
   {
    "id": "grade-20261212-h3",
-   "sha256": "2edc11a8ffd7a072a04b28a51f72e78c4b46b071f887b07faa85c127efaaf69f"
+   "sha256": "bf5391331f18eecf4d52e769fd6a43ca0bc3b5f3122918fdfe6a8876e0916f6c"
   },
   {
    "id": "en/grade-20261212-h3",
-   "sha256": "30c2dc247bb29725d4a7882bced7c431723c591952c3ad6f410de992095c9678"
+   "sha256": "5f04f0f57e5f7983258d18b74e5704acf486af43d3cdec1528e981acee4223ca"
   },
   {
    "id": "grade-20261208-h7",
@@ -66,11 +66,11 @@
   },
   {
    "id": "grade-20261211-h3",
-   "sha256": "9c3f68fe65b9f04995626d24efbc2880b905e6c7dd5921ef117026aad9149bc2"
+   "sha256": "ee5b18c598b5ebcbade4219d213d9e06b5dfaa1a3446aab891e1e18564778a53"
   },
   {
    "id": "en/grade-20261211-h3",
-   "sha256": "a0836cb94d8a85e795cf333466ac6ed82dcd00c3cd22de2cef9b16bf89eacfa3"
+   "sha256": "6c306aa5b629af1f9905d82152bc396e85b0a044b7a802049a9c0c25d8b4c9a9"
   },
   {
    "id": "grade-20261207-h7",
@@ -367,6 +367,14 @@
   {
    "id": "en/seal-20261130",
    "sha256": "c4af17751b67ffa12d681c5c04fe29bcca31995b516bbdf69ef5cd4384b87792"
+  },
+  {
+   "id": "seal-20261217",
+   "sha256": "c813a4198fb4f32f927b0542360c78e2e2c894f61a387175bb645ad144d5a3a6"
+  },
+  {
+   "id": "en/seal-20261217",
+   "sha256": "f4f8bafad16589ee84ae19512a5456815da5d9380a8ae8c33a07c6e355325108"
   }
  ]
 }
