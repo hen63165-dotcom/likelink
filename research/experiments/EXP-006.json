@@ -1,0 +1,36 @@
+{
+  "id": "EXP-006",
+  "registered": "2026-12-17",
+  "registered_before_any_real_run": true,
+  "title": "H-SHORT: a weekly pace from the closest earlier reading (1-7 days) against the simple ranking's 7-day pace",
+  "origin": "EXP-004's first reading (run 50141446584): 141 of 197 winners had no reading 7 days before their morning, so the 7-day pace ranking never saw them.",
+  "hypothesis_immutable": "On the same population and mornings, the top 20 by the closest-reading weekly pace double their 30-day orders by day 7 more often than the simple ranking's top 20.",
+  "protocol": "research/lib/shortPace.js (the comment block above the import)",
+  "protocol_sha256": "623bde409e896f63edf149b23cdefa11a96e0af3ca37db0eaba4c252c120644b",
+  "training_period": "none; the earlier half of the look-back mornings is development, reported only",
+  "validation_period": "the later half of the look-back mornings (outcome before 2026-12-17)",
+  "untouched_future_test": "mornings whose day + 7 is on or after 2026-12-17",
+  "baseline": [
+    "the simple ranking (pace7, top 20)",
+    "a hash-ordered random 20"
+  ],
+  "primary_metric": "precision on the target day (on-time readings only)",
+  "minimum_meaningful_improvement": "more mornings won than lost, two-sided sign test p <= 0.05, and a higher pooled precision",
+  "risk_named_before": "a pace from 1-2 days on small counts is noisy; a lower precision would show it",
+  "promotion": "none: the frozen radars change nothing; a pass is a proposal for after 29.12",
+  "status": "LOOK_BACK_LEADS_FUTURE_PENDING",
+  "results": [
+    {
+      "day": "2026-12-17",
+      "run": 50143058021,
+      "kind": "look back decision half 2026-11-23..2026-12-09",
+      "rank": "27/241 11.2%",
+      "short": "48/239 20.1%",
+      "random": "0/290",
+      "mornings": "won 14 lost 2 tied 1",
+      "signP": 0.004,
+      "verdict": "LEADS",
+      "caveat": "the hypothesis was written after EXP-004 read the same period (it saw that winners lacked a 7-day reading), so this look back is not independent; overlapping 7-day windows repeat listings; only the untouched future test (outcome from 2026-12-17) decides. Future so far: 1 morning, short 1/16 vs rank 1/14."
+    }
+  ]
+}

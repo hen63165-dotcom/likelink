@@ -214,3 +214,15 @@ Nothing of V1, V2 or the hunter's sealed race changed (freeze until 29.12.2026).
 | 12 | States shown to users | DEPLOYED as PROVEN / NOT_MET / IN_TEST / RAW | `proven.js`, `/audit`. The directive's five labels map: VALIDATED FORECAST = PROVEN (momentum, ranges and 3-day chance), EXPERIMENTAL FORECAST = IN_TEST, INSUFFICIENT EVIDENCE = NOT_MET or IN_TEST below its sample. |
 | 13 | Production runs | PRODUCTION VERIFIED | 17.12: trend radar, Radar V2, hunter, product memory all success. |
 | 14 | One execution document | this section | — |
+
+## Round 11 (17.12 night): "PREDICTIVE EDGE DISCOVERY & VALIDATION"
+
+| Item | State | Evidence |
+|---|---|---|
+| 1. Missing readings (2,291 of 10,498 on the two sealed mornings) | MEASURED over the whole memory | EXP-004, run 50141446584, 35 mornings, 158,666 listing-mornings: 112,843 read on the target day; of the rest 19,999 read 1–3 days late, 11,122 read only before the target, 10,203 only later, 4,499 never again. Read rate falls with size: 55.8% at 10–29 orders, 77.1% at 1,000+. Survivorship: the listings read in between then missing changed ×1.000 (median), the same as the on-time ones. A missing reading is never a zero. |
+| 1. The rolling 30-day count | MEASURED | Winner share falls with size: 0.50% at 10–29 orders, 0.02% at 1,000+; a large count moves slowly because old orders leave as new ones arrive. |
+| 2. Why winners were missed | FOUND | 141 of 197 winners (72%) had no reading 7 days before their morning, so the 7-day pace ranking could not see them; the ones it could see stood at its 0.4th percentile (28 in its top 20). Listings that already doubled in the week before won 21% (24/114). |
+| 3. Demand ahead of supply | READ from the sealed record | V1's "room to make it" calls: sellers followed 3 of 31 (9.7%) against 3 of 113 controls (2.7%); one-sided Fisher p 0.115: not significant. |
+| 4. YouTube collection | BLOCKED by the freeze guard | The switch (`RADAR_HAULS=0` and deleting `hauls.json`) is in `.github/workflows/trend-radar.yml`, pinned until 29.12; the repository's hook refuses the edit. Waits for the owner's explicit approval to touch the frozen file. |
+| 6. EXP-005 H-AGE14 | REJECTED on the look back | decision half 5.3% (8/150) vs the simple ranking 12.3% (19/154), 0 won 10 lost, p 0.002. |
+| 6. EXP-006 H-SHORT | LEADS on the look back, NOT PROVEN | Pace from the closest earlier reading (1–7 days): decision half 20.1% (48/239) vs the simple ranking 11.2% (27/241), random 0/290, 14 won 2 lost, p 0.004. Not independent: written after EXP-004 read the same period. The untouched future test (outcome from 17.12) runs daily in "Product memory"; so far 1 morning (1/16 vs 1/14). Nothing of the frozen radars changed. |

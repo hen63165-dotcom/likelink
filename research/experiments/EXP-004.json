@@ -1,0 +1,53 @@
+{
+  "id": "EXP-004",
+  "registered": "2026-12-17",
+  "registered_before_any_real_run": true,
+  "title": "Data integrity and the winners' profile: why 2,291 of 10,498 listings were not read on the target day, and what was knowable about the 13 winners at the time",
+  "origin": "EXP-001's first graded reading (run 50112327644): 8,207 of 10,498 read on the target day, 13 winners, 12 picked by no side.",
+  "hypothesis_immutable": "Descriptive only: the missing readings are classified by what the memory shows (late, gone, read only before, read only later), their base orders and their last reading are compared with the on-time listings, and each winner's features at its morning (base, pace7, age, price, price change, rank) are compared with the population.",
+  "protocol": "research/lib/winnerStudy.js (the comment block above WS)",
+  "protocol_sha256": "b84b490ab78aa493d2d7f3cf33ddd51b2a2e2ca4fdbfec5b75fdcea804393aed",
+  "population": "every listing the product memory read on a morning with >= 10 orders, over every morning whose day + 7 the memory holds",
+  "training_period": "none: nothing is fitted",
+  "baseline": [
+    "the population's own winner share"
+  ],
+  "primary_metric": "winner share per feature bin with Wilson's 95% interval",
+  "promotion": "none: descriptive; it changes no engine",
+  "status": "READ",
+  "results": [
+    {
+      "day": "2026-12-17",
+      "run": 50141446584,
+      "kind": "look back, descriptive",
+      "mornings": 35,
+      "population": 158666,
+      "onTime": 112843,
+      "winners": 197,
+      "missing": {
+        "LATE": 19999,
+        "STALE_BEFORE": 11122,
+        "LATER": 10203,
+        "GONE": 4499
+      },
+      "readRateByBase": {
+        "10-29": "55.8%",
+        "30-99": "65.1%",
+        "100-299": "73.3%",
+        "300-999": "75.7%",
+        "1000+": "77.1%"
+      },
+      "winnerShareByBase": {
+        "10-29": "0.50%",
+        "30-99": "0.33%",
+        "100-299": "0.22%",
+        "300-999": "0.11%",
+        "1000+": "0.02%"
+      },
+      "survivorship": "median change of listings read in between then missing x1.000, the same as the on-time listings (n 11,122)",
+      "winnersWithoutSevenDayReading": 141,
+      "winnersInRankTop20": 28,
+      "winnersMedianPercentileInRank": "0.4%"
+    }
+  ]
+}
