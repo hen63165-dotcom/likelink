@@ -237,3 +237,11 @@ Nothing of V1, V2 or the hunter's sealed race changed (freeze until 29.12.2026).
 | 4. Commercial decisions that save or make money | NOT PROVEN | Orders only: the median 7-day orders ratio of the picks (look back: short ×1.12, ranking ×1.09, chance ×1.00). Money needs a merchant's own sales; affiliate orders in 30 days: 0 paid, 0 confirmed (17.12). |
 | 5. Real adoption | MEASURED, SMALL | 30 days: 559 site landings (54 in 7 days), 20 product checks, 8 people on the watch list, 1 free API key, 0 Radar 2 accounts, 0 subscribers, 0 affiliate purchases. |
 | YouTube haul collection | DONE, VERIFIED | PR 463; radar run 50167815495 on main: `RADAR_HAULS: 0`, `hauls.json` removed before packing, no haul reading in the log. |
+
+## Round 13 (17.12 night): the decision proof (EXP-008)
+
+| Item | State | Evidence |
+|---|---|---|
+| The site's price advice graded by what the price did next | LOOK BACK SUPPORTED, SEALED FORWARD STARTED | `research/lib/decisionProof.js`, EXP-008 registered before its first run; the advice is the frozen `dealVerdict`, imported read only. Branch run 50176726347, later half (1–17.12): on 18,664 "above the usual price" mornings the price fell within 7 days 46.9% of the time against 20.6% at the usual price; following the wait saved money in 8,533 of 9,989 decisions and cost money in 698 (median saving 5.6%, ₪128,812 in all, median wait 6 days). On 4,139 "real deal" mornings the price rose within 7 days 83.8% of the time against 58.6% at the usual price. The earlier half agrees. |
+| Limits | STATED | A look back, not independent. Part of the wait effect is a high price returning to its usual level, which is what the advice says, not a forecast. December prices rose broadly after the November sales. Store items, not real shoppers (30 days: 20 product checks, 0 purchases). |
+| Forward | STARTED | Every morning's advice (14,863 lines on 17.12) fingerprinted in the "Product memory" log, kept encrypted from main (`decision-sheets.enc`), graded at 7 days, read at 20 graded mornings. |

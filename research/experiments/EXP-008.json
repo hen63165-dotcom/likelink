@@ -11,15 +11,66 @@
   "population": "every item the product memory prices on a morning, with at least 3 earlier readings over 5 days (the verdict's own minimum)",
   "training_period": "none: nothing is fitted",
   "untouched_future_test": "every morning sealed from 2026-12-17 on; its SHA-256 is printed in the public run log of \"Product memory\" that morning",
-  "baseline": ["buying on the morning of the check", "the same items' fate at the usual price (SAME)"],
+  "baseline": [
+    "buying on the morning of the check",
+    "the same items' fate at the usual price (SAME)"
+  ],
   "primary_metric": "share of decisions whose price moved by 1% or more by day 7, per advice, one decision per item per advice per half",
-  "secondary_metrics": ["shekels and percent saved by following the wait, against buying at once", "decisions where waiting cost money"],
+  "secondary_metrics": [
+    "shekels and percent saved by following the wait, against buying at once",
+    "decisions where waiting cost money"
+  ],
   "minimum_meaningful_improvement": "one-sided Fisher p <= 0.01 with at least 30 decisions a side; for WAIT also more saved than cost and a positive median saving",
   "dependence": "items repeat across mornings, so one decision per item per advice per half",
   "stopping_rule": "the look back is read once now and labelled as such; the sealed sheets are read at 20 graded mornings (about 13.1.2027)",
   "acceptance_criteria": "each claim SUPPORTED, NOT_SUPPORTED or TOO_FEW, kept here either way",
   "limits": "a price that falls after being high can be ordinary regression to the usual price; the claim tested is only that the advice points the shopper the right way, never that the radar foresees prices. Store prices only, shipping to Israel, in shekels.",
   "promotion": "none: nothing public changes; a supported claim may be shown with its numbers only after the owner's yes",
-  "status": "REGISTERED",
-  "results": []
+  "status": "LOOK_BACK_SUPPORTED_FUTURE_PENDING",
+  "results": [
+    {
+      "run": "50176726347 (branch, read only, nothing kept)",
+      "date": "2026-12-17",
+      "kind": "look back on the memory (the protocol was written before this run; the advice rule is the frozen verdict of 16.11, not fitted)",
+      "mornings_graded": 21,
+      "decisions": 441766,
+      "unread_at_7d": 169458,
+      "left_out": {
+        "SHORT": 240076,
+        "RAISED": 9081,
+        "DROPPED": 2198
+      },
+      "decision_half_from": "2026-12-01",
+      "WAIT": {
+        "verdict": "SUPPORTED",
+        "above_usual": 18664,
+        "fell_by_7d_pct": 46.9,
+        "usual_fell_pct": 20.6,
+        "followed": 9989,
+        "saved": 8533,
+        "cost": 698,
+        "median_saving_pct": 5.6,
+        "shekels_saved_total": 128812,
+        "median_wait_days": 6
+      },
+      "DEAL": {
+        "verdict": "SUPPORTED",
+        "real_deals": 4139,
+        "rose_by_7d_pct": 83.8,
+        "usual_rose_pct": 58.6,
+        "p": "9.6e-238"
+      },
+      "development_half": {
+        "WAIT": "SUPPORTED (33.3% vs 28.2%, saved 3150 cost 248, median 5.3%)",
+        "DEAL": "SUPPORTED (83.4% vs 39.4%)"
+      },
+      "first_sealed_morning": {
+        "day": "2026-12-17",
+        "sha256": "74cff09cc30a0bb73d92410cc3b63d6b869a30f0ee07bf932097517a4d68f17d",
+        "lines": 14863,
+        "kept": "no (a branch run); the first kept sheet is main's next run"
+      },
+      "limits": "not independent until the sealed mornings grade (about 13.1.2027); part of the WAIT effect is a high price returning to its usual level, which is exactly what the advice says, not a forecast; December's prices rose broadly after the November sales, which helps DEAL; these are the store's items, not real shoppers (in 30 days: 20 product checks, 0 purchases)"
+    }
+  ]
 }
