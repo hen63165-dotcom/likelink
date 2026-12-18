@@ -55,7 +55,7 @@ export const V1_ERRORS = Object.freeze([
   { code: "social_link", status: 400, next: "A video or post link names no product; send the product's name." },
   { code: "store_not_returned", status: 404, next: "The store did not return this item; check the link." },
   { code: "store_connection_required", status: 503, next: "The store connection is being set up; try later." },
-  { code: "role_invalid", status: 400, next: "Send role=buy, sell or create (buy when left out)." },
+  { code: "role_invalid", status: 400, next: "Send role=buy, sell, create, import or agent (buy when left out)." },
   { code: "memory_daily_limit", status: 429, next: "Reads from the memory have their own daily allowance; wait until resetsAt." },
   { code: "since_required", status: 400, next: "Send since=<YYYY-MM-DD>." },
   { code: "bad_cost", status: 400, next: "Send each cost as a number from 0 (fee_pct up to 100, margin_pct up to 95)." },
@@ -85,7 +85,7 @@ export function aboutV1(origin = "") {
     endpoints: [
       { id: "check", method: "GET", path: at(V1_PATHS.check), params: { q: "a product's name or a product link" }, answers: "the radar's reading of the name: AliExpress search results against the radar's line, the search signs in Google's US suggestions, the demand state when an item link was sent, and what can be concluded" },
       { id: "passport", method: "GET", path: at(V1_PATHS.passport), params: { item: "an AliExpress item number or item page link" }, answers: "what the radar's memory holds of one listing: first and last reading, days read, the recorded shekel price range, and the demand state and its change" },
-      { id: "answer", method: "GET", path: at(V1_PATHS.answer), params: { item: "an AliExpress item number or item page link", role: "buy | sell | create (buy when left out)" }, answers: "the answer card the site's check page shows for the item, made by the same code: the conclusion, its three lights, the kind's stage when the radar measured it, and how many of the five measurements were measured" },
+      { id: "answer", method: "GET", path: at(V1_PATHS.answer), params: { item: "an AliExpress item number or item page link", role: "buy | sell | create | import | agent (buy when left out)" }, answers: "the answer card the site's check page shows for the item, made by the same code: the conclusion, its three lights, the kind's stage when the radar measured it, and how many of the five measurements were measured" },
       // The commercial surface (commercial.js): each answers only from records the server holds; a part that cannot
       // be answered yet is sent as NOT_AVAILABLE with its reason, never as zero.
       { id: "product", method: "GET", path: at(V1_PATHS.product), params: { item: "an AliExpress item number or item page link" }, reads: "memory", answers: "the listing's identity and how long the radar has read it; the same product at other sellers is NOT_AVAILABLE until the identity gate passes" },
@@ -95,7 +95,7 @@ export function aboutV1(origin = "") {
       { id: "profit", method: "GET", path: at(V1_PATHS.profit), params: { item: "an AliExpress item number or item page link", shipping: "₪ per sale (optional)", fee_pct: "payment/platform % (optional)", fixed_fee: "₪ per sale (optional)", ad_per_sale: "₪ (optional)", margin_pct: "target margin % (default 30)", vat: "1 to include 18% VAT" }, reads: "memory", answers: "the price that keeps your margin and what one sale leaves, from your costs and the price the radar recorded; a cost not sent is 0 and is named" },
       { id: "lifecycle", method: "GET", path: at(V1_PATHS.lifecycle), params: { item: "an AliExpress item number or item page link" }, reads: "memory", answers: "the listing's stage from its own record (first observed, early demand, early growth, acceleration, maturity, decline, recovery or unknown), each step with its day and evidence, its clocks, a caveat when a rise came with a price cut, and what is not measured; a description, never a forecast" },
       { id: "competition", method: "GET", path: at(V1_PATHS.competition), params: { q: "a product's name or a product link" }, reads: "store", answers: "search results for the name against the radar's line of 2,000; sellers are not counted" },
-      { id: "evidence", method: "GET", path: at(V1_PATHS.evidence), params: { item: "an AliExpress item number or item page link", role: "buy | sell | create" }, reads: "store", answers: "every measurement behind the item's answer, with its source and time, and which are missing" },
+      { id: "evidence", method: "GET", path: at(V1_PATHS.evidence), params: { item: "an AliExpress item number or item page link", role: "buy | sell | create | import | agent" }, reads: "store", answers: "every measurement behind the item's answer, with its source and time, and which are missing" },
       { id: "opportunities", method: "GET", path: at(V1_PATHS.opportunities), params: {}, reads: "memory", answers: "the kinds that passed every one of the radar's checks this morning, as a visitor may see them: the kinds while the radar is open, the counts otherwise" },
       { id: "accuracy", method: "GET", path: at(V1_PATHS.accuracy), params: {}, reads: "memory", answers: "every statement of the radar with its numbers and its bar written in advance: PROVEN, NOT_MET, IN_TEST or RAW" },
       { id: "forecast", method: "GET", path: at(V1_PATHS.forecast), params: {}, reads: "memory", answers: "where the sealed forecasts are delivered; they are not sent on this key" },
@@ -162,7 +162,7 @@ export function openApiDoc(origin) {
           summary: "The answer card the site's check page shows for one AliExpress listing, as data",
           parameters: [
             { name: "item", in: "query", required: true, schema: { type: "string" }, description: "An AliExpress item number, or a link to the item's page" },
-            { name: "role", in: "query", required: false, schema: { type: "string", enum: ["buy", "sell", "create"], default: "buy" }, description: "Who asks: a buyer, a seller, or a creator who films the product" },
+            { name: "role", in: "query", required: false, schema: { type: "string", enum: ["buy", "sell", "create", "import", "agent"], default: "buy" }, description: "Who asks: a buyer, a seller, a creator who films the product, an importer, or an AI agent asking whether the evidence is enough to recommend" },
           ],
           responses: { 200: { description: "The answer card (status ANSWERED, or STOPPED for a kind the site does not list)", content: { "application/json": { schema: { $ref: "#/components/schemas/Answer" } } } }, ...byStatus(["key_required", "invalid_key", "rate_limited", "daily_limit", "service_busy", "radar_morning", "item_required", "role_invalid", "store_not_returned", "store_connection_required"]) },
         },
@@ -215,7 +215,7 @@ export function openApiDoc(origin) {
             item: { type: "string" },
             method: { type: "string" },
             status: { type: "string", enum: ["ANSWERED", "STOPPED"] },
-            role: { type: "string", enum: ["buy", "sell", "create"] },
+            role: { type: "string", enum: ["buy", "sell", "create", "import", "agent"] },
             language: { const: "he" },
             answer: { type: "object", properties: { tone: { type: "string", enum: ["good", "warn", "fair", "pending"] }, code: { type: ["string", "null"] }, basis: { type: ["string", "null"], enum: ["INFERENCE", "OBSERVED_SIGNAL", "INSUFFICIENT_DATA", null] }, title: { type: "string" }, line: { type: "string" }, missing: { type: "array", items: { type: "string" } }, next: { type: ["string", "null"] } } },
             lights: { type: "array", items: { type: "object", properties: { id: { type: "string", enum: ["price", "market", "direction"] }, tone: { type: "string" }, label: { type: "string" }, text: { type: "string" } } } },

@@ -55,7 +55,8 @@ test("the stage is the radar's own, and only when the radar measured the item's 
 });
 
 test("the card is oneAnswer's conclusion, unchanged, for every role; a stopped item has no card", () => {
-  for (const role of ANSWER.roles) for (const [deal, hype, weekPct] of [[null, null, null], [DEAL_LOW, HYPE, 14], [DEAL_LOW, HYPE, -9], [{ state: "HIGHER", now: 30, usual: 25, vsUsual: 20, since: "2026-11-20" }, { ...HYPE, demand: "ZERO" }, null]]) {
+  // "agent" (18.12) is read from the buyer's and the seller's cards, never a conclusion of oneAnswer's own; it has its test below.
+  for (const role of ANSWER.roles.filter((r) => r !== "agent")) for (const [deal, hype, weekPct] of [[null, null, null], [DEAL_LOW, HYPE, 14], [DEAL_LOW, HYPE, -9], [{ state: "HIGHER", now: 30, usual: 25, vsUsual: 20, since: "2026-11-20" }, { ...HYPE, demand: "ZERO" }, null]]) {
     const one = oneAnswer({ deal, hype, weekPct, role });
     const card = answerCard({ deal, hype, weekPct, role, radar: RADAR });
     for (const k of Object.keys(one)) assert.deepEqual(card[k], one[k], `${role}: ${k}`);
@@ -298,4 +299,35 @@ test("the site's lifecycle stage is the API's: one function, Hebrew words only o
   const h = historyView(cases[0]);
   assert.equal(h.lifecycle.stage, "EARLY_GROWTH");
   assert.doesNotMatch(JSON.stringify(h), /"orders"/);
+});
+
+test("18.12 importer and AI agent: the same measurements, no verdict of their own; the buyer's advice carries its record", async () => {
+  const { agentCard } = await import("../src/lib/growth/answerCard.js");
+  const { ADVICE_RECORD } = await import("../src/lib/growth/adviceRecord.js");
+  // Importer: the seller's decision with an importer's title and next step.
+  const sell = oneAnswer({ deal: DEAL_LOW, hype: HYPE, weekPct: 14, role: "sell" });
+  const imp = answerCard({ deal: DEAL_LOW, hype: HYPE, weekPct: 14, role: "import" });
+  assert.equal(imp.code, sell.code);
+  assert.equal(imp.title, "הביקוש צומח השבוע");
+  // Agent: recommendable only with every measurement and a good price; partial says what is missing.
+  const partial = answerCard({ deal: DEAL_LOW, hype: HYPE, weekPct: null, role: "agent" });
+  assert.equal(partial.agent.recommendable, false);
+  assert.ok(partial.missing.length > 0);
+  assert.equal(answerCard({ role: "agent" }).agent.state, "NOT_ENOUGH_DATA");
+  assert.equal(answerCard({ verdict: "LOOK", deal: DEAL_LOW, role: "agent" }).agent.state, "CHECK_FIRST");
+  assert.equal(agentCard({ verdict: "STOP" }), null);
+  const pub = publicAnswer(partial, { itemId: ITEM });
+  assert.equal(pub.role, "agent");
+  assert.equal(pub.agent.recommendable, false);
+  // The buyer's record: shown for "wait" and for a real deal, labelled a look back, equal to EXP-008's newest result.
+  const wait = answerCard({ deal: { state: "HIGHER", now: 30, usual: 25, vsUsual: 20, since: "2026-11-20" }, role: "buy" });
+  assert.match(wait.record.he, /בדיקה לאחור/);
+  assert.equal(answerCard({ deal: DEAL_LOW, role: "sell" }).record, undefined, "the record is the buyer's advice's only");
+  const exp = JSON.parse(readFileSync("research/experiments/EXP-008.json", "utf8"));
+  const last = exp.results.at(-1);
+  assert.equal(last.run.split(" ")[0], ADVICE_RECORD.run);
+  for (const k of ["all", "saved", "cost", "flat"]) assert.equal(last.WAIT[k], ADVICE_RECORD.wait[k], k);
+  assert.equal(last.WAIT.no_reading, ADVICE_RECORD.wait.noReading);
+  assert.equal(last.DEAL.rose_by_7d_pct, ADVICE_RECORD.deal.rosePct);
+  assert.equal(last.DEAL.waiting_instead_median_cost_pct, ADVICE_RECORD.deal.waitingCostPct);
 });

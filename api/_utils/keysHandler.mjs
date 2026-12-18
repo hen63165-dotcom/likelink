@@ -438,7 +438,7 @@ export function createKeysHandler({
     const id = /^\d{6,20}$/.test(text) ? text : (/aliexpress\.[a-z.]+\/item\/(\d{6,20})\.html/i.exec(text) || [])[1] || null;
     if (!id) return json({ ok: false, error: "item_required", message: { he: "שלחו מספר פריט של אליאקספרס או קישור לעמוד הפריט.", en: "Send an AliExpress item number or a link to the item's page." } }, 400);
     const role = String(url.searchParams.get("role") || "buy");
-    if (!ANSWER.roles.includes(role)) return json({ ok: false, error: "role_invalid", message: { he: "role הוא buy, sell או create.", en: "role is buy, sell or create." } }, 400);
+    if (!ANSWER.roles.includes(role)) return json({ ok: false, error: "role_invalid", message: { he: "role הוא buy, sell, create, import או agent.", en: "role is buy, sell, create, import or agent." } }, 400);
 
     const t = now();
     const usage = usageOf(await kvGet(USAGE_KEY), israelDay(t));

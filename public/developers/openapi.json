@@ -207,11 +207,13 @@
               "enum": [
                 "buy",
                 "sell",
-                "create"
+                "create",
+                "import",
+                "agent"
               ],
               "default": "buy"
             },
-            "description": "Who asks: a buyer, a seller, or a creator who films the product"
+            "description": "Who asks: a buyer, a seller, a creator who films the product, an importer, or an AI agent asking whether the evidence is enough to recommend"
           }
         ],
         "responses": {
@@ -1613,7 +1615,9 @@
             "enum": [
               "buy",
               "sell",
-              "create"
+              "create",
+              "import",
+              "agent"
             ]
           },
           "language": {

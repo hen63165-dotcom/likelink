@@ -449,8 +449,8 @@ function OneAnswer({ report, deal, hype, link }) {
     <div className="mt-3 rounded-2xl p-4" style={{ background: t.bg, color: t.fg }} aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12.5px] font-bold">התשובה של הרדאר</p>
-        <div role="group" aria-label="בשביל מה בודקים" className="inline-flex gap-1 rounded-full p-1" style={{ background: "rgba(255,255,255,0.7)" }}>
-          {[["buy", "לקנייה"], ["sell", "למכירה"], ["create", "לסרטון"]].map(([id, label]) => (
+        <div role="group" aria-label="בשביל מה בודקים" className="flex flex-wrap gap-1 rounded-2xl p-1" style={{ background: "rgba(255,255,255,0.7)" }}>
+          {[["buy", "לקנייה"], ["sell", "למכירה"], ["create", "לסרטון"], ["import", "ליבוא"], ["agent", "לסוכן AI"]].map(([id, label]) => (
             <button key={id} type="button" aria-pressed={role === id} onClick={() => setRole(id)} className="rounded-full px-3 text-[13px] font-bold" style={{ minHeight: 36, background: role === id ? "#15161A" : "transparent", color: role === id ? "#fff" : "#15161A" }}>{label}</button>
           ))}
         </div>
@@ -458,6 +458,7 @@ function OneAnswer({ report, deal, hype, link }) {
       <p className="mt-2 text-[13px] font-bold leading-6" data-answer="stage">{a.stage.he}</p>
       <p className="text-[24px] font-black leading-8">{a.title}</p>
       <p className="text-[14.5px] leading-6">{a.line}</p>
+      {a.record ? <p className="mt-2 rounded-xl p-2 text-[13px] leading-6" style={{ background: "rgba(255,255,255,0.75)", color: "#15161A" }} data-answer="record"><strong>הרקורד של העצה הזאת:</strong> {a.record.he}</p> : null}
       <p className="mt-1 text-[13px] leading-6" data-answer="coverage"><strong>{a.coverage.he}</strong>{a.coverage.measured < a.coverage.of ? ` · בדרך למדידה: ${a.coverage.parts.filter((x) => !x.measured).map((x) => x.he).join(" · ")}` : ""}</p>
       <ul className="mt-2 grid gap-0.5 text-[13px] leading-6" data-answer="support" data-support={a.support.state}>
         {a.support.he.slice(1).map((line) => <li key={line}>{line}</li>)}
