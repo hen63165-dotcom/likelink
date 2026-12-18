@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chooseStrategy} from '../research/lib/genesisLearning.mjs';
+const grade=(day,unknown=0)=>({status:'EXPERIMENTAL',outcomeDay:day,results:Object.fromEntries(['genesis','popularity','momentum'].map((n,i)=>[n,{hits:8-i*2,misses:12+i*2-unknown,unknown,total:20}]))});
+const grades=Array.from({length:20},(_,i)=>grade('2026-11-'+String(i+1).padStart(2,'0')));
+test('learning abstains on insufficient history',()=>assert.equal(chooseStrategy(grades.slice(0,19),'2026-12-01').selected,null));
+test('learning selects experimental leader with mature evidence',()=>assert.equal(chooseStrategy(grades,'2026-12-01').selected,'genesis'));
+test('future and same-day outcomes excluded',()=>assert.deepEqual(chooseStrategy([...grades,grade('2026-12-01'),grade('2026-12-02')],'2026-12-01'),chooseStrategy(grades,'2026-12-01')));
+test('duplicate days rejected',()=>assert.throws(()=>chooseStrategy([...grades,grades[0]],'2026-12-01')));
+test('high missingness prevents selection',()=>assert.equal(chooseStrategy(grades.map(g=>grade(g.outcomeDay,5)),'2026-12-01').selected,null));
