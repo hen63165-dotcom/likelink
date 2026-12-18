@@ -2,6 +2,8 @@ import {createHash} from 'node:crypto';
 import {preSignal} from './genesisPreSignal.mjs';
 import {peerSignal} from './genesisPreSignalPeers.mjs';
 import {forwardLists} from './genesisChallenge.mjs';
+import {morning} from './winnerStudy.js';
+import {gradeList} from './genesisChallenge.mjs';
 import {rowsFromMemory} from './genesisMemory.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 export function sealPreSignal(byDay,day,{sourceCommit,protocolSha}={}){
@@ -15,7 +17,11 @@ export function sealPreSignal(byDay,day,{sourceCommit,protocolSha}={}){
 }
 export function gradePreSignal(sheet,byDay,expectedSha){
  if(!expectedSha||hash(sheet.body)!==expectedSha||sheet.sha!==expectedSha)throw new Error('commitment mismatch');
- const b=sheet.body,observed=byDay[b.outcomeDay]?.o||{};
- const results=Object.fromEntries(Object.entries(b.lists).map(([side,ids])=>{let graded=0,hits=0;for(const id of ids){const n=observed[id],base=b.baseline[id];if(!Number.isSafeInteger(n)||n<0)continue;graded++;if(n>=2*base&&n>base)hits++;}return [side,{picks:ids.length,graded,hits,unknown:ids.length-graded}]}));
+ const b=sheet.body;
+ if(!byDay[b.outcomeDay]?.o) return {status:'PENDING_OUTCOME',superiorityProven:false};
+ const frozen={...byDay,[b.day]:{...byDay[b.day],o:b.baseline}};
+ const m=morning(frozen,b.day);
+ if(!m||m.T!==b.outcomeDay)throw new Error('outcome mismatch');
+ const results=Object.fromEntries(Object.entries(b.lists).map(([side,ids])=>{const g=gradeList(m,ids);return [side,{...g,unknown:g.picks-g.graded}]}));
  return {day:b.day,outcomeDay:b.outcomeDay,results,independentTimestampVerified:false,superiorityProven:false};
 }
