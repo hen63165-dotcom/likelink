@@ -18,7 +18,8 @@ export function gradeSheet(sheet,rows,{expectedSha,observedThrough}={}){
   const {prediction,outcomeDay}=sheet.body;
   const target=new Date(Date.parse(prediction.cutoff)+protocol.horizon*86400000).toISOString().slice(0,10);
   if(target!==outcomeDay) throw new Error('target mismatch');
-  if(typeof observedThrough!=='string'||observedThrough<target) return {status:'PENDING'};
+  if(typeof observedThrough!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(observedThrough)||!Number.isFinite(Date.parse(observedThrough))||new Date(observedThrough).toISOString().slice(0,10)!==observedThrough) throw new Error('invalid observation date');
+  if(observedThrough<target) return {status:'PENDING'};
   if(!Array.isArray(sheet.body.baseline)) throw new Error('missing sealed baseline');
   const evaluationRows=[...sheet.body.baseline,...rows.filter(r=>r?.day===target)];
   return {status:'EXPERIMENTAL',...judge(prediction,evaluationRows,target,protocol.growth)};
