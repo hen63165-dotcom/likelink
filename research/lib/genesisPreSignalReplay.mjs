@@ -1,3 +1,4 @@
+import {evaluationLead} from './genesisEvaluationLead.mjs';
 import {failureMemory} from './genesisFailureMemory.mjs';
 import {selectPreSignal} from './genesisPreSignalLearning.mjs';
 import {peerSignal} from './genesisPreSignalPeers.mjs';
@@ -7,7 +8,7 @@ import {gradeList} from './genesisChallenge.mjs';
 export function preSignalReplay(byDay){
  const days=Object.keys(byDay).sort(),first=firstSeen(byDay),memStart=days[0];
  const seen={preSignal:new Set(),peerSignal:new Set(),radar:new Set()}, totals=Object.fromEntries(Object.keys(seen).map(s=>[s,{picks:0,graded:0,hits:0}]));
- let mornings=0;const records=[],failures=[],veto={picks:0,graded:0,hits:0,abstained:0},adaptive={picks:0,graded:0,hits:0,abstained:0};
+ let mornings=0;const evals=[],records=[],failures=[],veto={picks:0,graded:0,hits:0,abstained:0},adaptive={picks:0,graded:0,hits:0,abstained:0};
  for(const d of days.slice(14)){
  const target=new Date(Date.parse(d)+WS.h*86400000).toISOString().slice(0,10);
  if(!byDay[target])continue;
@@ -15,6 +16,7 @@ export function preSignalReplay(byDay){
  const pool=new Set(m.rows.map(r=>r.id));
  const lists={preSignal:preSignal(byDay,d).picks.map(p=>p.id).filter(id=>pool.has(id)),peerSignal:peerSignal(byDay,d).picks.map(p=>p.id).filter(id=>pool.has(id)),radar:m.lists.rank.map(r=>r.id)};
  mornings++;
+ evals.push({d,lists,grades:Object.fromEntries(Object.entries(lists).map(([side,ids])=>[side,gradeList(m,ids)]))});
  const decision=selectPreSignal(records,d);
  if(decision.selected){const g=gradeList(m,lists[decision.selected]);for(const k of ['picks','graded','hits'])adaptive[k]+=g[k];}else adaptive.abstained++;
  const memory=failureMemory(failures,d);
@@ -28,5 +30,6 @@ export function preSignalReplay(byDay){
  }
  }
  for(const t of Object.values(totals)){t.precision=t.graded?t.hits/t.graded:null;t.coverage=t.picks?t.graded/t.picks:null;t.unknown=t.picks-t.graded;t.lower=t.picks?t.hits/t.picks:null;t.upper=t.picks?(t.hits+t.unknown)/t.picks:null;}
- return {mornings,totals,adaptive,veto,experimental:true,retrospectiveExploration:true,superiorityProven:false,storeCalls:0};
+ const lead=Object.fromEntries(['preSignal','peerSignal'].map(side=>[side,evals.length?evaluationLead(evals.map(e=>({d:e.d,lists:{genesis:e.lists[side],radar:e.lists.radar},grades:{genesis:e.grades[side],radar:e.grades.radar}})),{from:evals[0].d,to:evals.at(-1).d}):null]));
+ return {mornings,totals,adaptive,veto,lead,experimental:true,retrospectiveExploration:true,superiorityProven:false,storeCalls:0};
 }
