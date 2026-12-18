@@ -128,3 +128,20 @@ test("the built share controls report real copy success and reject expired click
   time=Date.parse(kit.validUntil);await handlers.copy();handlers.share();
   assert.equal(copyCalls,2);assert.equal(opened.length,1);assert.equal(copy.disabled,true);assert.equal(share.disabled,true);
 });
+
+test("the built share gallery reflows after photo errors, promotes the surviving alt, and hides empty galleries",()=>{
+  const kit=buildDailyEditShare(doc(),[item],{now}),html=verifiedSharePage(kit);
+  const js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const remaining=[];
+  const gallery={dataset:{count:"3"},querySelectorAll(){return remaining}};
+  const photo=(alt,broken=false)=>({alt,complete:broken,naturalWidth:broken?0:300,closest(){return remaining.includes(this)?gallery:null},addEventListener(_event,fn){this.fail=fn},remove(){remaining.splice(remaining.indexOf(this),1)}});
+  const first=photo("תמונה אמיתית",true),second=photo(""),third=photo("");
+  remaining.push(first,second,third);
+  const status={textContent:""};
+  const root={dataset:{verifiedFrom:kit.generatedAt,verifiedUntil:kit.validUntil},querySelector(){return status},querySelectorAll(sel){return sel===".verified-gallery img"?[...remaining]:[]}};
+  new Script(js).runInNewContext({Date:class extends Date{static now(){return now}},document:{querySelector(){return root},addEventListener(){}},setInterval(){}});
+  assert.equal(gallery.dataset.count,"2");assert.equal(second.alt,"תמונה אמיתית");
+  second.fail();assert.equal(gallery.dataset.count,"1");assert.equal(third.alt,"תמונה אמיתית");
+  third.fail();assert.equal(gallery.dataset.count,"0");assert.equal(remaining.length,0);
+  assert.match(html,/\.verified-gallery\[data-count="0"\]\{display:none\}/);
+});

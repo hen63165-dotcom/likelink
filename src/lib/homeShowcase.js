@@ -3,7 +3,7 @@
 // filmed (real_ugc), then the seller's own video in LikeLink2's cut
 // (seller_video). Luna's AI reels stay on /reels with their labels; they
 // never become the home page's opening video or a product's image.
-import { cleanImage, galleryPicks, EAR_CLOSEUPS } from "./looks.js";
+import { cleanImage, galleryPicks, lookOf, EAR_CLOSEUPS } from "./looks.js";
 
 // The seller's model photos with its clip (the Creative Engine's lookbook) read
 // best large, then photos only, then the seller's clip alone.
@@ -86,9 +86,13 @@ export function curatedProducts(products = [], limit = 8) {
  * slots, stock replacements, ear close-ups or repeated image URLs. */
 export function heroGallery(items = [], failed = new Set(), limit = 6) {
   const productList = Array.isArray(items) ? items.filter(p => p?.id && cleanImage(p)) : [];
+  // Preserve the established editorial rules: products with a locally shipped
+  // clean frame lead, and the extra gallery slots are worn/held photos only.
+  // Keep each primary's cleanImage choice (a checked worn photo can lead).
+  const primary = [...productList].sort((a, b) => (lookOf(a.id) ? 0 : 1) - (lookOf(b.id) ? 0 : 1));
   const candidates = [
-    ...productList.map(p => ({ p, url: cleanImage(p).src })),
-    ...productList.flatMap(p => galleryPicks(p).filter(g => !EAR_CLOSEUPS.has(g.url)).map(g => ({ p, url:g.url }))),
+    ...primary.map(p => ({ p, url: cleanImage(p).src })),
+    ...productList.flatMap(p => galleryPicks(p).filter(g => (g.kind === "worn" || g.kind === "held") && !EAR_CLOSEUPS.has(g.url)).map(g => ({ p, url:g.url }))),
   ];
   const seen = new Set();
   return candidates.filter(({url}) => {

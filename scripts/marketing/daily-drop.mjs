@@ -95,6 +95,7 @@ const verifiedCss = `
 .verified-pick{border-block-start:1px solid var(--line);padding-block:18px}
 .verified-pick h3{margin:10px 0 0}
 .verified-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.verified-gallery[data-count="0"]{display:none}
 .verified-gallery[data-count="1"]{grid-template-columns:1fr}
 .verified-gallery img{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;border-radius:10px;background:var(--bg)}
 .verified-gallery[data-count="3"] img:first-child{grid-column:1/-1;max-height:350px}
@@ -119,7 +120,7 @@ try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipb
 if(!refresh())return;status.textContent=copied?"הטקסט הועתק. לא נשלח.":"ההעתקה לא אושרה בדפדפן. אפשר לבחור את הטקסט ולהעתיק ידנית.";
 })});
 s.querySelectorAll(".verified-open").forEach(function(b){b.addEventListener("click",function(){if(!refresh())return;var u=b.dataset.shareUrl;if(u.startsWith("https://wa.me/?text=")||u.startsWith("https://t.me/share/url?"))location.assign(u)})});
-s.querySelectorAll(".verified-gallery img").forEach(function(img){function hide(){img.remove();}img.addEventListener("error",hide);if(img.complete&&!img.naturalWidth)hide()});
+s.querySelectorAll(".verified-gallery img").forEach(function(img){function hide(){var gallery=img.closest(".verified-gallery");if(!gallery)return;var alt=img.alt;img.remove();var remaining=gallery.querySelectorAll("img");gallery.dataset.count=String(remaining.length);if(alt&&remaining.length)remaining[0].alt=alt;}img.addEventListener("error",hide);if(img.complete&&!img.naturalWidth)hide()});
 refresh();setInterval(refresh,30000);document.addEventListener("visibilitychange",refresh);
 })();`;
 
