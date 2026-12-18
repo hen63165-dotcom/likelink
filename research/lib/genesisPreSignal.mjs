@@ -18,5 +18,5 @@ export function preSignal(byDay,cutoff,{limit=20}={}){
  candidates.push({id,base,score,pace,acceleration,noise});
  }
  candidates.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
- return {cutoff,eligible:candidates.length,picks:candidates.slice(0,limit),experimental:true,superiorityProven:false,storeCalls:0};
+ return {cutoff,eligible:candidates.length,candidates,picks:candidates.slice(0,limit),experimental:true,superiorityProven:false,storeCalls:0};
 }
