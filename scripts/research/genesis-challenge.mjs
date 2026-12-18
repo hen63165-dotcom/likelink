@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { open as openVault, seal as sealVault } from "../../memory/lib/vault.js";
 import { loadMemory } from "./winner-study.mjs";
 import { challenge, evidenceDrill, forwardSheet, GC } from "../../research/lib/genesisChallenge.mjs";
+import { evaluationLead } from "../../research/lib/genesisEvaluationLead.mjs";
 import { rowsFromMemory } from "../../research/lib/genesisMemory.mjs";
 
 const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -49,12 +50,14 @@ export function run({ workDir, repo, env = process.env, log = console.log, exec 
   const t0 = Date.now();
   const r = challenge(byDay);
   for (const l of reportLines(r)) log(l);
+  const evaluationLeadDiagnostic = r.evaluation.n ? evaluationLead(r.evals, { from: r.evaluation.from, to: r.evaluation.to }) : null;
+  log(`  evaluation-only lead diagnostic: ${JSON.stringify(evaluationLeadDiagnostic)}`);
   const rows = rowsFromMemory(byDay);
   const drills = r.evals.slice(Math.floor(r.evals.length / 2)).map((e) => evidenceDrill(rows, e.d));
   log(`  evidence: ${drills.length} evaluation mornings sealed · graded ${drills.filter((x) => x.graded).length} · tampered copies refused ${drills.reduce((s, x) => s + x.refused, 0)}/${drills.reduce((s, x) => s + x.tampered, 0)}`);
   log(`  compute ${((Date.now() - t0) / 1000).toFixed(0)} s · store calls 0`);
   const { evals, ...summary } = r;
-  writeFileSync(join(workDir, "genesis-challenge.json"), JSON.stringify({ at: new Date().toISOString(), protocol: protocolHash(), ...summary, mornings: evals.map((e) => ({ d: e.d, pool: e.pool, winners: e.winners, grades: Object.fromEntries(Object.entries(e.grades).map(([k, g]) => [k, g && { picks: g.picks, graded: g.graded, hits: g.hits }])) })) }, null, 1));
+  writeFileSync(join(workDir, "genesis-challenge.json"), JSON.stringify({ at: new Date().toISOString(), protocol: protocolHash(), ...summary, evaluationLeadDiagnostic, mornings: evals.map((e) => ({ d: e.d, pool: e.pool, winners: e.winners, grades: Object.fromEntries(Object.entries(e.grades).map(([k, g]) => [k, g && { picks: g.picks, graded: g.graded, hits: g.hits }])) })) }, null, 1));
   // The forward test: the newest memory morning's sheet, fingerprinted in this log before any outcome.
   const newest = Object.keys(byDay).sort().at(-1);
   const sheet = forwardSheet(byDay, rows, newest);
