@@ -10,7 +10,11 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { open as openVault, seal as sealVault } from "../../memory/lib/vault.js";
 import { loadMemory } from "./winner-study.mjs";
-import { challenge, evidenceDrill, forwardSheet, GC } from "../../research/lib/genesisChallenge.mjs";
+import { challenge, evidenceDrill, forwardLists, GC } from "../../research/lib/genesisChallenge.mjs";
+import { sealForwardEvidence } from "../../research/lib/genesisForwardEvidence.mjs";
+import { forwardVerdict, verifyEntry } from "../../research/lib/genesisForwardGrade.mjs";
+import { sensitivity } from "../../research/lib/genesisSensitivity.mjs";
+import { OTS_CALENDARS, otsProof, toBase64, hexBytes } from "../../src/lib/growth/radarSeal.js";
 import { evaluationLead } from "../../research/lib/genesisEvaluationLead.mjs";
 import { rowsFromMemory } from "../../research/lib/genesisMemory.mjs";
 
@@ -44,7 +48,7 @@ export function reportLines(r) {
   return L;
 }
 
-export function run({ workDir, repo, env = process.env, log = console.log, exec = gh, write = false }) {
+export async function run({ workDir, repo, env = process.env, log = console.log, exec = gh, write = false, fetchImpl = globalThis.fetch }) {
   const { byDay, months } = loadMemory({ workDir, repo, env, exec });
   log(`genesis challenge: memory months ${months.length} · days ${Object.keys(byDay).length} · protocol sha256 ${protocolHash().slice(0, 16)}…`);
   const t0 = Date.now();
@@ -58,36 +62,58 @@ export function run({ workDir, repo, env = process.env, log = console.log, exec 
   log(`  compute ${((Date.now() - t0) / 1000).toFixed(0)} s · store calls 0`);
   const { evals, ...summary } = r;
   writeFileSync(join(workDir, "genesis-challenge.json"), JSON.stringify({ at: new Date().toISOString(), protocol: protocolHash(), ...summary, evaluationLeadDiagnostic, mornings: evals.map((e) => ({ d: e.d, pool: e.pool, winners: e.winners, grades: Object.fromEntries(Object.entries(e.grades).map(([k, g]) => [k, g && { picks: g.picks, graded: g.graded, hits: g.hits }])) })) }, null, 1));
-  // The forward test: the newest memory morning's sheet, fingerprinted in this log before any outcome.
+  const sens = r.evaluation.n ? sensitivity(r.evals, { from: r.evaluation.from, to: r.evaluation.to }) : null;
+  if (sens) log(`  EXP-010 sensitivity (look back): spaced mornings ${sens.spaced.mornings.length} won ${sens.spaced.won} lost ${sens.spaced.lost} tied ${sens.spaced.tied} unread ${sens.spaced.unread} · once per listing genesis ${sens.once.genesis.hits}/${sens.once.genesis.listings} vs radar ${sens.once.radar.hits}/${sens.once.radar.listings}, Fisher p ${sens.once.fisher == null ? "—" : sens.once.fisher.toPrecision(3)} → ${sens.verdict}`);
+  // The forward test (EXP-009 "Forward"): the newest memory morning's eight strategies, by the look back's own
+  // definitions (forwardLists → listsOf), committed with the source commit, the protocol, every item number, its base
+  // orders, the prediction day and the outcome day; the sha printed here before any outcome; from main only the
+  // commitment is kept encrypted and its sha sent to the OpenTimestamps calendars (the independent time witness).
   const newest = Object.keys(byDay).sort().at(-1);
-  const sheet = forwardSheet(byDay, rows, newest);
-  if (!sheet) { log("genesis sealed: no sheet (the newest morning has no pool)"); return r; }
-  log(`genesis sealed ${sheet.d}: sha256 ${sheet.sha} (${GC.version}; five lists of up to ${GC.top})`);
   const assets = JSON.parse(exec(["api", `repos/${repo}/releases/tags/product-memory`])).assets.map((a) => a.name);
+  const secret = env.MEMORY_KEY || env.AUTOPILOT_SECRET || "";
   let book = {};
   if (assets.includes(FILE)) {
     exec(["release", "download", "product-memory", "--repo", repo, "--pattern", FILE, "--dir", workDir, "--clobber"]);
-    book = openVault(readFileSync(join(workDir, FILE)), env.MEMORY_KEY || env.AUTOPILOT_SECRET || "").sheets || {};
+    const opened = openVault(readFileSync(join(workDir, FILE)), secret);
+    book = opened.version === 2 ? opened.sheets || {} : {};
+    if (opened.version !== 2) log(`genesis book: an earlier format (${Object.keys(opened.sheets || {}).length} sheets) is kept as it is and not graded`);
   }
-  const sealed = !book[sheet.d];
-  log(`genesis book: ${Object.keys(book).length} sealed mornings · ${sealed ? "new today" : "already sealed"} · ${write ? "kept" : "not kept (a branch or dry run)"}`);
-  if (write && sealed) {
-    const next = { ...book, [sheet.d]: { d: sheet.d, text: sheet.text, sha: sheet.sha } };
-    const secret = env.MEMORY_KEY || env.AUTOPILOT_SECRET || "";
-    writeFileSync(join(workDir, FILE), sealVault({ version: 1, sheets: next }, secret));
+  const verdict = forwardVerdict(book, byDay);
+  log(`  forward (EXP-009): ${verdict.sealed} sealed · ${verdict.graded} graded · ${verdict.pending} pending · counted ${verdict.counted}/${verdict.needed} · timestamped ${verdict.timestamped} · won ${verdict.won} lost ${verdict.lost} → ${verdict.verdict}`);
+  const F = forwardLists(byDay, rows, newest, r.matured);
+  if (!F) { log("genesis sealed: no sheet (the newest morning has no pool)"); return r; }
+  const source = /^[a-f0-9]{40}$/.test(env.GITHUB_SHA || "") ? env.GITHUB_SHA : null;
+  if (!source) { log("genesis sealed: no source commit (GITHUB_SHA) — nothing committed"); return r; }
+  const sheet = sealForwardEvidence({ date: F.d, outcomeDate: F.outcomeDay, lists: F.lists, baseline: F.base, sourceCommit: source, protocolSha: protocolHash() });
+  log(`genesis sealed ${F.d} (outcome ${F.outcomeDay}): sha256 ${sheet.sha} · source ${source.slice(0, 12)} · ${sheet.body.selections.map((x) => `${x.strategy} ${x.status === "ABSTAIN" ? "abstains" : x.picks.length}`).join(", ")}`);
+  const fresh = !book[F.d];
+  log(`genesis book: ${Object.keys(book).length} sealed mornings · ${fresh ? "new today" : "already sealed"} · ${write ? "kept" : "not kept (a branch or dry run)"}`);
+  if (write && fresh) {
+    const ots = [];
+    for (const cal of OTS_CALENDARS) {
+      try {
+        const res = await fetchImpl(`${cal}/digest`, { method: "POST", headers: { Accept: "application/vnd.opentimestamps.v1", "Content-Type": "application/x-www-form-urlencoded" }, body: hexBytes(sheet.sha), signal: AbortSignal.timeout(20_000) });
+        const proof = res.ok ? otsProof(sheet.sha, new Uint8Array(await res.arrayBuffer())) : null;
+        if (proof) ots.push(toBase64(proof));
+      } catch { /* a calendar that does not answer is named by the count below */ }
+    }
+    log(`genesis timestamp ${F.d}: ${ots.length} of ${OTS_CALENDARS.length} calendars`);
+    const next = { ...book, [F.d]: { sheet, sha: sheet.sha, ots } };
+    writeFileSync(join(workDir, FILE), sealVault({ version: 2, sheets: next }, secret));
     exec(["release", "upload", "product-memory", join(workDir, FILE), "--repo", repo, "--clobber"]);
     const back = join(workDir, "genesis-readback");
     mkdirSync(back, { recursive: true });
     exec(["release", "download", "product-memory", "--repo", repo, "--pattern", FILE, "--dir", back, "--clobber"]);
     const kept = openVault(readFileSync(join(back, FILE)), secret).sheets || {};
-    const ok = kept[sheet.d]?.sha === sheet.sha && createHash("sha256").update(kept[sheet.d]?.text || "").digest("hex") === sheet.sha && Object.keys(kept).length === Object.keys(next).length;
-    log(`genesis read back ${sheet.d}: ${ok ? "OK" : "MISMATCH"}`);
+    let ok = Object.keys(kept).length === Object.keys(next).length;
+    try { ok = ok && verifyEntry(kept[F.d]).integrity && kept[F.d].sha === sheet.sha; } catch { ok = false; }
+    log(`genesis read back ${F.d}: ${ok ? "OK" : "MISMATCH"}`);
     if (!ok) throw new Error("genesis sheets read back differ from what was sealed");
   }
   return r;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  try { mkdirSync(process.argv[2] || "research-out", { recursive: true }); run({ workDir: process.argv[2] || "research-out", repo: process.env.GITHUB_REPOSITORY || "hen63165-dotcom/likelink", write: process.argv.includes("--write") }); }
+  try { mkdirSync(process.argv[2] || "research-out", { recursive: true }); await run({ workDir: process.argv[2] || "research-out", repo: process.env.GITHUB_REPOSITORY || "hen63165-dotcom/likelink", write: process.argv.includes("--write") }); }
   catch (e) { console.log(`::warning title=Genesis challenge::not computed (${String(e?.message || e).slice(0, 160)})`); process.exit(1); }
 }

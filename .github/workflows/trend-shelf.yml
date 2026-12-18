@@ -104,6 +104,10 @@ jobs:
           echo "chosen: ${ids:-none (עוד שקט)}"
           echo "SHELF_REPORT $(cat "$RUNNER_TEMP/shelf/report.json" | tr -d '\n')"
           { echo "### Trend shelf (the store's gate)"; echo '```json'; cat "$RUNNER_TEMP/shelf/report.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Evidence diagnosis of the day's picks (PR 475, shadow, read only, counts only)
+        if: steps.day.outputs.skip == '0'
+        continue-on-error: true
+        run: node scripts/catalog/evidence-diagnose.mjs "$RUNNER_TEMP/looks/candidates.json" shelf-picks.json
       - name: Audit every listed product (read only)
         if: steps.day.outputs.skip == '0' && (env.MAIN != 'true' || github.event.inputs.audit == 'yes')
         run: |

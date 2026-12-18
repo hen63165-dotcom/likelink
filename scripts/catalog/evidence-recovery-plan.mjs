@@ -4,7 +4,9 @@ export function recoveryPlan(report){
  const local=new Set(['PRICE_BENCHMARK_UNAVAILABLE','NO_SCREENED_IMAGES','CANDIDATE_MISMATCH','DUPLICATE_ID','SCREEN_GATE']);
  const demand=new Set(['DEMAND_GATE','DUPE_GATE']);
  const items=report.items.map(item=>{
-  if(!item||typeof item.id!=='string'||!Array.isArray(item.reasons))throw new TypeError('invalid diagnostic');
+  if(!item||!Array.isArray(item.reasons))throw new TypeError('invalid diagnostic');
+  if(item.id===null)return {id:null,action:'INVALID_INPUT',reasons:[...item.reasons],providerCallAuthorized:false};
+  if(typeof item.id!=='string')throw new TypeError('invalid diagnostic');
   let action='INVESTIGATE';
   if(item.status==='VERIFIED'&&item.reasons.length===0)action='NO_ACTION';
   else if(item.status==='REJECTED'&&item.reasons.length&&item.reasons.every(r=>local.has(r)))action='REVIEW_EXISTING_DATA';

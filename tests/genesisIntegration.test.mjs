@@ -1,0 +1,120 @@
+// Integration of PR 474 (GENESIS) and 475 (evidence allocation): real call paths on synthetic memory only.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { challenge, forwardLists } from "../research/lib/genesisChallenge.mjs";
+import { rowsFromMemory } from "../research/lib/genesisMemory.mjs";
+import { sealForwardEvidence, strategies } from "../research/lib/genesisForwardEvidence.mjs";
+import { gradeEntry, forwardVerdict, verifyEntry } from "../research/lib/genesisForwardGrade.mjs";
+import { sensitivity } from "../research/lib/genesisSensitivity.mjs";
+import { evaluationLead } from "../research/lib/genesisEvaluationLead.mjs";
+import { otsProof, toBase64 } from "../src/lib/growth/radarSeal.js";
+
+const day = (i) => new Date(Date.UTC(2026, 10, 1) + i * 86400000).toISOString().slice(0, 10);
+function memory(days = 40, items = 50) {
+  const byDay = {};
+  for (let i = 0; i < days; i++) {
+    const o = {}, p = {};
+    for (let k = 0; k < items; k++) { const id = String(1005000000 + k); o[id] = Math.round(12 * (1 + (k % 9) * 0.05) ** i * (1 + ((i * k) % 5) / 40)); p[id] = 20 + (k % 4) - (i % 2); }
+    byDay[day(i)] = { o, p };
+  }
+  return byDay;
+}
+const commit = (byDay, d, sha40 = "c".repeat(40)) => {
+  const rows = rowsFromMemory(Object.fromEntries(Object.entries(byDay).filter(([x]) => x <= d)));
+  const past = Object.fromEntries(Object.entries(byDay).filter(([x]) => x <= d));
+  const r = challenge(past);
+  const F = forwardLists(past, rows, d, r.matured);
+  const sheet = sealForwardEvidence({ date: d, outcomeDate: F.outcomeDay, lists: F.lists, baseline: F.base, sourceCommit: sha40, protocolSha: "d".repeat(64) });
+  return { F, entry: { sheet, sha: sheet.sha, ots: [] } };
+};
+
+test("forward lists use the look back's own definitions: a past morning's forward lists equal its look-back lists", () => {
+  const byDay = memory(40, 40);
+  const d = day(30);
+  const past = Object.fromEntries(Object.entries(byDay).filter(([x]) => x <= d));
+  const r = challenge(byDay);
+  const back = r.evals.find((e) => e.d === d);
+  const F = forwardLists(past, rowsFromMemory(past), d, r.matured);
+  for (const s of ["genesis", "radar", "popularity", "momentum", "random", "dna"]) assert.deepEqual(F.lists[s], back.lists[s], s);
+  assert.equal(F.outcomeDay, day(37));
+});
+
+test("all eight strategies are committed with the source commit, protocol, ids, bases and both dates; abstentions explicit", () => {
+  const byDay = memory(40, 40);
+  const { entry } = commit(byDay, day(32));
+  const b = entry.sheet.body;
+  assert.deepEqual(b.selections.map((s) => s.strategy), [...strategies]);
+  assert.equal(b.date, day(32)); assert.equal(b.outcomeDate, day(39));
+  for (const s of b.selections) if (s.status === "ABSTAIN") assert.ok(["adaptive", "veto"].includes(s.strategy)); else for (const p of s.picks) assert.ok(p.orders >= 10);
+});
+
+test("forward lists refuse a morning whose outcome is already in the memory (no look-ahead)", () => {
+  const byDay = memory(40, 40);
+  assert.throws(() => forwardLists(byDay, rowsFromMemory(byDay), day(20)));
+});
+
+test("matured commitments are graded from the outcome day only; pending before it; tampering and a foreign timestamp refused", () => {
+  const byDay = memory(40, 40);
+  const past = Object.fromEntries(Object.entries(byDay).filter(([x]) => x <= day(32)));
+  const { entry } = commit(byDay, day(32));
+  assert.equal(gradeEntry(entry, past).status, "PENDING");
+  const g = gradeEntry(entry, byDay);
+  assert.equal(g.status, "GRADED");
+  for (const [s, x] of Object.entries(g.sides)) if (x.status === "GRADED") assert.equal(x.hits + x.misses + x.unread, x.picks, s);
+  const bad = structuredClone(entry); bad.sheet.body.selections[0].picks[0].orders += 1;
+  assert.throws(() => verifyEntry(bad));
+  const foreign = { ...entry, ots: [toBase64(otsProof("e".repeat(64), new Uint8Array([0, 0])))] };
+  assert.throws(() => verifyEntry(foreign), /another digest/);
+  const own = { ...entry, ots: [toBase64(otsProof(entry.sha, new Uint8Array([0, 0])))] };
+  assert.equal(verifyEntry(own).timestamped, true);
+});
+
+test("the forward verdict stays PENDING_PROSPECTIVE_EVIDENCE before 20 counted mornings", () => {
+  const byDay = memory(40, 40);
+  const book = { [day(31)]: commit(byDay, day(31)).entry, [day(32)]: commit(byDay, day(32)).entry };
+  const v = forwardVerdict(book, byDay);
+  assert.equal(v.verdict, "PENDING_PROSPECTIVE_EVIDENCE");
+  assert.equal(v.sealed, 2);
+});
+
+test("sensitivity and the evaluation-only lead run on the challenge's real call path", () => {
+  const r = challenge(memory(40, 40));
+  const s = sensitivity(r.evals, { from: r.evaluation.from, to: r.evaluation.to });
+  assert.ok(s.spaced.mornings.every((d, i, a) => i === 0 || (Date.parse(d) - Date.parse(a[i - 1])) / 86400000 >= 7));
+  assert.ok(["ROBUST", "NOT_ROBUST"].includes(s.verdict));
+  const lead = evaluationLead(r.evals, { from: r.evaluation.from, to: r.evaluation.to });
+  assert.equal(lead.superiorityProven, false);
+});
+
+test("EXP-010 pins its protocol block, and EXP-009's stays as registered", () => {
+  const block = (f) => { const s = readFileSync(new URL(f, import.meta.url), "utf8"); return createHash("sha256").update(s.slice(0, s.indexOf("import {"))).digest("hex"); };
+  assert.equal(block("../research/lib/genesisSensitivity.mjs"), JSON.parse(readFileSync(new URL("../research/experiments/EXP-010.json", import.meta.url), "utf8")).protocol_sha256);
+  assert.equal(block("../research/lib/genesisChallenge.mjs"), "03692480d8c980743cdb939afe301368137b521e1b745083858d0bc8c0a74ad7");
+});
+
+test("475: a malformed pick names no product; only review/investigate items are held out of the allocation", async () => {
+  const { diagnoseReceipts } = await import("../scripts/catalog/evidence-recovery.mjs");
+  const { recoveryPlan } = await import("../scripts/catalog/evidence-recovery-plan.mjs");
+  const now = Date.now();
+  const d = diagnoseReceipts({ at: new Date(now).toISOString(), picks: [] }, [null, 5, { id: "abc" }], { now });
+  assert.ok(d.items.every((x) => x.id === null && x.reasons[0] === "INVALID_PICK"));
+  assert.ok(recoveryPlan(d).items.every((x) => x.action === "INVALID_INPUT"));
+  const plan = recoveryPlan({ status: "DIAGNOSTIC_ONLY", items: [{ id: "1000001", status: "REJECTED", reasons: ["DEMAND_GATE"] }, { id: "1000002", status: "REJECTED", reasons: ["NO_SCREENED_IMAGES"] }, { id: "1000003", status: "VERIFIED", reasons: [] }] });
+  assert.deepEqual(plan.items.map((x) => x.action), ["MONITOR", "REVIEW_EXISTING_DATA", "NO_ACTION"]);
+  const src = (await import("node:fs")).readFileSync(new URL("../scripts/catalog/evidence-recovery-shadow.mjs", import.meta.url), "utf8");
+  assert.match(src, /action==='REVIEW_EXISTING_DATA'\|\|i\.action==='INVESTIGATE'/);
+});
+
+test("475 on the shelf's files: unread files are named, an empty day is diagnosed, nothing is called", async () => {
+  const { diagnoseFiles } = await import("../scripts/catalog/evidence-diagnose.mjs");
+  const now = Date.now();
+  assert.equal(diagnoseFiles("a", "b", { read: () => { throw new Error("x"); } }).status, "CANDIDATES_UNREAD");
+  const files = { c: JSON.stringify({ at: new Date(now).toISOString(), picks: [] }), p: "[]" };
+  const r = diagnoseFiles("c", "p", { now, read: (k) => files[k] });
+  assert.deepEqual([r.status, r.picks, r.verified, r.callsMade], ["DIAGNOSTIC_ONLY", 0, 0, 0]);
+  const wf = (await import("node:fs")).readFileSync(new URL("../.github/workflows/trend-shelf.yml", import.meta.url), "utf8");
+  assert.match(wf, /evidence-diagnose\.mjs[^\n]*\n/);
+  assert.match(wf, /PR 475, shadow, read only[^\n]*\n[^\n]*\n\s+continue-on-error: true/);
+});

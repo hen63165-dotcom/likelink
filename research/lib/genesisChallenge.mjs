@@ -105,9 +105,9 @@ export function gradeList(m, ids) {
   if (!ids) return null;
   const rows = new Map(m.rows.map((r) => [r.id, r]));
   let hits = 0, graded = 0;
-  const hitIds = [];
-  for (const id of ids) { const r = rows.get(id); if (r?.obs !== "ON_TIME") continue; graded += 1; if (r.win) { hits += 1; hitIds.push(id); } }
-  return { picks: ids.length, graded, hits, hitIds };
+  const hitIds = [], gradedIds = [];
+  for (const id of ids) { const r = rows.get(id); if (r?.obs !== "ON_TIME") continue; graded += 1; gradedIds.push(id); if (r.win) { hits += 1; hitIds.push(id); } }
+  return { picks: ids.length, graded, hits, hitIds, gradedIds };
 }
 
 const share = (h, n) => (n ? h / n : null);
@@ -157,6 +157,7 @@ export function challenge(byDay, { log = () => {} } = {}) {
     evals.push({ d, lists: L.lists, grades: g, learning: L.learning, veto: L.veto, pool: L.pool, eligibleGenesis: L.eligibleGenesis, winners: winIds.size, commercial, hunter: { exploration: L.plan.exploration.length, exploitation: L.plan.exploitation.length, explorationRead: yieldOf(L.plan.exploration), exploitationRead: yieldOf(L.plan.exploitation) } });
     log(`genesis challenge morning ${d}: pool ${L.pool} · winners ${winIds.size} · genesis eligible ${L.eligibleGenesis} · learning ${L.learning.selected || "abstain"} (${L.learning.matureDays} matured)`);
   }
+  for (const k of pending) { grades.push(k.grade); failures.push(...k.failures); }
   const half = Math.floor(evals.length / 2);
   const dev = evals.slice(0, half), test = evals.slice(half);
   const pooled = (list, side) => {
@@ -194,7 +195,21 @@ export function challenge(byDay, { log = () => {} } = {}) {
     lead, commercial, hunter: { ...hunter, testable: false, note: "the archive was not allocated by the plan; a description only" },
     storeCalls: 0, superiorityProven: false,
     evals,
+    matured: { grades, failures },
   };
+}
+
+/** The forward lists of morning d (pure): the very listsOf of the look back, with an empty target day so the
+ *  morning's pool exists before its outcome; learning and failure memory see only outcomes dated before d. */
+export function forwardLists(byDay, rows, d, { grades = [], failures = [] } = {}) {
+  if (byDay[addDays(d, WS.h)]) throw new Error("forward lists are for a morning whose outcome is not in the memory yet");
+  const ghost = { ...byDay, [addDays(d, WS.h)]: { o: {}, p: {} } };
+  const first = firstSeen(byDay), memStart = Object.keys(byDay).sort()[0];
+  const known = grades.filter((g) => g.outcomeDay < d), fails = failures.filter((f) => f.outcomeDay < d);
+  const L = listsOf(ghost, rows, d, { first, memStart, grades: known, failures: fails });
+  if (!L) return null;
+  const base = Object.fromEntries(L.m.rows.map((r) => [r.id, r.base]));
+  return { d, outcomeDay: L.T, lists: L.lists, base, learning: L.learning, veto: L.veto };
 }
 
 /** Evidence verification on one morning (pure): seal, grade, and refuse three tampered copies. */

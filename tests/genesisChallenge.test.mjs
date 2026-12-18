@@ -48,7 +48,8 @@ test("every contender draws from the same pool of >= 10 orders, 20 at most, no d
 
 test("an unread pick is never a hit and never a miss", () => {
   const m = { rows: [{ id: "a", obs: "ON_TIME", win: true }, { id: "b", obs: "ON_TIME", win: false }, { id: "c", obs: "GONE", win: null }] };
-  assert.deepEqual(gradeList(m, ["a", "b", "c", "d"]), { picks: 4, graded: 2, hits: 1, hitIds: ["a"] });
+  // gradedIds added for EXP-010 (which listings were read on time); the counts are unchanged.
+  assert.deepEqual(gradeList(m, ["a", "b", "c", "d"]), { picks: 4, graded: 2, hits: 1, hitIds: ["a"], gradedIds: ["a", "b"] });
 });
 
 test("learning and failure memory use only outcomes known before the morning", () => {

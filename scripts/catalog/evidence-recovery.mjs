@@ -12,8 +12,10 @@ export function diagnoseReceipts(candidates,picks,{now=Date.now()}={}){
  const receipts=dailyShelfReceipts(candidates,picks,{now}),compare=dailyPricePool(candidates.picks);
  const counts=new Map();for(const p of picks){const id=String(p?.id);counts.set(id,(counts.get(id)||0)+1);}
  const items=picks.map(p=>{
- const id=String(p?.id),reasons=[];
- if(!p||typeof p!=='object')return {id,status:'REJECTED',reasons:['INVALID_PICK']};
+ const reasons=[];
+ // Integration (18.12): a malformed pick has no id at all, never the string "undefined".
+ if(!p||typeof p!=='object'||!/^\d{6,20}$/.test(String(p.id??'')))return {id:null,status:'REJECTED',reasons:['INVALID_PICK']};
+ const id=String(p.id);
  if(counts.get(id)>1)reasons.push('DUPLICATE_ID');
  if(!compare(p))reasons.push('PRICE_BENCHMARK_UNAVAILABLE');
  if(!screenOK(p))reasons.push('SCREEN_GATE');
