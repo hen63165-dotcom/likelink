@@ -101,3 +101,22 @@ test("the sync step fails visibly when the sync fails (pipefail)", () => {
   const wf = readFileSync(new URL("../.github/workflows/catalog-sync.yml", import.meta.url), "utf8");
   assert.match(wf, /set -o pipefail\n\s+node scripts\/catalog\/price-sync\.mjs \$WRITE \| tee/);
 });
+
+test("exactly two kinds of failure are retried, and a run makes at most batches + 2 calls", async () => {
+  const { transientStoreError, SYNC_RETRIES } = await import("../scripts/catalog/price-sync.mjs");
+  assert.equal(transientStoreError(new Error("aliexpress_provider_ServiceTimeout:The request has failed due to RPC timeout")), true, "seen 16.12 and 18.12");
+  assert.equal(transientStoreError(Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" })), true, "this request's own 15 s timeout");
+  for (const e of [new Error("aliexpress_provider_ServiceUnavailable:x"), Object.assign(new Error("aborted"), { name: "AbortError" }), new Error("aliexpress_provider_http_503"), new Error("aliexpress_provider_ApiCallLimit:ban 30 s"), new Error("aliexpress_provider_InvalidAppKey:x")]) {
+    assert.equal(transientStoreError(e), false, e.message);
+  }
+  // A store that always times out: the run stops after batches tried + SYNC_RETRIES calls, never more.
+  let posts = 0;
+  const always = async (url, init = {}) => { if (init.method === "POST") { posts += 1; return { ok: true, status: 200, json: async () => ({ error_response: { code: "ServiceTimeout", msg: "t" } }) }; } return { headers: { get: () => null }, text: async () => "" }; };
+  await assert.rejects(sync({ env, write: false, now: NOW, fetchImpl: always, ocr: false, sleep: async () => {} }), /ServiceTimeout/);
+  assert.equal(posts, 1 + SYNC_RETRIES, "the first batch and two retries, then the sync stops");
+  // A clean run counts one call a batch.
+  const sent = [];
+  const ok = await sync({ env, write: false, now: NOW, fetchImpl: store(sent), ocr: false, sleep: async () => {} });
+  assert.equal(ok.calls, ok.batches);
+  assert.ok(ok.calls <= ok.batches + SYNC_RETRIES);
+});

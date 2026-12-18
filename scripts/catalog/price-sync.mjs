@@ -52,8 +52,13 @@ function cleanestPhoto(images, current, ocr = true) {
 // 18.12: the store answered one batch "ServiceTimeout" and the whole day's sync stopped, so no price was refreshed
 // (also 16.12, twice). A store-side timeout is asked again, the same batch only, at most SYNC_RETRIES times a run,
 // after a pause: the same reads the run meant to make, never more items. Any other refusal still stops the sync.
+// Transient means exactly what was seen or what this code itself causes: the store's own "ServiceTimeout" (18.12, 16.12)
+// and this request's own 15 s timeout (AbortSignal.timeout rejects with a TimeoutError). Nothing else is retried: no
+// ServiceUnavailable, no AbortError (nothing here aborts a request any other way), no http_5xx, no frequency ban
+// (aeCall already waits out a ban of <= 2 s once, unchanged). Calls this loop makes are counted (`calls`) and bounded:
+// batches + SYNC_RETRIES at most (149 products today: 8 batches, 10 calls at most).
 export const SYNC_RETRIES = 2;
-export const transientStoreError = (err) => /timeout|ServiceUnavailable/i.test(aeErrorCode(err)) || ["TimeoutError", "AbortError"].includes(err?.name);
+export const transientStoreError = (err) => aeErrorCode(err) === "ServiceTimeout" || err?.name === "TimeoutError";
 
 export async function sync({ env: rawEnv = process.env, write = false, now = Date.now(), fetchImpl = globalThis.fetch, ocr = true, snapshot = SNAPSHOT, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const env = aeEnv(rawEnv);
@@ -68,11 +73,12 @@ export async function sync({ env: rawEnv = process.env, write = false, now = Dat
   }
   const unique = [...new Set(ids.values())];
   const found = new Map();
-  let retried = 0;
+  let retried = 0, calls = 0;
   for (let i = 0; i < unique.length; i += SYNC_BATCH) {
     let json;
     for (;;) {
       try {
+        calls += 1;
         json = await aeCall("aliexpress.affiliate.productdetail.get", {
           product_ids: unique.slice(i, i + SYNC_BATCH).join(","), target_currency: "ILS", target_language: "HE", country: "IL", tracking_id: env.ALIEXPRESS_TRACKING_ID,
         }, { env, now, fetchImpl });
@@ -105,7 +111,7 @@ export async function sync({ env: rawEnv = process.env, write = false, now = Dat
     writeFileSync(snapshot, `${JSON.stringify(doc, null, 1)}\n`);
   }
   const counts = report.reduce((m, r) => ({ ...m, [r.status]: (m[r.status] || 0) + 1 }), {});
-  return { outcome: "OK", written: write, batches: Math.ceil(unique.length / SYNC_BATCH), retried, counts, report };
+  return { outcome: "OK", written: write, batches: Math.ceil(unique.length / SYNC_BATCH), retried, calls, counts, report };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
