@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {selectPreSignal} from '../research/lib/genesisPreSignalLearning.mjs';
+const date=n=>new Date(Date.UTC(2025,0,1+n)).toISOString().slice(0,10);
+const record=(i)=>({day:date(i*7),outcomeDay:date(i*7+7),radar:{picks:20,graded:20,hits:2},preSignal:{picks:20,graded:20,hits:4},peerSignal:{picks:20,graded:20,hits:3}});
+const rows=Array.from({length:20},(_,i)=>record(i));
+test('mature nonoverlapping evidence selects only experimental strategy',()=>{const r=selectPreSignal(rows,date(150));assert.equal(r.selected,'preSignal');assert.equal(r.blocks,20);assert.equal(r.productionAuthorized,false)});
+test('future and insufficient evidence abstain',()=>assert.equal(selectPreSignal(rows,date(50)).selected,null));
+test('unknown baseline outcomes prevent unsupported selection',()=>assert.equal(selectPreSignal(rows.map(r=>({...r,radar:{picks:20,graded:10,hits:2}})),date(150)).selected,null));
+test('duplicate mornings rejected',()=>assert.throws(()=>selectPreSignal([...rows,rows[0]],date(150))));
