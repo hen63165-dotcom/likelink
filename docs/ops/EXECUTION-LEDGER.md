@@ -253,3 +253,14 @@ Nothing of V1, V2 or the hunter's sealed race changed (freeze until 29.12.2026).
 | The first sealed morning was not kept | CHECKED, KEPT | The branch run keeps nothing by design. Main run 50177324503 sealed 17.12 (`b2affa3d…`), printed it in its public log and kept `edge-sheets.enc` on the `product-memory` release. The branch fingerprint `6367d8a5…` was a practice sheet. |
 | A morning with one side unread could count as a win | FIXED before any grade | decide-2: a morning counts only when both H-SHORT and the simple ranking had at least 10 of their 20 picks read on time; otherwise UNREAD, never a win, loss or tie. Tested. |
 | The decision kept moving after 20 mornings | FIXED before any grade | decide-2: read once on the first 20 counted mornings and kept; later mornings printed apart. The same lock for EXP-008's sealed advice. Both amendments are recorded in the experiments' JSON with the old and new protocol hashes; the sheets' text is unchanged. |
+
+## Round 15 (18.12): the second outside review of EXP-008 (decide-3)
+
+| Item | State | Evidence |
+|---|---|---|
+| 8,675 of 18,664 wait decisions had no simulated purchase | FIXED before any grade | Cause found in the code: the protocol said "else at the last price read", the code required a reading on day 14 exactly. Now every wait decision is printed as saved / cost / flat / no reading, and the WAIT claim must hold with every no-reading counted as money lost. |
+| A grade could change after it was given | FIXED | A decision is graded only once its whole window is in the memory; before that it is PENDING and never counted. Tested: later readings leave a final grade as it was. |
+| 14-day wait against a 7-day comparison | FIXED | The wait follows the advice for the same 7 days the move is read on. |
+| Kept sheets not verified | ADDED | After keeping, the run downloads the encrypted sheets again, opens them and compares the morning's SHA-256 (`read back … OK` in the log), else the step fails. Same for EXP-007. |
+| The other way | ADDED | For a real deal, the median cost of waiting a week instead. |
+| Category reliability, total price, personal savings | NOT BUILT | The memory has no category per item and no shipping, coupon or tax; personal savings need real purchases (0 in 30 days). Said, never estimated. |

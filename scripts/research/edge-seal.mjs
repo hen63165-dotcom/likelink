@@ -5,7 +5,7 @@
 // the memory holds, and prints counts only, never an item number. With --write (main only) the encrypted sheets go
 // back to the `product-memory` release as edge-sheets.enc; nothing else is written anywhere.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { open as openVault, seal as sealVault } from "../../memory/lib/vault.js";
@@ -34,6 +34,14 @@ export function run({ workDir, repo, env = process.env, log = console.log, exec 
   if (write && sealed) {
     writeFileSync(join(workDir, FILE), sealVault({ version: 1, sheets: next }, secret));
     exec(["release", "upload", "product-memory", join(workDir, FILE), "--repo", repo, "--clobber"]);
+    // Read back what was kept (18.12, an outside review): download it again, open it, and compare the morning's sheet.
+    const back = join(workDir, "readback");
+    mkdirSync(back, { recursive: true });
+    exec(["release", "download", "product-memory", "--repo", repo, "--pattern", FILE, "--dir", back, "--clobber"]);
+    const kept = openVault(readFileSync(join(back, FILE)), secret).sheets?.[sealed.d];
+    const ok = kept?.sha === sealed.sha && Object.keys(openVault(readFileSync(join(back, FILE)), secret).sheets || {}).length === Object.keys(next).length;
+    log(`edge read back ${sealed.d}: ${ok ? "OK, the kept sheet matches sha256 " + sealed.sha : "MISMATCH"}`);
+    if (!ok) throw new Error("edge sheets read back differ from what was sealed");
   }
   return { book: next, sealed };
 }

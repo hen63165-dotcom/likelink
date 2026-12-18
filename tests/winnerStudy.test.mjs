@@ -166,3 +166,33 @@ test("EXP-008 decide-2: the sealed advice is read once on its first 20 graded mo
   assert.equal(few.decided, false);
   assert.equal(few.halves.decision.claims.WAIT, "IN_TEST");
 });
+
+test("EXP-008 decide-3: final grades only, one 7-day window, every wait decision counted, no reading = worst case", async () => {
+  const { outcomeOf, priceSeries, judge, DP } = await import("../research/lib/decisionProof.js");
+  const day = (i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10);
+  const by = {};
+  for (let i = 0; i < 12; i++) by[day(i)] = { o: {}, p: { a: i >= 10 ? 120 : 100 } };
+  const s = priceSeries(by).a;
+  // The window is still open: pending, never graded.
+  assert.equal(outcomeOf(s, day(10), 120, "wait", day(11)).status, "PENDING");
+  // A grade given once its window closed never changes when later readings arrive.
+  const by2 = {}; for (let i = 0; i < 20; i++) by2[day(i)] = { o: {}, p: { a: i === 3 ? 120 : 100 } };
+  const s2 = priceSeries(by2).a;
+  const first = outcomeOf(s2, day(3), 120, "wait", day(3 + DP.h + DP.slack));
+  const later = outcomeOf(s2, day(3), 120, "wait", day(19));
+  assert.deepEqual(later, first);
+  assert.equal(first.follow, "saved");
+  assert.ok(first.waited <= DP.wait, "the wait never runs past the week the move is read on");
+  // No price read that week: NO_READING, counted, never dropped.
+  const gap = { [day(0)]: { o: {}, p: { a: 120 } } }; for (let i = 9; i < 12; i++) gap[day(i)] = { o: {}, p: { a: 100 } };
+  assert.equal(outcomeOf(priceSeries(gap).a, day(0), 120, "wait", day(11)).follow, "NO_READING");
+  // The claim holds only in the worst case: 40 saved and 45 with no reading is not supported.
+  const rows = [];
+  for (let i = 0; i < 40; i++) rows.push({ d: day(1), id: `w${i}`, advice: "wait", price: 100, status: "FINAL", move: "down", later: 90, paid: 90, waited: 2, follow: "saved" });
+  for (let i = 0; i < 45; i++) rows.push({ d: day(1), id: `n${i}`, advice: "wait", price: 100, status: "FINAL", move: null, paid: null, follow: "NO_READING" });
+  for (let i = 0; i < 40; i++) rows.push({ d: day(1), id: `s${i}`, advice: "same", price: 100, status: "FINAL", move: "flat", later: 100 });
+  const r = judge(rows, {}, { single: true });
+  assert.equal(r.halves.decision.wait.all, 85);
+  assert.equal(r.halves.decision.wait.noReading, 45);
+  assert.equal(r.halves.decision.claims.WAIT, "NOT_SUPPORTED", "every no-reading counts as money lost in the claim");
+});
