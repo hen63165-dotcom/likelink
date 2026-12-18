@@ -1,4 +1,6 @@
 import { landingAttribution } from "../lib/attribution.js";
+import { readRecordedRows, emptyRecordedRead } from "../lib/v2/commercialAnalytics.js";
+import { snapshotTakenAt } from "../lib/catalogSnapshot.js";
 import { createContext, useContext, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from "react";
 import { storage } from "../lib/storage.js";
 import { studioDataWanted, withTimeout } from "../lib/cloudBreaker.js";
@@ -151,6 +153,9 @@ export function MarketplaceProvider({ children }) {
   const [products, setProducts] = useState([]);
   const [clicks, setClicks] = useState([]);
   const [sales, setSales] = useState([]);
+  // Keep the source and the rows the existing reads actually returned. The
+  // performance report must not include optimistic/failed writes in these lists.
+  const [analyticsRead, setAnalyticsRead] = useState(() => ({clicks:emptyRecordedRead(),sales:emptyRecordedRead()}));
   const [payouts, setPayouts] = useState([]);
   const [charges, setCharges] = useState([]);
   const [notifications, setNotifications] = useState([]);
@@ -218,11 +223,13 @@ export function MarketplaceProvider({ children }) {
       try {
       const wantStudio = studioDataWantedHere();
       if (wantStudio) studioLoaded.current = true;
-      const [m, p, c, s, st, sess, fav, intro, cols, follow, po, ch, nt] = await Promise.all([
+      const localRuntime = typeof window === "undefined" || /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$|\.local$/.test(window.location.hostname);
+      const readOptions = {localRuntime,snapshotAt:snapshotTakenAt};
+      const [m, p, clickRead, saleRead, st, sess, fav, intro, cols, follow, po, ch, nt] = await Promise.all([
         getJSON(K.marketers, true, []),
         getJSON(K.products, true, []),
-        getJSON(K.clicks, true, []),
-        getJSON(K.sales, true, []),
+        readRecordedRows(storage,K.clicks,readOptions),
+        readRecordedRows(storage,K.sales,readOptions),
         getJSON(K.settings, true, { platformFeePercent: PLATFORM_FEE_PERCENT_DEFAULT }),
         getJSON(K.session, false, { marketerId: null }),
         getJSON(K.favorites, false, []),
@@ -300,9 +307,10 @@ export function MarketplaceProvider({ children }) {
           commission: toNum(x?.commission, 0),
         }));
       setProducts(sanitizedProducts);
-      setClicks(toArr(c));
+      setAnalyticsRead({clicks:clickRead,sales:saleRead});
+      setClicks(toArr(clickRead.rows));
       setSales(
-        toArr(s).map((x) => ({
+        toArr(saleRead.rows).map((x) => ({
           ...x,
           saleAmount: toNum(x?.saleAmount, 0),
           commissionAmount: toNum(x?.commissionAmount, 0),
@@ -607,6 +615,7 @@ export function MarketplaceProvider({ children }) {
       products,
       clicks,
       sales,
+      analyticsRead,
       payouts,
       charges,
       notifications,
@@ -971,7 +980,7 @@ export function MarketplaceProvider({ children }) {
       },
     }),
     [
-      loading, marketers, products, clicks, sales, payouts, charges, notifications, settings, sessionMarketerId, activityFeed, activityTick, pushActivity,
+      loading, marketers, products, clicks, sales, analyticsRead, payouts, charges, notifications, settings, sessionMarketerId, activityFeed, activityTick, pushActivity,
       favorites, collections, following, introSeen, toast, currentMarketer,
       showToast, persistMarketers, persistProducts, persistClicks, persistSales, persistPayouts, persistCharges, persistNotifications,
       persistSettings, persistSession, toggleFavorite, dismissIntro, persistCollections, activityFeed, activityTick, pushActivity,

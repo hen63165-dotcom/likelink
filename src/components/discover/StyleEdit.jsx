@@ -52,17 +52,22 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true, full
   const { L, lang } = useL();
   const products = graph?.products;
   const [proofData, setProofData] = useState(null);
-  useEffect(() => {
-    let live = true;
-    snapshotDailyEditData().then((rows) => { if (live) setProofData(rows); }).catch(() => { if (live) setProofData({ available: false, ownerId: null, products: [] }); });
-    return () => { live = false; };
-  }, []);
   const [day, setDay] = useState(() => evidenceDay(Date.now()));
   useEffect(() => {
-    const update = () => setDay(evidenceDay(Date.now()));
-    const timer = setInterval(update, 60_000); // clock only; no data requests
+    let live = true, sequence = 0;
+    const update = () => {
+      if (document.visibilityState === "hidden") return;
+      const request = ++sequence;
+      const today = evidenceDay(Date.now());
+      setDay(today);
+      snapshotDailyEditData().then(rows => {
+        if (live && sequence === request && today === evidenceDay(Date.now())) setProofData(rows);
+      });
+    };
+    update();
+    const timer = setInterval(update, 60_000); // cached, bounded retries, visible tabs only
     document.addEventListener("visibilitychange", update);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
+    return () => { live = false; clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
   const rows = useMemo(() => {
     const options = { max, proofProducts: proofData?.available === true ? proofData.products : [], ownerId: proofData?.available === true ? proofData.ownerId : null };

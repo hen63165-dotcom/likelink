@@ -3,8 +3,7 @@
 // This module does not query providers, change the shelf or send messages.
 import { styleEditReport, dailyCatalogGroups } from "./styleEdit.js";
 import { evidenceDay } from "../growth/dailyTrendEvidence.js";
-import { productPath } from "../acquisition.js";
-import { SITE_ORIGIN } from "../siteHosts.js";
+import { dailyCampaignLink } from "./dailyCampaign.js";
 
 export function buildDailyCatalog(doc, products, {now = Date.now()} = {}) {
   const day = evidenceDay(now);
@@ -25,12 +24,8 @@ export function buildDailyCatalog(doc, products, {now = Date.now()} = {}) {
     groups:dailyCatalogGroups(report.rows),
     items: report.rows.map(r=>{
       const proof=r.reason.proof;
-      const url=new URL(productPath(r.id),SITE_ORIGIN);
-      url.searchParams.set("utm_source","daily_catalog");
-      url.searchParams.set("utm_medium","referral");
-      url.searchParams.set("utm_campaign","daily_catalog_"+day.replace(/-/g,""));
-      url.searchParams.set("ref",r.product.marketerId);
-      return {id:r.id,title:r.title,group:r.group,label:r.label,images:r.images,url:url.href,
+      const url=dailyCampaignLink(r.id,r.product.marketerId,day,"daily_catalog");
+      return {id:r.id,title:r.title,group:r.group,label:r.label,images:r.images,url,
         priceILS:Number(r.product.price),checkedAt:r.reason.priceCheckedAt,
         compared:proof.compared,medianILS:proof.medianILS,
         orders30d:proof.orders30d,weeklyRisePct:proof.weeklyRisePct,

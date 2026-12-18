@@ -1020,19 +1020,18 @@ function IntelligencePanel({ highlight }) {
 /** Performance — real metrics only, computed from the seller's own clicks/sales. */
 function PerformancePanel({ onNavigate }) {
   const { lang } = useI18n();
-  const { currentMarketer: marketer } = useMarketplace();
-  const mine = useMyProducts();
+  const { currentMarketer: marketer, products, analyticsRead } = useMarketplace();
   if (!marketer) return <AuthGate onNavigate={onNavigate} feature={lang === "he" ? "מסך הביצועים" : "the Performance screen"} />;
   return (
     <div className="space-y-4">
       <h3 className="text-lg font-bold" style={{ color: "var(--text)" }}>
         {lang === "he" ? "ביצועים — מדדים אמיתיים בלבד" : "Performance — real metrics only"}
       </h3>
-      <AnalyticsDashboard marketerId={marketer.id} products={mine} />
+      <AnalyticsDashboard marketerId={marketer.id} products={products || []} analyticsRead={analyticsRead} />
       <p className="text-xs" style={{ color: "var(--text-faint)" }}>
         {lang === "he"
-          ? "כל המדדים מחושבים מהקליקים והמכירות האמיתיות שלך. אין נתוני דמו."
-          : "All metrics are computed from your real clicks and sales. No demo data."}
+          ? "המדדים נשענים על הקריאות הקיימות של נתוני החשבון. ראיות חסרות מוצגות במפורש."
+          : "Metrics use the existing account data reads. Missing evidence is stated explicitly."}
       </p>
     </div>
   );

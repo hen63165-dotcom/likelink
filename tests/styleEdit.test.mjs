@@ -91,7 +91,7 @@ test("only real daily shelf receipts and current prices below the compared media
   assert.equal(choose([item("soap","מתקן סבון קצף עם חיישן","clothing","Fashion")],{now})[0].group,"home");
 });
 test("receipts come only from a real selected shelf candidate, screened image, quality and distinct price comparison", () => {
-  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,image:"https://ae-pic-a1.aliexpress-media.com/kf/trend.jpg",screen:{clean:true}};
+  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,image:"https://ae-pic-a1.aliexpress-media.com/kf/trend.jpg",screen:{clean:true,marks:"checked"}};
   const two = {...one,id:"10050012346",price:30};
   const three = {...one,id:"10050012347",price:40};
   const raw = {at:new Date(now).toISOString(),picks:[one,two,three,three]};
@@ -184,7 +184,7 @@ test("daily proof distinguishes absent evidence copy, absent owner and real empt
 test("receipt diagnostics distinguish missing artifacts, yesterday, empty and qualified choices", () => {
   const dir = mkdtempSync(join(tmpdir(), "ll-receipts-"));
   const env = {GITHUB_WORKFLOW:"Trend shelf",GITHUB_REF:"refs/heads/main",RUNNER_TEMP:dir,SHELF_OUT:join(dir,"picks.json")};
-  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,image:"https://ae-pic-a1.aliexpress-media.com/kf/trend.jpg",screen:{clean:true}};
+  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,image:"https://ae-pic-a1.aliexpress-media.com/kf/trend.jpg",screen:{clean:true,marks:"checked"}};
   const raw = {at:new Date(now).toISOString(),picks:[one,{...one,id:"10050012346",price:30},{...one,id:"10050012347",price:40}]};
   const candidates = join(dir,"looks","candidates.json");
   try {
@@ -228,7 +228,7 @@ test("receipt binds the exact screened photos to the actual detail response and 
   const image = "https://ae-pic-a1.aliexpress-media.com/kf/checked.jpg";
   const other = "https://ae-pic-a1.aliexpress-media.com/kf/unread.jpg";
   const gallery = "https://ae-pic-a1.aliexpress-media.com/kf/gallery.jpg";
-  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,image,images:[gallery],screen:{clean:true}};
+  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,image,images:[gallery],screen:{clean:true,marks:"checked"}};
   const raw = {at:new Date(now).toISOString(),picks:[one,{...one,id:"10050012346",price:30},{...one,id:"10050012347",price:40}]};
   const receipts = dailyShelfReceipts(raw,[one],{now});
   const args = {id:one.id,price:20,currency:"ILS",positive:97,image,detailImages:[image,other],now};

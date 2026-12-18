@@ -5,10 +5,9 @@
 import { styleEdit } from "./styleEdit.js";
 import { evidenceDay } from "../growth/dailyTrendEvidence.js";
 import { quietNow } from "../growth/quietHours.js";
-import { SITE_ORIGIN } from "../siteHosts.js";
-import { productPath } from "../acquisition.js";
+import { DAILY_NETWORKS, dailyCampaignLink } from "./dailyCampaign.js";
 
-const networks = ["telegram", "whatsapp", "facebook", "instagram", "pinterest", "google_business", "x", "threads", "tiktok", "youtube"];
+const networks = DAILY_NETWORKS;
 const money = n => Number(n).toFixed(2);
 const titleOf = s => String(s ?? "").replace(/[\r\n\t\u0000-\u001f]/g," ").trim().slice(0,150);
 
@@ -20,15 +19,6 @@ function endOfWindow(now, day) {
     if (open(mid)) lo = mid; else hi = mid;
   }
   return new Date(hi).toISOString();
-}
-
-function linkFor(row, day, network) {
-  const u = new URL(productPath(row.id), SITE_ORIGIN);
-  u.searchParams.set("utm_source", network);
-  u.searchParams.set("utm_medium", "social");
-  u.searchParams.set("utm_campaign", "daily_edit_" + day.replace(/-/g,""));
-  u.searchParams.set("ref",row.product.marketerId);
-  return u.href;
 }
 
 export function buildDailyEditShare(doc, products, {now = Date.now()} = {}) {
@@ -69,15 +59,16 @@ export function buildDailyEditShare(doc, products, {now = Date.now()} = {}) {
     return {
       id: row.id, title, images: row.images, priceILS: Number(row.product.price), checkedAt: row.reason.priceCheckedAt,
       medianILS: median, compared: row.reason.proof.compared, orders30d: row.reason.proof.orders30d, weeklyRisePct: row.reason.proof.weeklyRisePct, posts: Object.fromEntries(networks.map(net => {
-        const url = linkFor(row,day,net);
+        const url = dailyCampaignLink(row.id,row.product.marketerId,day,net);
         // X needs a compact caption. Keep the disclosure, the dated comparison
         // and the exact link; never shorten by removing the advertising label.
-        const xHe = `#פרסומת · קישור שותפים | ${row.label.he} | ₪${money(row.product.price)} ב־${day}, ${pct}% מתחת לחציון שנבדק.
+        const xHe = `#פרסומת · קישור שותפים | ₪${money(row.product.price)} ב־${day}, ${pct}% מתחת לחציון שנבדק.
 ${url}`;
-        const xEn = `#ad · affiliate link | ${row.label.en} | ILS ${money(row.product.price)} on ${day}, ${pct}% below checked median.
+        const xEn = `#ad · affiliate link | ILS ${money(row.product.price)} on ${day}, ${pct}% below checked median.
 ${url}`;
+        if (net === "x" && ([...xHe].length > 280 || [...xEn].length > 280)) return null;
         return [net,{url,he:net === "x" ? xHe : [...he,url].join("\n"),en:net === "x" ? xEn : [...en,url].join("\n"),status:"PREPARED_NOT_SENT"}];
-      }))
+      }).filter(Boolean))
     };
   });
   return out("PREPARED",{visible:rows.length, validUntil:endOfWindow(now,day),picks});

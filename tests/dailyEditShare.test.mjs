@@ -9,6 +9,19 @@ import { Script } from "node:vm";
 import { kitPage } from "../scripts/marketing/whatsapp-kit.mjs";
 import { evidenceDay } from "../src/lib/growth/dailyTrendEvidence.js";
 
+// Extract the single plain inline script from our own generated fixture only.
+function inlineScript(html) {
+  const matches = [...html.matchAll(/<script\s*>([\s\S]*?)<\/script\s*>/gi)];
+  assert.equal(matches.length, 1, "expected one inline script in the share page");
+  return matches[0][1];
+}
+
+test("share fixture accepts mixed-case tags and rejects ambiguous scripts", () => {
+  assert.equal(inlineScript("<SCRIPT>main()</sCrIpT>"), "main()");
+  assert.throws(() => inlineScript("<script>a()</script><SCRIPT>b()</SCRIPT>"));
+  assert.throws(() => inlineScript("<script src='external.js'></script>"));
+});
+
 const now = Date.parse("2026-12-18T10:00:00Z"); // Friday noon in Israel
 const owner = {id:"owner",slug:"alyostyle"};
 const image = "https://ae-pic-a1.aliexpress-media.com/kf/real.jpg";
@@ -101,14 +114,14 @@ test("standalone verified sharing covers every channel and the WhatsApp kit link
   assert.equal((html.match(/class="verified-open"/g)||[]).length,4);
   assert.match(html,/data-verified-from=/);
   assert.match(html,/data-verified-until=/);
-  assert.doesNotThrow(()=>new Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]));
+  assert.doesNotThrow(()=>new Script(inlineScript(html)));
   assert.match(kitPage({day:"20261218",posts:[]},{verifiedPage:true}),/\.\.\/drop\/verified\.html/);
   assert.doesNotMatch(kitPage({day:"20261218",posts:[]}),/verified\.html/);
 });
 
 test("the built share controls report real copy success and reject expired clicks", async () => {
   const kit=buildDailyEditShare(doc(),[item],{now}), html=verifiedSharePage(kit);
-  const js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const js=inlineScript(html);
   let time=now, reject=false, copyCalls=0, opened=[];
   const status={textContent:""}, copyStatus={textContent:""}, text={value:kit.picks[0].posts.whatsapp.he, select(){}};
   const field={querySelector(sel){return sel==="textarea"?text:copyStatus}};
@@ -131,7 +144,7 @@ test("the built share controls report real copy success and reject expired click
 
 test("the built share gallery reflows after photo errors, promotes the surviving alt, and hides empty galleries",()=>{
   const kit=buildDailyEditShare(doc(),[item],{now}),html=verifiedSharePage(kit);
-  const js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const js=inlineScript(html);
   const remaining=[];
   const gallery={dataset:{count:"3"},querySelectorAll(){return remaining}};
   const photo=(alt,broken=false)=>({alt,complete:broken,naturalWidth:broken?0:300,closest(){return remaining.includes(this)?gallery:null},addEventListener(_event,fn){this.fail=fn},remove(){remaining.splice(remaining.indexOf(this),1)}});

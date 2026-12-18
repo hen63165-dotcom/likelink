@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { open as openVault, seal as sealVault } from "../../memory/lib/vault.js";
 import { edgeLines, edgeVerdict, gradeBook, sealNewest, sheetOf } from "../../research/lib/edgeSeal.js";
+import { verifyEdgeBook, requireCheckpoints } from "./verify-edge-book.mjs";
 import { loadMemory } from "./winner-study.mjs";
 
 const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -22,9 +23,12 @@ export function run({ workDir, repo, env = process.env, log = console.log, exec 
   let book = {};
   if (assets.includes(FILE)) {
     exec(["release", "download", "product-memory", "--repo", repo, "--pattern", FILE, "--dir", workDir, "--clobber"]);
-    book = openVault(readFileSync(join(workDir, FILE)), secret).sheets || {};
+    book = openVault(readFileSync(join(workDir, FILE)), secret).sheets;
+    verifyEdgeBook(book);
   }
+  if (write) requireCheckpoints(book);
   const { book: next, sealed } = sealNewest(book, byDay);
+  if (Object.keys(next).length) verifyEdgeBook(next);
   for (const l of edgeLines(edgeVerdict(gradeBook(next, byDay)), sealed)) log(l);
   // A look back, never the test: the same lists made for every past morning from its own readings, graded the same way.
   const past = {};
@@ -38,8 +42,8 @@ export function run({ workDir, repo, env = process.env, log = console.log, exec 
     const back = join(workDir, "readback");
     mkdirSync(back, { recursive: true });
     exec(["release", "download", "product-memory", "--repo", repo, "--pattern", FILE, "--dir", back, "--clobber"]);
-    const kept = openVault(readFileSync(join(back, FILE)), secret).sheets?.[sealed.d];
-    const ok = kept?.sha === sealed.sha && Object.keys(openVault(readFileSync(join(back, FILE)), secret).sheets || {}).length === Object.keys(next).length;
+    const readBack = openVault(readFileSync(join(back, FILE)), secret).sheets;
+    const ok = verifyEdgeBook(readBack, next);
     log(`edge read back ${sealed.d}: ${ok ? "OK, the kept sheet matches sha256 " + sealed.sha : "MISMATCH"}`);
     if (!ok) throw new Error("edge sheets read back differ from what was sealed");
   }
