@@ -1,11 +1,12 @@
-import {snapshot,shadowRank,judge} from './genesisShadow.mjs';
+import {judge} from './genesisShadow.mjs';
+import {indexedRank} from './genesisIndex.mjs';
 // Historical exploratory replay, never prospective proof.
 export function replay(rows,{cutoffs,horizon=7,limit=24,growth=0.2}={}) {
   if(!Array.isArray(cutoffs)||!cutoffs.length||new Set(cutoffs).size!==cutoffs.length||!Number.isInteger(horizon)||horizon<1||horizon>30) throw new TypeError('invalid replay plan');
   const totals=Object.fromEntries(['genesis','popularity','momentum'].map(k=>[k,{hits:0,misses:0,unknown:0,total:0}]));
   const records=[];
-  for(const cutoff of [...cutoffs].sort()){
-    const prediction=shadowRank(rows,cutoff,limit);
+  for(const prediction of indexedRank(rows,cutoffs,limit)){
+    const {cutoff}=prediction;
     const outcomeDay=new Date(Date.parse(cutoff)+horizon*86400000).toISOString().slice(0,10);
     const result=judge(prediction,rows,outcomeDay,growth);
     records.push({prediction,outcomeDay,results:result.results});
