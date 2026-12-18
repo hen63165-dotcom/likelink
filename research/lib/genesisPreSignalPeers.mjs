@@ -12,10 +12,11 @@ export function peerSignal(byDay,cutoff,{limit=20}={}){
  if(!groups.has(band))groups.set(band,[]);groups.get(band).push({id,pace});
  }
  const picks=[];
- for(const p of raw.picks){
+ for(const p of raw.candidates){
  const base=byDay[days[0]]?.o?.[p.id];const peers=(groups.get(Math.floor(Math.log10(base)))||[]).filter(x=>x.id!==p.id);
  if(peers.length<20)continue;
- const relative=p.pace-median(peers.map(x=>x.pace));if(relative<=0)continue;
+ const ownPace=(Math.log1p(p.base)-Math.log1p(base))/3;
+ const relative=ownPace-median(peers.map(x=>x.pace));if(relative<=0)continue;
  picks.push({...p,relative,peerCount:peers.length,peerScore:p.score*relative});
  }
  picks.sort((a,b)=>b.peerScore-a.peerScore||a.id.localeCompare(b.id));
