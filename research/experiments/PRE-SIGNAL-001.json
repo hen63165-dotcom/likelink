@@ -1,0 +1,26 @@
+{
+  "id": "PRE-SIGNAL-001",
+  "status": "PROPOSED_NOT_REGISTERED",
+  "hypothesis": "Product-relative acceleration and peer-relative ranking improve seven-day rolling order-count doubling prediction",
+  "comparators": [
+    "reconstructed radar",
+    "preSignal",
+    "peerSignal"
+  ],
+  "budget": 20,
+  "horizonDays": 7,
+  "primary": "first selection per listing, common eligibility and equal budget",
+  "missing": "report lower and upper precision bounds",
+  "targets": {
+    "relativePrecisionGain": 0.5,
+    "medianLeadDays": 2
+  },
+  "requirements": [
+    "freeze candidate rules before prospective data",
+    "independent timestamp verification",
+    "same outcome definition and archive",
+    "dependence-aware inference and coverage",
+    "no production promotion without independent review"
+  ],
+  "results": null
+}
