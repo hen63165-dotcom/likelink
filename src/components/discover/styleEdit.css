@@ -108,3 +108,11 @@
 @media (prefers-reduced-motion:reduce) {
   .ll-style-edit *, .ll-style-edit *::before, .ll-style-edit *::after {scroll-behavior:auto;transition:none;animation:none;}
 }
+
+/* The full catalog reuses its edit cards; controls are keyboard accessible. */
+.ll-style-catalog-tools { margin-block-end: 18px; display:grid; gap:10px; }
+.ll-style-catalog-tools p { margin:0; color:var(--edit-muted); font-weight:650; font-size:14px; }
+.ll-style-catalog-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.ll-style-catalog-filters button, .ll-style-load { border:1px solid var(--edit-line); border-radius:8px; padding:9px 15px; min-height:44px; color:var(--edit-text); background:var(--edit-card); font:inherit; font-weight:650; cursor:pointer; }
+.ll-style-catalog-filters button[aria-pressed="true"] { background:var(--edit-action);color:var(--edit-action-ink);border-color:var(--edit-action); }
+.ll-style-load { display:block; margin:20px auto 0; }

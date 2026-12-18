@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 import { listedFromSnapshot } from "../prerender-products.mjs";
 import { buildDrop, pickProduct } from "../../src/lib/growth/dailyDrop.js";
 import { buildDailyEditShare } from "../../src/lib/v2/dailyEditShare.js";
+import { buildDailyCatalog } from "../../src/lib/v2/dailyCatalog.js";
 import { buildCreatorPost } from "../../src/lib/growth/recruit.js";
 import { parseTrendsRss } from "../../src/lib/growth/likeloop.js";
 import { currentMoment } from "../../src/lib/moments.js";
@@ -193,25 +194,28 @@ export async function writeDailyDrop({ dist = "dist", now = Date.now(), fetchImp
   try { if (existsSync(snapshot)) doc = JSON.parse(readFileSync(snapshot, "utf8")); } catch { /* unavailable */ }
   const products = doc ? listedFromSnapshot(doc).products.map((x) => x.product) : [];
   const dailyEdit = buildDailyEditShare(doc,products,{now});
+  const catalog = buildDailyCatalog(doc,products,{now});
   const out = join(dist, "drop");
   mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, "daily-catalog.json"), `${JSON.stringify(catalog, null, 1)}\n`);
   writeFileSync(join(out, "verified.json"), `${JSON.stringify(dailyEdit, null, 1)}\n`);
   writeFileSync(join(out, "verified.html"), verifiedSharePage(dailyEdit));
-  if (!doc || !existsSync(reelsIndex)) return { written: false, reason: "no catalog copy or reels feed in dist", dailyEdit: dailyEdit.status };
+  if (!doc || !existsSync(reelsIndex)) return { written: false, reason: "no catalog copy or reels feed in dist", dailyEdit: dailyEdit.status, dailyCatalog: {status:catalog.status,verified:catalog.verified,examined:catalog.examined,rejected:catalog.rejected} };
   const reels = JSON.parse(readFileSync(reelsIndex, "utf8")).reels || [];
   const trends = await readTrends(fetchImpl);
   const moment = currentMoment(now);
   const pick = pickProduct({ products, reels, trends, moment, now });
-  if (!pick) return { written: false, reason: "no product with a video", dailyEdit: dailyEdit.status };
+  if (!pick) return { written: false, reason: "no product with a video", dailyEdit: dailyEdit.status, dailyCatalog: {status:catalog.status,verified:catalog.verified,examined:catalog.examined,rejected:catalog.rejected} };
   const drop = buildDrop({ ...pick, moment, now });
   const creators = buildCreatorPost({ now });
   writeFileSync(join(out, "index.html"), dropPage(drop, { trends, creators, dailyEdit }));
   writeFileSync(join(out, "today.json"), `${JSON.stringify({ ...drop, creators, trendsRead: trends.length, dailyEdit }, null, 1)}\n`);
-  return { written: true, product: drop.product.id, reason: drop.reason, trends: trends.length, dailyEdit: dailyEdit.status };
+  return { written: true, product: drop.product.id, reason: drop.reason, trends: trends.length, dailyEdit: dailyEdit.status, dailyCatalog: {status:catalog.status,verified:catalog.verified,examined:catalog.examined,rejected:catalog.rejected} };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const r = await writeDailyDrop({ dist: process.argv[2] || "dist" });
   console.log(r.written ? `daily-drop: ${r.product} (${r.reason}; ${r.trends} trend(s) read)` : `daily-drop: skipped (${r.reason})`);
+  console.log("daily-catalog:", JSON.stringify(r.dailyCatalog));
   console.log(`daily-edit-share: ${r.dailyEdit || "UNKNOWN"} (prepared only; nothing sent)`);
 }

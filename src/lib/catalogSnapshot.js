@@ -96,7 +96,9 @@ export async function snapshotDailyEditData({ fetchImpl } = {}) {
   if (!Array.isArray(rows) || !Array.isArray(marketers)) return { available: false, ownerId: null, products: [] };
   const owners = marketers.filter(m => typeof m?.id === "string" && m.id && m.slug === "alyostyle");
   const ownerId = owners.length === 1 ? owners[0].id : null;
-  return { available: true, ownerId, products: rows.filter(p => p?.dailyTrendEvidence) };
+  // Keep the whole copy for shared-link and ambiguous-ID checks, even when
+  // another record has no receipt of its own. Still one cached static read.
+  return { available: true, ownerId, products: rows };
 }
 
 /** True once `key` was answered from the snapshot during this visit. */

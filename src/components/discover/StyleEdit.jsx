@@ -5,7 +5,7 @@ import { EditorialProductImage } from "./EditorialImage.jsx";
 import { productPath } from "../../lib/acquisition.js";
 import { snapshotDailyEditData } from "../../lib/catalogSnapshot.js";
 import { evidenceDay } from "../../lib/growth/dailyTrendEvidence.js";
-import { styleEdit, editPhotoKey, visibleEditRows } from "../../lib/v2/styleEdit.js";
+import { styleEdit, styleEditReport, dailyCatalogGroups, editPhotoKey, visibleEditRows } from "../../lib/v2/styleEdit.js";
 import "./styleEdit.css";
 
 function EditImage({ src, alt = "", onFailure, ...props }) {
@@ -48,7 +48,7 @@ function EditCard({ row, onFailure }) {
 }
 
 /** Existing public graph plus the already cached deployment proof copy. No store or database requests. */
-export function StyleEdit({ graph, id = "style-edit", max = 4, more = true }) {
+export function StyleEdit({ graph, id = "style-edit", max = 4, more = true, fullCatalog = false }) {
   const { L, lang } = useL();
   const products = graph?.products;
   const [proofData, setProofData] = useState(null);
@@ -64,25 +64,43 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true }) {
     document.addEventListener("visibilitychange", update);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
-  const rows = useMemo(() => styleEdit(products, { max, proofProducts: proofData?.available === true ? proofData.products : [], ownerId: proofData?.available === true ? proofData.ownerId : null }), [products, max, day, proofData]);
+  const rows = useMemo(() => {
+    const options = { max, proofProducts: proofData?.available === true ? proofData.products : [], ownerId: proofData?.available === true ? proofData.ownerId : null };
+    return fullCatalog ? styleEditReport(products,options).rows : styleEdit(products,options);
+  }, [products, max, day, proofData, fullCatalog]);
   const [failedPhotos,setFailedPhotos] = useState(() => new Set());
   const markFailure = useCallback(key => setFailedPhotos(prev => prev.has(key) ? prev : new Set([...prev,key])), []);
   const visible = useMemo(() => visibleEditRows(rows,failedPhotos),[rows,failedPhotos]);
+  const groups = useMemo(() => dailyCatalogGroups(visible), [visible]);
+  const [group,setGroup] = useState("all");
+  const [shown,setShown] = useState(12);
+  const activeGroup = groups.some(g=>g.id===group) ? group : "all";
+  const filtered = fullCatalog && activeGroup!=="all" ? visible.filter(r=>r.group===activeGroup) : visible;
+  const pageRows = fullCatalog ? filtered.slice(0,shown) : filtered;
+  const selectGroup = key => { setGroup(key);setShown(12); };
   const pending = proofData === null || !Array.isArray(products);
   const available = proofData?.available === true;
   const hasOwner = Boolean(proofData?.ownerId);
   const status = pending ? "reading" : !available ? "unavailable" : !hasOwner ? "unattributed" : visible.length ? "ready" : rows.length ? "photos-unavailable" : "empty";
   return (
-    <section className="ll-style-edit" data-size={max > 4 ? "wide" : "standard"} data-proof-status={status} aria-labelledby={`${id}-title`} id={id}>
+    <section className="ll-style-edit" data-size={fullCatalog || max > 4 ? "wide" : "standard"} data-proof-status={status} aria-labelledby={`${id}-title`} id={id}>
       <div className="ll-style-top">
         <div>
           <p className="ll-style-kicker" lang="en" dir="ltr">LIKELINK / THE DAILY EDIT</p>
-          <h2 id={`${id}-title`}>{L("המציאות של היום", "Today's discoveries")}</h2>
+          <h2 id={`${id}-title`}>{fullCatalog ? L("קטלוג הטרנדים המאומתים","Verified trend catalog") : L("המציאות של היום", "Today's discoveries")}</h2>
           <p className="ll-style-intro">{L("ביקוש עולה שנמדד, תמונות שנבדקו ומחיר נמוך לפחות ב־10% מחציון המודעות שנבדקו באותו סגנון. שביעות רצון של 95% לפחות לפי דיווח החנות.", "Measured rising demand, screened photos and a price at least 10% below the median of checked listings of the same style. At least 95% store-reported satisfaction.")}</p>
         </div>
         {more ? <Go to="/trends" className="ll-style-all">{L("לכל הטרנדים", "All trends")}{lang === "he" ? <ArrowLeft size={19} aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}</Go> : <Go to="/products" className="ll-style-all">{L("לכל המוצרים", "All products")}{lang === "he" ? <ArrowLeft size={19} aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}</Go>}
       </div>
-      {visible.length ? <ul className="ll-style-grid">{visible.map((row) => <EditCard key={row.id} row={row} onFailure={markFailure} />)}</ul> : <div className="ll-style-empty">
+      {fullCatalog && visible.length > 0 ? <div className="ll-style-catalog-tools">
+        <p role="status">{L(`${visible.length} בחירות מאומתות · ${groups.length} קטגוריות`,`${visible.length} verified picks · ${groups.length} categories`)}</p>
+        <div role="group" aria-label={L("סינון קטגוריה","Filter by category")} className="ll-style-catalog-filters">
+          <button type="button" aria-pressed={activeGroup==="all"} onClick={()=>selectGroup("all")}>{L("הכל","All")} ({visible.length})</button>
+          {groups.map(g=><button type="button" key={g.id} aria-pressed={activeGroup===g.id} onClick={()=>selectGroup(g.id)}>{L(...g.label)} ({g.count})</button>)}
+        </div>
+      </div> : null}
+      {visible.length ? <><ul className="ll-style-grid">{pageRows.map((row) => <EditCard key={row.id} row={row} onFailure={markFailure} />)}</ul>
+        {fullCatalog && filtered.length>shown ? <button type="button" className="ll-style-load" onClick={()=>setShown(n=>n+12)}>{L("עוד בחירות מאומתות","More verified picks")} ({filtered.length-shown})</button> : null}</> : <div className="ll-style-empty">
         <div role="status" className="ll-style-empty-copy">
           <strong>{pending ? L("קוראים את הראיות", "Checking the evidence") : !available ? L("הראיות אינן זמינות כרגע", "Evidence temporarily unavailable") : !hasOwner ? L("ממתינים לאימות שיוך השותף", "Awaiting affiliate attribution") : status === "photos-unavailable" ? L("תמונות הבחירות אינן זמינות כרגע", "Verified picks’ photos unavailable") : L("עדיין אין בחירה מאומתת מהיום", "No verified pick for today yet")}</strong>
           <p>{pending ? L("טוענים את העותק המאומת.", "Loading the trusted copy.") : !available || !hasOwner ? L("המדף ייפתח רק לאחר אימות הנתונים.", "The edit opens only after the data is verified.") : status === "photos-unavailable" ? L("לא נציג תמונה חלופית לא מאומתת. אפשר לבדוק מוצר בינתיים.", "We do not substitute an unverified photo. You can still check an item.") : L("כשמוצר יעבור את כל הבדיקות, הוא יופיע כאן. בינתיים אפשר לבדוק מוצר שמעניין אותך.", "A product appears here once it passes every check. Meanwhile, you can check an item you have in mind.")}</p>
