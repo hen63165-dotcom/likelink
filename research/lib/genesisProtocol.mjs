@@ -5,7 +5,9 @@ const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 export function prepareSheet(rows,cutoff){
   const prediction=shadowRank(rows,cutoff,protocol.limit);
   const outcomeDay=new Date(Date.parse(cutoff)+protocol.horizon*86400000).toISOString().slice(0,10);
-  const body={protocol:{...protocol},prediction,outcomeDay};
+  const selected=new Set([...prediction.genesis,...prediction.popularity,...prediction.momentum]);
+  const baseline=prediction.candidates.filter(c=>selected.has(c.id)).map(c=>({id:c.id,day:cutoff,orders:c.orders}));
+  const body={protocol:{...protocol},prediction,outcomeDay,baseline};
   return {body,sha:hash(body)};
 }
 // A digest detects edits only against an independently retained original digest.
@@ -17,5 +19,7 @@ export function gradeSheet(sheet,rows,{expectedSha,observedThrough}={}){
   const target=new Date(Date.parse(prediction.cutoff)+protocol.horizon*86400000).toISOString().slice(0,10);
   if(target!==outcomeDay) throw new Error('target mismatch');
   if(typeof observedThrough!=='string'||observedThrough<target) return {status:'PENDING'};
-  return {status:'EXPERIMENTAL',...judge(prediction,rows,target,protocol.growth)};
+  if(!Array.isArray(sheet.body.baseline)) throw new Error('missing sealed baseline');
+  const evaluationRows=[...sheet.body.baseline,...rows.filter(r=>r?.day===target)];
+  return {status:'EXPERIMENTAL',...judge(prediction,evaluationRows,target,protocol.growth)};
 }
