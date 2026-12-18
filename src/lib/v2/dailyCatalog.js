@@ -5,6 +5,17 @@ import { styleEditReport, dailyCatalogGroups } from "./styleEdit.js";
 import { evidenceDay } from "../growth/dailyTrendEvidence.js";
 import { dailyCampaignLink } from "./dailyCampaign.js";
 
+// The existing gates in styleEditReport run in a fixed order: the commercial ones first (an approved owner item, a
+// unique id, identity and showcase, its own unshared affiliate link, the store's API price in ILS read within 7 days),
+// then the day's demand receipt. A product rejected only at the receipt has passed every commercial check; it is
+// counted here apart and labelled, never shown or posted as verified, and its demand stays NOT_ESTABLISHED.
+export const COMMERCIAL_GATES = Object.freeze(["NOT_APPROVED_OWNER_ITEM", "AMBIGUOUS_ID", "IDENTITY_OR_SHOWCASE", "INVALID_AFFILIATE_LINK", "SHARED_AFFILIATE_LINK", "PRICE_MISSING_STALE_OR_CURRENCY"]);
+export function commercialChecks(report) {
+  if (!Number.isInteger(report?.examined)) return null;
+  const failed = COMMERCIAL_GATES.reduce((s, k) => s + (report.rejected?.[k] || 0), 0);
+  return { passed: report.examined - failed, failed, priceWindowDays: 7, demand: "NOT_ESTABLISHED", note: "identity, own affiliate link and a store ILS price within 7 days; not a demand claim" };
+}
+
 export function buildDailyCatalog(doc, products, {now = Date.now()} = {}) {
   const day = evidenceDay(now);
   const raw = doc?.keys?.["marketplace:products"];
@@ -20,7 +31,7 @@ export function buildDailyCatalog(doc, products, {now = Date.now()} = {}) {
   const owners = marketers.filter(m=>m?.slug==="alyostyle" && typeof m.id==="string" && m.id);
   if (owners.length!==1) return out("OWNER_UNVERIFIED");
   const report = styleEditReport(products,{now,proofProducts:raw,ownerId:owners[0].id});
-  return out(report.status, {examined:report.examined,verified:report.rows.length,rejected:report.rejected,
+  return out(report.status, {examined:report.examined,verified:report.rows.length,rejected:report.rejected,commercialChecks:commercialChecks(report),
     groups:dailyCatalogGroups(report.rows),
     items: report.rows.map(r=>{
       const proof=r.reason.proof;

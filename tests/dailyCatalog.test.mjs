@@ -125,3 +125,13 @@ test("a failed lead photo never promotes a previously used lead into another car
   assert.notEqual(visible[0].images[0],visible[1].images[0]);
   assert.equal(visible[1].images[0],rows[1].images[2]);
 });
+
+test("commercial checks are counted apart from demand, from the existing gate order only", async () => {
+  const { commercialChecks, COMMERCIAL_GATES } = await import("../src/lib/v2/dailyCatalog.js");
+  const r = commercialChecks({ examined: 149, rejected: { NO_CURRENT_RECEIPT: 132, PRICE_MISSING_STALE_OR_CURRENCY: 12, IDENTITY_OR_SHOWCASE: 5 } });
+  assert.equal(r.passed, 132);
+  assert.equal(r.failed, 17);
+  assert.equal(r.demand, "NOT_ESTABLISHED");
+  assert.ok(!COMMERCIAL_GATES.includes("NO_CURRENT_RECEIPT") && !COMMERCIAL_GATES.includes("RECEIPT_OR_RECORD_MISMATCH"), "the demand receipt is never a commercial check");
+  assert.equal(commercialChecks(null), null);
+});
