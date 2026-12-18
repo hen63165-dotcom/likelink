@@ -1,22 +1,23 @@
+import {peerSignal} from './genesisPreSignalPeers.mjs';
 import {preSignal} from './genesisPreSignal.mjs';
 import {firstSeen,morning,WS} from './winnerStudy.js';
 import {gradeList} from './genesisChallenge.mjs';
 export function preSignalReplay(byDay){
  const days=Object.keys(byDay).sort(),first=firstSeen(byDay),memStart=days[0];
- const seen={preSignal:new Set(),radar:new Set()}, totals=Object.fromEntries(Object.keys(seen).map(s=>[s,{picks:0,graded:0,hits:0}]));
+ const seen={preSignal:new Set(),peerSignal:new Set(),radar:new Set()}, totals=Object.fromEntries(Object.keys(seen).map(s=>[s,{picks:0,graded:0,hits:0}]));
  let mornings=0;
  for(const d of days.slice(14)){
  const target=new Date(Date.parse(d)+WS.h*86400000).toISOString().slice(0,10);
  if(!byDay[target])continue;
  const m=morning(byDay,d,{first,memStart});if(!m)continue;
  const pool=new Set(m.rows.map(r=>r.id));
- const lists={preSignal:preSignal(byDay,d).picks.map(p=>p.id).filter(id=>pool.has(id)),radar:m.lists.rank.map(r=>r.id)};
+ const lists={preSignal:preSignal(byDay,d).picks.map(p=>p.id).filter(id=>pool.has(id)),peerSignal:peerSignal(byDay,d).picks.map(p=>p.id).filter(id=>pool.has(id)),radar:m.lists.rank.map(r=>r.id)};
  mornings++;
  for(const [side,ids] of Object.entries(lists)){
  const unique=ids.filter(id=>!seen[side].has(id));unique.forEach(id=>seen[side].add(id));
  const g=gradeList(m,unique);for(const k of ['picks','graded','hits'])totals[side][k]+=g[k];
  }
  }
- for(const t of Object.values(totals)){t.precision=t.graded?t.hits/t.graded:null;t.coverage=t.picks?t.graded/t.picks:null;t.unknown=t.picks-t.graded;}
+ for(const t of Object.values(totals)){t.precision=t.graded?t.hits/t.graded:null;t.coverage=t.picks?t.graded/t.picks:null;t.unknown=t.picks-t.graded;t.lower=t.picks?t.hits/t.picks:null;t.upper=t.picks?(t.hits+t.unknown)/t.picks:null;}
  return {mornings,totals,experimental:true,retrospectiveExploration:true,superiorityProven:false,storeCalls:0};
 }
