@@ -6,7 +6,7 @@
 // Bump LEGAL_VERSION whenever any user-facing text changes materially: users
 // who accepted an older version are asked to accept again before paying.
 
-export const LEGAL_VERSION = "2026-12-16";
+export const LEGAL_VERSION = "2026-12-18";
 export const LEGAL_LAST_UPDATED = "27 בנובמבר 2026";
 
 export const LEGAL_DOCS = Object.freeze([

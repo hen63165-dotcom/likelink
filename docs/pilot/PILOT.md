@@ -33,5 +33,5 @@ active code on average, within 28 days of the first visit. Below it the report s
 ## Limits
 
 - 20 participants measure use, not significance; nothing here proves the radar's forecasts.
-- The privacy page names the pilot code (cookies, browser storage). The legal version is bumped together with the
-  next server update, so acceptance on the live server never breaks.
+- The privacy page names the pilot code (cookies, browser storage). Legal version 2026-12-18 carries it, bumped
+  together with the server's update so acceptance on the live server stays in step.
