@@ -119,6 +119,30 @@ export function createDecision(args) {
   return { ...d, line: angle ? `${line} ${angle}` : line, angle, next: CREATE_NEXT[d.code] };
 }
 
+/**
+ * The importer's conclusion (18.12; the owner: "for an importer: is demand starting to grow?"): the same decision as
+ * the seller's, from the same measurements in the same order, framed on the one thing an importer asks — the item's
+ * own orders and their weekly direction — with a next step sized for stock bought in bulk. No measurement or line of
+ * its own; a rise is a week's measurement, never a forecast.
+ */
+export const IMPORT_TITLE = Object.freeze({
+  FALLING: "הביקוש נחלש השבוע", RISING: "הביקוש צומח השבוע", STABLE: "הביקוש יציב השבוע",
+  ZERO: "אפס הזמנות ב־30 יום", FEW: "ביקוש ראשון וקטן", BUYERS: "יש ביקוש, הכיוון בדרך למדידה",
+});
+export const IMPORT_NEXT = Object.freeze({
+  FALLING: "לפני הזמנת מלאי כדאי לחכות לשבוע שבו ההזמנות חוזרות לעלות.",
+  RISING: "שבוע אחד של עלייה הוא סימן ראשון: הזמנה קטנה לבדיקה, ובדיקה חוזרת בעוד שבוע לפני כמות גדולה.",
+  STABLE: "ביקוש יציב: כדאי לבדוק מחיר ובידול מול המוכרים לפני הזמנה.",
+  ZERO: "מודעה חדשה מתחילה מאפס: כדאי לחכות להזמנות ראשונות לפני מלאי.",
+  FEW: "ביקוש קטן: כדאי לעקוב שבוע אחרי הכיוון לפני הזמנה.",
+  BUYERS: "יש הזמנות: הכיוון השבועי יגיד אם הן צומחות. הרדאר מודד אותו כל בוקר מרגע המעקב.",
+});
+export function importDecision(args) {
+  const d = sellDecision(args);
+  if (!IMPORT_TITLE[d.code]) return d;
+  return { ...d, title: IMPORT_TITLE[d.code], next: IMPORT_NEXT[d.code] };
+}
+
 /** The direction light, from the item's own weekly order pace on the radar (null: the radar has not read it). */
 export function directionLight(weekPct) {
   if (!Number.isFinite(weekPct)) return { id: "direction", tone: "pending", label: "כיוון", text: "נמדד ברגע שהרדאר עוקב אחרי המוצר" };
@@ -136,7 +160,7 @@ export function oneAnswer({ verdict = "OK", deal = null, hype = null, weekPct = 
   // For a seller the price is a fact beside the answer, never a green or red light of its own (14.12, the audit:
   // a green price light stood beside "the demand weakens").
   const p0 = priceLight(deal);
-  const maker = role === "sell" || role === "create";
+  const maker = role === "sell" || role === "create" || role === "import";
   const price = maker && (p0.tone === "good" || p0.tone === "warn") ? { ...p0, tone: "fair" } : p0;
   const market = marketLight(hype, { role });
   const direction = directionLight(weekPct);
@@ -144,6 +168,7 @@ export function oneAnswer({ verdict = "OK", deal = null, hype = null, weekPct = 
   if (verdict === "LOOK") return { tone: "warn", title: role === "create" ? "כדאי לבדוק לפני שמפרסמים" : "כדאי לבדוק לפני שקונים", line: "בשם המוצר מופיע מותג, דמות או מפורסם. הפרטים למטה.", lights };
   if (role === "create") return { ...createDecision({ hype, market, direction, weekPct }), lights };
   if (role === "sell") return { ...sellDecision({ hype, market, direction, weekPct }), lights };
+  if (role === "import") return { ...importDecision({ hype, market, direction, weekPct }), lights };
   if (price.tone === "good") return { tone: "good", title: "שווה לקנות עכשיו", line: "המחיר היום מתחת למחיר הרגיל שהרדאר רשם.", lights };
   if (price.tone === "warn") return { tone: "warn", title: "כדאי לחכות", line: "המחיר היום מעל המחיר הרגיל שהרדאר רשם.", lights };
   if (price.tone === "fair") return { tone: "fair", title: "המחיר הרגיל", line: "אפשר לקנות בנחת: זה המחיר שהרדאר רושם בדרך כלל.", lights };

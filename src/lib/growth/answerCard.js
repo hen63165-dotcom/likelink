@@ -12,10 +12,11 @@
 
 import { oneAnswer, demandState } from "./oneAnswer.js";
 import { lifecycleView, LIFECYCLE } from "../keys/commercial.js";
+import { adviceRecordLine } from "./adviceRecord.js";
 
 const LIFECYCLE_MIN = { readings: LIFECYCLE.minReadings, span: LIFECYCLE.minSpan };
 
-export const ANSWER = Object.freeze({ version: "answer-1", roles: Object.freeze(["buy", "sell", "create"]) });
+export const ANSWER = Object.freeze({ version: "answer-1", roles: Object.freeze(["buy", "sell", "create", "import", "agent"]) });
 
 const PRICE_READ = new Set(["REAL_LOW", "LOWER", "RAISED", "HIGHER", "SAME", "DROPPED"]);
 const MARKET_UNREAD = new Set(["MEASURING", "OTHER_KIND"]);
@@ -53,11 +54,42 @@ export function stageOf(radar) {
 /** The card the page draws: oneAnswer's conclusion plus the coverage count and the stage; null for a stopped item. */
 export function answerCard({ verdict = "OK", deal = null, hype = null, weekPct = null, role = "buy", radar = null } = {}) {
   const r = ANSWER.roles.includes(role) ? role : "buy";
+  if (r === "agent") return agentCard({ verdict, deal, hype, weekPct, radar });
   const a = oneAnswer({ verdict, deal, hype, weekPct, role: r });
   if (!a) return null;
   const coverage = evidenceCoverage({ deal, hype, weekPct });
   const stage = stageOf(radar);
-  return { ...a, role: r, coverage, stage, support: supportOf(a, coverage, stage) };
+  const record = r === "buy" && verdict === "OK" ? adviceRecordLine(deal?.state) : null;
+  return { ...a, role: r, coverage, stage, support: supportOf(a, coverage, stage), ...(record ? { record } : {}) };
+}
+
+/**
+ * The AI agent's question (18.12; the owner: "for an AI agent: is there enough evidence to recommend it?"). It
+ * never adds a verdict of its own: it reads the buyer's and the seller's cards from the same measurements and says
+ * whether an agent may pass a recommendation on. RECOMMENDABLE only when every measurement behind the answer was
+ * measured (support FULL), the check found no brand or character (verdict OK) and the price light is good;
+ * a missing measurement is PARTIAL (say it with what is missing); none measured is NOT_ENOUGH_DATA.
+ */
+export function agentCard({ verdict = "OK", deal = null, hype = null, weekPct = null, radar = null } = {}) {
+  const buy = oneAnswer({ verdict, deal, hype, weekPct, role: "buy" });
+  if (!buy) return null;
+  const sell = oneAnswer({ verdict, deal, hype, weekPct, role: "sell" });
+  const coverage = evidenceCoverage({ deal, hype, weekPct });
+  const stage = stageOf(radar);
+  const support = supportOf(buy, coverage, stage);
+  const flagged = verdict === "LOOK";
+  const state = flagged ? "CHECK_FIRST" : support.state === "NOT_ENOUGH_DATA" ? "NOT_ENOUGH_DATA" : support.state === "FULL" && buy.tone === "good" ? "RECOMMENDABLE" : "PARTIAL";
+  const T = {
+    RECOMMENDABLE: ["good", "יש מספיק ראיות להמליץ", "כל המדידות שמאחורי התשובה נמדדו, והמחיר היום מתחת לרגיל שהרדאר רשם. סוכן יכול להמליץ ולצרף את המדידות."],
+    PARTIAL: ["fair", "הראיות חלקיות", "סוכן יכול לתאר את מה שנמדד, ולציין מה עוד חסר. המלצה מלאה מחכה למדידות החסרות."],
+    NOT_ENOUGH_DATA: ["pending", "המדידות עוד בדרך", "סוכן מחכה כאן: המדידות יגיעו בבדיקה הבאה."],
+    CHECK_FIRST: ["warn", "בדיקה לפני המלצה", "בשם המוצר מופיע מותג, דמות או מפורסם. סוכן מחכה לבדיקה של אדם."],
+  }[state];
+  return {
+    tone: T[0], title: T[1], line: T[2], code: state, basis: state === "RECOMMENDABLE" ? "OBSERVED_SIGNAL" : "INSUFFICIENT_DATA",
+    lights: buy.lights, missing: support.missing.map((p) => p.he), next: `לקונה: ${buy.title}. למוכר: ${sell?.title || "—"}.`,
+    role: "agent", coverage, stage, support, agent: { state, recommendable: state === "RECOMMENDABLE", buyer: buy.title, seller: sell?.title || null },
+  };
 }
 
 /**
@@ -185,6 +217,8 @@ export function publicAnswer(card, { itemId, measuredAt = null, site = "", api =
     role: card.role,
     language: "he",
     answer: { tone: card.tone, code: card.code || null, basis: card.basis || null, title: card.title, line: card.line, ...(card.angle ? { angle: card.angle } : {}), missing: card.missing || [], next: card.next || null },
+    ...(card.agent ? { agent: card.agent } : {}),
+    ...(card.record ? { record: { ...card.record, kind: "LOOK_BACK", experiment: "EXP-008" } } : {}),
     lights: card.lights.map((l) => ({ id: l.id, tone: l.tone, label: l.label, text: l.text })),
     stage: card.stage,
     // PARTIAL = a measurement behind the answer is missing; NOT_ENOUGH_DATA = none was measured. Read it before the title.
