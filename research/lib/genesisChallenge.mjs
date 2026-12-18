@@ -209,7 +209,7 @@ export function forwardLists(byDay, rows, d, { grades = [], failures = [] } = {}
   const L = listsOf(ghost, rows, d, { first, memStart, grades: known, failures: fails });
   if (!L) return null;
   const base = Object.fromEntries(L.m.rows.map((r) => [r.id, r.base]));
-  return { d, outcomeDay: L.T, lists: L.lists, base, learning: L.learning, veto: L.veto };
+  return { d, outcomeDay: L.T, lists: { ...L.lists, next: null }, base, learning: L.learning, veto: L.veto };
 }
 
 /** Evidence verification on one morning (pure): seal, grade, and refuse three tampered copies. */

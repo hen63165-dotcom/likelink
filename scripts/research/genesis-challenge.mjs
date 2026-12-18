@@ -14,6 +14,7 @@ import { challenge, evidenceDrill, forwardLists, GC } from "../../research/lib/g
 import { sealForwardEvidence } from "../../research/lib/genesisForwardEvidence.mjs";
 import { forwardVerdict, verifyEntry } from "../../research/lib/genesisForwardGrade.mjs";
 import { sensitivity } from "../../research/lib/genesisSensitivity.mjs";
+import { genesisNext, nextLines, nextForward, repeatDiagnosis } from "../../research/lib/genesisNext.mjs";
 import { OTS_CALENDARS, otsProof, toBase64, hexBytes } from "../../src/lib/growth/radarSeal.js";
 import { evaluationLead } from "../../research/lib/genesisEvaluationLead.mjs";
 import { rowsFromMemory } from "../../research/lib/genesisMemory.mjs";
@@ -25,6 +26,11 @@ const num = (x, k = 3) => (x == null ? "—" : Number(x).toPrecision(k));
 
 export function protocolHash() {
   const src = readFileSync(new URL("../../research/lib/genesisChallenge.mjs", import.meta.url), "utf8");
+  return createHash("sha256").update(src.slice(0, src.indexOf("import {"))).digest("hex");
+}
+
+export function nextProtocolHash() {
+  const src = readFileSync(new URL("../../research/lib/genesisNext.mjs", import.meta.url), "utf8");
   return createHash("sha256").update(src.slice(0, src.indexOf("import {"))).digest("hex");
 }
 
@@ -64,6 +70,20 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   writeFileSync(join(workDir, "genesis-challenge.json"), JSON.stringify({ at: new Date().toISOString(), protocol: protocolHash(), ...summary, evaluationLeadDiagnostic, mornings: evals.map((e) => ({ d: e.d, pool: e.pool, winners: e.winners, grades: Object.fromEntries(Object.entries(e.grades).map(([k, g]) => [k, g && { picks: g.picks, graded: g.graded, hits: g.hits }])) })) }, null, 1));
   const sens = r.evaluation.n ? sensitivity(r.evals, { from: r.evaluation.from, to: r.evaluation.to }) : null;
   if (sens) log(`  EXP-010 sensitivity (look back): spaced mornings ${sens.spaced.mornings.length} won ${sens.spaced.won} lost ${sens.spaced.lost} tied ${sens.spaced.tied} unread ${sens.spaced.unread} · once per listing genesis ${sens.once.genesis.hits}/${sens.once.genesis.listings} vs radar ${sens.once.radar.hits}/${sens.once.radar.listings}, Fisher p ${sens.once.fisher == null ? "—" : sens.once.fisher.toPrecision(3)} → ${sens.verdict}`);
+  // EXP-011, GENESIS NEXT: why EXP-010's lead vanished (repeats, overlap; EXP-009's own lists, descriptive), then the
+  // pre-registered look back (counts only) and, when EXP-011.json names a forward contender, its forward list.
+  if (r.evaluation.n) {
+    const dx = repeatDiagnosis(r.evals, { from: r.evaluation.from, to: r.evaluation.to });
+    log(`  EXP-010 diagnosis (EXP-009 evaluation lists): ${Object.entries(dx.sides).map(([k, v]) => `${k} ${v.graded} graded picks over ${v.distinct} listings (×${v.repeat?.toFixed(2) ?? "—"}), ${v.hitPicks} hit picks over ${v.hitListings} hit listings (×${v.hitRepeat?.toFixed(2) ?? "—"}), one listing up to ${v.maxTimesOneListing} times`).join(" · ")} · genesis∩radar listings ${dx.overlapGenesisRadar}`);
+  }
+  const t1 = Date.now();
+  const rn = genesisNext(byDay);
+  for (const l of nextLines(rn)) log(l);
+  log(`  EXP-011 compute ${((Date.now() - t1) / 1000).toFixed(0)} s · store calls 0 · protocol sha256 ${nextProtocolHash().slice(0, 16)}…`);
+  const { evals: nextEvals, ...nextSummary } = rn;
+  writeFileSync(join(workDir, "genesis-next.json"), JSON.stringify({ at: new Date().toISOString(), protocol: nextProtocolHash(), ...nextSummary }, null, 1));
+  const exp11 = JSON.parse(readFileSync(new URL("../../research/experiments/EXP-011.json", import.meta.url), "utf8"));
+  const contender = exp11.forward_contender || null;
   // The forward test (EXP-009 "Forward"): the newest memory morning's eight strategies, by the look back's own
   // definitions (forwardLists → listsOf), committed with the source commit, the protocol, every item number, its base
   // orders, the prediction day and the outcome day; the sha printed here before any outcome; from main only the
@@ -80,8 +100,11 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   }
   const verdict = forwardVerdict(book, byDay);
   log(`  forward (EXP-009): ${verdict.sealed} sealed · ${verdict.graded} graded · ${verdict.pending} pending · counted ${verdict.counted}/${verdict.needed} · timestamped ${verdict.timestamped} · won ${verdict.won} lost ${verdict.lost} → ${verdict.verdict}`);
+  const nv = forwardVerdict(book, byDay, "next");
+  log(`  forward (EXP-011 next = ${contender ?? "none named yet, abstains"}): counted ${nv.counted}/${nv.needed} · won ${nv.won} lost ${nv.lost} → ${nv.verdict}`);
   const F = forwardLists(byDay, rows, newest, r.matured);
   if (!F) { log("genesis sealed: no sheet (the newest morning has no pool)"); return r; }
+  F.lists.next = nextForward(byDay, newest, contender, rn.state);
   const source = /^[a-f0-9]{40}$/.test(env.GITHUB_SHA || "") ? env.GITHUB_SHA : null;
   if (!source) { log("genesis sealed: no source commit (GITHUB_SHA) — nothing committed"); return r; }
   const sheet = sealForwardEvidence({ date: F.d, outcomeDate: F.outcomeDay, lists: F.lists, baseline: F.base, sourceCommit: source, protocolSha: protocolHash() });

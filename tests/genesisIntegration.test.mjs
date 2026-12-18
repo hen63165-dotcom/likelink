@@ -41,13 +41,14 @@ test("forward lists use the look back's own definitions: a past morning's forwar
   assert.equal(F.outcomeDay, day(37));
 });
 
-test("all eight strategies are committed with the source commit, protocol, ids, bases and both dates; abstentions explicit", () => {
+// Changed 18.12 with a reason: EXP-011 adds the ninth strategy `next`, which abstains until EXP-011 names a contender.
+test("all nine strategies are committed with the source commit, protocol, ids, bases and both dates; abstentions explicit", () => {
   const byDay = memory(40, 40);
   const { entry } = commit(byDay, day(32));
   const b = entry.sheet.body;
   assert.deepEqual(b.selections.map((s) => s.strategy), [...strategies]);
   assert.equal(b.date, day(32)); assert.equal(b.outcomeDate, day(39));
-  for (const s of b.selections) if (s.status === "ABSTAIN") assert.ok(["adaptive", "veto"].includes(s.strategy)); else for (const p of s.picks) assert.ok(p.orders >= 10);
+  for (const s of b.selections) if (s.status === "ABSTAIN") assert.ok(["adaptive", "veto", "next"].includes(s.strategy)); else for (const p of s.picks) assert.ok(p.orders >= 10);
 });
 
 test("forward lists refuse a morning whose outcome is already in the memory (no look-ahead)", () => {
