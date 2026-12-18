@@ -15,3 +15,19 @@ export function opportunityExperiment(byDay,cutoff,{grades=[],comparablePrices=f
  const body={version:'opportunity-experiment-2',cutoff,sheet,learning,adaptivePicks,candidates,experimental:true,superiorityProven:false,productionDecision:null};
  return {body,sha:createHash('sha256').update(JSON.stringify(body)).digest('hex')};
 }
+
+ // Grade the sealed opportunity and adaptive lists against the same future outcome.
+ export function gradeOpportunity(experiment,rows,{expectedSha,observedThrough}={}){
+ const body=experiment?.body;
+ if(!body||typeof expectedSha!=='string'||experiment.sha!==expectedSha||createHash('sha256').update(JSON.stringify(body)).digest('hex')!==expectedSha) throw new Error('unverified experiment');
+ if(body.version!=='opportunity-experiment-2') throw new Error('unsupported version');
+ const target=body.sheet.body.outcomeDay;
+ if(typeof observedThrough!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(observedThrough)||!Number.isFinite(Date.parse(observedThrough))||new Date(observedThrough).toISOString().slice(0,10)!==observedThrough) throw new Error('invalid observation date');
+ if(observedThrough<target) return {status:'PENDING'};
+ const base=new Map(body.sheet.body.baseline.map(r=>[r.id,r.orders]));
+ for(const p of body.candidates) base.set(p.id,p.orders);
+ const after=new Map(), conflicts=new Set();
+ for(const r of rows) if(r?.day===target&&Number.isSafeInteger(r.orders)&&r.orders>=0){if(after.has(r.id)&&after.get(r.id)!==r.orders) conflicts.add(r.id);else after.set(r.id,r.orders);}
+ const grade=ids=>{if(ids===null)return null;let hits=0,misses=0,unknown=0;for(const id of ids){const b=base.get(id);if(!b||!after.has(id)||conflicts.has(id))unknown++;else if(after.get(id)>=2*b)hits++;else misses++;}return {hits,misses,unknown,total:ids.length,precisionLowerBound:ids.length?hits/ids.length:null};};
+ return {status:'EXPERIMENTAL',outcomeDay:target,adaptive:grade(body.adaptivePicks),opportunity:grade(body.candidates.map(p=>p.id)),superiorityProven:false};
+ }
