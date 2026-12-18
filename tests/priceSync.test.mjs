@@ -59,3 +59,45 @@ test("the workflow runs the batched sync, and the frozen script is imported read
   const src = readFileSync(new URL("../scripts/catalog/price-sync.mjs", import.meta.url), "utf8");
   assert.match(src, /from "\.\/sync-aliexpress\.mjs"/);
 });
+
+// 18.12: one "ServiceTimeout" stopped the whole day's sync and the workflow still ended green.
+test("a store timeout asks the same batch again, at most twice a run; anything else still stops the sync", async () => {
+  const { SYNC_RETRIES } = await import("../scripts/catalog/price-sync.mjs");
+  assert.equal(SYNC_RETRIES, 2);
+  const timeoutOnce = (sent, failures) => {
+    const ok = store(sent);
+    let left = failures;
+    return async (url, init = {}) => {
+      if (init.method === "POST" && left > 0) { left -= 1; sent.push({ timeout: true }); return { ok: true, status: 200, json: async () => ({ error_response: { code: "ServiceTimeout", msg: "The request has failed due to RPC timeout" } }) }; }
+      return ok(url, init);
+    };
+  };
+  const sleeps = [];
+  const sleep = async (ms) => { sleeps.push(ms); };
+  const sent = [];
+  const r = await sync({ env, write: false, now: NOW, fetchImpl: timeoutOnce(sent, 1), ocr: false, sleep });
+  assert.equal(r.outcome, "OK");
+  assert.equal(r.retried, 1);
+  assert.equal(sleeps.length, 1);
+  const asked = sent.filter((x) => x.product_ids).flatMap((x) => x.product_ids.split(","));
+  assert.equal(new Set(asked).size, asked.length, "the retried batch is the only extra request; no item asked twice after success");
+
+  const dir = mkdtempSync(join(tmpdir(), "price-sync-"));
+  const copy = join(dir, "kv.json");
+  const original = readFileSync(new URL("../public/snapshot/kv.json", import.meta.url), "utf8");
+  writeFileSync(copy, original);
+  await assert.rejects(sync({ env, write: true, now: NOW, fetchImpl: timeoutOnce([], 99), ocr: false, snapshot: copy, sleep }), /ServiceTimeout/);
+  assert.equal(readFileSync(copy, "utf8"), original, "nothing written after the last retry fails");
+
+  const refusals = [];
+  const refusedSleeps = [];
+  const refused = async (url, init = {}) => { if (init.method === "POST") { refusals.push(1); return { ok: true, status: 200, json: async () => ({ error_response: { code: "InvalidAppKey", msg: "x" } }) }; } return store([])(url, init); };
+  await assert.rejects(sync({ env, write: false, now: NOW, fetchImpl: refused, ocr: false, sleep: async (ms) => refusedSleeps.push(ms) }), /InvalidAppKey/);
+  assert.equal(refusals.length, 1, "a refusal that is not a timeout is never asked again");
+  assert.equal(refusedSleeps.length, 0);
+});
+
+test("the sync step fails visibly when the sync fails (pipefail)", () => {
+  const wf = readFileSync(new URL("../.github/workflows/catalog-sync.yml", import.meta.url), "utf8");
+  assert.match(wf, /set -o pipefail\n\s+node scripts\/catalog\/price-sync\.mjs \$WRITE \| tee/);
+});

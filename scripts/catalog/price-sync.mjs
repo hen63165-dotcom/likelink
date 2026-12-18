@@ -15,7 +15,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { aeCall, aeEnv, aeStatus } from "../../api/_utils/aliexpressAffiliate.mjs";
+import { aeCall, aeEnv, aeErrorCode, aeStatus } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { aliItemId, applyFacts, previousPrice, resolveFromLink, storeFacts } from "./sync-aliexpress.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -49,7 +49,13 @@ function cleanestPhoto(images, current, ocr = true) {
   }
 }
 
-export async function sync({ env: rawEnv = process.env, write = false, now = Date.now(), fetchImpl = globalThis.fetch, ocr = true, snapshot = SNAPSHOT } = {}) {
+// 18.12: the store answered one batch "ServiceTimeout" and the whole day's sync stopped, so no price was refreshed
+// (also 16.12, twice). A store-side timeout is asked again, the same batch only, at most SYNC_RETRIES times a run,
+// after a pause: the same reads the run meant to make, never more items. Any other refusal still stops the sync.
+export const SYNC_RETRIES = 2;
+export const transientStoreError = (err) => /timeout|ServiceUnavailable/i.test(aeErrorCode(err)) || ["TimeoutError", "AbortError"].includes(err?.name);
+
+export async function sync({ env: rawEnv = process.env, write = false, now = Date.now(), fetchImpl = globalThis.fetch, ocr = true, snapshot = SNAPSHOT, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const env = aeEnv(rawEnv);
   const st = aeStatus(env);
   if (!st.configured) return { outcome: "REQUIRES_CONNECTION", missing: st.missing };
@@ -62,10 +68,21 @@ export async function sync({ env: rawEnv = process.env, write = false, now = Dat
   }
   const unique = [...new Set(ids.values())];
   const found = new Map();
+  let retried = 0;
   for (let i = 0; i < unique.length; i += SYNC_BATCH) {
-    const json = await aeCall("aliexpress.affiliate.productdetail.get", {
-      product_ids: unique.slice(i, i + SYNC_BATCH).join(","), target_currency: "ILS", target_language: "HE", country: "IL", tracking_id: env.ALIEXPRESS_TRACKING_ID,
-    }, { env, now, fetchImpl });
+    let json;
+    for (;;) {
+      try {
+        json = await aeCall("aliexpress.affiliate.productdetail.get", {
+          product_ids: unique.slice(i, i + SYNC_BATCH).join(","), target_currency: "ILS", target_language: "HE", country: "IL", tracking_id: env.ALIEXPRESS_TRACKING_ID,
+        }, { env, now, fetchImpl });
+        break;
+      } catch (err) {
+        if (!transientStoreError(err) || retried >= SYNC_RETRIES) throw err;
+        retried += 1;
+        await sleep(20_000);
+      }
+    }
     const result = json?.aliexpress_affiliate_productdetail_get_response?.resp_result;
     const code = result ? Number(result.resp_code) : 200;
     // 405 is the store's "none of these": an empty batch. Any other refusal stops the sync before anything is written.
@@ -88,7 +105,7 @@ export async function sync({ env: rawEnv = process.env, write = false, now = Dat
     writeFileSync(snapshot, `${JSON.stringify(doc, null, 1)}\n`);
   }
   const counts = report.reduce((m, r) => ({ ...m, [r.status]: (m[r.status] || 0) + 1 }), {});
-  return { outcome: "OK", written: write, batches: Math.ceil(unique.length / SYNC_BATCH), counts, report };
+  return { outcome: "OK", written: write, batches: Math.ceil(unique.length / SYNC_BATCH), retried, counts, report };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
