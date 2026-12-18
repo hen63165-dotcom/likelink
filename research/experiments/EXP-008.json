@@ -71,6 +71,34 @@
         "kept": "no (a branch run); the first kept sheet is main's next run"
       },
       "limits": "not independent until the sealed mornings grade (about 13.1.2027); part of the WAIT effect is a high price returning to its usual level, which is exactly what the advice says, not a forecast; December's prices rose broadly after the November sales, which helps DEAL; these are the store's items, not real shoppers (in 30 days: 20 product checks, 0 purchases)"
+    },
+    {
+      "run": "50237926919 (branch, read only, nothing kept)",
+      "date": "2026-12-18",
+      "kind": "look back under decide-3",
+      "decision_half_from": "2026-11-30",
+      "WAIT": {
+        "verdict": "SUPPORTED",
+        "all": 18602,
+        "saved": 9198,
+        "cost": 4549,
+        "flat": 2182,
+        "no_reading": 2673,
+        "worst_case": "9198 saved vs 7222 cost or no reading",
+        "median_saving_pct": 2.0,
+        "median_wait_days": 7,
+        "fell_by_7d_pct": 48.4,
+        "usual_fell_pct": 20.0
+      },
+      "DEAL": {
+        "verdict": "SUPPORTED",
+        "all": 5749,
+        "read": 5173,
+        "rose_by_7d_pct": 89.4,
+        "usual_rose_pct": 58.3,
+        "waiting_instead_median_cost_pct": 11.6
+      },
+      "replaces": "the decide-1 numbers of 17.12 (8,533 saved vs 698 cost), which left out the wait decisions with no reading"
     }
   ],
   "amendments": [
