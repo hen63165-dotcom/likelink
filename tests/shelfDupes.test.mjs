@@ -94,9 +94,9 @@ test("re-awakening: a confirmed unchanged ILS price gets a new reading time and 
   const snap = join(dir, "kv.json");
   writeFileSync(snap, JSON.stringify({ keys: { "marketplace:products": [product], "marketplace:marketers": [{ id: "owner", slug: "alyostyle" }] } }));
   mkdirSync(join(dir, "looks"));
-  const cand = (id, price) => ({ id, look: "bag", price, currency: "ILS", positive: 97, image: product.image });
+  const cand = (id, price) => ({ id, look: "bag", price, currency: "ILS", positive: 97, orders: 600, image: product.image });
   writeFileSync(join(dir, "looks", "candidates.json"), JSON.stringify({ at: new Date(now).toISOString(), picks: [cand("1005001234567", 20), cand("1005009999991", 30), cand("1005009999992", 40)] }));
-  writeFileSync(join(dir, "picks.json"), JSON.stringify([{ ...cand("1005001234567", 20), orders: 600, rise: 25, screen: { clean: true }, lane: "reawake" }]));
+  writeFileSync(join(dir, "picks.json"), JSON.stringify([{ ...cand("1005001234567", 20), orders: 600, rise: 25, screen: { clean: true, marks: "checked" }, lane: "reawake" }]));
   const env = { ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t", GITHUB_WORKFLOW: "Trend shelf", GITHUB_REF: "refs/heads/main", RUNNER_TEMP: dir, SHELF_OUT: join(dir, "picks.json") };
   const body = { aliexpress_affiliate_productdetail_get_response: { resp_result: { resp_code: 200, result: { products: { product: [{ product_id: "1005001234567", evaluate_rate: "97.0%", target_sale_price: "20", target_sale_price_currency: "ILS", product_main_image_url: product.image }] } } } } };
   const fetchImpl = async () => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });

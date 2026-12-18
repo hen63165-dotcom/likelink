@@ -32,6 +32,7 @@
 // under 5,000), ≥ 95% satisfaction (the look candidates' floor), no brand, maker's brand, model code, character or
 // copy claim, a price at or under the look's median, every photo screened. Unread is never a dupe. At most two a day,
 // one per look, after the main lane (a look the market has not filled always goes first).
+import { dailyPricePool, screenOK, MARKS_REQUIRED } from "./daily-price-pool.mjs";
 import { isShekel } from "../../src/lib/growth/shekelPrice.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
@@ -46,7 +47,7 @@ export const SHELF = Object.freeze({
   perLook: 1,
   marketReads: 24, // the radar's own daily limit for this check (FRESH.checkUpTo)
   keepDays: 21, // an item no look returned for three weeks leaves the history
-  needsHerEye: /boots|slippers|sneaker|flats|loafers|mary-janes|bag|sneakerina/,
+  needsHerEye: MARKS_REQUIRED,
 });
 
 // 🔁 The re-awakening lane (17.12, an outside audit: a product already on the site that is hot again never got a
@@ -95,16 +96,24 @@ export function withReadings(history = {}, candidates = [], today, { rules = SHE
   return { at: today, items };
 }
 
+// Preserve every existing gate and the per-look cap. Where a slot is
+// contested, prefer a candidate that could earn a daily receipt today.
+const priority = compare => (a,b) => Number(Boolean(compare(b))) - Number(Boolean(compare(a)));
+const noPriceHint = () => null;
+
 /** Pure: the day's picks from the gated candidates (each with `rise`), the ids on the site and those with photo text. */
-export function choose(passed = [], { onSite = new Set(), withText = new Set(), rules = SHELF } = {}) {
+export function choose(passed = [], { onSite = new Set(), withText = new Set(), rules = SHELF, compare = noPriceHint } = {}) {
   const out = [];
   const perLook = new Map();
-  for (const c of [...passed].sort((a, b) => (b.rise || 0) - (a.rise || 0) || (a.orders || 0) - (b.orders || 0))) {
+  const byPrice = priority(compare);
+  const ids = new Set();
+  for (const c of [...passed].sort((a, b) => byPrice(a,b) || (b.rise || 0) - (a.rise || 0) || (a.orders || 0) - (b.orders || 0))) {
     if (out.length >= rules.perDay) break;
-    if (onSite.has(String(c.id)) || withText.has(String(c.id))) continue;
+    if (ids.has(String(c.id)) || onSite.has(String(c.id)) || withText.has(String(c.id))) continue;
     // Shoes and bags: only when the image model screened every photo (a logo is likelier there).
     if (rules.needsHerEye.test(String(c.look || "")) && c.screen?.marks !== "checked") continue;
     if ((perLook.get(c.look) || 0) >= rules.perLook) continue;
+    ids.add(String(c.id));
     perLook.set(c.look, (perLook.get(c.look) || 0) + 1);
     out.push(c);
   }
@@ -118,12 +127,12 @@ export function dupeEligible(c = {}, verdict = null, { rules = SHELF_DUPES } = {
 }
 
 /** Pure: the day's dupes after the main lane's picks — one per look, a look the main lane took is skipped, ≤ perDay. */
-export function chooseDupes(dupes = [], { picks = [], onSite = new Set(), withText = new Set(), rules = SHELF_DUPES, shelf = SHELF } = {}) {
+export function chooseDupes(dupes = [], { picks = [], onSite = new Set(), withText = new Set(), rules = SHELF_DUPES, shelf = SHELF, compare = noPriceHint } = {}) {
   const taken = new Set(picks.map((p) => p.look));
   const ids = new Set(picks.map((p) => String(p.id)));
   const room = Math.max(0, Math.min(rules.perDay, shelf.perDay - picks.length));
   const pool = dupes.filter((c) => !taken.has(c.look) && !ids.has(String(c.id)));
-  return choose(pool, { onSite, withText, rules: { ...shelf, perDay: room } }).map((c) => ({ ...c, lane: "dupe" }));
+  return choose(pool, { onSite, withText, compare, rules: { ...shelf, perDay: room } }).map((c) => ({ ...c, lane: "dupe" }));
 }
 
 /**
@@ -163,8 +172,9 @@ export function worthwhile(c = {}, medians = new Map()) {
 }
 
 /** Pure: the order the market is read in — the fastest rise first, one look at a time before a second of the same look. */
-export function readOrder(ok = [], { rules = SHELF } = {}) {
-  const byRise = [...ok].sort((a, b) => (b.rise || 0) - (a.rise || 0));
+export function readOrder(ok = [], { rules = SHELF, compare = noPriceHint } = {}) {
+  const byPrice = priority(compare);
+  const byRise = [...ok].sort((a, b) => byPrice(a,b) || (b.rise || 0) - (a.rise || 0));
   const seen = new Map();
   const first = [];
   const rest = [];
@@ -237,9 +247,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const pool = marketPool([...(Array.isArray(doc.pool) ? doc.pool : []), ...cands.map((c) => c.title)]);
   const canSuggest = await suggestionsAllowed();
+  const compare = dailyPricePool(cands);
   const passed = [];
   let reads = 0;
-  for (const c of readOrder(ok)) {
+  for (const c of readOrder(ok, { compare })) {
     if (!(Number.isFinite(c.listings) && c.listings <= 2000)) { verdicts.set(String(c.id), { ok: false, reason: Number.isFinite(c.listings) ? "kind_saturated" : "kind_unread" }); continue; }
     const phrase = marketPhrase(c.title, pool);
     if (phrase) reads += 1;
@@ -253,7 +264,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // The re-awakening lane: listings already on the site, the same market read, inside today's leftover reads.
   const reawakeRead = [];
   const reawakePassed = [];
-  for (const c of reawakeOrder(okForChannel.filter((x) => onSite.has(String(x.id))), reads)) {
+  for (const c of reawakeOrder(okForChannel.filter((x) => onSite.has(String(x.id)) && compare(x)), reads)) {
     const phrase = marketPhrase(c.title, pool);
     if (!phrase) continue;
     reads += 1;
@@ -293,7 +304,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
     sample.push({ id: c.id, look: c.look, clean: sc.clean, reason: sc.reason, marks: sc.marks, logo: sc.logo, words: sc.words });
   }
-  const mainPicks = choose(passed, { onSite, withText });
+  const mainPicks = choose(passed, { onSite, withText, compare });
   // The dupe lane: the same price and photo checks, then at most two looks the main lane left.
   const dupeScreened = [];
   for (const c of dupeCands) {
@@ -304,7 +315,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (!sc.clean) { verdicts.set(String(c.id), { ok: false, reason: `dupe_${sc.reason}` }); continue; }
     dupeScreened.push(c);
   }
-  const dupePicks = chooseDupes(dupeScreened, { picks: mainPicks, onSite, withText });
+  const dupePicks = chooseDupes(dupeScreened, { picks: mainPicks, onSite, withText, compare });
   for (const d of dupePicks) verdicts.set(String(d.id), { ok: true, reason: null, lane: "dupe" });
   // Re-awakened: the same price rule and photo screen; on the site already, so only today's receipt follows.
   const reawakened = [];
@@ -313,7 +324,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
     c.screen = sc;
     screened.push({ id: c.id, look: c.look, lane: "reawake", ...sc });
-    if (!sc.clean) { reawakeRead.find((r) => r.id === c.id).reason = sc.reason; continue; }
+    if (!screenOK(c)) { reawakeRead.find((r) => r.id === c.id).reason = sc.reason || "logo_screen_unavailable"; continue; }
     reawakened.push({ ...c, lane: "reawake" });
   }
   const picks = [...mainPicks, ...dupePicks, ...reawakened];
@@ -326,6 +337,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     refusedAtPhotoOrPrice: withText.size,
     screened,
     logoSample: sample,
+    // Counts only. These are not attestations, sends, sales or predictions.
+    dailyPrice: {
+      freshAfterDemandGate: ok.length,
+      freshWithBenchmarkDiscount: ok.filter(compare).length,
+      existingAfterDemandGate: okForChannel.length - ok.length,
+      existingWithBenchmarkDiscount: okForChannel.filter(c => onSite.has(String(c.id)) && compare(c)).length,
+      chosenWithBenchmarkDiscount: picks.filter(compare).length,
+    },
     dupeCandidates: dupeCands.length,
     marketReads: reads,
     reawake: { read: reawakeRead.length, passed: reawakened.length, refused: tally(reawakeRead.filter((r) => !r.ok || r.reason).map((r) => ({ ok: false, reason: r.reason }))) },
