@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DAILY_PRICE_FRACTION, evidenceDay } from "../../src/lib/growth/dailyTrendEvidence.js";
+import { photosOf } from "./logo-check.mjs";
 import { isShekel } from "../../src/lib/growth/shekelPrice.js";
 
 export function dailyShelfReceipts(candidates = {}, picks = [], {now = Date.now()} = {}) {
@@ -15,18 +16,29 @@ export function dailyShelfReceipts(candidates = {}, picks = [], {now = Date.now(
         !Number.isFinite(p.positive) || p.positive < 95 || p.positive > 100 ||
         !Number.isFinite(p.orders) || p.orders < 300 || !Number.isFinite(p.rise) || p.rise <= 0 ||
         !isShekel(p)) continue;
-    const distinct = new Map();
+    const screenedImages = photosOf(p);
+    if (!screenedImages.length) continue;
+    // The selected item must be the actual candidate, including the screened image sequence.
+    const matched = candidates.picks.some(c => String(c?.id) === String(p.id) && c.look === p.look && c.price === p.price &&
+      JSON.stringify(photosOf(c)) === JSON.stringify(screenedImages));
+    if (!matched) continue;
+    const distinct = new Map(), conflicting = new Set();
     for (const c of candidates.picks) {
       if (c.look === p.look && /^\d{6,20}$/.test(String(c.id)) && isShekel(c) &&
-          Number.isFinite(c.positive) && c.positive >= 95 && c.positive <= 100) distinct.set(String(c.id), c.price);
+          Number.isFinite(c.positive) && c.positive >= 95 && c.positive <= 100) {
+        const id = String(c.id);
+        if (distinct.has(id) && distinct.get(id) !== c.price) conflicting.add(id);
+        distinct.set(id, c.price);
+      }
     }
+    for (const id of conflicting) distinct.delete(id);
     if (!distinct.has(String(p.id)) || distinct.get(String(p.id)) !== p.price || distinct.size < 3) continue;
     const sorted = [...distinct.values()].sort((a,b)=>a-b);
     const m = sorted.length >> 1;
     const medianILS = Math.round((sorted.length % 2 ? sorted[m] : (sorted[m-1]+sorted[m])/2) * 100)/100;
     if (!(p.price <= medianILS * DAILY_PRICE_FRACTION)) continue;
     out.set(String(p.id), {source:"trend_shelf", itemId:String(p.id), day, satisfactionFloor:95,
-      rising:true, photoScreened:true, compared:distinct.size, medianILS, readPriceILS:p.price});
+      rising:true, orders30d:p.orders, weeklyRisePct:p.rise, photoScreened:true, screenedImages, compared:distinct.size, medianILS, readPriceILS:p.price});
   }
   return out;
 }

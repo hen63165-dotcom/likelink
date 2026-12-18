@@ -167,8 +167,11 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
   if (!items.length) return { outcome: "FAILED", error: "no item numbers or links" };
   const doc = JSON.parse(readFileSync(snapshot, "utf8"));
   const list = doc.keys["marketplace:products"] || [];
-  const owner = (doc.keys["marketplace:marketers"] || [])[0]?.id;
-  if (!owner) return { outcome: "FAILED", error: "no creator in the catalog copy" };
+  const creators = doc.keys["marketplace:marketers"] || [];
+  const mainShelf = rawEnv.GITHUB_WORKFLOW === "Trend shelf" && rawEnv.GITHUB_REF === "refs/heads/main";
+  const owners = creators.filter(m => m?.slug === "alyostyle" && typeof m.id === "string" && m.id);
+  const owner = mainShelf ? (owners.length === 1 ? owners[0].id : null) : creators[0]?.id;
+  if (!owner) return { outcome: "FAILED", error: mainShelf ? "no unique alyostyle owner in the catalog copy" : "no creator in the catalog copy" };
   const report = [];
   const entries = [];
   for (const it of items.map((x) => (typeof x === "string" ? { id: x } : x))) {
@@ -205,7 +208,7 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
       const had = receipts.has(id) && x ? list.find((p) => AE_ITEM_ID(p) === id && p.status === "approved" && p.marketerId === owner) : null;
       const facts = had ? storeFacts(x, now) : null;
       const samePrice = facts && had.priceSource === "aliexpress_api" && had.currency === facts.currency && Number(had.price) === facts.price;
-      const evidence = samePrice ? attestDailyTrend(receipts.get(id), { id, price: facts.price, currency: facts.currency, positive: positivePct(x), now }) : null;
+      const evidence = samePrice ? attestDailyTrend(receipts.get(id), { id, price: facts.price, currency: facts.currency, positive: positivePct(x), image: had.image, detailImages: facts.images, now }) : null;
       if (had && evidence) {
         had.dailyTrendEvidence = evidence;
         had.priceCheckedAt = facts.priceCheckedAt;
@@ -234,7 +237,7 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
     // The commission rate is the owner's business, not a storefront fact.
     const { commission, ...fields } = dealt || applyFacts(base, facts, { now });
     const p = { ...fields, affiliateUrl: buyLink, aliexpressId: id, importSource: link ? "aliexpress-owner-link" : "aliexpress-trend-board" };
-    const evidence = attestDailyTrend(receipts.get(id), { id, price: Number(p.price), currency: p.currency, positive: positivePct(x), now });
+    const evidence = attestDailyTrend(receipts.get(id), { id, price: Number(p.price), currency: p.currency, positive: positivePct(x), image: p.image, detailImages: facts.images, now });
     if (evidence) p.dailyTrendEvidence = evidence;
     added.push(p);
     haveIds.add(id);

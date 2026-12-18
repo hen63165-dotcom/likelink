@@ -4,7 +4,7 @@
 import { groupOf, editorialTitle } from "./editorial.js";
 import { rankTrending, showcaseReady } from "./trendRank.js";
 import { picturesOf } from "./storeHome.js";
-import { checkedDailyTrend } from "../growth/dailyTrendEvidence.js";
+import { checkedDailyTrend, evidencePhotos } from "../growth/dailyTrendEvidence.js";
 import { identityRefusal } from "../growth/storeGate.js";
 import { IMAGE_PROVENANCE, imageProvenance, sharedAffiliateLinks } from "../discovery/catalogIntegrity.js";
 
@@ -51,7 +51,8 @@ function safeIdentity(p) {
 function photoOf(p, snapshot) {
   // The card may show only the product's own existing photos, not stock
   // imagery or a generated brand/product stand-in.
-  const source = new Set([snapshot.image, ...(Array.isArray(snapshot.images) ? snapshot.images : [])]);
+  const checked = new Set(evidencePhotos(snapshot.dailyTrendEvidence));
+  const source = new Set([snapshot.image, ...(Array.isArray(snapshot.images) ? snapshot.images : [])].filter(u => checked.has(u)));
   return picturesOf(p).filter((u) => source.has(u) && SAFE_IMAGE.test(String(u)) &&
     ([IMAGE_PROVENANCE.MERCHANT, IMAGE_PROVENANCE.OWN].includes(imageProvenance(u)) ||
       /^\/(?!\/)(?:photos|lookbook|product|images|media)\//.test(u)));

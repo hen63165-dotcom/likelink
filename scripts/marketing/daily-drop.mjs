@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { listedFromSnapshot } from "../prerender-products.mjs";
 import { buildDrop, pickProduct } from "../../src/lib/growth/dailyDrop.js";
+import { buildDailyEditShare } from "../../src/lib/v2/dailyEditShare.js";
 import { buildCreatorPost } from "../../src/lib/growth/recruit.js";
 import { parseTrendsRss } from "../../src/lib/growth/likeloop.js";
 import { currentMoment } from "../../src/lib/moments.js";
@@ -55,8 +56,33 @@ function creatorBlock(c) {
   ]);
 }
 
+/** Only the same verified Daily Edit rows; other existing video/recruitment
+ * material is not re-labelled a daily trend. Nothing is dispatched by this page. */
+export function dailyEditBlock(kit) {
+  if (!kit) return "";
+  const messages = {
+    EVIDENCE_UNAVAILABLE: "עותק הראיות אינו זמין.",
+    OWNER_UNVERIFIED: "ממתינים לאימות שיוך השותפים.",
+    NO_VERIFIED_PICKS: "עדיין אין בחירת טרנד מאומתת להיום.",
+    QUIET_HOURS: "שעות שקטות, לא מכינים הודעות להפצה."
+  };
+  if (kit.status !== "PREPARED") return block("The Daily Edit · הבחירות המאומתות", [
+    `<p class="note">${esc(messages[kit.status] || "אין חבילת פרסום מאומתת זמינה.")}</p>`
+  ]);
+  const articles = kit.picks.map(p => `<article class="verified-pick"><div class="verified-gallery">${p.images.slice(0,3).map((u,i) => `<img src="${esc(u)}" alt="${i === 0 ? esc(p.title) : ""}" loading="lazy">`).join("")}</div>
+  <h3>${esc(p.title)}</h3><p class="note">₪${esc(p.priceILS.toFixed(2))} · מחיר שנמדד ב־${esc(kit.day)}</p>
+  <details><summary>נוסח Telegram ו־WhatsApp בעברית ובאנגלית</summary>
+  ${copyField("Telegram · עברית",p.posts.telegram.he,6)}
+  ${copyField("WhatsApp · עברית",p.posts.whatsapp.he,6)}
+  ${copyField("Telegram · English",p.posts.telegram.en,6)}
+  ${copyField("WhatsApp · English",p.posts.whatsapp.en,6)}</details></article>`).join("");
+  return `<section class="card" data-verified-until="${esc(kit.validUntil)}"><h2>The Daily Edit · הבחירות המאומתות</h2>
+  <p class="note">הנוסחים הוכנו אוטומטית מהראיות של היום. לא נשלחו. יש לאמת את המחיר לפני השליחה בפועל.</p>
+  <p class="note" data-verified-status role="status"></p>${articles}</section>`;
+}
+
 /** The page: plain HTML, no app bundle, works on a phone. */
-export function dropPage(d, { trends = [], creators = null } = {}) {
+export function dropPage(d, { trends = [], creators = null, dailyEdit = null } = {}) {
   const p = d.posts;
   const wa = `https://wa.me/?text=${encodeURIComponent(p.whatsapp.text)}`;
   const tg = `https://t.me/share/url?url=${encodeURIComponent(d.product.link)}&text=${encodeURIComponent(p.telegram.text)}`;
@@ -82,11 +108,13 @@ video{width:100%;max-height:70vh;border-radius:14px;background:#000}
 .f{display:block;margin:10px 0}.f span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 textarea{width:100%;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:14.5px;resize:vertical}
 .copy{margin-top:6px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+.verified-pick{border-block-start:1px solid var(--line);padding-block:18px}.verified-pick h3{margin:10px 0 0}.verified-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.verified-gallery img{width:100%;aspect-ratio:4/5;object-fit:contain;border-radius:10px;background:var(--bg)}.verified-gallery img:first-child{grid-column:span 3;max-height:350px}.verified-pick summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}.verified-pick button:disabled{opacity:.5;cursor:not-allowed}
 ol,ul{margin:6px 0;padding-inline-start:20px}small{color:var(--mute)}a{color:var(--gold)}
 </style></head><body><main>
 <p class="kicker">הדרופ היומי · ${esc(d.date)}</p>
 <h1>${esc(d.hooks[0] || d.product.title)}</h1>
 <p class="note">${esc(REASON[d.reason]?.(d) || "")} המוצר: <a href="${esc(d.product.link)}">${esc(d.product.title)}</a></p>
+${dailyEditBlock(dailyEdit)}
 <section class="card">${video}</section>
 ${block("איך מעלים בדקה", [`<ol><li>מורידים את הסרטון (הכפתור למעלה).</li><li>פותחים טיקטוק או אינסטגרם, מעלים, ומוסיפים סאונד טרנדי בעוצמה נמוכה.</li><li>מעתיקים את הטקסט של הרשת ומדביקים.</li><li>כדאי לנסות לפרסם בערב, בין 20:00 ל־21:30, ולענות לתגובות בשעה הראשונה.</li></ol>`])}
 ${block("טיקטוק", [`<p class="note"><a class="btn" href="../tiktok/">עמוד הטיקטוק המלא: 2 טיקטוקים מוכנים להיום, שקפים, תסריט ומה למדנו</a></p>`, copyField("טקסט על המסך (באפליקציה)", p.tiktok.onScreen.join("\n"), 2), copyField("כיתוב", p.tiktok.caption, 7), copyField("קישור לביו", p.tiktok.bioLink, 1)])}
@@ -100,7 +128,8 @@ ${creators?.safe ? creatorBlock(creators) : ""}
 ${hot ? block("מה חם היום בחיפושים בישראל", [`<ul>${hot}</ul><p class="note">מקור: Google Trends. נכנס לפוסט רק כשמתאים באמת למוצר.</p>`]) : ""}
 <p class="note">כל הטקסטים נבדקים: בלי מחירים שמתיישנים, בלי „רק היום” ו„נשארו אחרונים”, בלי ביקורות או מכירות מומצאות, ועם #פרסומת בהתחלה.</p>
 </main>
-<script>document.querySelectorAll(".copy").forEach(function(b){b.addEventListener("click",function(){var t=b.previousElementSibling;t.select();try{navigator.clipboard.writeText(t.value)}catch(e){document.execCommand("copy")}b.textContent="הועתק ✓";setTimeout(function(){b.textContent="העתקה"},1600)})});</script>
+<script>document.querySelectorAll(".copy").forEach(function(b){b.addEventListener("click",function(){var gate=b.closest("[data-verified-until]");if(gate&&!(Date.now()<Date.parse(gate.dataset.verifiedUntil)))return;var t=b.previousElementSibling;t.select();try{navigator.clipboard.writeText(t.value)}catch(e){document.execCommand("copy")}b.textContent="הועתק ✓";setTimeout(function(){b.textContent="העתקה"},1600)})});
+(function(){var s=document.querySelector("[data-verified-until]");if(!s)return;function expire(){var t=Date.parse(s.dataset.verifiedUntil);if(Number.isFinite(t)&&Date.now()<t)return;s.querySelectorAll(".copy,textarea").forEach(function(e){e.disabled=true});s.querySelector("[data-verified-status]").textContent="תוקף החבילה הסתיים. אין להפיץ את הנוסחים האלו."; }expire();setInterval(expire,30000);document.addEventListener("visibilitychange",expire)})();</script>
 </body></html>
 `;
 }
@@ -108,23 +137,30 @@ ${hot ? block("מה חם היום בחיפושים בישראל", [`<ul>${hot}</
 export async function writeDailyDrop({ dist = "dist", now = Date.now(), fetchImpl = fetch } = {}) {
   const snapshot = join(dist, "snapshot", "kv.json");
   const reelsIndex = join(dist, "media", "reels", "index.json");
-  if (!existsSync(snapshot) || !existsSync(reelsIndex)) return { written: false, reason: "no catalog copy or reels feed in dist" };
-  const products = listedFromSnapshot(JSON.parse(readFileSync(snapshot, "utf8"))).products.map((x) => x.product);
+  // The verified photo/post kit does not depend on the video feed. A missing
+  // or empty catalog gives an explicit unavailable/quiet artifact, never stale copy.
+  let doc = null;
+  try { if (existsSync(snapshot)) doc = JSON.parse(readFileSync(snapshot, "utf8")); } catch { /* unavailable */ }
+  const products = doc ? listedFromSnapshot(doc).products.map((x) => x.product) : [];
+  const dailyEdit = buildDailyEditShare(doc,products,{now});
+  const out = join(dist, "drop");
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, "verified.json"), `${JSON.stringify(dailyEdit, null, 1)}\n`);
+  if (!doc || !existsSync(reelsIndex)) return { written: false, reason: "no catalog copy or reels feed in dist", dailyEdit: dailyEdit.status };
   const reels = JSON.parse(readFileSync(reelsIndex, "utf8")).reels || [];
   const trends = await readTrends(fetchImpl);
   const moment = currentMoment(now);
   const pick = pickProduct({ products, reels, trends, moment, now });
-  if (!pick) return { written: false, reason: "no product with a video" };
+  if (!pick) return { written: false, reason: "no product with a video", dailyEdit: dailyEdit.status };
   const drop = buildDrop({ ...pick, moment, now });
   const creators = buildCreatorPost({ now });
-  const out = join(dist, "drop");
-  mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "index.html"), dropPage(drop, { trends, creators }));
-  writeFileSync(join(out, "today.json"), `${JSON.stringify({ ...drop, creators, trendsRead: trends.length }, null, 1)}\n`);
-  return { written: true, product: drop.product.id, reason: drop.reason, trends: trends.length };
+  writeFileSync(join(out, "index.html"), dropPage(drop, { trends, creators, dailyEdit }));
+  writeFileSync(join(out, "today.json"), `${JSON.stringify({ ...drop, creators, trendsRead: trends.length, dailyEdit }, null, 1)}\n`);
+  return { written: true, product: drop.product.id, reason: drop.reason, trends: trends.length, dailyEdit: dailyEdit.status };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const r = await writeDailyDrop({ dist: process.argv[2] || "dist" });
   console.log(r.written ? `daily-drop: ${r.product} (${r.reason}; ${r.trends} trend(s) read)` : `daily-drop: skipped (${r.reason})`);
+  console.log(`daily-edit-share: ${r.dailyEdit || "UNKNOWN"} (prepared only; nothing sent)`);
 }

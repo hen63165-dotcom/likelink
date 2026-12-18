@@ -38,6 +38,7 @@ function EditCard({ row }) {
         <div className="ll-style-proof">
           <p className="ll-style-reason">{L(row.reason.he, row.reason.en)} · {L("95%+ לפי דיווח החנות", "95%+ store-reported satisfaction")}</p>
           <p className="ll-style-reason">{L(`נבדקו ${row.reason.proof.compared} מודעות · חציון ₪${row.reason.proof.medianILS.toFixed(2)}`, `${row.reason.proof.compared} listings checked · median ₪${row.reason.proof.medianILS.toFixed(2)}`)}</p>
+          <p className="ll-style-reason">{L(`${row.reason.proof.orders30d.toLocaleString("he-IL")} הזמנות ב־30 יום · קצב שבועי מחושב +${row.reason.proof.weeklyRisePct.toFixed(1)}%`, `${row.reason.proof.orders30d.toLocaleString("en-US")} orders in 30 days · estimated weekly growth +${row.reason.proof.weeklyRisePct.toFixed(1)}%`)}</p>
           <p className="ll-style-date">{L(`מחיר נקרא ב־${date}`, `Price read ${date}`)}</p>
         </div>
         <div className="ll-style-card-actions">
