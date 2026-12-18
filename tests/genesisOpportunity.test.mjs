@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {opportunityExperiment,gradeOpportunity} from '../research/lib/genesisOpportunity.mjs';
+const memory=Object.fromEntries(Array.from({length:8},(_,i)=>['2026-12-'+String(i+1).padStart(2,'0'),{o:{a:10+i*10}}]));
+const make=()=>opportunityExperiment(memory,'2026-12-08');
+test('insufficient learning abstains',()=>assert.equal(make().body.adaptivePicks,null));
+test('future outcome stays pending',()=>{const e=make();assert.equal(gradeOpportunity(e,[],{expectedSha:e.sha,observedThrough:'2026-12-14'}).status,'PENDING')});
+test('sealed opportunity is graded on target date',()=>{const e=make();const r=gradeOpportunity(e,[{id:'a',day:'2026-12-15',orders:160}],{expectedSha:e.sha,observedThrough:'2026-12-15'});assert.equal(r.opportunity.hits,1);assert.equal(r.adaptive,null);assert.equal(r.superiorityProven,false)});
+test('conflicting observations are unknown',()=>{const e=make();const r=gradeOpportunity(e,[{id:'a',day:'2026-12-15',orders:160},{id:'a',day:'2026-12-15',orders:100}],{expectedSha:e.sha,observedThrough:'2026-12-15'});assert.equal(r.opportunity.unknown,1)});
+test('tampered experiment rejected',()=>{const e=make();e.body.candidates=[];assert.throws(()=>gradeOpportunity(e,[],{expectedSha:e.sha,observedThrough:'2026-12-15'}))});
