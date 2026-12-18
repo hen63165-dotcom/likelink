@@ -13,8 +13,8 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Compass, Heart, Home, Lock, Play, Ruler, Search, Send, ShoppingBag, Sparkles } from "lucide-react";
 import { REEL_STYLE_LABELS } from "../../lib/publicDiscovery.js";
 import { creatorPath, productPath } from "../../lib/acquisition.js";
-import { curatedProducts, footageByProduct, shopCircles, spotlight } from "../../lib/homeShowcase.js";
-import { cleanImage, EAR_CLOSEUPS, galleryPicks, lookLabel, lookOf } from "../../lib/looks.js";
+import { curatedProducts, footageByProduct, heroGallery, shopCircles, spotlight } from "../../lib/homeShowcase.js";
+import { cleanImage, lookLabel } from "../../lib/looks.js";
 import { GUIDE, GUIDE_PATH } from "../../lib/guide.js";
 import { SIZE_PATH } from "../../lib/sizeTool.js";
 import { activeSeasons, salePath } from "../../lib/saleSeason.js";
@@ -156,37 +156,10 @@ function PhoneVideo({ product, reel, play = true, app = false }) {
 function Hero({ items, featured, reel }) {
   const { L } = useL();
   const scrollTo = useScrollTo();
-  // The frames that ship with the site lead (they cannot fail to load); a store photo comes last.
-  const tiles = [...items].sort((a, b) => (lookOf(a.id) ? 0 : 1) - (lookOf(b.id) ? 0 : 1)).slice(0, 4);
-  const tile = (i, key) => {
-    const p = tiles[i];
-    if (!p) return <span key={key} className="lx-hv-tile lx-hv-sky" aria-hidden="true" />;
-    return (
-      <Go key={key} to={productPath(p.id)} className="lx-hv-tile" aria-label={p.displayTitle}>
-        <img src={cleanImage(p).src} alt="" loading={i < 2 ? "eager" : "lazy"} onError={hideBroken} />
-      </Go>
-    );
-  };
-  // The items worn by the sellers' models (checked by eye, src/lib/looks.js)
-  // fill the rest of the collage; a light-blue tile only when none is left.
-  const shown = new Set(tiles.map((p) => cleanImage(p)?.src));
-  const models = items.flatMap((p) => galleryPicks(p).filter((g) => g.kind !== "flat" && !EAR_CLOSEUPS.has(g.url) && !shown.has(g.url)).map((g) => ({ p, url: g.url })));
-  let next = 0;
-  const sky = (key, tone = "") => {
-    const m = models[next++];
-    if (!m) return <span key={key} className={`lx-hv-tile lx-hv-sky ${tone}`} aria-hidden="true" />;
-    return (
-      <Go key={key} to={productPath(m.p.id)} className="lx-hv-tile" aria-label={m.p.displayTitle}>
-        <img src={m.url} alt="" loading="lazy" onError={hideBroken} />
-      </Go>
-    );
-  };
-  // Three columns like LTK's collage: real images all round, the phone in front.
-  const columns = [
-    [tile(0, "a0"), sky("a1", "is-deep"), tile(2, "a2")],
-    [sky("b0"), sky("b1", "is-deep"), sky("b2")],
-    [sky("c0", "is-deep"), tile(1, "c1"), tile(3, "c2")],
-  ];
+  const [failed, setFailed] = useState(() => new Set());
+  const pictures = heroGallery(items, failed);
+  const phone = Boolean(featured && reel);
+  const markFailed = (url) => setFailed(prev => prev.has(url) ? prev : new Set([...prev, url]));
   return (
     <section className="lx-luxe-hero" aria-labelledby="h-luxe">
       <div className="lx-wrap lx-luxe-hero-grid">
@@ -209,16 +182,20 @@ function Hero({ items, featured, reel }) {
           <HeroSearch />
           <p className="lx-luxe-fine">{L("#פרסומת · קישורי שותפים · התמונות מתוך סרטוני המוכרים ותמונות החנות", "Ad · affiliate links · images from the sellers' videos and store photos")}</p>
         </div>
-        <div className="lx-hv">
-          <div className="lx-hv-cols">
-            {columns.map((col, i) => <div key={i} className={`lx-hv-col lx-hv-col-${i}`}>{col}</div>)}
+        {pictures.length || phone ? (
+          <div className="lx-hv ll-adaptive-hero" data-count={pictures.length} data-phone={phone ? "yes" : "no"}>
+            {pictures.length ? <div className="ll-hero-gallery">
+              {pictures.map(({ p, url }, i) => <Go key={url} to={productPath(p.id)} className="ll-hero-tile" aria-label={p.displayTitle || p.title}>
+                <img src={url} alt="" loading={i < 2 ? "eager" : "lazy"} decoding="async" onError={() => markFailed(url)} />
+              </Go>)}
+            </div> : null}
+            {phone ? (
+              <Phone to={productPath(featured.id)} label={featured.displayTitle} className="lx-hv-phone">
+                <PhoneVideo product={featured} reel={reel} app />
+              </Phone>
+            ) : null}
           </div>
-          {featured && reel ? (
-            <Phone to={productPath(featured.id)} label={featured.displayTitle} className="lx-hv-phone">
-              <PhoneVideo product={featured} reel={reel} app />
-            </Phone>
-          ) : null}
-        </div>
+        ) : null}
       </div>
     </section>
   );
@@ -526,7 +503,7 @@ function LockedForecastsStrip() {
 }
 
 /** The home page. `extra` sits after the videos (e.g. the engine's own picks). */
-export function LuxeHome({ graph, extra = null }) {
+export function LuxeHome({ graph, feature = null, extra = null }) {
   const footage = useMemo(() => footageByProduct(graph.reels), [graph.reels]);
   const items = useMemo(() => curatedProducts(graph.products), [graph.products]);
   const featured = useMemo(() => spotlight(graph.products, footage), [graph.products, footage]);
@@ -538,6 +515,7 @@ export function LuxeHome({ graph, extra = null }) {
       <MagicStrip />
       <TelegramStrip />
       <LockedForecastsStrip />
+      {feature}
       <HowItWorks graph={graph} items={items} footage={footage} featured={featured} />
       <Circles products={graph.products} />
       <Collection items={items} footage={footage} />

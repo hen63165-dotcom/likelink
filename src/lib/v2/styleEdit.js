@@ -122,3 +122,10 @@ export function styleEdit(products = [], { now = Date.now(), max = 4, proofProdu
   for (const row of ranked) if (result.length < limit) take(row);
   return result;
 }
+
+// A failed download must not become a blank or duplicated card. Scope the
+// failure to the same item, proof day and URL so a later receipt can retry.
+export const editPhotoKey = (row, url) => JSON.stringify([row.id, row.reason.proof.day, row.reason.priceCheckedAt, url]);
+export function visibleEditRows(rows, failed = new Set()) {
+  return rows.map(row => ({...row, images:row.images.filter(url => !failed.has(editPhotoKey(row,url)))})).filter(row => row.images.length);
+}

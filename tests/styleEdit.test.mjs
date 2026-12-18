@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { styleEdit } from "../src/lib/v2/styleEdit.js";
+import { styleEdit, editPhotoKey, visibleEditRows } from "../src/lib/v2/styleEdit.js";
 import { snapshotProofProducts, snapshotDailyEditData, servedFromSnapshot, resetSnapshotForTests } from "../src/lib/catalogSnapshot.js";
 import { attestDailyTrend, evidenceDay } from "../src/lib/growth/dailyTrendEvidence.js";
 import { dailyShelfReceipts, readDailyShelfReceipts, readDailyShelfReceiptReport } from "../scripts/catalog/daily-trend-evidence.mjs";
@@ -135,7 +135,8 @@ test("the same graph is reused on home, shop and trends with actual product phot
   assert.doesNotMatch(view, /\b(?:fetch|XMLHttpRequest|localStorage|sessionStorage)\b/);
   assert.match(view, /PriceLine product=\{row.product\}/);
   assert.match(view, /productPath\(row.id\)/);
-  assert.match(view, /candidates=\{row.images\}/);
+  assert.match(view, /candidates=\{\[src\]\}/);
+  assert.match(view, /visibleEditRows\(rows,failedPhotos\)/);
   assert.match(file("src/components/discover/radarHome.jsx"), /<StyleEdit graph=\{graph\} id="style-edit-home"/);
   assert.match(file("src/components/discover/pages.jsx"), /<RadarHome \/>/);
   assert.match(file("src/components/discover/pages.jsx"), /<StyleEdit graph=\{graph\} id="style-edit-shop"/);
@@ -240,4 +241,17 @@ test("receipt binds the exact screened photos to the actual detail response and 
   assert.deepEqual(choose([good],{now})[0].images,[image]);
   assert.equal(choose([{...good,image:other}],{now}).length,0);
   assert.equal(choose([{...good,dailyTrendEvidence:{...receipt,screenedImages:undefined}}],{now}).length,0);
+});
+
+test("failed photos reflow the verified cards without a duplicate or a false empty result", () => {
+  const p = bag("real", {images:["https://ae-pic-a1.aliexpress-media.com/kf/legit.jpg"]});
+  const [row] = choose([p],{now});
+  assert.equal(row.images.length,2);
+  const failed = new Set([editPhotoKey(row,row.images[0])]);
+  assert.deepEqual(visibleEditRows([row],failed)[0].images,[row.images[1]]);
+  failed.add(editPhotoKey(row,row.images[1]));
+  assert.deepEqual(visibleEditRows([row],failed),[]);
+  const next = {...row, reason:{...row.reason,proof:{...row.reason.proof,day:"2026-12-18"}}};
+  assert.equal(visibleEditRows([next],failed)[0].images.length,2);
+  assert.equal(row.images.length,2,"display failures never edit the trusted record");
 });

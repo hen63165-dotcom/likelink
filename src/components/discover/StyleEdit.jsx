@@ -5,30 +5,27 @@ import { EditorialProductImage } from "./EditorialImage.jsx";
 import { productPath } from "../../lib/acquisition.js";
 import { snapshotDailyEditData } from "../../lib/catalogSnapshot.js";
 import { evidenceDay } from "../../lib/growth/dailyTrendEvidence.js";
-import { styleEdit } from "../../lib/v2/styleEdit.js";
+import { styleEdit, editPhotoKey, visibleEditRows } from "../../lib/v2/styleEdit.js";
 import "./styleEdit.css";
 
-function ExtraPhoto({ src }) {
-  const [gone, setGone] = useState(false);
-  const onGiveUp = useCallback(() => setGone(true), []);
-  return gone ? null : <EditorialProductImage candidates={[src]} alt="" ratio="4 / 5" minWidth={180} cover="plain" onGiveUp={onGiveUp} />;
+function EditImage({ src, alt = "", onFailure, ...props }) {
+  const onGiveUp = useCallback(() => onFailure(src), [src, onFailure]);
+  return <EditorialProductImage key={src} candidates={[src]} alt={alt} ratio="4 / 5" minWidth={180} cover="plain" onGiveUp={onGiveUp} {...props} />;
 }
 
-function EditCard({ row }) {
+function EditCard({ row, onFailure }) {
   const { L, lang } = useL();
-  const [gone, setGone] = useState(false);
-  const onGiveUp = useCallback(() => setGone(true), []);
-  if (gone) return null;
+  const fail = useCallback((url) => onFailure(editPhotoKey(row,url)), [row, onFailure]);
   const to = productPath(row.id);
-  const saving = Math.floor((1 - Number(row.product.price) / row.reason.proof.medianILS) * 100);
+  const saving = Math.floor((1 - Number(row.product.price) / row.reason.proof.medianILS) * 100 + 1e-9);
   const date = new Date(row.reason.priceCheckedAt).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric", timeZone: "Asia/Jerusalem" });
   return (
     <li className="ll-style-card">
       <Go to={to} className="ll-style-photo" aria-label={row.title}>
-        <EditorialProductImage candidates={row.images} alt={row.title} ratio="4 / 5" minWidth={180} cover="plain" onGiveUp={onGiveUp} />
+        <EditImage key={row.images[0]} src={row.images[0]} alt={row.title} onFailure={fail} />
       </Go>
       {row.images.length > 1 ? <div className="ll-style-details" aria-hidden="true">
-        {row.images.slice(1, 3).map(src => <ExtraPhoto key={src} src={src} />)}
+        {row.images.slice(1, 3).map(src => <EditImage key={src} src={src} onFailure={fail} />)}
       </div> : null}
       <div className="ll-style-card-body">
         <div className="ll-style-card-label">{L(row.label.he, row.label.en)}</div>
@@ -68,10 +65,13 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true }) {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
   const rows = useMemo(() => styleEdit(products, { max, proofProducts: proofData?.available === true ? proofData.products : [], ownerId: proofData?.available === true ? proofData.ownerId : null }), [products, max, day, proofData]);
+  const [failedPhotos,setFailedPhotos] = useState(() => new Set());
+  const markFailure = useCallback(key => setFailedPhotos(prev => prev.has(key) ? prev : new Set([...prev,key])), []);
+  const visible = useMemo(() => visibleEditRows(rows,failedPhotos),[rows,failedPhotos]);
   const pending = proofData === null || !Array.isArray(products);
   const available = proofData?.available === true;
   const hasOwner = Boolean(proofData?.ownerId);
-  const status = pending ? "reading" : !available ? "unavailable" : !hasOwner ? "unattributed" : rows.length ? "ready" : "empty";
+  const status = pending ? "reading" : !available ? "unavailable" : !hasOwner ? "unattributed" : visible.length ? "ready" : rows.length ? "photos-unavailable" : "empty";
   return (
     <section className="ll-style-edit" data-size={max > 4 ? "wide" : "standard"} data-proof-status={status} aria-labelledby={`${id}-title`} id={id}>
       <div className="ll-style-top">
@@ -82,10 +82,10 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true }) {
         </div>
         {more ? <Go to="/trends" className="ll-style-all">{L("לכל הטרנדים", "All trends")}{lang === "he" ? <ArrowLeft size={19} aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}</Go> : <Go to="/products" className="ll-style-all">{L("לכל המוצרים", "All products")}{lang === "he" ? <ArrowLeft size={19} aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}</Go>}
       </div>
-      {rows.length ? <ul className="ll-style-grid">{rows.map((row) => <EditCard key={row.id} row={row} />)}</ul> : <div className="ll-style-empty">
+      {visible.length ? <ul className="ll-style-grid">{visible.map((row) => <EditCard key={row.id} row={row} onFailure={markFailure} />)}</ul> : <div className="ll-style-empty">
         <div role="status" className="ll-style-empty-copy">
-          <strong>{pending ? L("קוראים את הראיות", "Checking the evidence") : !available ? L("הראיות אינן זמינות כרגע", "Evidence temporarily unavailable") : !hasOwner ? L("ממתינים לאימות שיוך השותף", "Awaiting affiliate attribution") : L("עדיין אין בחירה מאומתת מהיום", "No verified pick for today yet")}</strong>
-          <p>{pending ? L("טוענים את העותק המאומת.", "Loading the trusted copy.") : !available || !hasOwner ? L("המדף ייפתח רק לאחר אימות הנתונים.", "The edit opens only after the data is verified.") : L("כשמוצר יעבור את כל הבדיקות, הוא יופיע כאן. בינתיים אפשר לבדוק מוצר שמעניין אותך.", "A product appears here once it passes every check. Meanwhile, you can check an item you have in mind.")}</p>
+          <strong>{pending ? L("קוראים את הראיות", "Checking the evidence") : !available ? L("הראיות אינן זמינות כרגע", "Evidence temporarily unavailable") : !hasOwner ? L("ממתינים לאימות שיוך השותף", "Awaiting affiliate attribution") : status === "photos-unavailable" ? L("תמונות הבחירות אינן זמינות כרגע", "Verified picks’ photos unavailable") : L("עדיין אין בחירה מאומתת מהיום", "No verified pick for today yet")}</strong>
+          <p>{pending ? L("טוענים את העותק המאומת.", "Loading the trusted copy.") : !available || !hasOwner ? L("המדף ייפתח רק לאחר אימות הנתונים.", "The edit opens only after the data is verified.") : status === "photos-unavailable" ? L("לא נציג תמונה חלופית לא מאומתת. אפשר לבדוק מוצר בינתיים.", "We do not substitute an unverified photo. You can still check an item.") : L("כשמוצר יעבור את כל הבדיקות, הוא יופיע כאן. בינתיים אפשר לבדוק מוצר שמעניין אותך.", "A product appears here once it passes every check. Meanwhile, you can check an item you have in mind.")}</p>
         </div>
         <Go to="/magic" className="ll-style-empty-action">{L("בדיקת מוצר", "Check a product")}{lang === "he" ? <ArrowLeft size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}</Go>
       </div>}

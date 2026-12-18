@@ -259,7 +259,7 @@ export function ShopHomePage({ graph }) {
   useEffect(() => {
     trackSiteEvent("landing_view", { page: "/shop" });
   }, []);
-  return <LuxeHome graph={graph} extra={<><StyleEdit graph={graph} id="style-edit-shop" /><EnginePicks graph={graph} /></>} />;
+  return <LuxeHome graph={graph} feature={<StyleEdit graph={graph} id="style-edit-shop" />} extra={<EnginePicks graph={graph} />} />;
 }
 
 function pickReason(reason, L) {

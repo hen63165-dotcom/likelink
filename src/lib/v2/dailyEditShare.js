@@ -60,7 +60,7 @@ export function buildDailyEditShare(doc, products, {now = Date.now()} = {}) {
     ];
     const en = [
       "#ad · affiliate link",
-      row.label.en + " | " + title,
+      row.label.en + " | " + (/^[\p{L}\p{N}]/u.test(title) && !/[\u0590-\u05ff]/.test(title) ? title : "See item details"),
       `Price read ${day}: ILS ${money(row.product.price)}`,
       `${pct}% below the median of ${row.reason.proof.compared} checked listings (ILS ${money(median)}).`,
       `${row.reason.proof.orders30d} orders in 30 days · estimated weekly growth +${row.reason.proof.weeklyRisePct.toFixed(1)}% · 95%+ store-reported satisfaction.`,
@@ -70,7 +70,13 @@ export function buildDailyEditShare(doc, products, {now = Date.now()} = {}) {
       id: row.id, title, images: row.images, priceILS: Number(row.product.price), checkedAt: row.reason.priceCheckedAt,
       medianILS: median, compared: row.reason.proof.compared, orders30d: row.reason.proof.orders30d, weeklyRisePct: row.reason.proof.weeklyRisePct, posts: Object.fromEntries(networks.map(net => {
         const url = linkFor(row,day,net);
-        return [net,{url,he:[...he,url].join("\n"),en:[...en,url].join("\n"),status:"PREPARED_NOT_SENT"}];
+        // X needs a compact caption. Keep the disclosure, the dated comparison
+        // and the exact link; never shorten by removing the advertising label.
+        const xHe = `#פרסומת · קישור שותפים | ${row.label.he} | ₪${money(row.product.price)} ב־${day}, ${pct}% מתחת לחציון שנבדק.
+${url}`;
+        const xEn = `#ad · affiliate link | ${row.label.en} | ILS ${money(row.product.price)} on ${day}, ${pct}% below checked median.
+${url}`;
+        return [net,{url,he:net === "x" ? xHe : [...he,url].join("\n"),en:net === "x" ? xEn : [...en,url].join("\n"),status:"PREPARED_NOT_SENT"}];
       }))
     };
   });

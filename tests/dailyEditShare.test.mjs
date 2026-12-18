@@ -4,7 +4,9 @@ import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { buildDailyEditShare, usableDailyEditShare } from "../src/lib/v2/dailyEditShare.js";
-import { dailyEditBlock, writeDailyDrop } from "../scripts/marketing/daily-drop.mjs";
+import { dailyEditBlock, writeDailyDrop, verifiedSharePage } from "../scripts/marketing/daily-drop.mjs";
+import { Script } from "node:vm";
+import { kitPage } from "../scripts/marketing/whatsapp-kit.mjs";
 import { evidenceDay } from "../src/lib/growth/dailyTrendEvidence.js";
 
 const now = Date.parse("2026-12-18T10:00:00Z"); // Friday noon in Israel
@@ -24,8 +26,13 @@ test("one verified item prepares bilingual posts to the attributed site and neve
     assert.match(p.he,/^#פרסומת/);
     assert.match(p.en,/^#ad/);
     assert.match(p.he,/33% מתחת לחציון/);
-    assert.match(p.he,/600 הזמנות ב־30 יום/);
-    assert.match(p.en,/estimated weekly growth \+25.0%/);
+    if(network==="x"){
+      assert.ok([...p.he].length<=280 && [...p.en].length<=280);
+      assert.match(p.he,/₪20.00/);assert.match(p.en,/ILS 20.00/);
+    }else{
+      assert.match(p.he,/600 הזמנות ב־30 יום/);
+      assert.match(p.en,/estimated weekly growth \+25.0%/);
+    }
     const url = new URL(p.url);
     assert.equal(url.origin,"https://likelink.ai");
     assert.equal(url.pathname,"/p/"+item.id);
@@ -71,6 +78,7 @@ test("existing drop builds an explicit verified artifact even without reels or n
   try {
     const absent = await writeDailyDrop({dist,now,fetchImpl:async()=>{throw Error("network prohibited")}});
     assert.equal(absent.dailyEdit,"EVIDENCE_UNAVAILABLE");
+    assert.match(readFileSync(join(dist,"drop","verified.html"),"utf8"),/עותק הראיות אינו זמין/);
     assert.equal(JSON.parse(readFileSync(join(dist,"drop","verified.json"),"utf8")).delivery,"NOT_SENT");
     mkdirSync(join(dist,"snapshot"));
     const actual = readFileSync(new URL("../public/snapshot/kv.json",import.meta.url),"utf8");
@@ -80,4 +88,43 @@ test("existing drop builds an explicit verified artifact even without reels or n
     assert.equal(result.dailyEdit,verified.status);
     assert.equal(verified.delivery,"NOT_SENT");
   } finally {rmSync(dist,{recursive:true,force:true})}
+});
+
+test("standalone verified sharing covers every channel and the WhatsApp kit links only to a built page", () => {
+  const kit=buildDailyEditShare(doc(),[item],{now});
+  const html=verifiedSharePage(kit);
+  for(const label of ["Telegram","WhatsApp","Facebook","Instagram","Pinterest","Google Business","X","Threads","TikTok","YouTube"]) {
+    assert.ok(html.includes(label+" · עברית"));
+    assert.ok(html.includes(label+" · English"));
+  }
+  assert.equal((html.match(/class="verified-copy" disabled/g)||[]).length,20);
+  assert.equal((html.match(/class="verified-open"/g)||[]).length,4);
+  assert.match(html,/data-verified-from=/);
+  assert.match(html,/data-verified-until=/);
+  assert.doesNotThrow(()=>new Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]));
+  assert.match(kitPage({day:"20261218",posts:[]},{verifiedPage:true}),/\.\.\/drop\/verified\.html/);
+  assert.doesNotMatch(kitPage({day:"20261218",posts:[]}),/verified\.html/);
+});
+
+test("the built share controls report real copy success and reject expired clicks", async () => {
+  const kit=buildDailyEditShare(doc(),[item],{now}), html=verifiedSharePage(kit);
+  const js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  let time=now, reject=false, copyCalls=0, opened=[];
+  const status={textContent:""}, copyStatus={textContent:""}, text={value:kit.picks[0].posts.whatsapp.he, select(){}};
+  const field={querySelector(sel){return sel==="textarea"?text:copyStatus}};
+  const handlers={};
+  const button=(name,extra={})=>({ ...extra, disabled:true, addEventListener(ev,fn){handlers[name]=fn}, closest(){return field}});
+  const copy=button("copy"), share=button("share",{dataset:{shareUrl:"https://wa.me/?text=test"}});
+  const root={dataset:{verifiedFrom:kit.generatedAt,verifiedUntil:kit.validUntil},querySelector(){return status},querySelectorAll(sel){
+    return sel===".verified-copy"?[copy]:sel===".verified-open"?[share]:sel===".verified-gallery img"?[]:[copy,share,text];
+  }};
+  const context={Date:class extends Date{static now(){return time}},document:{querySelector(){return root},addEventListener(){},execCommand(){return false}},
+    navigator:{clipboard:{async writeText(){copyCalls++;if(reject)throw Error("denied")}}},location:{assign(u){opened.push(u)}},setInterval(){}};
+  new Script(js).runInNewContext(context);
+  assert.equal(copy.disabled,false);
+  await handlers.copy();assert.equal(copyCalls,1);assert.match(copyStatus.textContent,/הועתק/);
+  reject=true;await handlers.copy();assert.match(copyStatus.textContent,/לא אושרה/);
+  handlers.share();assert.equal(opened.length,1);
+  time=Date.parse(kit.validUntil);await handlers.copy();handlers.share();
+  assert.equal(copyCalls,2);assert.equal(opened.length,1);assert.equal(copy.disabled,true);assert.equal(share.disabled,true);
 });

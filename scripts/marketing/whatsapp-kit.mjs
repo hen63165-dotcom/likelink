@@ -19,7 +19,7 @@ const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 const SAFE_FILE = /^[a-z0-9-]{1,60}$/i;
 
 /** The page: plain HTML that works on a phone; every post has its picture, its text and the send button. */
-export function kitPage(kit, { groupLink = "" } = {}) {
+export function kitPage(kit, { groupLink = "", verifiedPage = false } = {}) {
   const cards = kit.posts.map((p) => `
   <section class="card">
     <img src="${esc(p.file)}" alt="${esc(p.title)}" loading="lazy" width="540" height="540">
@@ -51,14 +51,20 @@ button,.save{border:0;border-radius:999px;padding:10px 16px;font:700 15px inheri
 <h1>הפוסטים להיום · ${esc(kit.day.slice(6, 8))}.${esc(kit.day.slice(4, 6))}</h1>
 <p class="note">לוחצים <b>"שליחה לוואטסאפ"</b>, בוחרים את הקבוצה, ושולחים. הטקסט מועתק לבד: אם הוא לא מופיע מתחת לתמונה, מדביקים אותו. בכל פוסט כבר יש "#פרסומת · קישור שותפים" וקישור למוצר באתר.</p>
 ${groupLink ? `<p class="note">הקישור להצטרפות לקבוצה: <a href="${esc(groupLink)}">${esc(groupLink)}</a></p>` : ""}
+${verifiedPage ? '<section class="note"><h2>The Daily Edit · בחירות מאומתות</h2><p>אותם מוצרים שאושרו במדף היומי, עם נוסחים בעברית ובאנגלית ותוקף מוגבל. פרסום דורש בחירה ושליחה שלך.</p><a class="save" href="../drop/verified.html">לערכת השיתוף המאומתת</a></section>' : ""}
+<h2>ערכת הפוסטים הקיימת</h2><p class="note">הפוסטים שלהלן הם ההמלצות הקיימות של החנות והרדאר, לא אישורי The Daily Edit.</p>
 ${cards || '<p class="note">היום אין מוצרים חדשים לקבוצה. מחר בבוקר הרדאר בודק שוב.</p>'}
 </main>
 <script>
 document.querySelectorAll(".card").forEach(function (card) {
   var text = card.querySelector("textarea").value;
   var img = card.querySelector("img");
-  card.querySelector(".copy").addEventListener("click", function () {
-    try { navigator.clipboard.writeText(text); this.textContent = "הועתק ✓"; } catch (e) {}
+  card.querySelector(".copy").addEventListener("click", async function () {
+    var box = card.querySelector("textarea"), ok = false;
+    try { if(navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); ok = true; }
+      else { box.select(); ok = document.execCommand("copy") === true; }
+    } catch(e) { try { box.select(); ok = document.execCommand("copy") === true; } catch(e) {} }
+    this.textContent = ok ? "הועתק ✓" : "בחרו והעתיקו ידנית";
   });
   card.querySelector(".send").addEventListener("click", async function () {
     try { await navigator.clipboard.writeText(text); } catch (e) {}
@@ -128,7 +134,7 @@ export async function writeKit({ dist = "dist", catalog = null, now = Date.now()
   }
   rmSync(join(out, "tmp"), { recursive: true, force: true });
   const final = { day: kit.day, posts: done };
-  writeFileSync(join(out, "index.html"), kitPage(final, { groupLink }));
+  writeFileSync(join(out, "index.html"), kitPage(final, { groupLink, verifiedPage:existsSync(join(dist,"drop","verified.html")) }));
   writeFileSync(join(out, "today.json"), JSON.stringify({ day: final.day, posts: done.map(({ images, safe, ...x }) => x) }, null, 1));
   return { posts: done.length, hot: done.filter((x) => x.why === "hot").length, engine: done.filter((x) => x.why === "engine").length };
 }
