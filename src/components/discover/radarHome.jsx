@@ -663,6 +663,7 @@ function RadarDoors() {
             <div className="ll-sig-actions">
               <a href="/magic" className="ll-sig-action ll-sig-primary">{L("בדיקת מוצר", "Check a product")} <ChevronLeft size={18} aria-hidden="true" /></a>
               <a href="/ledger" className="ll-sig-action ll-sig-secondary"><ShieldCheck size={18} aria-hidden="true" />{L("ספר ההוכחות", "Proof ledger")}</a>
+              <a href="/trends" className="ll-sig-action ll-sig-secondary">{L("למציאות ולטרנדים", "Discover trends & finds")} <ChevronLeft size={18} aria-hidden="true" /></a>
             </div>
             <p className="ll-sig-footnote">{L("מבוסס על מדידות. כשאין מספיק מידע, אומרים זאת.", "Based on measurements. When evidence is insufficient, we say so.")}</p>
           </div>

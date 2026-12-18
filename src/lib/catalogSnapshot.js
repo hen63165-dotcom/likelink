@@ -17,6 +17,8 @@
  *   • The site says it is showing a copy, and from when (snapshotTakenAt).
  */
 
+import { evidenceDay } from "./growth/dailyTrendEvidence.js";
+
 // Under the site's base path, so the GitHub Pages mirror (/likelink/) finds it too.
 const BASE = String((typeof import.meta !== "undefined" && import.meta.env && import.meta.env.BASE_URL) || "/").replace(/\/+$/, "");
 export const SNAPSHOT_URL = `${BASE}/snapshot/kv.json`;
@@ -52,15 +54,41 @@ export function withoutCloudMedia(key, value) {
   return value;
 }
 
-function loadSnapshot(fetchImpl) {
+// The outage fallback keeps its original copy and write guard. Only the
+// daily edit can revalidate its proof, at most once per interval per tab.
+let firstReadAt = null;
+let proofRead = null;
+function requestCopy(fetchImpl) {
+  const doFetch = fetchImpl || (typeof fetch === "function" ? fetch : null);
+  return Promise.resolve().then(() => doFetch(SNAPSHOT_URL, { cache: "no-cache" }))
+    .then(res => res?.ok ? res.json() : null)
+    .then(doc => doc?.keys && typeof doc.keys === "object" ? doc : null)
+    .catch(() => null);
+}
+
+function loadSnapshot(fetchImpl, now = Date.now()) {
   if (!pending) {
-    const doFetch = fetchImpl || (typeof fetch === "function" ? fetch : null);
-    pending = (doFetch ? doFetch(SNAPSHOT_URL, { cache: "no-cache" }) : Promise.reject(new Error("no_fetch")))
-      .then((res) => (res && res.ok ? res.json() : null))
-      .then((doc) => (doc && typeof doc === "object" && doc.keys && typeof doc.keys === "object" ? doc : null))
-      .catch(() => null);
+    firstReadAt = now;
+    pending = requestCopy(fetchImpl);
   }
   return pending;
+}
+
+function loadDailyCopy(fetchImpl, now) {
+  const initial = loadSnapshot(fetchImpl, now);
+  const day = evidenceDay(now);
+  const prior = proofRead;
+  if (prior && day === prior.day && (prior.busy || (now >= prior.at && now < prior.retryAt))) return prior.task;
+  const share = !prior && day === evidenceDay(firstReadAt) && now >= firstReadAt && now-firstReadAt < 60_000;
+  const entry = { at: now, day, busy: true };
+  entry.task = (share ? initial : requestCopy(fetchImpl)).then(doc => {
+    const ok = Array.isArray(doc?.keys?.["marketplace:products"]) && Array.isArray(doc?.keys?.["marketplace:marketers"]);
+    entry.busy = false;
+    entry.retryAt = now + (ok ? 30 : 1) * 60_000;
+    return doc;
+  });
+  proofRead = entry;
+  return entry.task;
 }
 
 /**
@@ -89,14 +117,16 @@ export async function snapshotProofProducts({ fetchImpl } = {}) {
 /** Same cached public copy, with explicit availability and single business
  * attribution. A missing or ambiguous owner may not grant promotion authority.
  * Attribution is not proof that the merchant paid a commission. */
-export async function snapshotDailyEditData({ fetchImpl } = {}) {
-  const doc = await loadSnapshot(fetchImpl);
+export async function snapshotDailyEditData({ fetchImpl, now = Date.now() } = {}) {
+  const doc = await loadDailyCopy(fetchImpl, now);
   const rows = doc?.keys?.["marketplace:products"];
   const marketers = doc?.keys?.["marketplace:marketers"];
   if (!Array.isArray(rows) || !Array.isArray(marketers)) return { available: false, ownerId: null, products: [] };
   const owners = marketers.filter(m => typeof m?.id === "string" && m.id && m.slug === "alyostyle");
   const ownerId = owners.length === 1 ? owners[0].id : null;
-  return { available: true, ownerId, products: rows.filter(p => p?.dailyTrendEvidence) };
+  // Keep the whole copy for shared-link and ambiguous-ID checks, even when
+  // another record has no receipt of its own. Still one cached static read.
+  return { available: true, ownerId, products: rows };
 }
 
 /** True once `key` was answered from the snapshot during this visit. */
@@ -126,6 +156,8 @@ export const CLOUD_PAUSED_HE = "פתיחת סטודיו וכניסה לסטוד�
 /** Test hook: forget what this module loaded and served. */
 export function resetSnapshotForTests() {
   pending = null;
+  proofRead = null;
+  firstReadAt = null;
   takenAt = null;
   served.clear();
 }

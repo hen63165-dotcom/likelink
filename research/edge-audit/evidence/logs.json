@@ -1,0 +1,61 @@
+[
+  {
+    "run": 50177324503,
+    "job": 154740759951,
+    "commit": "0c2976e0033567b98fbd951de0a00aa24cf286d8",
+    "lines": [
+      "2026-12-17T22:53:15.6475292Z memory: 42 days kept (2026-11-06 … 2026-12-17) · 977908 readings · months 2 · calendar days with no reading between them: 0",
+      "2026-12-17T22:56:16.1026360Z edge sealed 2026-12-17: sha256 b2affa3d1a14960f74439d2d0642e7acb1976cf8d3f84057aad43fee417aacb0",
+      "2026-12-17T22:56:16.1027568Z edge forward test (edge-seal-1): graded mornings 0 of 20 needed · IN_TEST",
+      "2026-12-17T22:56:16.1028391Z   short 0/0 n/a · rank 0/0 n/a · random 0/0 n/a · mornings won 0 lost 0 tied 0 · sign p n/a",
+      "2026-12-17T22:56:20.1450252Z look back (not sealed) edge forward test (edge-seal-1): graded mornings 35 of 20 needed · LEADS",
+      "2026-12-17T22:56:20.1451846Z look back (not sealed) short 61/524 11.6% · rank 28/450 6.2% · random 1/597 0.2% · mornings won 19 lost 3 tied 13 · sign p 0.001",
+      "2026-12-17T22:56:20.1452808Z look back (not sealed) lead over the simple ranking: of 61 H-SHORT hits, 18 were in its 20 the same morning, 37 entered later (median 4 days), 6 never by day 6",
+      "2026-12-17T22:56:20.1454655Z edge book: 1 sealed mornings · sealed today · kept",
+      "2026-12-17T22:56:22.3563216Z external benchmark · radar: early 24 · reached the world by day 7: 0, 14: 0, 28: 0 · quiet at the last horizon 0 · open 24 · unread 0",
+      "2026-12-17T22:56:22.3564285Z external benchmark · chance: early 2 · reached the world by day 7: 0, 14: 0, 28: 0 · quiet at the last horizon 0 · open 2 · unread 0",
+      "2026-12-17T22:56:22.3567499Z external benchmark: no early pick has a world reading on its day yet: NOT_PROVEN"
+    ]
+  },
+  {
+    "run": 50252258565,
+    "job": 154990224996,
+    "commit": "8f00fab9e29a5f21569380d004d09ad0e9a30eab",
+    "lines": [
+      "2026-12-18T07:56:43.7866020Z memory: 43 days kept (2026-11-06 … 2026-12-18) · 1002219 readings · months 2 · calendar days with no reading between them: 0",
+      "2026-12-18T07:58:52.1241561Z edge sealed 2026-12-18: sha256 2fce4fa9b25555e0a2db395c18a450b45dfa8312a5c323dc36fa93060e0415c8",
+      "2026-12-18T07:58:52.1242921Z edge forward test (edge-seal-1, decide-2): counted mornings 0 of 20 needed · unread mornings 0 (never counted) · IN_TEST",
+      "2026-12-18T07:58:52.1243709Z   short 0/0 n/a · rank 0/0 n/a · random 0/0 n/a · mornings won 0 lost 0 tied 0 · sign p n/a",
+      "2026-12-18T07:58:56.5856634Z look back (not sealed) edge forward test (edge-seal-1, decide-2): counted mornings 20 of 20 needed · unread mornings 10 (never counted) · LEADS · decided on 2026-12-05, kept",
+      "2026-12-18T07:58:56.5858297Z look back (not sealed) short 42/309 13.6% · rank 14/349 4.0% · random 1/319 0.3% · mornings won 15 lost 1 tied 4 · sign p 0.001",
+      "2026-12-18T07:58:56.5859379Z look back (not sealed) lead over the simple ranking: of 42 H-SHORT hits, 9 were in its 20 the same morning, 27 entered later (median 4 days), 6 never by day 6",
+      "2026-12-18T07:58:56.5862114Z edge book: 2 sealed mornings · sealed today · kept",
+      "2026-12-18T07:58:58.7050329Z edge read back 2026-12-18: OK, the kept sheet matches sha256 2fce4fa9b25555e0a2db395c18a450b45dfa8312a5c323dc36fa93060e0415c8",
+      "2026-12-18T07:59:19.5115331Z decisions sealed 2026-12-18: sha256 e648749de171234e5a24b5ba9df040993b044bdd40dbb545c699fb080b042615 (14350 advice lines)",
+      "2026-12-18T07:59:20.0240066Z sealed decision proof decision-1 (decide-3: 0 of 20 mornings): 0 mornings graded · 14350 decisions · 14350 pending (window still open, never counted) · 0 with no reading at +7d · left out {}",
+      "2026-12-18T07:59:22.2044602Z decision read back 2026-12-18: OK, the kept sheet matches sha256 e648749de171234e5a24b5ba9df040993b044bdd40dbb545c699fb080b042615",
+      "2026-12-18T07:59:23.2651891Z external benchmark · radar: early 24 · reached the world by day 7: 0, 14: 0, 28: 0 · quiet at the last horizon 0 · open 24 · unread 0",
+      "2026-12-18T07:59:23.2653140Z external benchmark · chance: early 2 · reached the world by day 7: 0, 14: 0, 28: 0 · quiet at the last horizon 0 · open 2 · unread 0",
+      "2026-12-18T07:59:23.2657703Z external benchmark: no early pick has a world reading on its day yet: NOT_PROVEN"
+    ]
+  },
+  {
+    "run": 50343290213,
+    "job": 155301230468,
+    "commit": "db9855a1d4319732b04848155015d16886f27266",
+    "lines": [
+      "2026-12-18T16:55:09.9126253Z memory: 43 days kept (2026-11-06 … 2026-12-18) · 1002219 readings · months 2 · calendar days with no reading between them: 0",
+      "2026-12-18T16:57:41.0241976Z edge forward test (edge-seal-1, decide-2): counted mornings 0 of 20 needed · unread mornings 0 (never counted) · IN_TEST",
+      "2026-12-18T16:57:41.0243446Z   short 0/0 n/a · rank 0/0 n/a · random 0/0 n/a · mornings won 0 lost 0 tied 0 · sign p n/a",
+      "2026-12-18T16:57:46.6697479Z look back (not sealed) edge forward test (edge-seal-1, decide-2): counted mornings 20 of 20 needed · unread mornings 10 (never counted) · LEADS · decided on 2026-12-05, kept",
+      "2026-12-18T16:57:46.6699202Z look back (not sealed) short 42/309 13.6% · rank 14/349 4.0% · random 1/319 0.3% · mornings won 15 lost 1 tied 4 · sign p 0.001",
+      "2026-12-18T16:57:46.6700789Z look back (not sealed) lead over the simple ranking: of 42 H-SHORT hits, 9 were in its 20 the same morning, 27 entered later (median 4 days), 6 never by day 6",
+      "2026-12-18T16:57:46.6705110Z edge book: 2 sealed mornings · nothing new to seal · kept",
+      "2026-12-18T16:58:13.2830147Z sealed decision proof decision-1 (decide-3: 0 of 20 mornings): 0 mornings graded · 14350 decisions · 14350 pending (window still open, never counted) · 0 with no reading at +7d · left out {}",
+      "2026-12-18T16:58:14.6944099Z external benchmark · radar: early 28 · reached the world by day 7: 0, 14: 0, 28: 0 · quiet at the last horizon 0 · open 28 · unread 0",
+      "2026-12-18T16:58:14.6945634Z external benchmark · rank: early 1 · reached the world by day 7: 0, 14: 0, 28: 0 · quiet at the last horizon 0 · open 1 · unread 0",
+      "2026-12-18T16:58:14.6947422Z external benchmark · chance: early 2 · reached the world by day 7: 0, 14: 0, 28: 0 · quiet at the last horizon 0 · open 2 · unread 0",
+      "2026-12-18T16:58:14.6954092Z external benchmark: no early pick has a world reading on its day yet: NOT_PROVEN"
+    ]
+  }
+]

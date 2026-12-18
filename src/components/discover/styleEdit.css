@@ -59,3 +59,60 @@
 .ll-style-edit .ll-style-empty { padding:18px 0; color:var(--edit-muted); font-size:15px; line-height:1.6; }
 
 .ll-style-edit .ll-style-value { color:var(--edit-action); font-size:13px; line-height:1.4; font-weight:800; }
+
+/* Editorial photographs are the focal point; the proof and purchase action
+   remain visible, readable and independent of color. */
+.ll-style-edit {
+  border-radius: 26px;
+  padding: clamp(20px, 3.2vw, 38px);
+}
+.ll-style-edit .ll-style-kicker { letter-spacing: .18em; }
+.ll-style-edit .ll-style-top { align-items: center; }
+.ll-style-edit .ll-style-intro { max-width: 58ch; }
+.ll-style-edit .ll-style-grid { gap: clamp(12px, 1.5vw, 22px); }
+.ll-style-edit .ll-style-card { border-radius: 18px; }
+.ll-style-edit .ll-style-photo { padding: 6px; }
+.ll-style-edit .ll-style-photo .ll-ed-stage { overflow: hidden; border-radius: 12px; }
+.ll-style-edit .ll-style-details { display:grid; grid-template-columns:repeat(auto-fit,minmax(0,1fr)); gap:6px; padding:0 6px; }
+.ll-style-edit .ll-style-details:empty { display:none; }
+.ll-style-edit .ll-style-details .ll-ed-stage { width:100%; max-height:108px; overflow:hidden; border-radius:8px; }
+.ll-style-edit .ll-style-card-body { gap:8px; padding:16px; }
+.ll-style-edit .ll-style-name { font-size:clamp(16px,1.5vw,19px); }
+.ll-style-edit .ll-style-card-price { margin-block-start:0; font-size:clamp(18px,1.7vw,22px); }
+.ll-style-edit .ll-style-value { font-size:14px; }
+.ll-style-edit .ll-style-proof { width:100%; border-block-start:1px solid var(--edit-line); padding-block-start:9px; display:grid; gap:4px; }
+.ll-style-edit .ll-style-proof p { margin:0; }
+.ll-style-edit .ll-style-card-actions { margin-block-start:auto; display:flex; align-items:stretch; width:100%; gap:7px; padding-block-start:5px; }
+.ll-style-edit .ll-style-card-actions .ll-style-cta { flex:1; min-width:0; width:auto; margin:0; }
+.ll-style-edit .ll-style-share { flex:0 0 44px; width:44px; min-height:44px; border:1px solid var(--edit-line); border-radius:7px; color:var(--edit-action); background:var(--edit-card); }
+.ll-style-edit .ll-style-empty { display:flex; align-items:center; justify-content:space-between; gap:16px; border:1px solid var(--edit-line); background:var(--edit-card); border-radius:15px; padding:clamp(16px, 2.6vw, 26px); }
+.ll-style-edit .ll-style-empty-copy { min-width:0; }
+.ll-style-edit .ll-style-empty-copy strong { display:block; color:var(--edit-text); font-size:clamp(17px, 2vw, 23px); line-height:1.35; }
+.ll-style-edit .ll-style-empty-copy p { margin:7px 0 0; font-size:14px; max-width:55ch; }
+.ll-style-edit .ll-style-empty-action { display:inline-flex; align-items:center; justify-content:center; gap:12px; min-height:48px; padding:10px 16px; border-radius:9px; background:var(--edit-action); color:var(--edit-action-ink); text-decoration:none; font-weight:700; white-space:nowrap; }
+.ll-style-edit button:focus-visible { outline:3px solid var(--edit-text); outline-offset:3px; }
+@media (max-width:767px) {
+  .ll-style-edit { width:calc(100% - 24px); padding:16px; border-radius:20px; }
+  .ll-style-edit .ll-style-top { align-items:stretch; }
+  .ll-style-edit .ll-style-empty { align-items:stretch; flex-direction:column; }
+  .ll-style-edit .ll-style-empty-action { justify-content:space-between; }
+}
+@media (max-width:540px) {
+  .ll-style-edit .ll-style-grid { grid-template-columns:minmax(0,1fr); }
+  .ll-style-edit .ll-style-card-body { padding:16px; }
+  .ll-style-edit .ll-style-cta { font-size:14px; }
+}
+@media (min-width:541px) and (max-width:1024px) {
+  .ll-style-edit .ll-style-grid, .ll-style-edit[data-size="wide"] .ll-style-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ll-style-edit *, .ll-style-edit *::before, .ll-style-edit *::after {scroll-behavior:auto;transition:none;animation:none;}
+}
+
+/* The full catalog reuses its edit cards; controls are keyboard accessible. */
+.ll-style-catalog-tools { margin-block-end: 18px; display:grid; gap:10px; }
+.ll-style-catalog-tools p { margin:0; color:var(--edit-muted); font-weight:650; font-size:14px; }
+.ll-style-catalog-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.ll-style-catalog-filters button, .ll-style-load { border:1px solid var(--edit-line); border-radius:8px; padding:9px 15px; min-height:44px; color:var(--edit-text); background:var(--edit-card); font:inherit; font-weight:650; cursor:pointer; }
+.ll-style-catalog-filters button[aria-pressed="true"] { background:var(--edit-action);color:var(--edit-action-ink);border-color:var(--edit-action); }
+.ll-style-load { display:block; margin:20px auto 0; }

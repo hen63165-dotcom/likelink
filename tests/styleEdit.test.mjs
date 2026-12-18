@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { styleEdit } from "../src/lib/v2/styleEdit.js";
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { styleEdit, editPhotoKey, visibleEditRows } from "../src/lib/v2/styleEdit.js";
 import { snapshotProofProducts, snapshotDailyEditData, servedFromSnapshot, resetSnapshotForTests } from "../src/lib/catalogSnapshot.js";
 import { attestDailyTrend, evidenceDay } from "../src/lib/growth/dailyTrendEvidence.js";
-import { dailyShelfReceipts, readDailyShelfReceipts } from "../scripts/catalog/daily-trend-evidence.mjs";
+import { dailyShelfReceipts, readDailyShelfReceipts, readDailyShelfReceiptReport } from "../scripts/catalog/daily-trend-evidence.mjs";
 
 const now = Date.parse("2026-12-17T12:00:00Z");
 const day = 86_400_000;
@@ -15,7 +17,7 @@ const item = (id, title, kind, category, extra = {}) => ({
   price: 29.9, priceSource: "aliexpress_api", currency: "ILS",
   priceCheckedAt: new Date(now - 3600_000).toISOString(), createdAt: now - 3600_000, importSource: "aliexpress-trend-board",
   attention: { views: 0, clicks: 0 },
-  dailyTrendEvidence: {source:"trend_shelf",itemId:id,day:evidenceDay(now),satisfactionFloor:95,rising:true,photoScreened:true,compared:3,medianILS:40,readPriceILS:29.9},
+  dailyTrendEvidence: {source:"trend_shelf",itemId:id,day:evidenceDay(now),satisfactionFloor:95,rising:true,orders30d:600,weeklyRisePct:25,photoScreened:true,compared:3,medianILS:40,readPriceILS:29.9,screenedImages:[extra.image || `https://ae-pic-a1.aliexpress-media.com/kf/${id}.jpg`, ...(extra.images || [])]},
   ...extra,
 });
 const choose = (products, options = {}) => styleEdit(products, {proofProducts:products,ownerId:"owner-alyostyle",...options});
@@ -89,7 +91,7 @@ test("only real daily shelf receipts and current prices below the compared media
   assert.equal(choose([item("soap","מתקן סבון קצף עם חיישן","clothing","Fashion")],{now})[0].group,"home");
 });
 test("receipts come only from a real selected shelf candidate, screened image, quality and distinct price comparison", () => {
-  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,screen:{clean:true}};
+  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,image:"https://ae-pic-a1.aliexpress-media.com/kf/trend.jpg",screen:{clean:true,marks:"checked"}};
   const two = {...one,id:"10050012346",price:30};
   const three = {...one,id:"10050012347",price:40};
   const raw = {at:new Date(now).toISOString(),picks:[one,two,three,three]};
@@ -97,10 +99,13 @@ test("receipts come only from a real selected shelf candidate, screened image, q
   const receipt = receipts.get(one.id);
   assert.equal(receipt.compared,3);
   assert.equal(receipt.medianILS,30);
+  assert.equal(receipt.orders30d,400);
+  assert.equal(receipt.weeklyRisePct,22);
+  assert.equal(dailyShelfReceipts({...raw,picks:[one,two,three,{...two,price:31}]},[one],{now}).size,0);
   assert.equal(receipts.size,1);
-  assert.ok(attestDailyTrend(receipt,{id:one.id,price:20,currency:"ILS",positive:98,now}));
-  assert.equal(attestDailyTrend(receipt,{id:one.id,price:28,currency:"ILS",positive:98,now}),null);
-  assert.equal(attestDailyTrend(receipt,{id:one.id,price:20,currency:"ILS",positive:94,now}),null);
+  assert.ok(attestDailyTrend(receipt,{id:one.id,price:20,currency:"ILS",positive:98,image:one.image,detailImages:[one.image],now}));
+  assert.equal(attestDailyTrend(receipt,{id:one.id,price:28,currency:"ILS",positive:98,image:one.image,detailImages:[one.image],now}),null);
+  assert.equal(attestDailyTrend(receipt,{id:one.id,price:20,currency:"ILS",positive:94,image:one.image,detailImages:[one.image],now}),null);
   assert.equal(dailyShelfReceipts(raw,[{...one,screen:{clean:false}}],{now}).size,0);
   assert.equal(dailyShelfReceipts(raw,[three],{now}).size,0);
   assert.equal(dailyShelfReceipts({...raw,at:new Date(now-day).toISOString()},[one],{now}).size,0);
@@ -130,7 +135,8 @@ test("the same graph is reused on home, shop and trends with actual product phot
   assert.doesNotMatch(view, /\b(?:fetch|XMLHttpRequest|localStorage|sessionStorage)\b/);
   assert.match(view, /PriceLine product=\{row.product\}/);
   assert.match(view, /productPath\(row.id\)/);
-  assert.match(view, /candidates=\{row.images\}/);
+  assert.match(view, /candidates=\{\[src\]\}/);
+  assert.match(view, /visibleEditRows\(rows,failedPhotos\)/);
   assert.match(file("src/components/discover/radarHome.jsx"), /<StyleEdit graph=\{graph\} id="style-edit-home"/);
   assert.match(file("src/components/discover/pages.jsx"), /<RadarHome \/>/);
   assert.match(file("src/components/discover/pages.jsx"), /<StyleEdit graph=\{graph\} id="style-edit-shop"/);
@@ -173,4 +179,79 @@ test("daily proof distinguishes absent evidence copy, absent owner and real empt
   try {
     assert.deepEqual(await snapshotDailyEditData({fetchImpl:async()=>({ok:false})}),{available:false,ownerId:null,products:[]});
   } finally { resetSnapshotForTests(); }
+});
+
+test("receipt diagnostics distinguish missing artifacts, yesterday, empty and qualified choices", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ll-receipts-"));
+  const env = {GITHUB_WORKFLOW:"Trend shelf",GITHUB_REF:"refs/heads/main",RUNNER_TEMP:dir,SHELF_OUT:join(dir,"picks.json")};
+  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,image:"https://ae-pic-a1.aliexpress-media.com/kf/trend.jpg",screen:{clean:true,marks:"checked"}};
+  const raw = {at:new Date(now).toISOString(),picks:[one,{...one,id:"10050012346",price:30},{...one,id:"10050012347",price:40}]};
+  const candidates = join(dir,"looks","candidates.json");
+  try {
+    assert.equal(readDailyShelfReceiptReport({...env,GITHUB_REF:"refs/heads/test"},now).status,"NOT_MAIN_SHELF");
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"CANDIDATES_UNREAD");
+    mkdirSync(join(dir,"looks"));
+    writeFileSync(candidates,JSON.stringify(raw));
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"PICKS_UNREAD");
+    writeFileSync(env.SHELF_OUT,"[]");
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"NO_SELECTED");
+    writeFileSync(env.SHELF_OUT,JSON.stringify([{...one,positive:94}]));
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"NONE_QUALIFIED");
+    writeFileSync(env.SHELF_OUT,JSON.stringify([one]));
+    const qualified = readDailyShelfReceiptReport(env,now);
+    assert.equal(qualified.status,"ATTESTABLE");
+    assert.equal(qualified.receipts.size,1);
+    writeFileSync(candidates,JSON.stringify({...raw,at:new Date(now-day).toISOString()}));
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"CANDIDATES_NOT_TODAY");
+    writeFileSync(candidates,"{}");
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"INVALID_ARTIFACT");
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+test("editorial timestamp is from the trusted receipt, never the mutable browser record", () => {
+  const trusted = bag("real");
+  const live = {...trusted,priceCheckedAt:new Date(now).toISOString()};
+  const chosen = styleEdit([live],{now,proofProducts:[trusted],ownerId:"owner-alyostyle"});
+  assert.equal(chosen[0].reason.priceCheckedAt,trusted.priceCheckedAt);
+  assert.equal(styleEdit([live],{now,proofProducts:[{...trusted,priceCheckedAt:new Date(now-day).toISOString()}],ownerId:"owner-alyostyle"}).length,0);
+});
+test("the edit exposes honest empty states and shares the attributed site product rather than a foreign affiliate link", () => {
+  const view = readFileSync(new URL("../src/components/discover/StyleEdit.jsx",import.meta.url),"utf8");
+  const kit = readFileSync(new URL("../src/components/discover/kit.jsx",import.meta.url),"utf8");
+  assert.match(view,/data-proof-status=\{status\}/);
+  assert.match(view,/No verified pick for today yet/);
+  assert.match(view,/<ShareButton path=\{to\}/);
+  assert.match(view,/marketerId=\{row.product.marketerId\}/);
+  assert.match(kit,/withAttribution\(publicUrl\(path\)/);
+});
+
+test("receipt binds the exact screened photos to the actual detail response and public row", () => {
+  const image = "https://ae-pic-a1.aliexpress-media.com/kf/checked.jpg";
+  const other = "https://ae-pic-a1.aliexpress-media.com/kf/unread.jpg";
+  const gallery = "https://ae-pic-a1.aliexpress-media.com/kf/gallery.jpg";
+  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,image,images:[gallery],screen:{clean:true,marks:"checked"}};
+  const raw = {at:new Date(now).toISOString(),picks:[one,{...one,id:"10050012346",price:30},{...one,id:"10050012347",price:40}]};
+  const receipts = dailyShelfReceipts(raw,[one],{now});
+  const args = {id:one.id,price:20,currency:"ILS",positive:97,image,detailImages:[image,other],now};
+  const receipt = attestDailyTrend(receipts.get(one.id),args);
+  assert.deepEqual(receipt.screenedImages,[image]);
+  assert.equal(attestDailyTrend(receipts.get(one.id),{...args,image:other}),null);
+  assert.equal(attestDailyTrend(receipts.get(one.id),{...args,detailImages:[]}),null);
+  assert.equal(dailyShelfReceipts(raw,[{...one,image:other}],{now}).size,0);
+  const good = bag(one.id,{image,images:[gallery,other],price:20,dailyTrendEvidence:receipt});
+  assert.deepEqual(choose([good],{now})[0].images,[image]);
+  assert.equal(choose([{...good,image:other}],{now}).length,0);
+  assert.equal(choose([{...good,dailyTrendEvidence:{...receipt,screenedImages:undefined}}],{now}).length,0);
+});
+
+test("failed photos reflow the verified cards without a duplicate or a false empty result", () => {
+  const p = bag("real", {images:["https://ae-pic-a1.aliexpress-media.com/kf/legit.jpg"]});
+  const [row] = choose([p],{now});
+  assert.equal(row.images.length,2);
+  const failed = new Set([editPhotoKey(row,row.images[0])]);
+  assert.deepEqual(visibleEditRows([row],failed)[0].images,[row.images[1]]);
+  failed.add(editPhotoKey(row,row.images[1]));
+  assert.deepEqual(visibleEditRows([row],failed),[]);
+  const next = {...row, reason:{...row.reason,proof:{...row.reason.proof,day:"2026-12-18"}}};
+  assert.equal(visibleEditRows([next],failed)[0].images.length,2);
+  assert.equal(row.images.length,2,"display failures never edit the trusted record");
 });

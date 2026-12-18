@@ -121,10 +121,10 @@ export function TrendsFront({ children = null }) {
     <div className="txh">
       <section className="txh-sec txh-page-head" aria-labelledby="txh-trends-title">
         <p className="txh-kicker"><Go to="/">{L("דף הבית", "Home")}</Go> / {L("טרנדים", "Trends")}</p>
-        <h1 id="txh-trends-title" className="txh-hero-title">{L("טרנדים ודיופים", "Trends & dupes")}</h1>
-        <p className="txh-hero-sub">{L("הלוק של פריטים מוכרים מעולם המותגים, מה שנוסף לחנות עכשיו, ומבצעים לפי רישום המחירים של הרדאר.", "The look of well-known items from the brands, what just joined the shop, and deals by the radar's own price record.")}</p>
+        <h1 id="txh-trends-title" className="txh-hero-title">{L("לגלות, לבחור חכם.", "Discover. Choose well.")}</h1>
+        <p className="txh-hero-sub">{L("בחירות עם ראיות מהיום, פריטים מהחנות ומבצעים לפי היסטוריית המחירים. מה שאומת כטרנד יומי מופיע במדור הבחירות.", "Today’s evidence-backed picks, shop finds and deals based on price history. Verified daily trends appear in the Daily Edit.")}</p>
       </section>
-      <StyleEdit graph={graph} id="style-edit-trends" max={12} more={false} />
+      <StyleEdit graph={graph} id="style-edit-trends" max={12} more={false} fullCatalog />
       <DupeClock />
       <Dupes id="txh-dupes" dupes={s.dupes} L={L} name={name} all />
       <Row id="txh-dupe-products" title={L("כל הדיופים בחנות", "Every dupe in the shop")} sub={L(heCount(s.dupeCount, "products"), `${s.dupeCount} products`)} products={s.dupeProducts} graph={graph} />

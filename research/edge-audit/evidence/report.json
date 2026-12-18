@@ -1,0 +1,77 @@
+{
+  "asOfUTC": "2026-12-18T16:58:14.6954092Z",
+  "forward": {
+    "pins": {
+      "2026-12-17": {
+        "sha": "b2affa3d1a14960f74439d2d0642e7acb1976cf8d3f84057aad43fee417aacb0",
+        "run": 50177324503,
+        "job": 154740759951,
+        "time": "2026-12-17T22:56:16.1026360Z",
+        "due": "2026-12-24"
+      },
+      "2026-12-18": {
+        "sha": "2fce4fa9b25555e0a2db395c18a450b45dfa8312a5c323dc36fa93060e0415c8",
+        "run": 50252258565,
+        "job": 154990224996,
+        "time": "2026-12-18T07:58:52.1241561Z",
+        "due": "2026-12-25",
+        "logReadback": true
+      }
+    },
+    "count": 0,
+    "goal": 20
+  },
+  "advice": {
+    "decisions": {
+      "2026-12-18": {
+        "sha": "e648749de171234e5a24b5ba9df040993b044bdd40dbb545c699fb080b042615",
+        "run": 50252258565,
+        "job": 154990224996,
+        "time": "2026-12-18T07:59:19.5115331Z",
+        "due": "2026-12-25",
+        "count": 14350,
+        "logReadback": true
+      }
+    },
+    "advice": 14350,
+    "pending": 14350
+  },
+  "externalSearch": {
+    "early": 28,
+    "open": 28
+  },
+  "retrospective": {
+    "days": 20,
+    "excluded": 10,
+    "w": 15,
+    "l": 1,
+    "t": 4,
+    "short": [
+      42,
+      309
+    ],
+    "rank": [
+      14,
+      349
+    ],
+    "random": [
+      1,
+      319
+    ],
+    "observedGapPP": 9.58,
+    "ifFullLists": {
+      "capacityPerArm": 400,
+      "unobservedSlots": [
+        91,
+        51
+      ],
+      "extremeGapPP": [
+        -5.75,
+        29.75
+      ],
+      "extraRankHitsToTieIfNoExtraShort": 28
+    }
+  },
+  "claim": "HOLD",
+  "scope": "Selected main job excerpts only. Slot stress test assumes full lists, unknown overlap. Not a confidence interval."
+}

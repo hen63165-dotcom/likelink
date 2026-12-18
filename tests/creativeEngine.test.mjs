@@ -16,6 +16,7 @@ import {
   planProduct, qcVerdict, reconcile, registerCharacter, updateJob, validateProduct,
 } from "../src/lib/creative/engine.js";
 import { STORE_GALLERY_PICKS, cleanImage, galleryPicks } from "../src/lib/looks.js";
+import { heroGallery } from "../src/lib/homeShowcase.js";
 import { FEED_LOOKS, REELS_FEED_HOME, SELLER_SKIP, feedLook, feedToVideos } from "../src/lib/reelsFeed.js";
 import { lookbookReels } from "../scripts/reels-feed.mjs";
 import { photoFilter, segments, totalSeconds } from "../scripts/creative/lookbook.mjs";
@@ -217,7 +218,11 @@ test("the home page and the cards show the item worn by the seller's model, name
   assert.deepEqual(cleanImage(byId("p-live-02")), { src: STORE_GALLERY_PICKS["p-live-02"][0].url, source: "seller_photo" }, "a worn photo that is no ear close-up still leads");
   assert.equal(cleanImage({ id: "p-live-05" }).source, "seller_video", "without its gallery: the clean video frame");
   const luxe = read("src/components/discover/luxe.jsx");
-  assert.match(luxe, /galleryPicks\(p\)\.filter\(\(g\) => g\.kind !== "flat" && !EAR_CLOSEUPS/, "the collage is filled with worn and held photos");
+  assert.match(luxe, /heroGallery\(items, failed\)/, "the opening collage uses the tested gallery selector");
+  const photos = STORE_GALLERY_PICKS["p-live-05"];
+  const product = { ...p5, images: photos.map(p => p.url) };
+  const collage = heroGallery([product]);
+  assert.deepEqual(collage.map(p => p.url), [cleanImage(product).src, ...photos.filter(p => p.kind === "held").map(p => p.url)], "the collage adds held photos, never flat photos or the known ear close-up");
   assert.match(read("src/lib/looks.js"), /seller_photo: Object\.freeze\(\{ he: "תמונת המוכר"/);
 });
 

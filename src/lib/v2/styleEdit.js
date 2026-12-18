@@ -4,7 +4,7 @@
 import { groupOf, editorialTitle } from "./editorial.js";
 import { rankTrending, showcaseReady } from "./trendRank.js";
 import { picturesOf } from "./storeHome.js";
-import { checkedDailyTrend } from "../growth/dailyTrendEvidence.js";
+import { checkedDailyTrend, evidencePhotos, evidenceDay } from "../growth/dailyTrendEvidence.js";
 import { identityRefusal } from "../growth/storeGate.js";
 import { IMAGE_PROVENANCE, imageProvenance, sharedAffiliateLinks } from "../discovery/catalogIntegrity.js";
 
@@ -29,7 +29,7 @@ const STYLES = Object.freeze([
   { id: "jewelry", group: "jewelry", he: "תכשיטים", en: "Jewelry", re: /צמיד\s*טניס|עגיל.{0,20}(?:פנינ|חישוק)|טבעת.{0,15}(?:זרקון|אובל)|\b(?:tennis bracelet|pearl earrings|hoop earrings)\b/i },
 ]);
 
-const GROUP_LABELS = Object.freeze({
+export const GROUP_LABELS = Object.freeze({
   fashion: ["אופנה ונעליים", "Fashion & shoes"],
   accessories: ["תיקים ואקססוריז", "Bags & accessories"],
   beauty: ["ביוטי וטיפוח", "Beauty & care"],
@@ -51,7 +51,8 @@ function safeIdentity(p) {
 function photoOf(p, snapshot) {
   // The card may show only the product's own existing photos, not stock
   // imagery or a generated brand/product stand-in.
-  const source = new Set([snapshot.image, ...(Array.isArray(snapshot.images) ? snapshot.images : [])]);
+  const checked = new Set(evidencePhotos(snapshot.dailyTrendEvidence));
+  const source = new Set([snapshot.image, ...(Array.isArray(snapshot.images) ? snapshot.images : [])].filter(u => checked.has(u)));
   return picturesOf(p).filter((u) => source.has(u) && SAFE_IMAGE.test(String(u)) &&
     ([IMAGE_PROVENANCE.MERCHANT, IMAGE_PROVENANCE.OWN].includes(imageProvenance(u)) ||
       /^\/(?!\/)(?:photos|lookbook|product|images|media)\//.test(u)));
@@ -74,50 +75,97 @@ function dailyEvidence(p, snapshot, now, ownerId) {
       snapshot.currency !== p.currency || (snapshot.storeTitle || snapshot.title) !== (p.storeTitle || p.title)) return null;
   const proof = checkedDailyTrend(snapshot, now);
   if (!proof) return null;
-  return { priority: 1, he: "ביקוש עולה שנמדד", en: "Measured rising demand", proof };
+  return { priority: 1, he: "ביקוש עולה שנמדד", en: "Measured rising demand", proof, priceCheckedAt: snapshot.priceCheckedAt };
 }
-/** Up to twelve distinct, eligible public products with evidence from today.
- *  A new qualifying item competes automatically in the existing trend order.
- *  No absent evidence is converted into a claim about market popularity.
+/** One decision pipeline for previews, the full catalog and its audit.
+ *  Rejections are counted at the first failed gate, never silently promoted.
+ *  This is an audit of the public graph, not of unobserved market candidates.
  */
-export function styleEdit(products = [], { now = Date.now(), max = 4, proofProducts = [], ownerId = null } = {}) {
-  if (!ownerId || !Array.isArray(products) || !Number.isFinite(now)) return [];
-  const limit = Math.max(0, Math.min(MAX, Number.isFinite(max) ? Math.floor(max) : 4));
-  if (!limit) return [];
-  const shared = sharedAffiliateLinks(products);
-  const proofById = new Map((Array.isArray(proofProducts) ? proofProducts : []).map(p => [String(p?.id), p]));
+export function styleEditReport(products = [], { now = Date.now(), proofProducts = [], ownerId = null } = {}) {
+  const rejected = {};
+  const reject = (code) => { rejected[code] = (rejected[code] || 0) + 1; };
+  const examined = Array.isArray(products) ? products.length : 0;
+  const output = (status, rows = []) => ({ status, examined, rejected, rows });
+  if (!Array.isArray(products) || !Array.isArray(proofProducts) || !evidenceDay(now)) return output("EVIDENCE_UNAVAILABLE");
+  if (!ownerId) return output("OWNER_UNVERIFIED");
+  // A hidden record in the copy may share a link with a visible record. Check
+  // both sources, and refuse ambiguous IDs instead of choosing the last row.
+  const shared = sharedAffiliateLinks([...products, ...proofProducts]);
+  const proofById = new Map(), duplicateProof = new Set(), duplicateLive = new Set(), liveIds = new Set();
+  for (const p of proofProducts) {
+    if (!p?.id) continue;
+    const id = String(p.id);
+    if (proofById.has(id)) duplicateProof.add(id);
+    proofById.set(id, p);
+  }
+  for (const p of products) {
+    if (!p?.id) continue;
+    const id = String(p.id);
+    if (liveIds.has(id)) duplicateLive.add(id);
+    liveIds.add(id);
+  }
   const eligible = new Map();
   for (const p of products) {
+    const id = String(p?.id || "");
+    if (!/^[a-zA-Z0-9_-]+$/.test(id) || p?.status !== "approved" || p?.marketerId !== ownerId) { reject("NOT_APPROVED_OWNER_ITEM"); continue; }
+    if (duplicateLive.has(id) || duplicateProof.has(id)) { reject("AMBIGUOUS_ID"); continue; }
+    if (!showcaseReady(p) || !safeIdentity(p)) { reject("IDENTITY_OR_SHOWCASE"); continue; }
+    if (!/^https:\/\/s\.click\.aliexpress\.com\/[^\s"'<>]+$/.test(String(p.affiliateUrl || ""))) { reject("INVALID_AFFILIATE_LINK"); continue; }
+    if (shared.has(String(p.affiliateUrl).trim())) { reject("SHARED_AFFILIATE_LINK"); continue; }
+    if (!checkedPrice(p, now)) { reject("PRICE_MISSING_STALE_OR_CURRENCY"); continue; }
+    const snapshot = proofById.get(id);
+    if (!snapshot) { reject("NO_TRUSTED_RECORD"); continue; }
+    if (!snapshot.dailyTrendEvidence || snapshot.dailyTrendEvidence.day !== evidenceDay(now)) { reject("NO_CURRENT_RECEIPT"); continue; }
+    const reason = dailyEvidence(p, snapshot, now, ownerId);
+    if (!reason) { reject("RECEIPT_OR_RECORD_MISMATCH"); continue; }
+    const images = photoOf(p, snapshot), title = editorialTitle(p);
+    if (!images.length || !title) { reject("PHOTO_OR_TITLE_UNAVAILABLE"); continue; }
     const look = styleOf(p);
     const titleText = [p?.title,p?.storeTitle,p?.displayTitle].join(' ');
     const homeItem = /מתקן סבון|מנורת|מגביר קליטה|\bsoap dispenser\b|\btable lamp\b/i.test(titleText);
     const group = look?.group || (homeItem ? 'home' : groupOf(p)) || 'other';
-    if (!p?.id || p.status !== "approved" || !showcaseReady(p) || !safeIdentity(p)) continue;
-    if (!/^https:\/\/s\.click\.aliexpress\.com\/[^\s"'<>]+$/.test(String(p.affiliateUrl || "")) || shared.has(String(p.affiliateUrl || "").trim())) continue;
-    if (!checkedPrice(p, now)) continue;
-    const snapshot = proofById.get(String(p.id));
-    const reason = dailyEvidence(p, snapshot, now, ownerId);
-    if (!reason) continue;
-    const images = photoOf(p, snapshot);
-    const title = editorialTitle(p);
-    if (!images.length || !title) continue;
     const [he, en] = GROUP_LABELS[group] || GROUP_LABELS.other;
-    eligible.set(String(p.id), { product: p, id: String(p.id), title, group, look: look?.id || group, label: look ? { he: look.he, en: look.en } : { he, en }, images, reason });
+    eligible.set(id, { product: p, id, title, group, look: look?.id || group, label: look ? { he: look.he, en: look.en } : { he, en }, images, reason });
   }
   const ranked = rankTrending([...eligible.values()].map((r) => r.product), { now }).map((p) => eligible.get(String(p.id)));
-  // Prefer the featured style families, retaining trend order within each.
   ranked.sort((a, b) => (a.product.price / a.reason.proof.medianILS) - (b.product.price / b.reason.proof.medianILS) || Number(b.look !== b.group) - Number(a.look !== a.group));
   const used = new Set(), firstImages = new Set(), groups = new Set(), looks = new Set();
   const result = [];
-  // One of each style group first, then other distinct looks, then remaining
-  // choices if the public catalog really holds fewer kinds. Never repeat a photo.
   const take = (row) => {
     if (used.has(row.id) || firstImages.has(row.images[0])) return;
     used.add(row.id); firstImages.add(row.images[0]); groups.add(row.group); looks.add(row.look);
     result.push(row);
   };
-  for (const row of ranked) if (result.length < limit && !groups.has(row.group)) take(row);
-  for (const row of ranked) if (result.length < limit && !looks.has(row.look)) take(row);
-  for (const row of ranked) if (result.length < limit) take(row);
-  return result;
+  for (const row of ranked) if (!groups.has(row.group)) take(row);
+  for (const row of ranked) if (!looks.has(row.look)) take(row);
+  for (const row of ranked) take(row);
+  if (ranked.length > result.length) rejected.DUPLICATE_LEAD_PHOTO = ranked.length - result.length;
+  return output(result.length ? "VERIFIED" : "NO_VERIFIED_PICKS", result);
+}
+
+/** Home and promotional previews stay capped. Full catalog uses the same gate. */
+export function styleEdit(products = [], { max = 4, ...options } = {}) {
+  const limit = Math.max(0, Math.min(MAX, Number.isFinite(max) ? Math.floor(max) : 4));
+  return limit ? styleEditReport(products, options).rows.slice(0, limit) : [];
+}
+
+export function dailyCatalogGroups(rows = []) {
+  const counts = new Map();
+  for (const row of rows) counts.set(row.group, (counts.get(row.group) || 0) + 1);
+  return [...counts].map(([id,count]) => ({id,count,label:GROUP_LABELS[id] || GROUP_LABELS.other}));
+}
+
+// A failed download must not become a blank or duplicated card. Scope the
+// failure to the same item, proof day and URL so a later receipt can retry.
+export const editPhotoKey = (row, url) => JSON.stringify([row.id, row.reason.proof.day, row.reason.priceCheckedAt, url]);
+export function visibleEditRows(rows, failed = new Set()) {
+  const used = new Set();
+  const visible = [];
+  for (const row of rows) {
+    const images = row.images.filter(url => !failed.has(editPhotoKey(row,url)) && !used.has(url));
+    if (!images.length) continue;
+    used.add(images[0]);
+    visible.push({...row, images});
+  }
+  return visible;
 }

@@ -11,6 +11,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { buildPublicGraph, hasStorePrices } from "../src/lib/publicDiscovery.js";
 import { withoutCloudMedia } from "../src/lib/catalogSnapshot.js";
 import { feedToVideos } from "../src/lib/reelsFeed.js";
+import { heroGallery } from "../src/lib/homeShowcase.js";
+import { STORE_GALLERY_PICKS, cleanImage } from "../src/lib/looks.js";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const snapshot = JSON.parse(read("public/snapshot/kv.json")).keys;
@@ -85,7 +87,14 @@ test("the product page and the home hero show the product's own clean image firs
   assert.match(productPage, /src=\{look\?\.src \|\| product\.media\.image\}/);
   assert.match(productPage, /lookLabel\(look\.source, lang\)/, "a frame of the seller's video is named as theirs");
   const luxe = read("src/components/discover/luxe.jsx");
-  assert.match(luxe, /\(lookOf\(a\.id\) \? 0 : 1\) - \(lookOf\(b\.id\) \? 0 : 1\)/, "images that ship with the site lead the collage");
+  assert.match(luxe, /heroGallery\(items, failed\)/, "the opening collage uses the tested gallery selector");
+  const remote = { id: "p-live-02", images: STORE_GALLERY_PICKS["p-live-02"].map(p => p.url) };
+  const local = { id: "p-live-05" };
+  const photos = heroGallery([remote, local]);
+  assert.equal(photos[0].p, local, "products with frames that ship with the site lead even if the store photo was supplied first");
+  assert.equal(photos[0].url, cleanImage(local).src);
+  assert.equal(photos[1].url, cleanImage(remote).src, "the other product's own clean image follows");
+  assert.equal(heroGallery([remote, local], new Set(), 1)[0].p, local, "the same priority survives small mosaics");
   assert.match(luxe, /navigate\(`\/search\$\{q\.trim\(\) \? `\?q=\$\{encodeURIComponent\(q\.trim\(\)\)\}` : ""\}`\)/, "the hero search opens /search");
   assert.match(luxe, /<Go to="\/creators"/, "the hero leads to the creators too");
   const search = pages.slice(pages.indexOf("export function SearchPage"));
