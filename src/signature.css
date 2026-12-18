@@ -283,6 +283,31 @@
 .lx[data-ll-page="creator"] .lx-profile { border-block-end: 1px solid var(--lx-line); }
 .lx[data-ll-page="creator"] .lx-tabs { border-block-end-color: var(--lx-line); }
 .lx[data-ll-page="creator"] .lx-profile-name { font-weight: 800; letter-spacing: -.025em; }
+.lx[data-ll-page="creator"] .ll-creator-profile { margin-block-start:clamp(10px,2vw,26px); background:transparent; border:0; }
+.lx[data-ll-page="creator"] .ll-creator-profile-in {
+  width: min(calc(100% - 32px),1184px);
+  display:grid;
+  grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+  align-items:center;
+  padding:clamp(20px,4vw,42px);
+  gap:clamp(20px,4vw,44px);
+  border:1px solid var(--lx-line);
+  border-radius:24px;
+  background:linear-gradient(120deg,var(--lx-surface),var(--lx-soft));
+}
+.lx[data-ll-page="creator"] .ll-creator-cover-area { min-width:0; display:flex; flex-direction:column; gap:16px; }
+.lx[data-ll-page="creator"] .ll-creator-cover { display:grid; grid-template-columns:repeat(auto-fit,minmax(0,1fr)); align-items:center; gap:8px; }
+.lx[data-ll-page="creator"] .ll-creator-cover:empty { display:none; }
+.lx[data-ll-page="creator"] .ll-creator-cover-photo { min-width:0; display:block; border-radius:12px; overflow:hidden; }
+.lx[data-ll-page="creator"] .ll-creator-cover-photo:focus-visible { outline:3px solid var(--ll-sig-focus); outline-offset:3px; }
+.lx[data-ll-page="creator"] .ll-creator-profile-actions { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:8px; }
+.lx[data-ll-page="creator"] .ll-creator-profile-actions button { min-height:44px; }
+.lx[data-ll-page="creator"] .lx-tabs { margin-block-start:clamp(14px,3vw,26px); }
+@media (max-width:767px) {
+  .lx[data-ll-page="creator"] .ll-creator-profile-in { width:calc(100% - 24px); grid-template-columns:minmax(0,1fr); padding:18px; gap:18px; }
+  .lx[data-ll-page="creator"] .ll-creator-cover { gap:6px; }
+  .lx[data-ll-page="creator"] .ll-creator-profile-actions { margin:0; justify-content:flex-start; }
+}
 .lx[data-ll-page="creators"] .lx-card,
 .lx[data-ll-page="collections"] .lx-card { border-radius: 18px; }
 .lx[data-ll-page="deals"] .ll-page-hero { border-inline-start-color: var(--ll-sig-focus); }

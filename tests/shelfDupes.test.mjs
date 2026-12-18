@@ -82,15 +82,15 @@ test("17.12 re-awakening: a product already on the site is read only inside toda
   assert.deepEqual(reawakeOrder([], 0), [], "a quiet morning re-awakens nothing");
 });
 
-test("17.12 re-awakening: the existing product gets today's receipt only, re-checked; nothing else of it changes", async () => {
+test("re-awakening: a confirmed unchanged ILS price gets a new reading time and receipt; everything else is preserved", async () => {
   const { readFileSync, writeFileSync, mkdtempSync, mkdirSync } = await import("node:fs");
   const { join } = await import("node:path");
   const { tmpdir } = await import("node:os");
   const { addItems } = await import("../scripts/catalog/trend-finder.mjs");
-  const { evidenceDay } = await import("../src/lib/growth/dailyTrendEvidence.js");
+  const { evidenceDay, checkedDailyTrend } = await import("../src/lib/growth/dailyTrendEvidence.js");
   const now = Date.parse("2026-12-17T08:00:00Z");
   const dir = mkdtempSync(join(tmpdir(), "reawake-"));
-  const product = { id: "ae-1005001234567", aliexpressId: "1005001234567", marketerId: "owner", status: "approved", title: "תיק", price: 20, currency: "ILS", affiliateUrl: "https://s.click.aliexpress.com/e/_x", image: "https://ae-pic-a1.aliexpress-media.com/kf/x.jpg" };
+  const product = { id: "ae-1005001234567", aliexpressId: "1005001234567", marketerId: "owner", status: "approved", title: "תיק", price: 20, currency: "ILS", priceSource: "aliexpress_api", priceCheckedAt: new Date(now - 86400000).toISOString(), affiliateUrl: "https://s.click.aliexpress.com/e/_x", image: "https://ae-pic-a1.aliexpress-media.com/kf/x.jpg" };
   const snap = join(dir, "kv.json");
   writeFileSync(snap, JSON.stringify({ keys: { "marketplace:products": [product], "marketplace:marketers": [{ id: "owner", slug: "alyostyle" }] } }));
   mkdirSync(join(dir, "looks"));
@@ -105,7 +105,22 @@ test("17.12 re-awakening: the existing product gets today's receipt only, re-che
   const after = JSON.parse(readFileSync(snap, "utf8")).keys["marketplace:products"];
   assert.equal(after.length, 1, "never added twice");
   assert.equal(after[0].dailyTrendEvidence.day, evidenceDay(now));
+  assert.equal(after[0].priceCheckedAt, new Date(now).toISOString());
+  assert.ok(checkedDailyTrend(after[0], now), "a newly confirmed price can actually display the new receipt");
   for (const k of ["price", "currency", "affiliateUrl", "image", "title", "status", "marketerId"]) assert.equal(after[0][k], product[k]);
+  const { dailyTrendEvidence, priceCheckedAt, ...rest } = after[0];
+  assert.deepEqual(rest, Object.fromEntries(Object.entries(product).filter(([k]) => k !== "priceCheckedAt")));
+  // The old code would stamp a receipt even for these incompatible detail reads.
+  for (const [price, currency, expected] of [["50", "ILS", "DETAIL_PRICE_MISMATCH"], ["19", "ILS", "DETAIL_PRICE_MISMATCH"], ["20", "JPY", "DETAIL_PRICE_UNAVAILABLE"], ["20", "", "DETAIL_PRICE_UNAVAILABLE"]]) {
+    writeFileSync(snap, JSON.stringify({ keys: { "marketplace:products": [product], "marketplace:marketers": [{ id: "owner", slug: "alyostyle" }] } }));
+    const detail = structuredClone(body);
+    const x = detail.aliexpress_affiliate_productdetail_get_response.resp_result.result.products.product[0];
+    x.target_sale_price = price; x.target_sale_price_currency = currency;
+    const run = await addItems(["1005001234567"], { env, now, snapshot: snap, fetchImpl: async () => new Response(JSON.stringify(detail), { status: 200 }) });
+    assert.equal(run.written, false);
+    assert.equal(run.report[0].dailyEvidence, expected);
+    assert.deepEqual(JSON.parse(readFileSync(snap, "utf8")).keys["marketplace:products"], [product]);
+  }
   // Without today's receipt it stays as it was.
   writeFileSync(snap, JSON.stringify({ keys: { "marketplace:products": [product], "marketplace:marketers": [{ id: "owner", slug: "alyostyle" }] } }));
   const quiet = await addItems(["1005001234567"], { env: { ...env, GITHUB_REF: "refs/heads/x" }, now, fetchImpl, snapshot: snap });

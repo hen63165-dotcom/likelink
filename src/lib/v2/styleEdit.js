@@ -74,7 +74,7 @@ function dailyEvidence(p, snapshot, now, ownerId) {
       snapshot.currency !== p.currency || (snapshot.storeTitle || snapshot.title) !== (p.storeTitle || p.title)) return null;
   const proof = checkedDailyTrend(snapshot, now);
   if (!proof) return null;
-  return { priority: 1, he: "ביקוש עולה שנמדד", en: "Measured rising demand", proof };
+  return { priority: 1, he: "ביקוש עולה שנמדד", en: "Measured rising demand", proof, priceCheckedAt: snapshot.priceCheckedAt };
 }
 /** Up to twelve distinct, eligible public products with evidence from today.
  *  A new qualifying item competes automatically in the existing trend order.

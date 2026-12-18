@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { styleEdit } from "../src/lib/v2/styleEdit.js";
 import { snapshotProofProducts, snapshotDailyEditData, servedFromSnapshot, resetSnapshotForTests } from "../src/lib/catalogSnapshot.js";
 import { attestDailyTrend, evidenceDay } from "../src/lib/growth/dailyTrendEvidence.js";
-import { dailyShelfReceipts, readDailyShelfReceipts } from "../scripts/catalog/daily-trend-evidence.mjs";
+import { dailyShelfReceipts, readDailyShelfReceipts, readDailyShelfReceiptReport } from "../scripts/catalog/daily-trend-evidence.mjs";
 
 const now = Date.parse("2026-12-17T12:00:00Z");
 const day = 86_400_000;
@@ -173,4 +175,47 @@ test("daily proof distinguishes absent evidence copy, absent owner and real empt
   try {
     assert.deepEqual(await snapshotDailyEditData({fetchImpl:async()=>({ok:false})}),{available:false,ownerId:null,products:[]});
   } finally { resetSnapshotForTests(); }
+});
+
+test("receipt diagnostics distinguish missing artifacts, yesterday, empty and qualified choices", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ll-receipts-"));
+  const env = {GITHUB_WORKFLOW:"Trend shelf",GITHUB_REF:"refs/heads/main",RUNNER_TEMP:dir,SHELF_OUT:join(dir,"picks.json")};
+  const one = {id:"10050012345",look:"boots",price:20,currency:"ILS",positive:97,orders:400,rise:22,screen:{clean:true}};
+  const raw = {at:new Date(now).toISOString(),picks:[one,{...one,id:"10050012346",price:30},{...one,id:"10050012347",price:40}]};
+  const candidates = join(dir,"looks","candidates.json");
+  try {
+    assert.equal(readDailyShelfReceiptReport({...env,GITHUB_REF:"refs/heads/test"},now).status,"NOT_MAIN_SHELF");
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"CANDIDATES_UNREAD");
+    mkdirSync(join(dir,"looks"));
+    writeFileSync(candidates,JSON.stringify(raw));
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"PICKS_UNREAD");
+    writeFileSync(env.SHELF_OUT,"[]");
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"NO_SELECTED");
+    writeFileSync(env.SHELF_OUT,JSON.stringify([{...one,positive:94}]));
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"NONE_QUALIFIED");
+    writeFileSync(env.SHELF_OUT,JSON.stringify([one]));
+    const qualified = readDailyShelfReceiptReport(env,now);
+    assert.equal(qualified.status,"ATTESTABLE");
+    assert.equal(qualified.receipts.size,1);
+    writeFileSync(candidates,JSON.stringify({...raw,at:new Date(now-day).toISOString()}));
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"CANDIDATES_NOT_TODAY");
+    writeFileSync(candidates,"{}");
+    assert.equal(readDailyShelfReceiptReport(env,now).status,"INVALID_ARTIFACT");
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+test("editorial timestamp is from the trusted receipt, never the mutable browser record", () => {
+  const trusted = bag("real");
+  const live = {...trusted,priceCheckedAt:new Date(now).toISOString()};
+  const chosen = styleEdit([live],{now,proofProducts:[trusted],ownerId:"owner-alyostyle"});
+  assert.equal(chosen[0].reason.priceCheckedAt,trusted.priceCheckedAt);
+  assert.equal(styleEdit([live],{now,proofProducts:[{...trusted,priceCheckedAt:new Date(now-day).toISOString()}],ownerId:"owner-alyostyle"}).length,0);
+});
+test("the edit exposes honest empty states and shares the attributed site product rather than a foreign affiliate link", () => {
+  const view = readFileSync(new URL("../src/components/discover/StyleEdit.jsx",import.meta.url),"utf8");
+  const kit = readFileSync(new URL("../src/components/discover/kit.jsx",import.meta.url),"utf8");
+  assert.match(view,/data-proof-status=\{status\}/);
+  assert.match(view,/No verified pick for today yet/);
+  assert.match(view,/<ShareButton path=\{to\}/);
+  assert.match(view,/marketerId=\{row.product.marketerId\}/);
+  assert.match(kit,/withAttribution\(publicUrl\(path\)/);
 });

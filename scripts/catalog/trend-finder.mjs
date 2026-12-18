@@ -22,7 +22,7 @@ import { aliItemId, applyFacts, resolveFromLink, storeFacts } from "./sync-aliex
 import { readTrends } from "../marketing/daily-drop.mjs";
 import { PER_CATEGORY, TREND_CATEGORIES, buildBoard, parseItems } from "../../src/lib/growth/trendBoard.js";
 import { withoutMaker } from "../../src/lib/growth/storeGate.js";
-import { readDailyShelfReceipts } from "./daily-trend-evidence.mjs";
+import { readDailyShelfReceiptReport } from "./daily-trend-evidence.mjs";
 import { attestDailyTrend } from "../../src/lib/growth/dailyTrendEvidence.js";
 import { positivePct, DEAL_RULES, dealCategory, guessCategory, ownerPickCheck, rankDeals, toDealProduct } from "../../src/lib/growth/deals.js";
 
@@ -192,16 +192,27 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
   const haveIds = new Set(list.map(AE_ITEM_ID));
   const haveLinks = new Set(list.map((p) => p.affiliateUrl));
   const added = [];
-  const receipts = readDailyShelfReceipts(rawEnv, now);
+  const receiptReport = readDailyShelfReceiptReport(rawEnv, now);
+  const receipts = receiptReport.receipts;
   let stamped = 0;
   for (const { id, link, category } of entries) {
     const x = found.get(id);
     if (haveIds.has(id)) {
       // 17.12, the re-awakening lane: a product already on the site that passed today's whole shelf gate earns
-      // today's receipt, re-checked against the store's own reading now; nothing else of the product changes.
+      // today's receipt only if the detail response actually confirms the existing
+      // advertised price in ILS. Never attach a new receipt to a stale/different
+      // price. The ordinary price sync remains responsible for price changes.
       const had = receipts.has(id) && x ? list.find((p) => AE_ITEM_ID(p) === id && p.status === "approved" && p.marketerId === owner) : null;
-      const evidence = had ? attestDailyTrend(receipts.get(id), { id, price: Number(had.price), currency: had.currency, positive: positivePct(x), now }) : null;
-      if (had && evidence) { had.dailyTrendEvidence = evidence; stamped += 1; report.push({ id, status: "REAWAKENED", product: had.id }); }
+      const facts = had ? storeFacts(x, now) : null;
+      const samePrice = facts && had.priceSource === "aliexpress_api" && had.currency === facts.currency && Number(had.price) === facts.price;
+      const evidence = samePrice ? attestDailyTrend(receipts.get(id), { id, price: facts.price, currency: facts.currency, positive: positivePct(x), now }) : null;
+      if (had && evidence) {
+        had.dailyTrendEvidence = evidence;
+        had.priceCheckedAt = facts.priceCheckedAt;
+        stamped += 1;
+        report.push({ id, status: "REAWAKENED", product: had.id });
+      }
+      else if (had) report.push({ id, status: "ALREADY_ON_SITE", dailyEvidence: !facts ? "DETAIL_PRICE_UNAVAILABLE" : !samePrice ? "DETAIL_PRICE_MISMATCH" : "DETAIL_NOT_QUALIFIED" });
       else report.push({ id, status: "ALREADY_ON_SITE" });
       continue;
     }
@@ -228,13 +239,14 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
     added.push(p);
     haveIds.add(id);
     haveLinks.add(buyLink);
-    report.push({ id, status: "ADDED", product: p.id, price: `₪${p.price}`, video: Boolean(p.videoUrl), link: link ? "owner" : "api" });
+    report.push({ id, status: "ADDED", product: p.id, price: `₪${p.price}`, video: Boolean(p.videoUrl), link: link ? "owner" : "api", dailyEvidence: evidence ? "ATTESTED" : receipts.has(id) ? "DETAIL_NOT_QUALIFIED" : "NO_QUALIFYING_RECEIPT" });
   }
   if (write && (added.length || stamped)) {
     doc.keys["marketplace:products"] = [...list, ...added];
     writeFileSync(snapshot, `${JSON.stringify(doc, null, 1)}\n`);
   }
-  return { outcome: "OK", written: write && (added.length > 0 || stamped > 0), report };
+  return { outcome: "OK", written: write && (added.length > 0 || stamped > 0), report,
+    ...(receiptReport.status !== "NOT_MAIN_SHELF" ? { dailyEvidence: { status: receiptReport.status, selected: receiptReport.selected, attestable: receipts.size, stamped: stamped + added.filter((p) => p.dailyTrendEvidence).length } } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

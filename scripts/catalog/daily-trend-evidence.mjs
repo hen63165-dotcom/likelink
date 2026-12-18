@@ -31,11 +31,22 @@ export function dailyShelfReceipts(candidates = {}, picks = [], {now = Date.now(
   return out;
 }
 
+/** Internal diagnostics only: distinguish an unread input from a quiet/filtered shelf. */
+export function readDailyShelfReceiptReport(env = process.env, now = Date.now()) {
+  const empty = (status) => ({ status, selected: null, receipts: new Map() });
+  if (env.GITHUB_WORKFLOW !== "Trend shelf" || env.GITHUB_REF !== "refs/heads/main") return empty("NOT_MAIN_SHELF");
+  if (!env.RUNNER_TEMP) return empty("MISSING_RUNNER_TEMP");
+  let c, p;
+  try { c = JSON.parse(readFileSync(join(env.RUNNER_TEMP,"looks","candidates.json"),"utf8")); }
+  catch { return empty("CANDIDATES_UNREAD"); }
+  try { p = JSON.parse(readFileSync(env.SHELF_OUT || "shelf-picks.json","utf8")); }
+  catch { return empty("PICKS_UNREAD"); }
+  if (!Array.isArray(c?.picks) || !Array.isArray(p)) return empty("INVALID_ARTIFACT");
+  if (!evidenceDay(now) || evidenceDay(Date.parse(c.at || "")) !== evidenceDay(now)) return { ...empty("CANDIDATES_NOT_TODAY"), selected: p.length };
+  const receipts = dailyShelfReceipts(c,p,{now});
+  return { status: !p.length ? "NO_SELECTED" : receipts.size ? "ATTESTABLE" : "NONE_QUALIFIED", selected: p.length, receipts };
+}
+
 export function readDailyShelfReceipts(env = process.env, now = Date.now()) {
-  if (env.GITHUB_WORKFLOW !== "Trend shelf" || env.GITHUB_REF !== "refs/heads/main" || !env.RUNNER_TEMP) return new Map();
-  try {
-    const c = JSON.parse(readFileSync(join(env.RUNNER_TEMP,"looks","candidates.json"),"utf8"));
-    const p = JSON.parse(readFileSync(env.SHELF_OUT || "shelf-picks.json","utf8"));
-    return dailyShelfReceipts(c,p,{now});
-  } catch { return new Map(); }
+  return readDailyShelfReceiptReport(env, now).receipts;
 }

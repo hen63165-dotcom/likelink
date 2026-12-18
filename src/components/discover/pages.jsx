@@ -62,6 +62,9 @@ import { LuxeHome } from "./luxe";
 import { RadarHome } from "./radarHome";
 import { TrendsFront } from "./StoreFront.jsx";
 import { StyleEdit } from "./StyleEdit.jsx";
+import { EditorialProductImage } from "./EditorialImage.jsx";
+import { picturesOf } from "../../lib/v2/storeHome.js";
+import { IMAGE_PROVENANCE, imageProvenance } from "../../lib/discovery/catalogIntegrity.js";
 import { dupeLook, lookOfProduct } from "../../lib/dupeLooks.js";
 import { STORE_GALLERY_PICKS, lookLabel, lookOf } from "../../lib/looks.js";
 import { rankProducts } from "../../lib/skills/catalogRules.js";
@@ -568,6 +571,15 @@ export function CreatorsPage({ graph, category, navigate }) {
   );
 }
 
+function CreatorCoverPhoto({ product, images }) {
+  const [gone, setGone] = useState(false);
+  if (gone) return null;
+  const title = product.displayTitle || product.title;
+  return <Go to={productPath(product.id)} className="ll-creator-cover-photo" aria-label={title}>
+    <EditorialProductImage candidates={images} alt={title} ratio="4 / 5" minWidth={180} cover="plain" onGiveUp={() => setGone(true)} />
+  </Go>;
+}
+
 export function CreatorPage({ graph, slug, navigate }) {
   const { L, lang } = useL();
   const creator = findCreator(graph, slug);
@@ -604,11 +616,18 @@ export function CreatorPage({ graph, slug, navigate }) {
   ].filter(Boolean);
   const active = tabs.some((t) => t.id === tab) ? tab : tabs[0].id;
   const current = tabs.find((t) => t.id === active);
+  // The creator's own catalog photography, never a generated campaign or an
+  // assertion that the pictured products passed the Daily Edit today.
+  const coverProducts = products.filter(p => p?.status === "approved" && showcaseReady(p)).map(p => ({
+    product: p,
+    images: picturesOf(p).filter(u => [p.image, ...(Array.isArray(p.images) ? p.images : [])].includes(u)
+      && [IMAGE_PROVENANCE.MERCHANT, IMAGE_PROVENANCE.OWN].includes(imageProvenance(u))),
+  })).filter(p => p.images.length).slice(0, 3);
 
   return (
     <>
-      <section className="lx-profile" aria-labelledby="h-creator">
-        <div className="lx-wrap lx-profile-in">
+      <section className="lx-profile ll-creator-profile" aria-labelledby="h-creator">
+        <div className="lx-wrap lx-profile-in ll-creator-profile-in">
           <div className="min-w-0">
             <div className="lx-profile-who">
               <CreatorAvatar creator={creator} size={84} ring />
@@ -641,9 +660,14 @@ export function CreatorPage({ graph, slug, navigate }) {
               <TrustBadge kind="attributed" />
             </div>
           </div>
-          <div className="lx-profile-actions">
-            <FollowButton creatorId={creator.id} />
-            <ShareButton variant="button" path={creatorPath(creator.slug)} title={`${creator.name} | LikeLink`} marketerId={creator.id} />
+          <div className="ll-creator-cover-area">
+            {coverProducts.length ? <div className="ll-creator-cover" aria-label={L("תמונות מוצרים מהחנות", "Product photos from the shop")}>
+              {coverProducts.map(({product, images}) => <CreatorCoverPhoto key={product.id} product={product} images={images} />)}
+            </div> : null}
+            <div className="lx-profile-actions ll-creator-profile-actions">
+              <FollowButton creatorId={creator.id} />
+              <ShareButton variant="button" path={creatorPath(creator.slug)} title={`${creator.name} | LikeLink`} marketerId={creator.id} />
+            </div>
           </div>
         </div>
       </section>
