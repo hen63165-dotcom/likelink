@@ -496,3 +496,19 @@ test("the memory keeps satisfaction, store and category on the listing's seen da
   assert.equal(again.report.conflicts, 1);
   for (const bad of [{ sat: 0 }, { sat: 101 }, { sat: "96" }]) assert.deepEqual(daysIn({ fresh: { [A]: { id: A, seen: "2026-12-02", ...bad } } })["2026-12-02"]?.s, undefined);
 });
+
+// 19.12, found by the dry run 50463549316: adding the extra kinds to a day already kept changed its whole-day hash and
+// the guard read it as "a reading changed". The index fingerprints the orders and prices (equal to the old hash for
+// every day kept before), and the extra kinds may only grow.
+test("extra kinds added to a day already kept are not a broken promise; a lost or changed reading still is", () => {
+  const A = "1005001234567890";
+  const kept = appendDays(emptyShard("2026-12"), daysIn({ items: { [A]: [["2026-12-18", 10]] }, prices: { [A]: [["2026-12-18", 9.9]] } })).shard;
+  const before = shardIndex(kept);
+  assert.equal(before.days["2026-12-18"].sha256, dayHash(kept.days["2026-12-18"]), "the old fingerprint is unchanged");
+  const grown = appendDays(kept, daysIn({ fresh: { [A]: { id: A, seen: "2026-12-18", sat: 97 } } })).shard;
+  assert.deepEqual(brokenPromises(before, grown), []);
+  const changed = structuredClone(grown); changed.days["2026-12-18"].o[A] = 11;
+  assert.equal(brokenPromises(before, changed).length, 1);
+  const lost = structuredClone(grown); delete lost.days["2026-12-18"].s;
+  assert.equal(brokenPromises(shardIndex(grown), lost).length, 1);
+});

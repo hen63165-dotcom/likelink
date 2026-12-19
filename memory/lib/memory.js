@@ -64,6 +64,9 @@ export function dayText(day = {}) {
   return lines.sort().join("\n");
 }
 export const dayHash = (day) => sha(dayText(day));
+/** The orders and prices of a day only (pure): what every index since 14.12 fingerprinted, unchanged by extra kinds. */
+export const coreHash = (day = {}) => sha(dayText({ o: day.o, p: day.p }));
+const extraCounts = (day = {}) => Object.fromEntries(["s", "h", "c"].map((k) => [k, Object.keys(day[k] || {}).length]));
 
 /** An empty month shard. */
 export const emptyShard = (month) => ({ version: MEMORY.version, month, days: {} });
@@ -95,7 +98,7 @@ export function appendDays(shard, days) {
 /** The index row of a shard (pure): its days with their counts and hashes, so a later run can prove nothing changed. */
 export function shardIndex(shard) {
   const days = {};
-  for (const [d, day] of Object.entries(shard?.days || {}).sort()) days[d] = { orders: Object.keys(day.o || {}).length, prices: Object.keys(day.p || {}).length, sha256: dayHash(day) };
+  for (const [d, day] of Object.entries(shard?.days || {}).sort()) days[d] = { orders: Object.keys(day.o || {}).length, prices: Object.keys(day.p || {}).length, sha256: coreHash(day), ...(["s", "h", "c"].some((k) => day[k]) ? { extra: extraCounts(day) } : {}) };
   return { month: shard?.month, days };
 }
 
@@ -110,7 +113,10 @@ export function brokenPromises(before, shard) {
     if (!day) { broken.push(`${d}: day missing`); continue; }
     const now = { orders: Object.keys(day.o || {}).length, prices: Object.keys(day.p || {}).length };
     if (now.orders < was.orders || now.prices < was.prices) broken.push(`${d}: readings lost (${was.orders}/${was.prices} → ${now.orders}/${now.prices})`);
-    else if (now.orders === was.orders && now.prices === was.prices && dayHash(day) !== was.sha256) broken.push(`${d}: a reading changed`);
+    // The fingerprint covers the orders and prices (coreHash; for every day kept before 19.12 it equals the whole day's).
+    else if (now.orders === was.orders && now.prices === was.prices && coreHash(day) !== was.sha256) broken.push(`${d}: a reading changed`);
+    // The extra kinds (19.12) may only grow.
+    else if (was.extra && ["s", "h", "c"].some((k) => Object.keys(day[k] || {}).length < (was.extra[k] || 0))) broken.push(`${d}: an extra reading lost`);
   }
   return broken;
 }
