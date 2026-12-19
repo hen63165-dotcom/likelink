@@ -31,23 +31,36 @@ function seriesOf(v) {
  * `items` = items.json (30-day orders per day), `prices` = prices.json (shekel "from" price per day).
  */
 export function daysIn(state) {
-  const { items = {}, prices = {} } = state && typeof state === "object" ? state : {};
+  const { items = {}, prices = {}, fresh = {} } = state && typeof state === "object" ? state : {};
   const out = {};
   const put = (kind, id, d, v) => {
     if (!MEMORY.idRe.test(id)) return;
     const day = (out[d] ||= { o: {}, p: {} });
-    day[kind][id] = v;
+    (day[kind] ||= {})[id] = v;
   };
   for (const [id, v] of Object.entries(items && typeof items === "object" ? items : {})) for (const [d, n] of seriesOf(v)) put("o", String(id), d, Math.round(n));
   for (const [id, v] of Object.entries(prices && typeof prices === "object" ? prices : {})) for (const [d, p] of seriesOf(v)) if (p > 0) put("p", String(id), d, Math.round(p * 100) / 100);
+  // 🧾 What the radar's store answers already carry and the memory dropped until 19.12 (fresh.json, read only): the
+  // store's buyer-satisfaction share (evaluate_rate) `s`, the store id `h` and the radar's category `c`, each kept on
+  // the day the radar last read that listing (`seen`): a value of that day, never carried to any other day.
+  for (const [id, e] of Object.entries(fresh && typeof fresh === "object" ? fresh : {})) {
+    const d = String(e?.seen || "");
+    if (!MEMORY.dayRe.test(d) || String(e?.id ?? id) !== String(id)) continue;
+    if (typeof e.sat === "number" && Number.isFinite(e.sat) && e.sat > 0 && e.sat <= 100) put("s", String(id), d, Math.round(e.sat * 10) / 10);
+    if (/^\d{3,20}$/.test(String(e.shop ?? ""))) put("h", String(id), d, String(e.shop));
+    if (/^[a-z0-9-]{1,40}$/.test(String(e.category ?? ""))) put("c", String(id), d, String(e.category));
+  }
   return out;
 }
+export const EXTRA_KINDS = Object.freeze(["s", "h", "c"]);
 
 /** The exact text of one day (pure): "o|id|orders" and "p|id|price" lines, sorted. Its SHA-256 names the day. */
 export function dayText(day = {}) {
   const lines = [];
   for (const [id, v] of Object.entries(day.o || {})) lines.push(`o|${id}|${v}`);
   for (const [id, v] of Object.entries(day.p || {})) lines.push(`p|${id}|${v}`);
+  // The extra kinds (19.12) add lines only where a day holds them: every day kept before them reads as it did.
+  for (const k of ["s", "h", "c"]) for (const [id, v] of Object.entries(day[k] || {})) lines.push(`${k}|${id}|${v}`);
   return lines.sort().join("\n");
 }
 export const dayHash = (day) => sha(dayText(day));
@@ -67,7 +80,8 @@ export function appendDays(shard, days) {
     if (!MEMORY.dayRe.test(d) || monthOf(d) !== next.month) continue;
     const had = next.days[d];
     const day = { o: { ...(had?.o || {}) }, p: { ...(had?.p || {}) } };
-    for (const kind of ["o", "p"]) for (const [id, v] of Object.entries(incoming?.[kind] || {})) {
+    for (const k of ["s", "h", "c"]) if (had?.[k] || incoming?.[k]) day[k] = { ...(had?.[k] || {}) };
+    for (const kind of ["o", "p", "s", "h", "c"]) for (const [id, v] of Object.entries(incoming?.[kind] || {})) {
       if (!(id in day[kind])) { day[kind][id] = v; if (had) report.late += 1; else report.added += 1; }
       else if (day[kind][id] === v) report.same += 1;
       else report.conflicts += 1;

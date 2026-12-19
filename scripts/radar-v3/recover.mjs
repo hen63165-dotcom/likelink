@@ -37,6 +37,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     res = { need: false, why: "UNREADABLE" };
   }
   const b = res.business;
-  console.log(`hunter recovery check: ${res.why}${res.day ? ` · reading of ${res.day}` : ""}${b ? ` · race sheet ${b.sheet ? "written" : "NOT written"} · race world grades still due ${b.worldDue} · births' world readings still due ${b.birthsDue} · race orders still due ${b.ordersDue}` : ""} → ${res.need ? "one recovery pass now" : "no pass"}`);
+  console.log(`hunter recovery check: ${res.why}${res.day ? ` · reading of ${res.day}` : ""}${b ? ` · race sheet ${b.sheet ? "written" : "NOT written"} · race world grades still due ${b.worldDue} · births' world readings still due ${b.birthsDue} · race orders still due ${b.ordersDue} · spark seeds left ${b.sparksLeft ?? 0}` : ""} → ${res.need ? "one recovery pass now" : "no pass"}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `skip=${res.need ? "0" : "1"}\n`);
 }

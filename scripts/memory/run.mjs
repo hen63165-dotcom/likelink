@@ -66,7 +66,10 @@ export function runMemory({ stateDir, workDir, repo, secret, dry = false, log = 
   // run before anything is read from the release, and says which.
   const lacking = [!items || typeof items !== "object" ? "items.json" : null, !prices || typeof prices !== "object" ? "prices.json" : null].filter(Boolean);
   if (lacking.length) throw new Error(`radar_state_partial:${lacking.join("+")}`);
-  const found = daysIn({ items, prices });
+  // fresh.json (optional, read only): the store's satisfaction share, store id and category of the radar's new
+  // listings (memory.js daysIn). Missing or unreadable, the orders and prices are kept as before.
+  const fresh = readJson(join(stateDir, "fresh.json"), null);
+  const found = daysIn({ items, prices, fresh: fresh && typeof fresh === "object" ? fresh : {} });
   if (!Object.keys(found).length) throw new Error("radar_state_empty");
   const months = [...new Set(Object.keys(found).map((d) => d.slice(0, 7)))].sort();
   log(`memory: the radar's state holds ${Object.keys(found).length} days over ${months.length} months (${Object.keys(found).sort()[0] || "none"} … ${Object.keys(found).sort().at(-1) || "none"})`);

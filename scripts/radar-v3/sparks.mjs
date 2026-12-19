@@ -16,7 +16,7 @@ export async function sparkPass({ mine, today, fetchImpl = globalThis.fetch, log
   const st = (mine.sparks ||= { seeds: {} });
   st.seeds ||= {};
   const polite = fetchImpl === globalThis.fetch ? rules.pauseMs : 0;
-  const tally = { seeds: seeds.length, read: 0, already: 0, unread: 0, asked: 0, answered: 0, things: 0, filling: 0, sparks: 0, door: null };
+  const tally = { seeds: seeds.length, read: 0, already: 0, unread: 0, deferred: 0, asked: 0, answered: 0, things: 0, filling: 0, sparks: 0, door: null };
   let failRun = 0;
   let stopped = false;
   for (const seed of seeds) {
@@ -25,6 +25,8 @@ export async function sparkPass({ mine, today, fetchImpl = globalThis.fetch, log
     if (tally.door === null) tally.door = await boxDoor(fetchImpl);
     if (!tally.door || stopped) { tally.unread++; continue; }
     const qs = seedQueries(seed);
+    // The pass's question budget: a seed that would cross it waits for the day's later pass (not a failure).
+    if (Number.isFinite(rules.maxAsks) && tally.asked + qs.length > rules.maxAsks) { tally.deferred++; continue; }
     const all = [];
     let ok = 0;
     let k = 0;
@@ -42,6 +44,8 @@ export async function sparkPass({ mine, today, fetchImpl = globalThis.fetch, log
     tally.read++;
   }
   for (const id of Object.keys(st.seeds)) if (!seeds.some((s) => s.id === id)) delete st.seeds[id];
+  // The seeds still unread today (budget or failure), for the day's business result: a later pass reads them.
+  st.left = { d: today, n: seeds.filter((s) => !st.seeds[s.id]?.days?.includes(today)).length };
   const sparks = [];
   for (const seed of seeds) {
     const m = st.seeds[seed.id];
@@ -51,6 +55,6 @@ export async function sparkPass({ mine, today, fetchImpl = globalThis.fetch, log
     if (m.days.includes(today)) sparks.push(...sparksOf(seed, m, today, { rules }));
   }
   tally.sparks = sparks.length;
-  log(`sparks from Google's and YouTube's own search boxes (makers' and unboxers' opening words, and every category's first word in Israel and the world; the public suggestion host, no key): the door ${tally.door === null ? "not asked (every seed was read today)" : tally.door ? "open" : "closed by its own rules or unreadable"} · seeds ${tally.seeds}: read now ${tally.read}, read earlier today ${tally.already}, unread ${tally.unread} · questions ${tally.asked}, answered ${tally.answered} · things in memory ${tally.things} · seeds still filling their memory (${rules.seedDays} mornings) ${tally.filling} · new today ${tally.sparks}`);
+  log(`sparks from Google's and YouTube's own search boxes (makers' and unboxers' opening words, and every category's first word in Israel and the world; the public suggestion host, no key): the door ${tally.door === null ? "not asked (every seed was read today)" : tally.door ? "open" : "closed by its own rules or unreadable"} · seeds ${tally.seeds}: read now ${tally.read}, read earlier today ${tally.already}, unread ${tally.unread} · left for the day's later pass by the question budget (${rules.maxAsks}) ${tally.deferred} · questions ${tally.asked}, answered ${tally.answered} · things in memory ${tally.things} · seeds still filling their memory (${rules.seedDays} mornings) ${tally.filling} · new today ${tally.sparks}`);
   return { sparks, tally };
 }

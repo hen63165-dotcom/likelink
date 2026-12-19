@@ -26,7 +26,7 @@ export function loadMemory({ workDir, repo, env = process.env, exec = gh }) {
   const byDay = {};
   for (const name of months) {
     exec(["release", "download", "product-memory", "--repo", repo, "--pattern", name, "--dir", workDir, "--clobber"]);
-    for (const [d, day] of Object.entries(openMemory(readFileSync(join(workDir, name)), secret).days || {})) byDay[d] = { o: day.o || {}, p: day.p || {} };
+    for (const [d, day] of Object.entries(openMemory(readFileSync(join(workDir, name)), secret).days || {})) byDay[d] = { o: day.o || {}, p: day.p || {}, ...(day.s ? { s: day.s } : {}), ...(day.h ? { h: day.h } : {}), ...(day.c ? { c: day.c } : {}) };
   }
   return { byDay, months };
 }

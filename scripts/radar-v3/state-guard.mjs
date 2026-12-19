@@ -79,6 +79,7 @@ export function statusOf(b) {
     ...(Number(b.ordersDue) > 0 ? [`${b.ordersDue} order reading(s) due`] : []),
     ...(Number(b.worldDue) > 0 ? [`${b.worldDue} world grade(s) due`] : []),
     ...(Number(b.birthsDue) > 0 ? [`${b.birthsDue} births' world reading(s) due`] : []),
+    ...(Number(b.sparksLeft) > 0 ? [`${b.sparksLeft} spark seed(s) left for a later pass`] : []),
   ];
   const data = missing.length === 0 ? "COMPLETE" : b.sheet && world === "COMPLETE" ? "PARTIAL" : "INCOMPLETE";
   return {
@@ -104,7 +105,7 @@ export function businessText(b, first = null) {
   // line and BUSINESS_STATUS PARTIAL on the next). The word is statusOf's BUSINESS_STATUS. Whether a second pass is
   // needed is another question (`complete`: the sheet and the world's grades, which a pass can still complete) and
   // is said apart, in its own words, at the end of the line.
-  const line = `hunter business result ${b.day}: ${statusOf(b).BUSINESS_STATUS} · race sheet ${b.sheet ? "written" : "NOT written"} · race world grades still due ${b.worldDue} · births' world readings still due ${b.birthsDue} · race orders still due ${b.ordersDue} · suggestion host: asked ${b.box?.asked ?? 0}, answered ${b.box?.answered ?? 0}, failed ${codes(b.box?.codes)} · store: answered ${b.store?.answered ?? 0}, empty ${b.store?.empty ?? 0}, refused ${codes(b.store?.refused)}${first ? ` · the first pass was ${first.complete ? "complete" : "incomplete"} (sheet ${first.sheet ? "written" : "not written"}, world grades due ${first.worldDue}): ${b.complete ? "recovered by the second pass" : "not recovered"}` : ""} · second pass ${b.complete ? "not needed" : "needed"}`;
+  const line = `hunter business result ${b.day}: ${statusOf(b).BUSINESS_STATUS} · race sheet ${b.sheet ? "written" : "NOT written"} · race world grades still due ${b.worldDue} · births' world readings still due ${b.birthsDue} · race orders still due ${b.ordersDue} · spark seeds left ${b.sparksLeft ?? 0} · suggestion host: asked ${b.box?.asked ?? 0}, answered ${b.box?.answered ?? 0}, failed ${codes(b.box?.codes)} · store: answered ${b.store?.answered ?? 0}, empty ${b.store?.empty ?? 0}, refused ${codes(b.store?.refused)}${first ? ` · the first pass was ${first.complete ? "complete" : "incomplete"} (sheet ${first.sheet ? "written" : "not written"}, world grades due ${first.worldDue}): ${b.complete ? "recovered by the second pass" : "not recovered"}` : ""} · second pass ${b.complete ? "not needed" : "needed"}`;
   return { ok: b.complete === true, line, status: statusOf(b) };
 }
 

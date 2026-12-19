@@ -196,3 +196,21 @@ test("the shopping box is a third door (8.12, the watch): typed to buy in the sa
   const sparksSrc = (await import("node:fs")).readFileSync("scripts/radar-v3/sparks.mjs", "utf8");
   assert.match(sparksSrc, /shop: Boolean\(seed\.shop\)/, "the shopping box is really asked");
 });
+
+// 19.12: Google's suggestion host refused (403) after ~4,100 questions on 17–19.12, after the spark seeds had asked
+// ~3,700, so the sealed race sheet and the births' world readings waited for an evening pass. The pass now stops at
+// its question budget; the seeds left are counted (never a failure) and read by the day's later pass.
+test("the spark pass stops at its question budget and leaves the rest for the day's later pass", async () => {
+  const box = async (url) => (/robots\.txt$/.test(url) ? { status: 404, text: async () => "" } : { status: 200, text: async () => JSON.stringify(["q", ["x y"]]) });
+  const two = SEEDS.filter((s) => s.id === "en-make" || s.id === "ko-squishy");
+  const per = two[0].letters.length;
+  const mine = {};
+  const got = await sparkPass({ mine, today: day(0), seeds: two, fetchImpl: box, rules: { ...SPARKS, maxAsks: per } });
+  assert.equal(got.tally.read, 1); assert.equal(got.tally.deferred, 1); assert.equal(got.tally.unread, 0);
+  assert.ok(got.tally.asked <= per);
+  assert.deepEqual(mine.sparks.left, { d: day(0), n: 1 });
+  const later = await sparkPass({ mine, today: day(0), seeds: two, fetchImpl: box });
+  assert.equal(later.tally.already, 1); assert.equal(later.tally.read, 1);
+  assert.deepEqual(mine.sparks.left, { d: day(0), n: 0 });
+  assert.equal(SPARKS.maxAsks, 2400);
+});

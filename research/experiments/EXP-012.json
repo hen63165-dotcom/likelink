@@ -1,0 +1,12 @@
+{
+  "id": "EXP-012",
+  "registered": "2026-12-19",
+  "registered_before_it_ran_on_real_data": true,
+  "title": "The buyers' satisfaction share (evaluate_rate) the radar already receives: does it improve the radar's ranking?",
+  "protocol": "research/lib/satisfactionLab.mjs (the comment block above the imports)",
+  "protocol_sha256": "f4453312d4e8756e932a7558a3a494b2b7be27bdd4c73637c9ea1ec982bdaff2",
+  "acceptance_criteria": "PROVEN only if gate95's pooled precision >= 1.5 x the radar's, one-sided Fisher p <= 0.05, and >= 90% of the radar's hits; otherwise NOT_PROVEN",
+  "known_limits": ["a listing's last seen day is also the last morning the radar's searches returned it; both contenders share that pool", "a look back on one state snapshot; the memory keeps the value daily from 19.12 for a forward reading"],
+  "status": "REGISTERED",
+  "results": []
+}
