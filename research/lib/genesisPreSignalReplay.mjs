@@ -1,8 +1,7 @@
 import {evaluationLead} from './genesisEvaluationLead.mjs';
 import {failureMemory} from './genesisFailureMemory.mjs';
 import {selectPreSignal} from './genesisPreSignalLearning.mjs';
-import {peerSignal} from './genesisPreSignalPeers.mjs';
-import {preSignal} from './genesisPreSignal.mjs';
+import {preSignalLists} from './genesisPreSignalLists.mjs';
 import {firstSeen,morning,WS} from './winnerStudy.js';
 import {gradeList} from './genesisChallenge.mjs';
 export function preSignalReplay(byDay){
@@ -13,8 +12,7 @@ export function preSignalReplay(byDay){
  const target=new Date(Date.parse(d)+WS.h*86400000).toISOString().slice(0,10);
  if(!byDay[target])continue;
  const m=morning(byDay,d,{first,memStart});if(!m)continue;
- const pool=new Set(m.rows.map(r=>r.id));
- const lists={preSignal:preSignal(byDay,d).picks.map(p=>p.id).filter(id=>pool.has(id)),peerSignal:peerSignal(byDay,d).picks.map(p=>p.id).filter(id=>pool.has(id)),radar:m.lists.rank.map(r=>r.id)};
+ const {lists}=preSignalLists(byDay,d);
  mornings++;
  evals.push({d,lists,grades:Object.fromEntries(Object.entries(lists).map(([side,ids])=>[side,gradeList(m,ids)]))});
  const decision=selectPreSignal(records,d);
