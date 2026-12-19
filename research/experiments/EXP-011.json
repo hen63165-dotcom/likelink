@@ -1,0 +1,54 @@
+{
+  "id": "EXP-011",
+  "registered": "2026-12-18",
+  "registered_before_any_contender_ran_on_real_data": true,
+  "registered_after": "EXP-009 and EXP-010 were read (runs 50379950419, 50394478174); both unchanged",
+  "title": "GENESIS NEXT: own-behaviour change, false-trend filter and outcome learning, counted once per listing, against the radar and strong baselines",
+  "protocol": "research/lib/genesisNext.mjs (the comment block above the imports)",
+  "protocol_sha256": "9506341e6761ca68c295e9407c4bbd1318414bfc84e39dc3c4089d427b814121",
+  "question": "Does one contender, chosen on the development half alone, beat the existing radar rule on the evaluation half by at least 50% in once-per-listing precision, beat the strong baselines, hold in both sub-periods, keep 90% of the radar's hit coverage and name hits at least 2 days earlier (median)?",
+  "acceptance_criteria": "PROVEN only if all five criteria of the protocol hold; otherwise NOT_PROVEN with each criterion's result",
+  "known_limits": [
+    "the evaluation half is the same as EXP-009's, whose radar, GENESIS and baseline results were already read; the EXP-011 contenders were never run on it",
+    "a look back proves nothing about the future; the sealed forward test decides",
+    "commission per pick is not in the memory; commercial value is orders and shekels added only"
+  ],
+  "status": "READ",
+  "results": [
+    {
+      "run": "50400326002 (Product memory, branch research/genesis-evidence-integration, dispatch, dry: nothing kept)",
+      "commit": "08c28863099d944403556db0ac72e54be62ff981",
+      "read_on": "2026-12-18",
+      "protocol_sha256": "9506341e6761ca68c295e9407c4bbd1318414bfc84e39dc3c4089d427b814121",
+      "chosen_on_development": "accel (0 hits on 42 development listings; no contender had a hit on development, accel came first among those with >= 30 listings; learn abstained on every development morning: fewer than 20 matured hits)",
+      "evaluation_once_per_listing": {
+        "radar": "8/90 8.9%",
+        "radarFresh": "9/209 4.3%",
+        "momentum3": "10/110 9.1%",
+        "z": "3/67 4.5%",
+        "random": "0/310",
+        "accel": "3/183 1.6%",
+        "steady": "6/71 8.5%",
+        "learn": "9/116 7.8%",
+        "learnSteady": "3/122 2.5%",
+        "accelFresh": "3/295",
+        "steadyFresh": "6/206",
+        "learnFresh": "9/200",
+        "learnSteadyFresh": "3/215"
+      },
+      "ablation_learn": {
+        "without pace": "8/137 5.8%",
+        "without speed": "5/128 3.9%",
+        "without false-trend": "9/124 7.3%",
+        "without price": "10/110 9.1%",
+        "without size": "9/118 7.6%"
+      },
+      "criteria": "lift x0.18 (Fisher 0.999) NOT MET · strong baselines NOT MET · sub-periods 0.0% vs 10.0% and 3.4% vs 10.5% NOT MET · coverage 3 vs 8 hit listings NOT MET · lead median -3 days (2 shared hits) NOT MET",
+      "morning_duel": "accel won 1, lost 13, tied 2 against the radar (p 0.0018): behind",
+      "exp010_diagnosis": "EXP-009 evaluation lists: radar 252 graded picks over 90 listings (x2.80), its 29 hit picks were 9 listings (x3.22); genesis 254 over 151 (x1.68), 42 hit picks over 14 listings; momentum 48 hit picks over 15 listings; popularity 284 picks over 30 listings, 0 hits; genesis and radar shared 61 listings",
+      "verdict": "NOT_PROVEN"
+    }
+  ],
+  "forward_contender": "accel",
+  "forward_contender_note": "named by the protocol: the contender chosen on development in the registration run, kept whatever its look-back result; it lost the look back"
+}

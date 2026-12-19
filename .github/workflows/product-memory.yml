@@ -113,3 +113,24 @@ jobs:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
         run: node scripts/research/source-value.mjs research-out
+
+  # 🧪 EXP-009, the GENESIS challenge (research/lib/genesisChallenge.mjs): the walk-forward look back on the real memory
+  # (counts only, never an item number) and the newest morning's sheet fingerprinted in this log; the encrypted sheets
+  # kept beside EXP-007's from main only. Its own job after the day is kept, so it never delays the morning's memory.
+  genesis:
+    needs: keep
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: GENESIS challenge (research, walk-forward and sealed forward test)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+          WRITE: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'push' && inputs.dry != true) && '--write' || '' }}
+        run: node scripts/research/genesis-challenge.mjs research-out $WRITE

@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareSheet,gradeSheet} from '../research/lib/genesisProtocol.mjs';
+import {rowsFromMemory} from '../research/lib/genesisMemory.mjs';
+const rows=rowsFromMemory({'2026-12-10':{o:{a:10}},'2026-12-11':{o:{a:20}},'2026-12-18':{o:{a:40}}});
+test('archive adapter preserves listing observations',()=>assert.equal(rows.length,3));
+test('sheet is deterministic and excludes future readings',()=>assert.deepEqual(prepareSheet(rows,'2026-12-11'),prepareSheet(rows.slice(0,2),'2026-12-11')));
+test('tampered sheet is rejected',()=>{const s=prepareSheet(rows,'2026-12-11');s.body.prediction.genesis=[];assert.throws(()=>gradeSheet(s,rows,{expectedSha:s.sha,observedThrough:'2026-12-18'}))});
+test('missing independent digest rejected',()=>assert.throws(()=>gradeSheet(prepareSheet(rows,'2026-12-11'),rows)));
+test('outcome stays pending before target day',()=>{const s=prepareSheet(rows,'2026-12-11');assert.equal(gradeSheet(s,rows,{expectedSha:s.sha,observedThrough:'2026-12-17'}).status,'PENDING')});
+test('mature outcome is experimental, never proof',()=>{const s=prepareSheet(rows,'2026-12-11');const r=gradeSheet(s,rows,{expectedSha:s.sha,observedThrough:'2026-12-18'});assert.equal(r.results.genesis.hits,1);assert.equal(r.superiorityProven,false)});

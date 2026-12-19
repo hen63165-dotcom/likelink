@@ -1,0 +1,147 @@
+// 🧪 EXP-009, the GENESIS challenge (research/lib/genesisChallenge.mjs). Opens the product memory read only through the
+// existing loader (winner-study.mjs loadMemory: the release's monthly files, the vault key), runs the walk-forward
+// look back and prints counts only, never an item number. With --write (main only) the newest morning's sheet is kept
+// encrypted on the product-memory release beside EXP-007's, read back and compared; a branch or dry run keeps nothing.
+//   node scripts/research/genesis-challenge.mjs <work dir> [--write]
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { open as openVault, seal as sealVault } from "../../memory/lib/vault.js";
+import { loadMemory } from "./winner-study.mjs";
+import { challenge, evidenceDrill, forwardLists, GC } from "../../research/lib/genesisChallenge.mjs";
+import { sealForwardEvidence } from "../../research/lib/genesisForwardEvidence.mjs";
+import { forwardVerdict, verifyEntry } from "../../research/lib/genesisForwardGrade.mjs";
+import { sensitivity } from "../../research/lib/genesisSensitivity.mjs";
+import { genesisNext, nextLines, nextForward, repeatDiagnosis } from "../../research/lib/genesisNext.mjs";
+import { memoryLab, satLines } from "../../research/lib/satisfactionLab.mjs";
+import { OTS_CALENDARS, otsProof, toBase64, hexBytes } from "../../src/lib/growth/radarSeal.js";
+import { evaluationLead } from "../../research/lib/genesisEvaluationLead.mjs";
+import { rowsFromMemory } from "../../research/lib/genesisMemory.mjs";
+
+const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const FILE = "genesis-sheets.enc";
+const pct = (x) => (x == null ? "—" : `${(100 * x).toFixed(1)}%`);
+const num = (x, k = 3) => (x == null ? "—" : Number(x).toPrecision(k));
+
+export function protocolHash() {
+  const src = readFileSync(new URL("../../research/lib/genesisChallenge.mjs", import.meta.url), "utf8");
+  return createHash("sha256").update(src.slice(0, src.indexOf("import {"))).digest("hex");
+}
+
+export function nextProtocolHash() {
+  const src = readFileSync(new URL("../../research/lib/genesisNext.mjs", import.meta.url), "utf8");
+  return createHash("sha256").update(src.slice(0, src.indexOf("import {"))).digest("hex");
+}
+
+export function reportLines(r) {
+  const L = [];
+  L.push(`genesis challenge ${r.version}: ${r.mornings} mornings · development ${r.development.from}…${r.development.to} (${r.development.n}) · evaluation ${r.evaluation.from}…${r.evaluation.to} (${r.evaluation.n}) · store calls ${r.storeCalls}`);
+  for (const [s, v] of Object.entries(r.pooled)) {
+    const e = v.evaluation, d = v.development;
+    L.push(`  ${s.padEnd(10)} evaluation: precision ${pct(e.precision)} (${e.hits}/${e.graded}) · coverage ${pct(e.coverage)} · missing ${pct(e.missing)} · worst case ${pct(e.worstCase)} · mornings ${e.mornings} | development: ${pct(d.precision)} (${d.hits}/${d.graded})`);
+  }
+  for (const [s, d] of Object.entries(r.duels)) L.push(`  duel ${s} vs ${d.other}: won ${d.won} lost ${d.lost} tied ${d.tied} unread ${d.unread} · sign p ${num(d.p)} · Fisher p ${num(d.fisher)} · ${pct(d.precision)} vs ${pct(d.otherPrecision)} → ${d.verdict}`);
+  const f = r.failureLearning;
+  L.push(`  failure memory (veto vs adaptive): won ${f.won} lost ${f.lost} tied ${f.tied} unread ${f.unread} · ${f.verdict} · veto fired on ${r.vetoFired} evaluation mornings · learning chose ${JSON.stringify(r.adaptiveSelected)}`);
+  L.push(`  stability (mean Jaccard of consecutive lists): ${Object.entries(r.stability).map(([s, v]) => `${s} ${num(v, 2)}`).join(" · ")}`);
+  const l = r.lead;
+  L.push(`  lead (genesis vs radar on hit listings): ${l.hitListings} hit listings · both listed ${l.both} (genesis first ${l.genesisEarlier}, radar first ${l.radarEarlier}, same day ${l.same}, median days genesis ahead ${l.medianDaysGenesisAhead ?? "—"}) · only genesis ${l.onlyGenesis} · only radar ${l.onlyRadar}`);
+  const c = r.commercial;
+  L.push(`  commercial (genesis-eligible pool, evaluation): demand up + price down ${pct(c.priceDownShare)} (${c.groups.DEMAND_UP_PRICE_DOWN?.hits ?? 0}/${c.groups.DEMAND_UP_PRICE_DOWN?.graded ?? 0}) vs demand up + price not down ${pct(c.priceNotDownShare)} (${c.groups.DEMAND_UP_PRICE_NOT_DOWN?.hits ?? 0}/${c.groups.DEMAND_UP_PRICE_NOT_DOWN?.graded ?? 0}) · Fisher p ${num(c.fisher)}`);
+  const h = r.hunter;
+  L.push(`  hunter (description only, not testable on history): exploration read on time ${h.explorationRead}/${h.exploration} · exploitation ${h.exploitationRead}/${h.exploitation}`);
+  return L;
+}
+
+export async function run({ workDir, repo, env = process.env, log = console.log, exec = gh, write = false, fetchImpl = globalThis.fetch }) {
+  const { byDay, months } = loadMemory({ workDir, repo, env, exec });
+  log(`genesis challenge: memory months ${months.length} · days ${Object.keys(byDay).length} · protocol sha256 ${protocolHash().slice(0, 16)}…`);
+  const t0 = Date.now();
+  const r = challenge(byDay);
+  for (const l of reportLines(r)) log(l);
+  const evaluationLeadDiagnostic = r.evaluation.n ? evaluationLead(r.evals, { from: r.evaluation.from, to: r.evaluation.to }) : null;
+  log(`  evaluation-only lead diagnostic: ${JSON.stringify(evaluationLeadDiagnostic)}`);
+  const rows = rowsFromMemory(byDay);
+  const drills = r.evals.slice(Math.floor(r.evals.length / 2)).map((e) => evidenceDrill(rows, e.d));
+  log(`  evidence: ${drills.length} evaluation mornings sealed · graded ${drills.filter((x) => x.graded).length} · tampered copies refused ${drills.reduce((s, x) => s + x.refused, 0)}/${drills.reduce((s, x) => s + x.tampered, 0)}`);
+  log(`  compute ${((Date.now() - t0) / 1000).toFixed(0)} s · store calls 0`);
+  const { evals, ...summary } = r;
+  writeFileSync(join(workDir, "genesis-challenge.json"), JSON.stringify({ at: new Date().toISOString(), protocol: protocolHash(), ...summary, evaluationLeadDiagnostic, mornings: evals.map((e) => ({ d: e.d, pool: e.pool, winners: e.winners, grades: Object.fromEntries(Object.entries(e.grades).map(([k, g]) => [k, g && { picks: g.picks, graded: g.graded, hits: g.hits }])) })) }, null, 1));
+  const sens = r.evaluation.n ? sensitivity(r.evals, { from: r.evaluation.from, to: r.evaluation.to }) : null;
+  if (sens) log(`  EXP-010 sensitivity (look back): spaced mornings ${sens.spaced.mornings.length} won ${sens.spaced.won} lost ${sens.spaced.lost} tied ${sens.spaced.tied} unread ${sens.spaced.unread} · once per listing genesis ${sens.once.genesis.hits}/${sens.once.genesis.listings} vs radar ${sens.once.radar.hits}/${sens.once.radar.listings}, Fisher p ${sens.once.fisher == null ? "—" : sens.once.fisher.toPrecision(3)} → ${sens.verdict}`);
+  // EXP-011, GENESIS NEXT: why EXP-010's lead vanished (repeats, overlap; EXP-009's own lists, descriptive), then the
+  // pre-registered look back (counts only) and, when EXP-011.json names a forward contender, its forward list.
+  if (r.evaluation.n) {
+    const dx = repeatDiagnosis(r.evals, { from: r.evaluation.from, to: r.evaluation.to });
+    log(`  EXP-010 diagnosis (EXP-009 evaluation lists): ${Object.entries(dx.sides).map(([k, v]) => `${k} ${v.graded} graded picks over ${v.distinct} listings (×${v.repeat?.toFixed(2) ?? "—"}), ${v.hitPicks} hit picks over ${v.hitListings} hit listings (×${v.hitRepeat?.toFixed(2) ?? "—"}), one listing up to ${v.maxTimesOneListing} times`).join(" · ")} · genesis∩radar listings ${dx.overlapGenesisRadar}`);
+  }
+  const t1 = Date.now();
+  const rn = genesisNext(byDay);
+  for (const l of nextLines(rn)) log(l);
+  log(`  EXP-011 compute ${((Date.now() - t1) / 1000).toFixed(0)} s · store calls 0 · protocol sha256 ${nextProtocolHash().slice(0, 16)}…`);
+  const { evals: nextEvals, ...nextSummary } = rn;
+  writeFileSync(join(workDir, "genesis-next.json"), JSON.stringify({ at: new Date().toISOString(), protocol: nextProtocolHash(), ...nextSummary }, null, 1));
+  // EXP-012 forward: the buyers' satisfaction share the memory keeps daily from 19.12 (counts only).
+  const ml = memoryLab(byDay);
+  if (ml.pending) log(`  EXP-012 forward (memory): ${ml.valueDays} day(s) with satisfaction values · PENDING (no value day has its outcome day in the memory yet)`);
+  else for (const l of satLines(ml)) log(`  ${l}`);
+  const exp11 = JSON.parse(readFileSync(new URL("../../research/experiments/EXP-011.json", import.meta.url), "utf8"));
+  const contender = exp11.forward_contender || null;
+  // The forward test (EXP-009 "Forward"): the newest memory morning's eight strategies, by the look back's own
+  // definitions (forwardLists → listsOf), committed with the source commit, the protocol, every item number, its base
+  // orders, the prediction day and the outcome day; the sha printed here before any outcome; from main only the
+  // commitment is kept encrypted and its sha sent to the OpenTimestamps calendars (the independent time witness).
+  const newest = Object.keys(byDay).sort().at(-1);
+  const assets = JSON.parse(exec(["api", `repos/${repo}/releases/tags/product-memory`])).assets.map((a) => a.name);
+  const secret = env.MEMORY_KEY || env.AUTOPILOT_SECRET || "";
+  let book = {};
+  if (assets.includes(FILE)) {
+    exec(["release", "download", "product-memory", "--repo", repo, "--pattern", FILE, "--dir", workDir, "--clobber"]);
+    const opened = openVault(readFileSync(join(workDir, FILE)), secret);
+    book = opened.version === 2 ? opened.sheets || {} : {};
+    if (opened.version !== 2) log(`genesis book: an earlier format (${Object.keys(opened.sheets || {}).length} sheets) is kept as it is and not graded`);
+  }
+  const verdict = forwardVerdict(book, byDay);
+  log(`  forward (EXP-009): ${verdict.sealed} sealed · ${verdict.graded} graded · ${verdict.pending} pending · counted ${verdict.counted}/${verdict.needed} · timestamped ${verdict.timestamped} · won ${verdict.won} lost ${verdict.lost} → ${verdict.verdict}`);
+  const nv = forwardVerdict(book, byDay, "next");
+  log(`  forward (EXP-011 next = ${contender ?? "none named yet, abstains"}): counted ${nv.counted}/${nv.needed} · won ${nv.won} lost ${nv.lost} → ${nv.verdict}`);
+  const F = forwardLists(byDay, rows, newest, r.matured);
+  if (!F) { log("genesis sealed: no sheet (the newest morning has no pool)"); return r; }
+  F.lists.next = nextForward(byDay, newest, contender, rn.state);
+  const source = /^[a-f0-9]{40}$/.test(env.GITHUB_SHA || "") ? env.GITHUB_SHA : null;
+  if (!source) { log("genesis sealed: no source commit (GITHUB_SHA) — nothing committed"); return r; }
+  const sheet = sealForwardEvidence({ date: F.d, outcomeDate: F.outcomeDay, lists: F.lists, baseline: F.base, sourceCommit: source, protocolSha: protocolHash() });
+  log(`genesis sealed ${F.d} (outcome ${F.outcomeDay}): sha256 ${sheet.sha} · source ${source.slice(0, 12)} · ${sheet.body.selections.map((x) => `${x.strategy} ${x.status === "ABSTAIN" ? "abstains" : x.picks.length}`).join(", ")}`);
+  const fresh = !book[F.d];
+  log(`genesis book: ${Object.keys(book).length} sealed mornings · ${fresh ? "new today" : "already sealed"} · ${write ? "kept" : "not kept (a branch or dry run)"}`);
+  if (write && fresh) {
+    const ots = [];
+    for (const cal of OTS_CALENDARS) {
+      try {
+        const res = await fetchImpl(`${cal}/digest`, { method: "POST", headers: { Accept: "application/vnd.opentimestamps.v1", "Content-Type": "application/x-www-form-urlencoded" }, body: hexBytes(sheet.sha), signal: AbortSignal.timeout(20_000) });
+        const proof = res.ok ? otsProof(sheet.sha, new Uint8Array(await res.arrayBuffer())) : null;
+        if (proof) ots.push(toBase64(proof));
+      } catch { /* a calendar that does not answer is named by the count below */ }
+    }
+    log(`genesis timestamp ${F.d}: ${ots.length} of ${OTS_CALENDARS.length} calendars`);
+    const next = { ...book, [F.d]: { sheet, sha: sheet.sha, ots } };
+    writeFileSync(join(workDir, FILE), sealVault({ version: 2, sheets: next }, secret));
+    exec(["release", "upload", "product-memory", join(workDir, FILE), "--repo", repo, "--clobber"]);
+    const back = join(workDir, "genesis-readback");
+    mkdirSync(back, { recursive: true });
+    exec(["release", "download", "product-memory", "--repo", repo, "--pattern", FILE, "--dir", back, "--clobber"]);
+    const kept = openVault(readFileSync(join(back, FILE)), secret).sheets || {};
+    let ok = Object.keys(kept).length === Object.keys(next).length;
+    try { ok = ok && verifyEntry(kept[F.d]).integrity && kept[F.d].sha === sheet.sha; } catch { ok = false; }
+    log(`genesis read back ${F.d}: ${ok ? "OK" : "MISMATCH"}`);
+    if (!ok) throw new Error("genesis sheets read back differ from what was sealed");
+  }
+  return r;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try { mkdirSync(process.argv[2] || "research-out", { recursive: true }); await run({ workDir: process.argv[2] || "research-out", repo: process.env.GITHUB_REPOSITORY || "hen63165-dotcom/likelink", write: process.argv.includes("--write") }); }
+  catch (e) { console.log(`::warning title=Genesis challenge::not computed (${String(e?.message || e).slice(0, 160)})`); process.exit(1); }
+}

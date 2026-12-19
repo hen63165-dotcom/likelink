@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {snapshot,shadowRank,judge} from '../research/lib/genesisShadow.mjs';
+const d='2026-12-17', prev='2026-12-16', next='2026-12-18';
+const rows=[{id:'a',day:prev,orders:10},{id:'a',day:d,orders:20},{id:'b',day:prev,orders:100},{id:'b',day:d,orders:110},{id:'a',day:next,orders:30}];
+test('future data cannot change rankings',()=>assert.deepEqual(shadowRank(rows,d),shadowRank(rows.slice(0,-1),d)));
+test('conflicting observations excluded',()=>assert.equal(snapshot([...rows,{id:'a',day:d,orders:21}],d).some(r=>r.id==='a'&&r.day===d),false));
+test('duplicate observations counted once',()=>assert.deepEqual(snapshot([...rows,rows[0]],d),snapshot(rows,d)));
+test('missing outcome is unknown, not a miss',()=>{const r=judge(shadowRank(rows,d),rows,next);assert.equal(r.results.genesis.unknown,1);assert.equal(r.results.genesis.hits,1);assert.equal(r.superiorityProven,false)});
+test('budget is bounded',()=>assert.throws(()=>shadowRank(rows,d,25)));
+test('invalid dates and negative counts excluded',()=>assert.deepEqual(snapshot([{id:'a',day:'2026-02-30',orders:1},{id:'a',day:d,orders:-1}],d),[]));
+test('no same-day evaluation',()=>assert.throws(()=>judge(shadowRank(rows,d),rows,d)));

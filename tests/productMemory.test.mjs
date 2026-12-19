@@ -479,3 +479,36 @@ test("the restore drill rebuilds the memory from the release in a separate folde
   const rel2 = fakeRelease(); go(rel2, state1);
   assert.throws(() => restoreDrill({ workDir: mkdtempSync(join(tmpdir(), "mem-drill-")), repo: "o/r", secret: "another-secret-entirely", log: () => {}, run: rel2.run }));
 });
+
+// 19.12: the store answers the radar already reads carry the buyer-satisfaction share, the store id and the
+// category; the memory dropped them. Kept from fresh.json on the listing's own `seen` day only; days without them
+// read exactly as before (their hashes unchanged); an extra value, once kept, is never replaced.
+test("the memory keeps satisfaction, store and category on the listing's seen day, and nothing else changes", () => {
+  const A = "1005001234567890", B = "1005009876543210";
+  const plain = daysIn({ items: { [A]: [["2026-12-01", 10]] }, prices: {} });
+  const withFresh = daysIn({ items: { [A]: [["2026-12-01", 10]] }, prices: {}, fresh: { [A]: { id: A, seen: "2026-12-02", sat: 96.4, shop: "1103456", category: "rings" }, [B]: { id: B, seen: "bad", sat: 90 } } });
+  assert.equal(dayHash(withFresh["2026-12-01"]), dayHash(plain["2026-12-01"]));
+  assert.deepEqual(withFresh["2026-12-02"], { o: {}, p: {}, s: { [A]: 96.4 }, h: { [A]: "1103456" }, c: { [A]: "rings" } });
+  assert.equal(dayText(withFresh["2026-12-02"]), `c|${A}|rings\nh|${A}|1103456\ns|${A}|96.4`);
+  const one = appendDays(emptyShard("2026-12"), withFresh).shard;
+  const again = appendDays(one, { "2026-12-02": { o: {}, p: {}, s: { [A]: 50 } } });
+  assert.equal(again.shard.days["2026-12-02"].s[A], 96.4);
+  assert.equal(again.report.conflicts, 1);
+  for (const bad of [{ sat: 0 }, { sat: 101 }, { sat: "96" }]) assert.deepEqual(daysIn({ fresh: { [A]: { id: A, seen: "2026-12-02", ...bad } } })["2026-12-02"]?.s, undefined);
+});
+
+// 19.12, found by the dry run 50463549316: adding the extra kinds to a day already kept changed its whole-day hash and
+// the guard read it as "a reading changed". The index fingerprints the orders and prices (equal to the old hash for
+// every day kept before), and the extra kinds may only grow.
+test("extra kinds added to a day already kept are not a broken promise; a lost or changed reading still is", () => {
+  const A = "1005001234567890";
+  const kept = appendDays(emptyShard("2026-12"), daysIn({ items: { [A]: [["2026-12-18", 10]] }, prices: { [A]: [["2026-12-18", 9.9]] } })).shard;
+  const before = shardIndex(kept);
+  assert.equal(before.days["2026-12-18"].sha256, dayHash(kept.days["2026-12-18"]), "the old fingerprint is unchanged");
+  const grown = appendDays(kept, daysIn({ fresh: { [A]: { id: A, seen: "2026-12-18", sat: 97 } } })).shard;
+  assert.deepEqual(brokenPromises(before, grown), []);
+  const changed = structuredClone(grown); changed.days["2026-12-18"].o[A] = 11;
+  assert.equal(brokenPromises(before, changed).length, 1);
+  const lost = structuredClone(grown); delete lost.days["2026-12-18"].s;
+  assert.equal(brokenPromises(shardIndex(grown), lost).length, 1);
+});

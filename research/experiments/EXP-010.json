@@ -1,0 +1,24 @@
+{
+  "id": "EXP-010",
+  "registered": "2026-12-18",
+  "registered_before_this_analysis_ran": true,
+  "registered_after": "EXP-009's look back was read (run 50379950419); EXP-009 itself is unchanged",
+  "title": "Dependence-aware sensitivity of EXP-009's look back: spaced mornings and once-per-listing precision",
+  "protocol": "research/lib/genesisSensitivity.mjs (the comment block above the imports)",
+  "protocol_sha256": "8895864aa8ec81e0176f5d78012c1510b29af76189b6ef307ee7251393787dfe",
+  "question": "Does GENESIS's look-back lead over the radar's rule survive when overlapping 7-day windows and repeated listings are not counted as independent evidence?",
+  "acceptance_criteria": "ROBUST only if GENESIS won more spaced mornings than it lost AND its once-per-listing precision is higher with one-sided Fisher p <= 0.05; otherwise NOT_ROBUST",
+  "limits": "a look back on months already read; proves nothing about the future",
+  "status": "READ",
+  "results": [
+    {
+      "run": "50394478174 (Product memory, branch research/genesis-evidence-integration, dispatch, dry: nothing kept)",
+      "commit": "abbcbe7faa9562cacfcd9260aa3753bd788cccf9",
+      "read_on": "2026-12-18",
+      "protocol_sha256": "8895864aa8ec81e0176f5d78012c1510b29af76189b6ef307ee7251393787dfe",
+      "spaced": "3 mornings at least 7 days apart: genesis won 2, lost 0, tied 1 (too few for a test)",
+      "once_per_listing": "genesis 13 of 151 listings (8.6%) vs radar 8 of 90 (8.9%), one-sided Fisher p 0.627",
+      "verdict": "NOT_ROBUST: once each listing is counted once, GENESIS has no higher precision than the radar rule; the look-back lead came from repeated listings over overlapping windows"
+    }
+  ]
+}

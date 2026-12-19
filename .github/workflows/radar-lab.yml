@@ -36,5 +36,11 @@ jobs:
           mkdir -p lab-state
           gh release download radar --dir lab-state --pattern state.enc --clobber
           node scripts/catalog/radar-state.mjs unpack lab-state
+      - name: The state's inventory (research, counts and field names only)
+        continue-on-error: true
+        run: node scripts/research/state-inventory.mjs lab-state
+      - name: EXP-012, the buyers' satisfaction share (research, counts only)
+        continue-on-error: true
+        run: node scripts/research/satisfaction-lab.mjs lab-state
       - name: The head-to-head on the real history
         run: node scripts/catalog/radar-lab.mjs lab-state
