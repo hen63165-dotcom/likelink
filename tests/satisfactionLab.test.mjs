@@ -30,3 +30,13 @@ test("EXP-012.json pins the protocol block", () => {
   const exp = JSON.parse(readFileSync(new URL("../research/experiments/EXP-012.json", import.meta.url), "utf8"));
   assert.equal(createHash("sha256").update(src.slice(0, src.indexOf("import {"))).digest("hex"), exp.protocol_sha256);
 });
+
+test("the memory reading is PENDING without values and counts every value day as its own record", async () => {
+  const { memoryLab } = await import("../research/lib/satisfactionLab.mjs");
+  const D = days("2026-12-01", 20);
+  const byDay = Object.fromEntries(D.map((d, i) => [d, { o: { "1000001": 10 + i * 4 }, p: {} }]));
+  assert.equal(memoryLab(byDay).pending, true);
+  byDay[D[8]].s = { "1000001": 97 }; byDay[D[9]].s = { "1000001": 97 };
+  const r = memoryLab(byDay);
+  assert.equal(r.pending, false); assert.equal(r.records, 2); assert.equal(r.valueDays, 2);
+});

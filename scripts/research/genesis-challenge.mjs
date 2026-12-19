@@ -15,6 +15,7 @@ import { sealForwardEvidence } from "../../research/lib/genesisForwardEvidence.m
 import { forwardVerdict, verifyEntry } from "../../research/lib/genesisForwardGrade.mjs";
 import { sensitivity } from "../../research/lib/genesisSensitivity.mjs";
 import { genesisNext, nextLines, nextForward, repeatDiagnosis } from "../../research/lib/genesisNext.mjs";
+import { memoryLab, satLines } from "../../research/lib/satisfactionLab.mjs";
 import { OTS_CALENDARS, otsProof, toBase64, hexBytes } from "../../src/lib/growth/radarSeal.js";
 import { evaluationLead } from "../../research/lib/genesisEvaluationLead.mjs";
 import { rowsFromMemory } from "../../research/lib/genesisMemory.mjs";
@@ -82,6 +83,10 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   log(`  EXP-011 compute ${((Date.now() - t1) / 1000).toFixed(0)} s · store calls 0 · protocol sha256 ${nextProtocolHash().slice(0, 16)}…`);
   const { evals: nextEvals, ...nextSummary } = rn;
   writeFileSync(join(workDir, "genesis-next.json"), JSON.stringify({ at: new Date().toISOString(), protocol: nextProtocolHash(), ...nextSummary }, null, 1));
+  // EXP-012 forward: the buyers' satisfaction share the memory keeps daily from 19.12 (counts only).
+  const ml = memoryLab(byDay);
+  if (ml.pending) log(`  EXP-012 forward (memory): ${ml.valueDays} day(s) with satisfaction values · PENDING (no value day has its outcome day in the memory yet)`);
+  else for (const l of satLines(ml)) log(`  ${l}`);
   const exp11 = JSON.parse(readFileSync(new URL("../../research/experiments/EXP-011.json", import.meta.url), "utf8"));
   const contender = exp11.forward_contender || null;
   // The forward test (EXP-009 "Forward"): the newest memory morning's eight strategies, by the look back's own

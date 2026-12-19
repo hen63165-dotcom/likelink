@@ -101,3 +101,24 @@ export function satLines(r) {
     `  EXP-012 verdict: ${r.verdict}`,
   ];
 }
+
+/**
+ * The same rule on the product memory's daily values (19.12, added after the look back found 0 records and before
+ * the memory held any satisfaction value): `s` on d, orders on d, d − 7 and d + 7, all read on those exact days.
+ * Same contenders, same decision. Until a day with `s` has its d + 7 in the memory it reports PENDING.
+ */
+export function memoryLab(byDay = {}) {
+  const fresh = {}, items = {};
+  for (const [d, day] of Object.entries(byDay)) {
+    for (const [id, v] of Object.entries(day.o || {})) (items[id] ||= []).push([d, v]);
+    for (const [id, sat] of Object.entries(day.s || {})) if (!fresh[id] || fresh[id].seen < d) fresh[id] = { id, seen: d, sat };
+  }
+  // Every day with a value is its own record (the memory keeps each day, unlike the radar's newest-only copy).
+  const rows = [];
+  for (const [d, day] of Object.entries(byDay)) for (const [id, sat] of Object.entries(day.s || {})) rows.push([`${id}|${d}`, { id, seen: d, sat }]);
+  const keyed = Object.fromEntries(rows);
+  const its = {};
+  for (const k of Object.keys(keyed)) its[k] = items[keyed[k].id] || [];
+  const r = satisfactionLab(keyed, its);
+  return { ...r, pending: r.records === 0, valueDays: Object.values(byDay).filter((x) => x.s && Object.keys(x.s).length).length };
+}

@@ -6,7 +6,27 @@
   "protocol": "research/lib/satisfactionLab.mjs (the comment block above the imports)",
   "protocol_sha256": "f4453312d4e8756e932a7558a3a494b2b7be27bdd4c73637c9ea1ec982bdaff2",
   "acceptance_criteria": "PROVEN only if gate95's pooled precision >= 1.5 x the radar's, one-sided Fisher p <= 0.05, and >= 90% of the radar's hits; otherwise NOT_PROVEN",
-  "known_limits": ["a listing's last seen day is also the last morning the radar's searches returned it; both contenders share that pool", "a look back on one state snapshot; the memory keeps the value daily from 19.12 for a forward reading"],
-  "status": "REGISTERED",
-  "results": []
+  "known_limits": [
+    "a listing's last seen day is also the last morning the radar's searches returned it; both contenders share that pool",
+    "a look back on one state snapshot; the memory keeps the value daily from 19.12 for a forward reading"
+  ],
+  "status": "READ_NOT_TESTABLE_ON_HISTORY",
+  "results": [
+    {
+      "run": "50463524176 (Radar lab, branch research/genesis-evidence-integration, read only)",
+      "commit": "04720555cf958b29e8701fc3597a83ac1e783574",
+      "read_on": "2026-12-19",
+      "protocol_sha256": "f4453312d4e8756e932a7558a3a494b2b7be27bdd4c73637c9ea1ec982bdaff2",
+      "records": 0,
+      "left_out": {
+        "noSat": 2402,
+        "tooRecent": 3598
+      },
+      "verdict": "NOT_PROVEN (not testable: the radar keeps only each listing's newest satisfaction value and drops a listing 21 days after it stops seeing it, so no value older than 7 days exists anywhere)"
+    }
+  ],
+  "forward": {
+    "added": "2026-12-19, before the memory held any value",
+    "rule": "the same contenders and decision on the product memory's daily `s` values (satisfactionLab.mjs memoryLab), read in the GENESIS job each day; PENDING until a day with values has its d + 7 in the memory (first possible 2026-12-26 once the memory change is merged)"
+  }
 }
