@@ -19,7 +19,11 @@ export async function sparkPass({ mine, today, fetchImpl = globalThis.fetch, log
   const tally = { seeds: seeds.length, read: 0, already: 0, unread: 0, deferred: 0, asked: 0, answered: 0, things: 0, filling: 0, sparks: 0, door: null };
   let failRun = 0;
   let stopped = false;
-  for (const seed of seeds) {
+  // The seeds start at a place that moves every day, so the ones the question budget leaves for a later pass are
+  // never the same seeds two mornings running (each seed's memory keeps its own days).
+  const shift = Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000) % Math.max(1, seeds.length);
+  const order = Number.isFinite(shift) ? [...seeds.slice(shift), ...seeds.slice(0, shift)] : seeds;
+  for (const seed of order) {
     const had = st.seeds[seed.id];
     if (had?.days?.includes(today)) { tally.already++; continue; }
     if (tally.door === null) tally.door = await boxDoor(fetchImpl);

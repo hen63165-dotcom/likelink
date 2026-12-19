@@ -214,3 +214,10 @@ test("the spark pass stops at its question budget and leaves the rest for the da
   assert.deepEqual(mine.sparks.left, { d: day(0), n: 0 });
   assert.equal(SPARKS.maxAsks, 2400);
 });
+
+test("the seeds the budget leaves for later move every day", async () => {
+  const box = async (url) => (/robots\.txt$/.test(url) ? { status: 404, text: async () => "" } : { status: 200, text: async () => JSON.stringify(["q", ["x y"]]) });
+  const two = SEEDS.filter((s) => s.id === "en-make" || s.id === "ko-squishy");
+  const readOn = async (d) => { const mine = {}; await sparkPass({ mine, today: d, seeds: two, fetchImpl: box, rules: { ...SPARKS, maxAsks: two[0].letters.length } }); return Object.keys(mine.sparks.seeds); };
+  assert.notDeepEqual(await readOn("2026-12-19"), await readOn("2026-12-20"));
+});

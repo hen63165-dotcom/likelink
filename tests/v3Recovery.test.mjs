@@ -100,14 +100,13 @@ test("one word for the business result: the line says BUSINESS_STATUS, and the s
   assert.doesNotMatch(run, /business\.complete \? "COMPLETE" : "INCOMPLETE"/);
 });
 
-// 19.12: spark seeds the pass's question budget left unread today keep the day incomplete, so the day's later
-// (scheduled or recovery) pass reads them; seeds of another day never count.
-test("spark seeds left for a later pass keep the day incomplete; another day's never count", async () => {
+// 19.12: spark seeds the pass's question budget left unread today are said on the business line; they are not part of
+// `complete`, which the database's recovery start (supabase/ops/hunter_recover.sql) reads with the same definition.
+test("spark seeds left for a later pass are counted for today only and do not change what complete means", async () => {
   const { businessOf } = await import("../scripts/radar-v3/run.mjs");
   const today = "2026-12-19";
   const base = { race: { sheets: [{ d: today, picks: [] }] }, birth: { book: {} } };
-  assert.equal(businessOf({ ...base, sparks: { left: { d: today, n: 12 } } }, today).complete, false);
   assert.equal(businessOf({ ...base, sparks: { left: { d: today, n: 12 } } }, today).sparksLeft, 12);
-  assert.equal(businessOf({ ...base, sparks: { left: { d: "2026-12-18", n: 12 } } }, today).complete, true);
-  assert.equal(businessOf({ ...base, sparks: { left: { d: today, n: 0 } } }, today).complete, true);
+  assert.equal(businessOf({ ...base, sparks: { left: { d: today, n: 12 } } }, today).complete, true);
+  assert.equal(businessOf({ ...base, sparks: { left: { d: "2026-12-18", n: 12 } } }, today).sparksLeft, 0);
 });

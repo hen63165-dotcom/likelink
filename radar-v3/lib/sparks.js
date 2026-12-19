@@ -85,8 +85,9 @@ export const SPARKS = Object.freeze({
   // ⏳ The pass's question budget (19.12): Google's suggestion host answered 403 after about 4,100 questions a
   // morning on 17, 18 and 19.12 — the spark seeds asked ~3,700 first, so the sealed race sheet and the births'
   // world readings that come after them got nothing and waited for an evening pass. The spark pass now stops
-  // asking at this many questions; the seeds left are read by the day's later pass (businessOf counts them), never
-  // twice, and the host is never asked around its refusal.
+  // asking at this many questions; the seeds left are read by any later pass that day, the starting seed moves every
+  // day so none is left out two mornings running, a seed is never asked twice a day, and the host is never asked
+  // around its refusal.
   maxAsks: 2400,
 });
 

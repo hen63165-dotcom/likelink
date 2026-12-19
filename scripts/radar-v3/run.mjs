@@ -425,11 +425,13 @@ export function businessOf(mine = {}, today, { race = true, net = true } = {}) {
   const ordersDue = race ? dueIds(book, today).length : 0;
   const worldDueN = race ? worldDue(book, today).length : 0;
   const birthsDue = birthDue(mine.birth?.book || {}, today).length;
-  // Spark seeds left unread today (the pass's question budget, or the host's refusal): a later pass reads them.
+  // Spark seeds left unread today (the pass's question budget, or the host's refusal), said on the business line. Not
+  // part of `complete`: the database's recovery start (supabase/ops/hunter_recover.sql) reads the same definition,
+  // and changing it is a production change that waits for the owner; the seeds rotate daily instead (sparks.mjs).
   const sparksLeft = mine.sparks?.left?.d === today ? Number(mine.sparks.left.n) || 0 : 0;
   // One order reading missing is the store not returning a listing (it happens daily); the sheet and the
   // world's grades are what a quiet second pass can still complete.
-  return { sheet, ordersDue, worldDue: worldDueN, birthsDue, sparksLeft, complete: !net || (sheet && worldDueN === 0 && birthsDue === 0 && sparksLeft === 0) };
+  return { sheet, ordersDue, worldDue: worldDueN, birthsDue, sparksLeft, complete: !net || (sheet && worldDueN === 0 && birthsDue === 0) };
 }
 
 /** radar-v3/mode.json: whether a sheet is sealed at all, and the days whose sheets are trials. */
