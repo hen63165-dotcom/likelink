@@ -1,0 +1,988 @@
+{
+ "format": "likelink-radar-audit/1",
+ "generatedAt": "2026-12-19T11:17:22.759Z",
+ "boardAt": "2026-12-19T05:50:50.401Z",
+ "seal": {
+  "day": "2026-12-19",
+  "rootSha256": "84dd319f3d061cf17ad6d0871ce7e21eef252b826ff967ea5720e7be70be30aa",
+  "rootText": "stages=8a53f655612009301a49d75fac51cc2b6d2d2f2d802ab75cdc27e4868743e93e\nluck=4b0a685322333aed83c326adbe7c77589357a3c7553489687157e8f93687c6fe\nbaseline=92ef3e539ff2cb7475029821061e4e2f3161f58895e8c7d19fbcaf0ff29c2d28\nversus=10908cd0d79a4201aa843931e5149b410150df32eeba142e3301d1f8182e19a9\ntakeoff=3ca3ac100f9f86cf4bf65876fe9bb2fd9d8dc92e2186083a5203520d10593745\nfresh=d206d8edc84b71e1f3d1d31d90cd3d328e660c57a9b19b16a829819be9685e91\nnoise=d6666e9c1d9a7880fe9d868e08efa292d9e829b3f6b9f861659d4ea140fbf061\nsupply=f7b78279d1b20ae59c03fa0d5191f262d52c324d718caa5f477d9b5dba554ef8\nbrain=bc679be28b0eb37bf8c7ce107eb29e5aff3afb9f9145efb8bb2f0b906e72e387\npromise=89b776194970602bcb11bdc23b63f9325db931eeb1581dc25e1a2fef0907c890\nwindow=919c011f0471799d91f1ca150f87af048097796417366e9afe71c87d8f99ac17\nprices=a5e82119ed2113498e81ef01e711c3b80a86a9b519f3099c6b6b9e259e1e0983\nrun=3d7f4e3c508b4caef8f0c0f63453da819bd7f7089f7679df3b2357732061333e",
+  "books": 13,
+  "signature": {
+   "alg": "Ed25519",
+   "kid": "8bf2d5afd249affc",
+   "b64": "ioG4X4P5m9lPvsNw2BuUSFWC2SFZUuy96d2MQiHDpy+a9AC/cmg7ABH8Um/r9lExw660tBQNo0UafZLXgRwXDw==",
+   "message": "likelink2-radar|root|v1|2026-12-19|84dd319f3d061cf17ad6d0871ce7e21eef252b826ff967ea5720e7be70be30aa"
+  },
+  "key": {
+   "kid": "8bf2d5afd249affc",
+   "pub": "4oMcOPLvIm7cQy+BLSTx41xox397CuEkvCloqZuI/tw=",
+   "since": "2026-11-27",
+   "file": "https://likelink.ai/radar-key.json"
+  },
+  "bitcoin": [
+   {
+    "day": "2026-12-18",
+    "root": "2d9d4dec611d549d4d495f65696680f7754f1d8f155fb586b73e20b0106ec2c5",
+    "height": 980638,
+    "block": "00000000000000000001d558a220012e3f6aa34d20a90a6b154a040f7ec42e6a"
+   },
+   {
+    "day": "2026-12-17",
+    "root": "7c84a8369eca2a4ea289e0f000c0c96d4f78f0620e18493d6161586f38415e67",
+    "height": 980525,
+    "block": "000000000000000000019ccf9b301f0d3264b03e469d1c8f1d8123ee9ea8c9eb"
+   },
+   {
+    "day": "2026-12-16",
+    "root": "e21c9ed43ed211de36a7f0cb5313260481173849ffa46054df5a4fe4d49028d1",
+    "height": 980354,
+    "block": "000000000000000000019a3971750a1045fd14c21979e72dd8a4b8cc47407e8c"
+   },
+   {
+    "day": "2026-12-15",
+    "root": "415802594fe05a3e24e2c9eaf0af45b51965b5ad867d3e253bc4c124b8f7eba4",
+    "height": 980245,
+    "block": "00000000000000000000d9a2fc2572469f56f4350d856126804e0608a907fed7"
+   },
+   {
+    "day": "2026-12-14",
+    "root": "48b19af4c99f01f9659080128b0e587453384322b49ea6a632e2f10d4dfd7742",
+    "height": 980098,
+    "block": "00000000000000000001fd07bfcc73aaada33bedede0f1d9a8657222c8836b5a"
+   },
+   {
+    "day": "2026-12-13",
+    "root": "54ae42e5b7863001057e2a41fca66151304a24ba3eea5fd16337467e35e3188e",
+    "height": 979939,
+    "block": "00000000000000000000ec0b7967197f2ae9aa2165f6e8949e5f3c9808832aa9"
+   },
+   {
+    "day": "2026-12-12",
+    "root": "a2d88ee28d27e27fc407ae3b1177e3907cfff88885dc2d5ef09eceb1900c6889",
+    "height": 979768,
+    "block": "00000000000000000000c694efb232ee8ec3dc11889954aee7f531dc77567b41"
+   },
+   {
+    "day": "2026-12-11",
+    "root": "062dc27e618cabbee9767673263c80c6af6ea8d4ac48a26288ad64be359c72e0",
+    "height": 979653,
+    "block": "00000000000000000001d268687ae77d3fcd6a9f8b0843f98d69af2ad885c9f0"
+   },
+   {
+    "day": "2026-12-10",
+    "root": "13219294a9a03cc13307a1c2b61f5d47c98fc5a2dcc71cb1119d7c1d2dd1a413",
+    "height": 979521,
+    "block": "00000000000000000000cfacf267e45ea7c28995ee5104aaab19f6205c67bbee"
+   },
+   {
+    "day": "2026-12-09",
+    "root": "2d4d593250922ac79ce401ae81b007316c1053a20f09a63bed9685ff594c913f",
+    "height": 979382,
+    "block": "00000000000000000000eee3cca425dbd08fd65a88f0a277720e37e30984ea1e"
+   }
+  ]
+ },
+ "radar2": {
+  "name": "Radar 2",
+  "engine": "2.4.1",
+  "firstDay": "2026-11-30",
+  "latestDay": "2026-12-19",
+  "latestRoot": "99485e3c21061f7f185fb7860eb5909e546791eca30dcdc9cfea58489c9d2f66",
+  "latestChain": "672df386cf0019841cccd8432be69e4f9f9a8394a439af34753526eb4f1f8e95",
+  "latestLock": "LOCK",
+  "sealedDays": 20,
+  "unbrokenChainDays": 20,
+  "chainOk": true,
+  "tamperedRecords": 0,
+  "key": {
+   "kid": "c6149feaa7faac2c",
+   "pub": "wY6ZTXH7LhwMhyvVdlV+6ZYs6INE5NTtQ0CPOa5yRvI=",
+   "sealedOn": "2026-11-30",
+   "pinned": true
+  },
+  "bitcoin": {
+   "day": "2026-12-19",
+   "height": 980765,
+   "block": "00000000000000000000326c4290cf9068a2b355d4dcf59727fcc678a2efe6d6"
+  },
+  "manifestAt": "2026-12-19T11:17:19.587Z",
+  "bundle": {
+   "spec": "likelink-proof-bundle/1",
+   "kind": "day",
+   "format": 2,
+   "engine": "2.4.1",
+   "day": "2026-12-19",
+   "entry": {
+    "d": "2026-12-19",
+    "root": "99485e3c21061f7f185fb7860eb5909e546791eca30dcdc9cfea58489c9d2f66",
+    "prev": "7bf41bb8c71e9705426379541c578f321143b1e200e69ea604769a1e21c63e63",
+    "chain": "672df386cf0019841cccd8432be69e4f9f9a8394a439af34753526eb4f1f8e95",
+    "books": {
+     "i": {
+      "sha": "b1a0a3601822ad2f9223cd9386c4cf0c39bbaf800051d2f83c415f5e4903e800",
+      "lines": 1
+     },
+     "m": {
+      "sha": "be55d3f75a0e2cd42cfa78a30dc089e52d7acc328d38cb9c5a0c23706dd80279",
+      "lines": 11
+     },
+     "r": {
+      "sha": "1e5f665f205a32db13a39719df76b896e479ded451263287b6c59f17ba4e8d15",
+      "lines": 1
+     },
+     "w": {
+      "sha": "5e1d941e7f86a0016db6eb50e2274ebd919ad64f1a887ef5070a0eeb85759156",
+      "lines": 5
+     },
+     "a7": {
+      "sha": "67337c4734e32a8789b2a52e206396bef14f42c7bdc79472714fd311efc196f5",
+      "lines": 10
+     },
+     "g3": {
+      "sha": "26e3fca32c500a17c784ed3508224b0f5f0c03fa5b0c0e01a5e48e646366caa9",
+      "lines": 97
+     },
+     "g7": {
+      "sha": "41f256d74c0759916ab01f009679dabd309598ccb9a03efb8e22233e642b2c44",
+      "lines": 77
+     },
+     "t3": {
+      "sha": "a11d791e811019f34141b59a41988b1d388e9737aeaa1def3cfba92ece54e0ca",
+      "lines": 10
+     },
+     "t7": {
+      "sha": "2a7202930762d24cff859f75da893a74c8a4abd103ccc8d9ed6dfee7e22394f0",
+      "lines": 10
+     },
+     "v1": {
+      "sha": "e11ae8114bdbdafe630614e9e0501961451535df0250f46b74f8284445e47f42",
+      "lines": 1
+     },
+     "a14": {
+      "sha": "d6427be183cfb3ce04c1b3224db832b41d0ec17f57ae9b07ea2d725dfba05632",
+      "lines": 10
+     },
+     "a30": {
+      "sha": "6d061c20ee3a0f62e7515633c0c5078a191ad3d82b1f48bf798b27e5b8bdfa5a",
+      "lines": 10
+     },
+     "g14": {
+      "sha": "1be04a69f6f0ba0347455b031f552f740c2888b5f45204dfe967bfb2b951ec18",
+      "lines": 77
+     },
+     "g30": {
+      "sha": "acc46c8b8c8f35da954bc934dbe71ae171ee77e79059f60f407675ad0788012f",
+      "lines": 77
+     },
+     "t14": {
+      "sha": "c9fa302ccd18ef6df3ecf5fe429f72df0bb5b32d0fcfefeb1f7463b2300ba7b6",
+      "lines": 10
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "b64": "fPb03iuXlxtDD0aJsyApYGd4y6mOxbnC6SFE2gpoRkTE4NEOVWOU24FKs3YGwO/IwFOAKZE9LxSdQSL9gVDkDA==",
+     "kid": "c6149feaa7faac2c"
+    },
+    "ots": [
+     {
+      "b64": "AE9wZW5UaW1lc3RhbXBzAABQcm9vZgC/ieLohOiSlAEIZy3zhs8AGYQczNhDK+aeT5+ag5SkOa80dTUm608fjpXwCD4tkgH0FXOrCPAg81Nj/1LFNN5TApp3XZCnjfxnf5M3P4HBrH/DLBl5hbsI8BBKiG5wyCHBKm8uNHa8nH6zCPAgz4IZ8KBuhzzUqvU78p8Azw9RX1cZEFYa8DMLuJKC6bEI8SDO8kVAdhszAsQ+nCJVpEgRQSmrnm2kScaswP6wqPjXPQjxIOeHJo7D5kl4KeVaokJhfPrbdB2Nyg0lsHV5pmHhk0UGCPAgNdAM3O1fTKqaQrH+CqmTu8SO7nQOceohIjZipZJaC60I8QRrJiRs8AhuW1e7bIUPdgCD3+MNLvkMji4taHR0cHM6Ly9hbGljZS5idGMuY2FsZW5kYXIub3BlbnRpbWVzdGFtcHMub3Jn",
+      "cal": "a.pool.opentimestamps.org"
+     },
+     {
+      "b64": "AE9wZW5UaW1lc3RhbXBzAABQcm9vZgC/ieLohOiSlAEIZy3zhs8AGYQczNhDK+aeT5+ag5SkOa80dTUm608fjpXwCAJe4zCmEFMmCPAg/KK1FnkrliqKq5SfO7hGnbbK1ejIfNXCvSoNDFE/CgII8BCzYJAT9+QrnI3ijimrWva/CPEg2qTKF/ebDe8GTpCIKyPcQUy4tr0qlB8PPYzdh1JB3YUI8CAiH7Lc8KvJlmdxS5bNWc6xGMQGT4yTkw299o+WfKPs2wjwIN5hfqrw32gDQgDxkJRaVrcMLH2HnUFJHLB37BH/nnL+CPEEayYkbfAIy4dEsSyOhs4Ag9/jDS75DI4sK2h0dHBzOi8vYm9iLmJ0Yy5jYWxlbmRhci5vcGVudGltZXN0YW1wcy5vcmc=",
+      "cal": "b.pool.opentimestamps.org"
+     }
+    ]
+   },
+   "m_text": "v2|2026-12-19|m|v2\nm|g3|0|97\nm|g7|97|77\nm|g14|174|77\nm|g30|251|77\nm|a7|328|10\nm|a14|338|10\nm|a30|348|10\nm|t3|358|10\nm|t7|368|10\nm|t14|378|10\nm|all|388|6471c528d12b76195f754a319791e295862ba7183c8f3d01ee642e9c4aa28f80",
+   "chain": [
+    {
+     "d": "2026-11-30",
+     "root": "ab2d2d30bb5659ab9e994b83d3dcc0ac85db564dd414712f6eb4aa805b383938",
+     "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+     "chain": "01277e7afbc17eb6816a457f0121036d216c7bbde25f87c136007312c75fb2e1"
+    },
+    {
+     "d": "2026-12-01",
+     "root": "62a3608f40b377ee8e9f3d29c21c218d2c525311930d0b070255f8cd548a4e38",
+     "prev": "01277e7afbc17eb6816a457f0121036d216c7bbde25f87c136007312c75fb2e1",
+     "chain": "341e945692b3b1fb2e329f0f5613f2439b6f82199d2c9e58e8df63822863a506"
+    },
+    {
+     "d": "2026-12-02",
+     "root": "6509604e0db988814d7aecc283e60b61f2cd7b4a91ef01e412f30d065a113e40",
+     "prev": "341e945692b3b1fb2e329f0f5613f2439b6f82199d2c9e58e8df63822863a506",
+     "chain": "239f97c09b00f9ab59ef26e6a2205281993eccb42866cadaf661cc7355f44a9b"
+    },
+    {
+     "d": "2026-12-03",
+     "root": "9703014404e92e465bbaa96f0311d657b02810d61aad4d9fac0149aa31f79291",
+     "prev": "239f97c09b00f9ab59ef26e6a2205281993eccb42866cadaf661cc7355f44a9b",
+     "chain": "26f6f07305716c4b905bc9a6dd8560a0ac4f4b2820e59c8ee90dbbe9d2cd2faf"
+    },
+    {
+     "d": "2026-12-04",
+     "root": "9b6b8c7108db4e52957232f4cc97e93566f1c97b2f476fdb74a91607d6bdde1a",
+     "prev": "26f6f07305716c4b905bc9a6dd8560a0ac4f4b2820e59c8ee90dbbe9d2cd2faf",
+     "chain": "52ffbc79734d916602b1e11523eab01c67c9bf637a72f2e043ba0c1f1d821f9d"
+    },
+    {
+     "d": "2026-12-05",
+     "root": "631d5a3fbbf2e0c80f61dfab52b732229f827c0faea43c244c9ca7a8f9f05355",
+     "prev": "52ffbc79734d916602b1e11523eab01c67c9bf637a72f2e043ba0c1f1d821f9d",
+     "chain": "14edb1ed86bdc3a72ac8d4e02b48bc2fbf8e27fd26d2e3e00efd8779454342da"
+    },
+    {
+     "d": "2026-12-06",
+     "root": "d40c47a33b9ded91594197426e4a4bf5ee5e5be8b92f91e908ce9fc55f4471cf",
+     "prev": "14edb1ed86bdc3a72ac8d4e02b48bc2fbf8e27fd26d2e3e00efd8779454342da",
+     "chain": "f4a79c09f8e74c072b46985d68e0c9ebd4eca016008ed7a3c74d9f56e883c92e"
+    },
+    {
+     "d": "2026-12-07",
+     "root": "f814dde3317b8655b1b23a4f9c5a5ff036bf852976814fff7e49b033c7e989a7",
+     "prev": "f4a79c09f8e74c072b46985d68e0c9ebd4eca016008ed7a3c74d9f56e883c92e",
+     "chain": "469f72bbfe06f85a68f23d0fd85192664458ac9236fcaa44f100d4c748f13b9f"
+    },
+    {
+     "d": "2026-12-08",
+     "root": "8733bd34fdf630573b793f96c398435489f1bf7d2ade5e8ca0df73af0251fe0f",
+     "prev": "469f72bbfe06f85a68f23d0fd85192664458ac9236fcaa44f100d4c748f13b9f",
+     "chain": "48adc864b64c1158496a3390dce333de6eb7266df5e526bbfb2957c096d5ea60"
+    },
+    {
+     "d": "2026-12-09",
+     "root": "6b1a3b1471d0f0d676b2b22f9ac5f085e6d7c1db41344a279993a20ba6142489",
+     "prev": "48adc864b64c1158496a3390dce333de6eb7266df5e526bbfb2957c096d5ea60",
+     "chain": "3dadb9602f8e469f5c4df366d56c7225d2ff7654cce2b9aa055bf8f30ffe50db"
+    },
+    {
+     "d": "2026-12-10",
+     "root": "765c33bd622eea346604f957981def9065b1b264b86c5611c5d850d2592a23ab",
+     "prev": "3dadb9602f8e469f5c4df366d56c7225d2ff7654cce2b9aa055bf8f30ffe50db",
+     "chain": "dbb7e1e1b614a29261424c8207fa774dcf78bd6fa7fef5274b05a244896cd29c"
+    },
+    {
+     "d": "2026-12-11",
+     "root": "708c4c4d9f115ce45f601d4a5bea1ef6a6af6312c23d4b1980d80437db3a67d1",
+     "prev": "dbb7e1e1b614a29261424c8207fa774dcf78bd6fa7fef5274b05a244896cd29c",
+     "chain": "16c9e02a4a7834722c4da2b336550f8f9e31355eb3fab40473191bfa2f61f247"
+    },
+    {
+     "d": "2026-12-12",
+     "root": "c2bac9031e04b53912753de0b1cb7c8441b132eb8bca109f9171039f1da5911f",
+     "prev": "16c9e02a4a7834722c4da2b336550f8f9e31355eb3fab40473191bfa2f61f247",
+     "chain": "af0f849a99bdae78303a712b475f80014a78c6dfd0fed4bf66366fa0f5e09aa4"
+    },
+    {
+     "d": "2026-12-13",
+     "root": "7e09a064a12084e850b84a1d8cd57529362c86bd7091d1c590ff4bbbad135908",
+     "prev": "af0f849a99bdae78303a712b475f80014a78c6dfd0fed4bf66366fa0f5e09aa4",
+     "chain": "0d0d665bdf77f37656a4b756f9e516cb5560177c497efcc3fde360f5132c336e"
+    },
+    {
+     "d": "2026-12-14",
+     "root": "13432775444fb72423e57549d6d77f5f1b8211d5b0bcbaa05b7aa805ffb56e90",
+     "prev": "0d0d665bdf77f37656a4b756f9e516cb5560177c497efcc3fde360f5132c336e",
+     "chain": "4a23df74978a06424960e5e06b63b60dd1f01d7d4144e68d26a1a0b69db24935"
+    },
+    {
+     "d": "2026-12-15",
+     "root": "b7a239ff090dd54327b2938ff386dc71622bd3f3d0b7aa53fb5af51f9011f3bc",
+     "prev": "4a23df74978a06424960e5e06b63b60dd1f01d7d4144e68d26a1a0b69db24935",
+     "chain": "e3b5db049a2461b21cb655e17536fc21158004bcb71cd50552e896674d5adb44"
+    },
+    {
+     "d": "2026-12-16",
+     "root": "4b83db99dd67ec5fda8fe4771f264b377a3aa4e892a301930ebed1f6887aec7a",
+     "prev": "e3b5db049a2461b21cb655e17536fc21158004bcb71cd50552e896674d5adb44",
+     "chain": "b455be57b8707c77632d301c12b4a13eb0f7e7ef79c4e7840f76218f30b49754"
+    },
+    {
+     "d": "2026-12-17",
+     "root": "8dc31b563462fbdfacae6dfb4e26cbae745e1db0bc50b99b99fadd8e2b388720",
+     "prev": "b455be57b8707c77632d301c12b4a13eb0f7e7ef79c4e7840f76218f30b49754",
+     "chain": "e515efdd87659482f22de12d61b5a89cea30babd19a0017dd5cde9e659925068"
+    },
+    {
+     "d": "2026-12-18",
+     "root": "52d53f7c2787cdedcdc6fc5f34567ae7450dc1e1bd8894fc7d627fd7b1fc3b97",
+     "prev": "e515efdd87659482f22de12d61b5a89cea30babd19a0017dd5cde9e659925068",
+     "chain": "7bf41bb8c71e9705426379541c578f321143b1e200e69ea604769a1e21c63e63"
+    },
+    {
+     "d": "2026-12-19",
+     "root": "99485e3c21061f7f185fb7860eb5909e546791eca30dcdc9cfea58489c9d2f66",
+     "prev": "7bf41bb8c71e9705426379541c578f321143b1e200e69ea604769a1e21c63e63",
+     "chain": "672df386cf0019841cccd8432be69e4f9f9a8394a439af34753526eb4f1f8e95"
+    }
+   ],
+   "key": {
+    "alg": "Ed25519",
+    "kid": "c6149feaa7faac2c",
+    "pub": "wY6ZTXH7LhwMhyvVdlV+6ZYs6INE5NTtQ0CPOa5yRvI=",
+    "since": "2026-11-29",
+    "d": "2026-11-30",
+    "k_text": "v2|2026-11-30|k|v2\nk|Ed25519|c6149feaa7faac2c|wY6ZTXH7LhwMhyvVdlV+6ZYs6INE5NTtQ0CPOa5yRvI=|since=2026-11-29",
+    "genesis_books": {
+     "i": {
+      "sha": "33917cd0497d70f0ed6710482f96a77f4e751a4f5a3f482e06dd96244777a33b",
+      "lines": 1
+     },
+     "k": {
+      "sha": "422ffb72ae676d80395f0abc14bdfb25d181076b23a67738bf79c5ef74456c02",
+      "lines": 1
+     },
+     "m": {
+      "sha": "5d8bdc41b950b08a8bfd3fe5289cdb27ff799835143b7c9c85a5c081f96778e6",
+      "lines": 11
+     },
+     "r": {
+      "sha": "23e3385e82eb35c630c41064899c97ccbb767851b54b14edf4e99fca8021f827",
+      "lines": 1
+     },
+     "w": {
+      "sha": "76e87d745fa10faba33612d90c594c66f2a158cb4d8d1b7e5cbc7fbab315b35d",
+      "lines": 4
+     },
+     "a7": {
+      "sha": "c6d09b762e41aa60d493ccafb27902ab724267c358d092dd4a28628934fbe716",
+      "lines": 2
+     },
+     "g3": {
+      "sha": "31902c94ed1aee0e6a1f30684235954f3892d65c2e8136b0cff2209dbc060577",
+      "lines": 80
+     },
+     "g7": {
+      "sha": "fd3572d46d5bd8def12a3666d4477b419238d349da3b51bfabd46dc3262a40b3",
+      "lines": 80
+     },
+     "t3": {
+      "sha": "3977551024ed9224156a2c35e559ebd07c7cb06eb5eec8441a26efd0f2d97d28",
+      "lines": 10
+     },
+     "t7": {
+      "sha": "c562556ab67ded9b70adfe0b0a827312e5fa2df984014e97d321fb8f31d5f093",
+      "lines": 10
+     },
+     "v1": {
+      "sha": "0bf61f5bcff263ed377a628ac233c48f2392d0587398cf45ec6e968ec54fd343",
+      "lines": 1
+     },
+     "a14": {
+      "sha": "3c91986920ec9c0c123b02195efaf619d4e82855ed967f88ce2c7d562630f81d",
+      "lines": 2
+     },
+     "a30": {
+      "sha": "772aac37fa94ca84184117a01fbab91257821ed834d0451e52b701a935489a9c",
+      "lines": 2
+     },
+     "g14": {
+      "sha": "c9d99f0c25133df015391a0c1fa7c301b11098045398fb850be157ba9ae66ed3",
+      "lines": 80
+     },
+     "g30": {
+      "sha": "3e7a29c6216ada7729766567df302da8d2500022e673b514cd9755ac2d82f6b8",
+      "lines": 80
+     },
+     "t14": {
+      "sha": "747df77c9815599776f5134674eec934a1b9ac503cf348323c1e7b07d8baee21",
+      "lines": 10
+     }
+    },
+    "format": 2
+   },
+   "file": "likelink-v2-proof-2026-12-19.json",
+   "cli": "curl -sO https://raw.githubusercontent.com/hen63165-dotcom/likelink/main/scripts/radar-v2/verify-bundle.mjs && node verify-bundle.mjs likelink-v2-proof-2026-12-19.json --ots-out ots",
+   "how": [
+    "The genesis day's key book k matches its sealed SHA-256, and that day's root recomputes from its books.",
+    "Every chain link from the genesis to this day recomputes: SHA-256 of 'likelink2-radar-v2|chain|<day>|<root>|<prev>'.",
+    "This day's root recomputes from its books in the fixed order g3 g7 g14 g30 a7 a14 a30 t3 t7 t14 w v1 k i m r, and its Ed25519 signature checks with the genesis key.",
+    "The Merkle book m matches its sealed SHA-256; a claim's leaf is SHA-256 of 'v2leaf|<day>|<book>|<salt>|<line>' and its path arrives at the book's root.",
+    "Each OpenTimestamps proof commits to this day's chain; 'ots verify' or opentimestamps.org finishes the Bitcoin step."
+   ],
+   "site": "https://likelink2.vercel.app/v2"
+  }
+ },
+ "bars": {
+  "momentum": {
+   "minGraded": 50,
+   "p": 0.01,
+   "test": "one-sided Fisher exact"
+  },
+  "range": {
+   "minGraded": 100,
+   "tolerance": 2
+  },
+  "chance": {
+   "minGraded": 100,
+   "skillAbove": 0
+  },
+  "blindTest": {
+   "rule": "more mornings won than lost at both 3 and 7 days, two-sided sign test p <= 0.05",
+   "readOn": "2026-12-29"
+  },
+  "writtenIn": [
+   "src/lib/radar/proven.js",
+   "src/lib/growth/radarPromise.js",
+   "the blind test's sealed protocol, SHA-256 6f6f753964bd6b5a9975bf585ed0ffab2f468ca4855b292efc38b4c2223c2b40"
+  ]
+ },
+ "claims": [
+  {
+   "id": "momentum-3",
+   "kind": "momentum",
+   "h": 3,
+   "statement": {
+    "he": "מוצרים שההזמנות שלהם גדלות הכי מהר עכשיו ממשיכים לגדול (⁦+10%⁩ תוך 3 ימים) יותר מבחירה אקראית מאותו מדגם חתום.",
+    "en": "Products whose orders grow fastest now keep growing (+10% within 3 days) more than a random pick from the same sealed sample."
+   },
+   "data": {
+    "rank": {
+     "hits": 90,
+     "of": 362
+    },
+    "random": {
+     "hits": 7,
+     "of": 377
+    },
+    "rankRate": 24.9,
+    "randomRate": 1.9
+   },
+   "test": {
+    "name": "fisher_one_sided_greater",
+    "p": 5.948e-23
+   },
+   "bar": {
+    "minGraded": 50,
+    "p": 0.01
+   },
+   "status": "PROVEN",
+   "note": {
+    "he": "זה הדירוג הפשוט, קו הייחוס של המבחן העיוור. התוצאה מראה שהמומנטום נמדד נכון, והיתרון של הרדאר עצמו נבדק בשורה של הבחירה שלו.",
+    "en": "This is the simple ranking, the blind test's yardstick. It shows the momentum is measured right; the radar's own edge is the pick's row."
+   }
+  },
+  {
+   "id": "momentum-7",
+   "kind": "momentum",
+   "h": 7,
+   "statement": {
+    "he": "מוצרים שההזמנות שלהם גדלות הכי מהר עכשיו ממשיכים לגדול (⁦+25%⁩ תוך 7 ימים) יותר מבחירה אקראית מאותו מדגם חתום.",
+    "en": "Products whose orders grow fastest now keep growing (+25% within 7 days) more than a random pick from the same sealed sample."
+   },
+   "data": {
+    "rank": {
+     "hits": 51,
+     "of": 254
+    },
+    "random": {
+     "hits": 2,
+     "of": 270
+    },
+    "rankRate": 20.1,
+    "randomRate": 0.7
+   },
+   "test": {
+    "name": "fisher_one_sided_greater",
+    "p": 2.379e-15
+   },
+   "bar": {
+    "minGraded": 50,
+    "p": 0.01
+   },
+   "status": "PROVEN",
+   "note": {
+    "he": "זה הדירוג הפשוט, קו הייחוס של המבחן העיוור. התוצאה מראה שהמומנטום נמדד נכון, והיתרון של הרדאר עצמו נבדק בשורה של הבחירה שלו.",
+    "en": "This is the simple ranking, the blind test's yardstick. It shows the momentum is measured right; the radar's own edge is the pick's row."
+   }
+  },
+  {
+   "id": "radar-pick-3",
+   "kind": "pick",
+   "h": 3,
+   "statement": {
+    "he": "הבחירה של הרדאר עצמו מנצחת את הדירוג הפשוט ב־3 ימים, לפי הכלל החתום של המבחן העיוור.",
+    "en": "The radar's own pick beats the simple ranking at 3 days, by the blind test's sealed rule."
+   },
+   "data": {
+    "rule": "leader",
+    "radar": {
+     "hits": 68,
+     "of": 303
+    },
+    "rank": {
+     "hits": 90,
+     "of": 362
+    },
+    "radarRate": 22.4,
+    "rankRate": 24.9,
+    "mornings": {
+     "wins": 1,
+     "losses": 2,
+     "ties": 13
+    },
+    "direction": "behind",
+    "leads": [
+     "2026-12-10:rank",
+     "2026-12-11:rank",
+     "2026-12-12:rank",
+     "2026-12-13:noise",
+     "2026-12-14:noise",
+     "2026-12-15:noise",
+     "2026-12-16:noise",
+     "2026-12-17:noise",
+     "2026-12-18:rank",
+     "2026-12-19:noise"
+    ]
+   },
+   "test": {
+    "name": "sign_test_two_sided",
+    "p": 1
+   },
+   "bar": {
+    "rule": "more mornings won than lost at both 3 and 7 days, two-sided sign test p <= 0.05",
+    "readOn": "2026-12-29"
+   },
+   "status": "IN_TEST",
+   "note": {
+    "he": "נקרא פעם אחת ב־29.12.2026 ומתפרסם כמו שהוא, גם הפסד. היום: הרדאר 22.4% מול הדירוג 24.9%, בקרים 1 ניצחו, 2 הפסידו, 13 בתיקו.",
+    "en": "Read once on 29 Dec 2026 and published as it is, a loss included. Today: the radar 22.4% against the ranking 24.9%, mornings 1 won, 2 lost, 13 tied."
+   }
+  },
+  {
+   "id": "radar-pick-7",
+   "kind": "pick",
+   "h": 7,
+   "statement": {
+    "he": "הבחירה של הרדאר עצמו מנצחת את הדירוג הפשוט ב־7 ימים, לפי הכלל החתום של המבחן העיוור.",
+    "en": "The radar's own pick beats the simple ranking at 7 days, by the blind test's sealed rule."
+   },
+   "data": {
+    "rule": "leader",
+    "radar": {
+     "hits": 38,
+     "of": 197
+    },
+    "rank": {
+     "hits": 51,
+     "of": 254
+    },
+    "radarRate": 19.3,
+    "rankRate": 20.1,
+    "mornings": {
+     "wins": 1,
+     "losses": 0,
+     "ties": 10
+    },
+    "direction": "ahead",
+    "leads": [
+     "2026-12-10:noise",
+     "2026-12-11:noise",
+     "2026-12-12:noise",
+     "2026-12-13:noise",
+     "2026-12-14:noise",
+     "2026-12-15:noise",
+     "2026-12-16:noise",
+     "2026-12-17:noise",
+     "2026-12-18:noise",
+     "2026-12-19:noise"
+    ]
+   },
+   "test": {
+    "name": "sign_test_two_sided",
+    "p": 1
+   },
+   "bar": {
+    "rule": "more mornings won than lost at both 3 and 7 days, two-sided sign test p <= 0.05",
+    "readOn": "2026-12-29"
+   },
+   "status": "IN_TEST",
+   "note": {
+    "he": "נקרא פעם אחת ב־29.12.2026 ומתפרסם כמו שהוא, גם הפסד. היום: הרדאר 19.3% מול הדירוג 20.1%, בקרים 1 ניצחו, 0 הפסידו, 10 בתיקו.",
+    "en": "Read once on 29 Dec 2026 and published as it is, a loss included. Today: the radar 19.3% against the ranking 20.1%, mornings 1 won, 0 lost, 10 tied."
+   }
+  },
+  {
+   "id": "range-3-80",
+   "kind": "range",
+   "h": 3,
+   "statement": {
+    "he": "טווח 80% ל־3 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 78% מהפעמים.",
+    "en": "The 80% range at 3 days: a product's 30-day orders land inside the range the radar issued in advance at least 78% of the time."
+   },
+   "data": {
+    "n": 3291,
+    "held": 2843,
+    "rate": 86.4,
+    "level": 80
+   },
+   "test": {
+    "name": "coverage_at_least_level_minus_tolerance"
+   },
+   "bar": {
+    "minGraded": 100,
+    "atLeast": 78
+   },
+   "status": "PROVEN"
+  },
+  {
+   "id": "range-3-90",
+   "kind": "range",
+   "h": 3,
+   "statement": {
+    "he": "טווח 90% ל־3 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 88% מהפעמים.",
+    "en": "The 90% range at 3 days: a product's 30-day orders land inside the range the radar issued in advance at least 88% of the time."
+   },
+   "data": {
+    "n": 3291,
+    "held": 3044,
+    "rate": 92.5,
+    "level": 90
+   },
+   "test": {
+    "name": "coverage_at_least_level_minus_tolerance"
+   },
+   "bar": {
+    "minGraded": 100,
+    "atLeast": 88
+   },
+   "status": "PROVEN"
+  },
+  {
+   "id": "range-7-80",
+   "kind": "range",
+   "h": 7,
+   "statement": {
+    "he": "טווח 80% ל־7 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 78% מהפעמים.",
+    "en": "The 80% range at 7 days: a product's 30-day orders land inside the range the radar issued in advance at least 78% of the time."
+   },
+   "data": {
+    "n": 2982,
+    "held": 2614,
+    "rate": 87.7,
+    "level": 80
+   },
+   "test": {
+    "name": "coverage_at_least_level_minus_tolerance"
+   },
+   "bar": {
+    "minGraded": 100,
+    "atLeast": 78
+   },
+   "status": "PROVEN"
+  },
+  {
+   "id": "range-7-90",
+   "kind": "range",
+   "h": 7,
+   "statement": {
+    "he": "טווח 90% ל־7 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 88% מהפעמים.",
+    "en": "The 90% range at 7 days: a product's 30-day orders land inside the range the radar issued in advance at least 88% of the time."
+   },
+   "data": {
+    "n": 2982,
+    "held": 2775,
+    "rate": 93.1,
+    "level": 90
+   },
+   "test": {
+    "name": "coverage_at_least_level_minus_tolerance"
+   },
+   "bar": {
+    "minGraded": 100,
+    "atLeast": 88
+   },
+   "status": "PROVEN"
+  },
+  {
+   "id": "range-14-80",
+   "kind": "range",
+   "h": 14,
+   "statement": {
+    "he": "טווח 80% ל־14 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 78% מהפעמים.",
+    "en": "The 80% range at 14 days: a product's 30-day orders land inside the range the radar issued in advance at least 78% of the time."
+   },
+   "data": {
+    "n": 1220,
+    "held": 775,
+    "rate": 63.5,
+    "level": 80
+   },
+   "test": {
+    "name": "coverage_at_least_level_minus_tolerance"
+   },
+   "bar": {
+    "minGraded": 100,
+    "atLeast": 78
+   },
+   "status": "NOT_MET"
+  },
+  {
+   "id": "range-14-90",
+   "kind": "range",
+   "h": 14,
+   "statement": {
+    "he": "טווח 90% ל־14 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 88% מהפעמים.",
+    "en": "The 90% range at 14 days: a product's 30-day orders land inside the range the radar issued in advance at least 88% of the time."
+   },
+   "data": {
+    "n": 1220,
+    "held": 885,
+    "rate": 72.5,
+    "level": 90
+   },
+   "test": {
+    "name": "coverage_at_least_level_minus_tolerance"
+   },
+   "bar": {
+    "minGraded": 100,
+    "atLeast": 88
+   },
+   "status": "NOT_MET"
+  },
+  {
+   "id": "chance-3",
+   "kind": "chance",
+   "h": 3,
+   "statement": {
+    "he": "הסיכוי המכויל ל־3 ימים (צמיחה של ⁦+10%⁩) מדויק יותר מניחוש קבוע של שיעור הבסיס.",
+    "en": "The calibrated chance at 3 days (growth of +10%) is more accurate than always guessing the base rate."
+   },
+   "data": {
+    "n": 2727,
+    "skill": 24.1,
+    "skillFrom": "published",
+    "brier": 0.027,
+    "baseRate": 3.6,
+    "likelyCalls": {
+     "n": 25,
+     "hits": 22
+    }
+   },
+   "test": {
+    "name": "brier_skill_above_zero"
+   },
+   "bar": {
+    "minGraded": 100,
+    "skillAbove": 0
+   },
+   "status": "PROVEN",
+   "note": {
+    "he": "מתוך 25 מקרים שבהם אמר 50% ומעלה, 22 קרו.",
+    "en": "Of 25 cases it called at 50% or more, 22 happened."
+   }
+  },
+  {
+   "id": "chance-7",
+   "kind": "chance",
+   "h": 7,
+   "statement": {
+    "he": "הסיכוי המכויל ל־7 ימים (צמיחה של ⁦+25%⁩) מדויק יותר מניחוש קבוע של שיעור הבסיס.",
+    "en": "The calibrated chance at 7 days (growth of +25%) is more accurate than always guessing the base rate."
+   },
+   "data": {
+    "n": 2228,
+    "skill": -66.3,
+    "skillFrom": "published",
+    "brier": 0.023,
+    "baseRate": 1.4,
+    "likelyCalls": {
+     "n": 35,
+     "hits": 3
+    }
+   },
+   "test": {
+    "name": "brier_skill_above_zero"
+   },
+   "bar": {
+    "minGraded": 100,
+    "skillAbove": 0
+   },
+   "status": "NOT_MET",
+   "note": {
+    "he": "מתוך 35 מקרים שבהם אמר 50% ומעלה, 3 קרו.",
+    "en": "Of 35 cases it called at 50% or more, 3 happened."
+   }
+  },
+  {
+   "id": "chance-14",
+   "kind": "chance",
+   "h": 14,
+   "statement": {
+    "he": "הסיכוי המכויל ל־14 ימים (צמיחה של ⁦+50%⁩) מדויק יותר מניחוש קבוע של שיעור הבסיס.",
+    "en": "The calibrated chance at 14 days (growth of +50%) is more accurate than always guessing the base rate."
+   },
+   "data": {
+    "n": 688,
+    "skill": 11.5,
+    "skillFrom": "published",
+    "brier": 0.016,
+    "baseRate": 1.9,
+    "likelyCalls": {
+     "n": 1,
+     "hits": 1
+    }
+   },
+   "test": {
+    "name": "brier_skill_above_zero"
+   },
+   "bar": {
+    "minGraded": 100,
+    "skillAbove": 0
+   },
+   "status": "PROVEN",
+   "note": {
+    "he": "מתוך 1 מקרים שבהם אמר 50% ומעלה, 1 קרו.",
+    "en": "Of 1 cases it called at 50% or more, 1 happened."
+   }
+  },
+  {
+   "id": "race-trend-blogs",
+   "kind": "race",
+   "statement": {
+    "he": "מי אמר ראשון: הרדאר או הבלוגים הפתוחים של חברות הטרנדים.",
+    "en": "Who said it first: the radar or the trend companies' open blogs."
+   },
+   "data": {
+    "calls": 10,
+    "compared": 2,
+    "radarFirst": 0,
+    "theyFirst": 0,
+    "quiet": 2,
+    "sealedBeforeTracking": 8
+   },
+   "test": {
+    "name": "raw_counts"
+   },
+   "bar": null,
+   "status": "RAW"
+  },
+  {
+   "id": "race-news",
+   "kind": "race",
+   "statement": {
+    "he": "מי אמר ראשון: הרדאר או החדשות בעולם.",
+    "en": "Who said it first: the radar or the world's news."
+   },
+   "data": {
+    "calls": 10,
+    "read": 10,
+    "radarFirst": 0,
+    "newsFirst": 1,
+    "quiet": 9
+   },
+   "test": {
+    "name": "raw_counts"
+   },
+   "bar": null,
+   "status": "RAW"
+  },
+  {
+   "id": "radar2-picks",
+   "kind": "radar2-pick",
+   "statement": {
+    "he": "הבחירות של רדאר 2 מול המזל (סדר הגיבוב של אותו יום, אותה קבוצה, אותו כלל) ומול הדירוג הפשוט, על כל קביעות הצמיחה שנסגרו.",
+    "en": "Radar 2's own picks against chance (the same day's hash order, same pool, same rule) and against the simple ranking, on every closed growth claim."
+   },
+   "data": {
+    "closed": 900,
+    "minClosedASide": 50,
+    "sampleStatus": "measured",
+    "spreadVsChance": 33.1,
+    "spreadVsRanking": -35.3
+   },
+   "test": {
+    "name": "sealed_rule",
+    "p": null
+   },
+   "bar": {
+    "minClosedASide": 50,
+    "rule": "the blind test's sealed rule, Radar 2 by the same rule",
+    "readOn": "2026-12-29"
+   },
+   "status": "IN_TEST"
+  },
+  {
+   "id": "radar2-traps",
+   "kind": "radar2-trap",
+   "statement": {
+    "he": "המלכודות של רדאר 2: מוצרים מהירים שרדאר 2 קבע מראש שיישארו מתחת לקו שלהם, נבדקים לפי הכלל ההפוך.",
+    "en": "Radar 2's traps: fast products Radar 2 sealed in advance as staying under their line, graded by the inverted rule."
+   },
+   "data": {
+    "closed": 257,
+    "minClosed": 50,
+    "accuracy": 24.9
+   },
+   "test": {
+    "name": "sealed_rule",
+    "p": null
+   },
+   "bar": {
+    "minClosed": 50,
+    "readOn": "2026-12-29"
+   },
+   "status": "IN_TEST"
+  },
+  {
+   "id": "radar2-lead",
+   "kind": "radar2-lead",
+   "statement": {
+    "he": "זמן ההקדמה המאומת של רדאר 2: חציון הימים מהחתימה עד הפגיעה, על הפגיעות שנבדקו.",
+    "en": "Radar 2's verified lead time: the median days from the seal to the hit, over its graded hits."
+   },
+   "data": {
+    "medianDays": 1,
+    "hits": 3
+   },
+   "test": {
+    "name": "raw_counts"
+   },
+   "bar": null,
+   "status": "RAW"
+  }
+ ],
+ "summary": {
+  "PROVEN": 8,
+  "NOT_MET": 3,
+  "IN_TEST": 4,
+  "RAW": 3
+ },
+ "verify": {
+  "script": "https://likelink.ai/audit.py",
+  "run": "python3 audit.py https://likelink2.vercel.app/audit.json",
+  "checks": [
+   "SHA-256 of seal.rootText equals seal.rootSha256",
+   "the Ed25519 signature of seal.signature.message verifies with the radar's pinned public key",
+   "every claim's statistic and status recomputed from its counts by the bars above",
+   "every seal.bitcoin block can be checked on any Bitcoin explorer; the full proofs are at /ledger",
+   "Radar 2, from the bundle in radar2.bundle: its key book against its sealed SHA-256 and the pinned key, every chain link from its genesis, the day's root from its books, the Ed25519 signature, the Merkle book and the OpenTimestamps digests"
+  ]
+ },
+ "limits": [
+  {
+   "he": "התוצאות נקראות מספירת ההזמנות של החנות עצמה, אחרי שהבחירות ננעלו מראש בשורש היומי החתום והמעוגן בביטקוין. את הקביעות על מוצרים חדשים אפשר לחשב מחדש מהקריאות היומיות שלהן בקובץ הראיות הפתוח.",
+   "en": "Outcomes are read from the store's own order counts after the picks were locked in the day's signed, Bitcoin-anchored root. The new-product calls can be re-graded from their daily readings in the open evidence file."
+  },
+  {
+   "he": "השוואה למאגרים הסגורים של חברות אחרות אפשרית רק עם הנתונים שלהן. המרוצים הפתוחים (החיפוש של גוגל, הבלוגים של חברות הטרנדים, החדשות) מוצגים גולמית.",
+   "en": "A comparison with other companies' closed datasets needs their data. The open races (Google's search, the trend companies' blogs, the news) are shown raw."
+  },
+  {
+   "he": "רדאר 2 פעיל: חותם כל בוקר בשרשרת אחת רציפה מהיום הראשון שלו, בחתימת Ed25519 ובעוגן בביטקוין, והסקריפט הזה מאמת את השרשרת. הבחירות שלו נקראות מול המזל ומול הדירוג הפשוט לפי הכלל החתום, ב־29.12.2026.",
+   "en": "Radar 2 is live: it seals every morning in one unbroken chain from its first day, signed with Ed25519 and anchored in Bitcoin, and this script verifies the chain. Its picks are read against chance and the simple ranking by the sealed rule on 29 Dec 2026."
+  }
+ ],
+ "links": {
+  "board": "https://likelink.ai/radar/board.json",
+  "evidence": "https://hen63165-dotcom.github.io/likelink/radar/evidence.json",
+  "ledger": "https://likelink.ai/ledger",
+  "radarKey": "https://likelink.ai/radar-key.json",
+  "v2Manifest": "https://likelink.ai/.well-known/likelink-proof.json",
+  "v2Bundle": "https://likelink.ai/api/v2/bundle/2026-12-19",
+  "v2Check": "https://likelink.ai/v2",
+  "blindTest": "https://likelink.ai/en/blindtest"
+ }
+}

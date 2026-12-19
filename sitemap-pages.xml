@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://likelink.ai/</loc>
+    <lastmod>2026-12-19</lastmod>
+  </url>
+  <url>
+    <loc>https://likelink.ai/en</loc>
+  </url>
+  <url>
+    <loc>https://likelink.ai/blindtest</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="he" href="https://likelink.ai/blindtest"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://likelink.ai/en/blindtest"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://likelink.ai/en/blindtest"/>
+  </url>
+  <url>
+    <loc>https://likelink.ai/en/blindtest</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="he" href="https://likelink.ai/blindtest"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://likelink.ai/en/blindtest"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://likelink.ai/en/blindtest"/>
+  </url>
+  <url>
+    <loc>https://likelink.ai/audit</loc>
+    <lastmod>2026-12-19</lastmod>
+  </url>
+  <url>
+    <loc>https://likelink.ai/five</loc>
+    <lastmod>2026-12-19</lastmod>
+  </url>
+  <url>
+    <loc>https://likelink.ai/edge</loc>
+    <lastmod>2026-12-19</lastmod>
+  </url>
+</urlset>

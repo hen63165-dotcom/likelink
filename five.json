@@ -1,0 +1,264 @@
+{
+ "format": "likelink-five-conditions/1",
+ "generatedAt": "2026-12-19T11:17:25.646Z",
+ "boardAt": "2026-12-19T05:50:50.401Z",
+ "bars": {
+  "duelP": 0.05,
+  "minRace": 3,
+  "sourcesShare": 0.8,
+  "sourceValidRate": 95,
+  "rangeProven": 1,
+  "paying": 1
+ },
+ "summary": {
+  "PASS": 2,
+  "BELOW": 2,
+  "TEST": 1
+ },
+ "rows": [
+  {
+   "id": "predictive",
+   "status": "BELOW",
+   "horizons": [
+    {
+     "h": 3,
+     "rule": "leader",
+     "radarRate": 22.4,
+     "rankRate": 24.9,
+     "wins": 1,
+     "losses": 2,
+     "ties": 13,
+     "p": 1
+    },
+    {
+     "h": 7,
+     "rule": "leader",
+     "radarRate": 19.3,
+     "rankRate": 20.1,
+     "wins": 1,
+     "losses": 0,
+     "ties": 10,
+     "p": 1
+    }
+   ],
+   "noise": [
+    {
+     "h": 3,
+     "rate": 25.9,
+     "wins": 4,
+     "losses": 1,
+     "ties": 12
+    },
+    {
+     "h": 7,
+     "rate": 19.6,
+     "wins": 2,
+     "losses": 0,
+     "ties": 10
+    }
+   ],
+   "title": {
+    "he": "ניצחון חיזוי מול דירוג פשוט",
+    "en": "A predictive win over a simple ranking"
+   },
+   "bar": {
+    "he": "יותר בקרים מנוצחים מאשר מפסידים מול הדירוג הפשוט, במבחן סימנים דו־צדדי p ≤ 0.05, בכל אופק.",
+    "en": "More mornings won than lost against the simple ranking, two-sided sign test p ≤ 0.05, at every horizon."
+   },
+   "next": {
+    "he": "הקריאה החתומה של המבחן העיוור: 29.12.2026.",
+    "en": "The blind test's sealed reading: 29 Dec 2026."
+   }
+  },
+  {
+   "id": "early",
+   "status": "TEST",
+   "races": [
+    {
+     "id": "race-google",
+     "calls": 0,
+     "radarFirst": 0,
+     "theyFirst": 0,
+     "quiet": 0,
+     "lateRead": 0,
+     "beforeTracking": 0
+    },
+    {
+     "id": "race-trend-blogs",
+     "calls": 10,
+     "radarFirst": 0,
+     "theyFirst": 0,
+     "quiet": 2,
+     "lateRead": 0,
+     "beforeTracking": 8
+    },
+    {
+     "id": "race-news",
+     "calls": 10,
+     "radarFirst": 0,
+     "theyFirst": 1,
+     "quiet": 9,
+     "lateRead": 0,
+     "beforeTracking": 0
+    }
+   ],
+   "radarFirst": 0,
+   "theyFirst": 1,
+   "title": {
+    "he": "גילוי מוקדם לפני המתחרים",
+    "en": "Discovery before the competitors"
+   },
+   "bar": {
+    "he": "מתוך 3 מרוצים מוכרעים לפחות, הרדאר ראשון ביותר מרוצים: מול החיפוש של גוגל, בלוגי הטרנדים הפתוחים וחדשות העולם.",
+    "en": "With at least 3 decided races, the radar first in more of them: against Google's own search, the open trend blogs and the world's news."
+   },
+   "next": {
+    "he": "המירוץ המוקדם של הצייד: ציונים ראשונים 12.12 (7 ימים) ו־19.12 (14 יום).",
+    "en": "The hunter's early race: first grades 12 Dec (7 days) and 19 Dec (14 days)."
+   }
+  },
+  {
+   "id": "coverage",
+   "status": "PASS",
+   "sources": 33,
+   "connected": 30,
+   "ok": 25,
+   "waiting": 3,
+   "closed": 2,
+   "sharePct": 83.3,
+   "storeValidRate": 99.5,
+   "runs": 30,
+   "world": {
+    "categories": 564,
+    "readToday": 120,
+    "fullRoundDays": 8
+   },
+   "title": {
+    "he": "כיסוי מקורות",
+    "en": "Source coverage"
+   },
+   "bar": {
+    "he": "לפחות 80% מהמקורות המחוברים ענו בנתונים בסריקה של היום, והחנות ענתה תשובה תקינה ב־95% לפחות מהבקשות.",
+    "en": "At least 80% of the connected sources answered with data in today's scan, and the store gave a valid answer to at least 95% of requests."
+   },
+   "next": {
+    "he": "מקורות שמחכים לחיבור שלך נספרים מהיום שהם מחוברים.",
+    "en": "Sources waiting for a connection count from the day they are connected."
+   }
+  },
+  {
+   "id": "reliability",
+   "status": "PASS",
+   "gate": {
+    "day": "2026-12-19",
+    "rising": 0,
+    "called": 0,
+    "keptOut": 0
+   },
+   "proven": [
+    {
+     "id": "range-3-80",
+     "data": {
+      "n": 3291,
+      "held": 2843,
+      "rate": 86.4,
+      "level": 80
+     }
+    },
+    {
+     "id": "range-3-90",
+     "data": {
+      "n": 3291,
+      "held": 3044,
+      "rate": 92.5,
+      "level": 90
+     }
+    },
+    {
+     "id": "range-7-80",
+     "data": {
+      "n": 2982,
+      "held": 2614,
+      "rate": 87.7,
+      "level": 80
+     }
+    },
+    {
+     "id": "range-7-90",
+     "data": {
+      "n": 2982,
+      "held": 2775,
+      "rate": 93.1,
+      "level": 90
+     }
+    },
+    {
+     "id": "chance-3",
+     "data": {
+      "n": 2727,
+      "skill": 24.1,
+      "skillFrom": "published",
+      "brier": 0.027,
+      "baseRate": 3.6,
+      "likelyCalls": {
+       "n": 25,
+       "hits": 22
+      }
+     }
+    },
+    {
+     "id": "chance-14",
+     "data": {
+      "n": 688,
+      "skill": 11.5,
+      "skillFrom": "published",
+      "brier": 0.016,
+      "baseRate": 1.9,
+      "likelyCalls": {
+       "n": 1,
+       "hits": 1
+      }
+     }
+    }
+   ],
+   "below": [
+    "range-14-80",
+    "range-14-90",
+    "chance-7"
+   ],
+   "title": {
+    "he": "אמינות מסחרית",
+    "en": "Commercial reliability"
+   },
+   "bar": {
+    "he": "שער הקביעות עובד על המועמדים של היום (מוצר רווי, מוכר בעולם או שכבר הגיע לישראל נשאר בחוץ), ולפחות הבטחה מכוילת אחת מוכחת לפי הכלל שנכתב לה מראש.",
+    "en": "The call gate works on the day's candidates (saturated, known or already-in-Israel kinds kept out), and at least one calibrated promise is proven by the rule written for it in advance."
+   },
+   "next": {
+    "he": "הבטחות שמתחת לרף מוצגות כמו שהן, ומשתפרות רק אחרי 29.12.",
+    "en": "Promises below their bar are shown as they are, and improve only after 29 Dec."
+   }
+  },
+  {
+   "id": "business",
+   "status": "BELOW",
+   "businessSeats": {
+    "cap": 50,
+    "left": 50,
+    "taken": 0
+   },
+   "title": {
+    "he": "שימוש עסקי",
+    "en": "Business use"
+   },
+   "bar": {
+    "he": "לפחות חשבון עסקי משלם אחד על התוכניות של רדאר 2, לפי מונה המושבים הציבורי.",
+    "en": "At least one paying Business account on Radar 2's plans, by the public seat counter."
+   },
+   "next": {
+    "he": "פיילוט עם חנויות, משווקים, יבואנים ויוצרים: פברואר 2027.",
+    "en": "A pilot with shops, marketers, importers and creators: February 2027."
+   }
+  }
+ ]
+}

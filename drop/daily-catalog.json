@@ -1,0 +1,26 @@
+{
+ "version": 1,
+ "day": "2026-12-19",
+ "generatedAt": "2026-12-19T11:19:02.105Z",
+ "status": "NO_VERIFIED_PICKS",
+ "scope": "daily_shelf_checked_listings",
+ "delivery": "NOT_SENT",
+ "approvedInCopy": 149,
+ "approvedWithTodayReceiptField": 0,
+ "examined": 149,
+ "verified": 0,
+ "rejected": {
+  "NO_CURRENT_RECEIPT": 134,
+  "PRICE_MISSING_STALE_OR_CURRENCY": 10,
+  "IDENTITY_OR_SHOWCASE": 5
+ },
+ "groups": [],
+ "items": [],
+ "commercialChecks": {
+  "passed": 134,
+  "failed": 15,
+  "priceWindowDays": 7,
+  "demand": "NOT_ESTABLISHED",
+  "note": "identity, own affiliate link and a store ILS price within 7 days; not a demand claim"
+ }
+}
