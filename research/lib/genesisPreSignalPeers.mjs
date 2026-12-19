@@ -20,5 +20,5 @@ export function peerSignal(byDay,cutoff,{limit=20}={}){
  picks.push({...p,relative,peerCount:peers.length,peerScore:p.score*relative});
  }
  picks.sort((a,b)=>b.peerScore-a.peerScore||a.id.localeCompare(b.id));
- return {cutoff,picks:picks.slice(0,limit),peerType:'ORDER_VOLUME_BAND',experimental:true,superiorityProven:false,storeCalls:0};
+ return {cutoff,candidates:picks,picks:picks.slice(0,limit),peerType:'ORDER_VOLUME_BAND',experimental:true,superiorityProven:false,storeCalls:0};
 }
