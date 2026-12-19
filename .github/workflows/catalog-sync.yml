@@ -43,7 +43,9 @@ jobs:
       - name: Read prices, photos and videos from AliExpress
         # In batches of 20 (6.12: one request for the whole catalog returned 45 of 145). The frozen sync script stays
         # as pinned until 29.12; price-sync.mjs imports its helpers read only.
+        # pipefail (18.12): the step ended green while the sync reported FAILED, because tee's exit code won.
         run: |
+          set -o pipefail
           node scripts/catalog/price-sync.mjs $WRITE | tee /tmp/sync.json
           { echo "### Catalog sync"; echo '```json'; cat /tmp/sync.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Check the copy (the site's own rules)
