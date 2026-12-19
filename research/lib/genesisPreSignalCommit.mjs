@@ -1,18 +1,15 @@
 import {createHash} from 'node:crypto';
-import {preSignal} from './genesisPreSignal.mjs';
-import {peerSignal} from './genesisPreSignalPeers.mjs';
-import {forwardLists} from './genesisChallenge.mjs';
-import {morning} from './winnerStudy.js';
+import {preSignalLists} from './genesisPreSignalLists.mjs';
+import {morning,WS} from './winnerStudy.js';
 import {gradeList} from './genesisChallenge.mjs';
-import {rowsFromMemory} from './genesisMemory.mjs';
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 export function sealPreSignal(byDay,day,{sourceCommit,protocolSha}={}){
  if(!/^[a-f0-9]{40}$/.test(sourceCommit||'')||!/^[a-f0-9]{64}$/.test(protocolSha||''))throw new Error('missing provenance');
  if(Object.keys(byDay).some(d=>d>day))throw new Error('future archive supplied');
- const f=forwardLists(byDay,rowsFromMemory(byDay),day);if(!f)return null;
- const lists={radar:f.lists.radar,preSignal:preSignal(byDay,day).picks.map(p=>p.id).filter(id=>Object.hasOwn(f.base,id)),peerSignal:peerSignal(byDay,day).picks.map(p=>p.id).filter(id=>Object.hasOwn(f.base,id))};
- const baseline=Object.fromEntries([...new Set(Object.values(lists).flat())].sort().map(id=>[id,f.base[id]]));
- const body={version:1,day,outcomeDay:f.outcomeDay,sourceCommit,protocolSha,lists,baseline};
+ const f=preSignalLists(byDay,day);if(!f.eligible)return null;
+ const lists=f.lists;
+ const baseline=Object.fromEntries([...new Set(Object.values(lists).flat())].sort().map(id=>[id,f.baseline[id]]));
+ const body={version:1,day,outcomeDay:new Date(Date.parse(day)+WS.h*86400000).toISOString().slice(0,10),sourceCommit,protocolSha,lists,baseline};
  return {body,sha:hash(body),independentTimestampVerified:false};
 }
 export function gradePreSignal(sheet,byDay,expectedSha){
