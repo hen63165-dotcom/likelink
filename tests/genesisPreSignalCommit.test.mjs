@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {preSignalLists} from '../research/lib/genesisPreSignalLists.mjs';
+import {sealPreSignal,gradePreSignal} from '../research/lib/genesisPreSignalCommit.mjs';
+const day='2026-12-15',target='2026-12-22', provenance={sourceCommit:'a'.repeat(40),protocolSha:'b'.repeat(64)};
+const fixture=()=>Object.fromEntries(Array.from({length:15},(_,i)=>['2026-12-'+String(i+1).padStart(2,'0'),{o:{'123456':i<12?100:[110,130,160][i-12],'234567':100,...(i===14?{'345678':500}: {})}}]));
+test('common pool excludes incomplete history',()=>{const r=preSignalLists(fixture(),day);assert.equal(r.eligible,2);assert.ok(Object.values(r.lists).flat().every(id=>id!=='345678'))});
+test('prospective lists match replay lists',()=>{const f=fixture(),s=sealPreSignal(f,day,provenance);assert.deepEqual(s.body.lists,preSignalLists(f,day).lists);assert.equal(s.independentTimestampVerified,false)});
+test('pending outcomes and frozen baseline',()=>{const f=fixture(),s=sealPreSignal(f,day,provenance);assert.equal(gradePreSignal(s,f,s.sha).status,'PENDING_OUTCOME');f[day].o['123456']=1000;f[target]={o:{'123456':320}};const g=gradePreSignal(s,f,s.sha);assert.equal(g.results.preSignal.hits,1);assert.equal(g.results.radar.unknown,1)});
+test('tampering and future input refused',()=>{const f=fixture(),s=sealPreSignal(f,day,provenance);s.body.baseline['123456']=1;assert.throws(()=>gradePreSignal(s,f,s.sha));f[target]={o:{}};assert.throws(()=>sealPreSignal(f,day,provenance))});
