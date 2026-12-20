@@ -1,7 +1,7 @@
 import {commercialDNA} from './genesisCommercialDNA.mjs';
 import {rowsFromMemory} from './genesisMemory.mjs';
 import {prepareSheet} from './genesisProtocol.mjs';
-import {failureMemory} from './genesisFailureMemory.mjs';
+import {failureMemory,failureHypotheses} from './genesisFailureMemory.mjs';
 import {chooseStrategy} from './genesisLearning.mjs';
 import {createHash} from 'node:crypto';
 // Research only. Grades and comparable price status require independent caller verification.
@@ -36,3 +36,12 @@ export function opportunityExperiment(byDay,cutoff,{grades=[],failureRecords=[],
  const grade=ids=>{if(ids===null)return null;let hits=0,misses=0,unknown=0;for(const id of ids){const b=base.get(id);if(!b||!after.has(id)||conflicts.has(id))unknown++;else if(after.get(id)>=2*b)hits++;else misses++;}return {hits,misses,unknown,total:ids.length,precisionLowerBound:ids.length?hits/ids.length:null};};
  return {status:'EXPERIMENTAL',outcomeDay:target,adaptive:grade(body.adaptivePicks),opportunity:grade(body.candidates.map(p=>p.id)),superiorityProven:false};
  }
+
+ // Unsealed supplemental diagnostic; never modifies the signed opportunity body.
+export function learningInvestigation(grades,failureRecords,cutoff){
+ const learning=chooseStrategy(grades,cutoff);
+ const diagnosis=failureHypotheses(failureRecords,cutoff);
+ return {experimental:true,learning,diagnosis,
+ selectedDiagnosis:diagnosis.hypotheses.find(h=>h.strategy===learning.selected)??null,
+ productionDecision:null,callsMade:0,superiorityProven:false};
+}
