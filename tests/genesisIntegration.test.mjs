@@ -137,3 +137,22 @@ test("verified experiment feedback feeds existing failure memory and learning wi
  assert.ok(next.body.memory.strategies.length>0);
  assert.equal(next.body.productionDecision,null);
 });
+
+test("historical missingness challenger preserves budget, exploration and input profiles", async()=>{
+ const {compareMeasurementPlans,planMeasurements}=await import("../research/lib/genesisHunter.mjs");
+ const {hunterFeedback}=await import("../research/lib/genesisHunterFeedback.mjs");
+ const profiles=Array.from({length:12},(_,i)=>({id:String(i+1),lastObserved:day(1),recentCoverage:1,growth7:0}));
+ const options={cutoff:day(3),budget:4,seed:"integration"};
+ const baseline=planMeasurements(profiles,options);
+ const id=profiles.map(p=>p.id).find(id=>!baseline.exploration.includes(id)&&!baseline.exploitation.includes(id));
+ const feedback=hunterFeedback({cutoff:day(1),budget:1,exploration:[],exploitation:[id]},[],day(2));
+ const original=structuredClone(profiles);
+ const result=compareMeasurementPlans(profiles,options,feedback);
+ assert.deepEqual(result.baseline,baseline);
+ assert.deepEqual(result.challenger.exploration,baseline.exploration);
+ assert.ok(result.challenger.exploitation.includes(id));
+ assert.equal(result.challenger.exploitation.length,baseline.exploitation.length);
+ assert.equal(result.callsMade,0);
+ assert.deepEqual(profiles,original);
+ assert.throws(()=>compareMeasurementPlans(profiles,options,{...feedback,measurementDay:options.cutoff}));
+});
