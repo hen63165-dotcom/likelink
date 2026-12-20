@@ -20,66 +20,47 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
-          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
         run: |
           node --test tests/outcomes013.test.mjs
           node --input-type=module <<'NODE'
           import {loadMemory} from './scripts/research/winner-study.mjs';
-          import {attach013,report013} from './research/lib/exp013.mjs';
           import {morning} from './research/lib/winnerStudy.js';
-          import {openAny,stateKeys} from './scripts/catalog/radar-state.mjs';
-          import {execFileSync} from 'node:child_process';
-          import {RACE} from './radar-v3/lib/race.js';
           const repo=process.env.GITHUB_REPOSITORY;
           const {byDay:days}=loadMemory({repo,workDir:'research-out'});
           const data=execFileSync('gh',['release','download','radar-v3','--repo',repo,'--pattern','decisions.enc','--output','-'],{maxBuffer:64000000});
-          const archive=Object.values(JSON.parse(openAny(data,stateKeys()).files['decisions.json']).sheets);
-          const cohorts=Array.from({length:7},()=>[]),large=new Set(),expanded=[],seen=new Set(),totals=[],book={},shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
+          const shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
           const dates=Object.keys(days).sort().filter(d=>days[shift(d,7)]).slice(-20);
-          let insufficient=0,space=0,possible=0,optimistic=0;
-          for(const d of dates){
-            const m=morning(days,d), picks=m.lists.rank.map(r=>({id:r.id,orders:r.base}));
-            const sheet=attach013({body:{date:d,outcomeDate:m.T,selections:[{strategy:'radar',picks}]}},book,days);
-            book[d]={sheet};
-
-            
-            for(let age=0;age<7;age++){
-              const c=m.rows.filter(r=>r.base<100&&r.pace==null&&!r.censored&&r.age===age);
-              cohorts[age].push([c.length,c.filter(r=>Number.isFinite(days[m.T].o[r.id])).length]);
+          const mornings=dates.map(d=>morning(days,d));
+          for(const mode of ['original40','sameBase','sameBaseAndReads','allMatched']){
+            const used=new Set(),r={mode,n:0,read:[0,0],hit:[0,0],both:0,pairedHits:[0,0],completeDays:0,wins:0,losses:0,base:[0,0],early:[0,0],late:[0,0]};
+            for(const m of mornings){
+              const freq=id=>[1,2,3,4,5,6].filter(k=>Number.isFinite(days[shift(m.d,-k)]?.o?.[id])).length;
+              const pool=m.rows.filter(x=>x.base<100&&x.pace==null&&!used.has(x.id)&&!x.censored&&x.age<7)
+                .sort((a,b)=>freq(b.id)-freq(a.id)||a.base-b.base||a.id.localeCompare(b.id));
+              const bins=new Map(),key=x=>mode==='original40'?'any':x.base+(mode==='sameBase'?'':'/'+freq(x.id));
+              for(const x of m.rows.filter(x=>x.pace!=null&&!used.has(x.id)&&(mode!=='original40'||freq(x.id)>=5)).sort((a,b)=>m.rankOf.get(a.id)-m.rankOf.get(b.id))){
+                const k=key(x);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(x);
+              }
+              const pairs=[];
+              for(const x of pool){
+                const y=bins.get(key(x))?.shift();if(!y)continue;
+                pairs.push([x,y]);used.add(x.id);used.add(y.id);
+                if(mode!=='allMatched'&&pairs.length===40)break;
+              }
+              const reads=[0,0],hits=[0,0];
+              for(const p of pairs){
+                r.n++;
+                const both=p.every(x=>x.win!=null);
+                if(both)r.both++;
+                p.forEach((x,i)=>{
+                  r.base[i]+=x.base;
+                  if(x.win!=null){reads[i]++;r.read[i]++}
+                  if(x.win){r.hit[i]++;r[dates.indexOf(m.d)<10?'early':'late'][i]++;if(both){hits[i]++;r.pairedHits[i]++}}
+                });
+              }
+              if(Math.min(...reads)>=10)r.completeDays++;
+              if(hits[0]>hits[1])r.wins++;if(hits[1]>hits[0])r.losses++;
             }
-            const freq=id=>[1,2,3,4,5,6].filter(k=>Number.isFinite(days[shift(d,-k)]?.o?.[id])).length;
-            const controls=[...m.rankOf.keys()].filter(id=>!seen.has(id)&&freq(id)>=5).slice(0,20);
-            const candidates=m.rows.filter(r=>r.base<100&&r.pace==null&&!seen.has(r.id)&&!r.censored&&r.age<7)
-              .sort((a,b)=>freq(b.id)-freq(a.id)||a.base-b.base||a.id.localeCompare(b.id));
-            const wideControls=[...m.rankOf.keys()].filter(id=>!large.has(id)&&freq(id)>=5).slice(0,40);
-            const wideCandidates=m.rows.filter(r=>r.base<100&&r.pace==null&&!large.has(r.id)&&!r.censored&&r.age<7)
-              .sort((a,b)=>freq(b.id)-freq(a.id)||a.base-b.base||a.id.localeCompare(b.id));
-            const cap=Math.min(wideControls.length,wideCandidates.length);
-            const wide=[wideCandidates.slice(0,cap).map(r=>r.id),wideControls.slice(0,cap)];
-            wide.flat().forEach(id=>large.add(id));
-            expanded.push([cap,...wide.flatMap(ids=>{const r=ids.filter(id=>Number.isFinite(days[m.T].o[id]));return [r.length,r.filter(id=>days[m.T].o[id]>=2*days[d].o[id]).length]})]);
-            const n=Math.min(candidates.length,controls.length);
-            const pair=[candidates.slice(0,n).map(r=>r.id),controls.slice(0,n)];
-            const stats=pair.map(ids=>{const read=ids.filter(id=>Number.isFinite(days[m.T].o[id]));return [read.length,read.filter(id=>days[m.T].o[id]>=2*days[d].o[id]).length]});
-            pair.flat().forEach(id=>seen.add(id));
-            totals.push([n,...stats.flat()]);
-            const a={candidate:pair[0].map(id=>({id})),control:pair[1].map(id=>({id}))};
-            if(a.candidate.length<10)insufficient++;
-            const due=new Set();
-            for(const s of archive)for(const p of s.picks||[])if(p.id)for(const h of RACE.horizons){
-              const t=shift(s.d,h);
-              if(t<=m.T&&shift(t,RACE.slack)>=m.T&&(!p.at?.[h]||p.at[h].d>=m.T))due.add(p.id);
-            }
-            const spare=(20-due.size%20)%20;
-            space+=spare;
-            const missing=[...a.candidate,...a.control].filter(p=>!Number.isFinite(days[m.T].o[p.id])&&!due.has(p.id));
-            possible+=Math.min(spare,missing.length);
-            const need=stats.reduce((s,[m])=>s+Math.max(10-m,0),0);
-            if(need<=spare)optimistic++;
-            if(need>0) console.log('SHORT',d,JSON.stringify(stats),spare,need,JSON.stringify(pair.map(ids=>ids.filter(id=>!due.has(id)&&!Number.isFinite(days[m.T].o[id])).length)));
-            console.log('DAY',d,a.candidate.length,missing.length,due.size,spare);
+            console.log('RESULT',JSON.stringify(r));
           }
-          console.log('RESULT cohort',JSON.stringify(cohorts.map((c,age)=>[age,c.reduce((s,v)=>s+v[0],0),Math.min(...c.map(a=>a[1])),c.filter(v=>v[1]>=10).length])));
-          console.log('RESULT expanded',JSON.stringify({readable:expanded.filter(a=>Math.min(a[1],a[3])>=10).length,total:expanded.reduce((a,b)=>a.map((x,i)=>x+b[i]))}));
-          console.log('RESULT',JSON.stringify({optimistic,space,possible,total:totals.reduce((a,b)=>a.map((x,i)=>x+b[i])),readable:totals.filter(a=>Math.min(a[1],a[3])>=10).length}));
           NODE
