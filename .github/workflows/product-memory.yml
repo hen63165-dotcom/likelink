@@ -28,7 +28,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: product-memory
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.coverage_replay == true && format('product-memory-research-{0}', github.ref) || 'product-memory' }}
   cancel-in-progress: false
 
 jobs:
@@ -167,4 +167,5 @@ jobs:
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           GENESIS_COVERAGE_REPLAY: "1"
+          GENESIS_ADAPTIVE_REPLAY: "1"
         run: node scripts/research/genesis-challenge.mjs research-out
