@@ -43,3 +43,20 @@ test('cached coverage replay equals uncached chronological reference',async()=>{
  const extended={...byDay,[date(13)]:{o:{123456:999999},p:{}}};
  assert.deepEqual((await replayMeasurementCoverage(extended,options)).records.slice(0,expected.length),expected);
 });
+
+test("incremental adaptive coverage equals chronological reference and excludes future outcomes",async()=>{
+ const {replayAdaptiveCoverage,reviewCoveragePolicies}=await import("../research/lib/genesisReplay.mjs");
+ const date=i=>new Date(Date.UTC(2026,8,1+i)).toISOString().slice(0,10);
+ const records=Array.from({length:80},(_,i)=>({cutoff:date(i),target:date(i+1),slots:20,baseline:10,challenger:i<40?17:6,information:i<40?8:19})).filter((_,i)=>i%11!==0);
+ const expected=records.map((r,i)=>{
+  const selected=reviewCoveragePolicies(records.slice(0,i),r.cutoff).shadowSelection;
+  const applied=selected??"baseline";
+  return {cutoff:r.cutoff,target:r.target,selected,applied,baseline:r.baseline,adaptive:r[applied],slots:r.slots};
+ });
+ const actual=replayAdaptiveCoverage([...records].reverse());
+ assert.deepEqual(actual.decisions,expected);
+ assert.deepEqual(replayAdaptiveCoverage(records.slice(0,35)).decisions,expected.slice(0,35));
+ assert.equal(actual.callsMade,0);
+ assert.equal(actual.productionDecision,null);
+ assert.throws(()=>replayAdaptiveCoverage([...records,records[0]]),/duplicate/);
+});
