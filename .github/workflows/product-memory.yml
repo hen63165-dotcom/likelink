@@ -10,6 +10,10 @@ on:
         description: "Write nothing (counts only)"
         type: boolean
         default: false
+      coverage_replay:
+        description: "Research only: archived observation coverage (requires dry and non-main branch)"
+        type: boolean
+        default: false
   workflow_run:
     workflows: ["Radar V3 hunter"]
     types: [completed]
@@ -29,6 +33,7 @@ concurrency:
 
 jobs:
   keep:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.coverage_replay != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -142,3 +147,24 @@ jobs:
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
           WRITE: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'push' && inputs.dry != true) && '--write' || '' }}
         run: node scripts/research/genesis-challenge.mjs research-out $WRITE
+
+  coverage-replay:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.coverage_replay == true && inputs.dry == true && github.ref != 'refs/heads/main' }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Archived coverage comparison (read only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          GENESIS_COVERAGE_REPLAY: "1"
+        run: node scripts/research/genesis-challenge.mjs research-out
