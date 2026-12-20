@@ -26,26 +26,34 @@ jobs:
           END
       - name: Read encrypted history and emit anonymous numeric windows locally
         env:
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
         run: |
+          mkdir memory-state
+          gh release download radar --dir memory-state --pattern state.enc
+          node scripts/catalog/radar-state.mjs unpack memory-state
           node --input-type=module <<'NODE'
           import {loadMemory} from './scripts/research/winner-study.mjs';
-          import {writeFileSync} from 'node:fs';
+          import {writeFileSync,readFileSync} from 'node:fs';
           const {byDay:b}=loadMemory({repo:process.env.GITHUB_REPOSITORY,workDir:'research-out'});
-          const data=[];
+          const data=[], archive=JSON.parse(readFileSync('memory-state/versus.json','utf8')).days;
           const shift=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10);
           for(let i=0;i<10;i++){
             const d=shift('2026-12-04',i), y=b[shift(d,7)]?.o;
             if(!y)continue;
             const past=Array.from({length:14},(_,k)=>b[shift(d,k-13)]?.o||{});
-            const rows=[];
-            for(const id of Object.keys(b[d].o).sort()){
+            const sheet=archive[d],rows=[];
+            if(!sheet?.picks?.[7]?.leader?.length) continue;
+            for(const id of sheet.pool){
               const x=past.map(o=>o[id]);
-              if(x.at(-1)>=10 && x[6]>0 && x.every(Number.isFinite)) rows.push([x,y[id]??null]);
+              const first=x.findIndex(Number.isFinite);
+              if(first<0||!Number.isFinite(x.at(-1)))continue;
+              for(let j=first+1;j<x.length;j++)if(!Number.isFinite(x[j]))x[j]=x[j-1];
+              rows.push([x,y[id]??null,sheet.picks[7].leader.includes(id)]);
             }
-            data.push(rows);
+            if(rows.filter(r=>r[2]).length===sheet.picks[7].leader.length) data.push(rows);
           }
           writeFileSync('windows.json',JSON.stringify(data),{mode:0o600});
           NODE
@@ -57,17 +65,18 @@ jobs:
           from statsforecast.models import AutoTheta
           model=BaseChronosPipeline.from_pretrained('/model',device_map='cpu')
           torch.set_num_threads(2)
-          result={k:[] for k in ['pace','bolt','theta']}
+          result={k:[] for k in ['original','bolt','theta']}
           for rows in json.load(open('/data')):
               x=np.asarray([r[0] for r in rows],dtype=float)
               assert len(x)>=20
               base=x[:,-1]
               _,med=model.predict_quantiles(torch.tensor(x,dtype=torch.float32),prediction_length=7,quantile_levels=[.5])
-              theta=np.array([a[-1] if np.ptp(a)==0 else AutoTheta(season_length=1).forecast(y=a,h=7)['mean'][-1] for a in x])
-              for k,s in [('pace',base/x[:,6]),('bolt',med[:,-1].numpy()/base),('theta',theta/base)]:
+              theta=np.array([a[-1] if len(a[np.isfinite(a)])<5 or np.ptp(a[np.isfinite(a)])==0 else AutoTheta(season_length=1).forecast(y=a[np.isfinite(a)],h=7)['mean'][-1] for a in x])
+              for k,s in [('original',np.array([int(r[2]) for r in rows])),('bolt',med[:,-1].numpy()/base),('theta',theta/base)]:
                   assert np.isfinite(s).all()
-                  ids=np.lexsort((np.arange(len(x)),-base,-s))[:20]
+                  ids=np.lexsort((np.arange(len(x)),-base,-s))[:sum(r[2] for r in rows)]
                   result[k].append([sum(rows[i][1] is not None and rows[i][1]>=2*base[i] for i in ids),sum(rows[i][1] is None for i in ids)])
               print('POOL',len(x),flush=True)
+          assert len(result['original'])>0
           print('RESULT',json.dumps(result,default=int))
           PY
