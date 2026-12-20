@@ -27,3 +27,17 @@ export function compareMeasurementPlans(profiles,options,feedback){
  const challenger=planMeasurements(adjusted,options);
  return {experimental:true,baseline,challenger,callsMade:0,superiorityProven:false};
 }
+
+// Shadow-only heuristic: prioritize uncertainty near the doubling threshold.
+// Not calibrated expected information gain; preserve baseline exploration and budget.
+export function compareDecisionInformation(profiles,options){
+ const baseline=planMeasurements(profiles,options);
+ const reserved=new Set(baseline.exploration);
+ const candidates=profiles.filter(p=>p&&typeof p.id==='string'&&p.id&&typeof p.lastObserved==='string'&&Number.isFinite(Date.parse(p.lastObserved))&&new Date(p.lastObserved).toISOString().slice(0,10)===p.lastObserved&&p.lastObserved<=options.cutoff&&Number.isFinite(p.recentCoverage)&&p.recentCoverage>=0&&p.recentCoverage<=1&&!reserved.has(p.id)&&Number.isFinite(p.growth7));
+ const score=p=>(1-p.recentCoverage)/(1+Math.abs(p.growth7-1));
+ candidates.sort((a,b)=>score(b)-score(a)||(a.id<b.id?-1:a.id>b.id?1:0));
+ const chosen=candidates.slice(0,baseline.exploitation.length).map(p=>p.id);
+ const ids=new Set(chosen);
+ for(const id of baseline.exploitation)if(chosen.length<baseline.exploitation.length&&!ids.has(id)){chosen.push(id);ids.add(id);}
+ return {experimental:true,metric:'UNCERTAINTY_THRESHOLD_HEURISTIC',baseline,challenger:{...baseline,exploitation:chosen},calibrated:false,callsMade:0,superiorityProven:false};
+}
