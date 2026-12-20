@@ -47,3 +47,17 @@ test('expired missing date is separate from pending, recover only independently 
   assert.deepEqual(b.coverage.candidateRange,[1,1]);
   assert.deepEqual(b.coverage.leaderRange,[0,1]);
 });
+
+test('disputed primary observation is excluded only from supplemental scoring',()=>{
+  const observed={...days,[t]:{o:{...days[t].o,123456:20}}};
+  const a=compare(observed,leader,[archive(19)],book);
+  assert.equal(a.conflicts,1);
+  assert.equal(a.candidate.exact,0);
+  assert.equal(a.candidate.hits,0);
+  assert.equal(a.candidate.missing,1);
+  assert.deepEqual(a.coverage.candidateRange,[0,1]);
+  assert.equal(observed[t].o[123456],20);
+  const b=compare(observed,leader,[archive(20)],book);
+  assert.equal(b.candidate.hits,1);
+  assert.equal(b.conflicts,0);
+});
