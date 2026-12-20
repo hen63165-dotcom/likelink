@@ -86,6 +86,8 @@ export function compare(days,leader,sheets,book){
   const bounds=t=>t.selected ? [t.hits/t.selected,(t.hits+t.missing)/t.selected] : null;
   const coverage={shortSheets,belowReadFloor,missingDay,
     primaryPossibleByCount:shortSheets===0,
+    observedCoverageBlockers:shortSheets+belowReadFloor+missingDay,
+    primaryCoverageCurrentlyBlocked:shortSheets>0||belowReadFloor>0||missingDay>0,
     candidateRange:bounds(candidate),leaderRange:bounds(liveLeader)};
   return {coverage,status:'SECONDARY_ONLY',archiveExtra:extra.size,conflicts:conflicts.size,historical,sealed,paired,pending,missingSheet,candidate,liveLeader};
 }
