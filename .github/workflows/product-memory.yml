@@ -113,6 +113,14 @@ jobs:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
         run: node scripts/research/source-value.mjs research-out
+      - name: EXP-013 independent outcome cross-check (counts only)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: node scripts/research/outcomes013.mjs
 
   # 🧪 EXP-009, the GENESIS challenge (research/lib/genesisChallenge.mjs): the walk-forward look back on the real memory
   # (counts only, never an item number) and the newest morning's sheet fingerprinted in this log; the encrypted sheets
