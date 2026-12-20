@@ -41,7 +41,7 @@ jobs:
             const m=morning(days,d), picks=m.lists.rank.map(r=>({id:r.id,orders:r.base}));
             const sheet=attach013({body:{date:d,outcomeDate:m.T,selections:[{strategy:'radar',picks}]}},book,days);
             book[d]={sheet};
-            const a={candidate:pair[0].map(id=>({id})),control:pair[1].map(id=>({id}))};
+
             
             const freq=id=>[1,2,3,4,5,6].filter(k=>Number.isFinite(days[shift(d,-k)]?.o?.[id])).length;
             const controls=[...m.rankOf.keys()].filter(id=>!seen.has(id)&&freq(id)>=5).slice(0,20);
@@ -52,6 +52,7 @@ jobs:
             const stats=pair.map(ids=>{const read=ids.filter(id=>Number.isFinite(days[m.T].o[id]));return [read.length,read.filter(id=>days[m.T].o[id]>=2*days[d].o[id]).length]});
             pair.flat().forEach(id=>seen.add(id));
             totals.push([n,...stats.flat()]);
+            const a={candidate:pair[0].map(id=>({id})),control:pair[1].map(id=>({id}))};
             if(a.candidate.length<10)insufficient++;
             const due=new Set();
             for(const s of archive)for(const p of s.picks||[])if(p.id)for(const h of RACE.horizons){
