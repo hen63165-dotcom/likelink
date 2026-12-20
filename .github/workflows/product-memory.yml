@@ -34,7 +34,7 @@ jobs:
           const {byDay:days}=loadMemory({repo,workDir:'research-out'});
           const data=execFileSync('gh',['release','download','radar-v3','--repo',repo,'--pattern','decisions.enc','--output','-'],{maxBuffer:64000000});
           const archive=Object.values(JSON.parse(openAny(data,stateKeys()).files['decisions.json']).sheets);
-          const large=new Set(),expanded=[],seen=new Set(),totals=[],book={},shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
+          const cohorts=Array.from({length:7},()=>[]),large=new Set(),expanded=[],seen=new Set(),totals=[],book={},shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
           const dates=Object.keys(days).sort().filter(d=>days[shift(d,7)]).slice(-20);
           let insufficient=0,space=0,possible=0,optimistic=0;
           for(const d of dates){
@@ -43,6 +43,10 @@ jobs:
             book[d]={sheet};
 
             
+            for(let age=0;age<7;age++){
+              const c=m.rows.filter(r=>r.base<100&&r.pace==null&&!r.censored&&r.age===age);
+              cohorts[age].push([c.length,c.filter(r=>Number.isFinite(days[m.T].o[r.id])).length]);
+            }
             const freq=id=>[1,2,3,4,5,6].filter(k=>Number.isFinite(days[shift(d,-k)]?.o?.[id])).length;
             const controls=[...m.rankOf.keys()].filter(id=>!seen.has(id)&&freq(id)>=5).slice(0,20);
             const candidates=m.rows.filter(r=>r.base<100&&r.pace==null&&!seen.has(r.id)&&!r.censored&&r.age<7)
@@ -50,8 +54,6 @@ jobs:
             const wideControls=[...m.rankOf.keys()].filter(id=>!large.has(id)&&freq(id)>=5).slice(0,40);
             const wideCandidates=m.rows.filter(r=>r.base<100&&r.pace==null&&!large.has(r.id)&&!r.censored&&r.age<7)
               .sort((a,b)=>freq(b.id)-freq(a.id)||a.base-b.base||a.id.localeCompare(b.id));
-            const all=m.rows.filter(r=>r.base<100&&r.pace==null&&!r.censored&&r.age<7);
-            console.log('MAXIMUM',d,all.length,all.filter(r=>Number.isFinite(days[m.T].o[r.id])).length);
             const cap=Math.min(wideControls.length,wideCandidates.length);
             const wide=[wideCandidates.slice(0,cap).map(r=>r.id),wideControls.slice(0,cap)];
             wide.flat().forEach(id=>large.add(id));
@@ -77,6 +79,7 @@ jobs:
             if(need>0) console.log('SHORT',d,JSON.stringify(stats),spare,need,JSON.stringify(pair.map(ids=>ids.filter(id=>!due.has(id)&&!Number.isFinite(days[m.T].o[id])).length)));
             console.log('DAY',d,a.candidate.length,missing.length,due.size,spare);
           }
+          console.log('RESULT cohort',JSON.stringify(cohorts.map((c,age)=>[age,c.reduce((s,v)=>s+v[0],0),Math.min(...c.map(a=>a[1])),c.filter(v=>v[1]>=10).length])));
           console.log('RESULT expanded',JSON.stringify({readable:expanded.filter(a=>Math.min(a[1],a[3])>=10).length,total:expanded.reduce((a,b)=>a.map((x,i)=>x+b[i]))}));
           console.log('RESULT',JSON.stringify({optimistic,space,possible,total:totals.reduce((a,b)=>a.map((x,i)=>x+b[i])),readable:totals.filter(a=>Math.min(a[1],a[3])>=10).length}));
           NODE
