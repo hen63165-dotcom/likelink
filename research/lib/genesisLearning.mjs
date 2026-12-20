@@ -38,3 +38,14 @@ export function strategyRegime(grades,cutoff){
  const status=earlier.matureDays<20||recent.matureDays<20?'INSUFFICIENT_EVIDENCE':a&&b&&a!==b?'STRATEGY_REVERSAL':a&&a===b?'CONSISTENT_SELECTION':'UNCERTAIN_SELECTION';
  return {experimental:true,cutoff,boundary,status,lifetime,recent,earlier,shadowSelection:status==='CONSISTENT_SELECTION'?b:null,productionDecision:null,callsMade:0,superiorityProven:false};
 }
+
+// Descriptive change bounds from disjoint mature windows; unknowns remain uncertainty.
+export function strategyDriftBounds(regime){
+ if(!regime?.earlier?.bounds||!regime?.recent?.bounds)throw new TypeError('invalid regime');
+ return names.map(strategy=>{
+  const a=regime.earlier.bounds[strategy],b=regime.recent.bounds[strategy];
+  if(!a||!b||regime.earlier.matureDays<20||regime.recent.matureDays<20)return {strategy,lower:null,upper:null,status:'INSUFFICIENT_EVIDENCE'};
+  const lower=b.lower-a.upper,upper=b.upper-a.lower;
+  return {strategy,lower,upper,status:lower>0?'OBSERVED_IMPROVEMENT':upper<0?'OBSERVED_DETERIORATION':'UNCERTAIN_CHANGE'};
+ });
+}
