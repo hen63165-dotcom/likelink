@@ -67,3 +67,24 @@ export function reviewCoveragePolicies(records,cutoff){
  const shadowSelection=seen.size>=20&&rates[ranked[0]]-rates[ranked[1]]>=0.05?ranked[0]:null;
  return {experimental:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',cutoff,windows:seen.size,slots,totals,rates,shadowSelection,productionDecision:null,callsMade:0,superiorityProven:false};
 }
+
+// Walk-forward archive diagnostic: policy selection uses strictly matured windows.
+export function replayAdaptiveCoverage(records){
+ if(!Array.isArray(records))throw new TypeError('invalid records');
+ const validDay=d=>typeof d==='string'&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+ const names=['baseline','challenger','information'];
+ const ordered=records.filter(r=>r&&validDay(r.cutoff)&&validDay(r.target)&&r.target===new Date(Date.parse(r.cutoff)+86400000).toISOString().slice(0,10)&&Number.isSafeInteger(r.slots)&&r.slots>0&&r.slots<=24&&names.every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots)).sort((a,b)=>a.cutoff.localeCompare(b.cutoff));
+ if(new Set(ordered.map(r=>r.cutoff)).size!==ordered.length)throw new Error('duplicate coverage window');
+ const decisions=[],history=[];
+ let baseline=0,adaptive=0,slots=0,abstentions=0;
+ for(const r of ordered){
+  const review=reviewCoveragePolicies(history,r.cutoff);
+  const selected=review.shadowSelection;
+  const applied=selected??'baseline';
+  if(selected===null)abstentions++;
+  decisions.push({cutoff:r.cutoff,target:r.target,selected,applied,baseline:r.baseline,adaptive:r[applied],slots:r.slots});
+  baseline+=r.baseline;adaptive+=r[applied];slots+=r.slots;
+  history.push(r);
+ }
+ return {experimental:true,retrospective:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',decisions,baseline,adaptive,slots,abstentions,delta:slots?(adaptive-baseline)/slots:null,productionDecision:null,callsMade:0,superiorityProven:false};
+}
