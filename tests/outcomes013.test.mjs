@@ -7,7 +7,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const d='2026-12-21',t='2026-12-28';
 const days={[d]:{o:{123456:10}},[t]:{o:{234567:30}},'2026-12-29':{o:{123456:24}}};
 const leader={[d]:{d,picks:{7:{leader:['234567']}},base:{234567:15}}};
-const body={date:d,outcomeDate:t,exp013:{version:1,candidate:[{id:'123456',orders:10}]}};
+const body={date:d,outcomeDate:t,exp013:{version:1,candidate:[{id:'123456',orders:10}],control:[{id:'234567',orders:15}]}};
 const sha=hash(JSON.stringify(body)),book={[d]:{sheet:{body,sha},sha}};
 const archive=orders=>{
   const s={d:t,picks:[{id:'123456',base:orders,side:'rank'}]};
@@ -32,4 +32,18 @@ test('archive backfill excludes conflicts, late values, invalid fingerprints and
     assert.equal(compare(days,leader,ar,book).candidate.recovered,0);
   }
   assert.throws(()=>compare(days,leader,[],{[d]:{...book[d],sha:'bad'}}));
+});
+
+test('expired missing date is separate from pending, recover only independently dated records',()=>{
+  const gap={...days};delete gap[t];
+  const a=compare(gap,leader,[],book);
+  assert.equal(a.pending,0);
+  assert.equal(a.coverage.missingDay,1);
+  assert.equal(a.coverage.primaryPossibleByCount,false);
+  assert.deepEqual(a.coverage.candidateRange,[0,1]);
+  assert.equal(a.candidate.lateOnly,1);
+  const b=compare(gap,leader,[archive(20)],book);
+  assert.equal(b.candidate.recovered,1);
+  assert.deepEqual(b.coverage.candidateRange,[1,1]);
+  assert.deepEqual(b.coverage.leaderRange,[0,1]);
 });
