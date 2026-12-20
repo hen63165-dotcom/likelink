@@ -49,3 +49,21 @@ export async function replayMeasurementCoverage(byDay,{budget=24,seed='coverage-
  }
  return {experimental:true,retrospective:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',records,callsMade:0,superiorityProven:false};
 }
+
+// Archive-only policy review. Never authorize live measurements.
+export function reviewCoveragePolicies(records,cutoff){
+ const validDay=d=>typeof d==='string'&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+ if(!Array.isArray(records)||!validDay(cutoff))throw new TypeError('invalid policy review');
+ const names=['baseline','challenger','information'],totals={baseline:0,challenger:0,information:0},seen=new Set();
+ let slots=0;
+ for(const r of records){
+  if(!r||!validDay(r.cutoff)||!validDay(r.target)||r.target>=cutoff||r.target!==new Date(Date.parse(r.cutoff)+86400000).toISOString().slice(0,10)||!Number.isSafeInteger(r.slots)||r.slots<1||r.slots>24||!names.every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots))continue;
+  if(seen.has(r.cutoff))throw new Error('duplicate coverage window');
+  seen.add(r.cutoff);slots+=r.slots;
+  for(const n of names)totals[n]+=r[n];
+ }
+ const rates=Object.fromEntries(names.map(n=>[n,slots?totals[n]/slots:null]));
+ const ranked=[...names].sort((a,b)=>(rates[b]??0)-(rates[a]??0));
+ const shadowSelection=seen.size>=20&&rates[ranked[0]]-rates[ranked[1]]>=0.05?ranked[0]:null;
+ return {experimental:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',cutoff,windows:seen.size,slots,totals,rates,shadowSelection,productionDecision:null,callsMade:0,superiorityProven:false};
+}
