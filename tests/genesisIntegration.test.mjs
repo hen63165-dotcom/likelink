@@ -119,3 +119,21 @@ test("475 on the shelf's files: unread files are named, an empty day is diagnose
   assert.match(wf, /evidence-diagnose\.mjs[^\n]*\n/);
   assert.match(wf, /PR 475, shadow, read only[^\n]*\n[^\n]*\n\s+continue-on-error: true/);
 });
+
+test("verified experiment feedback feeds existing failure memory and learning without future leakage", async () => {
+ const { opportunityExperiment } = await import("../research/lib/genesisOpportunity.mjs");
+ const { experimentFeedback } = await import("../research/lib/genesisFeedback.mjs");
+ const byDay=memory(40,40), cutoff=day(30), target=day(37);
+ const past=Object.fromEntries(Object.entries(byDay).filter(([d])=>d<=cutoff));
+ const e=opportunityExperiment(past,cutoff);
+ const options={expectedSha:e.sha,expectedSheetSha:e.body.sheet.sha};
+ const rows=rowsFromMemory(byDay);
+ assert.equal(experimentFeedback(e,rows,{...options,observedThrough:day(36)}).status,"PENDING");
+ const feedback=experimentFeedback(e,rows,{...options,observedThrough:target});
+ assert.equal(feedback.status,"EXPERIMENTAL");
+ const next=opportunityExperiment(byDay,day(38),feedback);
+ assert.equal(next.body.learning.matureDays,1);
+ assert.equal(next.body.learning.selected,null);
+ assert.ok(next.body.memory.strategies.length>0);
+ assert.equal(next.body.productionDecision,null);
+});
