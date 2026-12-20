@@ -27,8 +27,13 @@ export function chooseStrategy(grades,cutoff){
 export function strategyRegime(grades,cutoff){
  const lifetime=chooseStrategy(grades,cutoff);
  const boundary=new Date(Date.parse(cutoff)-28*86400000).toISOString().slice(0,10);
- const recent=chooseStrategy(grades.filter(g=>g&&g.outcomeDay>=boundary),cutoff);
- const earlier=chooseStrategy(grades.filter(g=>g&&g.outcomeDay<boundary),cutoff);
+ const recentGrades=[],earlierGrades=[];
+ for(const g of grades){
+  if(!g||typeof g.outcomeDay!=='string'||g.outcomeDay>=cutoff)continue;
+  (g.outcomeDay>=boundary?recentGrades:earlierGrades).push(g);
+ }
+ const recent=chooseStrategy(recentGrades,cutoff);
+ const earlier=chooseStrategy(earlierGrades,cutoff);
  const a=earlier.missingRobustSelection,b=recent.missingRobustSelection;
  const status=earlier.matureDays<20||recent.matureDays<20?'INSUFFICIENT_EVIDENCE':a&&b&&a!==b?'STRATEGY_REVERSAL':a&&a===b?'CONSISTENT_SELECTION':'UNCERTAIN_SELECTION';
  return {experimental:true,cutoff,boundary,status,lifetime,recent,earlier,shadowSelection:status==='CONSISTENT_SELECTION'?b:null,productionDecision:null,callsMade:0,superiorityProven:false};
