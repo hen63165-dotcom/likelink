@@ -169,3 +169,19 @@ test("failure hypotheses separate missing evidence from observed errors and excl
  assert.equal(r.causesEstablished,false);
  assert.equal(r.callsMade,0);
 });
+
+test("missing evidence triggers only a bounded shadow measurement comparison",async()=>{
+ const {investigateMeasurementPriority}=await import("../research/lib/genesisOpportunity.mjs");
+ const profiles=Array.from({length:12},(_,i)=>({id:String(i+1),lastObserved:day(1),recentCoverage:1,growth7:0}));
+ const options={cutoff:day(3),budget:4,seed:"diagnosis"};
+ const feedback={experimental:true,measurementDay:day(2),missingIds:["12"]};
+ const failureRecords=[{strategy:"genesis",id:"12",outcomeDay:day(2),outcome:"UNKNOWN"}];
+ const r=await investigateMeasurementPriority(profiles,options,{feedback,failureRecords});
+ assert.ok(r.comparison);
+ assert.deepEqual(r.baseline,r.comparison.baseline);
+ assert.equal(r.comparison.challenger.exploration.length+r.comparison.challenger.exploitation.length,4);
+ assert.equal(r.callsMade,0);
+ assert.equal(r.productionDecision,null);
+ const clean=await investigateMeasurementPriority(profiles,options,{feedback,failureRecords:[{...failureRecords[0],outcome:"MISS"}]});
+ assert.equal(clean.comparison,null);
+});
