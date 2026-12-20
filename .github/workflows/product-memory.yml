@@ -27,7 +27,6 @@ jobs:
           import {morning} from './research/lib/winnerStudy.js';
           const repo=process.env.GITHUB_REPOSITORY;
           const {byDay:days}=loadMemory({repo,workDir:'research-out'});
-          const data=execFileSync('gh',['release','download','radar-v3','--repo',repo,'--pattern','decisions.enc','--output','-'],{maxBuffer:64000000});
           const shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
           const dates=Object.keys(days).sort().filter(d=>days[shift(d,7)]).slice(-20);
           const mornings=dates.map(d=>morning(days,d));
