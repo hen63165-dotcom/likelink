@@ -36,14 +36,15 @@ jobs:
           const archive=Object.values(JSON.parse(openAny(data,stateKeys()).files['decisions.json']).sheets);
           const seen=new Set(),totals=[],book={},shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
           const dates=Object.keys(days).sort().filter(d=>days[shift(d,7)]).slice(-20);
-          let insufficient=0,space=0,possible=0;
+          let insufficient=0,space=0,possible=0,optimistic=0;
           for(const d of dates){
             const m=morning(days,d), picks=m.lists.rank.map(r=>({id:r.id,orders:r.base}));
             const sheet=attach013({body:{date:d,outcomeDate:m.T,selections:[{strategy:'radar',picks}]}},book,days);
             book[d]={sheet};
-            const a=sheet.body.exp013;
-            const controls=[...m.rankOf.keys()].filter(id=>!seen.has(id)).slice(0,20);
+            const a={candidate:pair[0].map(id=>({id})),control:pair[1].map(id=>({id}))};
+            
             const freq=id=>[1,2,3,4,5,6].filter(k=>Number.isFinite(days[shift(d,-k)]?.o?.[id])).length;
+            const controls=[...m.rankOf.keys()].filter(id=>!seen.has(id)&&freq(id)>=5).slice(0,20);
             const candidates=m.rows.filter(r=>r.base<100&&r.pace==null&&!seen.has(r.id)&&!r.censored&&r.age<7)
               .sort((a,b)=>freq(b.id)-freq(a.id)||a.base-b.base||a.id.localeCompare(b.id));
             const n=Math.min(candidates.length,controls.length);
@@ -61,7 +62,9 @@ jobs:
             space+=spare;
             const missing=[...a.candidate,...a.control].filter(p=>!Number.isFinite(days[m.T].o[p.id])&&!due.has(p.id));
             possible+=Math.min(spare,missing.length);
+            const need=stats.reduce((s,[m])=>s+Math.max(10-m,0),0);
+            if(need<=spare)optimistic++;
             console.log('DAY',d,a.candidate.length,missing.length,due.size,spare);
           }
-          console.log('RESULT',JSON.stringify({newPairs:totals.map(a=>a[0]),total:totals.reduce((a,b)=>a.map((x,i)=>x+b[i])),readable:totals.filter(a=>Math.min(a[1],a[3])>=10).length}));
+          console.log('RESULT',JSON.stringify({optimistic,space,possible,total:totals.reduce((a,b)=>a.map((x,i)=>x+b[i])),readable:totals.filter(a=>Math.min(a[1],a[3])>=10).length}));
           NODE
