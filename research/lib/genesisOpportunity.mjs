@@ -2,7 +2,7 @@ import {commercialDNA} from './genesisCommercialDNA.mjs';
 import {rowsFromMemory} from './genesisMemory.mjs';
 import {prepareSheet} from './genesisProtocol.mjs';
 import {failureMemory,failureHypotheses} from './genesisFailureMemory.mjs';
-import {chooseStrategy} from './genesisLearning.mjs';
+import {chooseStrategy,strategyRegime} from './genesisLearning.mjs';
 import {createHash} from 'node:crypto';
 // Research only. Grades and comparable price status require independent caller verification.
 export function opportunityExperiment(byDay,cutoff,{grades=[],failureRecords=[],comparablePrices=false}={}){
@@ -41,7 +41,9 @@ export function opportunityExperiment(byDay,cutoff,{grades=[],failureRecords=[],
 export function learningInvestigation(grades,failureRecords,cutoff){
  const learning=chooseStrategy(grades,cutoff);
  const diagnosis=failureHypotheses(failureRecords,cutoff);
- return {experimental:true,learning,diagnosis,
+ const regime=strategyRegime(grades,cutoff);
+ return {experimental:true,learning,diagnosis,regime,
+ regimeShadowSelection:regime.shadowSelection,
  selectedDiagnosis:diagnosis.hypotheses.find(h=>h.strategy===learning.selected)??null,
  // Shadow challenger abstains unless the advantage survives all unknown outcomes.
  robustShadowSelection:learning.missingRobustSelection,
