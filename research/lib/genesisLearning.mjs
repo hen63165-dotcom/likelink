@@ -22,3 +22,14 @@ export function chooseStrategy(grades,cutoff){
  const conservativeMargin=selected===null?null:bounds[selected].lower-Math.max(...names.filter(n=>n!==selected).map(n=>bounds[n].upper));
  return {experimental:true,cutoff,matureDays:seen.size,totals,scores,selected,bounds,conservativeMargin,missingRobustSelection:conservativeMargin!==null&&conservativeMargin>=0.05?selected:null,superiorityProven:false};
 }
+
+// Research-only comparison of mature strategy performance in disjoint windows.
+export function strategyRegime(grades,cutoff){
+ const lifetime=chooseStrategy(grades,cutoff);
+ const boundary=new Date(Date.parse(cutoff)-28*86400000).toISOString().slice(0,10);
+ const recent=chooseStrategy(grades.filter(g=>g&&g.outcomeDay>=boundary),cutoff);
+ const earlier=chooseStrategy(grades.filter(g=>g&&g.outcomeDay<boundary),cutoff);
+ const a=earlier.missingRobustSelection,b=recent.missingRobustSelection;
+ const status=earlier.matureDays<20||recent.matureDays<20?'INSUFFICIENT_EVIDENCE':a&&b&&a!==b?'STRATEGY_REVERSAL':a&&a===b?'CONSISTENT_SELECTION':'UNCERTAIN_SELECTION';
+ return {experimental:true,cutoff,boundary,status,lifetime,recent,earlier,shadowSelection:status==='CONSISTENT_SELECTION'?b:null,productionDecision:null,callsMade:0,superiorityProven:false};
+}
