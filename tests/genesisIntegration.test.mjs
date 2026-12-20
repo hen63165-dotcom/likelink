@@ -156,3 +156,16 @@ test("historical missingness challenger preserves budget, exploration and input 
  assert.deepEqual(profiles,original);
  assert.throws(()=>compareMeasurementPlans(profiles,options,{...feedback,measurementDay:options.cutoff}));
 });
+
+test("failure hypotheses separate missing evidence from observed errors and exclude future outcomes",async()=>{
+ const {failureHypotheses}=await import("../research/lib/genesisFailureMemory.mjs");
+ const records=["HIT","MISS","UNKNOWN"].map((outcome,i)=>({strategy:"genesis",id:String(i),outcomeDay:"2026-12-10",outcome}));
+ records.push({strategy:"genesis",id:"future",outcomeDay:"2026-12-12",outcome:"MISS"});
+ const r=failureHypotheses(records,"2026-12-12");
+ assert.equal(r.hypotheses[0].observations,3);
+ assert.equal(r.hypotheses[0].missingShare,1/3);
+ assert.equal(r.hypotheses[0].observedMissShare,1/2);
+ assert.equal(r.hypotheses[0].causalConclusion,null);
+ assert.equal(r.causesEstablished,false);
+ assert.equal(r.callsMade,0);
+});
