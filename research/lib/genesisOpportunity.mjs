@@ -43,6 +43,10 @@ export function learningInvestigation(grades,failureRecords,cutoff){
  const diagnosis=failureHypotheses(failureRecords,cutoff);
  return {experimental:true,learning,diagnosis,
  selectedDiagnosis:diagnosis.hypotheses.find(h=>h.strategy===learning.selected)??null,
+ // Shadow challenger abstains unless the advantage survives all unknown outcomes.
+ robustShadowSelection:learning.missingRobustSelection,
+ robustShadowAbstention:learning.missingRobustSelection===null,
+ robustShadowDiagnosis:diagnosis.hypotheses.find(h=>h.strategy===learning.missingRobustSelection)??null,
  productionDecision:null,callsMade:0,superiorityProven:false};
 }
 
