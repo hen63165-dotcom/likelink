@@ -27,7 +27,8 @@ export function compare(days,leader,sheets,book){
   }
   for(const k of conflicts)extra.delete(k);
   const score=(out,d,id,n)=>{
-    const t=shift(d,7),v=days[t]?.o?.[id],y=v??extra.get(t+'/'+id);
+    const t=shift(d,7),v=days[t]?.o?.[id],key=t+'/'+id;
+    const y=conflicts.has(key)?undefined:(v??extra.get(key));
     out.selected++;
     if(!valid(y)){
       out.missing++;
