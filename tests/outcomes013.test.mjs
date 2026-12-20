@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {compare} from '../scripts/research/outcomes013.mjs';
+import {raceSheetText} from '../radar-v3/lib/race.js';
+const hash=x=>createHash('sha256').update(x).digest('hex');
+const d='2026-12-21',t='2026-12-28';
+const days={[d]:{o:{123456:10}},[t]:{o:{234567:30}},'2026-12-29':{o:{123456:24}}};
+const leader={[d]:{d,picks:{7:{leader:['234567']}},base:{234567:15}}};
+const body={date:d,outcomeDate:t,exp013:{version:1,candidate:[{id:'123456',orders:10}]}};
+const sha=hash(JSON.stringify(body)),book={[d]:{sheet:{body,sha},sha}};
+const archive=orders=>{
+  const s={d:t,picks:[{id:'123456',base:orders,side:'rank'}]};
+  return {...s,sha:hash(raceSheetText(s))};
+};
+test('direct V1 comparison uses only exact dates, retains missing outcomes',()=>{
+  const a=compare(days,leader,[],book);
+  assert.equal(a.candidate.lateOnly,1);
+  assert.equal(a.candidate.missing,1);
+  assert.equal(a.liveLeader.hits,1);
+  assert.equal(a.candidate.hits,0);
+  assert.equal(compare(days,{},[],book).missingSheet,1);
+  assert.equal(compare({[d]:days[d]},leader,[],book).pending,1);
+});
+test('archive backfill excludes conflicts, late values, invalid fingerprints and trials',()=>{
+  const s=archive(20);
+  const a=compare(days,leader,[s],book);
+  assert.equal(a.candidate.recovered,1);
+  assert.equal(a.candidate.hits,1);
+  assert.equal(days[t].o[123456],undefined);
+  for(const ar of [[s,archive(19)],[{...s,trial:true}],[{...s,sha:'bad'}]]){
+    assert.equal(compare(days,leader,ar,book).candidate.recovered,0);
+  }
+  assert.throws(()=>compare(days,leader,[],{[d]:{...book[d],sha:'bad'}}));
+});
