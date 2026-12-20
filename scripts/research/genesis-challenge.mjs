@@ -1,3 +1,4 @@
+import { attach013, report013 } from "../../research/lib/exp013.mjs";
 // 🧪 EXP-009, the GENESIS challenge (research/lib/genesisChallenge.mjs). Opens the product memory read only through the
 // existing loader (winner-study.mjs loadMemory: the release's monthly files, the vault key), runs the walk-forward
 // look back and prints counts only, never an item number. With --write (main only) the newest morning's sheet is kept
@@ -107,12 +108,15 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   log(`  forward (EXP-009): ${verdict.sealed} sealed · ${verdict.graded} graded · ${verdict.pending} pending · counted ${verdict.counted}/${verdict.needed} · timestamped ${verdict.timestamped} · won ${verdict.won} lost ${verdict.lost} → ${verdict.verdict}`);
   const nv = forwardVerdict(book, byDay, "next");
   log(`  forward (EXP-011 next = ${contender ?? "none named yet, abstains"}): counted ${nv.counted}/${nv.needed} · won ${nv.won} lost ${nv.lost} → ${nv.verdict}`);
+  log("EXP-013 forward " + JSON.stringify(report013(book,byDay)));
   const F = forwardLists(byDay, rows, newest, r.matured);
   if (!F) { log("genesis sealed: no sheet (the newest morning has no pool)"); return r; }
   F.lists.next = nextForward(byDay, newest, contender, rn.state);
   const source = /^[a-f0-9]{40}$/.test(env.GITHUB_SHA || "") ? env.GITHUB_SHA : null;
   if (!source) { log("genesis sealed: no source commit (GITHUB_SHA) — nothing committed"); return r; }
-  const sheet = sealForwardEvidence({ date: F.d, outcomeDate: F.outcomeDay, lists: F.lists, baseline: F.base, sourceCommit: source, protocolSha: protocolHash() });
+  const original = sealForwardEvidence({ date: F.d, outcomeDate: F.outcomeDay, lists: F.lists, baseline: F.base, sourceCommit: source, protocolSha: protocolHash() });
+  const sheet = attach013(original,book,byDay);
+  log("EXP-013 new paired slots: " + (sheet.body.exp013?.candidate.length ?? "no new sheet"));
   log(`genesis sealed ${F.d} (outcome ${F.outcomeDay}): sha256 ${sheet.sha} · source ${source.slice(0, 12)} · ${sheet.body.selections.map((x) => `${x.strategy} ${x.status === "ABSTAIN" ? "abstains" : x.picks.length}`).join(", ")}`);
   const fresh = !book[F.d];
   log(`genesis book: ${Object.keys(book).length} sealed mornings · ${fresh ? "new today" : "already sealed"} · ${write ? "kept" : "not kept (a branch or dry run)"}`);
