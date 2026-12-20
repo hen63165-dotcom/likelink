@@ -61,10 +61,17 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   const { byDay, months } = loadMemory({ workDir, repo, env, exec });
   log(`genesis challenge: memory months ${months.length} · days ${Object.keys(byDay).length} · protocol sha256 ${protocolHash().slice(0, 16)}…`);
   if (!write && env.GENESIS_COVERAGE_REPLAY === "1") {
-    const { replayMeasurementCoverage } = await import("../../research/lib/genesisReplay.mjs");
-    const coverage = await replayMeasurementCoverage(byDay);
+    const { replayMeasurementCoverage, replayAdaptiveCoverage } = await import("../../research/lib/genesisReplay.mjs");
+    const adaptiveMode = env.GENESIS_ADAPTIVE_REPLAY === "1";
+    const coverage = await replayMeasurementCoverage(byDay,{includeInformation:adaptiveMode});
     const totals = coverage.records.reduce((a,r)=>({baseline:a.baseline+r.baseline,challenger:a.challenger+r.challenger,slots:a.slots+r.slots}),{baseline:0,challenger:0,slots:0});
     log("GENESIS COVERAGE REPLAY " + JSON.stringify({metric:coverage.metric,mornings:coverage.records.length,...totals,callsMade:0,superiorityProven:false}));
+    if(adaptiveMode){
+      const adaptive=replayAdaptiveCoverage(coverage.records);
+      const {decisions,...summary}=adaptive;
+      log("GENESIS ADAPTIVE COVERAGE REPLAY "+JSON.stringify({...summary,information:coverage.records.reduce((n,r)=>n+r.information,0),windows:decisions.length}));
+      return {coverage,adaptive};
+    }
     return coverage;
   }
   const t0 = Date.now();
