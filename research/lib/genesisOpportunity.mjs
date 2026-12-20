@@ -39,9 +39,9 @@ export function opportunityExperiment(byDay,cutoff,{grades=[],failureRecords=[],
 
  // Unsealed supplemental diagnostic; never modifies the signed opportunity body.
 export function learningInvestigation(grades,failureRecords,cutoff){
- const learning=chooseStrategy(grades,cutoff);
- const diagnosis=failureHypotheses(failureRecords,cutoff);
  const regime=strategyRegime(grades,cutoff);
+ const learning=regime.lifetime;
+ const diagnosis=failureHypotheses(failureRecords,cutoff);
  return {experimental:true,learning,diagnosis,regime,
  regimeShadowSelection:regime.shadowSelection,
  selectedDiagnosis:diagnosis.hypotheses.find(h=>h.strategy===learning.selected)??null,
