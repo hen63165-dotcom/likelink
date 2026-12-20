@@ -33,7 +33,7 @@ jobs:
           const {byDay:days}=loadMemory({repo,workDir:'research-out'});
           const data=execFileSync('gh',['release','download','radar-v3','--repo',repo,'--pattern','decisions.enc','--output','-'],{maxBuffer:64000000});
           const archive=Object.values(JSON.parse(openAny(data,stateKeys()).files['decisions.json']).sheets);
-          const book={},shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
+          const seen=new Set(),totals=[],book={},shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
           const dates=Object.keys(days).sort().filter(d=>days[shift(d,7)]).slice(-20);
           let insufficient=0,space=0,possible=0;
           for(const d of dates){
@@ -41,6 +41,14 @@ jobs:
             const sheet=attach013({body:{date:d,outcomeDate:m.T,selections:[{strategy:'radar',picks}]}},book,days);
             book[d]={sheet};
             const a=sheet.body.exp013;
+            const controls=[...m.rankOf.keys()].filter(id=>!seen.has(id)).slice(0,20);
+            const candidates=m.rows.filter(r=>r.base<30&&r.pace==null&&!seen.has(r.id)&&!r.censored&&r.age<7)
+              .sort((a,b)=>a.age-b.age||a.id.localeCompare(b.id));
+            const n=Math.min(candidates.length,controls.length);
+            const pair=[candidates.slice(0,n).map(r=>r.id),controls.slice(0,n)];
+            const stats=pair.map(ids=>{const read=ids.filter(id=>Number.isFinite(days[m.T].o[id]));return [read.length,read.filter(id=>days[m.T].o[id]>=2*days[d].o[id]).length]});
+            pair.flat().forEach(id=>seen.add(id));
+            totals.push([n,...stats.flat()]);
             if(a.candidate.length<10)insufficient++;
             const due=new Set();
             for(const s of archive)for(const p of s.picks||[])if(p.id)for(const h of RACE.horizons){
@@ -53,5 +61,5 @@ jobs:
             possible+=Math.min(spare,missing.length);
             console.log('DAY',d,a.candidate.length,missing.length,due.size,spare);
           }
-          console.log('RESULT',JSON.stringify({insufficient,space,possible,replay:report013(book,days)}));
+          console.log('RESULT',JSON.stringify({newPairs:totals.map(a=>a[0]),total:totals.reduce((a,b)=>a.map((x,i)=>x+b[i])),readable:totals.filter(a=>Math.min(a[1],a[3])>=10).length}));
           NODE
