@@ -62,6 +62,7 @@ export async function investigateMeasurementPriority(profiles,options,{grades=[]
  const {planMeasurements,compareMeasurementPlans}=await import('./genesisHunter.mjs');
  const baseline=planMeasurements(profiles,options);
  const needsCoverage=investigation.diagnosis.hypotheses.some(h=>h.missingShare>0);
- const comparison=needsCoverage&&feedback?compareMeasurementPlans(profiles,options,feedback):null;
- return {experimental:true,investigation,baseline,comparison,callsMade:0,productionDecision:null,superiorityProven:false};
+ const needsDriftReview=investigation.regimeDriftVeto||investigation.regime.status==='STRATEGY_REVERSAL';
+ const comparison=(needsCoverage||needsDriftReview)&&feedback?compareMeasurementPlans(profiles,options,feedback):null;
+ return {experimental:true,investigation,baseline,comparison,reviewReasons:[...(needsCoverage?['MISSING_EVIDENCE']:[]),...(needsDriftReview?['STRATEGY_DRIFT']:[])],callsMade:0,productionDecision:null,superiorityProven:false};
 }
