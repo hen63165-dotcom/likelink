@@ -28,15 +28,18 @@ export async function replayMeasurementCoverage(byDay,{budget=24,seed='coverage-
  const {planMeasurements,compareMeasurementPlans}=await import('./genesisHunter.mjs');
  const {hunterFeedback}=await import('./genesisHunterFeedback.mjs');
  const rows=rowsFromMemory(byDay),dates=Object.keys(byDay).sort();
+ const profilesByDay=new Map();
+ const profiles=d=>{if(!profilesByDay.has(d))profilesByDay.set(d,productDNA(rows,d));return profilesByDay.get(d);};
  const shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
  const available=new Set(dates),records=[];
  for(const cutoff of dates){
   const previous=shift(cutoff,-2),feedbackDay=shift(cutoff,-1),target=shift(cutoff,1);
   if(![previous,feedbackDay,target].every(d=>available.has(d)))continue;
-  const prior=planMeasurements(productDNA(rows,previous),{cutoff:previous,budget,seed});
+  const prior=planMeasurements(profiles(previous),{cutoff:previous,budget,seed});
   const feedback=hunterFeedback(prior,rows,feedbackDay);
-  const plans=compareMeasurementPlans(productDNA(rows,cutoff),{cutoff,budget,seed},feedback);
+  const plans=compareMeasurementPlans(profiles(cutoff),{cutoff,budget,seed},feedback);
   const observed=p=>Object.values(hunterFeedback(p,rows,target).groups).reduce((a,g)=>a+g.observed,0);
+  for(const d of profilesByDay.keys())if(d<previous)profilesByDay.delete(d);
   records.push({cutoff,target,baseline:observed(plans.baseline),challenger:observed(plans.challenger),slots:plans.baseline.exploration.length+plans.baseline.exploitation.length});
  }
  return {experimental:true,retrospective:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',records,callsMade:0,superiorityProven:false};
