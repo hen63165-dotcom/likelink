@@ -59,6 +59,12 @@ export function reportLines(r) {
 export async function run({ workDir, repo, env = process.env, log = console.log, exec = gh, write = false, fetchImpl = globalThis.fetch }) {
   const { byDay, months } = loadMemory({ workDir, repo, env, exec });
   log(`genesis challenge: memory months ${months.length} · days ${Object.keys(byDay).length} · protocol sha256 ${protocolHash().slice(0, 16)}…`);
+  if (!write && env.GENESIS_COVERAGE_REPLAY === "1") {
+    const { replayMeasurementCoverage } = await import("../../research/lib/genesisReplay.mjs");
+    const coverage = await replayMeasurementCoverage(byDay);
+    const totals = coverage.records.reduce((a,r)=>({baseline:a.baseline+r.baseline,challenger:a.challenger+r.challenger,slots:a.slots+r.slots}),{baseline:0,challenger:0,slots:0});
+    log("GENESIS COVERAGE REPLAY " + JSON.stringify({metric:coverage.metric,mornings:coverage.records.length,...totals,callsMade:0,superiorityProven:false}));
+  }
   const t0 = Date.now();
   const r = challenge(byDay);
   for (const l of reportLines(r)) log(l);
