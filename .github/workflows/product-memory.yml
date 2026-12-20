@@ -25,18 +25,24 @@ jobs:
           node --input-type=module <<'NODE'
           import {loadMemory} from './scripts/research/winner-study.mjs';
           import {morning} from './research/lib/winnerStudy.js';
+          import {createHash} from 'node:crypto';
           const repo=process.env.GITHUB_REPOSITORY;
           const {byDay:days}=loadMemory({repo,workDir:'research-out'});
           const shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
+          const latest=Object.keys(days).sort().at(-1);
+          console.log('WINDOW',latest,Object.keys(days).sort().filter(d=>days[shift(d,7)]&&d>'2026-12-13'));
           const dates=Object.keys(days).sort().filter(d=>days[shift(d,7)]).slice(-20);
           const mornings=dates.map(d=>morning(days,d));
-          for(const mode of ['original40','sameBase','sameBaseAndReads','allMatched']){
+          for(const mode of ['allMatched','exactCadence','prospective']){
             const used=new Set(),r={mode,n:0,read:[0,0],hit:[0,0],both:0,pairedHits:[0,0],completeDays:0,wins:0,losses:0,base:[0,0],early:[0,0],late:[0,0]};
-            for(const m of mornings){
+            const weekly={},matrix={},target=shift(latest,7);
+            const future=morning({...days,[target]:{o:{}}},latest);
+            for(const m of mode==='prospective'?[future]:mornings){
               const freq=id=>[1,2,3,4,5,6].filter(k=>Number.isFinite(days[shift(m.d,-k)]?.o?.[id])).length;
+              const pattern=id=>[1,2,3,4,5,6].map(k=>Number.isFinite(days[shift(m.d,-k)]?.o?.[id])?1:0).join('');
               const pool=m.rows.filter(x=>x.base<100&&x.pace==null&&!used.has(x.id)&&!x.censored&&x.age<7)
                 .sort((a,b)=>freq(b.id)-freq(a.id)||a.base-b.base||a.id.localeCompare(b.id));
-              const bins=new Map(),key=x=>mode==='original40'?'any':x.base+(mode==='sameBase'?'':'/'+freq(x.id));
+              const bins=new Map(),key=x=>mode==='original40'?'any':x.base+'/'+(mode==='exactCadence'?pattern(x.id):freq(x.id));
               for(const x of m.rows.filter(x=>x.pace!=null&&!used.has(x.id)&&(mode!=='original40'||freq(x.id)>=5)).sort((a,b)=>m.rankOf.get(a.id)-m.rankOf.get(b.id))){
                 const k=key(x);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(x);
               }
@@ -44,11 +50,18 @@ jobs:
               for(const x of pool){
                 const y=bins.get(key(x))?.shift();if(!y)continue;
                 pairs.push([x,y]);used.add(x.id);used.add(y.id);
-                if(mode!=='allMatched'&&pairs.length===40)break;
+                
+              }
+              if(mode==='prospective'){
+                const payload=[m.d,m.T,pairs.map(p=>p.map(x=>[x.id,x.base]))];
+                console.log('LOCK',m.d,m.T,pairs.length,createHash('sha256').update(JSON.stringify(payload)).digest('hex'));
+                continue;
               }
               const reads=[0,0],hits=[0,0];
               for(const p of pairs){
                 r.n++;
+                const category=p.map(x=>x.win==null?'?':x.win?'H':'M').join('');
+                matrix[category]=(matrix[category]||0)+1;
                 const both=p.every(x=>x.win!=null);
                 if(both)r.both++;
                 p.forEach((x,i)=>{
@@ -57,9 +70,10 @@ jobs:
                   if(x.win){r.hit[i]++;r[dates.indexOf(m.d)<10?'early':'late'][i]++;if(both){hits[i]++;r.pairedHits[i]++}}
                 });
               }
+              weekly[m.d]=hits;
               if(Math.min(...reads)>=10)r.completeDays++;
               if(hits[0]>hits[1])r.wins++;if(hits[1]>hits[0])r.losses++;
             }
-            console.log('RESULT',JSON.stringify(r));
+            if(mode!=='prospective')console.log('RESULT',JSON.stringify({...r,matrix,weekly}));
           }
           NODE
