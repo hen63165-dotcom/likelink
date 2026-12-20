@@ -17,5 +17,8 @@ export function chooseStrategy(grades,cutoff){
  const eligible=seen.size>=20&&names.every(n=>totals[n].unknown/totals[n].total<=0.2);
  const ranked=[...names].sort((a,b)=>(scores[b]??0)-(scores[a]??0));
  const selected=eligible&&scores[ranked[0]]-scores[ranked[1]]>=0.05?ranked[0]:null;
- return {experimental:true,cutoff,matureDays:seen.size,totals,scores,selected,superiorityProven:false};
+ // Supplemental diagnostic only: preserve the existing experimental selection.
+ const bounds=Object.fromEntries(names.map(n=>[n,totals[n].total?{lower:scores[n],upper:(totals[n].hits+totals[n].unknown)/totals[n].total}:null]));
+ const conservativeMargin=selected===null?null:bounds[selected].lower-Math.max(...names.filter(n=>n!==selected).map(n=>bounds[n].upper));
+ return {experimental:true,cutoff,matureDays:seen.size,totals,scores,selected,bounds,conservativeMargin,missingRobustSelection:conservativeMargin!==null&&conservativeMargin>=0.05?selected:null,superiorityProven:false};
 }
