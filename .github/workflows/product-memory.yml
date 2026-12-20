@@ -22,4 +22,22 @@ jobs:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
         run: |
-          node scripts/research/genesis-challenge.mjs research-out
+          node --input-type=module <<'NODE'
+          import {loadMemory} from './scripts/research/winner-study.mjs';
+          import {open,seal} from './memory/lib/vault.js';
+          import {execFileSync} from 'node:child_process';
+          import {attach013,report013} from './research/lib/exp013.mjs';
+          import {verifyEntry} from './research/lib/genesisForwardGrade.mjs';
+          import assert from 'node:assert/strict';
+          const repo=process.env.GITHUB_REPOSITORY,key=process.env.MEMORY_KEY||process.env.AUTOPILOT_SECRET;
+          const {byDay}=loadMemory({workDir:'research-out',repo});
+          const old=open(execFileSync('gh',['release','download','product-memory','--repo',repo,'--pattern','genesis-sheets.enc','--output','-']),key).sheets;
+          const d=Object.keys(old).sort().at(-1);
+          verifyEntry(old[d]);
+          const sheet=attach013(old[d].sheet,{},byDay);
+          assert.ok(sheet.body.exp013.candidate.length>0);
+          const copy=open(seal({[d]:{sheet,sha:sheet.sha,ots:[]}},key),key);
+          verifyEntry(copy[d]); verifyEntry(old[d]);
+          assert.deepEqual(sheet.body.selections,old[d].sheet.body.selections);
+          console.log('simulation only',d,sheet.body.exp013.candidate.length,JSON.stringify(report013(copy,byDay)));
+          NODE
