@@ -29,14 +29,15 @@ jobs:
           const repo=process.env.GITHUB_REPOSITORY;
           const {byDay:days}=loadMemory({repo,workDir:'research-out'});
           const shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
-          const latest=Object.keys(days).sort().at(-1);
+          const latest='2026-12-20';
+          const frozen=Object.fromEntries(Object.entries(days).filter(([d])=>d<=latest));
           console.log('WINDOW',latest,Object.keys(days).sort().filter(d=>days[shift(d,7)]&&d>'2026-12-13'));
           const dates=Object.keys(days).sort().filter(d=>days[shift(d,7)]).slice(-20);
           const mornings=dates.map(d=>morning(days,d));
-          for(const mode of ['allMatched','exactCadence','prospective']){
+          for(const mode of ['prospective']){
             const used=new Set(),r={mode,n:0,read:[0,0],hit:[0,0],both:0,pairedHits:[0,0],completeDays:0,wins:0,losses:0,base:[0,0],early:[0,0],late:[0,0]};
             const weekly={},matrix={},target=shift(latest,7);
-            const future=morning({...days,[target]:{o:{}}},latest);
+            const future=morning({...frozen,[target]:{o:{}}},latest);
             for(const m of mode==='prospective'?[future]:mornings){
               const freq=id=>[1,2,3,4,5,6].filter(k=>Number.isFinite(days[shift(m.d,-k)]?.o?.[id])).length;
               const pattern=id=>[1,2,3,4,5,6].map(k=>Number.isFinite(days[shift(m.d,-k)]?.o?.[id])?1:0).join('');
@@ -54,7 +55,22 @@ jobs:
               }
               if(mode==='prospective'){
                 const payload=[m.d,m.T,pairs.map(p=>p.map(x=>[x.id,x.base]))];
-                console.log('LOCK',m.d,m.T,pairs.length,createHash('sha256').update(JSON.stringify(payload)).digest('hex'));
+                const digest=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+                if(digest!=='bf188c1c9f8eeb81d3516d65fd90d42bf104d2f8acc9e9654c32bb2b7da0fbb1'||pairs.length!==13)throw Error('reproduction mismatch');
+                const grade=after=>{
+                  if(!after)return {status:'PENDING'};
+                  let complete=0,left=0,right=0;
+                  const missing=[0,0];
+                  for(const p of pairs){
+                    const ys=p.map((x,i)=>{const y=after[x.id];if(!Number.isFinite(y))missing[i]++;return y});
+                    if(!ys.every(Number.isFinite))continue;
+                    complete++;left+=Number(ys[0]>=2*p[0].base);right+=Number(ys[1]>=2*p[1].base);
+                  }
+                  return {status:'SINGLE_DAY_ONLY',complete,left,right,missing};
+                };
+                const mock=grade({[pairs[0][0].id]:2*pairs[0][0].base,[pairs[0][1].id]:pairs[0][1].base});
+                if(mock.complete!==1||mock.left!==1||mock.right!==0||mock.missing.some(x=>x!==12))throw Error('fixture mismatch');
+                console.log('RESULT reproduced',m.d,m.T,pairs.length,digest,JSON.stringify(grade(days[m.T]?.o)));
                 continue;
               }
               const reads=[0,0],hits=[0,0];
