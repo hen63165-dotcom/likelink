@@ -201,3 +201,18 @@ test("robust shadow abstains when unknown competitor outcomes erase the apparent
  assert.equal(resolved.superiorityProven,false);
  assert.equal(resolved.callsMade,0);
 });
+
+test("regime diagnostic detects reversal, abstains on uncertainty and ignores future grades",async()=>{
+ const {strategyRegime}=await import("../research/lib/genesisLearning.mjs");
+ const result=(hits,unknown=0)=>({hits,unknown,misses:20-hits-unknown,total:20});
+ const grades=Array.from({length:56},(_,i)=>({status:"EXPERIMENTAL",outcomeDay:day(i),results:{genesis:result(i<28?16:8),popularity:result(i<28?8:16),momentum:result(6)}}));
+ const reversed=strategyRegime(grades,day(56));
+ assert.equal(reversed.status,"STRATEGY_REVERSAL");
+ assert.equal(reversed.shadowSelection,null);
+ const stable=grades.map(g=>({...g,results:{genesis:result(16),popularity:result(8),momentum:result(6)}}));
+ assert.equal(strategyRegime(stable,day(56)).shadowSelection,"genesis");
+ assert.equal(strategyRegime(stable.slice(0,10),day(56)).status,"INSUFFICIENT_EVIDENCE");
+ assert.deepEqual(strategyRegime([...grades,{...grades[0],outcomeDay:day(57)}],day(56)),reversed);
+ assert.equal(reversed.callsMade,0);
+ assert.equal(reversed.productionDecision,null);
+});
