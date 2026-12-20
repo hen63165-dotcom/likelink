@@ -20,8 +20,9 @@ jobs:
           docker build -t bench - <<'END'
           FROM python:3.11-slim
           RUN pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          RUN pip install --no-cache-dir chronos-forecasting==1.5.3 transformers==4.48.3 numpy==1.26.4 statsforecast==2.0.2 pandas==2.2.3 huggingface-hub==0.29.3
-          RUN python -c "from chronos import BaseChronosPipeline; from statsforecast.models import AutoTheta; BaseChronosPipeline.from_pretrained('amazon/chronos-bolt-small',device_map='cpu')"
+          RUN pip install --no-cache-dir chronos-forecasting==1.5.3 transformers==4.48.3 numpy==1.26.4 pyarrow==18.1.0 statsforecast==2.0.2 pandas==2.2.3 huggingface-hub==0.29.3
+          RUN python -c "import urllib.request as u,os; os.makedirs('/model'); [u.urlretrieve('https://huggingface.co/amazon/chronos-bolt-small/resolve/main/'+n,'/model/'+n) for n in ['config.json','model.safetensors']]"
+          RUN python -c "from chronos import BaseChronosPipeline; from statsforecast.models import AutoTheta; BaseChronosPipeline.from_pretrained('/model',device_map='cpu')"
           END
       - name: Read encrypted history and emit anonymous numeric windows locally
         env:
@@ -54,7 +55,7 @@ jobs:
           import json,torch,numpy as np
           from chronos import BaseChronosPipeline
           from statsforecast.models import AutoTheta
-          model=BaseChronosPipeline.from_pretrained('amazon/chronos-bolt-small',device_map='cpu')
+          model=BaseChronosPipeline.from_pretrained('/model',device_map='cpu')
           torch.set_num_threads(2)
           result={k:[] for k in ['pace','bolt','theta']}
           for rows in json.load(open('/data')):
