@@ -22,10 +22,10 @@ export function replay(rows,{cutoffs,horizon=7,limit=24,growth=0.2}={}) {
 }
 
  // Retrospective archive coverage only; no counterfactual measurement claims.
-export async function replayMeasurementCoverage(byDay,{budget=24,seed='coverage-replay'}={}){
+export async function replayMeasurementCoverage(byDay,{budget=24,seed='coverage-replay',includeInformation=false}={}){
  const {rowsFromMemory}=await import('./genesisMemory.mjs');
  const {productDNA}=await import('./genesisDNA.mjs');
- const {planMeasurements,compareMeasurementPlans}=await import('./genesisHunter.mjs');
+ const {planMeasurements,compareMeasurementPlans,compareDecisionInformation}=await import('./genesisHunter.mjs');
  const {hunterFeedback}=await import('./genesisHunterFeedback.mjs');
  const rows=rowsFromMemory(byDay),dates=Object.keys(byDay).sort();
  const profilesByDay=new Map();
@@ -40,7 +40,12 @@ export async function replayMeasurementCoverage(byDay,{budget=24,seed='coverage-
   const plans=compareMeasurementPlans(profiles(cutoff),{cutoff,budget,seed},feedback);
   const observed=p=>Object.values(hunterFeedback(p,rows,target).groups).reduce((a,g)=>a+g.observed,0);
   for(const d of profilesByDay.keys())if(d<previous)profilesByDay.delete(d);
-  records.push({cutoff,target,baseline:observed(plans.baseline),challenger:observed(plans.challenger),slots:plans.baseline.exploration.length+plans.baseline.exploitation.length});
+  const record={cutoff,target,baseline:observed(plans.baseline),challenger:observed(plans.challenger),slots:plans.baseline.exploration.length+plans.baseline.exploitation.length};
+  if(includeInformation){
+   const info=compareDecisionInformation(profiles(cutoff),{cutoff,budget,seed});
+   record.information=observed(info.challenger);
+  }
+  records.push(record);
  }
  return {experimental:true,retrospective:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',records,callsMade:0,superiorityProven:false};
 }
