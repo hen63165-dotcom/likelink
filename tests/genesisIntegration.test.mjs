@@ -185,3 +185,19 @@ test("missing evidence triggers only a bounded shadow measurement comparison",as
  const clean=await investigateMeasurementPriority(profiles,options,{feedback,failureRecords:[{...failureRecords[0],outcome:"MISS"}]});
  assert.equal(clean.comparison,null);
 });
+
+test("robust shadow abstains when unknown competitor outcomes erase the apparent lead",async()=>{
+ const {learningInvestigation}=await import("../research/lib/genesisOpportunity.mjs");
+ const result=(hits,unknown)=>({hits,unknown,misses:20-hits-unknown,total:20});
+ const grades=Array.from({length:20},(_,i)=>({status:"EXPERIMENTAL",outcomeDay:day(i),results:{genesis:result(12,0),popularity:result(10,4),momentum:result(8,0)}}));
+ const uncertain=learningInvestigation(grades,[],day(21));
+ assert.equal(uncertain.learning.selected,"genesis");
+ assert.equal(uncertain.robustShadowSelection,null);
+ assert.equal(uncertain.robustShadowAbstention,true);
+ const resolved=learningInvestigation(grades.map(g=>({...g,results:{...g.results,popularity:result(10,0)}})),[],day(21));
+ assert.equal(resolved.robustShadowSelection,"genesis");
+ assert.equal(resolved.robustShadowAbstention,false);
+ assert.equal(resolved.productionDecision,null);
+ assert.equal(resolved.superiorityProven,false);
+ assert.equal(resolved.callsMade,0);
+});
