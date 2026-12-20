@@ -13,7 +13,7 @@ const blank=()=>({selected:0,exact:0,hits:0,recovered:0,missing:0,lateOnly:0});
 export function compare(days,leader,sheets,book){
   const extra=new Map(), conflicts=new Set();
   const insert=(d,id,n)=>{
-    if(!valid(n)||!days[d]||!id)return;
+    if(!valid(n)||!id||!/^\d{4}-\d{2}-\d{2}$/.test(d))return;
     const k=d+'/'+id,old=days[d].o?.[id]??extra.get(k);
     if(old!=null&&old!==n)conflicts.add(k);
     else if(old==null)extra.set(k,n);
@@ -50,13 +50,23 @@ export function compare(days,leader,sheets,book){
   // Direct secondary comparison with archived V1 leader, not the GENESIS pace replica.
   // Pair first appearances in fixed list order before checking either outcome.
   const candidate=blank(),liveLeader=blank(),used=new Set(),selected=new Set();
-  let sealed=0,paired=0,pending=0,missingSheet=0;
+  let sealed=0,paired=0,pending=0,missingSheet=0,missingDay=0,shortSheets=0,belowReadFloor=0;
+  const latest=dates.at(-1);
   for(const d of Object.keys(book).sort()){
     const entry=book[d];verifyEntry(entry);
     const b=entry.sheet.body;
     if(b.date!==d||b.outcomeDate!==shift(d,7))throw Error('date mismatch');
     if(b.exp013?.version!==1||sealed>=20)continue;
     sealed++;
+    // Diagnostic only: the primary protocol requires at least 10 reads on BOTH
+    // sides of EVERY one of 20 mornings, including mornings with no picks.
+    const arms=[b.exp013.candidate,b.exp013.control];
+    if(arms.some(a=>!Array.isArray(a))||arms[0].length!==arms[1].length)
+      throw Error('invalid pair count');
+    if(arms[0].length<10)shortSheets++;
+    else if(days[b.outcomeDate]?.o && arms.some(a=>
+      a.filter(p=>Number.isFinite(days[b.outcomeDate].o[p.id])).length<10))belowReadFloor++;
+    if(!days[b.outcomeDate]?.o && latest>b.outcomeDate)missingDay++;
     const s=leader[d];
     if(!s?.picks?.[7]?.leader||s.d!==d){missingSheet++;continue;}
     const ids=[...new Set(s.picks[7].leader)].filter(id=>!used.has(id)&&valid(s.base?.[id])&&s.base[id]>=10);
@@ -64,14 +74,19 @@ export function compare(days,leader,sheets,book){
     for(const id of ids)used.add(id);
     for(const p of list)selected.add(p.id);
     const n=Math.min(ids.length,list.length);
-    if(!days[b.outcomeDate]){pending++;continue;}
+    if(!latest||latest<b.outcomeDate){pending++;continue;}
     if(n)paired++;
     for(let i=0;i<n;i++){
       score(candidate,d,list[i].id,list[i].orders);
       score(liveLeader,d,ids[i],s.base[ids[i]]);
     }
   }
-  return {status:'SECONDARY_ONLY',archiveExtra:extra.size,conflicts:conflicts.size,historical,sealed,paired,pending,missingSheet,candidate,liveLeader};
+  // Bounds use all paired selections; unobserved results can go either way.
+  const bounds=t=>t.selected ? [t.hits/t.selected,(t.hits+t.missing)/t.selected] : null;
+  const coverage={shortSheets,belowReadFloor,missingDay,
+    primaryPossibleByCount:shortSheets===0,
+    candidateRange:bounds(candidate),leaderRange:bounds(liveLeader)};
+  return {coverage,status:'SECONDARY_ONLY',archiveExtra:extra.size,conflicts:conflicts.size,historical,sealed,paired,pending,missingSheet,candidate,liveLeader};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const dir='research-out/',secret=process.env.MEMORY_KEY||process.env.AUTOPILOT_SECRET;
