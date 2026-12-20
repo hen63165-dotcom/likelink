@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 
 export function audit(days) {
   const dates = Object.keys(days).sort(), first = firstSeen(days), seen = new Set();
-  const groups = {};
+  const groups = {}, ranked = new Set();
+  const score = (id) => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0),16777619); return h >>> 0; };
   function add(key, win) {
     const g = groups[key] ??= { eligible:0, missing:0, graded:0, hits:0 };
     g.eligible++;
@@ -19,6 +20,18 @@ export function audit(days) {
   for (const d of dates) {
     const m = morning(days,d,{first,memStart:dates[0]});
     if (!m) continue;
+    // Exploratory only. Never select on availability of the outcome.
+    const phase = d < "2026-12-01" ? "early" : "late";
+    const pool = m.rows.filter(r => r.pace == null && !seen.has(r.id) && r.base < 30);
+    pool.sort((a,b) => score(d+"|"+a.id)-score(d+"|"+b.id));
+    const rank = [...m.rows].filter(r => m.rankOf.has(r.id) && !ranked.has(r.id))
+      .sort((a,b) => m.rankOf.get(a.id)-m.rankOf.get(b.id));
+    const n = Math.min(20,pool.length,rank.length);
+    for (let i=0;i<n;i++) {
+      ranked.add(rank[i].id);
+      add(phase+":paceTop",rank[i].win);
+      add(phase+":smallSample",pool[i].win);
+    }
     for (const r of m.rows) {
       if (r.pace != null) continue;
       add("allListingDays",r.win);
@@ -29,6 +42,9 @@ export function audit(days) {
         : r.age === 0 ? (r.censored ? "archiveStart" : "firstObserved")
         : r.age < 7 ? "shortHistory" : days[prior]?.o ? "missingListing" : "missingDay";
       add("unique",r.win);
+      if (r.win == null) add("missing:"+r.obs,null);
+      add(phase+(r.base<30?":small":":other"),r.win);
+      if (r.base<30 && r.win==null) add("smallMissing:"+r.obs,null);
       add(reason,r.win);
       add("orders:"+bandOf(r.base),r.win);
       add("price:"+priceBand(r.price),r.win);
