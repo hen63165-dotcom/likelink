@@ -1,136 +1,26 @@
-name: Product memory
-
-# 🧠 Every morning's readings of every item, kept for good (memory/lib/memory.js). Beside the radars: it opens the
-# radar's state read only and writes only its own `product-memory` release. A push to its own working branch is a
-# dry run on the real state (counts in the log, nothing kept).
+name: EXP-013 read-only audit
 on:
-  workflow_dispatch:
-    inputs:
-      dry:
-        description: "Write nothing (counts only)"
-        type: boolean
-        default: false
-  workflow_run:
-    workflows: ["Radar V3 hunter"]
-    types: [completed]
-    branches: [main]
-  schedule:
-    - cron: "41 11 * * *"
   push:
-    branches: ["claude/product-memory**"]
-    paths: ["memory/**", "scripts/memory/**", "research/**", "scripts/research/**", ".github/workflows/product-memory.yml"]
-
+    branches: ["claude/product-memory-exp013-audit-20261220"]
 permissions:
-  contents: write
-
-concurrency:
-  group: product-memory
-  cancel-in-progress: false
-
+  contents: read
 jobs:
-  keep:
+  audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: The radar's state, read only
+      - run: node scripts/research/exp013-audit.mjs --test
+      - name: Reconcile eligible listing-days and unique listings
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
-          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
         run: |
-          mkdir -p memory-state
-          gh release download radar --dir memory-state --pattern state.enc --clobber
-          node scripts/catalog/radar-state.mjs unpack memory-state
-      - name: Keep the day (a branch push or the dry input writes nothing)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
-          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
-          # The site's own API, straight at the Edge function (as the hourly dispatcher does).
-          MEMORY_SERVE_URL: https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=memory-put
-          DRY: ${{ (github.event_name == 'push' || github.ref != 'refs/heads/main' || inputs.dry == true) && '--dry' || '' }}
-        run: node scripts/memory/run.mjs memory-state memory-out $DRY
-      # 🛟 A restore drill, read only (14.12): the whole memory is downloaded again into a separate folder and
-      # rebuilt from nothing; every month must equal its index and its fingerprint. It writes nothing anywhere.
-      - name: Restore drill (read only, a separate folder)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
-          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
-          # The site's own API, straight at the Edge function (as the hourly dispatcher does).
-          MEMORY_SERVE_URL: https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=memory-put
-          DRY: ${{ (github.event_name == 'push' || github.ref != 'refs/heads/main' || inputs.dry == true) && '--dry' || '' }}
-        run: node scripts/memory/run.mjs drill memory-drill
-      # 🎯 Missed winners (research/lib/missedWinners.js, EXP-001): read only, counts only. The sealed race sheets
-      # against the memory's own daily readings of the whole population. A failure here changes nothing.
-      - name: Missed winners (research, read only)
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
-          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
-          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
-        run: node scripts/research/missed-winners.mjs research-out
-      # 🔬 The winner study (research/lib/winnerStudy.js, EXP-004 and EXP-005): read only, counts only. The missing
-      # readings, the winners' profile and one pre-registered hypothesis (H-AGE14). A failure here changes nothing.
-      - name: Winner study (research, read only)
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
-          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
-        run: node scripts/research/winner-study.mjs research-out
-      # 🔒 The sealed forward test of H-SHORT (research/lib/edgeSeal.js, EXP-007): the newest morning's three lists
-      # fingerprinted in this log before any outcome; the encrypted sheets kept on the release from main only.
-      - name: Edge seal (research, sealed forward test)
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
-          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
-          WRITE: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'push' && inputs.dry != true) && '--write' || '' }}
-        run: node scripts/research/edge-seal.mjs research-out $WRITE
-      # ⚖️ The decision proof (research/lib/decisionProof.js, EXP-008): the site's own price advice graded by what the
-      # price did next, against buying at once; the newest morning's advice fingerprinted here; sheets kept from main only.
-      - name: Decision proof (research, sealed forward test)
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
-          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
-          WRITE: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'push' && inputs.dry != true) && '--write' || '' }}
-        run: node scripts/research/decision-proof.mjs research-out $WRITE
-      # Source value and the external benchmark (research/lib/sourceValue.js, EXP-002 and EXP-003): read only,
-      # counts only, from the sealed race sheets as they are kept. A failure here changes nothing.
-      - name: Source value and the external benchmark (research, read only)
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
-          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
-        run: node scripts/research/source-value.mjs research-out
-
-  # 🧪 EXP-009, the GENESIS challenge (research/lib/genesisChallenge.mjs): the walk-forward look back on the real memory
-  # (counts only, never an item number) and the newest morning's sheet fingerprinted in this log; the encrypted sheets
-  # kept beside EXP-007's from main only. Its own job after the day is kept, so it never delays the morning's memory.
-  genesis:
-    needs: keep
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: GENESIS challenge (research, walk-forward and sealed forward test)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
-          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
-          WRITE: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'push' && inputs.dry != true) && '--write' || '' }}
-        run: node scripts/research/genesis-challenge.mjs research-out $WRITE
+          node scripts/research/winner-study.mjs research-out
+          node scripts/research/exp013-audit.mjs research-out
