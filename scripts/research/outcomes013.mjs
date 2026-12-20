@@ -14,7 +14,7 @@ export function compare(days,leader,sheets,book){
   const extra=new Map(), conflicts=new Set();
   const insert=(d,id,n)=>{
     if(!valid(n)||!id||!/^\d{4}-\d{2}-\d{2}$/.test(d))return;
-    const k=d+'/'+id,old=days[d].o?.[id]??extra.get(k);
+    const k=d+'/'+id,old=days[d]?.o?.[id]??extra.get(k);
     if(old!=null&&old!==n)conflicts.add(k);
     else if(old==null)extra.set(k,n);
   };
