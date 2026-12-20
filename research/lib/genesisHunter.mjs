@@ -17,3 +17,13 @@ export function planMeasurements(profiles,{cutoff,budget,seed}={}){
  const exploitation=candidates.filter(p=>!reserved.has(p.id)).sort((a,b)=>b.priority-a.priority||cmp(a.id,b.id)).slice(0,budget-exploration.length);
  return {experimental:true,cutoff,budget,exploration:exploration.map(p=>p.id),exploitation:exploitation.map(p=>p.id),callsMade:0,superiorityProven:false};
 }
+
+ // Separate shadow comparison; never changes the original plan or authorizes calls.
+export function compareMeasurementPlans(profiles,options,feedback){
+ const baseline=planMeasurements(profiles,options);
+ if(!feedback||feedback.experimental!==true||!Array.isArray(feedback.missingIds)||typeof feedback.measurementDay!=='string'||!Number.isFinite(Date.parse(feedback.measurementDay))||new Date(feedback.measurementDay).toISOString().slice(0,10)!==feedback.measurementDay||feedback.measurementDay>=options.cutoff)throw new TypeError('invalid historical feedback');
+ const missing=new Set(feedback.missingIds);
+ const adjusted=profiles.map(p=>p&&missing.has(p.id)&&Number.isFinite(p.recentCoverage)&&p.recentCoverage>=0&&p.recentCoverage<=1?{...p,recentCoverage:0}:p);
+ const challenger=planMeasurements(adjusted,options);
+ return {experimental:true,baseline,challenger,callsMade:0,superiorityProven:false};
+}
