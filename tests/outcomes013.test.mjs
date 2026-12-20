@@ -61,3 +61,19 @@ test('disputed primary observation is excluded only from supplemental scoring',(
   assert.equal(b.candidate.hits,1);
   assert.equal(b.conflicts,0);
 });
+
+test('coverage diagnostics distinguish short selections from missing outcome dates',()=>{
+  const gap={...days};delete gap[t];
+  const a=compare(gap,leader,[],book);
+  assert.equal(a.coverage.shortSheets,1);
+  assert.equal(a.coverage.missingDay,1);
+  assert.equal(a.coverage.observedCoverageBlockers,2);
+  assert.equal(a.coverage.primaryCoverageCurrentlyBlocked,true);
+  const pending=compare({[d]:days[d]},leader,[],book);
+  assert.equal(pending.coverage.missingDay,0);
+  assert.equal(pending.coverage.observedCoverageBlockers,1);
+  assert.equal(pending.pending,1);
+  const empty=compare(days,leader,[],{});
+  assert.equal(empty.coverage.observedCoverageBlockers,0);
+  assert.equal(empty.coverage.primaryCoverageCurrentlyBlocked,false);
+});
