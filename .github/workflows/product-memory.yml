@@ -50,6 +50,8 @@ jobs:
             const wideControls=[...m.rankOf.keys()].filter(id=>!large.has(id)&&freq(id)>=5).slice(0,40);
             const wideCandidates=m.rows.filter(r=>r.base<100&&r.pace==null&&!large.has(r.id)&&!r.censored&&r.age<7)
               .sort((a,b)=>freq(b.id)-freq(a.id)||a.base-b.base||a.id.localeCompare(b.id));
+            const all=m.rows.filter(r=>r.base<100&&r.pace==null&&!r.censored&&r.age<7);
+            console.log('MAXIMUM',d,all.length,all.filter(r=>Number.isFinite(days[m.T].o[r.id])).length);
             const cap=Math.min(wideControls.length,wideCandidates.length);
             const wide=[wideCandidates.slice(0,cap).map(r=>r.id),wideControls.slice(0,cap)];
             wide.flat().forEach(id=>large.add(id));
