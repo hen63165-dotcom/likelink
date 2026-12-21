@@ -133,7 +133,9 @@ export function replayChampionGuard(records){
 
  // Experimental fast veto, evaluated alongside the unchanged champion guard.
 export function replayFastGuard(records){
- const guard=replayChampionGuard(records);
+ return fastGuardFromChampion(records,replayChampionGuard(records));
+}
+function fastGuardFromChampion(records,guard){
  const byDay=new Map(records.map(r=>[r?.cutoff,r]));
  const ordered=guard.decisions.map(d=>byDay.get(d.cutoff));
  let adaptive=0,vetoes=0;const decisions=[];
@@ -150,7 +152,7 @@ export function replayFastGuard(records){
 
  // Paired diagnostics, not a significance test or a live coverage claim.
 export function coverageRiskDiagnostics(records){
- const fast=replayFastGuard(records),guard=replayChampionGuard(records);
+ const guard=replayChampionGuard(records),fast=fastGuardFromChampion(records,guard);
  const map=new Map(records.map(r=>[r?.cutoff,r]));
  const policies=['challenger','information','champion','fast'];
  const stats=Object.fromEntries(policies.map(n=>[n,{wins:0,ties:0,losses:0,net:0,worstDay:0,maxDrawdown:0,peak:0}]));
