@@ -2969,7 +2969,7 @@ export function RadarPage({ routeLang = "he" }) {
         <section ref={results} className="lx-wrap mt-8 md:mt-12" style={{ scrollMarginTop: 80 }} aria-labelledby="radar-results">
           {showAll ? <h2 id="radar-results" className="lx-display text-[26px] md:text-[34px]">{L("כל מה שהרדאר מודד", "Everything the radar measures")}</h2> : null}
           {!gated && board === undefined ? <div className="mt-6"><Spinner /></div> : null}
-          {!gated && board === null ? <p className="mt-4">{L("הרדאר מתחיל למדוד. התוצאות הראשונות יופיעו כאן בקרוב.", "The radar is starting to measure. The first results will show here soon.")}</p> : null}
+          {!gated && board === null ? <p className="mt-4">{L("אין כרגע נתוני רדאר זמינים.", "Radar data is currently unavailable.")}</p> : null}
           {!gated && board && showAll ? (
             <>
               <p className="mt-2 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L(`עודכן ${dm(board.at.slice(0, 10))} · ${concepts.length} סוגי מוצרים על הרדאר · מקור: אליאקספרס`, `Updated ${dm(board.at.slice(0, 10))} · ${concepts.length} kinds on the radar · source: AliExpress`)}</p>
@@ -2984,7 +2984,7 @@ export function RadarPage({ routeLang = "he" }) {
                   ))}
                 </div>
               ) : null}
-              <p className="mt-3 text-[14px] font-bold" role="status">{list.length ? L(`מוצגים ${list.length} מתוך ${concepts.length} סוגי מוצרים${kind ? ` · ${KINDS[kind]}` : ""}`, `Showing ${list.length} of ${concepts.length}`) : L("נסי מילה אחרת או ״הכול״.", "Nothing like that on the radar. Try another word or All.")}</p>
+              <p className="mt-3 text-[14px] font-bold" role="status">{list.length ? L(`מוצגים ${list.length} מתוך ${concepts.length} סוגי מוצרים${kind ? ` · ${KINDS[kind]}` : ""}`, `Showing ${list.length} of ${concepts.length}`) : L("לא נמצאה התאמה. אפשר לחפש מילה אחרת או לבחור ״הכול״.", "No matches. Try another word or choose All.")}</p>
               {firstResults ? (
                 <p className="lx-card mt-4 p-4 text-[14px] leading-6" style={{ boxShadow: "none", border: "1px dashed var(--lx-line)" }}>
                   {L(`הרדאר התחיל למדוד ב־${dm(concepts[0]?.since)}. כדי לראות כיוון צריך שתי מדידות בהפרש של יומיים לפחות, אז התוצאות הראשונות יופיעו בעוד יומיים. בינתיים: אלה סוגי המוצרים שעל הרדאר.`, `The radar started measuring on ${dm(concepts[0]?.since)}. A direction needs two readings at least two days apart, so the first results come in two days. Meanwhile: the kinds on the radar.`)}
@@ -2993,7 +2993,7 @@ export function RadarPage({ routeLang = "he" }) {
               {open.length ? (
                 <>
                   <h3 className="mt-6 text-[20px] font-extrabold"><RIcon e="✨" />{L("✨ חלון פתוח: עולה בעולם, ובעברית עוד שקט", "✨ Open window: rising abroad, not searched in Hebrew yet")}</h3>
-                  <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("ההזמנות באליאקספרס מאיצות, ובגוגל בעברית עוד שקט. זה הזמן שבו מי שמגיע ראשונה מגיעה לפני כולם.", "Orders on AliExpress are speeding up and nobody searches it in Hebrew on Google yet. That's when whoever arrives first is ahead of everyone.")}</p>
+                  <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("ההזמנות באליאקספרס מאיצות. בחיפושים בעברית שנמדדו עדיין אין סימן ברור. הזדמנות לבדיקה.", "AliExpress orders are accelerating. Measured Hebrew search signals are still quiet. Worth investigating.")}</p>
                   <ul className="mt-3 grid gap-3 md:grid-cols-2">{open.map((c) => <ConceptCard key={c.id} c={c} />)}</ul>
                 </>
               ) : null}
