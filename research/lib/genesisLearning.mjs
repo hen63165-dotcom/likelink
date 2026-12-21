@@ -49,3 +49,21 @@ export function strategyDriftBounds(regime){
   return {strategy,lower,upper,status:lower>0?'OBSERVED_IMPROVEMENT':upper<0?'OBSERVED_DETERIORATION':'UNCERTAIN_CHANGE'};
  });
 }
+
+// Research-only sequential deterioration signal. Fixed exploratory thresholds,
+// not calibrated probabilities. Unknown outcomes cannot create a robust alarm.
+export function strategyPulse(grades,cutoff){
+ const validated=chooseStrategy(grades,cutoff);
+ const ordered=grades.filter(g=>g?.status==='EXPERIMENTAL'&&typeof g.outcomeDay==='string'&&g.outcomeDay<cutoff&&Number.isFinite(Date.parse(g.outcomeDay))&&new Date(g.outcomeDay).toISOString().slice(0,10)===g.outcomeDay).sort((a,b)=>a.outcomeDay.localeCompare(b.outcomeDay));
+ const state=Object.fromEntries(names.map(n=>[n,{days:0,meanLower:0,sum:0,alarm:false}]));
+ for(const g of ordered){
+  const rs=names.map(n=>g.results?.[n]);
+  if(rs.some(r=>!r||!['hits','misses','unknown','total'].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0)||r.hits+r.misses+r.unknown!==r.total)||!rs.every(r=>r.total===rs[0].total&&r.total>=10))continue;
+  names.forEach((n,i)=>{
+   const s=state[n],r=rs[i],lower=r.hits/r.total,upper=(r.hits+r.unknown)/r.total;
+   if(s.days>=20){s.sum=Math.max(0,s.sum+s.meanLower-upper-0.05);s.alarm=s.sum>=0.5;}
+   s.days++;s.meanLower+=(lower-s.meanLower)/s.days;
+  });
+ }
+ return {experimental:true,cutoff,matureDays:validated.matureDays,state,calibrated:false,productionDecision:null,callsMade:0,superiorityProven:false};
+}
