@@ -130,3 +130,20 @@ export function replayChampionGuard(records){
  }
  return {experimental:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',adaptive,baseline:reference.baseline,slots:reference.slots,decisions,callsMade:0,productionDecision:null,superiorityProven:false};
 }
+
+ // Experimental fast veto, evaluated alongside the unchanged champion guard.
+export function replayFastGuard(records){
+ const guard=replayChampionGuard(records);
+ const byDay=new Map(records.map(r=>[r?.cutoff,r]));
+ const ordered=guard.decisions.map(d=>byDay.get(d.cutoff));
+ let adaptive=0,vetoes=0;const decisions=[];
+ for(let i=0;i<ordered.length;i++){
+  const r=ordered[i],candidate=guard.decisions[i].applied;
+  const recent=ordered.slice(0,i).filter(p=>p.target<r.cutoff).slice(-3);
+  const veto=candidate!=='baseline'&&recent.length===3&&recent.every(p=>p[candidate]<p.baseline)&&recent.reduce((s,p)=>s+p.baseline-p[candidate],0)>=0.15*recent.reduce((s,p)=>s+p.slots,0);
+  const applied=veto?'baseline':candidate;
+  if(veto)vetoes++;
+  adaptive+=r[applied];decisions.push({cutoff:r.cutoff,applied,veto});
+ }
+ return {experimental:true,metric:guard.metric,adaptive,baseline:guard.baseline,champion:guard.adaptive,slots:guard.slots,vetoes,decisions,callsMade:0,productionDecision:null,superiorityProven:false};
+}
