@@ -97,7 +97,7 @@ export function replayAdaptiveCoverage(records){
 // Shadow comparison only. Recent evidence must mature before it can influence selection.
 export function replayDualMemoryCoverage(records){
  const lifetime=replayAdaptiveCoverage(records);
- const byCutoff=new Map(records.filter(r=>r&&typeof r.cutoff==='string'&&Number.isFinite(Date.parse(r.cutoff))&&new Date(r.cutoff).toISOString().slice(0,10)===r.cutoff&&r.target===new Date(Date.parse(r.cutoff)+86400000).toISOString().slice(0,10)&&Number.isSafeInteger(r.slots)&&r.slots>=1&&r.slots<=24&&['baseline','challenger','information'].every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots)).map(r=>[r.cutoff,r]));
+ const byCutoff=validCoverageRows(records);
  const ordered=lifetime.decisions.map(d=>byCutoff.get(d.cutoff));
  const names=['baseline','challenger','information'], totals={baseline:0,challenger:0,information:0};
  const decisions=[];let adaptive=0,left=0,right=0,slots=0;
