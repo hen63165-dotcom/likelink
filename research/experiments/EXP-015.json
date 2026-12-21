@@ -1,0 +1,21 @@
+{
+  "id": "EXP-015",
+  "registered": "2026-12-21",
+  "registered_before_it_was_computed_on_a_real_record": true,
+  "title": "The truth ledger, second protocol: business bar, signed evidence, dependence, Holm, coverage, availability probes, learning queue",
+  "origin": "An independent audit of commit 323c1353 (five gaps). EXP-014's protocol is kept unchanged; this protocol applies to every later read.",
+  "protocol": "research/lib/genesisTruth2.mjs (the comment block before the first import)",
+  "protocol_sha256": "401edbe8c43a841c11a1caef6e73ddca07df88f9959eda7874cac364d31dafe0",
+  "supersedes_for_later_reads": "EXP-014",
+  "status": "READ",
+  "results": [
+    {
+      "read_on": "2026-12-21",
+      "board": "2026-12-21T05:50:53.980Z",
+      "evidence": "root SHA-256 OK; Ed25519 signature OK under the pinned key 8bf2d5afd249affc; 8 of 8 books are lines of the signed root; 0 broken. The duel totals are not recomputed (the public board carries no sheets).",
+      "count": { "SUPERIORITY_VERIFIED": 0, "PARITY_VERIFIED": 0, "INFERIOR": 2, "INCONCLUSIVE": 0, "UNVERIFIED": 4, "BLOCKED": 3 },
+      "against_exp_014": "Same verdict (no superiority). Intervals widened by the design effect (radar pick, 3 days: [-8.8, 3.9] became [-13.5, 8.5]); worst-case coverage lowers every radar row; every p adjusted to 1.0 by Holm. Two EXP-014 rows (Google, rivals races; deal verdict; customer outcomes) are not rows of this read: no signed book carries them on the public board.",
+      "queue": "Both INFERIOR rows are studied by EXP-016; none owed."
+    }
+  ]
+}
