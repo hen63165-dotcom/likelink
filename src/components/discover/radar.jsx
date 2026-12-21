@@ -2933,8 +2933,8 @@ export function RadarPage({ routeLang = "he" }) {
   const proven = board ? provenRecord(board) : null;
   const press = () => {
     setShown(true);
-    setTab("today");
-    setTimeout(() => (document.getElementById("signals") || results.current)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    pick("today", { scroll: false });
+    setTimeout(() => (document.getElementById("signals") || results.current)?.scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth", block: "start" }), 60);
   };
 
   const rk = board?.at || (board === null ? "none" : "loading");
