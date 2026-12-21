@@ -147,3 +147,21 @@ export function replayFastGuard(records){
  }
  return {experimental:true,metric:guard.metric,adaptive,baseline:guard.baseline,champion:guard.adaptive,slots:guard.slots,vetoes,decisions,callsMade:0,productionDecision:null,superiorityProven:false};
 }
+
+ // Paired diagnostics, not a significance test or a live coverage claim.
+export function coverageRiskDiagnostics(records){
+ const fast=replayFastGuard(records),guard=replayChampionGuard(records);
+ const map=new Map(records.map(r=>[r?.cutoff,r]));
+ const policies=['challenger','information','champion','fast'];
+ const stats=Object.fromEntries(policies.map(n=>[n,{wins:0,ties:0,losses:0,net:0,worstDay:0,maxDrawdown:0,peak:0}]));
+ for(let i=0;i<fast.decisions.length;i++){
+  const r=map.get(fast.decisions[i].cutoff);
+  const scores={challenger:r.challenger,information:r.information,champion:r[guard.decisions[i].applied],fast:r[fast.decisions[i].applied]};
+  for(const n of policies){
+   const s=stats[n],d=scores[n]-r.baseline;
+   s[d>0?'wins':d<0?'losses':'ties']++;
+   s.net+=d;s.worstDay=Math.min(s.worstDay,d);s.peak=Math.max(s.peak,s.net);s.maxDrawdown=Math.max(s.maxDrawdown,s.peak-s.net);
+  }
+ }
+ return {experimental:true,metric:fast.metric,windows:fast.decisions.length,stats,callsMade:0,productionDecision:null,superiorityProven:false};
+}
