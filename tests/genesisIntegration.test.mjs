@@ -265,3 +265,21 @@ test("champion guard uses mature paired evidence and rejects losing challengers"
  assert.equal(result.callsMade,0);
  assert.equal(result.superiorityProven,false);
 });
+
+test("fast guard limits sustained losses without reacting to isolated losses",async()=>{
+ const {replayFastGuard}=await import("../research/lib/genesisReplay.mjs");
+ const rows=Array.from({length:100},(_,i)=>({cutoff:day(i),target:day(i+1),slots:20,baseline:10,challenger:4,information:i<50?18:2}));
+ const result=replayFastGuard(rows);
+ assert.equal(result.adaptive,1200);
+ assert.equal(result.champion,1152);
+ assert.equal(result.decisions.findIndex(d=>d.veto),54);
+ assert.equal(result.vetoes,6);
+ const isolated=replayFastGuard(rows.map((r,i)=>({...r,information:i===50?2:18})));
+ assert.equal(isolated.vetoes,0);
+ const alternating=replayFastGuard(rows.map((r,i)=>({...r,information:i<50||i%2===0?18:2})));
+ assert.equal(alternating.vetoes,0);
+ assert.deepEqual(result.decisions.slice(0,55),replayFastGuard(rows.slice(0,55)).decisions);
+ assert.deepEqual(result,replayFastGuard([...rows].reverse()));
+ assert.equal(result.productionDecision,null);
+ assert.equal(result.callsMade,0);
+});
