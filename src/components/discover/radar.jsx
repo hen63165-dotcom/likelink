@@ -2999,7 +2999,7 @@ export function RadarPage({ routeLang = "he" }) {
               <p className="mt-3 text-[14px] font-bold" role="status">{list.length ? L(`מוצגים ${list.length} מתוך ${concepts.length} סוגי מוצרים${kind ? ` · ${KINDS[kind]}` : ""}`, `Showing ${list.length} of ${concepts.length}`) : L("לא נמצאה התאמה. אפשר לחפש מילה אחרת או לבחור ״הכול״.", "No matches. Try another word or choose All.")}</p>
               {firstResults ? (
                 <p className="lx-card mt-4 p-4 text-[14px] leading-6" style={{ boxShadow: "none", border: "1px dashed var(--lx-line)" }}>
-                  {L(`הרדאר התחיל למדוד ב־${dm(concepts[0]?.since)}. כדי לראות כיוון צריך שתי מדידות בהפרש של יומיים לפחות, אז התוצאות הראשונות יופיעו בעוד יומיים. בינתיים: אלה סוגי המוצרים שעל הרדאר.`, `The radar started measuring on ${dm(concepts[0]?.since)}. A direction needs two readings at least two days apart, so the first results come in two days. Meanwhile: the kinds on the radar.`)}
+                  {L(`הרדאר התחיל למדוד ב־${dm(concepts[0]?.since)}. עדיין אין מספיק מדידות לקביעת מגמה. כאן אפשר לראות את סוגי המוצרים שבמעקב.`, `The radar started measuring on ${dm(concepts[0]?.since)}. There are not enough readings to establish a trend yet. Here are the product kinds being tracked.`)}
                 </p>
               ) : null}
               {open.length ? (
@@ -3020,7 +3020,7 @@ export function RadarPage({ routeLang = "he" }) {
               {rest.length ? (
                 <details className="mt-8" open={Boolean(q || kind)}>
                   <summary className="cursor-pointer text-[18px] font-extrabold">{L(`📚 כבר מוכרים: יציב, בשיא או דועך (${rest.length})`, `📚 Already known: steady, at peak or cooling (${rest.length})`)}</summary>
-                  <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("את אלה השוק כבר מכיר. הרדאר ממשיך למדוד אותם כל יום, כדי לראות אם משהו מהם מתעורר שוב. את הדבר הבא מוצאים למעלה.", "The market already knows these. The radar keeps measuring them daily in case one wakes up again, but this is not where the next thing is.")}</p>
+                  <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("מוצרים במעקב שאינם מסווגים כרגע כמגמה עולה.", "Tracked products not currently classified as rising trends.")}</p>
                   <ul className="mt-3 grid gap-3 md:grid-cols-2">{rest.map((c) => <ConceptCard key={c.id} c={c} />)}</ul>
                 </details>
               ) : null}
