@@ -97,6 +97,7 @@ export function regradeEvidence(ev) {
   const hitPct = ev?.rule?.hitPct;
   if (!Number.isFinite(hitPct) || hitPct <= 0 || !Array.isArray(ev?.calls) ||
       (ev.at != null && !validDay(ev.at))) return null;
+  const gradeDays = Number.isSafeInteger(ev.rule.gradeDays) && ev.rule.gradeDays > 0 ? ev.rule.gradeDays : null;
   const books = { fresh: ev.calls, naive: ev.baseline?.naive ?? [], random: ev.baseline?.random ?? [] };
   const out = {};
   // A matching HIT/MISS does not verify a numeric growth rate or its start and end dates.
@@ -124,12 +125,12 @@ export function regradeEvidence(ev) {
         audit.growthChecked++;
         if (g.growth !== c.growth) audit.growthDiff++;
       }
-      const windowMatches = Number.isSafeInteger(ev.rule.gradeDays) && ev.rule.gradeDays > 0 &&
-        validDay(c.at) && Date.parse(c.due) - Date.parse(c.at) === ev.rule.gradeDays * 86400000;
+      const windowMatches = gradeDays !== null &&
+        validDay(c.at) && Date.parse(c.due) - Date.parse(c.at) === gradeDays * 86400000;
       if (windowMatches && g.result === c.result && base?.value === c.base &&
           g.growth === c.growth && g.on === c.due) audit.exact++;
     }
     out[k] = t;
   }
-  return { at: ev.at ?? null, hitPct, books: out, audit };
+  return { at: ev.at ?? null, hitPct, gradeDays, books: out, audit };
 }

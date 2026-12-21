@@ -83,6 +83,7 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
       log("GENESIS PAIRED COVERAGE RISK "+JSON.stringify(risk));
       log("GENESIS PAIRED SLOT REPLAY " + JSON.stringify(coverage.paired));
       log("GENESIS EXACT DAY 7 AUDIT " + JSON.stringify({retrospective:true, arms:coverage.weekAudit, superiorityProven:false}));
+      log("GENESIS FIRST SELECTION PER ITEM " + JSON.stringify({retrospective:true, arms:coverage.firstSelections, superiorityProven:false}));
       return {coverage,adaptive,dual,guard,fast,risk};
     }
     return coverage;

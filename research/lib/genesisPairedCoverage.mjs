@@ -109,22 +109,43 @@ export function weekAudit() {
     slots: 0, pending: 0, absentDay: 0, noBase: 0, missing: 0, readable: 0, doubled: 0
   });
   const arms = { baseline: blank(), information: blank(), fixed: blank(), learned: blank() };
+  const first = {}, seen = {};
+  for (const name of Object.keys(arms)) {
+    first[name] = { ...blank(), repeats: 0, nextDayObserved: 0 };
+    seen[name] = new Set();
+  }
+  let lastCutoff = null;
+  const valid = x => Number.isSafeInteger(x) && x >= 0;
+  function record(stats, reason, doubled) {
+    stats.slots++;
+    stats[reason]++;
+    if (doubled) stats.doubled++;
+  }
   return {
-    arms,
+    arms, first,
     grade(plans, byDay, latest) {
-      const valid = x => Number.isSafeInteger(x) && x >= 0;
       const cutoff = plans.baseline.cutoff, due = shift(cutoff, 7);
+      if (lastCutoff && cutoff < lastCutoff) throw new Error("audit must run in date order");
+      const next = shift(cutoff, 1);
+      for (const name of Object.keys(arms)) {
+        if (plans[name]?.cutoff !== cutoff) throw new Error("misaligned audit day");
+        checkPlan(plans[name]);
+      }
+      lastCutoff = cutoff;
       for (const [name, stats] of Object.entries(arms)) {
-        if (plans[name].cutoff !== cutoff) throw new Error("misaligned audit day");
         for (const id of ids(plans[name])) {
-          stats.slots++;
-          if (due > latest) { stats.pending++; continue; }
-          if (!byDay[due]?.o) { stats.absentDay++; continue; }
-          const base = byDay[cutoff]?.o?.[id], end = byDay[due].o[id];
-          if (!valid(base) || !base) { stats.noBase++; continue; }
-          if (!valid(end)) { stats.missing++; continue; }
-          stats.readable++;
-          if (end >= 2 * base) stats.doubled++;
+          // Remember the first selection, including unreadable ones. A later
+          // success cannot displace an earlier miss or a missing observation.
+          const repeated = seen[name].has(id);
+          seen[name].add(id);
+          const base = byDay[cutoff]?.o?.[id], end = due <= latest ? byDay[due]?.o?.[id] : undefined;
+          const reason = due > latest ? "pending" : !byDay[due]?.o ? "absentDay" :
+            !valid(base) || !base ? "noBase" : !valid(end) ? "missing" : "readable";
+          const doubled = reason === "readable" && end >= 2 * base;
+          record(stats, reason, doubled);
+          if (repeated) { first[name].repeats++; continue; }
+          record(first[name], reason, doubled);
+          if (next <= latest && valid(byDay[next]?.o?.[id])) first[name].nextDayObserved++;
         }
       }
     }

@@ -2194,10 +2194,11 @@ function VerifyYourself({ board }) {
   const sg = state?.sig;
   const signed = Boolean(RADAR_KEY && board.ledger?.sig);
   const a = g?.audit;
-  const side = (t, he, en) => t?.graded ? L(
-    `${he} · שוחזרו ${t.matched} מתוך ${t.graded} סיווגים. ${t.differ.length} שונים, ${t.unreadable} חסרים.`,
-    `${en} · ${t.matched} of ${t.graded} outcomes matched. ${t.differ.length} differed, ${t.unreadable} unavailable.`
-  ) : null;
+  const fresh = g?.books.fresh;
+  const groups = g ? [
+    [L("הרדאר", "Radar"), fresh], [L("דירוג פשוט", "Simple ranking"), g.books.naive],
+    [L("בחירה אקראית", "Random selection"), g.books.random],
+  ].filter(([, t]) => t.graded) : [];
   return (
     <section className="lx-wrap mt-6" id="verify" tabIndex={-1} aria-labelledby="verify-title">
       <div className="lx-card lx-rdr-panel p-5">
@@ -2212,7 +2213,15 @@ function VerifyYourself({ board }) {
           {b && !g ? <p>{L("קובץ הנתונים לא זמין לבדיקה כרגע.", "The evidence file is currently unavailable for verification.")}</p> : null}
           {a?.graded ? (
             <div className="rs-checked text-[15px] leading-6">
-              <p className="font-black">{L(`סיווג התוצאה שוחזר ב־${a.matched} מתוך ${a.graded} מקרים.`, `The hit or miss label matched in ${a.matched} of ${a.graded} cases.`)}</p>
+              {fresh.graded ? (
+                <p className="rs-hit-count">
+                  <strong>{L(`${fresh.hits} מתוך ${fresh.graded}`, `${fresh.hits} of ${fresh.graded}`)}</strong>
+                  {L("תחזיות הרדאר למוצרים חדשים עמדו ביעד לפי הרישום הפומבי.", "radar forecasts for new products met the target in the public record.")}
+                </p>
+              ) : <p>{L("עוד אין תחזיות מדורגות של הרדאר למוצרים חדשים.", "No new-product forecasts have been graded yet.")}</p>}
+              <p>{L(`היעד הוא עלייה של לפחות ${g.hitPct}% בהזמנות${g.gradeDays ? " אחרי " + g.gradeDays + " יום" : ""}. אם חסרה מדידה ביום היעד, נבדקת הקריאה הראשונה אחריו.`,
+                `The target is at least ${g.hitPct}% order growth${g.gradeDays ? " after " + g.gradeDays + " days" : ""}. If the due-day reading is missing, the first later reading counts.`)}</p>
+              <p className="mt-3 font-black">{L(`הצלחנו לשחזר ${a.matched} מתוך ${a.graded} תוצאות, כולל החמצות וקבוצות ההשוואה.`, `We reproduced ${a.matched} of ${a.graded} outcomes, including misses and comparison groups.`)}</p>
               <p>{L(`ב־${a.exact} מקרים התאימו גם נתון הפתיחה, אחוז השינוי ומועד המדידה.`, `In ${a.exact} cases the starting count, growth and measurement day also matched.`)}</p>
               <p>{L(`מדידות באיחור: ${a.late}. פערים בנתוני הפתיחה: ${a.baseDiff}. פערים באחוז השינוי: ${a.growthDiff}.`, `Late readings: ${a.late}. Starting counts that differed: ${a.baseDiff}. Growth rates that differed: ${a.growthDiff}.`)}</p>
               {a.unreadable || a.baseChecked < a.graded || a.growthChecked < a.graded ? (
@@ -2225,24 +2234,43 @@ function VerifyYourself({ board }) {
         {b ? (
           <div className="mt-3 text-[14px] leading-6">
             {a?.graded ? (
-              <>
-                <p className="font-bold">{L("התאמה לרישום לפי קבוצה", "Agreement with the record by group")}</p>
-                {[side(g.books.fresh, "תחזיות הרדאר", "Radar"), side(g.books.naive, "דירוג פשוט", "Simple ranking"), side(g.books.random, "בחירה אקראית", "Random selection")].filter(Boolean).map((t) => <p key={t}>{t}</p>)}
-                <p>{L(`הצלחה דורשת עלייה של לפחות ${g.hitPct}% בהזמנות. אם חסרה מדידה ביום היעד, החישוב משתמש במדידה הראשונה אחריו ומסמן את האיחור.`, `A hit requires at least ${g.hitPct}% order growth. When the due day is missing, the first later reading is used and marked late.`)}</p>
-              </>
+              <details className="rs-check-details">
+                <summary>{L("פירוט לפי קבוצות", "Results by group")}</summary>
+                <table>
+                  <caption>{L("בכל קבוצה נבדקו מוצרים ומועדים שעשויים להיות שונים.", "Products and dates may differ between groups.")}</caption>
+                  <thead><tr>
+                    <th scope="col">{L("קבוצה", "Group")}</th>
+                    <th scope="col">{L("עמדו ביעד", "Met target")}</th>
+                    <th scope="col">{L("שוחזרו", "Reproduced")}</th>
+                  </tr></thead>
+                  <tbody>
+                    {groups.map(([label, t]) => (
+                      <tr key={label}>
+                        <th scope="row">{label}</th>
+                        <td>{L(`${t.hits} מתוך ${t.graded}`, `${t.hits} of ${t.graded}`)}</td>
+                        <td>{L(`${t.matched} מתוך ${t.graded}`, `${t.matched} of ${t.graded}`)}
+                          {t.differ.length || t.unreadable ? <small>{L(`שונים: ${t.differ.length}. חסרים: ${t.unreadable}.`, `Different: ${t.differ.length}. Missing: ${t.unreadable}.`)}</small> : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
             ) : null}
-            <p className="mt-3 font-bold">{L("בדיקת שלמות הרשומות", "Record integrity")}</p>
-            {b.root ? <p className="font-black">{b.root.ok ? L(`✓ השורש של ${dm(b.root.d)}: טביעת האצבע שחישבת זהה לזו שנחתמה.`, `✓ The ${dm(b.root.d)} root: the fingerprint you computed is the one sealed.`) : L(`✗ השורש של ${dm(b.root.d)}: טביעת האצבע שחישבת שונה מזו שנחתמה.`, `✗ The ${dm(b.root.d)} root: the fingerprint you computed differs from the one sealed.`)}</p> : null}
-            {sg?.state === "OK" ? <p className="font-black">{L(`✓ החתימה: השורש של ${dm(sg.d)} חתום במפתח של הרדאר (מזהה ${sg.kid}), המפתח שמפורסם ב־/radar-key.json.`, `✓ The signature: the ${dm(sg.d)} root is signed with the radar's key (id ${sg.kid}), the key published at /radar-key.json.`)}</p> : null}
-            {sg?.state === "BAD" ? <p className="font-black" style={{ color: "#b42318" }}>{L("✗ החתימה שונה מזו שהמפתח שמפורסם נותן לשורש הזה.", "✗ The signature differs from the one the published key gives this root.")}</p> : null}
-            {sg?.state === "OTHER_KEY" ? <p className="font-black" style={{ color: "#b42318" }}>{L(`✗ השורש חתום במפתח ${sg.kid}, והמפתח שמפורסם הוא ${sg.published}.`, `✗ The root is signed with key ${sg.kid}; the published key is ${sg.published}.`)}</p> : null}
-            {sg?.state === "UNSUPPORTED" ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("בדיקת החתימה רצה בדפדפנים עדכניים (כרום, פיירפוקס, ספארי). בדפדפן הזה נבדקו טביעות האצבע בלבד.", "The signature check runs in current browsers (Chrome, Firefox, Safari). In this browser only the fingerprints were checked.")}</p> : null}
-            {signed && !sg ? <p>{L("לא ניתן היה לאמת את החתימה בדפדפן הזה.", "This browser could not verify the signature.")}</p> : null}
-            {!b.root ? <p>{L("חסרים נתונים לאימות הרשומה היומית.", "The daily record could not be verified.")}</p> : null}
-            <p>{L(`מתוך ${b.checked} רשימות עם תוכן פומבי, ${b.matched} התאימו גם לטביעת האצבע וגם לרשומה היומית.`, `Of ${b.checked} lists with public text, ${b.matched} matched both the fingerprint and the daily record.`)}</p>
-            {b.broken.length ? <p className="font-black" style={{ color: "#b42318" }}>{L(`נמצאו הבדלים ברשימות ${b.broken.map(BOOK_NAME).join(", ")}`, `Differences found in ${b.broken.map(BOOK_NAME).join(", ")}`)}</p> : null}
-            {b.unlinked.length ? <p>{L(`ל־${b.unlinked.length} רשימות חסר קישור לרשומה היומית.`, `${b.unlinked.length} lists lack a link to the daily record.`)}</p> : null}
-            {b.unpublished.length ? <p>{L(`התוכן של ${b.unpublished.length} רשימות נוספות אינו פומבי כאן ולכן לא נבדק.`, `The text of ${b.unpublished.length} other lists was unavailable here and could not be checked.`)}</p> : null}
+            <details className="rs-check-details" open={Boolean(!b.root?.ok || b.broken.length || b.unlinked.length || (signed && sg?.state !== "OK"))}>
+              <summary>{L("שלמות הרשומות והחתימה", "Record integrity and signature")}</summary>
+              {b.root ? <p className="font-black">{b.root.ok ? L(`✓ השורש של ${dm(b.root.d)}: טביעת האצבע שחישבת זהה לזו שנחתמה.`, `✓ The ${dm(b.root.d)} root: the fingerprint you computed is the one sealed.`) : L(`✗ השורש של ${dm(b.root.d)}: טביעת האצבע שחישבת שונה מזו שנחתמה.`, `✗ The ${dm(b.root.d)} root: the fingerprint you computed differs from the one sealed.`)}</p> : null}
+              {sg?.state === "OK" ? <p className="font-black">{L(`✓ החתימה: השורש של ${dm(sg.d)} חתום במפתח של הרדאר (מזהה ${sg.kid}), המפתח שמפורסם ב־/radar-key.json.`, `✓ The signature: the ${dm(sg.d)} root is signed with the radar's key (id ${sg.kid}), the key published at /radar-key.json.`)}</p> : null}
+              {sg?.state === "BAD" ? <p className="font-black" style={{ color: "#b42318" }}>{L("✗ החתימה שונה מזו שהמפתח שמפורסם נותן לשורש הזה.", "✗ The signature differs from the one the published key gives this root.")}</p> : null}
+              {sg?.state === "OTHER_KEY" ? <p className="font-black" style={{ color: "#b42318" }}>{L(`✗ השורש חתום במפתח ${sg.kid}, והמפתח שמפורסם הוא ${sg.published}.`, `✗ The root is signed with key ${sg.kid}; the published key is ${sg.published}.`)}</p> : null}
+              {sg?.state === "UNSUPPORTED" ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("בדיקת החתימה רצה בדפדפנים עדכניים (כרום, פיירפוקס, ספארי). בדפדפן הזה נבדקו טביעות האצבע בלבד.", "The signature check runs in current browsers (Chrome, Firefox, Safari). In this browser only the fingerprints were checked.")}</p> : null}
+              {signed && !sg ? <p>{L("לא ניתן היה לאמת את החתימה בדפדפן הזה.", "This browser could not verify the signature.")}</p> : null}
+              {!b.root ? <p>{L("חסרים נתונים לאימות הרשומה היומית.", "The daily record could not be verified.")}</p> : null}
+              <p>{L(`רשימות עם תוכן פומבי שנבדקו: ${b.checked}. התאמות לטביעת האצבע ולרשומה היומית: ${b.matched}.`, `Lists with public text checked: ${b.checked}. Matches to both fingerprint and daily record: ${b.matched}.`)}</p>
+              {b.broken.length ? <p className="font-black" style={{ color: "#b42318" }}>{L(`נמצאו הבדלים ברשימות ${b.broken.map(BOOK_NAME).join(", ")}`, `Differences found in ${b.broken.map(BOOK_NAME).join(", ")}`)}</p> : null}
+              {b.unlinked.length ? <p>{L(`ל־${b.unlinked.length} רשימות חסר קישור לרשומה היומית.`, `${b.unlinked.length} lists lack a link to the daily record.`)}</p> : null}
+              {b.unpublished.length ? <p>{L(`התוכן של ${b.unpublished.length} רשימות נוספות אינו פומבי כאן ולכן לא נבדק.`, `The text of ${b.unpublished.length} other lists was unavailable here and could not be checked.`)}</p> : null}
+            </details>
           </div>
         ) : null}
       </div>

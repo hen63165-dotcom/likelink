@@ -104,3 +104,16 @@ test("a book cannot count as fully verified without a matching daily record and 
   assert.equal(altered.root.ok, false);
   assert.equal(altered.matched, 0);
 });
+
+test("a reproduced miss counts for agreement but never for successful forecasts", () => {
+  const at = "2026-12-01", due = "2026-12-15";
+  const miss = { at, due, gradedAt: due, result: "MISS", base: 100, growth: 20, readings: [[at, 100], [due, 120]] };
+  const hit = { ...miss, result: "HIT", growth: 50, readings: [[at, 100], [due, 150]] };
+  const r = regradeEvidence({ at: due, rule: { hitPct: 50, gradeDays: 14 }, calls: [hit, miss, { result: null }], baseline: { random: [miss] } });
+  assert.equal(r.gradeDays, 14);
+  assert.equal(r.books.fresh.graded, 2);
+  assert.equal(r.books.fresh.hits, 1);
+  assert.equal(r.books.random.hits, 0);
+  assert.equal(r.audit.matched, 3);
+  assert.equal(r.audit.exact, 3);
+});

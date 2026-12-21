@@ -74,7 +74,7 @@ export async function replayMeasurementCoverage(byDay, { budget = 24, seed = "co
   return {
     experimental: true, retrospective: true, metric: "ARCHIVED_OBSERVATION_COVERAGE_ONLY",
     records, callsMade: 0, superiorityProven: false,
-    ...(includeInformation ? { paired: pairedSummary(records, history), weekAudit: audit.arms } : {})
+    ...(includeInformation ? { paired: pairedSummary(records, history), weekAudit: audit.arms, firstSelections: audit.first } : {})
   };
 }
 

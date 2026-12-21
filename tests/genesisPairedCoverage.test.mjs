@@ -136,3 +136,41 @@ test("seven-day audit never substitutes late data, counts each missing condition
     assert.equal(arm.slots,arm.pending+arm.absentDay+arm.noBase+arm.missing+arm.readable);
   }
 });
+
+test("an unreadable first selection is retained even when a repeated pick doubles later", async () => {
+  const { weekAudit } = await import("../research/lib/genesisPairedCoverage.mjs");
+  const audit = weekAudit();
+  const plan = (n, id) => ({ cutoff: day(n), budget: 1, exploration: [], exploitation: [id] });
+  const arms = n => ({
+    baseline: plan(n, "first"), information: plan(n, n === 1 ? "other" : "first"),
+    fixed: plan(n, "first"), learned: plan(n, "first")
+  });
+  const days = {
+    [day(1)]: {o:{first:10, other:5}}, [day(2)]: {o:{first:10, other:0}},
+    [day(3)]: {o:{first:12}}, [day(8)]: {o:{other:11}}, [day(9)]: {o:{first:21}}
+  };
+  audit.grade(arms(1), days, day(9));
+  audit.grade(arms(2), days, day(9));
+  assert.equal(audit.arms.baseline.doubled, 1);
+  assert.deepEqual(audit.first.baseline, {
+    slots: 1, pending: 0, absentDay: 0, noBase: 0, missing: 1, readable: 0,
+    doubled: 0, repeats: 1, nextDayObserved: 1
+  });
+  assert.equal(audit.first.information.doubled, 2, "each plan has its own first observations");
+  assert.equal(audit.first.information.nextDayObserved, 2, "an actual zero is a reading");
+  assert.throws(() => audit.grade(arms(1), days, day(9)), /date order/);
+});
+
+test("first-selection counts reconcile without publishing item IDs or reclassifying earlier misses", async () => {
+  const data = memory(31);
+  const out = await replayMeasurementCoverage(data, { includeInformation: true });
+  for (const [name, stats] of Object.entries(out.firstSelections)) {
+    assert.equal(stats.slots + stats.repeats, out.weekAudit[name].slots);
+    assert.equal(stats.slots, stats.noBase + stats.missing + stats.absentDay + stats.pending + stats.readable);
+    assert.ok(stats.repeats > 0 && stats.nextDayObserved <= stats.slots);
+    assert.ok(stats.doubled <= stats.readable && stats.readable <= out.weekAudit[name].readable);
+  }
+  assert.doesNotMatch(JSON.stringify(out.firstSelections), /7000000000/);
+  assert.deepEqual(out.firstSelections,
+    (await replayMeasurementCoverage(Object.fromEntries(Object.entries(data).reverse()), { includeInformation: true })).firstSelections);
+});
