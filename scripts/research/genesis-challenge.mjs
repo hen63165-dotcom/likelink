@@ -17,6 +17,7 @@ import { sealForwardEvidence } from "../../research/lib/genesisForwardEvidence.m
 import { forwardVerdict, verifyEntry } from "../../research/lib/genesisForwardGrade.mjs";
 import { sensitivity } from "../../research/lib/genesisSensitivity.mjs";
 import { genesisNext, nextLines, nextForward, repeatDiagnosis } from "../../research/lib/genesisNext.mjs";
+import { autopsy, autopsyLines } from "../../research/lib/genesisAutopsy.mjs";
 import { memoryLab, satLines } from "../../research/lib/satisfactionLab.mjs";
 import { OTS_CALENDARS, otsProof, toBase64, hexBytes } from "../../src/lib/growth/radarSeal.js";
 import { evaluationLead } from "../../research/lib/genesisEvaluationLead.mjs";
@@ -114,6 +115,15 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   log(`  EXP-011 compute ${((Date.now() - t1) / 1000).toFixed(0)} s · store calls 0 · protocol sha256 ${nextProtocolHash().slice(0, 16)}…`);
   const { evals: nextEvals, ...nextSummary } = rn;
   writeFileSync(join(workDir, "genesis-next.json"), JSON.stringify({ at: new Date().toISOString(), protocol: nextProtocolHash(), ...nextSummary }, null, 1));
+  // EXP-016, the autopsy: root cause of the loss to the simple method and the deterministic contenders (counts only;
+  // look back, no forward sheet is changed).
+  try {
+    const t2 = Date.now();
+    const ra = autopsy(byDay, { challengeEvals: r.evals });
+    for (const l of autopsyLines(ra)) log(l);
+    log(`  EXP-016 compute ${((Date.now() - t2) / 1000).toFixed(0)} s · store calls 0`);
+    writeFileSync(join(workDir, "genesis-autopsy.json"), JSON.stringify({ at: new Date().toISOString(), ...ra }, null, 1));
+  } catch (e) { log(`  EXP-016 autopsy failed: ${String(e?.message || e).slice(0, 200)}`); }
   // EXP-012 forward: the buyers' satisfaction share the memory keeps daily from 19.12 (counts only).
   const ml = memoryLab(byDay);
   if (ml.pending) log(`  EXP-012 forward (memory): ${ml.valueDays} day(s) with satisfaction values · PENDING (no value day has its outcome day in the memory yet)`);

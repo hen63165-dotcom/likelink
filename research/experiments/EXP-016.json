@@ -1,0 +1,16 @@
+{
+  "id": "EXP-016",
+  "registered": "2026-12-21",
+  "registered_before_any_contender_ran_on_real_data": true,
+  "title": "The GENESIS autopsy: root cause of the loss to the simple method, and deterministic contenders built on the 30-day window",
+  "origin": "The owner, 21.12: study every wrong decision of GENESIS against the methods that beat it; alternative deterministic methods; check whether complexity adds noise; before and after, losses included.",
+  "protocol": "research/lib/genesisAutopsy.mjs (the comment block before the first import)",
+  "protocol_sha256": "3e653f4e8aff482df3cb0f9f8a80e7bf443a2915172a76b422393a3ca3652807",
+  "known_limits": [
+    "The evaluation half was already read for EXP-009, EXP-010 and EXP-011. A lead here is exploratory (LEADS_LOOK_BACK), never a proof.",
+    "The memory holds about 46 days; few winners; wide intervals.",
+    "No forward sheet is changed. A forward test of the chosen contender starts only with the owner's yes."
+  ],
+  "status": "REGISTERED",
+  "results": []
+}
