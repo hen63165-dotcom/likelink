@@ -329,6 +329,7 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState(null);
   const { list, waiting, merged } = useMemo(() => (board?.concepts?.length ? signalsOf(board, lang) : { list: [], waiting: 0, merged: 0 }), [board, lang]);
+  const activeRow = gated || !open ? null : list.find((r) => r.id === open.id) || null;
   const kinds = useMemo(() => kindsOf(list), [list]);
   const shown = useMemo(() => filterSignals(list, { q, kind, market, sort }), [list, q, kind, market, sort]);
 
@@ -336,7 +337,8 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
   useEffect(() => {
     const byId = (id) => list.find((r) => r.ids.includes(id)) || null;
     const fromHash = () => {
-      const id = typeof location !== "undefined" ? decodeURIComponent(location.hash.slice(1)) : "";
+      let id = "";
+      try { if (typeof location !== "undefined") id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
       const r = /^[a-z0-9-]{2,42}$/.test(id) ? byId(id) : null;
       if (r) setOpen(r);
     };
@@ -433,9 +435,9 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
 
       {/* The drawer lives in its own layer on the page body: an ancestor with a transform would otherwise
           hold it inside the page instead of over the screen (seen on a phone, 2.12). */}
-      {open && typeof document !== "undefined" ? createPortal(
+      {activeRow && typeof document !== "undefined" ? createPortal(
         <div className="lx rs-portal" dir={document.documentElement.dir || "rtl"} data-theme={document.querySelector(".lx:not(.rs-portal)")?.getAttribute("data-theme") || undefined}>
-          <SignalDrawer r={open} board={board} onExit={onExit} onClose={() => {
+          <SignalDrawer r={activeRow} board={board} onExit={onExit} onClose={() => {
             setOpen(null);
             try { if (location.hash && list.some((x) => x.ids.includes(decodeURIComponent(location.hash.slice(1))))) history.replaceState(null, "", `${location.pathname}${location.search}#today`); } catch { /* an old browser keeps the address */ }
           }} />
