@@ -2917,12 +2917,18 @@ export function RadarPage({ routeLang = "he" }) {
       return words.every((w) => hay.includes(w));
     });
   }, [concepts, kind, q]);
-  const early = list.filter((c) => c.stage === "EMERGING" || c.stage === "RISING");
-  const measuring = list.filter((c) => c.stage === "UNVERIFIED");
-  const rest = list.filter((c) => c.stage !== "EMERGING" && c.stage !== "RISING" && c.stage !== "UNVERIFIED");
+  const { early, measuring, rest, open } = useMemo(() => {
+    const early = [], measuring = [], rest = [], open = [];
+    for (const c of list) {
+      if (c.stage === "EMERGING" || c.stage === "RISING") early.push(c);
+      else if (c.stage === "UNVERIFIED") measuring.push(c);
+      else rest.push(c);
+      if (c.window === "OPEN") open.push(c);
+    }
+    return { early, measuring, rest, open };
+  }, [list]);
   const record = board?.record;
   const clock = board?.clock;
-  const open = list.filter((c) => c.window === "OPEN");
   const firstResults = concepts.length && concepts.every((c) => c.stage === "UNVERIFIED");
   // The page shows what the radar found on its own (FreshRisers, the verdict); the measured kinds are
   // the radar's own instruments and open only with ?all=1.
