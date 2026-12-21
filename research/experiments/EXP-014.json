@@ -1,0 +1,54 @@
+{
+  "id": "EXP-014",
+  "registered": "2026-12-21",
+  "registered_before_the_ledger_was_computed_on_a_real_record": true,
+  "title": "The GENESIS truth ledger: one predeclared state per capability (GENESIS ABSOLUTE / INFINITY, step 12)",
+  "origin": "The owner's directives GENESIS ABSOLUTE and GENESIS INFINITY (21.12): define victory before development; SUPERIORITY VERIFIED, PARITY VERIFIED, INFERIOR, INCONCLUSIVE, UNVERIFIED, BLOCKED; never fabricate victory, never conceal defeat.",
+  "protocol": "research/lib/genesisTruth.mjs (the comment block before the first export)",
+  "protocol_sha256": "c4cd6157a5070e6af113cdfe6e7667e4ce88770234f20533619467b6a95cf97c",
+  "thresholds": {
+    "alpha": 0.05,
+    "min_decided_mornings": 10,
+    "min_graded_picks_for_parity": 100,
+    "parity_margin_points": 5,
+    "min_raced_calls": 10
+  },
+  "research_targets_not_results": [
+    "The directive's numeric targets (98% task success, 95% consistency, 80% fewer errors than the leading competitor, p95 under 2 s, etc.) are research targets. None is a result. Each needs a task set, a competitor run under the same conditions and a sample size fixed before it is read; none exists yet."
+  ],
+  "competitor_benchmarks_found": {
+    "visa_agentic_commerce_benchmark": "Released 5.11.2026: 22 models, 15 shopping challenges, 57.2% pass overall, best 82.2%, all three attempts passed 34.2% (Visa press release). Its harness was not found public; not reproduced.",
+    "ecomagentbench": "arXiv 2606.17698, EMNLP 2026 Industry: 662 tasks on Amazon products, best of seven models 57.1%. Code and data on GitHub. Reproducing it runs a language-model agent on every task: a model-call spend the owner has not approved (BLOCKED)."
+  },
+  "status": "READ",
+  "results": [
+    {
+      "read_on": "2026-12-21",
+      "board": "2026-12-21T05:50:53.980Z (public board, radar release)",
+      "count": {
+        "SUPERIORITY_VERIFIED": 0,
+        "PARITY_VERIFIED": 0,
+        "INFERIOR": 2,
+        "INCONCLUSIVE": 0,
+        "UNVERIFIED": 8,
+        "BLOCKED": 3
+      },
+      "rows": {
+        "radar-pick-3d": "UNVERIFIED: mornings 1-3-13, diff -2.5 pts [-8.8, 3.9] against the simple ranking",
+        "radar-noise-3d": "UNVERIFIED: 4-2-12, +0.7 pts [-5.7, 7.1]",
+        "radar-pick-7d": "UNVERIFIED: 1-0-12, -0.5 pts",
+        "radar-noise-7d": "UNVERIFIED: 2-0-12, -0.3 pts",
+        "before-google": "UNVERIFIED: ahead 0, behind 0, quiet 5 (5 more already shown at the first reading, counted apart)",
+        "before-rivals": "UNVERIFIED: ahead 0, quiet 2",
+        "genesis-exp-009": "INFERIOR (look back): 42/254 against momentum 48/253",
+        "genesis-exp-011": "INFERIOR (look back): 3/183 against the radar's rule 8/90",
+        "whatsapp-advisor": "BLOCKED",
+        "agentic-benchmark": "BLOCKED",
+        "wholesale-sourcing": "BLOCKED",
+        "deal-verdict": "UNVERIFIED",
+        "customer-outcomes": "UNVERIFIED"
+      },
+      "verdict": "NO SUPERIORITY VERIFIED IN ANY CAPABILITY"
+    }
+  ]
+}
