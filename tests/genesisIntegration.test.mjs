@@ -234,3 +234,18 @@ test("sequential pulse detects abrupt deterioration without treating unknown out
  assert.equal(investigation.regimeShadowSelection,null);
  assert.equal(investigation.productionDecision,null);
 });
+
+test("dual memory preserves valid windows and adapts without future evidence",async()=>{
+ const {replayDualMemoryCoverage}=await import("../research/lib/genesisReplay.mjs");
+ const rows=Array.from({length:120},(_,i)=>({cutoff:day(i),target:day(i+1),slots:20,baseline:10,challenger:i<60?18:2,information:i<60?2:18}));
+ const result=replayDualMemoryCoverage(rows);
+ assert.equal(result.adaptive,1744);
+ assert.equal(result.lifetime,1128);
+ assert.deepEqual(replayDualMemoryCoverage([...rows].reverse()),result);
+ assert.deepEqual(replayDualMemoryCoverage([...rows,{...rows[12],target:"2099-01-01",challenger:0}]),result);
+ assert.throws(()=>replayDualMemoryCoverage([...rows,{...rows[12],challenger:0}]),/duplicate coverage window/);
+ assert.deepEqual(replayDualMemoryCoverage(rows.slice(0,80)).decisions,result.decisions.slice(0,80));
+ assert.equal(result.callsMade,0);
+ assert.equal(result.productionDecision,null);
+ assert.equal(result.superiorityProven,false);
+});
