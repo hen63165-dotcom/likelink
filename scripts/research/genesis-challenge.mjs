@@ -61,7 +61,7 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   const { byDay, months } = loadMemory({ workDir, repo, env, exec });
   log(`genesis challenge: memory months ${months.length} · days ${Object.keys(byDay).length} · protocol sha256 ${protocolHash().slice(0, 16)}…`);
   if (!write && env.GENESIS_COVERAGE_REPLAY === "1") {
-    const { replayMeasurementCoverage, replayAdaptiveCoverage, replayDualMemoryCoverage } = await import("../../research/lib/genesisReplay.mjs");
+    const { replayMeasurementCoverage, replayAdaptiveCoverage, replayDualMemoryCoverage, replayChampionGuard } = await import("../../research/lib/genesisReplay.mjs");
     const adaptiveMode = env.GENESIS_ADAPTIVE_REPLAY === "1";
     const coverage = await replayMeasurementCoverage(byDay,{includeInformation:adaptiveMode});
     const totals = coverage.records.reduce((a,r)=>({baseline:a.baseline+r.baseline,challenger:a.challenger+r.challenger,slots:a.slots+r.slots}),{baseline:0,challenger:0,slots:0});
@@ -73,7 +73,10 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
       const dual=replayDualMemoryCoverage(coverage.records);
       const {decisions:dualDecisions,...dualSummary}=dual;
       log("GENESIS DUAL MEMORY COVERAGE REPLAY "+JSON.stringify({...dualSummary,windows:dualDecisions.length}));
-      return {coverage,adaptive,dual};
+      const guard=replayChampionGuard(coverage.records);
+      const {decisions:guardDecisions,...guardSummary}=guard;
+      log("GENESIS CHAMPION GUARD REPLAY "+JSON.stringify({...guardSummary,windows:guardDecisions.length}));
+      return {coverage,adaptive,dual,guard};
     }
     return coverage;
   }
