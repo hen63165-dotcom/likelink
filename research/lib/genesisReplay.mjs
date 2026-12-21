@@ -120,12 +120,17 @@ export function replayChampionGuard(records){
  const reference=replayAdaptiveCoverage(records);
  const valid=new Map(records.filter(r=>r&&typeof r.cutoff==='string'&&Number.isFinite(Date.parse(r.cutoff))&&new Date(r.cutoff).toISOString().slice(0,10)===r.cutoff&&r.target===new Date(Date.parse(r.cutoff)+86400000).toISOString().slice(0,10)&&Number.isSafeInteger(r.slots)&&r.slots>=1&&r.slots<=24&&['baseline','challenger','information'].every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots)).map(r=>[r.cutoff,r]));
  const ordered=reference.decisions.map(d=>valid.get(d.cutoff));
- let adaptive=0;const decisions=[];
+ let adaptive=0,next=0;const decisions=[];
+ const lifetime={slots:0,challenger:0,information:0},rolling={slots:0,challenger:0,information:0};
+ const accumulate=(tot,p,sign)=>{tot.slots+=sign*p.slots;for(const n of ['challenger','information'])tot[n]+=sign*(p[n]-p.baseline);};
  for(const r of ordered){
-  const mature=ordered.filter(p=>p.target<r.cutoff);
-  const recent=mature.slice(-20);
-  const margin=(rows,n)=>rows.reduce((s,p)=>s+p[n]-p.baseline,0)/Math.max(1,rows.reduce((s,p)=>s+p.slots,0));
-  const candidates=['challenger','information'].filter(n=>recent.length===20&&margin(mature,n)>=0.05&&margin(recent,n)>=0.05).sort((a,b)=>margin(recent,b)-margin(recent,a));
+  while(next<ordered.length&&ordered[next].target<r.cutoff){
+   const p=ordered[next];accumulate(lifetime,p,1);accumulate(rolling,p,1);
+   if(next>=20)accumulate(rolling,ordered[next-20],-1);
+   next++;
+  }
+  const margin=(tot,n)=>tot[n]/Math.max(1,tot.slots);
+  const candidates=['challenger','information'].filter(n=>next>=20&&margin(lifetime,n)>=0.05&&margin(rolling,n)>=0.05).sort((a,b)=>margin(rolling,b)-margin(rolling,a));
   const applied=candidates[0]??'baseline';adaptive+=r[applied];decisions.push({cutoff:r.cutoff,applied});
  }
  return {experimental:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',adaptive,baseline:reference.baseline,slots:reference.slots,decisions,callsMade:0,productionDecision:null,superiorityProven:false};
@@ -138,10 +143,11 @@ export function replayFastGuard(records){
 function fastGuardFromChampion(records,guard){
  const byDay=new Map(records.map(r=>[r?.cutoff,r]));
  const ordered=guard.decisions.map(d=>byDay.get(d.cutoff));
- let adaptive=0,vetoes=0;const decisions=[];
+ let adaptive=0,vetoes=0,next=0;const decisions=[];
  for(let i=0;i<ordered.length;i++){
   const r=ordered[i],candidate=guard.decisions[i].applied;
-  const recent=ordered.slice(0,i).filter(p=>p.target<r.cutoff).slice(-3);
+  while(next<i&&ordered[next].target<r.cutoff)next++;
+  const recent=ordered.slice(Math.max(0,next-3),next);
   const veto=candidate!=='baseline'&&recent.length===3&&recent.every(p=>p[candidate]<p.baseline)&&recent.reduce((s,p)=>s+p.baseline-p[candidate],0)>=0.15*recent.reduce((s,p)=>s+p.slots,0);
   const applied=veto?'baseline':candidate;
   if(veto)vetoes++;
