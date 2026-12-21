@@ -216,3 +216,21 @@ test("regime diagnostic detects reversal, abstains on uncertainty and ignores fu
  assert.equal(reversed.callsMade,0);
  assert.equal(reversed.productionDecision,null);
 });
+
+test("sequential pulse detects abrupt deterioration without treating unknown outcomes as misses",async()=>{
+ const {strategyPulse,strategyRegime}=await import("../research/lib/genesisLearning.mjs");
+ const result=(hits,unknown=0)=>({hits,unknown,misses:20-hits-unknown,total:20});
+ const stable=Array.from({length:56},(_,i)=>({status:"EXPERIMENTAL",outcomeDay:day(i),results:{genesis:result(16),popularity:result(8),momentum:result(6)}}));
+ const changed=stable.map((g,i)=>i>=54?{...g,results:{...g.results,genesis:result(2)}}:g);
+ const uncertain=stable.map((g,i)=>i>=54?{...g,results:{...g.results,genesis:result(2,14)}}:g);
+ assert.equal(strategyPulse(stable,day(56)).state.genesis.alarm,false);
+ assert.equal(strategyPulse(changed,day(55)).state.genesis.alarm,true);
+ assert.equal(strategyRegime(changed,day(55)).shadowSelection,"genesis");
+ assert.equal(strategyPulse(uncertain,day(56)).state.genesis.alarm,false);
+ assert.deepEqual(strategyPulse(changed,day(55)),strategyPulse(changed.slice(0,55),day(55)));
+ const {learningInvestigation}=await import("../research/lib/genesisOpportunity.mjs");
+ const investigation=learningInvestigation(changed,[],day(55));
+ assert.equal(investigation.pulseVeto,true);
+ assert.equal(investigation.regimeShadowSelection,null);
+ assert.equal(investigation.productionDecision,null);
+});
