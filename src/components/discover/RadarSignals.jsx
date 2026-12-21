@@ -56,7 +56,7 @@ export function SignalsHero({ board, line, onExplore, onPlans, children }) {
       <div className="lx-wrap rs-hero-in">
         <p className="rs-kicker"><Radar size={15} aria-hidden="true" /> {L("הרדאר של LikeLink", "LikeLink Radar")}</p>
         <h1 id="rs-title" className="rs-title">{L("גלו מה מבוקש ומה מתחיל לעלות", "Discover demand and emerging trends")}</h1>
-        <p className="rs-for">{L("נתוני שוק לקונים, מוכרים ומותגים.", "Market insights for shoppers, sellers and brands.")}</p>
+        <p className="rs-for">{L("נתוני שוק לקונים, לחנויות אונליין, למותגים וליבואנים בכל העולם.", "Market insights for shoppers, online sellers, brands and importers worldwide.")}</p>
         <p className="rs-line">{line}</p>
         <div className="rs-ctas">
           <button type="button" className="lx-btn lx-btn-ink rs-cta" onClick={onExplore}>{L("לגלות מה קורה היום", "Explore today's signals")}</button>
@@ -384,9 +384,9 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
       </div>
 
       {board === undefined ? <ul className="rs-grid" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <li key={i}><span className="rs-card rs-skel" /></li>)}</ul> : null}
-      {board === null ? <p className="rs-empty">{L("אין כרגע נתונים זמינים.", "Data is currently unavailable.")}</p> : null}
+      {board === null ? <p className="rs-empty">{L("הנתונים כרגע אינם זמינים.", "Data is currently unavailable.")}</p> : null}
 
-      {board && !list.length ? <p className="rs-empty" role="status">{L("אין כרגע מוצרים להצגה.", "No products to display right now.")}</p> : null}
+      {board && !list.length ? <p className="rs-empty" role="status">{L("רשימת המוצרים ריקה כרגע.", "The product list is currently empty.")}</p> : null}
 
       {list.length ? (
         <>
@@ -418,7 +418,7 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
               <button key={id} type="button" aria-pressed={market === id} className={market === id ? "rs-on" : ""} onClick={() => setMarket(id)}>{label}</button>
             ))}
           </div>
-          <p className="rs-count" role="status">{shown.length ? L(`מוצגים ${n(Math.min(shown.length, limit), lang)} מתוך ${n(shown.length, lang)}`, `Showing ${n(Math.min(shown.length, limit), lang)} of ${n(shown.length, lang)}`) : market === "passed" ? L("אין התאמות שעברו את כל הבדיקות בסינון הנוכחי.", "No matches passed every check under the current filters.") : L("לא נמצאו התאמות.", "No matches found.")}</p>
+          <p className="rs-count" role="status">{shown.length ? L(`מוצגים ${n(Math.min(shown.length, limit), lang)} מתוך ${n(shown.length, lang)}`, `Showing ${n(Math.min(shown.length, limit), lang)} of ${n(shown.length, lang)}`) : market === "passed" ? L("בסינון הנוכחי נמצאו 0 מוצרים שעברו את כל הבדיקות.", "0 products passed every check under the current filters.") : L("נמצאו 0 התאמות.", "0 matches found.")}</p>
           {!shown.length ? <button type="button" className="lx-btn lx-btn-ghost" onClick={() => { setQ(""); setKind(""); setMarket("all"); setSort("gap"); setLimit(PAGE); }}>{L("ניקוי סינון", "Clear filters")}</button> : null}
           <ul className="rs-grid">
             {shown.slice(0, limit).map((r) => <SignalCard key={r.id} r={r} board={board} onOpen={setOpen} />)}

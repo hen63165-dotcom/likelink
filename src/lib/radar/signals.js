@@ -371,7 +371,15 @@ export function whyOf(r, lang = "he") {
     const s = pct(r.supplyPct, lang);
     const measured = en ? `Weekly change: orders ${d}, listings ${s}.` : `שינוי שבועי: הזמנות ⁦${d}⁩, מודעות ⁦${s}⁩.`;
     const state = ["UNDERSUPPLIED", "OVERSUPPLIED", "BALANCED"].includes(r.supplyState) ? (r.supplyState === "UNDERSUPPLIED" && r.demandPct > r.supplyPct ? (en ? "Demand is ahead of supply." : "הביקוש מקדים את ההיצע.") : r.supplyState === "OVERSUPPLIED" && r.supplyPct > r.demandPct ? (en ? "Supply is ahead of demand." : "ההיצע מקדים את הביקוש.") : null) : null;
-    out.push(state ? measured + " " + state : measured);
+    const gap = Math.round((r.demandPct - r.supplyPct) * 10) / 10;
+    if (r.supplyState === "UNDERSUPPLIED" && r.demandPct > 0 && r.supplyPct > 0 &&
+        gap > 0 && num(r.gap) === gap) {
+      out.push(en
+        ? `Orders grow ${d} a week while listings grow ${s}: demand is ahead of supply by ${gap} points.`
+        : `ההזמנות עלו ב־⁦${d}⁩ בשבוע ומספר המודעות עלה ב־⁦${s}⁩. הפער הוא ${gap} נקודות אחוז.`);
+    } else {
+      out.push(state ? measured + " " + state : measured);
+    }
   }
   const st = STAGE_LABELS[r.stage];
   if (st) out.push(en ? `Market stage: ${st.en.toLowerCase()}.` : `שלב השוק: ${st.he}.`);
