@@ -2908,12 +2908,18 @@ export function RadarPage({ routeLang = "he" }) {
 
   const concepts = useMemo(() => (board?.concepts || []).filter((c) => !c.waits), [board]);
   const kinds = useMemo(() => [...new Set(concepts.map((c) => c.kind).filter((k) => KINDS[k]))], [concepts]);
-  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const hay = (c) => [c.he, c.en, KINDS[c.kind], ...(c.match || [])].join(" ").toLowerCase();
-  const list = concepts.filter((c) => (!kind || c.kind === kind) && words.every((w) => hay(c).includes(w)));
+  const list = useMemo(() => {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return concepts.filter((c) => {
+      if (kind && c.kind !== kind) return false;
+      if (!words.length) return true;
+      const hay = [c.he, c.en, KINDS[c.kind], ...(c.match || [])].join(" ").toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+  }, [concepts, kind, q]);
   const early = list.filter((c) => c.stage === "EMERGING" || c.stage === "RISING");
   const measuring = list.filter((c) => c.stage === "UNVERIFIED");
-  const rest = list.filter((c) => !early.includes(c) && !measuring.includes(c));
+  const rest = list.filter((c) => c.stage !== "EMERGING" && c.stage !== "RISING" && c.stage !== "UNVERIFIED");
   const record = board?.record;
   const clock = board?.clock;
   const open = list.filter((c) => c.window === "OPEN");
