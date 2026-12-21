@@ -114,3 +114,19 @@ export function replayDualMemoryCoverage(records){
  }
  return {experimental:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',decisions,adaptive,baseline:lifetime.baseline,lifetime:lifetime.adaptive,slots:lifetime.slots,productionDecision:null,callsMade:0,superiorityProven:false};
 }
+
+ // Research-only paired guard: both mature lifetime and recent evidence must favor a challenger.
+export function replayChampionGuard(records){
+ const reference=replayAdaptiveCoverage(records);
+ const valid=new Map(records.filter(r=>r&&typeof r.cutoff==='string'&&Number.isFinite(Date.parse(r.cutoff))&&new Date(r.cutoff).toISOString().slice(0,10)===r.cutoff&&r.target===new Date(Date.parse(r.cutoff)+86400000).toISOString().slice(0,10)&&Number.isSafeInteger(r.slots)&&r.slots>=1&&r.slots<=24&&['baseline','challenger','information'].every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots)).map(r=>[r.cutoff,r]));
+ const ordered=reference.decisions.map(d=>valid.get(d.cutoff));
+ let adaptive=0;const decisions=[];
+ for(const r of ordered){
+  const mature=ordered.filter(p=>p.target<r.cutoff);
+  const recent=mature.slice(-20);
+  const margin=(rows,n)=>rows.reduce((s,p)=>s+p[n]-p.baseline,0)/Math.max(1,rows.reduce((s,p)=>s+p.slots,0));
+  const candidates=['challenger','information'].filter(n=>recent.length===20&&margin(mature,n)>=0.05&&margin(recent,n)>=0.05).sort((a,b)=>margin(recent,b)-margin(recent,a));
+  const applied=candidates[0]??'baseline';adaptive+=r[applied];decisions.push({cutoff:r.cutoff,applied});
+ }
+ return {experimental:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',adaptive,baseline:reference.baseline,slots:reference.slots,decisions,callsMade:0,productionDecision:null,superiorityProven:false};
+}
