@@ -366,12 +366,12 @@ export function marketLine(s, lang = "he") {
 export function whyOf(r, lang = "he") {
   const en = lang === "en";
   const out = [];
-  if (r.demandPct !== null && r.supplyPct !== null) {
+  if (num(r.demandPct) !== null && num(r.supplyPct) !== null) {
     const d = pct(r.demandPct, lang);
     const s = pct(r.supplyPct, lang);
-    if (r.supplyState === "UNDERSUPPLIED") out.push(en ? `Orders grow ${d} a week while listings grow ${s}: demand is ahead of supply by ${r.gap} points.` : `ההזמנות גדלות ב־⁦${d}⁩ בשבוע והמודעות ב־⁦${s}⁩: הביקוש מקדים את ההיצע ב־${r.gap} נקודות.`);
-    else if (r.supplyState === "OVERSUPPLIED") out.push(en ? `Listings grow ${s} a week while orders grow ${d}: supply is ahead of demand.` : `המודעות גדלות ב־⁦${s}⁩ בשבוע וההזמנות ב־⁦${d}⁩: ההיצע מקדים את הביקוש.`);
-    else out.push(en ? `Orders grow ${d} a week and listings ${s}: supply keeps pace with demand.` : `ההזמנות גדלות ב־⁦${d}⁩ בשבוע והמודעות ב־⁦${s}⁩: ההיצע עומד בקצב הביקוש.`);
+    const measured = en ? `Weekly change: orders ${d}, listings ${s}.` : `שינוי שבועי: הזמנות ⁦${d}⁩, מודעות ⁦${s}⁩.`;
+    const state = ["UNDERSUPPLIED", "OVERSUPPLIED", "BALANCED"].includes(r.supplyState) ? (r.supplyState === "UNDERSUPPLIED" && r.demandPct > r.supplyPct ? (en ? "Demand is ahead of supply." : "הביקוש מקדים את ההיצע.") : r.supplyState === "OVERSUPPLIED" && r.supplyPct > r.demandPct ? (en ? "Supply is ahead of demand." : "ההיצע מקדים את הביקוש.") : null) : null;
+    out.push(state ? measured + " " + state : measured);
   }
   const st = STAGE_LABELS[r.stage];
   if (st) out.push(en ? `Market stage: ${st.en.toLowerCase()}.` : `שלב השוק: ${st.he}.`);
