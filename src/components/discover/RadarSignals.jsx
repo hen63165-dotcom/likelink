@@ -55,17 +55,17 @@ export function SignalsHero({ board, line, onExplore, onPlans, children }) {
     <section className="rs-hero" aria-labelledby="rs-title">
       <div className="lx-wrap rs-hero-in">
         <p className="rs-kicker"><Radar size={15} aria-hidden="true" /> {L("הרדאר של LikeLink", "LikeLink Radar")}</p>
-        <h1 id="rs-title" className="rs-title">{L("אותות ביקוש והיצע מוקדמים למסחר המקוון", "Early supply and demand signals for ecommerce")}</h1>
-        <p className="rs-for">{L("לחנויות אונליין, למותגים וליבואנים בכל העולם.", "For online sellers, brands and importers worldwide.")}</p>
+        <h1 id="rs-title" className="rs-title">{L("גלו מה מבוקש ומה מתחיל לעלות", "Discover demand and emerging trends")}</h1>
+        <p className="rs-for">{L("נתוני שוק לקונים, מוכרים ומותגים.", "Market insights for shoppers, sellers and brands.")}</p>
         <p className="rs-line">{line}</p>
         <div className="rs-ctas">
-          <button type="button" className="lx-btn lx-btn-ink rs-cta" onClick={onExplore}>{L("לאותות של היום", "Today's signals")}</button>
+          <button type="button" className="lx-btn lx-btn-ink rs-cta" onClick={onExplore}>{L("לגלות מה קורה היום", "Explore today's signals")}</button>
           <button type="button" className="lx-btn lx-btn-ghost rs-cta" onClick={onPlans}>{L("מסלולים ומחיר", "Plans & pricing")}</button>
         </div>
         <ul className="rs-edges">
           <li><Scale size={18} aria-hidden="true" /><span>{L("פערי ביקוש־היצע: היכן ההזמנות גדלות מהר מהמודעות", "Demand–supply gaps: where orders grow faster than listings")}</span></li>
-          <li><Lock size={18} aria-hidden="true" /><span>{L("כל קביעה ננעלת מראש בביטקוין", "Every call is locked in Bitcoin in advance")}</span></li>
-          <li><ShieldCheck size={18} aria-hidden="true" /><span>{L("כל קביעה נבדקת בפומבי, הפגיעות וההחטאות", "Every call is graded in public, hits and misses")}</span></li>
+          <li><Lock size={18} aria-hidden="true" /><span>{L("תחזיות מתועדות מראש", "Forecasts recorded in advance")}</span></li>
+          <li><ShieldCheck size={18} aria-hidden="true" /><span>{L("תוצאות פתוחות לבדיקה, גם הצלחות וגם טעויות", "Public results, including hits and misses")}</span></li>
         </ul>
 
         {k ? (
