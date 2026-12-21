@@ -71,9 +71,8 @@ export function reviewCoveragePolicies(records,cutoff){
 // Walk-forward archive diagnostic: policy selection uses strictly matured windows.
 export function replayAdaptiveCoverage(records){
  if(!Array.isArray(records))throw new TypeError('invalid records');
- const validDay=d=>typeof d==='string'&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
  const names=['baseline','challenger','information'];
- const ordered=records.filter(r=>r&&validDay(r.cutoff)&&validDay(r.target)&&r.target===new Date(Date.parse(r.cutoff)+86400000).toISOString().slice(0,10)&&Number.isSafeInteger(r.slots)&&r.slots>0&&r.slots<=24&&names.every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots)).sort((a,b)=>a.cutoff.localeCompare(b.cutoff));
+ const ordered=validatedCoverageRows(records).sort((a,b)=>a.cutoff.localeCompare(b.cutoff));
  if(new Set(ordered.map(r=>r.cutoff)).size!==ordered.length)throw new Error('duplicate coverage window');
  const decisions=[],matureTotals={baseline:0,challenger:0,information:0};
  let baseline=0,adaptive=0,slots=0,abstentions=0,matureSlots=0,nextMature=0;
@@ -116,9 +115,10 @@ export function replayDualMemoryCoverage(records){
 }
 
  // Research-only paired guard: both mature lifetime and recent evidence must favor a challenger.
-function validCoverageRows(records){
- return new Map(records.filter(r=>r&&typeof r.cutoff==='string'&&Number.isFinite(Date.parse(r.cutoff))&&new Date(r.cutoff).toISOString().slice(0,10)===r.cutoff&&r.target===new Date(Date.parse(r.cutoff)+86400000).toISOString().slice(0,10)&&Number.isSafeInteger(r.slots)&&r.slots>=1&&r.slots<=24&&['baseline','challenger','information'].every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots)).map(r=>[r.cutoff,r]));
+function validatedCoverageRows(records){
+ return records.filter(r=>r&&typeof r.cutoff==='string'&&Number.isFinite(Date.parse(r.cutoff))&&new Date(r.cutoff).toISOString().slice(0,10)===r.cutoff&&r.target===new Date(Date.parse(r.cutoff)+86400000).toISOString().slice(0,10)&&Number.isSafeInteger(r.slots)&&r.slots>=1&&r.slots<=24&&['baseline','challenger','information'].every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots)).slice();
 }
+function validCoverageRows(records){return new Map(validatedCoverageRows(records).map(r=>[r.cutoff,r]));}
 
 export function replayChampionGuard(records){
  const reference=replayAdaptiveCoverage(records);
