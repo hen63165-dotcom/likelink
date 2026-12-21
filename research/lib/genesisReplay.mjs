@@ -116,9 +116,13 @@ export function replayDualMemoryCoverage(records){
 }
 
  // Research-only paired guard: both mature lifetime and recent evidence must favor a challenger.
+function validCoverageRows(records){
+ return new Map(records.filter(r=>r&&typeof r.cutoff==='string'&&Number.isFinite(Date.parse(r.cutoff))&&new Date(r.cutoff).toISOString().slice(0,10)===r.cutoff&&r.target===new Date(Date.parse(r.cutoff)+86400000).toISOString().slice(0,10)&&Number.isSafeInteger(r.slots)&&r.slots>=1&&r.slots<=24&&['baseline','challenger','information'].every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots)).map(r=>[r.cutoff,r]));
+}
+
 export function replayChampionGuard(records){
  const reference=replayAdaptiveCoverage(records);
- const valid=new Map(records.filter(r=>r&&typeof r.cutoff==='string'&&Number.isFinite(Date.parse(r.cutoff))&&new Date(r.cutoff).toISOString().slice(0,10)===r.cutoff&&r.target===new Date(Date.parse(r.cutoff)+86400000).toISOString().slice(0,10)&&Number.isSafeInteger(r.slots)&&r.slots>=1&&r.slots<=24&&['baseline','challenger','information'].every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots)).map(r=>[r.cutoff,r]));
+ const valid=validCoverageRows(records);
  const ordered=reference.decisions.map(d=>valid.get(d.cutoff));
  let adaptive=0,next=0;const decisions=[];
  const lifetime={slots:0,challenger:0,information:0},rolling={slots:0,challenger:0,information:0};
@@ -141,7 +145,7 @@ export function replayFastGuard(records){
  return fastGuardFromChampion(records,replayChampionGuard(records));
 }
 function fastGuardFromChampion(records,guard){
- const byDay=new Map(records.map(r=>[r?.cutoff,r]));
+ const byDay=validCoverageRows(records);
  const ordered=guard.decisions.map(d=>byDay.get(d.cutoff));
  let adaptive=0,vetoes=0,next=0;const decisions=[];
  for(let i=0;i<ordered.length;i++){
@@ -159,7 +163,7 @@ function fastGuardFromChampion(records,guard){
  // Paired diagnostics, not a significance test or a live coverage claim.
 export function coverageRiskDiagnostics(records){
  const guard=replayChampionGuard(records),fast=fastGuardFromChampion(records,guard);
- const map=new Map(records.map(r=>[r?.cutoff,r]));
+ const map=validCoverageRows(records);
  const policies=['challenger','information','champion','fast'];
  const stats=Object.fromEntries(policies.map(n=>[n,{wins:0,ties:0,losses:0,net:0,worstDay:0,maxDrawdown:0,peak:0}]));
  for(let i=0;i<fast.decisions.length;i++){
