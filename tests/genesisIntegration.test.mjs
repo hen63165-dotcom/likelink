@@ -249,3 +249,19 @@ test("dual memory preserves valid windows and adapts without future evidence",as
  assert.equal(result.productionDecision,null);
  assert.equal(result.superiorityProven,false);
 });
+
+test("champion guard uses mature paired evidence and rejects losing challengers",async()=>{
+ const {replayChampionGuard}=await import("../research/lib/genesisReplay.mjs");
+ const rows=Array.from({length:80},(_,i)=>({cutoff:day(i),target:day(i+1),slots:20,baseline:10,challenger:4,information:18}));
+ const result=replayChampionGuard(rows);
+ assert.equal(result.adaptive,21*10+59*18);
+ assert.equal(result.baseline,800);
+ assert.equal(result.decisions[20].applied,"baseline");
+ assert.equal(result.decisions[21].applied,"information");
+ assert.deepEqual(result.decisions.slice(0,40),replayChampionGuard(rows.slice(0,40)).decisions);
+ assert.deepEqual(result,replayChampionGuard([...rows].reverse()));
+ assert.equal(replayChampionGuard(rows.map(r=>({...r,information:3}))).adaptive,800);
+ assert.equal(result.productionDecision,null);
+ assert.equal(result.callsMade,0);
+ assert.equal(result.superiorityProven,false);
+});
