@@ -290,6 +290,7 @@ function SignalCard({ r, board, onOpen }) {
   const gate = CARD_GATES.has(r.gateWhy) ? GATE_LABELS[r.gateWhy] : null;
   const seal = sealOf(board, r.ids);
   const Arrow = he ? ArrowLeft : ArrowRight;
+  const reason = whyOf(r, lang)[0];
   return (
     <li>
       <button type="button" className="rs-card" onClick={() => onOpen(r)} aria-haspopup="dialog">
@@ -302,6 +303,7 @@ function SignalCard({ r, board, onOpen }) {
           {mk ? <Badge tone={mk.tone}>{L(mk.he, mk.en)}</Badge> : <Badge>{L("בתחילת מדידה", "Early readings")}</Badge>}
           {gate ? <Badge tone={gate.tone}>{L(gate.he, gate.en)}</Badge> : null}
         </span>
+        {reason ? <span className="rs-card-kind" style={{ whiteSpace: "normal", lineHeight: 1.5 }}>{reason}</span> : null}
         <span className="rs-card-kpis">
           <span><span className="rs-k">{L("הזמנות בשבוע", "Orders / week")}</span><span className="rs-v">{isolate(pct(r.demandPct, lang))}</span></span>
           <span><span className="rs-k">{L("מודעות בשבוע", "Listings / week")}</span><span className="rs-v">{isolate(pct(r.supplyPct, lang))}</span></span>
