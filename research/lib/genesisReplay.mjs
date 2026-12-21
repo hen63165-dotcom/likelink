@@ -97,16 +97,20 @@ export function replayAdaptiveCoverage(records){
 // Shadow comparison only. Recent evidence must mature before it can influence selection.
 export function replayDualMemoryCoverage(records){
  const lifetime=replayAdaptiveCoverage(records);
- const ordered=lifetime.decisions.map(d=>records.find(r=>r.cutoff===d.cutoff&&r.target===d.target));
- const decisions=[];let adaptive=0;
+ const byCutoff=new Map(records.filter(r=>r&&typeof r.cutoff==='string'&&typeof r.target==='string'&&Number.isSafeInteger(r.slots)&&r.slots>=1&&r.slots<=24&&['baseline','challenger','information'].every(n=>Number.isSafeInteger(r[n])&&r[n]>=0&&r[n]<=r.slots)).map(r=>[r.cutoff,r]));
+ const ordered=lifetime.decisions.map(d=>byCutoff.get(d.cutoff));
+ const names=['baseline','challenger','information'], totals={baseline:0,challenger:0,information:0};
+ const decisions=[];let adaptive=0,left=0,right=0,slots=0;
  for(const [i,r] of ordered.entries()){
   const boundary=new Date(Date.parse(r.cutoff)-28*86400000).toISOString().slice(0,10);
-  const recent=reviewCoveragePolicies(ordered.filter(p=>p.target>=boundary&&p.target<r.cutoff),r.cutoff);
+  while(right<ordered.length&&ordered[right].target<r.cutoff){const p=ordered[right++];slots+=p.slots;for(const n of names)totals[n]+=p[n];}
+  while(left<right&&ordered[left].target<boundary){const p=ordered[left++];slots-=p.slots;for(const n of names)totals[n]-=p[n];}
+  const ranked=[...names].sort((a,b)=>totals[b]-totals[a]);
+  const recent=right-left>=20&&slots&&totals[ranked[0]]/slots-totals[ranked[1]]/slots>=0.05?ranked[0]:null;
   const historical=lifetime.decisions[i].selected;
-  const selected=recent.windows>=20?recent.shadowSelection:historical;
-  const applied=selected??'baseline';
-  adaptive+=r[applied];
-  decisions.push({cutoff:r.cutoff,selected,applied,historical,recent:recent.shadowSelection,adaptive:r[applied]});
+  const selected=right-left>=20?recent:historical;
+  const applied=selected??'baseline';adaptive+=r[applied];
+  decisions.push({cutoff:r.cutoff,selected,applied,historical,recent,adaptive:r[applied]});
  }
  return {experimental:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',decisions,adaptive,baseline:lifetime.baseline,lifetime:lifetime.adaptive,slots:lifetime.slots,productionDecision:null,callsMade:0,superiorityProven:false};
 }
