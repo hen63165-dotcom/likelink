@@ -380,7 +380,9 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
       </div>
 
       {board === undefined ? <ul className="rs-grid" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <li key={i}><span className="rs-card rs-skel" /></li>)}</ul> : null}
-      {board === null ? <p className="rs-empty">{L("הקריאה הראשונה בדרך. האותות יופיעו כאן אחריה.", "The first reading is on its way. The signals show here after it.")}</p> : null}
+      {board === null ? <p className="rs-empty">{L("אין כרגע נתונים זמינים.", "Data is currently unavailable.")}</p> : null}
+
+      {board && !list.length ? <p className="rs-empty" role="status">{L("אין כרגע מוצרים להצגה.", "No products to display right now.")}</p> : null}
 
       {list.length ? (
         <>
@@ -412,7 +414,8 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
               <button key={id} type="button" aria-pressed={market === id} className={market === id ? "rs-on" : ""} onClick={() => setMarket(id)}>{label}</button>
             ))}
           </div>
-          <p className="rs-count" role="status">{shown.length ? L(`מוצגים ${n(Math.min(shown.length, limit), lang)} מתוך ${n(shown.length, lang)}`, `Showing ${n(Math.min(shown.length, limit), lang)} of ${n(shown.length, lang)}`) : market === "passed" ? L("בקריאה הזאת כל הסוגים עוד בבדיקה. הסוג הראשון שיעבור את כל הבדיקות יופיע כאן ראשון.", "In this reading every kind is still under review. The first kind that passes every check shows here first.") : L("נסו מילה אחרת או ״הכול״.", "Try another word or All.")}</p>
+          <p className="rs-count" role="status">{shown.length ? L(`מוצגים ${n(Math.min(shown.length, limit), lang)} מתוך ${n(shown.length, lang)}`, `Showing ${n(Math.min(shown.length, limit), lang)} of ${n(shown.length, lang)}`) : market === "passed" ? L("אין התאמות שעברו את כל הבדיקות בסינון הנוכחי.", "No matches passed every check under the current filters.") : L("לא נמצאו התאמות.", "No matches found.")}</p>
+          {!shown.length ? <button type="button" className="lx-btn lx-btn-ghost" onClick={() => { setQ(""); setKind(""); setMarket("all"); setSort("gap"); setLimit(PAGE); }}>{L("ניקוי סינון", "Clear filters")}</button> : null}
           <ul className="rs-grid">
             {shown.slice(0, limit).map((r) => <SignalCard key={r.id} r={r} board={board} onOpen={setOpen} />)}
           </ul>
