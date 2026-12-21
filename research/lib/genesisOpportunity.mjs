@@ -2,7 +2,7 @@ import {commercialDNA} from './genesisCommercialDNA.mjs';
 import {rowsFromMemory} from './genesisMemory.mjs';
 import {prepareSheet} from './genesisProtocol.mjs';
 import {failureMemory,failureHypotheses} from './genesisFailureMemory.mjs';
-import {chooseStrategy,strategyRegime,strategyDriftBounds} from './genesisLearning.mjs';
+import {chooseStrategy,strategyRegime,strategyDriftBounds,strategyPulse} from './genesisLearning.mjs';
 import {createHash} from 'node:crypto';
 // Research only. Grades and comparable price status require independent caller verification.
 export function opportunityExperiment(byDay,cutoff,{grades=[],failureRecords=[],comparablePrices=false}={}){
@@ -43,10 +43,13 @@ export function learningInvestigation(grades,failureRecords,cutoff){
  const learning=regime.lifetime;
  const drift=strategyDriftBounds(regime);
  const deteriorating=drift.some(d=>d.strategy===regime.shadowSelection&&d.status==='OBSERVED_DETERIORATION');
+ const pulse=strategyPulse(grades,cutoff);
+ const pulseVeto=Boolean(regime.shadowSelection&&pulse.state[regime.shadowSelection]?.alarm);
  const diagnosis=failureHypotheses(failureRecords,cutoff);
  return {experimental:true,learning,diagnosis,regime,
  drift,
- regimeShadowSelection:deteriorating?null:regime.shadowSelection,
+ pulse,pulseVeto,
+ regimeShadowSelection:deteriorating||pulseVeto?null:regime.shadowSelection,
  regimeDriftVeto:deteriorating,
  selectedDiagnosis:diagnosis.hypotheses.find(h=>h.strategy===learning.selected)??null,
  // Shadow challenger abstains unless the advantage survives all unknown outcomes.
@@ -62,7 +65,7 @@ export async function investigateMeasurementPriority(profiles,options,{grades=[]
  const {planMeasurements,compareMeasurementPlans}=await import('./genesisHunter.mjs');
  const baseline=planMeasurements(profiles,options);
  const needsCoverage=investigation.diagnosis.hypotheses.some(h=>h.missingShare>0);
- const needsDriftReview=investigation.regimeDriftVeto||investigation.regime.status==='STRATEGY_REVERSAL';
+ const needsDriftReview=investigation.pulseVeto||investigation.regimeDriftVeto||investigation.regime.status==='STRATEGY_REVERSAL';
  const comparison=(needsCoverage||needsDriftReview)&&feedback?compareMeasurementPlans(profiles,options,feedback):null;
  return {experimental:true,investigation,baseline,comparison,reviewReasons:[...(needsCoverage?['MISSING_EVIDENCE']:[]),...(needsDriftReview?['STRATEGY_DRIFT']:[])],callsMade:0,productionDecision:null,superiorityProven:false};
 }
