@@ -117,3 +117,31 @@ test("a reproduced miss counts for agreement but never for successful forecasts"
   assert.equal(r.audit.matched, 3);
   assert.equal(r.audit.exact, 3);
 });
+
+test("the public hit count includes late hits, while the on-time result requires matching numbers", () => {
+  const at = "2026-11-20", due = "2026-12-04", later = "2026-12-06";
+  const hit = { at, due, gradedAt:due, result:"HIT", base:100, growth:50, readings:[[at,100],[due,150]] };
+  const miss = { ...hit, result:"MISS", growth:25, readings:[[at,100],[due,125]] };
+  const late = { ...hit, gradedAt:later, readings:[[at,100],[later,150]] };
+  const ev = { at:later, rule:{hitPct:50,gradeDays:14}, calls:[hit,miss,late],
+    baseline:{ naive:[{...hit,rebuilt:"2026-11-25"}], random:[hit] } };
+  const result = regradeEvidence(ev);
+  assert.equal(result.books.fresh.hits, 2);
+  assert.deepEqual(result.timing, {onTime:2, onTimeHits:1, lateHits:1, sharedDays:0});
+  ev.calls.push({...late, growth:51}, {...hit,readings:[]}, {...hit,result:"MISS"}, {...hit,base:99});
+  assert.deepEqual(regradeEvidence(ev).timing, result.timing);
+});
+
+test("only distinct common dates count and all three groups need verified unreconstructed results", () => {
+  const at = "2026-11-20", due = "2026-12-04", later = "2026-12-05";
+  const hit = { at, due, gradedAt:due, result:"HIT", base:100, growth:50, readings:[[at,100],[due,150]] };
+  const other = { ...hit, at:"2026-11-21", due:later, gradedAt:later, readings:[["2026-11-21",100],[later,150]] };
+  const shared = (naive,random=[hit]) => regradeEvidence({ at:later, rule:{hitPct:50,gradeDays:14},
+    calls:[hit,hit,other], baseline:{naive,random} }).timing.sharedDays;
+  assert.equal(shared([hit,hit]), 1);
+  assert.equal(shared([other]), 0);
+  assert.equal(shared([hit,other],[hit,other]), 2);
+  for (const patch of [{rebuilt:later},{gradedAt:later},{gradedAt:null},{growth:51},{readings:[]}])
+    assert.equal(shared([{...hit,...patch}]), 0);
+  assert.equal(shared([hit],[]), 0);
+});

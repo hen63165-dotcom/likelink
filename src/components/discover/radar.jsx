@@ -2195,6 +2195,7 @@ function VerifyYourself({ board }) {
   const signed = Boolean(RADAR_KEY && board.ledger?.sig);
   const a = g?.audit;
   const fresh = g?.books.fresh;
+  const timing = g?.timing;
   const groups = g ? [
     [L("הרדאר", "Radar"), fresh], [L("דירוג פשוט", "Simple ranking"), g.books.naive],
     [L("בחירה אקראית", "Random selection"), g.books.random],
@@ -2219,6 +2220,16 @@ function VerifyYourself({ board }) {
                   {L("תחזיות הרדאר למוצרים חדשים עמדו ביעד לפי הרישום הפומבי.", "radar forecasts for new products met the target in the public record.")}
                 </p>
               ) : <p>{L("עוד אין תחזיות מדורגות של הרדאר למוצרים חדשים.", "No new-product forecasts have been graded yet.")}</p>}
+              {fresh.graded > 0 && g.gradeDays && timing ? (
+                <p className="font-bold">
+                  {timing.onTime ? L(
+                    `מתוך ${timing.onTime} תחזיות שאומתו במדידה ביום היעד, ${timing.onTimeHits} הצליחו.`,
+                    `${timing.onTimeHits} of ${timing.onTime} forecasts verified with a reading on the due date met the target.`
+                  ) : L("עדיין אין תוצאות מאומתות מיום היעד.", "No results verified on the due date yet.")}
+                  {timing.lateHits === 1 ? L(" הצלחה אחת אומתה באיחור.", " One hit was verified late.") :
+                    timing.lateHits > 1 ? L(` עוד ${timing.lateHits} הצלחות אומתו באיחור.`, ` Another ${timing.lateHits} hits were verified late.`) : null}
+                </p>
+              ) : null}
               <p>{L(`היעד הוא עלייה של לפחות ${g.hitPct}% בהזמנות${g.gradeDays ? " אחרי " + g.gradeDays + " יום" : ""}. אם חסרה מדידה ביום היעד, נבדקת הקריאה הראשונה אחריו.`,
                 `The target is at least ${g.hitPct}% order growth${g.gradeDays ? " after " + g.gradeDays + " days" : ""}. If the due-day reading is missing, the first later reading counts.`)}</p>
               <p className="mt-3 font-black">{L(`הצלחנו לשחזר ${a.matched} מתוך ${a.graded} תוצאות, כולל החמצות וקבוצות ההשוואה.`, `We reproduced ${a.matched} of ${a.graded} outcomes, including misses and comparison groups.`)}</p>
@@ -2236,6 +2247,13 @@ function VerifyYourself({ board }) {
             {a?.graded ? (
               <details className="rs-check-details">
                 <summary>{L("פירוט לפי קבוצות", "Results by group")}</summary>
+                {groups.length === 3 && g.gradeDays && timing ? (
+                  <p className="mt-2">{timing.sharedDays
+                    ? L(`ימי בחירה משותפים לשלוש הקבוצות עם תוצאות מאומתות בזמן וללא שחזור בדיעבד: ${timing.sharedDays}.`,
+                      `Shared selection dates with verified on-time results in all three groups, excluding reconstructed picks: ${timing.sharedDays}.`)
+                    : L("עדיין אין יום בחירה משותף לשלוש הקבוצות עם תוצאות מאומתות בזמן וללא שחזור בדיעבד. אין בסיס לדירוג השיטות.",
+                      "The three groups have no shared selection date with verified on-time results after excluding reconstructed picks. It is too early to rank them.")}</p>
+                ) : null}
                 <table>
                   <caption>{L("בכל קבוצה נבדקו מוצרים ומועדים שעשויים להיות שונים.", "Products and dates may differ between groups.")}</caption>
                   <thead><tr>

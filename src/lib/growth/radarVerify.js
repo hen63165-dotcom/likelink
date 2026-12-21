@@ -100,6 +100,8 @@ export function regradeEvidence(ev) {
   const gradeDays = Number.isSafeInteger(ev.rule.gradeDays) && ev.rule.gradeDays > 0 ? ev.rule.gradeDays : null;
   const books = { fresh: ev.calls, naive: ev.baseline?.naive ?? [], random: ev.baseline?.random ?? [] };
   const out = {};
+  const days = { fresh: new Set(), naive: new Set(), random: new Set() };
+  const timing = { onTime: 0, onTimeHits: 0, lateHits: 0, sharedDays: 0 };
   // A matching HIT/MISS does not verify a numeric growth rate or its start and end dates.
   const audit = { graded: 0, matched: 0, late: 0, unreadable: 0, baseChecked: 0, baseDiff: 0,
     growthChecked: 0, growthDiff: 0, exact: 0 };
@@ -127,10 +129,22 @@ export function regradeEvidence(ev) {
       }
       const windowMatches = gradeDays !== null &&
         validDay(c.at) && Date.parse(c.due) - Date.parse(c.at) === gradeDays * 86400000;
-      if (windowMatches && g.result === c.result && base?.value === c.base &&
-          g.growth === c.growth && g.on === c.due) audit.exact++;
+      // Keep the published rule (which allows late readings) and report
+      // independently reproducible, on-schedule results alongside it.
+      if (windowMatches && g.result === c.result && base?.value === c.base && g.growth === c.growth) {
+        if (g.on === c.due) {
+          audit.exact++;
+          if (k === "fresh") {
+            timing.onTime++;
+            if (g.result === "HIT") timing.onTimeHits++;
+          }
+          // A reconstructed pick is evidence, but not a concurrent forecast.
+          if (c.rebuilt == null && c.gradedAt === c.due) days[k].add(c.at);
+        } else if (k === "fresh" && g.result === "HIT") timing.lateHits++;
+      }
     }
     out[k] = t;
   }
-  return { at: ev.at ?? null, hitPct, gradeDays, books: out, audit };
+  for (const day of days.fresh) if (days.naive.has(day) && days.random.has(day)) timing.sharedDays++;
+  return { at: ev.at ?? null, hitPct, gradeDays, books: out, audit, timing };
 }
