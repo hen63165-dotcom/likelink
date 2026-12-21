@@ -93,3 +93,20 @@ export function replayAdaptiveCoverage(records){
  }
  return {experimental:true,retrospective:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',decisions,baseline,adaptive,slots,abstentions,delta:slots?(adaptive-baseline)/slots:null,productionDecision:null,callsMade:0,superiorityProven:false};
 }
+
+// Shadow comparison only. Recent evidence must mature before it can influence selection.
+export function replayDualMemoryCoverage(records){
+ const lifetime=replayAdaptiveCoverage(records);
+ const ordered=lifetime.decisions.map(d=>records.find(r=>r.cutoff===d.cutoff&&r.target===d.target));
+ const decisions=[];let adaptive=0;
+ for(const [i,r] of ordered.entries()){
+  const boundary=new Date(Date.parse(r.cutoff)-28*86400000).toISOString().slice(0,10);
+  const recent=reviewCoveragePolicies(ordered.filter(p=>p.target>=boundary&&p.target<r.cutoff),r.cutoff);
+  const historical=lifetime.decisions[i].selected;
+  const selected=recent.windows>=20?recent.shadowSelection:historical;
+  const applied=selected??'baseline';
+  adaptive+=r[applied];
+  decisions.push({cutoff:r.cutoff,selected,applied,historical,recent:recent.shadowSelection,adaptive:r[applied]});
+ }
+ return {experimental:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',decisions,adaptive,baseline:lifetime.baseline,lifetime:lifetime.adaptive,slots:lifetime.slots,productionDecision:null,callsMade:0,superiorityProven:false};
+}
