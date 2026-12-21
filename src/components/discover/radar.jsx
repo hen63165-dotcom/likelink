@@ -2193,32 +2193,56 @@ function VerifyYourself({ board }) {
   const g = state?.regrade;
   const sg = state?.sig;
   const signed = Boolean(RADAR_KEY && board.ledger?.sig);
-  const side = (t, he, en) => (t?.graded ? L(`${he}: ${t.matched} מתוך ${t.graded} ציונים יצאו זהים${t.differ.length ? `, ${t.differ.length} שונים` : ""}${t.unreadable ? `, ${t.unreadable} בלי הקריאה של יום הבדיקה בקובץ` : ""}.`, `${en}: ${t.matched} of ${t.graded} grades came out the same${t.differ.length ? `, ${t.differ.length} different` : ""}${t.unreadable ? `, ${t.unreadable} without the due day's reading in the file` : ""}.`) : null);
+  const a = g?.audit;
+  const side = (t, he, en) => t?.graded ? L(
+    `${he} · שוחזרו ${t.matched} מתוך ${t.graded} סיווגים. ${t.differ.length} שונים, ${t.unreadable} חסרים.`,
+    `${en} · ${t.matched} of ${t.graded} outcomes matched. ${t.differ.length} differed, ${t.unreadable} unavailable.`
+  ) : null;
   return (
-    <section className="lx-wrap mt-6" id="verify">
+    <section className="lx-wrap mt-6" id="verify" tabIndex={-1} aria-labelledby="verify-title">
       <div className="lx-card lx-rdr-panel p-5">
-        <h2 className="text-[20px] font-black"><RIcon e="🔁" />{L("🔁 לבדוק בעצמך", "🔁 Check it yourself")}</h2>
-        <p className="mt-1 text-[14px] leading-6">{L("בלחיצה אחת הדפדפן שלך עושה את הבדיקה, בלי לסמוך על הרדאר: הוא מחשב מחדש את טביעת האצבע של כל ספר חתום ומשווה לשורש של היום שנחתם בביטקוין, ואחר כך נותן מחדש ציון לכל קביעה שנבדקה, מתוך ספירות ההזמנות של החנות עצמה, לפי הכלל שכתוב בקובץ.", "In one click your own browser does the check, trusting nothing the radar says: it recomputes every sealed book's fingerprint against the day's root sealed in Bitcoin, then grades every graded call again from the store's own order counts, by the rule written in the file.")}</p>
-        {signed ? <p className="mt-1 text-[13px] leading-6">{L(`✍️ כל שורש יומי חתום גם במפתח הפרטי של הרדאר, שקיים רק בריצה שלו. ביטקוין מוכיח מתי השורש נוצר, והחתימה מוכיחה שהרדאר אמר אותו. המפתח הציבורי (מזהה ${RADAR_KEY.kid}) מפורסם בכתובת /radar-key.json.`, `✍️ Every day's root is also signed with the radar's private key, which exists only in its own run. Bitcoin proves when the root existed; the signature proves the radar said it. The public key (id ${RADAR_KEY.kid}) is published at /radar-key.json.`)}</p> : null}
-        <button type="button" className="lx-btn mt-3" onClick={run} disabled={state?.busy}>{state?.busy ? L("בודק…", "Checking…") : L("🔁 לבדוק עכשיו", "🔁 Check now")}</button>
-        {state?.failed ? <p className="mt-2 text-[13px] font-bold">{L("הבדיקה נעצרה בדפדפן הזה. אפשר לנסות שוב, או להוריד את הקבצים מהספר המלא.", "The check stopped in this browser. Try again, or download the files from the complete ledger.")}</p> : null}
+        <h2 id="verify-title" className="text-[20px] font-black">{L("בדיקת התחזיות לפי נתוני ההזמנות", "Check forecasts against order counts")}</h2>
+        <p className="mt-1 text-[14px] leading-6">{L("הדפדפן מחשב מחדש את התוצאות לפי הנתונים שפורסמו. הבדיקה כוללת גם תחזיות שהחמיצו.", "Your browser recalculates the published results, including forecasts that missed.")}</p>
+        <form id="radar-proof-check" onSubmit={(e) => { e.preventDefault(); if (!state?.busy) run(); }}>
+          <button type="submit" className="lx-btn mt-3" disabled={state?.busy}>{state?.busy ? L("בודקים…", "Checking…") : state ? L("בדיקה חוזרת", "Check again") : L("בדיקה עכשיו", "Check now")}</button>
+        </form>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          {state?.busy ? <p>{L("משווים את התחזיות למדידות…", "Comparing forecasts with readings…")}</p> : null}
+          {state?.failed ? <p className="mt-2 text-[13px] font-bold">{L("הבדיקה נעצרה בדפדפן הזה. אפשר לנסות שוב.", "The check stopped in this browser. Try again.")}</p> : null}
+          {b && !g ? <p>{L("קובץ הנתונים לא זמין לבדיקה כרגע.", "The evidence file is currently unavailable for verification.")}</p> : null}
+          {a?.graded ? (
+            <div className="rs-checked text-[15px] leading-6">
+              <p className="font-black">{L(`סיווג התוצאה שוחזר ב־${a.matched} מתוך ${a.graded} מקרים.`, `The hit or miss label matched in ${a.matched} of ${a.graded} cases.`)}</p>
+              <p>{L(`ב־${a.exact} מקרים התאימו גם נתון הפתיחה, אחוז השינוי ומועד המדידה.`, `In ${a.exact} cases the starting count, growth and measurement day also matched.`)}</p>
+              <p>{L(`מדידות באיחור: ${a.late}. פערים בנתוני הפתיחה: ${a.baseDiff}. פערים באחוז השינוי: ${a.growthDiff}.`, `Late readings: ${a.late}. Starting counts that differed: ${a.baseDiff}. Growth rates that differed: ${a.growthDiff}.`)}</p>
+              {a.unreadable || a.baseChecked < a.graded || a.growthChecked < a.graded ? (
+                <p>{L(`חסרים לבדיקה: ${a.graded - a.baseChecked} נתוני פתיחה, ${a.unreadable} מדידות סיום ו־${a.graded - a.growthChecked} שיעורי שינוי.`, `Unavailable for checking: ${a.graded - a.baseChecked} starting counts, ${a.unreadable} end readings and ${a.graded - a.growthChecked} growth rates.`)}</p>
+              ) : null}
+              {g.at && g.at !== board.ledger.d ? <p>{L(`קובץ הנתונים מ־${dm(g.at)}. תאריך הרשומה החתומה שונה.`, `The data file is dated ${dm(g.at)}. The signed record has a different date.`)}</p> : null}
+            </div>
+          ) : g ? <p>{L("עדיין אין תוצאות שאפשר לבדוק.", "No graded results are available yet.")}</p> : null}
+        </div>
         {b ? (
           <div className="mt-3 text-[14px] leading-6">
+            {a?.graded ? (
+              <>
+                <p className="font-bold">{L("התאמה לרישום לפי קבוצה", "Agreement with the record by group")}</p>
+                {[side(g.books.fresh, "תחזיות הרדאר", "Radar"), side(g.books.naive, "דירוג פשוט", "Simple ranking"), side(g.books.random, "בחירה אקראית", "Random selection")].filter(Boolean).map((t) => <p key={t}>{t}</p>)}
+                <p>{L(`הצלחה דורשת עלייה של לפחות ${g.hitPct}% בהזמנות. אם חסרה מדידה ביום היעד, החישוב משתמש במדידה הראשונה אחריו ומסמן את האיחור.`, `A hit requires at least ${g.hitPct}% order growth. When the due day is missing, the first later reading is used and marked late.`)}</p>
+              </>
+            ) : null}
+            <p className="mt-3 font-bold">{L("בדיקת שלמות הרשומות", "Record integrity")}</p>
             {b.root ? <p className="font-black">{b.root.ok ? L(`✓ השורש של ${dm(b.root.d)}: טביעת האצבע שחישבת זהה לזו שנחתמה.`, `✓ The ${dm(b.root.d)} root: the fingerprint you computed is the one sealed.`) : L(`✗ השורש של ${dm(b.root.d)}: טביעת האצבע שחישבת שונה מזו שנחתמה.`, `✗ The ${dm(b.root.d)} root: the fingerprint you computed differs from the one sealed.`)}</p> : null}
             {sg?.state === "OK" ? <p className="font-black">{L(`✓ החתימה: השורש של ${dm(sg.d)} חתום במפתח של הרדאר (מזהה ${sg.kid}), המפתח שמפורסם ב־/radar-key.json.`, `✓ The signature: the ${dm(sg.d)} root is signed with the radar's key (id ${sg.kid}), the key published at /radar-key.json.`)}</p> : null}
             {sg?.state === "BAD" ? <p className="font-black" style={{ color: "#b42318" }}>{L("✗ החתימה שונה מזו שהמפתח שמפורסם נותן לשורש הזה.", "✗ The signature differs from the one the published key gives this root.")}</p> : null}
             {sg?.state === "OTHER_KEY" ? <p className="font-black" style={{ color: "#b42318" }}>{L(`✗ השורש חתום במפתח ${sg.kid}, והמפתח שמפורסם הוא ${sg.published}.`, `✗ The root is signed with key ${sg.kid}; the published key is ${sg.published}.`)}</p> : null}
             {sg?.state === "UNSUPPORTED" ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("בדיקת החתימה רצה בדפדפנים עדכניים (כרום, פיירפוקס, ספארי). בדפדפן הזה נבדקו טביעות האצבע בלבד.", "The signature check runs in current browsers (Chrome, Firefox, Safari). In this browser only the fingerprints were checked.")}</p> : null}
-            <p className="font-bold">{L(`${b.matched} מתוך ${b.checked} ספרים שהטקסט שלהם מפורסם יצאו זהים, טקסט ושורש.`, `${b.matched} of ${b.checked} books with a published text came out the same, text and root.`)}</p>
-            {b.broken.length ? <p className="font-black" style={{ color: "#b42318" }}>{L(`שונים: ${b.broken.map(BOOK_NAME).join(", ")}`, `Different: ${b.broken.map(BOOK_NAME).join(", ")}`)}</p> : null}
-            {b.unpublished.length ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`הטקסט של ${b.unpublished.map(BOOK_NAME).join(", ")} ארוך מכדי להתפרסם כאן, ולכן הוא נשאר מחוץ לבדיקה הזו.`, `The text of ${b.unpublished.map(BOOK_NAME).join(", ")} is too long to publish here, so it stays out of this check.`)}</p> : null}
-            {g ? (
-              <>
-                <p className="mt-2 font-black">{L(`הציונים, מחדש (כלל: ‎+${g.hitPct}% הזמנות ביום הבדיקה):`, `The grades, again (rule: +${g.hitPct}% orders on the due day):`)}</p>
-                {[side(g.books.fresh, "הקביעות של הרדאר", "The radar's calls"), side(g.books.naive, "הדירוג הפשוט", "The simple ranking"), side(g.books.random, "ההגרלה", "Chance")].filter(Boolean).map((t) => <p key={t}>{t}</p>)}
-                {!g.books.fresh.graded && !g.books.naive.graded && !g.books.random.graded ? <p>{L("עוד אין קביעה שהגיע יום הבדיקה שלה. כשיגיע, הציון שלה ייבדק כאן מחדש.", "No call has reached its due day yet. When one does, its grade is checked here again.")}</p> : null}
-              </>
-            ) : <p className="mt-2 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("קובץ הראיות לא נטען בדפדפן הזה. אפשר להוריד אותו מקישור הראיות למטה.", "The evidence file did not load in this browser. You can download it from the evidence link below.")}</p>}
+            {signed && !sg ? <p>{L("לא ניתן היה לאמת את החתימה בדפדפן הזה.", "This browser could not verify the signature.")}</p> : null}
+            {!b.root ? <p>{L("חסרים נתונים לאימות הרשומה היומית.", "The daily record could not be verified.")}</p> : null}
+            <p>{L(`מתוך ${b.checked} רשימות עם תוכן פומבי, ${b.matched} התאימו גם לטביעת האצבע וגם לרשומה היומית.`, `Of ${b.checked} lists with public text, ${b.matched} matched both the fingerprint and the daily record.`)}</p>
+            {b.broken.length ? <p className="font-black" style={{ color: "#b42318" }}>{L(`נמצאו הבדלים ברשימות ${b.broken.map(BOOK_NAME).join(", ")}`, `Differences found in ${b.broken.map(BOOK_NAME).join(", ")}`)}</p> : null}
+            {b.unlinked.length ? <p>{L(`ל־${b.unlinked.length} רשימות חסר קישור לרשומה היומית.`, `${b.unlinked.length} lists lack a link to the daily record.`)}</p> : null}
+            {b.unpublished.length ? <p>{L(`התוכן של ${b.unpublished.length} רשימות נוספות אינו פומבי כאן ולכן לא נבדק.`, `The text of ${b.unpublished.length} other lists was unavailable here and could not be checked.`)}</p> : null}
           </div>
         ) : null}
       </div>
@@ -2959,6 +2983,14 @@ export function RadarPage({ routeLang = "he" }) {
     <>
       <SB name="SignalsHero" reset={rk}>
         <SignalsHero board={board} line={L(RADAR_LINE.he, RADAR_LINE.en)} onExplore={press} onPlans={() => pick("plans")}
+          onVerify={() => {
+            pick("proof", { scroll: false });
+            requestAnimationFrame(() => {
+              const panel = document.getElementById("verify");
+              panel?.focus({ preventScroll: true });
+              panel?.scrollIntoView({ block: "start", behavior: "instant" });
+            });
+          }}
           gated={gated} signup={acc?.reason === "sign_in_for_trial" ? STUDIO_SIGNUP : null}>
           <SB name="TrialBanner" reset={rk}><TrialBanner /></SB>
         </SignalsHero>
@@ -3078,6 +3110,7 @@ export function RadarPage({ routeLang = "he" }) {
       </div>
 
       <div role="tabpanel" id="rdr-panel-proof" aria-labelledby="rdr-tab-proof" hidden={tab !== "proof"}>
+        {board?.ledger?.sha256 ? <SB name="VerifyYourself" reset={rk}><VerifyYourself board={board} /></SB> : null}
         {board?.callGate ? <SB name="GateLine" reset={rk}><GateLine g={board.callGate} /></SB> : null}
         <div className="lx-wrap mt-4"><Go to="/ledger" className="lx-rdr-ledger-link">{L("ספר ההוכחות הפתוח: אחוז הפגיעה, זמן ההקדמה ותעודה לכל קביעה", "The open proof ledger: the hit rate, the lead time and a certificate for every call")}</Go></div>
         {board ? <SB name="ThirtyDays" reset={rk}><ThirtyDays board={board} /></SB> : null}
@@ -3091,7 +3124,6 @@ export function RadarPage({ routeLang = "he" }) {
         {board?.promise ? <SB name="ProvenRange" reset={rk}><ProvenRange promise={board.promise} /></SB> : null}
         {board?.window ? <SB name="WindowClock" reset={rk}><WindowClock win={board.window} /></SB> : null}
         <SB name="Proof" reset={rk}><Proof record={board?.record} hasLedger={Boolean(board?.ledger?.sha256)} /></SB>
-        {board?.ledger?.sha256 ? <SB name="VerifyYourself" reset={rk}><VerifyYourself board={board} /></SB> : null}
         {board ? <SB name="DataPool" reset={rk}><DataPool board={board} /></SB> : null}
         {board?.ledger ? <SB name="Ledger" reset={rk}><Ledger ledger={board.ledger} freshBook={gated ? null : board.fresh?.seal} stagesBook={gated ? null : board.stagesSeal} kindsBook={gated ? null : board.kinds?.seal} brainBook={gated ? null : board.brain?.seal} promiseBook={gated ? null : board.promise?.seal} windowBook={gated ? null : board.window?.seal} anchors={board.anchors} /></SB> : null}
         {board?.luck ? <SB name="Luck" reset={rk}><Luck luck={board.luck} concepts={board.concepts || []} /></SB> : null}

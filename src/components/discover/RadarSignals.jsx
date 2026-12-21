@@ -95,7 +95,7 @@ function MarketReadout({ board }) {
   );
 }
 
-export function SignalsHero({ board, line, onExplore, onPlans, gated = false, signup, children }) {
+export function SignalsHero({ board, line, onExplore, onPlans, onVerify, gated = false, signup, children }) {
   const { L, lang } = useL();
   const k = board ? kpisOf(board) : null;
   const src = board ? sourcesOf(board) : null;
@@ -124,6 +124,11 @@ export function SignalsHero({ board, line, onExplore, onPlans, gated = false, si
           </div>
           <MarketReadout board={board} />
         </div>
+        {board?.ledger?.sha256 && onVerify ? (
+          <button type="submit" form="radar-proof-check" className="rs-check-now" aria-controls="verify" onClick={onVerify}>
+            <ShieldCheck size={18} aria-hidden="true" /> {L("בדיקת התחזיות לפי נתוני ההזמנות", "Check forecasts against order counts")}
+          </button>
+        ) : null}
         <details className="rs-method">
           <summary>{L("איך הרדאר עובד ומאיפה הנתונים?", "How does the radar work?")} <ChevronDown size={18} aria-hidden="true" /></summary>
           <p className="rs-for">{L("נתוני שוק לקונים, לחנויות אונליין, למותגים וליבואנים בכל העולם.", "Market insights for shoppers, online sellers, brands and importers worldwide.")}</p>

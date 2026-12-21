@@ -58,6 +58,15 @@
 .lx .rs-history > summary, .lx .rs-method > summary { cursor: pointer; list-style: none; min-height: 48px; padding-block: 10px; font-size: 15px; }
 .lx .rs-history > summary { color: var(--rs-demand); }
 .lx .rs-method > summary { justify-content: flex-start; color: var(--lx-ink-2); }
+.lx .rs-check-now {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; min-height: 44px;
+  color: #6ee7b7; background: none; border: 0; cursor: pointer; font-size: 15px; font-weight: 700;
+  text-align: start; padding: 6px 0;
+}
+.lx .rs-check-now:hover { text-decoration: underline; text-underline-offset: 4px; }
+.lx .rs-check-now + .rs-method { margin-top: 4px; }
+.lx #verify { scroll-margin-block-start: 150px; }
+.lx .rs-checked { margin-top: 14px; border-inline-start: 3px solid currentColor; padding-inline-start: 14px; }
 .lx .rs-hero summary::-webkit-details-marker { display: none; }
 .lx .rs-hero summary svg { flex-shrink: 0; }
 .lx .rs-hero details[open] > summary svg { transform: rotate(180deg); }
