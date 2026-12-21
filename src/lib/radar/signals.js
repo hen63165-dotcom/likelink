@@ -184,8 +184,8 @@ export const GATE_LABELS = Object.freeze({
   world_known: { he: "מוכר כבר בעולם", en: "Known worldwide", tone: "warn" },
   world_spreading: { he: "מתפשט בעולם", en: "Spreading worldwide", tone: "warn" },
   world_unmeasured: { he: "ממתין לקריאת העולם", en: "Awaiting the world reading", tone: "calm" },
-  buzz: { he: "כבר עם באז ברשתות", en: "Already buzzing online", tone: "warn" },
-  israel_arrived: { he: "כבר מחפשים בישראל", en: "Already searched in Israel", tone: "warn" },
+  buzz: { he: "אזכור בהצעות חיפוש", en: "Appears in suggestions", tone: "warn" },
+  israel_arrived: { he: "סימנים בישראל", en: "Signals in Israel", tone: "warn" },
   fading: { he: "הקצב נחלש", en: "Pace easing", tone: "warn" },
   unmeasured: { he: "ממתין למדידה", en: "Awaiting measurement", tone: "calm" },
   saturated: { he: "שוק רווי", en: "Saturated market", tone: "warn" },
@@ -194,20 +194,56 @@ export const GATE_LABELS = Object.freeze({
 
 /** Why the gate answered so, one sentence each, saying what IS. */
 const GATE_WHY = Object.freeze({
-  ok: { he: "עבר את כל הבדיקות של הרדאר: הביקוש צומח, בעולם עוד שקט, העלייה אמיתית ולא מקרית, ויש עוד מקום בשוק.", en: "It passed every one of the radar's checks: demand is growing, the world is still quiet, the rise is real rather than chance, and the market has room." },
+  ok: { he: "עבר את ספי הרדאר לצמיחת הזמנות, לתחרות ולחשיפה בחיפושים.", en: "Order growth, competition and search visibility met the radar’s criteria." },
   stage: { he: "הרדאר חותם קביעה רק על סוג שמתחיל לצמוח או נמצא בעלייה. הסוג הזה מוצג כנתון שוק, עם המדידה המלאה.", en: "The radar seals a call only for a kind that is starting to grow or rising. This kind is shown as market data, with its full measurement." },
-  world_known: { he: "מחפשים אותו כבר ברוב המדינות שנבדקו, ולכן הוא מוצג כנתון שוק.", en: "Most of the countries read already search for it, so it is shown as market data." },
-  world_spreading: { he: "מחפשים אותו כבר בשלוש מדינות או יותר, ולכן הוא מוצג כנתון שוק.", en: "Three or more countries already search for it, so it is shown as market data." },
-  world_unmeasured: { he: "קריאת החיפושים בעולם עוד בדרך. הקריאה הבאה תכריע.", en: "The worldwide search reading is still on its way. The next reading decides." },
+  world_known: { he: "החשיפה בחו״ל עברה את הסף לזיהוי מוקדם.", en: "International visibility exceeded the early detection threshold." },
+  world_spreading: { he: "הביטוי הופיע בהצעות החיפוש בשלוש מדינות לפחות.", en: "The term appeared in suggestions in at least three countries." },
+  world_unmeasured: { he: "חסרים נתונים על הצעות החיפוש בעולם.", en: "International search suggestion data is incomplete." },
   buzz: { he: "ההשלמות של גוגל כבר מצמידות אליו מילים כמו טיקטוק או ויראלי.", en: "Google's suggestions already pair it with words like TikTok or viral." },
-  israel_arrived: { he: "בישראל כבר מחפשים אותו בעברית, ולכן הוא מוצג כנתון שוק.", en: "People in Israel already search for it in Hebrew, so it is shown as market data." },
+  israel_arrived: { he: "הנתונים מישראל אינם עומדים בתנאים לזיהוי מוקדם.", en: "The data from Israel falls outside the early detection criteria." },
   fading: { he: "התאוצה של ההזמנות נחלשת בין חצי המדידות הראשון לשני.", en: "Order acceleration eases between the first and second half of the readings." },
-  unmeasured: { he: "חלק מהמדידות עוד בדרך. הקריאה הבאה תכריע.", en: "Part of the measurement is still on its way. The next reading decides." },
+  unmeasured: { he: "חסרים נתונים כדי להשלים את הבדיקה.", en: "More data is needed to complete the check." },
   saturated: { he: "מספר המודעות הדומות עובר את קו הרוויה של הרדאר (2,000).", en: "The number of similar listings is past the radar's saturation line (2,000)." },
-  noise: { he: "העלייה עדיין בתוך טווח הרעש של ספירת ההזמנות. הקריאות הבאות יכריעו.", en: "The rise is still within the counting noise of the orders. The next readings decide." },
+  noise: { he: "עדיין קשה להבחין בין צמיחה לתנודה רגילה בהזמנות.", en: "It is too early to tell growth from ordinary fluctuations in orders." },
 });
 
 const num = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+const count = (x) => Number.isSafeInteger(x) && x >= 0;
+
+// Public supply aggregates only. A current snapshot and a cohort of earlier,
+// completed observations have different denominators. Never combine the two.
+export function marketSnapshot(board) {
+  const { measured, under, over } = board?.supply || {};
+  const day = typeof board?.at === "string" ? board.at.slice(0, 10) : "";
+  const date = new Date(day + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== day || ![measured, under, over].every(count) ||
+      !measured || under + over > measured) return null;
+  return { day, measured, under, over, rest: measured - under - over };
+}
+
+export function listingHistory(record) {
+  if (!count(record?.gradeDays) || !record.gradeDays || !(num(record.followPct) > 0)) return null;
+  const side = (s) => {
+    if (!count(s?.graded) || !s.graded || !count(s.followed) || s.followed > s.graded) return null;
+    const rate = Math.round(1000 * s.followed / s.graded) / 10;
+    return rate === s.rate ? { graded: s.graded, followed: s.followed, rate } : null;
+  };
+  const calls = side(record);
+  if (!calls || !count(record.calls) || !count(record.pending) ||
+      calls.graded + record.pending > record.calls) return null;
+  const control = side(record.control);
+  return {
+    calls, control, days: record.gradeDays, threshold: record.followPct,
+    pending: record.pending, unread: record.calls - calls.graded - record.pending,
+  };
+}
+
+// A suggestion is not a search volume. An absent reading is not zero countries.
+export function countryEvidence(r) {
+  return count(r.worldSearched) && count(r.worldMeasured) && r.worldMeasured > 0 &&
+    r.worldSearched <= r.worldMeasured;
+}
 const lastDay = (s) => (Array.isArray(s) && s.length ? s[s.length - 1][0] : null);
 const firstDay = (s) => (Array.isArray(s) && s.length ? s[0][0] : null);
 
@@ -279,18 +315,22 @@ export const SORTS = Object.freeze(["gap", "growth", "volume"]);
 export const MARKETS = Object.freeze(["all", "ahead", "rising", "passed"]);
 
 const desc = (k) => (a, b) => (b[k] ?? -Infinity) - (a[k] ?? -Infinity) || String(a.name).localeCompare(String(b.name));
+const searchText = (s) => String(s).toLowerCase().normalize("NFKD")
+  .replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c7'’״׳"]/g, "")
+  .replace(/[-־–]/g, " ");
 
 /** The list after the page's filters and order. */
 export function filterSignals(list = [], { q = "", kind = "", market = "all", sort = "gap" } = {}) {
-  const words = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
-  const hay = (r) => [r.name, r.storeWords, r.kindLabel].join(" ").toLowerCase();
+  const words = searchText(q || "").split(/\s+/).filter(Boolean);
+  const hay = (r) => searchText([r.name, r.storeWords, r.kindLabel, ...(r.also || []).map((a) => a.storeWords)].join(" "));
   const out = list.filter((r) =>
     (!kind || r.kind === kind)
     && (market === "all"
       || (market === "ahead" && r.supplyState === "UNDERSUPPLIED")
       || (market === "rising" && (r.stage === "EMERGING" || r.stage === "RISING"))
       || (market === "passed" && r.passed))
-    && words.every((w) => hay(r).includes(w)));
+    && (!words.length || matches(hay(r))));
+  function matches(text) { return words.every((w) => text.includes(w)); }
   const key = sort === "growth" ? "demandPct" : sort === "volume" ? "orders" : "gap";
   return out.sort(desc(key));
 }
@@ -383,7 +423,12 @@ export function whyOf(r, lang = "he") {
   }
   const st = STAGE_LABELS[r.stage];
   if (st) out.push(en ? `Market stage: ${st.en.toLowerCase()}.` : `שלב השוק: ${st.he}.`);
-  if (r.worldMeasured) out.push(en ? `Searched in ${r.worldSearched} of ${r.worldMeasured} countries read on ${dayLabel(r.worldDay, "en")}.` : `מחפשים אותו ב־${r.worldSearched} מתוך ${r.worldMeasured} מדינות שנקראו ב־${dayLabel(r.worldDay, "he")}.`);
+  if (countryEvidence(r)) {
+    const day = dayLabel(r.worldDay, lang);
+    out.push(en
+      ? `Appeared in search suggestions in ${r.worldSearched} of ${r.worldMeasured} countries${day ? " on " + day : ""}.`
+      : `הופיע בהצעות חיפוש ב־${r.worldSearched} מתוך ${r.worldMeasured} מדינות${day ? " ב־" + day : ""}.`);
+  }
   const g = GATE_WHY[r.gateWhy];
   if (g) out.push(en ? g.en : g.he);
   return out;

@@ -2889,7 +2889,8 @@ export function RadarPage({ routeLang = "he" }) {
       if (!live) return;
       setBoard(b);
       // A link from the magic button (/radar#<concept>) opens on that concept.
-      const id = typeof location !== "undefined" ? decodeURIComponent(location.hash.slice(1)) : "";
+      let id = "";
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
       if (TAB_OF[id] && !RADAR_TABS.some((t) => t.id === id)) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 160);
       if (b && /^[a-z0-9-]{2,42}$/.test(id) && b.concepts.some((c) => c.id === id)) {
         setShown(true);
@@ -2946,14 +2947,19 @@ export function RadarPage({ routeLang = "he" }) {
   const press = () => {
     setShown(true);
     pick("today", { scroll: false });
-    setTimeout(() => (document.getElementById("signals") || results.current)?.scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth", block: "start" }), 60);
+    requestAnimationFrame(() => {
+      const target = document.getElementById("signals") || results.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth", block: "start" });
+    });
   };
 
   const rk = board?.at || (board === null ? "none" : "loading");
   return (
     <>
       <SB name="SignalsHero" reset={rk}>
-        <SignalsHero board={board} line={L(RADAR_LINE.he, RADAR_LINE.en)} onExplore={press} onPlans={() => pick("plans")}>
+        <SignalsHero board={board} line={L(RADAR_LINE.he, RADAR_LINE.en)} onExplore={press} onPlans={() => pick("plans")}
+          gated={gated} signup={acc?.reason === "sign_in_for_trial" ? STUDIO_SIGNUP : null}>
           <SB name="TrialBanner" reset={rk}><TrialBanner /></SB>
         </SignalsHero>
       </SB>

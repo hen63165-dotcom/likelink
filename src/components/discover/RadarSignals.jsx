@@ -3,14 +3,15 @@
 // and the Bitcoin badge; filters, sort and search; one language per page; the source named exactly").
 // Display only: every number comes from the board the morning run sealed (src/lib/radar/signals.js reads
 // it; the frozen engine is imported read only).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, Bitcoin, Compass, ExternalLink, Lock, Radar, Scale, Search, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bitcoin, ChevronDown, Compass, ExternalLink, Lock, Radar, Scale, Search, ShieldCheck, X } from "lucide-react";
 import {
   GATE_LABELS, MARKET_LABELS, STAGE_LABELS, dayLabel, filterSignals, indexLines, kindsOf, kpisOf, pct,
-  sealLine, sealOf, signalsOf, sourcesOf, whyOf,
+  countryEvidence, listingHistory, marketSnapshot, sealLine, sealOf, signalsOf, sourcesOf, whyOf,
 } from "../../lib/radar/signals.js";
 import { Go, useL } from "./kit";
+import { SUPPLY, SUPPLY_CALL } from "../../lib/growth/supplyGap.js";
 import { DealCompass } from "./DealCompass.jsx";
 import { MerchantUnit } from "./MerchantUnit.jsx";
 import { StorePack } from "./StorePack.jsx";
@@ -41,79 +42,144 @@ export function BitcoinBadge({ text, href, sub = null, big = false }) {
     : <span className={`rs-btc${big ? " rs-btc-big" : ""}`}>{inner}</span>;
 }
 
-/**
- * The first screen: what LikeLink Radar is, for whom, its one advantage, four numbers from the board, the
- * Bitcoin lock and the exact source. `line` is the radar's sealed one-line description (radarWorld.js).
- */
-export function SignalsHero({ board, line, onExplore, onPlans, children }) {
+// One public snapshot, then a separate retrospective with the same outcome for both groups.
+// The teaser already contains these counts. No products, subscriber data or extra requests.
+function MarketReadout({ board }) {
   const { L, lang } = useL();
-  const list = useMemo(() => (board?.concepts?.length ? signalsOf(board, lang).list : null), [board, lang]);
-  const k = board ? kpisOf(board, list) : null;
+  const snap = marketSnapshot(board);
+  const past = listingHistory(board?.supply?.record);
+  const num = (value) => n(value, lang);
+  const result = (label, side) => (
+    <div className="rs-outcome">
+      <dt>{label}</dt>
+      <dd>{L(`${num(side.followed)} מתוך ${num(side.graded)}`, `${num(side.followed)} of ${num(side.graded)}`)}
+        <strong dir="ltr">{num(side.rate)}%</strong>
+      </dd>
+    </div>
+  );
+  return (
+    <div className="rs-readout">
+      <div className="rs-readout-head">
+        <span>{L("תמונת השוק", "Market snapshot")}</span>
+        {snap ? <time dateTime={snap.day}>{dayLabel(snap.day, lang)}{lang === "en" ? ", " : "."}{snap.day.slice(0, 4)}</time> : null}
+      </div>
+      {snap ? (
+        <>
+          <p className="rs-ratio"><strong>{num(snap.under)}</strong> {L(`מתוך ${num(snap.measured)} סוגי מוצרים`, `of ${num(snap.measured)} product types`)}</p>
+          <p className="rs-meaning">{L("עם צמיחה מהירה יותר בהזמנות מאשר במספר המודעות, לפי סף הרדאר.", "Orders grew faster than listings by the radar’s threshold.")}</p>
+          <div className="rs-split" aria-hidden="true">
+            <span style={{ flexGrow: snap.under }} />
+            <span style={{ flexGrow: snap.over }} />
+            <span style={{ flexGrow: snap.rest }} />
+          </div>
+          <ul className="rs-breakdown">
+            <li>{L("ביקוש מוביל", "Demand leads")} <b>{num(snap.under)}</b></li>
+            <li>{L("היצע מוביל", "Supply leads")} <b>{num(snap.over)}</b></li>
+            <li>{L("השאר", "Other")} <b>{num(snap.rest)}</b></li>
+          </ul>
+        </>
+      ) : <p className="rs-meaning" role="status">{board === undefined ? L("טוענים את הנתונים…", "Loading data…") : L("חסרים נתונים להשוואה בין הזמנות למודעות.", "More data is needed to compare orders and listings.")}</p>}
+      {past ? (
+        <details className="rs-history">
+          <summary>{L("מה קרה במקרים קודמים?", "What happened in earlier cases?")} <ChevronDown size={18} aria-hidden="true" /></summary>
+          <p>{L(`בדקנו אם מספר המודעות עלה ב־${num(past.threshold)}% לפחות כעבור ${num(past.days)} יום.`, `We checked whether listings grew by at least ${num(past.threshold)}% after ${num(past.days)} days.`)}</p>
+          <dl>
+            {result(L("כשהביקוש הוביל", "When demand led"), past.calls)}
+            {past.control ? result(L("כשהשוק היה מאוזן", "When the market was balanced"), past.control) : null}
+          </dl>
+          <p>{L(`נכללו רק מקרים שנבדקו. בהמתנה: ${num(past.pending)}. מדידה חסרה: ${num(past.unread)}.`, `Only graded cases count. Pending: ${num(past.pending)}. Missing: ${num(past.unread)}.`)}</p>
+          <Go to="/ledger" className="rs-hero-ledger">{L("לרשומות הפומביות", "View public records")}</Go>
+        </details>
+      ) : board ? <p className="rs-history-wait">{L("עדיין חסרות תוצאות לבדיקת המשך.", "Follow-up results are currently unavailable.")}</p> : null}
+    </div>
+  );
+}
+
+export function SignalsHero({ board, line, onExplore, onPlans, gated = false, signup, children }) {
+  const { L, lang } = useL();
+  const k = board ? kpisOf(board) : null;
   const src = board ? sourcesOf(board) : null;
   const day = (x) => dayLabel(x, lang);
   return (
     <section className="rs-hero" aria-labelledby="rs-title">
       <div className="lx-wrap rs-hero-in">
-        <p className="rs-kicker"><Radar size={15} aria-hidden="true" /> {L("הרדאר של LikeLink", "LikeLink Radar")}</p>
-        <h1 id="rs-title" className="rs-title">{L("גלו מה מבוקש ומה מתחיל לעלות", "Discover demand and emerging trends")}</h1>
-        <p className="rs-for">{L("נתוני שוק לקונים, לחנויות אונליין, למותגים וליבואנים בכל העולם.", "Market insights for shoppers, online sellers, brands and importers worldwide.")}</p>
-        <p className="rs-line">{line}</p>
-        <div className="rs-ctas">
-          <button type="button" className="lx-btn lx-btn-ink rs-cta" onClick={onExplore}>{L("לגלות מה קורה היום", "Explore today's signals")}</button>
-          <button type="button" className="lx-btn lx-btn-ghost rs-cta" onClick={onPlans}>{L("מסלולים ומחיר", "Plans & pricing")}</button>
+        <div className="rs-intro">
+          <div>
+            <p className="rs-kicker"><Radar size={16} aria-hidden="true" /> {L("הרדאר של LikeLink", "LikeLink Radar")}</p>
+            <h1 id="rs-title" className="rs-title">{L("איפה הביקוש צומח מהר יותר מההיצע?", "Where is demand outpacing supply?")}</h1>
+            <p className="rs-line">{L("הרדאר משווה את קצב השינוי בהזמנות ובמספר המודעות באליאקספרס.", "Compare how fast orders and listings are changing on AliExpress.")}</p>
+            <div className="rs-ctas">
+              {board === undefined ? (
+                <button type="button" className="lx-btn lx-btn-ink rs-cta" disabled aria-busy="true">{L("טוענים…", "Loading…")}</button>
+              ) : gated && signup ? (
+                <Go to={signup} className="lx-btn lx-btn-ink rs-cta">{L("הרשמה לניסיון", "Sign up for a trial")}</Go>
+              ) : gated || !board?.concepts?.length ? (
+                <Go to="/ledger" className="lx-btn lx-btn-ink rs-cta">{L("לתוצאות הפומביות", "Public results")}</Go>
+              ) : (
+                <button type="button" className="lx-btn lx-btn-ink rs-cta" onClick={onExplore}>{L("למוצרים במעקב", "Explore products")}</button>
+              )}
+              <button type="button" className="lx-btn lx-btn-ghost rs-cta" onClick={onPlans}>{L("מסלולים ומחירים", "Plans & pricing")}</button>
+            </div>
+            {gated ? <p className="rs-access">{L("תוצאות העבר פתוחות לכולם. רשימת המוצרים זמינה בתקופת הניסיון ולמנויים.", "Past results are public. The product list requires a trial or subscription.")}</p> : null}
+          </div>
+          <MarketReadout board={board} />
         </div>
-        <ul className="rs-edges">
-          <li><Scale size={18} aria-hidden="true" /><span>{L("פערי ביקוש־היצע: היכן ההזמנות גדלות מהר מהמודעות", "Demand–supply gaps: where orders grow faster than listings")}</span></li>
-          <li><Lock size={18} aria-hidden="true" /><span>{L("תחזיות מתועדות מראש", "Forecasts recorded in advance")}</span></li>
-          <li><ShieldCheck size={18} aria-hidden="true" /><span>{L("תוצאות פתוחות לבדיקה, גם הצלחות וגם טעויות", "Public results, including hits and misses")}</span></li>
-        </ul>
+        <details className="rs-method">
+          <summary>{L("איך הרדאר עובד ומאיפה הנתונים?", "How does the radar work?")} <ChevronDown size={18} aria-hidden="true" /></summary>
+          <p className="rs-for">{L("נתוני שוק לקונים, לחנויות אונליין, למותגים וליבואנים בכל העולם.", "Market insights for shoppers, online sellers, brands and importers worldwide.")}</p>
+          <p className="rs-method-text">{line}</p>
+          <ul className="rs-edges">
+            <li><Scale size={18} aria-hidden="true" /><span>{L(`הביקוש מוביל כשקצב הגידול השבועי בהזמנות הוא לפחות ${SUPPLY.minDemandWeekPct}% וגבוה ב־${SUPPLY.gapPoints} נקודות אחוז לפחות מקצב השינוי במודעות.`, `Demand leads when weekly order growth reaches ${SUPPLY.minDemandWeekPct}% and exceeds listing growth by at least ${SUPPLY.gapPoints} percentage points.`)}</span></li>
+            <li><Lock size={18} aria-hidden="true" /><span>{L("תחזיות מתועדות מראש", "Forecasts recorded in advance")}</span></li>
+            <li><ShieldCheck size={18} aria-hidden="true" /><span>{L("תוצאות פתוחות לבדיקה, גם הצלחות וגם טעויות", "Public results, including hits and misses")}</span></li>
+          </ul>
 
-        {k ? (
-          <dl className="rs-kpis" aria-label={L("הרדאר במספרים", "The radar in numbers")}>
-            <div className="rs-kpi">
-              <dt>{L("סוגי מוצרים במעקב יומי", "Product kinds tracked daily")}</dt>
-              <dd>{n(k.kinds, lang)}</dd>
-              {k.readingDay ? <p>{L(`הקריאה של ${day(k.readingDay)}`, `Reading of ${day(k.readingDay)}`)}</p> : null}
-            </div>
-            <div className="rs-kpi">
-              <dt>{L("הביקוש מקדים את ההיצע", "Demand ahead of supply")}</dt>
-              <dd>{n(k.ahead, lang)}</dd>
-              <p>{L("הזמנות גדלות מהר מהמודעות", "Orders outgrow listings")}</p>
-            </div>
-            <div className="rs-kpi">
-              <dt>{L("קביעות נעולות לבדיקה פומבית", "Locked calls, graded in public")}</dt>
-              <dd>{n(k.sealedCalls, lang)}</dd>
-              <p>{k.graded ? L(`${n(k.graded, lang)} כבר נבדקו`, `${n(k.graded, lang)} graded so far`) : k.nextCheck ? L(`הבדיקה הראשונה: ${day(k.nextCheck)}`, `First check: ${day(k.nextCheck)}`) : L("נבדקות בתאריך שננעל", "Graded on their locked day")}</p>
-            </div>
-            <div className="rs-kpi">
-              <dt>{L("ימים נעולים בביטקוין", "Days locked in Bitcoin")}</dt>
-              <dd>{n(k.lockedDays, lang)}</dd>
-              {k.latest ? <p><a href={k.latest.url} target="_blank" rel="noopener noreferrer">{L(`בלוק ${isolate(`#${k.latest.height.toLocaleString("en-US")}`)}`, `Block #${k.latest.height.toLocaleString("en-US")}`)}</a></p> : null}
-            </div>
-          </dl>
-        ) : null}
+          {k ? (
+            <dl className="rs-kpis" aria-label={L("הרדאר במספרים", "The radar in numbers")}>
+              <div className="rs-kpi">
+                <dt>{L("סוגי מוצרים במעקב יומי", "Product kinds tracked daily")}</dt>
+                <dd>{n(k.kinds, lang)}</dd>
+                {k.readingDay ? <p>{L(`הקריאה של ${day(k.readingDay)}`, `Reading of ${day(k.readingDay)}`)}</p> : null}
+              </div>
+              <div className="rs-kpi">
+                <dt>{L("הביקוש מקדים את ההיצע", "Demand ahead of supply")}</dt>
+                <dd>{n(k.ahead, lang)}</dd>
+                <p>{L("הזמנות גדלות מהר מהמודעות", "Orders outgrow listings")}</p>
+              </div>
+              <div className="rs-kpi">
+                <dt>{L("קביעות נעולות לבדיקה פומבית", "Locked calls, graded in public")}</dt>
+                <dd>{n(k.sealedCalls, lang)}</dd>
+                <p>{k.graded ? L(`${n(k.graded, lang)} כבר נבדקו`, `${n(k.graded, lang)} graded so far`) : k.nextCheck ? L(`הבדיקה הראשונה: ${day(k.nextCheck)}`, `First check: ${day(k.nextCheck)}`) : L("נבדקות בתאריך שננעל", "Graded on their locked day")}</p>
+              </div>
+              <div className="rs-kpi">
+                <dt>{L("ימים נעולים בביטקוין", "Days locked in Bitcoin")}</dt>
+                <dd>{n(k.lockedDays, lang)}</dd>
+                {k.latest ? <p><a href={k.latest.url} target="_blank" rel="noopener noreferrer">{L(`בלוק ${isolate(`#${k.latest.height.toLocaleString("en-US")}`)}`, `Block #${k.latest.height.toLocaleString("en-US")}`)}</a></p> : null}
+              </div>
+            </dl>
+          ) : null}
 
-        {k?.latest ? (
-          <div className="rs-hero-btc">
-            <BitcoinBadge
-              text={L(`מאומת בביטקוין · החותם של ${day(k.latest.d)} · בלוק ${isolate(`#${k.latest.height.toLocaleString("en-US")}`)}`, `Verified on Bitcoin · the seal of ${day(k.latest.d)} · block #${k.latest.height.toLocaleString("en-US")}`)}
-              href={k.latest.url}
-            />
-            <Go to="/ledger" className="rs-hero-ledger">{L("ספר ההוכחות הפתוח", "The open proof ledger")}</Go>
-          </div>
-        ) : null}
+          {k?.latest ? (
+            <div className="rs-hero-btc">
+              <BitcoinBadge
+                text={L(`מאומת בביטקוין · החותם של ${day(k.latest.d)} · בלוק ${isolate(`#${k.latest.height.toLocaleString("en-US")}`)}`, `Verified on Bitcoin · the seal of ${day(k.latest.d)} · block #${k.latest.height.toLocaleString("en-US")}`)}
+                href={k.latest.url}
+              />
+              <Go to="/ledger" className="rs-hero-ledger">{L("ספר ההוכחות הפתוח", "The open proof ledger")}</Go>
+            </div>
+          ) : null}
 
-        {src ? (
-          <div className="rs-source">
-            <p className="rs-source-title">{L("אותות ביקוש והיצע במסחר המקוון העולמי", "Global E-commerce Supply & Demand Signals")}</p>
-            <ul>
-              {src.store ? <li>{L("הזמנות ומודעות: אליאקספרס, הנתונים העולמיים של החנות (הזמנות ב־30 הימים האחרונים ומספר המודעות, כפי שהחנות מדווחת).", "Orders and listings: AliExpress global marketplace data (30-day order counts and listing counts, as the store reports them).")}</li> : null}
-              {src.searchCountries ? <li>{L(`חיפושים: ההשלמות הציבוריות של גוגל ויוטיוב ב־${src.searchCountries} מדינות.`, `Searches: Google and YouTube public suggestions in ${src.searchCountries} countries.`)}</li> : null}
-              {src.customs ? <li>{L(`משלוחים במכס: נתוני המכס הפתוחים של ${src.customs} שווקים.`, `Customs shipments: open customs data of ${src.customs} markets.`)}</li> : null}
-            </ul>
-          </div>
-        ) : null}
-
+          {src && (src.store || src.searchCountries || src.customs) ? (
+            <div className="rs-source">
+              <p className="rs-source-title">{L("אותות ביקוש והיצע במסחר המקוון העולמי", "Global E-commerce Supply & Demand Signals")}</p>
+              <ul>
+                {src.store ? <li>{L("הזמנות ומודעות: אליאקספרס, הנתונים העולמיים של החנות (הזמנות ב־30 הימים האחרונים ומספר המודעות, כפי שהחנות מדווחת).", "Orders and listings: AliExpress global marketplace data (30-day order counts and listing counts, as the store reports them).")}</li> : null}
+                {src.searchCountries ? <li>{L(`חיפושים: ההשלמות הציבוריות של גוגל ויוטיוב ב־${src.searchCountries} מדינות.`, `Searches: Google and YouTube public suggestions in ${src.searchCountries} countries.`)}</li> : null}
+                {src.customs ? <li>{L(`משלוחים במכס: נתוני המכס הפתוחים של ${src.customs} שווקים.`, `Customs shipments: open customs data of ${src.customs} markets.`)}</li> : null}
+              </ul>
+            </div>
+          ) : null}
+        </details>
         {children}
       </div>
     </section>
@@ -161,7 +227,7 @@ function SignalDrawer({ r, board, onClose, onExit }) {
   const mk = MARKET_LABELS[r.supplyState];
   const gate = GATE_LABELS[r.gateWhy];
   const day = (x) => dayLabel(x, lang);
-  const follow = board?.supply?.record?.followPct ?? 15;
+  const follow = board?.supply?.record?.followPct ?? SUPPLY_CALL.followPct;
   // 🧭 The Deal Compass for this kind (Hebrew page only: fixed, reviewed Hebrew guidance): the kind's own stage,
   // its order pace this week, its listings and its world searches; the seal, when the kind has one, opens it.
   const compassItem = useMemo(() => {
@@ -172,7 +238,20 @@ function SignalDrawer({ r, board, onClose, onExit }) {
   useEffect(() => {
     const prev = document.activeElement;
     closeRef.current?.focus();
-    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e) => {
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") { onClose(); return; }
+      if (e.key !== "Tab") return;
+      const dialog = closeRef.current?.closest('[role="dialog"]');
+      if (!dialog) return;
+      const items = Array.from(dialog.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]'))
+        .filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length);
+      const first = items[0], last = items[items.length - 1];
+      if (!dialog.contains(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
     const html = document.documentElement;
     const before = html.style.overflow;
@@ -184,15 +263,15 @@ function SignalDrawer({ r, board, onClose, onExit }) {
     };
   }, [onClose]);
   const rows = [
-    [L("צמיחת הזמנות בשבוע", "Order growth per week"), isolate(pct(r.demandPct, lang))],
-    [L("צמיחת מודעות בשבוע", "Listing growth per week"), isolate(pct(r.supplyPct, lang))],
-    r.gap !== null ? [L("פער ביקוש־היצע", "Demand–supply gap"), L(`${n(r.gap, lang)} נקודות`, `${n(r.gap, lang)} points`)] : null,
+    [L("קצב שבועי בהזמנות", "Weekly order change"), isolate(pct(r.demandPct, lang))],
+    [L("קצב שבועי במודעות", "Weekly listing change"), isolate(pct(r.supplyPct, lang))],
+    r.gap !== null ? [L("פער ביקוש־היצע", "Demand–supply gap"), L(`${n(r.gap, lang)} נקודות אחוז`, `${n(r.gap, lang)} percentage points`)] : null,
     [L("הזמנות ב־30 יום (20 המובילים)", "30-day orders (top 20 listings)"), n(r.orders, lang)],
     [L("מודעות תואמות", "Matching listings"), n(r.listings, lang)],
     r.perListing !== null ? [L("הזמנות למודעה", "Orders per listing"), n(r.perListing, lang)] : null,
     r.price !== null ? [L("מחיר חציוני", "Median price"), `₪${n(r.price, lang)}`] : null,
     r.from ? [L("תקופת המדידה", "Measured"), L(`${day(r.from)}–${day(r.to)} · ${r.readings} קריאות`, `${day(r.from)}–${day(r.to)} · ${r.readings} readings`)] : null,
-    r.worldMeasured ? [L("חיפושים בעולם", "Worldwide searches"), L(`${r.worldSearched} מתוך ${r.worldMeasured} מדינות`, `${r.worldSearched} of ${r.worldMeasured} countries`)] : null,
+    countryEvidence(r) ? [L("הופעה בהצעות חיפוש", "Search suggestions"), L(`${r.worldSearched} מתוך ${r.worldMeasured} מדינות`, `${r.worldSearched} of ${r.worldMeasured} countries`)] : null,
   ].filter(Boolean);
   return (
     <div className="rs-drawer-wrap" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -212,8 +291,8 @@ function SignalDrawer({ r, board, onClose, onExit }) {
 
         <div className="rs-drawer-body">
           <section>
-            <h3 className="rs-h3">{L("למה הסוג מסומן", "Why it is flagged")}</h3>
-            <ul className="rs-why">{why.map((w) => <li key={w}>{w}</li>)}</ul>
+            <h3 className="rs-h3">{L("מה מראים הנתונים?", "What do the numbers show?")}</h3>
+            {why.length ? <ul className="rs-why">{why.map((w) => <li key={w}>{w}</li>)}</ul> : <p>{L("חסרות מדידות להשוואה.", "More readings are needed for a comparison.")}</p>}
           </section>
 
           <section>
@@ -266,17 +345,24 @@ function SignalDrawer({ r, board, onClose, onExit }) {
                 <BitcoinBadge big text={sealLine(seal, lang)} href={seal.anchor ? seal.anchor.url : null} />
                 <p className="rs-seal-note">
                   {seal.role === "call"
-                    ? L(`הסוג ננעל מראש כ״ביקוש מקדים את ההיצע״. ב־${day(seal.due)} נבדק בפומבי אם מוכרים חדשים נכנסו (מודעות ⁦+${follow}%⁩ ומעלה).`, `Locked in advance as “demand ahead of supply”. On ${day(seal.due)} it is graded in public: did new sellers come in (listings +${follow}% or more)?`)
-                    : L(`הסוג ננעל מראש כקבוצת השוואה מאוזנת, ונבדק ב־${day(seal.due)} באותו כלל.`, `Locked in advance as a balanced comparison group, graded on ${day(seal.due)} by the same rule.`)}
+                    ? L("במועד התיעוד הביקוש הקדים את ההיצע.", "Demand led when this was recorded.")
+                    : L("סוג המוצר נכלל בקבוצת ההשוואה המאוזנת.", "This product type was in the balanced comparison group.")}{" "}
+                  {seal.grade === "FOLLOWED" ? L(`מספר המודעות עלה ב־${follow}% לפחות.`, `Listings increased by at least ${follow}%.`)
+                    : seal.grade === "QUIET" ? L(`הגידול במספר המודעות נשאר מתחת לסף של ${follow}%.`, `Listing growth was below the ${follow}% threshold.`)
+                    : seal.grade === "UNREAD" ? L("חסרה מדידת המשך לקביעת התוצאה.", "The follow-up measurement is missing.")
+                    : L(`ממתינים לבדיקה אם מספר המודעות עלה ב־${follow}% לפחות.`, `Awaiting the check for a listing increase of at least ${follow}%.`)}
                 </p>
               </>
             ) : (
-              <p className="rs-seal-note">{L("המדידה של הסוג נכללת ברשימה החתומה של היום.", "The kind's reading is part of today's sealed list.")}</p>
+              <p className="rs-seal-note">{L("מוצגים נתוני שוק בלבד. חסרה רשומת אימות לסוג המוצר הזה.", "Market data only. A verification record for this product type is unavailable.")}</p>
             )}
             <Go to="/ledger" className="rs-ledger-link">{L("לבדיקה בספר ההוכחות הפתוח", "Check it in the open proof ledger")}</Go>
           </section>
 
-          <p className="rs-drawer-src">{L(`המספרים: אליאקספרס, כפי שהחנות מדווחת, נקראו ב־${day(r.to)}. החיפושים: ההשלמות הציבוריות של גוגל ויוטיוב.`, `Numbers: AliExpress, as the store reports them, read on ${day(r.to)}. Searches: Google and YouTube public suggestions.`)}</p>
+          <p className="rs-drawer-src">{L("הזמנות ומודעות לפי דיווחי אליאקספרס.", "Orders and listings as reported by AliExpress.")}{" "}
+            {day(r.to) ? L(`מדידה אחרונה ב־${day(r.to)}.`, `Last reading on ${day(r.to)}.`) : null}{" "}
+            {countryEvidence(r) ? L("הצעות החיפוש של גוגל הן סימן עקיף להתעניינות.", "Google suggestions are an indirect signal of interest.") : null}
+          </p>
         </div>
       </aside>
     </div>
@@ -290,7 +376,9 @@ function SignalCard({ r, board, onOpen }) {
   const gate = CARD_GATES.has(r.gateWhy) ? GATE_LABELS[r.gateWhy] : null;
   const seal = sealOf(board, r.ids);
   const Arrow = he ? ArrowLeft : ArrowRight;
-  const reason = whyOf(r, lang)[0];
+  const reason = r.demandPct === null || r.supplyPct === null
+    ? L("חסרה מדידה להשוואה שבועית.", "A weekly comparison needs more data.")
+    : null;
   return (
     <li>
       <button type="button" className="rs-card" onClick={() => onOpen(r)} aria-haspopup="dialog">
@@ -305,8 +393,8 @@ function SignalCard({ r, board, onOpen }) {
         </span>
         {reason ? <span className="rs-card-kind" style={{ whiteSpace: "normal", lineHeight: 1.5 }}>{reason}</span> : null}
         <span className="rs-card-kpis">
-          <span><span className="rs-k">{L("הזמנות בשבוע", "Orders / week")}</span><span className="rs-v">{isolate(pct(r.demandPct, lang))}</span></span>
-          <span><span className="rs-k">{L("מודעות בשבוע", "Listings / week")}</span><span className="rs-v">{isolate(pct(r.supplyPct, lang))}</span></span>
+          <span><span className="rs-k">{L("שינוי שבועי בהזמנות", "Weekly order change")}</span><span className="rs-v">{isolate(pct(r.demandPct, lang))}</span></span>
+          <span><span className="rs-k">{L("שינוי שבועי במודעות", "Weekly listing change")}</span><span className="rs-v">{isolate(pct(r.supplyPct, lang))}</span></span>
           <span><span className="rs-k">{L("הזמנות ב־30 יום", "30-day orders")}</span><span className="rs-v">{n(r.orders, lang)}</span></span>
         </span>
         <span className="rs-card-foot">
@@ -330,8 +418,15 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
   const [sort, setSort] = useState("gap");
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState(null);
-  const { list, waiting, merged } = useMemo(() => (board?.concepts?.length ? signalsOf(board, lang) : { list: [], waiting: 0, merged: 0 }), [board, lang]);
+  const { list, waiting, merged } = useMemo(() => signalsOf(gated ? null : board, lang), [board, gated, lang]);
   const activeRow = gated || !open ? null : list.find((r) => r.id === open.id) || null;
+  const close = useCallback(() => {
+    setOpen(null);
+    try {
+      const id = decodeURIComponent(location.hash.slice(1));
+      if (id && list.some((x) => x.ids.includes(id))) history.replaceState(null, "", `${location.pathname}${location.search}#today`);
+    } catch { /* keep the address if it cannot be decoded */ }
+  }, [list]);
   const kinds = useMemo(() => kindsOf(list), [list]);
   const shown = useMemo(() => filterSignals(list, { q, kind, market, sort }), [list, q, kind, market, sort]);
 
@@ -360,16 +455,14 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
   const day = typeof board?.at === "string" ? dayLabel(board.at.slice(0, 10), lang) : "";
 
   if (gated) {
-    const s = board?.supply;
     return (
-      <section className="lx-wrap rs-explorer" id="signals" aria-labelledby="rs-signals-title">
-        <h2 id="rs-signals-title" className="rs-h2">{L("האותות של היום", "Today's signals")}</h2>
+      <section className="lx-wrap rs-explorer" id="signals" tabIndex={-1} aria-labelledby="rs-signals-title">
+        <h2 id="rs-signals-title" className="rs-h2">{L("מוצרים במעקב", "Tracked products")}</h2>
         <div className="rs-locked">
           <Lock size={22} aria-hidden="true" />
           <div>
-            <p className="rs-locked-title">{L("רשימת הסוגים המלאה פתוחה למנויים ובתקופת הניסיון", "The full list of kinds is open to members and during the trial")}</p>
-            {s?.measured ? <p>{L(`בקריאה של ${day} נמדדו ${n(s.measured, lang)} סוגי מוצרים, ובכל אחד מהם נמדדו ההזמנות מול המודעות. בכל סוג: הנתונים המלאים, דוגמה מהנתונים והחותמת בביטקוין.`, `The ${day} reading measured ${n(s.measured, lang)} product kinds, each with its orders against its listings. Each kind opens its full numbers, an example and its Bitcoin lock.`)}</p> : null}
-            <button type="button" className="lx-btn lx-btn-ink" onClick={onPlans}>{L("למסלולים ולניסיון", "Plans and the trial")}</button>
+            <p className="rs-locked-title">{L("רשימת המוצרים זמינה בתקופת הניסיון ולמנויים.", "The list is available during a trial or subscription.")}</p>
+            <button type="button" className="lx-btn lx-btn-ink" onClick={onPlans}>{L("למסלולים", "View plans")}</button>
           </div>
         </div>
       </section>
@@ -377,10 +470,10 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
   }
 
   return (
-    <section className="lx-wrap rs-explorer" id="signals" aria-labelledby="rs-signals-title">
+    <section className="lx-wrap rs-explorer" id="signals" tabIndex={-1} aria-labelledby="rs-signals-title">
       <div className="rs-explorer-head">
-        <h2 id="rs-signals-title" className="rs-h2">{L("האותות של היום", "Today's signals")}</h2>
-        {list.length ? <p className="rs-sub">{L(`${n(list.length, lang)} סוגי מוצרים · הקריאה של ${day} · הזמנות ומודעות מאליאקספרס`, `${n(list.length, lang)} product kinds · the ${day} reading · orders and listings from AliExpress`)}</p> : null}
+        <h2 id="rs-signals-title" className="rs-h2">{L("מוצרים במעקב", "Tracked products")}</h2>
+        {list.length ? <p className="rs-sub">{[L(`${n(list.length, lang)} סוגי מוצרים`, `${n(list.length, lang)} product types`), day, L("נתוני אליאקספרס", "AliExpress data")].filter(Boolean).join(" · ")}</p> : null}
       </div>
 
       {board === undefined ? <ul className="rs-grid" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <li key={i}><span className="rs-card rs-skel" /></li>)}</ul> : null}
@@ -390,12 +483,17 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
 
       {list.length ? (
         <>
-          {/* 🛍️ A ready store from the radar: only the kinds that passed every check, priced from the merchant's costs. */}
-          <StorePack list={list} day={day} onOpen={setOpen} />
           <div className="rs-tools" role="search">
             <label className="rs-search">
               <Search size={17} aria-hidden="true" />
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש סוג מוצר", "Search a product kind")} aria-label={L("חיפוש סוג מוצר", "Search a product kind")} />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing && q.trim() && shown.length === 1) {
+                    e.preventDefault();
+                    setOpen(shown[0]);
+                  }
+                }}
+                placeholder={L("חיפוש מוצר או קטגוריה", "Search products or categories")} aria-label={L("חיפוש מוצר או קטגוריה", "Search products or categories")} />
             </label>
             <label className="rs-select">
               <span>{L("קטגוריה", "Category")}</span>
@@ -418,12 +516,18 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
               <button key={id} type="button" aria-pressed={market === id} className={market === id ? "rs-on" : ""} onClick={() => setMarket(id)}>{label}</button>
             ))}
           </div>
-          <p className="rs-count" role="status">{shown.length ? L(`מוצגים ${n(Math.min(shown.length, limit), lang)} מתוך ${n(shown.length, lang)}`, `Showing ${n(Math.min(shown.length, limit), lang)} of ${n(shown.length, lang)}`) : market === "passed" ? L("בסינון הנוכחי נמצאו 0 מוצרים שעברו את כל הבדיקות.", "0 products passed every check under the current filters.") : L("נמצאו 0 התאמות.", "0 matches found.")}</p>
+          <p className="rs-count" role="status">{shown.length === 1 && q.trim()
+            ? L("נמצאה התאמה אחת. לחצו Enter כדי לפתוח את הנתונים.", "One match. Press Enter to view the data.")
+            : shown.length ? L(`מוצגים ${n(Math.min(shown.length, limit), lang)} מתוך ${n(shown.length, lang)}`, `Showing ${n(Math.min(shown.length, limit), lang)} of ${n(shown.length, lang)}`) : market === "passed" ? L("בסינון הנוכחי נמצאו 0 מוצרים שעברו את כל הבדיקות.", "0 products passed every check under the current filters.") : L("נמצאו 0 התאמות.", "0 matches found.")}</p>
           {!shown.length ? <button type="button" className="lx-btn lx-btn-ghost" onClick={() => { setQ(""); setKind(""); setMarket("all"); setSort("gap"); setLimit(PAGE); }}>{L("ניקוי סינון", "Clear filters")}</button> : null}
           <ul className="rs-grid">
             {shown.slice(0, limit).map((r) => <SignalCard key={r.id} r={r} board={board} onOpen={setOpen} />)}
           </ul>
           {shown.length > limit ? <div className="rs-more-wrap"><button type="button" className="lx-btn lx-btn-ghost" onClick={() => setLimit((x) => x + PAGE)}>{L("הצגת עוד", "Show more")}</button></div> : null}
+          <details className="rs-store">
+            <summary>{L("כלים למוכרים · חישוב רווח וייצוא לחנות", "Seller tools · calculate profit and export to your store")}</summary>
+            <StorePack list={list} day={day} onOpen={setOpen} />
+          </details>
           {waiting || merged ? (
             <p className="rs-note">
               {[
@@ -439,10 +543,7 @@ export function SignalsExplorer({ board, gated = false, openId = "", onPlans, on
           hold it inside the page instead of over the screen (seen on a phone, 2.12). */}
       {activeRow && typeof document !== "undefined" ? createPortal(
         <div className="lx rs-portal" dir={document.documentElement.dir || "rtl"} data-theme={document.querySelector(".lx:not(.rs-portal)")?.getAttribute("data-theme") || undefined}>
-          <SignalDrawer r={activeRow} board={board} onExit={onExit} onClose={() => {
-            setOpen(null);
-            try { if (location.hash && list.some((x) => x.ids.includes(decodeURIComponent(location.hash.slice(1))))) history.replaceState(null, "", `${location.pathname}${location.search}#today`); } catch { /* an old browser keeps the address */ }
-          }} />
+          <SignalDrawer r={activeRow} board={board} onExit={onExit} onClose={close} />
         </div>,
         document.body,
       ) : null}

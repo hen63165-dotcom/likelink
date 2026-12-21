@@ -21,33 +21,61 @@ export function replay(rows,{cutoffs,horizon=7,limit=24,growth=0.2}={}) {
   return {experimental:true,retrospective:true,superiorityProven:false,plan:{horizon,limit,growth,cutoffs:[...cutoffs].sort()},totals,records};
 }
 
- // Retrospective archive coverage only; no counterfactual measurement claims.
-export async function replayMeasurementCoverage(byDay,{budget=24,seed='coverage-replay',includeInformation=false}={}){
- const {rowsFromMemory}=await import('./genesisMemory.mjs');
- const {productDNA}=await import('./genesisDNA.mjs');
- const {planMeasurements,compareMeasurementPlans,compareDecisionInformation}=await import('./genesisHunter.mjs');
- const {hunterFeedback}=await import('./genesisHunterFeedback.mjs');
- const rows=rowsFromMemory(byDay),dates=Object.keys(byDay).sort();
- const profilesByDay=new Map();
- const profiles=d=>{if(!profilesByDay.has(d))profilesByDay.set(d,productDNA(rows,d));return profilesByDay.get(d);};
- const shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
- const available=new Set(dates),records=[];
- for(const cutoff of dates){
-  const previous=shift(cutoff,-2),feedbackDay=shift(cutoff,-1),target=shift(cutoff,1);
-  if(![previous,feedbackDay,target].every(d=>available.has(d)))continue;
-  const prior=planMeasurements(profiles(previous),{cutoff:previous,budget,seed});
-  const feedback=hunterFeedback(prior,rows,feedbackDay);
-  const plans=compareMeasurementPlans(profiles(cutoff),{cutoff,budget,seed},feedback);
-  const observed=p=>Object.values(hunterFeedback(p,rows,target).groups).reduce((a,g)=>a+g.observed,0);
-  for(const d of profilesByDay.keys())if(d<previous)profilesByDay.delete(d);
-  const record={cutoff,target,baseline:observed(plans.baseline),challenger:observed(plans.challenger),slots:plans.baseline.exploration.length+plans.baseline.exploitation.length};
-  if(includeInformation){
-   const info=compareDecisionInformation(profiles(cutoff),{cutoff,budget,seed});
-   record.information=observed(info.challenger);
+// Retrospective archive coverage only. The selector never receives the target day.
+export async function replayMeasurementCoverage(byDay, { budget = 24, seed = "coverage-replay", includeInformation = false } = {}) {
+  const { rowsFromMemory } = await import("./genesisMemory.mjs");
+  const { productDNA } = await import("./genesisDNA.mjs");
+  const { planMeasurements, compareMeasurementPlans, compareDecisionInformation } = await import("./genesisHunter.mjs");
+  const { hunterFeedback } = await import("./genesisHunterFeedback.mjs");
+  const { pairedPlans, pairedFeedback, pairedSummary, weekAudit } = await import("./genesisPairedCoverage.mjs");
+  const rows = rowsFromMemory(byDay), dates = Object.keys(byDay).sort();
+  const profilesByDay = new Map(), byId = new Map();
+  for (const row of rows) {
+    if (!byId.has(row.id)) byId.set(row.id, []);
+    byId.get(row.id).push(row);
   }
-  records.push(record);
- }
- return {experimental:true,retrospective:true,metric:'ARCHIVED_OBSERVATION_COVERAGE_ONLY',records,callsMade:0,superiorityProven:false};
+  // Preserve the exact snapshot/duplicate rules in hunterFeedback. Only rows
+  // for IDs actually in the plan can affect its observed or missing counts.
+  const ids = plan => [...plan.exploration, ...plan.exploitation];
+  const feedbackFor = (plan, day) => hunterFeedback(plan, ids(plan).flatMap(id => byId.get(id) || []), day);
+  const observedIds = (plan, day) => {
+    const missing = new Set(feedbackFor(plan, day).missingIds);
+    return ids(plan).filter(id => !missing.has(id));
+  };
+  const profiles = d => {
+    if (!profilesByDay.has(d)) profilesByDay.set(d, productDNA(rows, d));
+    return profilesByDay.get(d);
+  };
+  const shift = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
+  const available = new Set(dates), records = [], history = [], audit = weekAudit();
+  for (const cutoff of dates) {
+    const previous = shift(cutoff, -2), feedbackDay = shift(cutoff, -1), target = shift(cutoff, 1);
+    if (![previous, feedbackDay, target].every(d => available.has(d))) continue;
+    for (const d of profilesByDay.keys()) if (d < previous) profilesByDay.delete(d);
+    const prior = planMeasurements(profiles(previous), { cutoff: previous, budget, seed });
+    const options = { cutoff, budget, seed };
+    const current = profiles(cutoff);
+    const { baseline, challenger } = compareMeasurementPlans(current, options, feedbackFor(prior, feedbackDay));
+    const info = includeInformation ? compareDecisionInformation(current, options).challenger : null;
+    const paired = info ? pairedPlans(baseline, info, current, history) : null;
+
+    // Grade only after both choices are fixed. The shared exploration cancels
+    // in paired counts, and every substitute belongs to the original union.
+    const before = observedIds(baseline, target);
+    const record = { cutoff, target, baseline: before.length, challenger: observedIds(challenger, target).length, slots: ids(baseline).length };
+    if (info) {
+      const after = observedIds(info, target);
+      record.information = after.length;
+      history.push(pairedFeedback(target, paired, new Set([...before, ...after])));
+      audit.grade({baseline, information: info, fixed: paired.fixed, learned: paired.learned}, byDay, dates.at(-1));
+    }
+    records.push(record);
+  }
+  return {
+    experimental: true, retrospective: true, metric: "ARCHIVED_OBSERVATION_COVERAGE_ONLY",
+    records, callsMade: 0, superiorityProven: false,
+    ...(includeInformation ? { paired: pairedSummary(records, history), weekAudit: audit.arms } : {})
+  };
 }
 
 // Archive-only policy review. Never authorize live measurements.

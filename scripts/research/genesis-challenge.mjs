@@ -81,6 +81,8 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
       log("GENESIS FAST GUARD REPLAY "+JSON.stringify({...fastSummary,windows:fastDecisions.length}));
       const risk=coverageRiskDiagnostics(coverage.records);
       log("GENESIS PAIRED COVERAGE RISK "+JSON.stringify(risk));
+      log("GENESIS PAIRED SLOT REPLAY " + JSON.stringify(coverage.paired));
+      log("GENESIS EXACT DAY 7 AUDIT " + JSON.stringify({retrospective:true, arms:coverage.weekAudit, superiorityProven:false}));
       return {coverage,adaptive,dual,guard,fast,risk};
     }
     return coverage;
