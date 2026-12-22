@@ -35,7 +35,7 @@ import {
   ERRORS, FREE_KEY, KEY_TERMS, PLANS_URL, RULE_TEXT, allowance, israelDay, isKeyShape, keyAnswer, morningUntil,
   memoryAllowance, nextIsraelMidnight, usageAfter, usageAfterMemory, usageOf,
 } from "../../src/lib/keys/freeKey.js";
-import { COMMERCIAL, FEEDBACK, HOOKS, accuracyView, alertsView, changesView, checkFeedback, checkHook, feedbackView, hookEvent, competitionView, demandView, evidenceView, forecastView, opportunitiesView, productView, profitInput, profitView, lifecycleView } from "../../src/lib/keys/commercial.js";
+import { COMMERCIAL, FEEDBACK, HOOKS, accuracyView, alertsView, changesView, checkFeedback, checkHook, feedbackView, hookEvent, competitionView, demandView, evidenceView, forecastView, gapView, opportunitiesView, productView, profitInput, profitView, lifecycleView } from "../../src/lib/keys/commercial.js";
 
 export const KEYS_KEY = "keys:free";
 export const USAGE_KEY = "keys:free:usage";
@@ -407,12 +407,12 @@ export function createKeysHandler({
       // A memory that cannot be read is said as that; it is never "the listing is unknown".
       if (got.error) return json({ ok: false, error: got.error, message: { he: "זיכרון המוצר אינו זמין כרגע. אפשר לנסות שוב מאוחר יותר.", en: "The product memory is unavailable right now. Try again later." } }, got.status);
       view = op === "product" ? productView(got.passport) : op === "lifecycle" ? lifecycleView(got.passport) : op === "profit" ? profitView(got.passport, costs) : op === "demand" ? demandView(got.passport) : op === "changes" ? changesView(got.passport, since) : { ...got.passport, endpoint: "history" };
-    } else if (op === "opportunities" || op === "accuracy") {
+    } else if (op === "opportunities" || op === "accuracy" || op === "gap") {
       // The board exactly as a visitor without a radar subscription may read it.
       const stored = await kvGet(RADAR_BOARD_KEY).catch(() => null);
       const locked = accessOf((await kvGet("marketplace:settings").catch(() => null)) || {}, { now: t }).locked;
       const board = stored ? sanitizeBoard(locked ? teaserBoard(stored) : stored) : null;
-      view = op === "accuracy" ? accuracyView(board, { now: t }) : opportunitiesView(board, { locked, plans: PLANS_URL });
+      view = op === "accuracy" ? accuracyView(board, { now: t }) : op === "gap" ? gapView(stored ? sanitizeBoard(stored) : null, { country: url.searchParams.get("country") || "il", locked, plans: PLANS_URL }) : opportunitiesView(board, { locked, plans: PLANS_URL });
     } else view = forecastView({ plans: PLANS_URL });
     const booked = await reserve(rec.id, israelDay(t), { memory: true, perDay: COMMERCIAL.memoryPerDay });
     if (!booked.ok) return booked.error ? storageDown(json) : refused(booked.refuse, t, json, res);
