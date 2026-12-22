@@ -122,5 +122,14 @@
       "reason": "a second outside review: 8,675 of 18,664 wait decisions had no simulated purchase (selection bias), a grade could change when a later reading arrived, and the wait ran 14 days against a 7-day comparison",
       "sheets_unchanged": "the sealed sheet text and its fingerprints are unchanged"
     }
-  ]
+  ],
+  "public_record": {
+    "added": "2026-12-22",
+    "owner": "approved a public record of successes and failures on 22.12, over an outside review",
+    "what": "research/lib/decisionPublic.js: counts and fingerprints of the sealed sheets only (per morning and per category), served at /decisions and /decisions.json. It changes no rule, window, threshold or sealed sheet; the protocol block and its SHA-256 are as registered.",
+    "not_built": [
+      "a personal savings meter: needs purchases reported by real shoppers, none recorded",
+      "total price with shipping, coupons and taxes: the store's API gives the 'from' price only"
+    ]
+  }
 }

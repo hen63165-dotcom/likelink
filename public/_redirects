@@ -38,6 +38,8 @@
 /radar/board.json  https://hen63165-dotcom.github.io/likelink/radar/board.json  200
 /early.json  https://hen63165-dotcom.github.io/likelink/radar/early.json  200
 /early  https://hen63165-dotcom.github.io/likelink/early.html  200
+/decisions.json  https://hen63165-dotcom.github.io/likelink/radar/decisions.json  200
+/decisions  https://hen63165-dotcom.github.io/likelink/decisions.html  200
 
 # Classic SPA fallback: every other route returns the app shell (index.html).
 /*               /index.html            200
