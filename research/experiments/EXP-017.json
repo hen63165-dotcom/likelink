@@ -1,0 +1,12 @@
+{
+  "id": "EXP-017",
+  "registered": "2026-12-22",
+  "registered_before_it_ran_on_real_data": true,
+  "title": "Before the run: is a winner visible under 10 orders, and can its entry into the pool be called",
+  "origin": "EXP-016's root cause (rules name a winner only after its run began). The owner, 22.12: for every block find another, real way; no lies.",
+  "protocol": "research/lib/genesisEmbryo.mjs (the comment block before the first import)",
+  "protocol_sha256": "37532ed022c84f3b6316e9d360b5b060df929d194304e44b7bc6003785cf40a9",
+  "known_limits": ["A look back on about 46 days; exploratory.", "The embryo outcome (reaching 20 from under 10) is a different outcome from EXP-004's; the two are never added.", "No forward sheet is changed."],
+  "status": "REGISTERED",
+  "results": []
+}
