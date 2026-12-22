@@ -386,6 +386,19 @@ export function beforeMarket({ title = "", orders = null, series = [] } = {}, { 
 }
 
 /**
+ * 📈 Rising only (the owner, 23.12: "the point of 'not saturated' is to spot a product before the market fills — so
+ * take that rule off and keep only what rises strongly"). The shelf's gate from that day: identity, then hot now and
+ * a rise beyond the counting noise. How many sellers list it is still read and kept beside the product as a fact;
+ * it refuses nothing here. The call gate, the channel and every sealed test keep their own rules.
+ */
+export function risingGate({ title = "", series = [] } = {}, { rules = STORE_GATE } = {}) {
+  const id = identityRefusal(title);
+  if (id) return { ok: false, reason: id };
+  const r = riseOf(series, { rules });
+  return r.ok ? { ok: true, reason: null, momentum: r.momentum, p: r.p } : { ok: false, reason: r.reason, momentum: r.momentum };
+}
+
+/**
  * The kind's own market, by the call gate's rule (callGate.js: a kind is saturated when its matching listings counted
  * today are over SATURATION.maxSimilar; unread is never open). On the shelf the kind is the look, read by its own
  * search words. The audit of 1.12 showed why both are needed: the item's most specific phrase can be an incidental

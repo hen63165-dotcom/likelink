@@ -20,7 +20,7 @@ on:
         default: "no"
   push:
     branches-ignore: [main]
-    paths: ["scripts/catalog/shelf-pick.mjs", "scripts/catalog/look-candidates.mjs", "scripts/catalog/store-audit.mjs", "src/lib/growth/storeGate.js", ".github/workflows/trend-shelf.yml"]
+    paths: ["scripts/catalog/shelf-pick.mjs", "scripts/catalog/open-candidates.mjs", "scripts/catalog/look-candidates.mjs", "scripts/catalog/store-audit.mjs", "src/lib/growth/storeGate.js", ".github/workflows/trend-shelf.yml"]
 permissions:
   contents: write
 concurrency:
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   shelf:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
       ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
@@ -94,8 +94,18 @@ jobs:
         # 9.12: without the secret here they were counted and never sent.
         env:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
         run: |
           LOOK_OUT="$RUNNER_TEMP/looks" node scripts/catalog/look-candidates.mjs
+          # 🌍 No list of styles (the owner, 23.12): every listing the radar read this morning that rises now
+          # joins the candidates, with the radar's own order readings (its state opened read only; nothing written back).
+          mkdir -p "$RUNNER_TEMP/radar-state"
+          if gh release download radar -R "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/radar-state" --pattern state.enc --clobber && node scripts/catalog/radar-state.mjs unpack "$RUNNER_TEMP/radar-state"; then
+            node scripts/catalog/open-candidates.mjs "$RUNNER_TEMP/radar-state" "$RUNNER_TEMP/looks/candidates.json" || echo "::warning::open candidates were not read; the looks stay as they are"
+          else
+            echo "::warning::the radar's state was not opened; the looks stay as they are"
+          fi
+          rm -rf "$RUNNER_TEMP/radar-state"
           SAMPLE=0; [ "$MAIN" = "true" ] || SAMPLE=12
           ids=$(SHELF_LOGO_SAMPLE=$SAMPLE SHELF_HISTORY="$RUNNER_TEMP/shelf/history.json" SHELF_SEED="$RUNNER_TEMP/shelf/seed.json" \
             SHELF_HISTORY_OUT="$RUNNER_TEMP/shelf/history.next.json" SHELF_REPORT="$RUNNER_TEMP/shelf/report.json" \
