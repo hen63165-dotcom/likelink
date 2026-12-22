@@ -1,0 +1,16 @@
+{
+  "id": "EXP-020",
+  "registered": "2026-12-22",
+  "registered_before_it_ran_on_real_data": true,
+  "title": "The month: after 28 days, does the fastest weekly pace still hold, or does steadier growth hold better",
+  "origin": "The owner, 22.12: find another method that really wins, without lying. Every duel so far was graded at 3, 7 or 14 days; a shop or an importer acts on about a month.",
+  "protocol": "research/lib/monthLab.mjs (the comment block before the first import)",
+  "protocol_sha256": "aea95da7158fb55d13b3b19787b1214d2f7013214b5a5a650a6e07c441279040",
+  "known_limits": [
+    "A short memory: few mornings have 28 days after them and their windows overlap; exploratory.",
+    "A lead here would still need a sealed forward test before anything is said in public.",
+    "Nothing of a radar, the hunter or the site is changed."
+  ],
+  "status": "REGISTERED",
+  "results": []
+}
