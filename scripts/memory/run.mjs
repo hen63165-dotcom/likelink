@@ -160,7 +160,11 @@ export function runMemory({ stateDir, workDir, repo, secret, dry = false, log = 
  * per listing is made, and the 64 groups go in small batches to the machine door, the index last. A failed send
  * leaves the API on its previous copy and is reported; the memory itself is already safe on the release.
  */
-export async function publishServe({ workDir, repo, secret, url, token, fetchImpl = fetch, log = console.log, run = gh, batch = 3 }) {
+export const SERVE_BUSY = Object.freeze([502, 503, 504, 546]);
+export const SERVE_RETRIES = 2;
+export const SERVE_PAUSE_MS = 5000;
+
+export async function publishServe({ workDir, repo, secret, url, token, fetchImpl = fetch, log = console.log, run = gh, batch = 3, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const assets = releaseAssets(repo, { run }) || {};
   const index = assets["index.enc"] ? open(fetchKept(repo, "index.enc", assets["index.enc"], workDir, { run }), secret) : null;
   if (!index) { log("memory serve: no memory kept yet, nothing sent"); return { sent: false }; }
@@ -168,11 +172,17 @@ export async function publishServe({ workDir, repo, secret, url, token, fetchImp
   const rows = servingRows(shards);
   const groups = groupRows(rows);
   const names = Object.keys(groups).sort();
+  // A busy server (502/503/504, or the Edge worker's own limit, 546) is asked again, twice at most, after a
+  // pause: the same batch into the same unserved slot is the same write. Any other refusal is final at once
+  // (22.12: one 546 on the first batch left the whole morning's copy unsent).
   const post = async (body) => {
-    const r = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
-    const j = await r.json().catch(() => null);
-    if (r.status !== 200 || !j?.ok) throw new Error(`serve_refused:${r.status}:${String(j?.error || "").slice(0, 40)}`);
-    return j;
+    for (let attempt = 0; ; attempt++) {
+      const r = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
+      const j = await r.json().catch(() => null);
+      if (r.status === 200 && j?.ok) return j;
+      if (attempt < SERVE_RETRIES && SERVE_BUSY.includes(r.status)) { await wait(SERVE_PAUSE_MS * (attempt + 1)); continue; }
+      throw new Error(`serve_refused:${r.status}:${String(j?.error || "").slice(0, 40)}`);
+    }
   };
   // Which slot is served now: the new copy goes whole into the other one (memory/lib/serve.js SLOTS).
   const stateUrl = String(url).replace("op=memory-put", "op=memory-state");
