@@ -1,0 +1,12 @@
+{
+  "id": "EXP-017",
+  "registered": "2026-12-22",
+  "parent": "527d338cb383dadfbf9d5e154fd00d5fe40a2355",
+  "status": "EXPLORATORY_ONLY",
+  "hypothesis": "Among listings with a quiet three-day count trace, rank relative one-day price drops against three-day log pace. A price move may precede growth without assuming that it causes growth.",
+  "primary": "First selection per listing per arm per period. Same eligible pool and up to 20 per morning. Orders >=10. Quiet means max/min <=1.10 across D-2 through D, all positive. Require positive D-3 and both D-1 and D prices. Price score = log(previous/current) minus daily upper median over matched population (at least 50). Compare quietPrice with quietPace, then report all slots and residual price drops >=10% separately.",
+  "diagnostic": "Census of unavailable rate3. Bridge preserves momentum3 where defined, else take D-2 then D-1 with log((b+5)/(previous+5))/3. Compare full pool against original momentum3 and radar. Descending score, descending base, ascending listing id. No post-hoc champion.",
+  "outcome": "Exact D+7 rolling 30d count >= 2 times D. No replacement of an unread first pick. Report unread and [hits/selected,(hits+unknown)/selected]. Quiet is an observed proxy, never the true onset of sales.",
+  "periods": ["2026-11-06..2026-11-24","2026-11-25..2026-12-14"],
+  "limits": "Both periods previously read. Multiple comparisons, dependent days, late backfills and selection bias. Descriptive only, no significance or promotion. The first nonempty digest for the latest date from 2026-12-22 records one pending cohort. A digest alone is not a signature or independent timestamp. Never grade if original picks cannot be reproduced. No modifications to sealed books."
+}

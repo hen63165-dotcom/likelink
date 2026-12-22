@@ -62,6 +62,14 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   if (env.GENESIS_COVERAGE_REPLAY === "1" && write) throw new Error("coverage replay requires read-only mode");
   const { byDay, months } = loadMemory({ workDir, repo, env, exec });
   log(`genesis challenge: memory months ${months.length} · days ${Object.keys(byDay).length} · protocol sha256 ${protocolHash().slice(0, 16)}…`);
+  // Isolated counts-only research. Never changes an existing forward book or a write run.
+  if (!write && (env.GENESIS_EARLY_WINDOW === "1" ||
+      (env.GITHUB_EVENT_NAME === "push" && env.GITHUB_REF === "refs/heads/claude/product-memory-genesis-exp017-20261222"))) {
+    const { earlyReport } = await import("../../research/lib/genesisEarlyWindow.mjs");
+    const protocol = createHash("sha256").update(readFileSync(new URL("../../research/experiments/EXP-017.json",import.meta.url))).digest("hex");
+    earlyReport(byDay,env.GITHUB_SHA,protocol,log);
+    return {researchOnly:true,superiorityProven:false};
+  }
   if (!write && env.GENESIS_COVERAGE_REPLAY === "1") {
     const { replayMeasurementCoverage, replayAdaptiveCoverage, replayDualMemoryCoverage, replayChampionGuard, replayFastGuard, coverageRiskDiagnostics } = await import("../../research/lib/genesisReplay.mjs");
     const adaptiveMode = env.GENESIS_ADAPTIVE_REPLAY === "1";
