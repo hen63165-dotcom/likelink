@@ -20,6 +20,7 @@ import { genesisNext, nextLines, nextForward, repeatDiagnosis } from "../../rese
 import { autopsy, autopsyLines } from "../../research/lib/genesisAutopsy.mjs";
 import { embryo, embryoLines } from "../../research/lib/genesisEmbryo.mjs";
 import { monthLab, monthLines } from "../../research/lib/monthLab.mjs";
+import { monthForward, monthForwardLines } from "../../research/lib/monthForward.mjs";
 import { memoryLab, satLines } from "../../research/lib/satisfactionLab.mjs";
 import { OTS_CALENDARS, otsProof, toBase64, hexBytes } from "../../src/lib/growth/radarSeal.js";
 import { evaluationLead } from "../../research/lib/genesisEvaluationLead.mjs";
@@ -135,6 +136,7 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   // EXP-020, the month: the fastest weekly pace against steadier growth at 28 days (counts only; look back).
   try {
     for (const l of monthLines(monthLab(byDay))) log(l);
+    for (const l of monthForwardLines(monthForward(byDay))) log(l);
   } catch (e) { log(`  EXP-020 month failed: ${String(e?.message || e).slice(0, 200)}`); }
   // EXP-012 forward: the buyers' satisfaction share the memory keeps daily from 19.12 (counts only).
   const ml = memoryLab(byDay);

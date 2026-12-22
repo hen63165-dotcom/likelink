@@ -11,6 +11,28 @@
     "A lead here would still need a sealed forward test before anything is said in public.",
     "Nothing of a radar, the hunter or the site is changed."
   ],
-  "status": "REGISTERED",
-  "results": []
+  "status": "READ",
+  "results": [
+    {
+      "run": "51143854333 (Product memory, branch research/genesis-truth-ledger-20261221, dispatch, dry: nothing kept)",
+      "read_on": "2026-12-22",
+      "memory": "47 days; 12 mornings have 28 days after them: development 2026-11-13..18 (6), evaluation 2026-11-19..24 (6)",
+      "evaluation_pool": "9,716 rows, 6,658 on time, 133 hits (2.0%)",
+      "development_once_per_listing": {
+        "rank": "0/29",
+        "random": "0/43",
+        "steady": "0/2",
+        "calm": "0/2"
+      },
+      "evaluation_once_per_listing_with_95_wilson": {
+        "rank": "13/54 24.1% [14.6, 36.9]",
+        "random": "0/80 0.0% [0.0, 4.6]",
+        "steady": "14/34 41.2% [26.4, 57.8]",
+        "calm": "3/22 13.6% [4.7, 33.3]"
+      },
+      "decision": "no contender reached 30 graded listings on development, so none was chosen: NOT_PROVEN by the protocol",
+      "conclusion": "Not proven. The memory is too short for a 28-day question: the development half graded 2 listings for each contender. As a description only, and outside the decision: on the evaluation half steady growth held at 14/34 against the simple ranking's 13/54 (one-sided Fisher p 0.073), and a random pick at 0/80. EXP-021 tests it on mornings whose outcomes did not exist yet.",
+      "verdict": "NOT_PROVEN"
+    }
+  ]
 }
