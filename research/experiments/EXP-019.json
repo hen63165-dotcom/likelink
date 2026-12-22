@@ -11,6 +11,19 @@
     "Search suggestions are interest, never sales.",
     "Nothing of the radar is changed; its state is read on a runner and only counts are printed."
   ],
-  "status": "REGISTERED",
-  "results": []
+  "status": "READ",
+  "results": [
+    {
+      "run": "51140743703 (Radar lab, branch research/genesis-truth-ledger-20261221, dispatch, read only)",
+      "read_on": "2026-12-22",
+      "counts": "kinds 139; quiet in Israel with 14 days of readings after: 25; arrived within 14 days: 0",
+      "tests": {
+        "W": "with 0/25, without 0/0: INCONCLUSIVE",
+        "D": "0/0 on both sides (no kind had the pair of store readings the protocol asks for): unread",
+        "WD": "unread"
+      },
+      "conclusion": "No kind read quiet in Israel started to be searched there within 14 days: 0 of 25, all of them already searched a lot in the US. On this watch list, 'known abroad and quiet in Israel' did not precede an arrival; it reads as kinds Israel does not search under these Hebrew words, not as kinds about to arrive. The demand sign was not readable and stays untested.",
+      "verdict": "INCONCLUSIVE"
+    }
+  ]
 }
