@@ -49,5 +49,8 @@ jobs:
         run: |
           gh release download radar --dir lab-board --pattern board-public.json --clobber
           node scripts/research/versus-recompute.mjs lab-state lab-board/board-public.json
+      - name: EXP-019, does the world announce Israel (research, counts only)
+        continue-on-error: true
+        run: node scripts/research/arrival-lab.mjs lab-state
       - name: The head-to-head on the real history
         run: node scripts/catalog/radar-lab.mjs lab-state

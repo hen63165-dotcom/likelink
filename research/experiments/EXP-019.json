@@ -1,0 +1,16 @@
+{
+  "id": "EXP-019",
+  "registered": "2026-12-22",
+  "registered_before_it_ran_on_real_data": true,
+  "title": "Does the world announce Israel: a kind quiet in Israel, known abroad or rising at the store, and whether it arrives within 14 days",
+  "origin": "The owner, 22.12: a method nobody did, from what was already tried; that Israel knows what is going to rise before it arrives. The board that day showed 15 kinds known abroad and quiet in Israel and one observed arrival; the history had not been counted.",
+  "protocol": "research/lib/arrivalLab.mjs (the comment block before the first import)",
+  "protocol_sha256": "47f8cc0f8161ffcd697863817ee354b3bbe46fc20e6fd885cc7dd045f3d7fa07",
+  "known_limits": [
+    "A look back on about 38 days of readings and about 140 kinds of a watch list made of kinds the world already knows; exploratory.",
+    "Search suggestions are interest, never sales.",
+    "Nothing of the radar is changed; its state is read on a runner and only counts are printed."
+  ],
+  "status": "REGISTERED",
+  "results": []
+}
