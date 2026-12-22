@@ -13,9 +13,23 @@
       "read_on": "2026-12-21",
       "board": "2026-12-21T05:50:53.980Z",
       "evidence": "root SHA-256 OK; Ed25519 signature OK under the pinned key 8bf2d5afd249affc; 8 of 8 books are lines of the signed root; 0 broken. The duel totals are not recomputed (the public board carries no sheets).",
-      "count": { "SUPERIORITY_VERIFIED": 0, "PARITY_VERIFIED": 0, "INFERIOR": 2, "INCONCLUSIVE": 0, "UNVERIFIED": 4, "BLOCKED": 3 },
+      "count": {
+        "SUPERIORITY_VERIFIED": 0,
+        "PARITY_VERIFIED": 0,
+        "INFERIOR": 2,
+        "INCONCLUSIVE": 0,
+        "UNVERIFIED": 4,
+        "BLOCKED": 3
+      },
       "against_exp_014": "Same verdict (no superiority). Intervals widened by the design effect (radar pick, 3 days: [-8.8, 3.9] became [-13.5, 8.5]); worst-case coverage lowers every radar row; every p adjusted to 1.0 by Holm. Two EXP-014 rows (Google, rivals races; deal verdict; customer outcomes) are not rows of this read: no signed book carries them on the public board.",
       "queue": "Both INFERIOR rows are studied by EXP-016; none owed."
+    }
+  ],
+  "amendments": [
+    {
+      "on": "2026-12-22",
+      "what": "The protocol block is unchanged (same SHA-256). Code after it: the two races (Google, the trend companies) are rows again, UNVERIFIED by the Evidence rule (no signed book holds their counts); the availability probes can ask the live server (--live); wholesale gained a named alternative (retail price as an upper bound, not equivalent); the ledger runs as a step of the Product memory workflow after every GENESIS run.",
+      "live_probe": "22.12, the live server's own answer: the WhatsApp code answers (HTTP 200), connected token false, app secret false, verify token false."
     }
   ]
 }

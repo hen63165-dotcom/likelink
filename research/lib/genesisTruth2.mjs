@@ -129,6 +129,11 @@ export function truthLedger2(board, ctx = {}) {
   }
   const adj = holm(duels.map((d) => signP(d.duel?.wins ?? 0, d.duel?.losses ?? 0)));
   const rows = duels.map((d, i) => ({ id: d.id, area: d.area, what: d.what, yardstick: d.yardstick, source: "board.versus", ...duelState2({ a: d.a, b: d.b, duel: d.duel, pAdj: adj[i], evidence: ctx.evidence?.versus }) }));
+  // Races against outside finish lines: the public board carries their counts, but no signed book holds them, so by
+  // the Evidence rule they can only read UNVERIFIED here (kept as rows so they are never silently left out).
+  for (const rc of ctx.races || []) {
+    rows.push({ id: rc.id, area: "before the market", what: rc.what, yardstick: rc.yardstick, source: rc.source, state: "UNVERIFIED", why: rc.counts ? "evidence_unsigned" : "record_missing", race: rc.counts || null, evidence: "UNSIGNED" });
+  }
   for (const lb of ctx.lookBacks || []) {
     const below = lb.side && lb.base && lb.side.hits / lb.side.of < lb.base.hits / lb.base.of;
     rows.push({ id: lb.id, area: "early prediction", what: lb.what, yardstick: lb.yardstick, source: lb.source, state: below ? "INFERIOR" : "INCONCLUSIVE", why: below ? "look_back_below_baseline" : "look_back_only", interval: interval(lb.side, lb.base), evidence: "LOOK_BACK" });

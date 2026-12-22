@@ -147,6 +147,13 @@ jobs:
           MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
           WRITE: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'push' && inputs.dry != true) && '--write' || '' }}
         run: node scripts/research/genesis-challenge.mjs research-out $WRITE
+      - name: EXP-015, the truth ledger and what every failure owes (research, read only)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download radar --dir truth-board --pattern board-public.json --clobber
+          node scripts/research/genesis-truth2.mjs truth-board/board-public.json --live
 
   coverage-replay:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.coverage_replay == true && inputs.dry == true && github.ref != 'refs/heads/main' }}
