@@ -22,6 +22,7 @@ import { DealCompass } from "./DealCompass.jsx";
 import { MerchantUnit } from "./MerchantUnit.jsx";
 import { hypeShareText, HYPE_LEVELS, PROXY_NOTE, LIMITS } from "../../lib/growth/hypeMeter.js";
 import { answerCard, historyView, proofRows } from "../../lib/growth/answerCard.js";
+import { gateView } from "../../lib/decision/gateView.js";
 import { PRICES_HOME, dealLines, dealShareText, dealVerdict, priceShard } from "../../lib/growth/realDeal.js";
 import { LENS, firstKindThisSession, rankKinds } from "../../lib/growth/lens.js";
 import { withBase } from "../../lib/basePath.js";
@@ -444,6 +445,8 @@ function OneAnswer({ report, deal, hype, link }) {
   // The same card the data API sends for this item (answerCard.js): one conclusion, one place.
   const a = answerCard({ verdict: report.verdict, deal: deal ? deal.verdict : null, hype, weekPct: pace, role, radar });
   if (!a) return null;
+  // The truth gate (decision/gateView.js): every way a "yes" could be wrong, read from the same measurements.
+  const gate = gateView(role, { verdict: report.verdict, deal: deal ? deal.verdict : null, weekPct: pace, radar, checkedAt: report.item?.checkedAt, now: Date.now() });
   const t = ANSWER_TONE[a.tone] || ANSWER_TONE.pending;
   return (
     <div className="mt-3 rounded-2xl p-4" style={{ background: t.bg, color: t.fg }} aria-live="polite">
@@ -474,6 +477,16 @@ function OneAnswer({ report, deal, hype, link }) {
           );
         })}
       </ul>
+      {gate ? (
+        <div className="mt-3 rounded-xl p-3 text-[13px] leading-6" style={{ background: "rgba(255,255,255,0.85)", color: "#15161A" }} data-answer="gate" data-gate={gate.status}>
+          <p className="text-[13.5px] font-bold">בדיקת הספק: מה יכול לסתור את התשובה</p>
+          <p>{gate.title}</p>
+          <ul className="mt-1 grid gap-0.5">
+            {gate.rows.map((r) => <li key={r.id} data-state={r.state}>• {r.he}: <strong>{r.stateHe}</strong></li>)}
+          </ul>
+          <p className="mt-1 text-[12px]">{gate.countHe} · {gate.recheckHe}</p>
+        </div>
+      ) : null}
       {a.missing?.length ? <p className="mt-2 text-[13px] leading-6" data-answer="missing"><strong>מה חסר:</strong> {a.missing.join(" · ")}</p> : null}
       {a.next ? <p className="text-[13px] leading-6" data-answer="next"><strong>מה כדאי לבדוק:</strong> {a.next}</p> : null}
       <details className="mt-2 text-[12.5px] leading-6" data-answer="evidence">
