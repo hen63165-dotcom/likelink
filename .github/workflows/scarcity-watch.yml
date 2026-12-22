@@ -1,0 +1,45 @@
+name: Scarcity watch
+# What the US search box completes after "restock", "where to buy", "sold out" and "back in stock", once a morning.
+# Beside the radars: no store account, no key, nothing of a radar read or written. Main keeps the memory on the
+# `scarcity-watch` pre-release; a branch run reads and prints counts only.
+on:
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+    inputs:
+      find: { description: "words to look for in the memory (empty: the morning's reading)", default: "" }
+  push:
+    branches: ["claude/**"]
+    paths: ["scarcity/**", "scripts/scarcity/**", ".github/workflows/scarcity-watch.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: scarcity-watch-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The memory so far
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p sw
+          gh release download scarcity-watch --dir sw --pattern state.json --clobber || echo "scarcity: no memory yet"
+      - name: Find
+        if: ${{ github.event.inputs.find != '' && github.event.inputs.find != null }}
+        env: { WORDS: "${{ github.event.inputs.find }}" }
+        run: node scripts/scarcity/watch.mjs sw/state.json find "$WORDS"
+      - name: The morning's reading
+        if: ${{ github.event.inputs.find == '' || github.event.inputs.find == null }}
+        run: node scripts/scarcity/watch.mjs sw/state.json
+      - name: Keep the memory (main only)
+        if: ${{ github.ref == 'refs/heads/main' && (github.event.inputs.find == '' || github.event.inputs.find == null) }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          test -f sw/state.json || { echo "scarcity: nothing to keep"; exit 0; }
+          gh release view scarcity-watch >/dev/null 2>&1 || gh release create scarcity-watch --prerelease --title "Scarcity watch" --notes "The scarcity watch's memory: what the public search box completed after restock / where to buy / sold out, with the first day each name was offered. Interest, never sales."
+          gh release upload scarcity-watch sw/state.json --clobber
