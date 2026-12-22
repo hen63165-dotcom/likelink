@@ -108,6 +108,6 @@ test("it is wired: the run writes the file, main alone uploads it, the deploy ma
   assert.equal(v.rewrites.find((x) => x.source === "/early.json").destination, "https://hen63165-dotcom.github.io/likelink/radar/early.json");
   const spa = v.rewrites.findIndex((x) => x.source.startsWith("/(.*)") || x.source === "/:path*");
   if (spa >= 0) assert.ok(v.rewrites.findIndex((x) => x.source === "/early") < spa);
-  assert.match(v.headers.find((h) => h.source === "/(audit|five|early|edge)").headers.find((x) => x.key === "Content-Security-Policy").value, /script-src 'none'/);
+  assert.match(v.headers.find((h) => h.source === "/(audit|five|early|edge|decisions)").headers.find((x) => x.key === "Content-Security-Policy").value, /script-src 'none'/);
   assert.match(readFileSync("public/_redirects", "utf8"), /\/early\.json {2}https:\/\/hen63165-dotcom\.github\.io\/likelink\/radar\/early\.json {2}200\n\/early {2}https:\/\/hen63165-dotcom\.github\.io\/likelink\/early\.html {2}200/);
 });

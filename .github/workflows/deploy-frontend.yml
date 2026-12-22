@@ -213,6 +213,9 @@ jobs:
           # 🟢 The morning's open list (radar-v3/lib/openList.js): read by /magic from /radar/open-list.json.
           gh release download open-list --pattern open-list.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/open-list.json dist/radar/open-list.json || echo "::notice::no open list yet"
           gh release download radar-v3 --pattern early-public.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/early-public.json dist/radar/early.json && node scripts/radar-v3/receipts.mjs page dist/radar/early.json dist/early.html || echo "::notice::no early receipts yet"
+          # 📖 The public decision record (research/lib/decisionPublic.js; the owner, 22.12): the sealed price advice,
+          # every morning's fingerprint and its final grades in counts, as a file (/decisions.json) and a page (/decisions).
+          gh release download product-memory --pattern decision-public.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/decision-public.json dist/radar/decisions.json && node scripts/research/decision-proof.mjs page dist/radar/decisions.json dist/decisions.html || echo "::notice::no decision record yet"
           # The promotion kits (alpha.js kitOf) → /radar/kits/, only while the trial is open.
           rm -rf /tmp/radar-kits && mkdir -p /tmp/radar-kits
           if gh release download radar --pattern briefs-public.json --dir /tmp/radar-kits --clobber; then

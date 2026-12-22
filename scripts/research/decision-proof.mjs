@@ -10,10 +10,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { open as openVault, seal as sealVault } from "../../memory/lib/vault.js";
 import { decisionLines, decisionStudy, gradeSheets, sealDecisions } from "../../research/lib/decisionProof.js";
+import { decisionPage, decisionPublic } from "../../research/lib/decisionPublic.js";
 import { loadMemory } from "./winner-study.mjs";
 
 const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const FILE = "decision-sheets.enc";
+const PUBLIC = "decision-public.json";
 
 export function run({ workDir, repo, env = process.env, log = console.log, exec = gh, write = false }) {
   const secret = env.MEMORY_KEY || env.AUTOPILOT_SECRET || "";
@@ -41,10 +43,20 @@ export function run({ workDir, repo, env = process.env, log = console.log, exec 
     log(`decision read back ${sealed.d}: ${ok ? "OK, the kept sheet matches sha256 " + sealed.sha : "MISMATCH"}`);
     if (!ok) throw new Error("decision sheets read back differ from what was sealed");
   }
-  return { book: next, sealed };
+  // 📖 The public record (decisionPublic.js): counts and fingerprints only, kept from main on every run.
+  const pub = decisionPublic(next, byDay, { now: Date.now() });
+  writeFileSync(join(workDir, PUBLIC), JSON.stringify(pub));
+  log(`decision public record: ${pub.sealedMornings} sealed mornings · ${pub.finalMornings} final · ${pub.categories.length} categories · ${write ? "kept" : "not kept (a branch or dry run)"}`);
+  if (write) exec(["release", "upload", "product-memory", join(workDir, PUBLIC), "--repo", repo, "--clobber"]);
+  return { book: next, sealed, pub };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === "page") {
+    // node scripts/research/decision-proof.mjs page <decisions.json> <decisions.html> — the static page, for the deploy.
+    writeFileSync(process.argv[4], decisionPage(JSON.parse(readFileSync(process.argv[3], "utf8"))));
+    process.exit(0);
+  }
   try { run({ workDir: process.argv[2] || "research-out", repo: process.env.GITHUB_REPOSITORY || "hen63165-dotcom/likelink", write: process.argv.includes("--write") }); }
   catch (e) { console.log(`::warning title=Decision proof::not computed (${String(e?.message || e).slice(0, 120)})`); process.exit(1); }
 }

@@ -150,6 +150,14 @@
       "destination": "https://hen63165-dotcom.github.io/likelink/early.html"
     },
     {
+      "source": "/decisions",
+      "destination": "https://hen63165-dotcom.github.io/likelink/decisions.html"
+    },
+    {
+      "source": "/decisions.json",
+      "destination": "https://hen63165-dotcom.github.io/likelink/radar/decisions.json"
+    },
+    {
       "source": "/early.json",
       "destination": "https://hen63165-dotcom.github.io/likelink/radar/early.json"
     },
@@ -626,7 +634,7 @@
       ]
     },
     {
-      "source": "/(audit|five|early|edge)",
+      "source": "/(audit|five|early|edge|decisions)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -643,7 +651,7 @@
       ]
     },
     {
-      "source": "/(audit.json|audit.py|five.json|early.json|edge.json)",
+      "source": "/(audit.json|audit.py|five.json|early.json|edge.json|decisions.json)",
       "headers": [
         {
           "key": "Access-Control-Allow-Origin",
