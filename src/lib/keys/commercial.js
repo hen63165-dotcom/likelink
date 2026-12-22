@@ -10,6 +10,7 @@
 //   - the same code the site uses: no second conclusion for a key holder;
 //   - accuracy shows every statement with its numbers, the ones that did not meet their bar included.
 import { auditKit } from "../radar/auditKit.js";
+import { GAP_COUNTRIES } from "../growth/worldGap.js";
 
 import { markupPrice, planPrice } from "../merchant/merchantUnit.js";
 
@@ -17,7 +18,7 @@ export const COMMERCIAL = Object.freeze({
   version: "commercial-1",
   // Read from the product memory or the board only: no store reading, so they have their own daily allowance and
   // are answered during the radar's morning reading too.
-  memory: Object.freeze(["product", "history", "demand", "changes", "profit", "lifecycle", "opportunities", "accuracy", "alerts", "forecast", "feedback"]),
+  memory: Object.freeze(["product", "history", "demand", "changes", "profit", "lifecycle", "opportunities", "gap", "accuracy", "alerts", "forecast", "feedback"]),
   // Measured at the store at the moment of the call: the same allowance as a check.
   store: Object.freeze(["competition", "evidence"]),
   memoryPerDay: 1000,
@@ -153,6 +154,54 @@ export function opportunitiesView(board, { locked = false, plans = "" } = {}) {
     note: kinds.length ? "Kinds whose demand is rising while the world, Israel and the market were read quiet this morning." : "No kind passed every check this morning. A quiet morning is said as quiet; nothing is filled in.",
     limitations: ["a kind is a kind of product on the radar's watch, not a single listing", "passing every check is a measurement of this morning, never a promise of a hit"],
   };
+}
+
+/** /gap — "already searched abroad, still quiet at home": the kinds the world's search boxes complete and one
+ *  country's do not yet, from this morning's reading. A measurement of search suggestions, never sales, never a
+ *  forecast. Israel is read in Hebrew by two sources (the radar's Israel reading); every other country is quiet
+ *  only when all the countries answered that morning and it is absent from those that search the kind. */
+export const GAP_VIEW = Object.freeze({ abroadMin: 3, recordMin: 20, countries: GAP_COUNTRIES.map((c) => c.id) });
+export function gapCountry(raw) {
+  const id = String(raw || "il").trim().toLowerCase();
+  return GAP_VIEW.countries.includes(id) ? id : null;
+}
+export function gapView(board, { country = "il", locked = false, plans = "" } = {}) {
+  const home = gapCountry(country);
+  if (!home) return { ...base("gap"), status: "UNKNOWN_COUNTRY", countries: GAP_VIEW.countries };
+  if (!board) return { ...base("gap"), ...NA("The radar's board could not be read.", "on the next successful reading") };
+  const total = GAP_VIEW.countries.length;
+  const limitations = [
+    "a kind is a kind of product on the radar's watch, not a single listing",
+    "the source is what Google's and YouTube's public search boxes complete in each country: interest, never sales and never a search volume",
+    "quiet at home this morning is a measurement; it is never a promise of arrival",
+  ];
+  if (!Array.isArray(board.concepts)) return { ...base("gap"), country: home, ...NA("This morning's board carries no kinds.", "on the next successful reading") };
+  const rows = [];
+  let measured = 0, arrived = 0;
+  for (const c of board.concepts) {
+    const w = c?.worldGap;
+    if (!w) continue;
+    const where = (w.where || []).filter((id) => id !== home);
+    if (where.length < GAP_VIEW.abroadMin) continue;
+    let state = "UNMEASURED";
+    if (home === "il") {
+      const g = c.gap?.state;
+      state = g === "GAP" || g === "QUIET" ? "QUIET" : g === "ARRIVING" ? "FIRST_SIGNS" : g === "ARRIVED" ? "SEARCHED" : "UNMEASURED";
+      if (c.gap?.arrivedOn) arrived++;
+    } else if ((w.where || []).includes(home)) state = "SEARCHED";
+    else if (w.measured >= total) state = "QUIET";
+    if (state === "UNMEASURED") continue;
+    measured++;
+    if (state === "QUIET" || state === "FIRST_SIGNS") rows.push({ id: c.id, name: c.he || c.en || c.id, name_en: c.en || null, home: state, searched_in_countries: where.length, countries_answered: w.measured, confidence: home === "il" ? c.gap?.confidence || null : w.confidence || null, read_on: w.d || null, kind: "OBSERVED_SIGNAL" });
+  }
+  rows.sort((a, b) => (a.home === b.home ? b.searched_in_countries - a.searched_in_countries : a.home === "QUIET" ? -1 : 1));
+  const tally = { kinds_searched_abroad_and_read_at_home: measured, quiet_at_home: rows.filter((r) => r.home === "QUIET").length, first_signs_at_home: rows.filter((r) => r.home === "FIRST_SIGNS").length };
+  const record = home === "il"
+    ? { arrivals_observed_on_this_board: arrived, share_that_arrived: NA(`A share is given from ${GAP_VIEW.recordMin} observed arrivals; an arrival is a day the Hebrew reading turned from quiet to searched.`, `after ${GAP_VIEW.recordMin} observed arrivals`) }
+    : NA("Arrivals per country are counted only for Israel so far.", "when a country's own arrivals are recorded");
+  const out = { ...base("gap"), country: home, board_day: board.d || (typeof board.at === "string" ? board.at.slice(0, 10) : null), tally, record, limitations };
+  if (locked) return { ...out, status: "COUNTS_ONLY", kinds: null, why: "The kinds are for the radar's subscribers while the radar is locked; the counts are open.", plans };
+  return { ...out, status: rows.length ? "AVAILABLE" : "NONE_THIS_MORNING", kinds: rows.slice(0, 60) };
 }
 
 /** /accuracy — every statement of the radar with its numbers and its bar, the ones that did not meet it included. */

@@ -50,7 +50,7 @@ test("the ten addresses exist under /api/v1, in the description, the OpenAPI fil
   // Changed 14.12 (night): /feedback joined the ten (a partner's own report; tests/apiBuildRest.test.mjs).
   // Changed 15.12: /profit joined (the caller's own costs on the recorded price; tests/apiBuildRest.test.mjs).
   // Changed 15.12 (later): /lifecycle joined (the stage from the listing's own record; tests/apiBuildRest.test.mjs).
-  assert.deepEqual([...COMMERCIAL.memory, ...COMMERCIAL.store].sort(), [...TEN, "feedback", "profit", "lifecycle"].sort());
+  assert.deepEqual([...COMMERCIAL.memory, ...COMMERCIAL.store].sort(), [...TEN, "feedback", "profit", "lifecycle", "gap"].sort()); // 22.12: /gap joined (tests/apiGap.test.mjs)
   assert.equal(about.limits.memoryReadsPerDay, COMMERCIAL.memoryPerDay);
 });
 

@@ -250,6 +250,10 @@
       "destination": "/api/store?mode=keys&op=opportunities"
     },
     {
+      "source": "/api/v1/gap",
+      "destination": "/api/store?mode=keys&op=gap"
+    },
+    {
       "source": "/api/v1/evidence",
       "destination": "/api/store?mode=keys&op=evidence"
     },
