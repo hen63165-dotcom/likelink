@@ -61,3 +61,87 @@ test("the page runs it in the proof tab and the deploy publishes the evidence ne
   const state = readFileSync("scripts/catalog/radar-state.mjs", "utf8");
   assert.match(state, /baseline: files\["baseline\.json"\]/);
 });
+
+test("a matching label is distinct from reproducible growth, starting count and exact timing", () => {
+  const at = "2026-11-20", due = "2026-12-04", later = "2026-12-05";
+  const call = { at, due, gradedAt: due, base: 100, readings: [[at, 100], [due, 160]], result: "HIT", growth: 60 };
+  const ev = { at: later, rule: { hitPct: 50, gradeDays: 14 }, calls: [call],
+    baseline: { naive: [{ ...call, growth: 62 }, { ...call, readings: [[at, 99], [due, 160]] }],
+      random: [{ ...call, gradedAt: later, readings: [[at, 100], [later, 160]] }] } };
+  const before = structuredClone(ev);
+  assert.deepEqual(regradeEvidence(ev).audit, {
+    graded: 4, matched: 4, late: 1, unreadable: 0, baseChecked: 4, baseDiff: 1,
+    growthChecked: 4, growthDiff: 1, exact: 1,
+  });
+  assert.equal(regradeEvidence({ ...ev, rule: { ...ev.rule, gradeDays: 7 } }).audit.exact, 0);
+  assert.deepEqual(ev, before);
+});
+
+test("an absent or conflicting value never becomes a measured zero or a later result", () => {
+  const due = "2026-12-04", later = "2026-12-05";
+  const grade = (readings, gradedAt = later) => regradeCall({ base: 100, due, readings, gradedAt }, 50);
+  for (const value of [null, "", false, -1, "150", Infinity, 2.5]) {
+    assert.equal(grade([[due, value], [later, 200]]).state, "UNREADABLE");
+  }
+  assert.equal(grade([[due, 150], [due, 149]]).state, "UNREADABLE");
+  assert.equal(grade([[later, 160]], due).state, "UNREADABLE");
+  assert.equal(grade([[later, 160], [due, 0], [due, 0]]).growth, -100);
+  assert.equal(grade([[later, 160], [due, 150]]).result, "HIT");
+  const ev = { at: due, rule: { hitPct: 50 }, calls: [{ due, result: "HIT", base: 100, readings: [[later, 200]] }] };
+  assert.equal(regradeEvidence(ev).audit.unreadable, 1);
+  for (const hitPct of [null, "", 0, -1, "50"]) assert.equal(regradeEvidence({ ...ev, rule: { hitPct } }), null);
+  assert.equal(regradeEvidence({ ...ev, at: "2026-02-30" }), null);
+});
+
+test("a book cannot count as fully verified without a matching daily record and membership", async () => {
+  const text = "published text";
+  const root = ledgerText({ luck: sha(text) });
+  const board = { ledger: { text: root, sha256: sha(root) }, fresh: { seal: { text, sha256: sha(text) } } };
+  const absent = await verifyBooks(board);
+  assert.deepEqual(absent.unlinked, ["fresh"]);
+  assert.equal(absent.matched, 0);
+  const altered = await verifyBooks({ ledger: { text: root, sha256: sha("other") }, luck: board.fresh });
+  assert.equal(altered.root.ok, false);
+  assert.equal(altered.matched, 0);
+});
+
+test("a reproduced miss counts for agreement but never for successful forecasts", () => {
+  const at = "2026-12-01", due = "2026-12-15";
+  const miss = { at, due, gradedAt: due, result: "MISS", base: 100, growth: 20, readings: [[at, 100], [due, 120]] };
+  const hit = { ...miss, result: "HIT", growth: 50, readings: [[at, 100], [due, 150]] };
+  const r = regradeEvidence({ at: due, rule: { hitPct: 50, gradeDays: 14 }, calls: [hit, miss, { result: null }], baseline: { random: [miss] } });
+  assert.equal(r.gradeDays, 14);
+  assert.equal(r.books.fresh.graded, 2);
+  assert.equal(r.books.fresh.hits, 1);
+  assert.equal(r.books.random.hits, 0);
+  assert.equal(r.audit.matched, 3);
+  assert.equal(r.audit.exact, 3);
+});
+
+test("the public hit count includes late hits, while the on-time result requires matching numbers", () => {
+  const at = "2026-11-20", due = "2026-12-04", later = "2026-12-06";
+  const hit = { at, due, gradedAt:due, result:"HIT", base:100, growth:50, readings:[[at,100],[due,150]] };
+  const miss = { ...hit, result:"MISS", growth:25, readings:[[at,100],[due,125]] };
+  const late = { ...hit, gradedAt:later, readings:[[at,100],[later,150]] };
+  const ev = { at:later, rule:{hitPct:50,gradeDays:14}, calls:[hit,miss,late],
+    baseline:{ naive:[{...hit,rebuilt:"2026-11-25"}], random:[hit] } };
+  const result = regradeEvidence(ev);
+  assert.equal(result.books.fresh.hits, 2);
+  assert.deepEqual(result.timing, {onTime:2, onTimeHits:1, lateHits:1, sharedDays:0});
+  ev.calls.push({...late, growth:51}, {...hit,readings:[]}, {...hit,result:"MISS"}, {...hit,base:99});
+  assert.deepEqual(regradeEvidence(ev).timing, result.timing);
+});
+
+test("only distinct common dates count and all three groups need verified unreconstructed results", () => {
+  const at = "2026-11-20", due = "2026-12-04", later = "2026-12-05";
+  const hit = { at, due, gradedAt:due, result:"HIT", base:100, growth:50, readings:[[at,100],[due,150]] };
+  const other = { ...hit, at:"2026-11-21", due:later, gradedAt:later, readings:[["2026-11-21",100],[later,150]] };
+  const shared = (naive,random=[hit]) => regradeEvidence({ at:later, rule:{hitPct:50,gradeDays:14},
+    calls:[hit,hit,other], baseline:{naive,random} }).timing.sharedDays;
+  assert.equal(shared([hit,hit]), 1);
+  assert.equal(shared([other]), 0);
+  assert.equal(shared([hit,other],[hit,other]), 2);
+  for (const patch of [{rebuilt:later},{gradedAt:later},{gradedAt:null},{growth:51},{readings:[]}])
+    assert.equal(shared([{...hit,...patch}]), 0);
+  assert.equal(shared([hit],[]), 0);
+});

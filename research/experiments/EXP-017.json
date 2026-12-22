@@ -1,0 +1,40 @@
+{
+  "id": "EXP-017",
+  "registered": "2026-12-22",
+  "registered_before_it_ran_on_real_data": true,
+  "title": "Before the run: is a winner visible under 10 orders, and can its entry into the pool be called",
+  "origin": "EXP-016's root cause (rules name a winner only after its run began). The owner, 22.12: for every block find another, real way; no lies.",
+  "protocol": "research/lib/genesisEmbryo.mjs (the comment block before the first import)",
+  "protocol_sha256": "37532ed022c84f3b6316e9d360b5b060df929d194304e44b7bc6003785cf40a9",
+  "known_limits": [
+    "A look back on about 46 days; exploratory.",
+    "The embryo outcome (reaching 20 from under 10) is a different outcome from EXP-004's; the two are never added.",
+    "No forward sheet is changed."
+  ],
+  "status": "READ",
+  "results": [
+    {
+      "run": "51073130868 (Product memory, branch research/genesis-truth-ledger-20261221, dispatch, dry: nothing kept)",
+      "read_on": "2026-12-22",
+      "memory": "40 mornings; development 2026-11-06..2026-11-25 (20), evaluation 2026-11-26..2026-12-15 (20); store calls 0",
+      "visibility": "51 distinct winners: 28 were read in the memory before their first winning morning (median 7 days read), 23 were never read before it; 11 were read under 10 orders before it.",
+      "embryo_pool_evaluation": "13,647 rows, 6,940 on time, 5 hits (0.1%)",
+      "development_once_per_listing": {
+        "size": "0/36",
+        "random": "0/85",
+        "gain3": "2/70 2.9%",
+        "newborn": "2/54 3.7%"
+      },
+      "evaluation_once_per_listing_with_95_wilson": {
+        "size": "0/122 [0.0, 3.1]",
+        "random": "0/206 [0.0, 1.8]",
+        "gain3": "0/120 [0.0, 3.1]",
+        "newborn": "4/113 3.5% [1.4, 8.7]"
+      },
+      "link": "winners named before their first winning morning: gain3 6, newborn 1, size 0, random 0, of 51 (EXP-016: 3 to 5 of 53 on or before, for the pool's rules)",
+      "decision": "chosen on development: newborn; 4/113 against size 0/122; Fisher p 0.0520; mornings 1-0-4 (15 unread): NOT_PROVEN",
+      "conclusion": "Not proven: the Fisher p is just above the line and only 5 mornings were decided. A weak sign that a listing first seen within 3 days enters the pool more often than a larger one; it would need a sealed forward test. The larger finding: 23 of 51 winners are not in the memory at all before their run, so no rule on this memory can call them: the limit is what the memory reads, not how it is ordered.",
+      "verdict": "NOT_PROVEN"
+    }
+  ]
+}

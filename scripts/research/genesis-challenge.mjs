@@ -7,6 +7,7 @@ import { attach013, report013 } from "../../research/lib/exp013.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { open as openVault, seal as sealVault } from "../../memory/lib/vault.js";
@@ -16,6 +17,10 @@ import { sealForwardEvidence } from "../../research/lib/genesisForwardEvidence.m
 import { forwardVerdict, verifyEntry } from "../../research/lib/genesisForwardGrade.mjs";
 import { sensitivity } from "../../research/lib/genesisSensitivity.mjs";
 import { genesisNext, nextLines, nextForward, repeatDiagnosis } from "../../research/lib/genesisNext.mjs";
+import { autopsy, autopsyLines } from "../../research/lib/genesisAutopsy.mjs";
+import { embryo, embryoLines } from "../../research/lib/genesisEmbryo.mjs";
+import { monthLab, monthLines } from "../../research/lib/monthLab.mjs";
+import { monthForward, monthForwardLines } from "../../research/lib/monthForward.mjs";
 import { memoryLab, satLines } from "../../research/lib/satisfactionLab.mjs";
 import { OTS_CALENDARS, otsProof, toBase64, hexBytes } from "../../src/lib/growth/radarSeal.js";
 import { evaluationLead } from "../../research/lib/genesisEvaluationLead.mjs";
@@ -57,8 +62,37 @@ export function reportLines(r) {
 }
 
 export async function run({ workDir, repo, env = process.env, log = console.log, exec = gh, write = false, fetchImpl = globalThis.fetch }) {
+  if (env.GENESIS_COVERAGE_REPLAY === "1" && write) throw new Error("coverage replay requires read-only mode");
   const { byDay, months } = loadMemory({ workDir, repo, env, exec });
   log(`genesis challenge: memory months ${months.length} · days ${Object.keys(byDay).length} · protocol sha256 ${protocolHash().slice(0, 16)}…`);
+  if (!write && env.GENESIS_COVERAGE_REPLAY === "1") {
+    const { replayMeasurementCoverage, replayAdaptiveCoverage, replayDualMemoryCoverage, replayChampionGuard, replayFastGuard, coverageRiskDiagnostics } = await import("../../research/lib/genesisReplay.mjs");
+    const adaptiveMode = env.GENESIS_ADAPTIVE_REPLAY === "1";
+    const coverage = await replayMeasurementCoverage(byDay,{includeInformation:adaptiveMode});
+    const totals = coverage.records.reduce((a,r)=>({baseline:a.baseline+r.baseline,challenger:a.challenger+r.challenger,slots:a.slots+r.slots}),{baseline:0,challenger:0,slots:0});
+    log("GENESIS COVERAGE REPLAY " + JSON.stringify({metric:coverage.metric,mornings:coverage.records.length,...totals,callsMade:0,superiorityProven:false}));
+    if(adaptiveMode){
+      const adaptive=replayAdaptiveCoverage(coverage.records);
+      const {decisions,...summary}=adaptive;
+      log("GENESIS ADAPTIVE COVERAGE REPLAY "+JSON.stringify({...summary,information:coverage.records.reduce((n,r)=>n+r.information,0),windows:decisions.length}));
+      const dual=replayDualMemoryCoverage(coverage.records);
+      const {decisions:dualDecisions,...dualSummary}=dual;
+      log("GENESIS DUAL MEMORY COVERAGE REPLAY "+JSON.stringify({...dualSummary,windows:dualDecisions.length}));
+      const guard=replayChampionGuard(coverage.records);
+      const {decisions:guardDecisions,...guardSummary}=guard;
+      log("GENESIS CHAMPION GUARD REPLAY "+JSON.stringify({...guardSummary,windows:guardDecisions.length}));
+      const fast=replayFastGuard(coverage.records);
+      const {decisions:fastDecisions,...fastSummary}=fast;
+      log("GENESIS FAST GUARD REPLAY "+JSON.stringify({...fastSummary,windows:fastDecisions.length}));
+      const risk=coverageRiskDiagnostics(coverage.records);
+      log("GENESIS PAIRED COVERAGE RISK "+JSON.stringify(risk));
+      log("GENESIS PAIRED SLOT REPLAY " + JSON.stringify(coverage.paired));
+      log("GENESIS EXACT DAY 7 AUDIT " + JSON.stringify({retrospective:true, arms:coverage.weekAudit, superiorityProven:false}));
+      log("GENESIS FIRST SELECTION PER ITEM " + JSON.stringify({retrospective:true, arms:coverage.firstSelections, superiorityProven:false}));
+      return {coverage,adaptive,dual,guard,fast,risk};
+    }
+    return coverage;
+  }
   const t0 = Date.now();
   const r = challenge(byDay);
   for (const l of reportLines(r)) log(l);
@@ -84,6 +118,26 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   log(`  EXP-011 compute ${((Date.now() - t1) / 1000).toFixed(0)} s · store calls 0 · protocol sha256 ${nextProtocolHash().slice(0, 16)}…`);
   const { evals: nextEvals, ...nextSummary } = rn;
   writeFileSync(join(workDir, "genesis-next.json"), JSON.stringify({ at: new Date().toISOString(), protocol: nextProtocolHash(), ...nextSummary }, null, 1));
+  // EXP-016, the autopsy: root cause of the loss to the simple method and the deterministic contenders (counts only;
+  // look back, no forward sheet is changed).
+  try {
+    const t2 = Date.now();
+    const ra = autopsy(byDay, { challengeEvals: r.evals });
+    for (const l of autopsyLines(ra)) log(l);
+    log(`  EXP-016 compute ${((Date.now() - t2) / 1000).toFixed(0)} s · store calls 0`);
+    writeFileSync(join(workDir, "genesis-autopsy.json"), JSON.stringify({ at: new Date().toISOString(), ...ra }, null, 1));
+  } catch (e) { log(`  EXP-016 autopsy failed: ${String(e?.message || e).slice(0, 200)}`); }
+  // EXP-017, before the run: the embryo pool (under 10 orders) and the winners' visibility (counts only; look back).
+  try {
+    const re = embryo(byDay);
+    for (const l of embryoLines(re)) log(l);
+    writeFileSync(join(workDir, "genesis-embryo.json"), JSON.stringify({ at: new Date().toISOString(), ...re }, null, 1));
+  } catch (e) { log(`  EXP-017 embryo failed: ${String(e?.message || e).slice(0, 200)}`); }
+  // EXP-020, the month: the fastest weekly pace against steadier growth at 28 days (counts only; look back).
+  try {
+    for (const l of monthLines(monthLab(byDay))) log(l);
+    for (const l of monthForwardLines(monthForward(byDay))) log(l);
+  } catch (e) { log(`  EXP-020 month failed: ${String(e?.message || e).slice(0, 200)}`); }
   // EXP-012 forward: the buyers' satisfaction share the memory keeps daily from 19.12 (counts only).
   const ml = memoryLab(byDay);
   if (ml.pending) log(`  EXP-012 forward (memory): ${ml.valueDays} day(s) with satisfaction values · PENDING (no value day has its outcome day in the memory yet)`);
@@ -101,47 +155,67 @@ export async function run({ workDir, repo, env = process.env, log = console.log,
   if (assets.includes(FILE)) {
     exec(["release", "download", "product-memory", "--repo", repo, "--pattern", FILE, "--dir", workDir, "--clobber"]);
     const opened = openVault(readFileSync(join(workDir, FILE)), secret);
-    book = opened.version === 2 ? opened.sheets || {} : {};
-    if (opened.version !== 2) log(`genesis book: an earlier format (${Object.keys(opened.sheets || {}).length} sheets) is kept as it is and not graded`);
+    if (opened?.version !== 2 || !opened.sheets || typeof opened.sheets !== "object" || Array.isArray(opened.sheets)) {
+      if (write) throw new Error("unrecognized genesis book, refusing to replace it");
+      log("genesis book: unsupported format, nothing graded or written");
+      return r;
+    }
+    book = opened.sheets;
+    for (const [date, entry] of Object.entries(book)) {
+      if (entry?.sheet?.body?.date !== date) throw new Error("genesis book date mismatch");
+    }
   }
   const verdict = forwardVerdict(book, byDay);
   log(`  forward (EXP-009): ${verdict.sealed} sealed · ${verdict.graded} graded · ${verdict.pending} pending · counted ${verdict.counted}/${verdict.needed} · timestamped ${verdict.timestamped} · won ${verdict.won} lost ${verdict.lost} → ${verdict.verdict}`);
   const nv = forwardVerdict(book, byDay, "next");
   log(`  forward (EXP-011 next = ${contender ?? "none named yet, abstains"}): counted ${nv.counted}/${nv.needed} · won ${nv.won} lost ${nv.lost} → ${nv.verdict}`);
   log("EXP-013 forward " + JSON.stringify(report013(book,byDay)));
+  // A rerun can have a new source commit or new readings. Only the original
+  // stored commitment counts, even when this invocation is read-only.
+  if (Object.hasOwn(book, newest)) {
+    const entry = book[newest]; // forwardVerdict verified every entry above
+    const { outcomeDate, sourceCommit } = entry.sheet.body;
+    log(`genesis sealed ${newest} (outcome ${outcomeDate}): sha256 ${entry.sha} · source ${sourceCommit.slice(0, 12)} · verified original`);
+    log(`genesis book: ${verdict.sealed} sealed mornings · already sealed · unchanged`);
+    return r;
+  }
+  if (Object.keys(book).some(d => d > newest)) throw new Error("genesis book ahead of memory");
   const F = forwardLists(byDay, rows, newest, r.matured);
-  if (!F) { log("genesis sealed: no sheet (the newest morning has no pool)"); return r; }
+  if (!F) { log("genesis: no sheet (the newest morning has no pool)"); return r; }
   F.lists.next = nextForward(byDay, newest, contender, rn.state);
   const source = /^[a-f0-9]{40}$/.test(env.GITHUB_SHA || "") ? env.GITHUB_SHA : null;
-  if (!source) { log("genesis sealed: no source commit (GITHUB_SHA) — nothing committed"); return r; }
+  if (!source) { log("genesis: no source commit (GITHUB_SHA), nothing committed"); return r; }
   const original = sealForwardEvidence({ date: F.d, outcomeDate: F.outcomeDay, lists: F.lists, baseline: F.base, sourceCommit: source, protocolSha: protocolHash() });
   const sheet = attach013(original,book,byDay);
   log("EXP-013 new paired slots: " + (sheet.body.exp013?.candidate.length ?? "no new sheet"));
-  log(`genesis sealed ${F.d} (outcome ${F.outcomeDay}): sha256 ${sheet.sha} · source ${source.slice(0, 12)} · ${sheet.body.selections.map((x) => `${x.strategy} ${x.status === "ABSTAIN" ? "abstains" : x.picks.length}`).join(", ")}`);
-  const fresh = !book[F.d];
-  log(`genesis book: ${Object.keys(book).length} sealed mornings · ${fresh ? "new today" : "already sealed"} · ${write ? "kept" : "not kept (a branch or dry run)"}`);
-  if (write && fresh) {
-    const ots = [];
-    for (const cal of OTS_CALENDARS) {
-      try {
-        const res = await fetchImpl(`${cal}/digest`, { method: "POST", headers: { Accept: "application/vnd.opentimestamps.v1", "Content-Type": "application/x-www-form-urlencoded" }, body: hexBytes(sheet.sha), signal: AbortSignal.timeout(20_000) });
-        const proof = res.ok ? otsProof(sheet.sha, new Uint8Array(await res.arrayBuffer())) : null;
-        if (proof) ots.push(toBase64(proof));
-      } catch { /* a calendar that does not answer is named by the count below */ }
-    }
-    log(`genesis timestamp ${F.d}: ${ots.length} of ${OTS_CALENDARS.length} calendars`);
-    const next = { ...book, [F.d]: { sheet, sha: sheet.sha, ots } };
-    writeFileSync(join(workDir, FILE), sealVault({ version: 2, sheets: next }, secret));
-    exec(["release", "upload", "product-memory", join(workDir, FILE), "--repo", repo, "--clobber"]);
-    const back = join(workDir, "genesis-readback");
-    mkdirSync(back, { recursive: true });
-    exec(["release", "download", "product-memory", "--repo", repo, "--pattern", FILE, "--dir", back, "--clobber"]);
-    const kept = openVault(readFileSync(join(back, FILE)), secret).sheets || {};
-    let ok = Object.keys(kept).length === Object.keys(next).length;
-    try { ok = ok && verifyEntry(kept[F.d]).integrity && kept[F.d].sha === sheet.sha; } catch { ok = false; }
-    log(`genesis read back ${F.d}: ${ok ? "OK" : "MISMATCH"}`);
-    if (!ok) throw new Error("genesis sheets read back differ from what was sealed");
+  const summaryLine = `${F.d} (outcome ${F.outcomeDay}): sha256 ${sheet.sha} · source ${source.slice(0, 12)} · ${sheet.body.selections.map((x) => `${x.strategy} ${x.status === "ABSTAIN" ? "abstains" : x.picks.length}`).join(", ")}`;
+  log(`genesis candidate ${summaryLine}`);
+  if (!write) {
+    log(`genesis book: ${verdict.sealed} sealed mornings · not kept (a branch or dry run)`);
+    return r;
   }
+  const ots = [];
+  for (const cal of OTS_CALENDARS) {
+    try {
+      const res = await fetchImpl(`${cal}/digest`, { method: "POST", headers: { Accept: "application/vnd.opentimestamps.v1", "Content-Type": "application/x-www-form-urlencoded" }, body: hexBytes(sheet.sha), signal: AbortSignal.timeout(20_000) });
+      const proof = res.ok ? otsProof(sheet.sha, new Uint8Array(await res.arrayBuffer())) : null;
+      if (proof) ots.push(toBase64(proof));
+    } catch { /* a calendar that does not answer is named by the count below */ }
+  }
+  log(`genesis timestamp ${F.d}: ${ots.length} of ${OTS_CALENDARS.length} calendars`);
+  const next = { ...book, [F.d]: { sheet, sha: sheet.sha, ots } };
+  writeFileSync(join(workDir, FILE), sealVault({ version: 2, sheets: next }, secret));
+  exec(["release", "upload", "product-memory", join(workDir, FILE), "--repo", repo, "--clobber"]);
+  const back = join(workDir, "genesis-readback");
+  mkdirSync(back, { recursive: true });
+  exec(["release", "download", "product-memory", "--repo", repo, "--pattern", FILE, "--dir", back, "--clobber"]);
+  const kept = openVault(readFileSync(join(back, FILE)), secret);
+  // Check the full book, including previous dates and their timestamp receipts.
+  const ok = kept?.version === 2 && isDeepStrictEqual(kept.sheets, next) && verifyEntry(kept.sheets[F.d]).integrity;
+  log(`genesis read back ${F.d}: ${ok ? "OK" : "MISMATCH"}`);
+  if (!ok) throw new Error("genesis sheets read back differ from what was sealed");
+  log(`genesis sealed ${summaryLine}`);
+  log(`genesis book: ${Object.keys(next).length} sealed mornings · new today · kept`);
   return r;
 }
 

@@ -15,5 +15,14 @@ export function experimentFeedback(experiment,rows,{expectedSha,expectedSheetSha
   const b=before.get(id),a=after.get(id);
   failureRecords.push({strategy,id,outcomeDay:target,outcome:!b||a===undefined?'UNKNOWN':a>=2*b?'HIT':'MISS'});
  }
+
+ // Research-only reconciliation: both learning inputs must describe identical outcomes.
+ for(const strategy of ['genesis','popularity','momentum']){
+  const records=failureRecords.filter(r=>r.strategy===strategy);
+  const counts={hits:0,misses:0,unknown:0,total:records.length};
+  for(const r of records)counts[{HIT:'hits',MISS:'misses',UNKNOWN:'unknown'}[r.outcome]]++;
+  const expected=grade.results?.[strategy];
+  if(!expected||Object.keys(counts).some(k=>counts[k]!==expected[k]))throw new Error('GENESIS feedback evidence mismatch: '+strategy);
+ }
  return {status:'EXPERIMENTAL',grades:[grade],failureRecords,opportunity:result,superiorityProven:false};
 }

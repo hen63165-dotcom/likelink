@@ -1,0 +1,19 @@
+{
+  "id": "EXP-018",
+  "registered": "2026-12-22",
+  "registered_before_any_sheet_it_reads_was_sealed": true,
+  "title": "Early and right: among names the market does not know yet, does the lens council name more that grow than the simple ranking restricted to the same early names",
+  "origin": "The owner, 22.12: find the way the radar wins, without lies. The public early receipts showed one measured direction only (early names); it was beside the rules, so it gets its own rule written before the data.",
+  "protocol": "research/lib/earlyRight.mjs (the comment block before the first import)",
+  "protocol_sha256": "8b3f8af54c8922e9f42767a76913abff62256daf6ebd9519473a99df3f36939c",
+  "reads": "early-public.json on the radar-v3 release, read only; sheets sealed on or after 2026-12-23; the first 20 with a 3-day grade",
+  "known_limits": [
+    "It is about early names only. On all picks the simple ranking's hit share is higher (34/55 at 3 days on 22.12) and this test does not change that.",
+    "The 3-day line is +10%; at 7 days (doubled) no early pick of any side had hit by 22.12 (0/29, 0/26).",
+    "A sheet opens 7 days after its seal, so the first reading is about 30.12 and the last about late January 2027.",
+    "The hunter's sealed race and its own rules are unchanged; this is a second reading of its public record."
+  ],
+  "look_back_never_counted": "opened sheets 9-15.12: council 11/29 37.9%, gated 6/26 23.1%, mornings 4-0-2, sign p 0.125, Fisher p 0.185: not significant",
+  "status": "REGISTERED",
+  "results": []
+}

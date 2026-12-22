@@ -1,0 +1,55 @@
+{
+  "id": "EXP-016",
+  "registered": "2026-12-21",
+  "registered_before_any_contender_ran_on_real_data": true,
+  "title": "The GENESIS autopsy: root cause of the loss to the simple method, and deterministic contenders built on the 30-day window",
+  "origin": "The owner, 21.12: study every wrong decision of GENESIS against the methods that beat it; alternative deterministic methods; check whether complexity adds noise; before and after, losses included.",
+  "protocol": "research/lib/genesisAutopsy.mjs (the comment block before the first import)",
+  "protocol_sha256": "3e653f4e8aff482df3cb0f9f8a80e7bf443a2915172a76b422393a3ca3652807",
+  "known_limits": [
+    "The evaluation half was already read for EXP-009, EXP-010 and EXP-011. A lead here is exploratory (LEADS_LOOK_BACK), never a proof.",
+    "The memory holds about 46 days; few winners; wide intervals.",
+    "No forward sheet is changed. A forward test of the chosen contender starts only with the owner's yes."
+  ],
+  "status": "READ",
+  "results": [
+    {
+      "run": "50923393536 (Product memory, branch research/genesis-truth-ledger-20261221, dispatch, dry: nothing kept)",
+      "commit": "the commit that registered EXP-016 (before this read)",
+      "read_on": "2026-12-21",
+      "memory": "39 mornings; development 2026-11-06..2026-11-24 (19), evaluation 2026-11-25..2026-12-14 (20); store calls 0; compute 7 s",
+      "development_once_per_listing": {
+        "momentum3": "13/132 9.8%",
+        "radar": "0/87",
+        "linear": "10/121 8.3%",
+        "kin": "10/122 8.2%",
+        "shrunk": "13/131 9.9%",
+        "vote": "0/87",
+        "L1..L4": "abstained (fewer than 20 matured hits)"
+      },
+      "evaluation_once_per_listing_with_95_wilson": {
+        "momentum3": "9/119 7.6% [4.0, 13.8]",
+        "radar": "8/104 7.7% [3.9, 14.4]",
+        "random": "0/347",
+        "linear": "9/130 6.9% [3.7, 12.6]",
+        "kin": "10/126 7.9% [4.4, 14.0]",
+        "shrunk": "8/121 6.6% [3.4, 12.5]",
+        "vote": "3/99 3.0% [1.0, 8.5]",
+        "L1": "9/119 7.6%",
+        "L2": "9/136 6.6%",
+        "L3": "10/125 8.0%",
+        "L4": "9/129 7.0%"
+      },
+      "decision": "chosen on development: shrunk; lift x0.87 against momentum3; Fisher p 0.7045; mornings 4-3-13: NOT_PROVEN",
+      "root_cause": {
+        "a_where_hits_live": "Of about 128 winning rows on evaluation, 62 are rows with no reading 3 days earlier (rate3 unread): no rule that needs a pace can rank them. Rows with rate3 above 0.1 a day: 27 hits in 167 rows (16%), but only about 8 such rows a morning, so a list of 20 is filled with weaker rows.",
+        "b_ceiling": "the best any 20 could do: 128/400 (32%).",
+        "c_recall": "53 distinct winners. Every method named 30 to 39 of them, but only 3 to 5 on or before the listing's first winning morning (radar 5, momentum3 3, L3 3). The methods name a listing after its run began; they ride a run, they do not call its start.",
+        "d_genesis_only_vs_momentum_only": "picks only GENESIS named 3/57 (5.3%); picks only momentum named 8/58 (13.8%); shared 40/230 (17.4%). Where GENESIS departs from the simple rule it is worse.",
+        "ladder": "L1 (rate3 alone) 7.6%, L4 (every feature) 7.0%: the added features carry no information on this memory."
+      },
+      "conclusion": "No contender improves on the simple rule; every interval overlaps. The loss is not an algorithm's: the order counts hold no early sign of a run's start (3 to 5 of 53), and half the winning rows have no history at all. A lead needs information that exists before the run, not another ordering of the same counts.",
+      "verdict": "NOT_PROVEN"
+    }
+  ]
+}

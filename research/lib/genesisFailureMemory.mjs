@@ -14,3 +14,15 @@ export function failureMemory(records,cutoff){
  }
  return {experimental:true,cutoff,strategies:[...groups].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([strategy,g])=>({strategy,...g,observations:g.hits+g.misses+g.unknown,causesEstablished:false})),superiorityProven:false};
 }
+
+ // Descriptive evidence only: missing measurements are not failed predictions.
+export function failureHypotheses(records,cutoff){
+ const memory=failureMemory(records,cutoff);
+ return {experimental:true,cutoff,hypotheses:memory.strategies.map(s=>({
+ strategy:s.strategy,observations:s.observations,
+ missingShare:s.unknown/s.observations,
+ observedMissShare:s.hits+s.misses?s.misses/(s.hits+s.misses):null,
+ nextInvestigation:s.unknown>0?'MEASUREMENT_COVERAGE':'PREDICTION_ERROR_REVIEW',
+ causalConclusion:null
+ })),causesEstablished:false,callsMade:0,superiorityProven:false};
+}

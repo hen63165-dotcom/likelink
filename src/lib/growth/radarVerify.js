@@ -47,19 +47,45 @@ export async function verifyBooks(board, { hash = sha256Hex } = {}) {
     root,
     rows,
     checked: rows.filter((r) => r.text !== null).length,
-    matched: rows.filter((r) => r.text === true && r.root !== false).length,
+    matched: rows.filter((r) => root?.ok && r.text === true && r.root === true).length,
+    unlinked: rows.filter((r) => r.text === true && r.root === null).map((r) => r.book),
     broken: rows.filter((r) => r.text === false || r.root === false).map((r) => r.book),
     unpublished: rows.filter((r) => r.text === null).map((r) => r.book),
   };
 }
 
-/** One call graded again from its readings: the first reading on or after its day, against its base. */
+const validDay = (d) => typeof d === "string" && DAY.test(d) && Number.isFinite(Date.parse(d)) &&
+  new Date(d).toISOString().slice(0, 10) === d;
+const count = (v) => Number.isSafeInteger(v) && v >= 0;
+
+// A missing value, conflicting readings or a later edit cannot stand in for the
+// first available observation at grading time. Zero is a valid end reading.
+function firstReading(series, from, through) {
+  let day = null, value = null, conflict = false;
+  for (const row of Array.isArray(series) ? series : []) {
+    if (!Array.isArray(row)) continue;
+    const [d, v] = row;
+    if (!validDay(d) || d < from || (through && d > through) || (day && d > day)) continue;
+    if (day === d) {
+      if (v !== value) conflict = true;
+    } else {
+      day = d;
+      value = v;
+      conflict = false;
+    }
+  }
+  return day && !conflict && count(value) ? { day, value } : null;
+}
+
+/** First reading on or after due, up to the recorded grading date, against the published base. */
 export function regradeCall(c, hitPct) {
-  if (!c || !(Number(c.base) > 0) || !DAY.test(String(c.due || ""))) return { state: "UNREADABLE" };
-  const after = (Array.isArray(c.readings) ? c.readings : []).filter((r) => Array.isArray(r) && DAY.test(String(r[0])) && Number.isFinite(Number(r[1])) && r[0] >= c.due).sort((a, b) => (a[0] < b[0] ? -1 : 1))[0];
+  if (!count(c?.base) || !c.base || !validDay(c.due) || !Number.isFinite(hitPct) || hitPct <= 0 ||
+      (c.at != null && (!validDay(c.at) || c.at >= c.due)) ||
+      (c.gradedAt != null && (!validDay(c.gradedAt) || c.gradedAt < c.due))) return { state: "UNREADABLE" };
+  const after = firstReading(c.readings, c.due, c.gradedAt);
   if (!after) return { state: "UNREADABLE" };
-  const growth = Math.round(((Number(after[1]) - Number(c.base)) / Number(c.base)) * 1000) / 10;
-  return { state: "GRADED", result: growth >= hitPct ? "HIT" : "MISS", growth, on: after[0] };
+  const growth = Math.round(((after.value - c.base) / c.base) * 1000) / 10;
+  return { state: "GRADED", result: growth >= hitPct ? "HIT" : "MISS", growth, on: after.day };
 }
 
 /**
@@ -68,21 +94,57 @@ export function regradeCall(c, hitPct) {
  * is outside the published readings), per book.
  */
 export function regradeEvidence(ev) {
-  const hitPct = Number(ev?.rule?.hitPct);
-  if (!Number.isFinite(hitPct) || !Array.isArray(ev?.calls)) return null;
-  const books = { fresh: ev.calls, naive: ev.baseline?.naive || [], random: ev.baseline?.random || [] };
+  const hitPct = ev?.rule?.hitPct;
+  if (!Number.isFinite(hitPct) || hitPct <= 0 || !Array.isArray(ev?.calls) ||
+      (ev.at != null && !validDay(ev.at))) return null;
+  const gradeDays = Number.isSafeInteger(ev.rule.gradeDays) && ev.rule.gradeDays > 0 ? ev.rule.gradeDays : null;
+  const books = { fresh: ev.calls, naive: ev.baseline?.naive ?? [], random: ev.baseline?.random ?? [] };
   const out = {};
+  const days = { fresh: new Set(), naive: new Set(), random: new Set() };
+  const timing = { onTime: 0, onTimeHits: 0, lateHits: 0, sharedDays: 0 };
+  // A matching HIT/MISS does not verify a numeric growth rate or its start and end dates.
+  const audit = { graded: 0, matched: 0, late: 0, unreadable: 0, baseChecked: 0, baseDiff: 0,
+    growthChecked: 0, growthDiff: 0, exact: 0 };
   for (const [k, list] of Object.entries(books)) {
+    if (!Array.isArray(list)) return null;
     const t = { graded: 0, matched: 0, differ: [], unreadable: 0, hits: 0 };
-    for (const c of Array.isArray(list) ? list : []) {
+    for (const c of list) {
       if (c?.result !== "HIT" && c?.result !== "MISS") continue;
       t.graded++;
+      audit.graded++;
       if (c.result === "HIT") t.hits++;
-      const g = regradeCall(c, hitPct);
-      if (g.state !== "GRADED") { t.unreadable++; continue; }
-      if (g.result === c.result) t.matched++; else t.differ.push(String(c.id));
+      const base = validDay(c.at) && count(c.base) && c.base > 0 && firstReading(c.readings, c.at, c.at);
+      if (base) {
+        audit.baseChecked++;
+        if (base.value !== c.base) audit.baseDiff++;
+      }
+      const g = (ev.at && c.gradedAt > ev.at) ? null :
+        regradeCall({ ...c, gradedAt: c.gradedAt ?? ev.at }, hitPct);
+      if (g?.state !== "GRADED") { t.unreadable++; audit.unreadable++; continue; }
+      if (g.result === c.result) { t.matched++; audit.matched++; } else t.differ.push(String(c.id));
+      if (g.on > c.due) audit.late++;
+      if (Number.isFinite(c.growth)) {
+        audit.growthChecked++;
+        if (g.growth !== c.growth) audit.growthDiff++;
+      }
+      const windowMatches = gradeDays !== null &&
+        validDay(c.at) && Date.parse(c.due) - Date.parse(c.at) === gradeDays * 86400000;
+      // Keep the published rule (which allows late readings) and report
+      // independently reproducible, on-schedule results alongside it.
+      if (windowMatches && g.result === c.result && base?.value === c.base && g.growth === c.growth) {
+        if (g.on === c.due) {
+          audit.exact++;
+          if (k === "fresh") {
+            timing.onTime++;
+            if (g.result === "HIT") timing.onTimeHits++;
+          }
+          // A reconstructed pick is evidence, but not a concurrent forecast.
+          if (c.rebuilt == null && c.gradedAt === c.due) days[k].add(c.at);
+        } else if (k === "fresh" && g.result === "HIT") timing.lateHits++;
+      }
     }
     out[k] = t;
   }
-  return { at: DAY.test(String(ev.at || "")) ? ev.at : null, hitPct, books: out };
+  for (const day of days.fresh) if (days.naive.has(day) && days.random.has(day)) timing.sharedDays++;
+  return { at: ev.at ?? null, hitPct, gradeDays, books: out, audit, timing };
 }

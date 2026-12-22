@@ -42,5 +42,15 @@ jobs:
       - name: EXP-012, the buyers' satisfaction share (research, counts only)
         continue-on-error: true
         run: node scripts/research/satisfaction-lab.mjs lab-state
+      - name: EXP-015, the sealed duel's totals recomputed from the graded sheets (research, counts only)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download radar --dir lab-board --pattern board-public.json --clobber
+          node scripts/research/versus-recompute.mjs lab-state lab-board/board-public.json
+      - name: EXP-019, does the world announce Israel (research, counts only)
+        continue-on-error: true
+        run: node scripts/research/arrival-lab.mjs lab-state
       - name: The head-to-head on the real history
         run: node scripts/catalog/radar-lab.mjs lab-state

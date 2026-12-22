@@ -2193,32 +2193,102 @@ function VerifyYourself({ board }) {
   const g = state?.regrade;
   const sg = state?.sig;
   const signed = Boolean(RADAR_KEY && board.ledger?.sig);
-  const side = (t, he, en) => (t?.graded ? L(`${he}: ${t.matched} מתוך ${t.graded} ציונים יצאו זהים${t.differ.length ? `, ${t.differ.length} שונים` : ""}${t.unreadable ? `, ${t.unreadable} בלי הקריאה של יום הבדיקה בקובץ` : ""}.`, `${en}: ${t.matched} of ${t.graded} grades came out the same${t.differ.length ? `, ${t.differ.length} different` : ""}${t.unreadable ? `, ${t.unreadable} without the due day's reading in the file` : ""}.`) : null);
+  const a = g?.audit;
+  const fresh = g?.books.fresh;
+  const timing = g?.timing;
+  const groups = g ? [
+    [L("הרדאר", "Radar"), fresh], [L("דירוג פשוט", "Simple ranking"), g.books.naive],
+    [L("בחירה אקראית", "Random selection"), g.books.random],
+  ].filter(([, t]) => t.graded) : [];
   return (
-    <section className="lx-wrap mt-6" id="verify">
+    <section className="lx-wrap mt-6" id="verify" tabIndex={-1} aria-labelledby="verify-title">
       <div className="lx-card lx-rdr-panel p-5">
-        <h2 className="text-[20px] font-black"><RIcon e="🔁" />{L("🔁 לבדוק בעצמך", "🔁 Check it yourself")}</h2>
-        <p className="mt-1 text-[14px] leading-6">{L("בלחיצה אחת הדפדפן שלך עושה את הבדיקה, בלי לסמוך על הרדאר: הוא מחשב מחדש את טביעת האצבע של כל ספר חתום ומשווה לשורש של היום שנחתם בביטקוין, ואחר כך נותן מחדש ציון לכל קביעה שנבדקה, מתוך ספירות ההזמנות של החנות עצמה, לפי הכלל שכתוב בקובץ.", "In one click your own browser does the check, trusting nothing the radar says: it recomputes every sealed book's fingerprint against the day's root sealed in Bitcoin, then grades every graded call again from the store's own order counts, by the rule written in the file.")}</p>
-        {signed ? <p className="mt-1 text-[13px] leading-6">{L(`✍️ כל שורש יומי חתום גם במפתח הפרטי של הרדאר, שקיים רק בריצה שלו. ביטקוין מוכיח מתי השורש נוצר, והחתימה מוכיחה שהרדאר אמר אותו. המפתח הציבורי (מזהה ${RADAR_KEY.kid}) מפורסם בכתובת /radar-key.json.`, `✍️ Every day's root is also signed with the radar's private key, which exists only in its own run. Bitcoin proves when the root existed; the signature proves the radar said it. The public key (id ${RADAR_KEY.kid}) is published at /radar-key.json.`)}</p> : null}
-        <button type="button" className="lx-btn mt-3" onClick={run} disabled={state?.busy}>{state?.busy ? L("בודק…", "Checking…") : L("🔁 לבדוק עכשיו", "🔁 Check now")}</button>
-        {state?.failed ? <p className="mt-2 text-[13px] font-bold">{L("הבדיקה נעצרה בדפדפן הזה. אפשר לנסות שוב, או להוריד את הקבצים מהספר המלא.", "The check stopped in this browser. Try again, or download the files from the complete ledger.")}</p> : null}
+        <h2 id="verify-title" className="text-[20px] font-black">{L("בדיקת התחזיות לפי נתוני ההזמנות", "Check forecasts against order counts")}</h2>
+        <p className="mt-1 text-[14px] leading-6">{L("הדפדפן מחשב מחדש את התוצאות לפי הנתונים שפורסמו. הבדיקה כוללת גם תחזיות שהחמיצו.", "Your browser recalculates the published results, including forecasts that missed.")}</p>
+        <form id="radar-proof-check" onSubmit={(e) => { e.preventDefault(); if (!state?.busy) run(); }}>
+          <button type="submit" className="lx-btn mt-3" disabled={state?.busy}>{state?.busy ? L("בודקים…", "Checking…") : state ? L("בדיקה חוזרת", "Check again") : L("בדיקה עכשיו", "Check now")}</button>
+        </form>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          {state?.busy ? <p>{L("משווים את התחזיות למדידות…", "Comparing forecasts with readings…")}</p> : null}
+          {state?.failed ? <p className="mt-2 text-[13px] font-bold">{L("הבדיקה נעצרה בדפדפן הזה. אפשר לנסות שוב.", "The check stopped in this browser. Try again.")}</p> : null}
+          {b && !g ? <p>{L("קובץ הנתונים לא זמין לבדיקה כרגע.", "The evidence file is currently unavailable for verification.")}</p> : null}
+          {a?.graded ? (
+            <div className="rs-checked text-[15px] leading-6">
+              {fresh.graded ? (
+                <p className="rs-hit-count">
+                  <strong>{L(`${fresh.hits} מתוך ${fresh.graded}`, `${fresh.hits} of ${fresh.graded}`)}</strong>
+                  {L("תחזיות הרדאר למוצרים חדשים עמדו ביעד לפי הרישום הפומבי.", "radar forecasts for new products met the target in the public record.")}
+                </p>
+              ) : <p>{L("עוד אין תחזיות מדורגות של הרדאר למוצרים חדשים.", "No new-product forecasts have been graded yet.")}</p>}
+              {fresh.graded > 0 && g.gradeDays && timing ? (
+                <p className="font-bold">
+                  {timing.onTime ? L(
+                    `מתוך ${timing.onTime} תחזיות שאומתו במדידה ביום היעד, ${timing.onTimeHits} הצליחו.`,
+                    `${timing.onTimeHits} of ${timing.onTime} forecasts verified with a reading on the due date met the target.`
+                  ) : L("עדיין אין תוצאות מאומתות מיום היעד.", "No results verified on the due date yet.")}
+                  {timing.lateHits === 1 ? L(" הצלחה אחת אומתה באיחור.", " One hit was verified late.") :
+                    timing.lateHits > 1 ? L(` עוד ${timing.lateHits} הצלחות אומתו באיחור.`, ` Another ${timing.lateHits} hits were verified late.`) : null}
+                </p>
+              ) : null}
+              <p>{L(`היעד הוא עלייה של לפחות ${g.hitPct}% בהזמנות${g.gradeDays ? " אחרי " + g.gradeDays + " יום" : ""}. אם חסרה מדידה ביום היעד, נבדקת הקריאה הראשונה אחריו.`,
+                `The target is at least ${g.hitPct}% order growth${g.gradeDays ? " after " + g.gradeDays + " days" : ""}. If the due-day reading is missing, the first later reading counts.`)}</p>
+              <p className="mt-3 font-black">{L(`הצלחנו לשחזר ${a.matched} מתוך ${a.graded} תוצאות, כולל החמצות וקבוצות ההשוואה.`, `We reproduced ${a.matched} of ${a.graded} outcomes, including misses and comparison groups.`)}</p>
+              <p>{L(`ב־${a.exact} מקרים התאימו גם נתון הפתיחה, אחוז השינוי ומועד המדידה.`, `In ${a.exact} cases the starting count, growth and measurement day also matched.`)}</p>
+              <p>{L(`מדידות באיחור: ${a.late}. פערים בנתוני הפתיחה: ${a.baseDiff}. פערים באחוז השינוי: ${a.growthDiff}.`, `Late readings: ${a.late}. Starting counts that differed: ${a.baseDiff}. Growth rates that differed: ${a.growthDiff}.`)}</p>
+              {a.unreadable || a.baseChecked < a.graded || a.growthChecked < a.graded ? (
+                <p>{L(`חסרים לבדיקה: ${a.graded - a.baseChecked} נתוני פתיחה, ${a.unreadable} מדידות סיום ו־${a.graded - a.growthChecked} שיעורי שינוי.`, `Unavailable for checking: ${a.graded - a.baseChecked} starting counts, ${a.unreadable} end readings and ${a.graded - a.growthChecked} growth rates.`)}</p>
+              ) : null}
+              {g.at && g.at !== board.ledger.d ? <p>{L(`קובץ הנתונים מ־${dm(g.at)}. תאריך הרשומה החתומה שונה.`, `The data file is dated ${dm(g.at)}. The signed record has a different date.`)}</p> : null}
+            </div>
+          ) : g ? <p>{L("עדיין אין תוצאות שאפשר לבדוק.", "No graded results are available yet.")}</p> : null}
+        </div>
         {b ? (
           <div className="mt-3 text-[14px] leading-6">
-            {b.root ? <p className="font-black">{b.root.ok ? L(`✓ השורש של ${dm(b.root.d)}: טביעת האצבע שחישבת זהה לזו שנחתמה.`, `✓ The ${dm(b.root.d)} root: the fingerprint you computed is the one sealed.`) : L(`✗ השורש של ${dm(b.root.d)}: טביעת האצבע שחישבת שונה מזו שנחתמה.`, `✗ The ${dm(b.root.d)} root: the fingerprint you computed differs from the one sealed.`)}</p> : null}
-            {sg?.state === "OK" ? <p className="font-black">{L(`✓ החתימה: השורש של ${dm(sg.d)} חתום במפתח של הרדאר (מזהה ${sg.kid}), המפתח שמפורסם ב־/radar-key.json.`, `✓ The signature: the ${dm(sg.d)} root is signed with the radar's key (id ${sg.kid}), the key published at /radar-key.json.`)}</p> : null}
-            {sg?.state === "BAD" ? <p className="font-black" style={{ color: "#b42318" }}>{L("✗ החתימה שונה מזו שהמפתח שמפורסם נותן לשורש הזה.", "✗ The signature differs from the one the published key gives this root.")}</p> : null}
-            {sg?.state === "OTHER_KEY" ? <p className="font-black" style={{ color: "#b42318" }}>{L(`✗ השורש חתום במפתח ${sg.kid}, והמפתח שמפורסם הוא ${sg.published}.`, `✗ The root is signed with key ${sg.kid}; the published key is ${sg.published}.`)}</p> : null}
-            {sg?.state === "UNSUPPORTED" ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("בדיקת החתימה רצה בדפדפנים עדכניים (כרום, פיירפוקס, ספארי). בדפדפן הזה נבדקו טביעות האצבע בלבד.", "The signature check runs in current browsers (Chrome, Firefox, Safari). In this browser only the fingerprints were checked.")}</p> : null}
-            <p className="font-bold">{L(`${b.matched} מתוך ${b.checked} ספרים שהטקסט שלהם מפורסם יצאו זהים, טקסט ושורש.`, `${b.matched} of ${b.checked} books with a published text came out the same, text and root.`)}</p>
-            {b.broken.length ? <p className="font-black" style={{ color: "#b42318" }}>{L(`שונים: ${b.broken.map(BOOK_NAME).join(", ")}`, `Different: ${b.broken.map(BOOK_NAME).join(", ")}`)}</p> : null}
-            {b.unpublished.length ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`הטקסט של ${b.unpublished.map(BOOK_NAME).join(", ")} ארוך מכדי להתפרסם כאן, ולכן הוא נשאר מחוץ לבדיקה הזו.`, `The text of ${b.unpublished.map(BOOK_NAME).join(", ")} is too long to publish here, so it stays out of this check.`)}</p> : null}
-            {g ? (
-              <>
-                <p className="mt-2 font-black">{L(`הציונים, מחדש (כלל: ‎+${g.hitPct}% הזמנות ביום הבדיקה):`, `The grades, again (rule: +${g.hitPct}% orders on the due day):`)}</p>
-                {[side(g.books.fresh, "הקביעות של הרדאר", "The radar's calls"), side(g.books.naive, "הדירוג הפשוט", "The simple ranking"), side(g.books.random, "ההגרלה", "Chance")].filter(Boolean).map((t) => <p key={t}>{t}</p>)}
-                {!g.books.fresh.graded && !g.books.naive.graded && !g.books.random.graded ? <p>{L("עוד אין קביעה שהגיע יום הבדיקה שלה. כשיגיע, הציון שלה ייבדק כאן מחדש.", "No call has reached its due day yet. When one does, its grade is checked here again.")}</p> : null}
-              </>
-            ) : <p className="mt-2 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("קובץ הראיות לא נטען בדפדפן הזה. אפשר להוריד אותו מקישור הראיות למטה.", "The evidence file did not load in this browser. You can download it from the evidence link below.")}</p>}
+            {a?.graded ? (
+              <details className="rs-check-details">
+                <summary>{L("פירוט לפי קבוצות", "Results by group")}</summary>
+                {groups.length === 3 && g.gradeDays && timing ? (
+                  <p className="mt-2">{timing.sharedDays
+                    ? L(`ימי בחירה משותפים לשלוש הקבוצות עם תוצאות מאומתות בזמן וללא שחזור בדיעבד: ${timing.sharedDays}.`,
+                      `Shared selection dates with verified on-time results in all three groups, excluding reconstructed picks: ${timing.sharedDays}.`)
+                    : L("עדיין אין יום בחירה משותף לשלוש הקבוצות עם תוצאות מאומתות בזמן וללא שחזור בדיעבד. אין בסיס לדירוג השיטות.",
+                      "The three groups have no shared selection date with verified on-time results after excluding reconstructed picks. It is too early to rank them.")}</p>
+                ) : null}
+                <table>
+                  <caption>{L("בכל קבוצה נבדקו מוצרים ומועדים שעשויים להיות שונים.", "Products and dates may differ between groups.")}</caption>
+                  <thead><tr>
+                    <th scope="col">{L("קבוצה", "Group")}</th>
+                    <th scope="col">{L("עמדו ביעד", "Met target")}</th>
+                    <th scope="col">{L("שוחזרו", "Reproduced")}</th>
+                  </tr></thead>
+                  <tbody>
+                    {groups.map(([label, t]) => (
+                      <tr key={label}>
+                        <th scope="row">{label}</th>
+                        <td>{L(`${t.hits} מתוך ${t.graded}`, `${t.hits} of ${t.graded}`)}</td>
+                        <td>{L(`${t.matched} מתוך ${t.graded}`, `${t.matched} of ${t.graded}`)}
+                          {t.differ.length || t.unreadable ? <small>{L(`שונים: ${t.differ.length}. חסרים: ${t.unreadable}.`, `Different: ${t.differ.length}. Missing: ${t.unreadable}.`)}</small> : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            ) : null}
+            <details className="rs-check-details" open={Boolean(!b.root?.ok || b.broken.length || b.unlinked.length || (signed && sg?.state !== "OK"))}>
+              <summary>{L("שלמות הרשומות והחתימה", "Record integrity and signature")}</summary>
+              {b.root ? <p className="font-black">{b.root.ok ? L(`✓ השורש של ${dm(b.root.d)}: טביעת האצבע שחישבת זהה לזו שנחתמה.`, `✓ The ${dm(b.root.d)} root: the fingerprint you computed is the one sealed.`) : L(`✗ השורש של ${dm(b.root.d)}: טביעת האצבע שחישבת שונה מזו שנחתמה.`, `✗ The ${dm(b.root.d)} root: the fingerprint you computed differs from the one sealed.`)}</p> : null}
+              {sg?.state === "OK" ? <p className="font-black">{L(`✓ החתימה: השורש של ${dm(sg.d)} חתום במפתח של הרדאר (מזהה ${sg.kid}), המפתח שמפורסם ב־/radar-key.json.`, `✓ The signature: the ${dm(sg.d)} root is signed with the radar's key (id ${sg.kid}), the key published at /radar-key.json.`)}</p> : null}
+              {sg?.state === "BAD" ? <p className="font-black" style={{ color: "#b42318" }}>{L("✗ החתימה שונה מזו שהמפתח שמפורסם נותן לשורש הזה.", "✗ The signature differs from the one the published key gives this root.")}</p> : null}
+              {sg?.state === "OTHER_KEY" ? <p className="font-black" style={{ color: "#b42318" }}>{L(`✗ השורש חתום במפתח ${sg.kid}, והמפתח שמפורסם הוא ${sg.published}.`, `✗ The root is signed with key ${sg.kid}; the published key is ${sg.published}.`)}</p> : null}
+              {sg?.state === "UNSUPPORTED" ? <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L("בדיקת החתימה רצה בדפדפנים עדכניים (כרום, פיירפוקס, ספארי). בדפדפן הזה נבדקו טביעות האצבע בלבד.", "The signature check runs in current browsers (Chrome, Firefox, Safari). In this browser only the fingerprints were checked.")}</p> : null}
+              {signed && !sg ? <p>{L("לא ניתן היה לאמת את החתימה בדפדפן הזה.", "This browser could not verify the signature.")}</p> : null}
+              {!b.root ? <p>{L("חסרים נתונים לאימות הרשומה היומית.", "The daily record could not be verified.")}</p> : null}
+              <p>{L(`רשימות עם תוכן פומבי שנבדקו: ${b.checked}. התאמות לטביעת האצבע ולרשומה היומית: ${b.matched}.`, `Lists with public text checked: ${b.checked}. Matches to both fingerprint and daily record: ${b.matched}.`)}</p>
+              {b.broken.length ? <p className="font-black" style={{ color: "#b42318" }}>{L(`נמצאו הבדלים ברשימות ${b.broken.map(BOOK_NAME).join(", ")}`, `Differences found in ${b.broken.map(BOOK_NAME).join(", ")}`)}</p> : null}
+              {b.unlinked.length ? <p>{L(`ל־${b.unlinked.length} רשימות חסר קישור לרשומה היומית.`, `${b.unlinked.length} lists lack a link to the daily record.`)}</p> : null}
+              {b.unpublished.length ? <p>{L(`התוכן של ${b.unpublished.length} רשימות נוספות אינו פומבי כאן ולכן לא נבדק.`, `The text of ${b.unpublished.length} other lists was unavailable here and could not be checked.`)}</p> : null}
+            </details>
           </div>
         ) : null}
       </div>
@@ -2889,7 +2959,8 @@ export function RadarPage({ routeLang = "he" }) {
       if (!live) return;
       setBoard(b);
       // A link from the magic button (/radar#<concept>) opens on that concept.
-      const id = typeof location !== "undefined" ? decodeURIComponent(location.hash.slice(1)) : "";
+      let id = "";
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
       if (TAB_OF[id] && !RADAR_TABS.some((t) => t.id === id)) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 160);
       if (b && /^[a-z0-9-]{2,42}$/.test(id) && b.concepts.some((c) => c.id === id)) {
         setShown(true);
@@ -2908,15 +2979,27 @@ export function RadarPage({ routeLang = "he" }) {
 
   const concepts = useMemo(() => (board?.concepts || []).filter((c) => !c.waits), [board]);
   const kinds = useMemo(() => [...new Set(concepts.map((c) => c.kind).filter((k) => KINDS[k]))], [concepts]);
-  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const hay = (c) => [c.he, c.en, KINDS[c.kind], ...(c.match || [])].join(" ").toLowerCase();
-  const list = concepts.filter((c) => (!kind || c.kind === kind) && words.every((w) => hay(c).includes(w)));
-  const early = list.filter((c) => c.stage === "EMERGING" || c.stage === "RISING");
-  const measuring = list.filter((c) => c.stage === "UNVERIFIED");
-  const rest = list.filter((c) => !early.includes(c) && !measuring.includes(c));
+  const list = useMemo(() => {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return concepts.filter((c) => {
+      if (kind && c.kind !== kind) return false;
+      if (!words.length) return true;
+      const hay = [c.he, c.en, KINDS[c.kind], ...(c.match || [])].join(" ").toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+  }, [concepts, kind, q]);
+  const { early, measuring, rest, open } = useMemo(() => {
+    const early = [], measuring = [], rest = [], open = [];
+    for (const c of list) {
+      if (c.stage === "EMERGING" || c.stage === "RISING") early.push(c);
+      else if (c.stage === "UNVERIFIED") measuring.push(c);
+      else rest.push(c);
+      if (c.window === "OPEN") open.push(c);
+    }
+    return { early, measuring, rest, open };
+  }, [list]);
   const record = board?.record;
   const clock = board?.clock;
-  const open = list.filter((c) => c.window === "OPEN");
   const firstResults = concepts.length && concepts.every((c) => c.stage === "UNVERIFIED");
   // The page shows what the radar found on its own (FreshRisers, the verdict); the measured kinds are
   // the radar's own instruments and open only with ?all=1.
@@ -2933,15 +3016,28 @@ export function RadarPage({ routeLang = "he" }) {
   const proven = board ? provenRecord(board) : null;
   const press = () => {
     setShown(true);
-    setTab("today");
-    setTimeout(() => (document.getElementById("signals") || results.current)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    pick("today", { scroll: false });
+    requestAnimationFrame(() => {
+      const target = document.getElementById("signals") || results.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth", block: "start" });
+    });
   };
 
   const rk = board?.at || (board === null ? "none" : "loading");
   return (
     <>
       <SB name="SignalsHero" reset={rk}>
-        <SignalsHero board={board} line={L(RADAR_LINE.he, RADAR_LINE.en)} onExplore={press} onPlans={() => pick("plans")}>
+        <SignalsHero board={board} line={L(RADAR_LINE.he, RADAR_LINE.en)} onExplore={press} onPlans={() => pick("plans")}
+          onVerify={() => {
+            pick("proof", { scroll: false });
+            requestAnimationFrame(() => {
+              const panel = document.getElementById("verify");
+              panel?.focus({ preventScroll: true });
+              panel?.scrollIntoView({ block: "start", behavior: "instant" });
+            });
+          }}
+          gated={gated} signup={acc?.reason === "sign_in_for_trial" ? STUDIO_SIGNUP : null}>
           <SB name="TrialBanner" reset={rk}><TrialBanner /></SB>
         </SignalsHero>
       </SB>
@@ -2969,7 +3065,7 @@ export function RadarPage({ routeLang = "he" }) {
         <section ref={results} className="lx-wrap mt-8 md:mt-12" style={{ scrollMarginTop: 80 }} aria-labelledby="radar-results">
           {showAll ? <h2 id="radar-results" className="lx-display text-[26px] md:text-[34px]">{L("כל מה שהרדאר מודד", "Everything the radar measures")}</h2> : null}
           {!gated && board === undefined ? <div className="mt-6"><Spinner /></div> : null}
-          {!gated && board === null ? <p className="mt-4">{L("הרדאר מתחיל למדוד. התוצאות הראשונות יופיעו כאן בקרוב.", "The radar is starting to measure. The first results will show here soon.")}</p> : null}
+          {!gated && board === null ? <p className="mt-4">{L("אין כרגע נתוני רדאר זמינים.", "Radar data is currently unavailable.")}</p> : null}
           {!gated && board && showAll ? (
             <>
               <p className="mt-2 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L(`עודכן ${dm(board.at.slice(0, 10))} · ${concepts.length} סוגי מוצרים על הרדאר · מקור: אליאקספרס`, `Updated ${dm(board.at.slice(0, 10))} · ${concepts.length} kinds on the radar · source: AliExpress`)}</p>
@@ -2984,16 +3080,16 @@ export function RadarPage({ routeLang = "he" }) {
                   ))}
                 </div>
               ) : null}
-              <p className="mt-3 text-[14px] font-bold" role="status">{list.length ? L(`מוצגים ${list.length} מתוך ${concepts.length} סוגי מוצרים${kind ? ` · ${KINDS[kind]}` : ""}`, `Showing ${list.length} of ${concepts.length}`) : L("נסי מילה אחרת או ״הכול״.", "Nothing like that on the radar. Try another word or All.")}</p>
+              <p className="mt-3 text-[14px] font-bold" role="status">{list.length ? L(`מוצגים ${list.length} מתוך ${concepts.length} סוגי מוצרים${kind ? ` · ${KINDS[kind]}` : ""}`, `Showing ${list.length} of ${concepts.length}`) : L("לא נמצאה התאמה. אפשר לחפש מילה אחרת או לבחור ״הכול״.", "No matches. Try another word or choose All.")}</p>
               {firstResults ? (
                 <p className="lx-card mt-4 p-4 text-[14px] leading-6" style={{ boxShadow: "none", border: "1px dashed var(--lx-line)" }}>
-                  {L(`הרדאר התחיל למדוד ב־${dm(concepts[0]?.since)}. כדי לראות כיוון צריך שתי מדידות בהפרש של יומיים לפחות, אז התוצאות הראשונות יופיעו בעוד יומיים. בינתיים: אלה סוגי המוצרים שעל הרדאר.`, `The radar started measuring on ${dm(concepts[0]?.since)}. A direction needs two readings at least two days apart, so the first results come in two days. Meanwhile: the kinds on the radar.`)}
+                  {L(`הרדאר התחיל למדוד ב־${dm(concepts[0]?.since)}. עדיין אין מספיק מדידות לקביעת מגמה. כאן אפשר לראות את סוגי המוצרים שבמעקב.`, `The radar started measuring on ${dm(concepts[0]?.since)}. There are not enough readings to establish a trend yet. Here are the product kinds being tracked.`)}
                 </p>
               ) : null}
               {open.length ? (
                 <>
                   <h3 className="mt-6 text-[20px] font-extrabold"><RIcon e="✨" />{L("✨ חלון פתוח: עולה בעולם, ובעברית עוד שקט", "✨ Open window: rising abroad, not searched in Hebrew yet")}</h3>
-                  <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("ההזמנות באליאקספרס מאיצות, ובגוגל בעברית עוד שקט. זה הזמן שבו מי שמגיע ראשונה מגיעה לפני כולם.", "Orders on AliExpress are speeding up and nobody searches it in Hebrew on Google yet. That's when whoever arrives first is ahead of everyone.")}</p>
+                  <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("ההזמנות באליאקספרס מאיצות. בחיפושים בעברית שנמדדו עדיין אין סימן ברור. הזדמנות לבדיקה.", "AliExpress orders are accelerating. Measured Hebrew search signals are still quiet. Worth investigating.")}</p>
                   <ul className="mt-3 grid gap-3 md:grid-cols-2">{open.map((c) => <ConceptCard key={c.id} c={c} />)}</ul>
                 </>
               ) : null}
@@ -3008,7 +3104,7 @@ export function RadarPage({ routeLang = "he" }) {
               {rest.length ? (
                 <details className="mt-8" open={Boolean(q || kind)}>
                   <summary className="cursor-pointer text-[18px] font-extrabold">{L(`📚 כבר מוכרים: יציב, בשיא או דועך (${rest.length})`, `📚 Already known: steady, at peak or cooling (${rest.length})`)}</summary>
-                  <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("את אלה השוק כבר מכיר. הרדאר ממשיך למדוד אותם כל יום, כדי לראות אם משהו מהם מתעורר שוב. את הדבר הבא מוצאים למעלה.", "The market already knows these. The radar keeps measuring them daily in case one wakes up again, but this is not where the next thing is.")}</p>
+                  <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L("מוצרים במעקב שאינם מסווגים כרגע כמגמה עולה.", "Tracked products not currently classified as rising trends.")}</p>
                   <ul className="mt-3 grid gap-3 md:grid-cols-2">{rest.map((c) => <ConceptCard key={c.id} c={c} />)}</ul>
                 </details>
               ) : null}
@@ -3060,6 +3156,7 @@ export function RadarPage({ routeLang = "he" }) {
       </div>
 
       <div role="tabpanel" id="rdr-panel-proof" aria-labelledby="rdr-tab-proof" hidden={tab !== "proof"}>
+        {board?.ledger?.sha256 ? <SB name="VerifyYourself" reset={rk}><VerifyYourself board={board} /></SB> : null}
         {board?.callGate ? <SB name="GateLine" reset={rk}><GateLine g={board.callGate} /></SB> : null}
         <div className="lx-wrap mt-4"><Go to="/ledger" className="lx-rdr-ledger-link">{L("ספר ההוכחות הפתוח: אחוז הפגיעה, זמן ההקדמה ותעודה לכל קביעה", "The open proof ledger: the hit rate, the lead time and a certificate for every call")}</Go></div>
         {board ? <SB name="ThirtyDays" reset={rk}><ThirtyDays board={board} /></SB> : null}
@@ -3073,7 +3170,6 @@ export function RadarPage({ routeLang = "he" }) {
         {board?.promise ? <SB name="ProvenRange" reset={rk}><ProvenRange promise={board.promise} /></SB> : null}
         {board?.window ? <SB name="WindowClock" reset={rk}><WindowClock win={board.window} /></SB> : null}
         <SB name="Proof" reset={rk}><Proof record={board?.record} hasLedger={Boolean(board?.ledger?.sha256)} /></SB>
-        {board?.ledger?.sha256 ? <SB name="VerifyYourself" reset={rk}><VerifyYourself board={board} /></SB> : null}
         {board ? <SB name="DataPool" reset={rk}><DataPool board={board} /></SB> : null}
         {board?.ledger ? <SB name="Ledger" reset={rk}><Ledger ledger={board.ledger} freshBook={gated ? null : board.fresh?.seal} stagesBook={gated ? null : board.stagesSeal} kindsBook={gated ? null : board.kinds?.seal} brainBook={gated ? null : board.brain?.seal} promiseBook={gated ? null : board.promise?.seal} windowBook={gated ? null : board.window?.seal} anchors={board.anchors} /></SB> : null}
         {board?.luck ? <SB name="Luck" reset={rk}><Luck luck={board.luck} concepts={board.concepts || []} /></SB> : null}

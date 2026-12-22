@@ -7,11 +7,11 @@ export function hunterFeedback(plan,rows,measurementDay){
  const clean=snapshot(rows,measurementDay);
  const before=new Map(),after=new Map();
  for(const r of clean){if(r.day<=plan.cutoff) before.set(r.id,r.orders);if(r.day===measurementDay) after.set(r.id,r.orders);}
- const groups={};
+ const groups={},missingIds=[];
  for(const name of ['exploration','exploitation']){
   let observed=0,changed=0,missing=0,newBaseline=0;
   for(const id of plan[name]){
-   if(!after.has(id)){missing++;continue;}
+   if(!after.has(id)){missing++;missingIds.push(id);continue;}
    observed++;
    if(!before.has(id)) newBaseline++;
    else if(before.get(id)!==after.get(id)) changed++;
@@ -19,5 +19,5 @@ export function hunterFeedback(plan,rows,measurementDay){
   const total=plan[name].length;
   groups[name]={total,observed,changed,missing,newBaseline,coverage:total?observed/total:null};
  }
- return {experimental:true,measurementDay,groups,incrementalValueProven:false,superiorityProven:false};
+ return {experimental:true,measurementDay,groups,missingIds,incrementalValueProven:false,superiorityProven:false};
 }

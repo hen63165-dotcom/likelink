@@ -119,3 +119,167 @@ test("475 on the shelf's files: unread files are named, an empty day is diagnose
   assert.match(wf, /evidence-diagnose\.mjs[^\n]*\n/);
   assert.match(wf, /PR 475, shadow, read only[^\n]*\n[^\n]*\n\s+continue-on-error: true/);
 });
+
+test("verified experiment feedback feeds existing failure memory and learning without future leakage", async () => {
+ const { opportunityExperiment } = await import("../research/lib/genesisOpportunity.mjs");
+ const { experimentFeedback } = await import("../research/lib/genesisFeedback.mjs");
+ const byDay=memory(40,40), cutoff=day(30), target=day(37);
+ const past=Object.fromEntries(Object.entries(byDay).filter(([d])=>d<=cutoff));
+ const e=opportunityExperiment(past,cutoff);
+ const options={expectedSha:e.sha,expectedSheetSha:e.body.sheet.sha};
+ const rows=rowsFromMemory(byDay);
+ assert.equal(experimentFeedback(e,rows,{...options,observedThrough:day(36)}).status,"PENDING");
+ const feedback=experimentFeedback(e,rows,{...options,observedThrough:target});
+ assert.equal(feedback.status,"EXPERIMENTAL");
+ const next=opportunityExperiment(byDay,day(38),feedback);
+ assert.equal(next.body.learning.matureDays,1);
+ assert.equal(next.body.learning.selected,null);
+ assert.ok(next.body.memory.strategies.length>0);
+ assert.equal(next.body.productionDecision,null);
+});
+
+test("historical missingness challenger preserves budget, exploration and input profiles", async()=>{
+ const {compareMeasurementPlans,planMeasurements}=await import("../research/lib/genesisHunter.mjs");
+ const {hunterFeedback}=await import("../research/lib/genesisHunterFeedback.mjs");
+ const profiles=Array.from({length:12},(_,i)=>({id:String(i+1),lastObserved:day(1),recentCoverage:1,growth7:0}));
+ const options={cutoff:day(3),budget:4,seed:"integration"};
+ const baseline=planMeasurements(profiles,options);
+ const id=profiles.map(p=>p.id).find(id=>!baseline.exploration.includes(id)&&!baseline.exploitation.includes(id));
+ const feedback=hunterFeedback({cutoff:day(1),budget:1,exploration:[],exploitation:[id]},[],day(2));
+ const original=structuredClone(profiles);
+ const result=compareMeasurementPlans(profiles,options,feedback);
+ assert.deepEqual(result.baseline,baseline);
+ assert.deepEqual(result.challenger.exploration,baseline.exploration);
+ assert.ok(result.challenger.exploitation.includes(id));
+ assert.equal(result.challenger.exploitation.length,baseline.exploitation.length);
+ assert.equal(result.callsMade,0);
+ assert.deepEqual(profiles,original);
+ assert.throws(()=>compareMeasurementPlans(profiles,options,{...feedback,measurementDay:options.cutoff}));
+});
+
+test("failure hypotheses separate missing evidence from observed errors and exclude future outcomes",async()=>{
+ const {failureHypotheses}=await import("../research/lib/genesisFailureMemory.mjs");
+ const records=["HIT","MISS","UNKNOWN"].map((outcome,i)=>({strategy:"genesis",id:String(i),outcomeDay:"2026-12-10",outcome}));
+ records.push({strategy:"genesis",id:"future",outcomeDay:"2026-12-12",outcome:"MISS"});
+ const r=failureHypotheses(records,"2026-12-12");
+ assert.equal(r.hypotheses[0].observations,3);
+ assert.equal(r.hypotheses[0].missingShare,1/3);
+ assert.equal(r.hypotheses[0].observedMissShare,1/2);
+ assert.equal(r.hypotheses[0].causalConclusion,null);
+ assert.equal(r.causesEstablished,false);
+ assert.equal(r.callsMade,0);
+});
+
+test("missing evidence triggers only a bounded shadow measurement comparison",async()=>{
+ const {investigateMeasurementPriority}=await import("../research/lib/genesisOpportunity.mjs");
+ const profiles=Array.from({length:12},(_,i)=>({id:String(i+1),lastObserved:day(1),recentCoverage:1,growth7:0}));
+ const options={cutoff:day(3),budget:4,seed:"diagnosis"};
+ const feedback={experimental:true,measurementDay:day(2),missingIds:["12"]};
+ const failureRecords=[{strategy:"genesis",id:"12",outcomeDay:day(2),outcome:"UNKNOWN"}];
+ const r=await investigateMeasurementPriority(profiles,options,{feedback,failureRecords});
+ assert.ok(r.comparison);
+ assert.deepEqual(r.baseline,r.comparison.baseline);
+ assert.equal(r.comparison.challenger.exploration.length+r.comparison.challenger.exploitation.length,4);
+ assert.equal(r.callsMade,0);
+ assert.equal(r.productionDecision,null);
+ const clean=await investigateMeasurementPriority(profiles,options,{feedback,failureRecords:[{...failureRecords[0],outcome:"MISS"}]});
+ assert.equal(clean.comparison,null);
+});
+
+test("robust shadow abstains when unknown competitor outcomes erase the apparent lead",async()=>{
+ const {learningInvestigation}=await import("../research/lib/genesisOpportunity.mjs");
+ const result=(hits,unknown)=>({hits,unknown,misses:20-hits-unknown,total:20});
+ const grades=Array.from({length:20},(_,i)=>({status:"EXPERIMENTAL",outcomeDay:day(i),results:{genesis:result(12,0),popularity:result(10,4),momentum:result(8,0)}}));
+ const uncertain=learningInvestigation(grades,[],day(21));
+ assert.equal(uncertain.learning.selected,"genesis");
+ assert.equal(uncertain.robustShadowSelection,null);
+ assert.equal(uncertain.robustShadowAbstention,true);
+ const resolved=learningInvestigation(grades.map(g=>({...g,results:{...g.results,popularity:result(10,0)}})),[],day(21));
+ assert.equal(resolved.robustShadowSelection,"genesis");
+ assert.equal(resolved.robustShadowAbstention,false);
+ assert.equal(resolved.productionDecision,null);
+ assert.equal(resolved.superiorityProven,false);
+ assert.equal(resolved.callsMade,0);
+});
+
+test("regime diagnostic detects reversal, abstains on uncertainty and ignores future grades",async()=>{
+ const {strategyRegime}=await import("../research/lib/genesisLearning.mjs");
+ const result=(hits,unknown=0)=>({hits,unknown,misses:20-hits-unknown,total:20});
+ const grades=Array.from({length:56},(_,i)=>({status:"EXPERIMENTAL",outcomeDay:day(i),results:{genesis:result(i<28?16:8),popularity:result(i<28?8:16),momentum:result(6)}}));
+ const reversed=strategyRegime(grades,day(56));
+ assert.equal(reversed.status,"STRATEGY_REVERSAL");
+ assert.equal(reversed.shadowSelection,null);
+ const stable=grades.map(g=>({...g,results:{genesis:result(16),popularity:result(8),momentum:result(6)}}));
+ assert.equal(strategyRegime(stable,day(56)).shadowSelection,"genesis");
+ assert.equal(strategyRegime(stable.slice(0,10),day(56)).status,"INSUFFICIENT_EVIDENCE");
+ assert.deepEqual(strategyRegime([...grades,{...grades[0],outcomeDay:day(57)}],day(56)),reversed);
+ assert.equal(reversed.callsMade,0);
+ assert.equal(reversed.productionDecision,null);
+});
+
+test("sequential pulse detects abrupt deterioration without treating unknown outcomes as misses",async()=>{
+ const {strategyPulse,strategyRegime}=await import("../research/lib/genesisLearning.mjs");
+ const result=(hits,unknown=0)=>({hits,unknown,misses:20-hits-unknown,total:20});
+ const stable=Array.from({length:56},(_,i)=>({status:"EXPERIMENTAL",outcomeDay:day(i),results:{genesis:result(16),popularity:result(8),momentum:result(6)}}));
+ const changed=stable.map((g,i)=>i>=54?{...g,results:{...g.results,genesis:result(2)}}:g);
+ const uncertain=stable.map((g,i)=>i>=54?{...g,results:{...g.results,genesis:result(2,14)}}:g);
+ assert.equal(strategyPulse(stable,day(56)).state.genesis.alarm,false);
+ assert.equal(strategyPulse(changed,day(55)).state.genesis.alarm,true);
+ assert.equal(strategyRegime(changed,day(55)).shadowSelection,"genesis");
+ assert.equal(strategyPulse(uncertain,day(56)).state.genesis.alarm,false);
+ assert.deepEqual(strategyPulse(changed,day(55)),strategyPulse(changed.slice(0,55),day(55)));
+ const {learningInvestigation}=await import("../research/lib/genesisOpportunity.mjs");
+ const investigation=learningInvestigation(changed,[],day(55));
+ assert.equal(investigation.pulseVeto,true);
+ assert.equal(investigation.regimeShadowSelection,null);
+ assert.equal(investigation.productionDecision,null);
+});
+
+test("dual memory preserves valid windows and adapts without future evidence",async()=>{
+ const {replayDualMemoryCoverage}=await import("../research/lib/genesisReplay.mjs");
+ const rows=Array.from({length:120},(_,i)=>({cutoff:day(i),target:day(i+1),slots:20,baseline:10,challenger:i<60?18:2,information:i<60?2:18}));
+ const result=replayDualMemoryCoverage(rows);
+ assert.equal(result.adaptive,1744);
+ assert.equal(result.lifetime,1128);
+ assert.deepEqual(replayDualMemoryCoverage([...rows].reverse()),result);
+ assert.deepEqual(replayDualMemoryCoverage([...rows,{...rows[12],target:"2099-01-01",challenger:0}]),result);
+ assert.throws(()=>replayDualMemoryCoverage([...rows,{...rows[12],challenger:0}]),/duplicate coverage window/);
+ assert.deepEqual(replayDualMemoryCoverage(rows.slice(0,80)).decisions,result.decisions.slice(0,80));
+ assert.equal(result.callsMade,0);
+ assert.equal(result.productionDecision,null);
+ assert.equal(result.superiorityProven,false);
+});
+
+test("champion guard uses mature paired evidence and rejects losing challengers",async()=>{
+ const {replayChampionGuard}=await import("../research/lib/genesisReplay.mjs");
+ const rows=Array.from({length:80},(_,i)=>({cutoff:day(i),target:day(i+1),slots:20,baseline:10,challenger:4,information:18}));
+ const result=replayChampionGuard(rows);
+ assert.equal(result.adaptive,21*10+59*18);
+ assert.equal(result.baseline,800);
+ assert.equal(result.decisions[20].applied,"baseline");
+ assert.equal(result.decisions[21].applied,"information");
+ assert.deepEqual(result.decisions.slice(0,40),replayChampionGuard(rows.slice(0,40)).decisions);
+ assert.deepEqual(result,replayChampionGuard([...rows].reverse()));
+ assert.equal(replayChampionGuard(rows.map(r=>({...r,information:3}))).adaptive,800);
+ assert.equal(result.productionDecision,null);
+ assert.equal(result.callsMade,0);
+ assert.equal(result.superiorityProven,false);
+});
+
+test("fast guard limits sustained losses without reacting to isolated losses",async()=>{
+ const {replayFastGuard}=await import("../research/lib/genesisReplay.mjs");
+ const rows=Array.from({length:100},(_,i)=>({cutoff:day(i),target:day(i+1),slots:20,baseline:10,challenger:4,information:i<50?18:2}));
+ const result=replayFastGuard(rows);
+ assert.equal(result.adaptive,1200);
+ assert.equal(result.champion,1152);
+ assert.equal(result.decisions.findIndex(d=>d.veto),54);
+ assert.equal(result.vetoes,6);
+ const isolated=replayFastGuard(rows.map((r,i)=>({...r,information:i===50?2:18})));
+ assert.equal(isolated.vetoes,0);
+ const alternating=replayFastGuard(rows.map((r,i)=>({...r,information:i<50||i%2===0?18:2})));
+ assert.equal(alternating.vetoes,0);
+ assert.deepEqual(result.decisions.slice(0,55),replayFastGuard(rows.slice(0,55)).decisions);
+ assert.deepEqual(result,replayFastGuard([...rows].reverse()));
+ assert.equal(result.productionDecision,null);
+ assert.equal(result.callsMade,0);
+});

@@ -1,0 +1,16 @@
+{
+  "id": "EXP-021",
+  "registered": "2026-12-22",
+  "registered_before_any_outcome_it_reads_existed": true,
+  "title": "The month, forward: steady growth against the simple ranking after 28 days, on mornings whose outcomes had not happened yet",
+  "origin": "EXP-020 (NOT_PROVEN by its own protocol; a descriptive 14/34 against 13/54, one-sided Fisher p 0.073). The owner, 22.12: another method that really wins, without lying.",
+  "protocol": "research/lib/monthForward.mjs (the comment block before the first import)",
+  "protocol_sha256": "621c677baa6be22dbb7e66a6d0cae85e44219b1ff42888d16da7679086bd4d22",
+  "reads_on": "from 2027-01-11, once",
+  "known_limits": [
+    "One marketplace, one country, 20 mornings with overlapping 28-day windows.",
+    "Nothing is said in public before the reading; a loss is written as a loss."
+  ],
+  "status": "REGISTERED",
+  "results": []
+}
