@@ -448,4 +448,5 @@ export const MISSES = Object.freeze([
   Object.freeze({ seen: "2026-12-09", what: "a luxury house's blue blush, viral on Instagram", radar: "no sealed call; 15 plain blush listings, none blue or colour-changing", door: "launch" }),
   Object.freeze({ seen: "2026-12-09", what: "a fashion house's collaboration with a doll line: fuzzy fashion dolls sold as the next big collectible", radar: "no sealed call; no plain fashion-doll charm on AliExpress (8.12 search)", door: "launch (collaborations)" }),
   Object.freeze({ seen: "2026-12-07", what: "a watch every celebrity in Israel wore for weeks before a fan page called it a trend", radar: "no sealed call", door: "birth (Israel's boxes, 8.12)" }),
+  Object.freeze({ seen: "2026-12-22", what: "a branded squishy stress ball Americans queue for, reported in Israel as the next craze after the collectible monster doll", radar: "no sealed call; 13 squishy kinds watched since 14.11, all already at their peak or steady; the name itself sealed nowhere", door: "scarcity (the search box after restock / where to buy, 22.12)" }),
 ]);
