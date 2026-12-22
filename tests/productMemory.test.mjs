@@ -297,6 +297,25 @@ test("the morning run sends the serving copy, and a refused send is reported, ne
   assert.deepEqual(await publishServe({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y?mode=keys&op=memory-put", token: "t", fetchImpl: viaApi, log: () => {}, run: fakeRelease().run }), { sent: false });
 });
 
+// 22.12: one busy answer (546, the Edge worker's own limit) on the first batch left the whole morning's copy unsent.
+test("a busy server is asked again, twice at most; any other refusal is final at once", async () => {
+  const rel = fakeRelease();
+  go(rel, state1);
+  const api = apiWith();
+  const base = async (url, init) => { const r = await api.call({ op: new URL(url).searchParams.get("op"), method: init.method, auth: init.headers.authorization.replace("Bearer ", ""), body: init.body ? JSON.parse(init.body) : undefined }); return { status: r.status, json: async () => r.json }; };
+  const busy = (n, status = 546) => { let left = n, puts = 0; const f = async (url, init) => { if (init.method === "POST") { puts += 1; if (left > 0) { left -= 1; return { status, json: async () => null }; } } return base(url, init); }; f.puts = () => puts; return f; };
+  const args = (fetchImpl, waits) => ({ workDir: mkdtempSync(join(tmpdir(), "mem-serve-")), repo: "o/r", secret: "a-long-secret", url: "https://x/y?mode=keys&op=memory-put", token: "machine-secret-123", fetchImpl, log: () => {}, run: rel.run, wait: async (ms) => { waits.push(ms); } });
+  const w1 = [];
+  assert.equal((await publishServe(args(busy(2), w1))).sent, true);
+  assert.deepEqual(w1, [5000, 10000]);
+  const w2 = [], three = busy(3);
+  await assert.rejects(() => publishServe(args(three, w2)), /serve_refused:546/);
+  assert.equal(w2.length, 2);
+  const w3 = [], bad = busy(1, 400);
+  await assert.rejects(() => publishServe(args(bad, w3)), /serve_refused:400/);
+  assert.deepEqual(w3, []);
+});
+
 // ── 14.12: integrity of the whole history, not only of the months in today's reading ──
 
 test("an old month outside the radar's window is verified every run: gone, cut or changed stops the run before any write", () => {
