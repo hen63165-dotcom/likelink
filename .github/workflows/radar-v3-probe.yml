@@ -38,6 +38,7 @@ on:
       - scripts/radar-v3/promo-probe.mjs
       - scripts/radar-v3/money-probe.mjs
       - scripts/radar-v3/exposure-probe.mjs
+      - scripts/radar-v3/hotlist-probe.mjs
       - scripts/radar-v3/engines-probe.mjs
       - scripts/radar-v3/world-eval.mjs
       - scripts/radar-v3/customs.mjs
@@ -76,6 +77,7 @@ jobs:
           echo "money=$(echo "$files" | grep -c 'scripts/radar-v3/money-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "engines=$(echo "$files" | grep -c 'scripts/radar-v3/engines-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "wlab=$(echo "$files" | grep -c 'scripts/radar-v3/world-eval.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "hotl=$(echo "$files" | grep -c 'scripts/radar-v3/hotlist-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "expo=$(echo "$files" | grep -c 'scripts/radar-v3/exposure-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "customs=$(echo "$files" | grep -cE 'scripts/radar-v3/customs.mjs|radar-v3/lib/customs.js' || true)" >> "$GITHUB_OUTPUT"
           echo "age=$(echo "$files" | grep -cE 'scripts/radar-v3/age-eval.mjs|radar-v3/lib/ageLab.js' || true)" >> "$GITHUB_OUTPUT"
@@ -123,7 +125,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.expo != '0' || steps.changed.outputs.wlab != '0' || steps.changed.outputs.miss != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.expo != '0' || steps.changed.outputs.hotl != '0' || steps.changed.outputs.wlab != '0' || steps.changed.outputs.miss != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -144,6 +146,13 @@ jobs:
       - name: The world-wave lab (a look back on the radar's own memory)
         if: ${{ steps.changed.outputs.wlab != '0' }}
         run: node scripts/radar-v3/world-eval.mjs hunter-in
+      - name: What the hot list really holds (probe)
+        if: ${{ steps.changed.outputs.hotl != '0' }}
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+        run: node scripts/radar-v3/hotlist-probe.mjs hunter-in
       # 🔦 A probe of the platform's own decision (scripts/radar-v3/exposure-probe.mjs): the hot list and the default
       # search order, read through the official affiliate account; counts only, nothing kept.
       - name: The platform's exposure (probe)
