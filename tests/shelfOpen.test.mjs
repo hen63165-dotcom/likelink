@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { OPEN, risingPool, toCandidate } from "../scripts/catalog/open-candidates.mjs";
+import { OPEN, fanMerch, risingPool, toCandidate } from "../scripts/catalog/open-candidates.mjs";
 import { SHELF_RULE } from "../scripts/catalog/shelf-pick.mjs";
 import { STORE_GATE, beforeMarket, risingGate, storeVerdict } from "../src/lib/growth/storeGate.js";
 import { HOT } from "../src/lib/growth/radarOpportunity.js";
@@ -71,4 +71,13 @@ test("the wiring: the radar's state is opened read only, and the shelf says whic
   assert.match(src, /screen_tomorrow/);
   const open = readFileSync("scripts/catalog/open-candidates.mjs", "utf8");
   assert.ok(!/writeFileSync\(join\(stateDir/.test(open));
+});
+
+test("23.12: a pop group's fan merchandise is never a new shelf candidate, in the store's English or Hebrew words", () => {
+  assert.equal(fanMerch("New CORTIS Plush Idol Photocard Holder 3 Inch Card Case Keychain Fans Gifts"), true);
+  assert.equal(fanMerch("מחזיק כרטיסי תמונה חדש של CORTIS Plush Idol, מחזיק מפתחות, מתנות לאוהדים"), true);
+  assert.equal(fanMerch("Kpop lightstick keyring"), true);
+  assert.equal(fanMerch("Meridian massage brush 5 claws resin gua sha"), false);
+  assert.equal(fanMerch("מנורת שולחן פטריות חמודה"), false);
+  assert.equal(fanMerch("Ceiling fan remote control"), false, "a fan that cools is not a fan club");
 });

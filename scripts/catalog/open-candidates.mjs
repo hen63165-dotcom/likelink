@@ -17,6 +17,12 @@ import { join } from "node:path";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { itemMomentum } from "../../src/lib/growth/radarOpportunity.js";
 import { identityRefusal } from "../../src/lib/growth/storeGate.js";
+
+// 23.12: the first open morning added a fan-merchandise card holder of a pop group under the name "necklace · pendant".
+// A new candidate naming a group's or a star's fans (in the store's English or Hebrew words) is left out here, before
+// it is read at the store. New candidates only: nothing already on the site is judged by this.
+const FAN_MERCH = /\b(?:k-?pop|idols?|photo ?cards?|fan ?(?:club|merch|gift)s?|fans gifts?|lightstick|bias)\b|אוהדים|מעריצים|איידול|קיי.?פופ|כרטיסי תמונה/i;
+export const fanMerch = (title) => FAN_MERCH.test(String(title || ""));
 import { isSeasonal } from "../../src/lib/growth/freshRisers.js";
 import { shekelPrice } from "../../src/lib/growth/shekelPrice.js";
 import { HOT } from "../../src/lib/growth/radarOpportunity.js";
@@ -38,7 +44,7 @@ export function risingPool(pool = {}, items = {}, today, { rules = HOT } = {}) {
     if (!Array.isArray(series) || series.at(-1)?.[0] !== today) continue;
     const m = itemMomentum(series);
     if (m.state !== "HOT" || !(m.weekPct >= rules.risingWeek) || !(m.orders >= rules.minOrders)) continue;
-    if (isSeasonal(e.title) || identityRefusal(e.title)) continue;
+    if (isSeasonal(e.title) || identityRefusal(e.title) || fanMerch(e.title)) continue;
     out.push({ id, title: e.title, category: String(e.category || "world"), weekPct: m.weekPct, orders: m.orders, series });
   }
   return out.sort((a, b) => b.weekPct - a.weekPct || a.orders - b.orders || (a.id < b.id ? -1 : 1));
@@ -52,7 +58,7 @@ export function toCandidate(r = {}, p = {}, { rules = OPEN } = {}) {
   if (!(sp.price > 0) || !/^https:\/\//.test(image.replace(/^\/\//, "https://"))) return null;
   if (!(Number.isFinite(positive) && positive >= rules.minPositive)) return null;
   const title = String(p.product_title || r.title || "").replace(/\s+/g, " ").trim().slice(0, 120);
-  if (!title || identityRefusal(title)) return null;
+  if (!title || identityRefusal(title) || fanMerch(title)) return null;
   return {
     look: `all-${r.category}`, he: null, id: r.id, source: "radar-pool", title, ...sp,
     orders: r.orders, positive, image, images: list(p.product_small_image_urls?.string).slice(0, 6),
