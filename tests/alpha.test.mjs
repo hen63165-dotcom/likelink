@@ -142,7 +142,11 @@ test("archive: owner's products only, approved only, restore only the radar's, h
     { id: "c", action: "archive" }, { id: "d", action: "restore", reason: "מאיץ" }, { id: "e", action: "restore" },
     { id: "f", action: "archive" }, { id: "zz", action: "archive" }, { id: "../x", action: "archive" }, { id: "b", action: "delete" },
   ];
-  const r = applyArchive(products, decisions, { ownerId: "owner", now });
+  const r = applyArchive(products, decisions, { ownerId: "owner", now, rules: { hides: true } });
+  // 23.12, the owner: "do not hide anything any more, I mean all the products": by default the radar's archive hides nothing.
+  const open = applyArchive(products, decisions, { ownerId: "owner", now });
+  assert.deepEqual(open.applied.map((x) => `${x.id}:${x.action}`), ["d:restore"]);
+  assert.equal(open.refused.find((x) => x.id === "a").error, "owner_rule_no_hiding");
   assert.equal(r.products.length, products.length, "nothing is deleted");
   assert.deepEqual(r.applied.map((x) => `${x.id}:${x.action}`), ["a:archive", "d:restore"]);
   assert.deepEqual(Object.fromEntries(r.refused.map((x) => [x.id, x.error])), { c: "not_owner_product", e: "not_radar_archived", f: "not_approved", zz: "unknown_product", "../x": "bad_id", b: "bad_action" });
@@ -158,10 +162,10 @@ test("archive: owner's products only, approved only, restore only the radar's, h
   assert.equal(d.archiveHistory.length, 2, "restore keeps the history");
   assert.equal(r.products.find((x) => x.id === "c").status, "approved", "a creator's product is never touched");
   const many = Array.from({ length: MAX_CHANGES + 5 }, (_, i) => P(`p${i}`));
-  const capped = applyArchive(many, many.map((p) => ({ id: p.id, action: "archive" })), { ownerId: "owner", now });
+  const capped = applyArchive(many, many.map((p) => ({ id: p.id, action: "archive" })), { ownerId: "owner", now, rules: { hides: true } });
   assert.equal(capped.applied.length, MAX_CHANGES);
   assert.equal(capped.refused.filter((x) => x.error === "over_run_limit").length, 5);
-  assert.equal(applyArchive(products, decisions, { ownerId: "", now }).applied.length, 0, "no owner id, nothing changes");
+  assert.equal(applyArchive(products, decisions, { ownerId: "", now, rules: { hides: true } }).applied.length, 0, "no owner id, nothing changes");
 });
 
 test("archive on the server: dry run by default; a confirmed run swaps, reads back and logs", async () => {
@@ -187,12 +191,12 @@ test("archive on the server: dry run by default; a confirmed run swaps, reads ba
   };
   const env = { SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "k", MARKETPLACE_SINGLE_OWNER_ID: "owner" };
   const body = { decisions: [{ id: "a", action: "archive", reason: "ההזמנות יורדות" }] };
-  const dry = await syncArchive(body, { env, fetchImpl, now });
+  const dry = await syncArchive(body, { env, fetchImpl, now, rules: { hides: true } });
   assert.equal(dry.dryRun, true);
   assert.equal(dry.proof.status, "DRY_RUN");
   assert.equal(stored[0].status, "approved", "a dry run writes nothing");
   assert.ok(!calls.some((c) => c.startsWith("PATCH") || c.startsWith("POST")));
-  const real = await syncArchive({ ...body, confirm: "archive" }, { env, fetchImpl, now });
+  const real = await syncArchive({ ...body, confirm: "archive" }, { env, fetchImpl, now, rules: { hides: true } });
   assert.equal(real.ok, true);
   assert.equal(real.proof.status, "VERIFIED");
   assert.equal(stored.find((x) => x.id === "a").status, "archived");

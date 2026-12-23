@@ -49,7 +49,12 @@ test("the store verdict: the radar's own reads first, then the gate; missing dat
 test("decisions: hide what fails and is listed, show again only what the guard itself hid", () => {
   const products = [p(1), p(2, "archived", { archivedBy: "guard" }), p(3, "archived", { archivedBy: "radar" }), p(4), p(5)];
   const v = new Map([["ae-1", { ok: false, rule: "saturated_mass" }], ["ae-2", { ok: true }], ["ae-3", { ok: true }], ["ae-4", { hold: true }], ["ae-5", { ok: true }]]);
-  const d = storeDecisions(products, v);
+  const old = { rules: { ...GUARD, identityOnly: false } };
+  const d = storeDecisions(products, v, old);
+  // 23.12, the owner: "do not hide anything any more, I mean all the products": only a name hides; the rest is shown again.
+  assert.equal(GUARD.identityOnly, true);
+  assert.deepEqual(storeDecisions(products, v).map((x) => `${x.id}:${x.action}`), ["ae-2:restore"]);
+  assert.deepEqual(storeDecisions([p(1), p(2, "archived", { archivedBy: "guard" })], new Map([["ae-1", { ok: false, rule: "brand_name", name: true }], ["ae-2", { ok: false, rule: "cooling" }]])).map((x) => `${x.id}:${x.action}`), ["ae-1:archive", "ae-2:restore"]);
   assert.deepEqual(d.map((x) => `${x.id}:${x.action}`), ["ae-1:archive", "ae-2:restore"]);
   const { products: next, applied } = applyGuard(products, [...d, { id: "ae-3", action: "restore" }], { now: Date.parse("2026-12-01T10:00:00Z") });
   assert.equal(applied.length, 2, "a radar archive is never undone by the guard");
@@ -59,7 +64,7 @@ test("decisions: hide what fails and is listed, show again only what the guard i
   assert.equal(next[1].status, "approved");
   assert.equal(next[2].status, "archived");
   assert.equal(next[2].archivedBy, "radar");
-  assert.ok(storeDecisions(Array.from({ length: 200 }, (_, i) => p(i)), new Map(Array.from({ length: 200 }, (_, i) => [`ae-${i}`, { ok: false, rule: "cooling" }]))).length <= GUARD.maxChanges);
+  assert.ok(storeDecisions(Array.from({ length: 200 }, (_, i) => p(i)), new Map(Array.from({ length: 200 }, (_, i) => [`ae-${i}`, { ok: false, rule: "cooling" }])), old).length <= GUARD.maxChanges);
 });
 
 test("the guard watches every product of the owner's, Studio-added too (a creator's product is never touched)", () => {
