@@ -5979,6 +5979,42 @@
     },
     "importSource": "aliexpress-trend-board",
     "originalPrice": 17.82
+   },
+   {
+    "id": "ae-1005008077480793",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "שעון· נירוסטה",
+    "storeTitle": "PAGANI DESIGN 2026 שעון יוקרתי חדש בצבע זהב ורוד DD40 אוטומטי לגברים 8285 שעון יד מכני לגברים נירוסטה עמיד למים",
+    "category": "Accessories",
+    "kind": "watches",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/S61effa6f16964ae8a7c85a95a36a3253X.jpg",
+    "affiliateUrl": "https://s.click.aliexpress.com/s/pyFri10M6ltAv61YZY9TfrxiDaaFXRreuZWJMeLtD8jig1wPxn51K2eq59ds8iT5Wl5L3w5KJyrl7SjOO3B0oJ0Xjwnc7n8AQA7gf5qnT4sCyU05LNms9JvyWQNFHNKtzBcoBpSguMg3UBR1FOODkmGTloXosMhqhnKgzzuJPYPxewVvzupiAiKSJA5SK0iQRxmaQ7UPG0AP2HC7uLitVpvXIfjMl7RnsnN7B8FrGfP9TWP7emQeaXV90Bp9fLEiLe5mOF3ZxRkgXTxDel4NhdR1WLVYSoygR9Mm1fajL9UmwmCVRVHwLPp0N3C24IE6kuYTYKFPlwWHtxZI1ule6PYze8l7CWzIYkhNCAfcvI2CcJWsVa9ALxRObZ9G7IqSedP0HWrTyF7bqq8o27YDIKis4WAagYY8Lc5isI3EGkjy9QW0kLWuef7vW6JXkZeWeMUUh7US65prhfX1S9h6EAeeSSRIqSI1ctvqP4ktiKJoUQxDneRQHu99bLW5uFr48V4Mk0p6smDv2DttkOWdhEHQHkNUyArdhEqbjgL6K5dU74Sww7JevdxZrbidLTARYHvfvfGdMzI3dWyFmAtZXCJEUaRocWD3w4E6SjSGqvNWBCSIuLOIXiCFO2tbra1tFQJYDnwTTpdz2iur5pIjQNU8oE4LhUV7XEnubNRyr0HU4aauBwfTHaq3A1HiZQteRQv5gm5el0hHrxJU4LjvHpZl9eV5DNFnUJlaZjb4zB3WewaAV58WXT2acCxopLaHogxFufd3rJfUx1ceAS8Tv4k5kLkBDNQGy7nTH4l9gK8oRzaUV6fpGF74obgf1PHAFr79bKm8FRxABLEBudjyCS7Z4N1IHky34HG1FB9uGTlRYiFxbsOW6tl0eE1Zr1wmklr27aZ6o1dIGaqmTywnu6TaG6HMOlhI23VbHqkXMGGBOLllpTJ57zSeXxvIxrkpzXhuvL6bm6XXMk8Pcb7Wl7PCytznTl5QEcXXFpSEld2kHXy4QUXs6i45cc8dgoQodt8i5Lpk",
+    "aliexpressId": "1005008077480793",
+    "price": 388.9,
+    "currency": "ILS",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-23T13:48:27.689Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/S61effa6f16964ae8a7c85a95a36a3253X.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S22eed36f235942dbbb5cbdc54c998ee0K.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S20295aa77f134796bf60492288fc1e25u.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S0d32199b8d784ad498af6e75e128d557i.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sfea907ebaa654334b97de49ed02714c6i.jpg"
+    ],
+    "createdAt": 1798033707689,
+    "updatedAt": 1798033707689,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005008077480793",
+     "itemUrl": "https://he.aliexpress.com/item/1005008077480793.html?pdp_npi=6%40dis%21ILS%21777.28%21388.90%21%21%211531.59%21766.30%21%402151fd2c17980337086318738e0d76%2112000043565770438%21affd%21IL%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-23T13:48:27.689Z"
+    },
+    "importSource": "aliexpress-trend-board",
+    "originalPrice": 777.28
    }
   ],
   "marketplace:marketers": [
