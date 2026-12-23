@@ -547,9 +547,15 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
       if (r.verdict !== "UNREAD") asked[r.key] = { d: today, english: r.name, verdict: r.verdict };
       tally.asked++;
       tally.verdicts[r.verdict] = (tally.verdicts[r.verdict] || 0) + 1;
+      // Why a name found nothing (counts only): the store listed nothing for it at all, or listed things whose titles do
+      // not hold the name; and whether the name was the box's own English or a translation.
+      if (r.verdict === "NO_LISTING_HOLDS_THE_NAME") {
+        const k = `${r.translated ? "translated" : "english"}:${r.similar === 0 ? "store_lists_nothing" : Number.isFinite(r.similar) ? "listed_but_no_title_holds_it" : "count_unread"}`;
+        (tally.why ||= {})[k] = (tally.why[k] || 0) + 1;
+      } else if (r.verdict !== "UNREAD") { const k = r.translated ? "translated" : "english"; (tally.found ||= {})[k] = (tally.found[k] || 0) + 1; }
       sparkRows.push(r);
     }
-    log(`sparks asked about on the marketplace (by name, and by the stores' own pictures): new today ${tally.sparks} · asked earlier ${tally.already} · read in English by the open translation model ${tally.named} of ${tally.translated} asked · waiting for an English name ${tally.unnamed} · refused by their words ${tally.refused} · asked now ${tally.asked}: ${Object.entries(tally.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
+    log(`sparks asked about on the marketplace (by name, and by the stores' own pictures): new today ${tally.sparks} · asked earlier ${tally.already} · read in English by the open translation model ${tally.named} of ${tally.translated} asked · waiting for an English name ${tally.unnamed} · refused by their words ${tally.refused} · asked now ${tally.asked}: ${Object.entries(tally.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"} · a listing held the name: ${Object.entries(tally.found || {}).map(([k, n]) => `${k} ${n}`).join(", ") || "-"} · none held it: ${Object.entries(tally.why || {}).map(([k, n]) => `${k} ${n}`).join(", ") || "-"}`);
   }
   const box = boxReport(state, today);
   const clock = idClock(state.pool);
