@@ -66,6 +66,27 @@ async function main() {
   const top = (n) => rows.slice(0, n).filter((r) => hotIds.has(r.id)).length;
   const usable = hot.filter((x) => Number.isFinite(x.vol));
   console.log(`exposure, the hot list: pages refused ${hotRefused}/10 · listings ${hot.length} (different ${hotIds.size}) · of them the radar measures ${[...hotIds].filter((id) => measured.has(id)).length} · in the pool ${rows.filter((r) => hotIds.has(r.id)).length} · in the simple ranking's top 20 ${top(20)}, top 100 ${top(100)} · the list's order against the order count (Spearman, −1 = sorted by orders) ${spearman(usable.map((_, i) => i), usable.map((x) => x.vol)) ?? "-"}`);
+  // 1b. 🌍 The same hot list asked for other destination countries: is it one list for the world, or a list per
+  // country? (The share of each country's first 50 that also stands in Israel's first 50, and how many listings
+  // stand in one country only.)
+  const COUNTRIES = ["US", "GB", "DE", "FR", "ES", "IT", "BR", "MX", "CL", "SA", "AE", "KR", "JP", "AU", "CA", "PL", "NL", "TR", "IN", "ZA", "NG", "UA", "KZ", "TH"];
+  const first = new Map();
+  const il = await ask("aliexpress.affiliate.hotproduct.query", { page_no: 1, page_size: 50 });
+  if (il) first.set("IL", il.map((x) => String(x.product_id)));
+  let cRefused = 0;
+  for (const c of COUNTRIES) {
+    const got = await ask("aliexpress.affiliate.hotproduct.query", { page_no: 1, page_size: 50, ship_to_country: c });
+    if (!got) { cRefused++; continue; }
+    first.set(c, got.map((x) => String(x.product_id)));
+    await pause(150);
+  }
+  if (first.has("IL")) {
+    const base0 = new Set(first.get("IL"));
+    const counts = new Map();
+    for (const ids of first.values()) for (const id of new Set(ids)) counts.set(id, (counts.get(id) || 0) + 1);
+    const shares = [...first.entries()].filter(([c]) => c !== "IL").map(([c, ids]) => `${c} ${ids.length ? Math.round((100 * ids.filter((id) => base0.has(id)).length) / ids.length) : "-"}%`);
+    console.log(`exposure, the hot list by destination country: asked ${COUNTRIES.length}, refused ${cRefused}, answered ${first.size - 1} · share of each country's first 50 that Israel's first 50 also holds: ${shares.join(", ")} · different listings over all countries ${counts.size}, standing in one country only ${[...counts.values()].filter((n) => n === 1).length}, in every country ${[...counts.values()].filter((n) => n === first.size).length} · of all of them the radar measures ${[...counts.keys()].filter((id) => measured.has(id)).length}`);
+  } else console.log("exposure, the hot list by destination country: Israel's own list was refused; nothing compared");
   // 2. The default search order, for the fastest 20 and 20 by the day's hash.
   const fast = rows.slice(0, 20);
   const others = [...rows.slice(20)].sort((a, b) => fnv(`${day}|${a.id}`) - fnv(`${day}|${b.id}`)).slice(0, 20);
