@@ -17,6 +17,18 @@ const rising = [["2026-11-24", 1000], ["2026-12-01", 1300]];
 
 test("the store verdict: the radar's own reads first, then the gate; missing data is never a reason to hide", () => {
   const f = { title: "Bubble candle aesthetic soy", orders: 1300 };
+  // 📈 23.12 (the owner: "take the 'not saturated' rule off and keep only what rises strongly"): how many sellers list
+  // a product hides nothing; its name, a dead link, cooling and a rise that stopped still do.
+  assert.equal(GUARD.saturationHides, false);
+  assert.equal(productVerdict(p(1), { facts: f, series: rising, boardMarket: { state: "SATURATED", similar: 42271 } }).ok, true);
+  assert.equal(productVerdict(p(1), { facts: { ...f, orders: 13158 }, series: rising }).ok, true);
+  assert.equal(productVerdict(p(1), { facts: f, series: rising }).ok, true, "rising: kept with no market read");
+  assert.equal(productVerdict(p(1), { facts: f, boardState: "COOLING" }).rule, "cooling");
+  assert.equal(productVerdict(p(1), { facts: f, series: [["2026-11-24", 1300], ["2026-12-01", 1300]] }).rule, "not_rising");
+  assert.equal(productVerdict(p(1), { facts: { ...f, title: "Nike Air projector" }, series: rising }).rule, "brand_name");
+  // The rule of 1.12, exactly as it was, behind its switch:
+  const productVerdict0 = productVerdict;
+  { const old = { ...GUARD, saturationHides: true }; const productVerdict = (x, o = {}) => productVerdict0(x, { ...o, rules: old });
   assert.equal(productVerdict(p(1), { facts: f, boardMarket: { state: "SATURATED", similar: 42271 } }).rule, "saturated_sellers");
   assert.equal(productVerdict(p(1), { facts: f, boardState: "COOLING" }).rule, "cooling");
   assert.equal(productVerdict(p(1), { facts: f, boardState: "HOT", boardMarket: { state: "OPEN" } }).ok, true);
@@ -31,6 +43,7 @@ test("the store verdict: the radar's own reads first, then the gate; missing dat
   assert.equal(productVerdict(p(1), { facts: f, series: rising, market: { phrase: "bubble candle", similar: 600, suggestions: null } }).rule, "market_unread");
   assert.equal(productVerdict(p(1), { facts: null, missed: 1 }).hold, true, "one miss may be the store's hiccup");
   assert.equal(productVerdict(p(1), { facts: null, missed: 2 }).rule, "store_not_returned", "twice in a row: a dead buy link");
+  }
 });
 
 test("decisions: hide what fails and is listed, show again only what the guard itself hid", () => {
@@ -155,14 +168,13 @@ test("the runner hides what fails (saturated, a brand), keeps what waits, reads 
   const w = world({ products, board });
   const r = await runGuard({ kvGet: w.kvGet, kvSet: w.kvSet, env, fetchImpl: w.fetchImpl, now });
   const stored = new Map(JSON.parse(w.rows.get("marketplace:products").value).map((x) => [x.id, x]));
-  assert.equal(stored.get("ae-1").status, "archived", "19,370 orders a month: saturated");
-  assert.equal(stored.get("ae-1").archivedReason, "saturated_mass");
+  assert.equal(stored.get("ae-1").status, "approved", "23.12: 19,370 orders a month hides nothing by itself (rising only)");
   assert.equal(stored.get("ae-3").status, "archived", "a famous brand");
   assert.equal(stored.get("ae-2").status, "approved", "one reading: it waits for the next");
   assert.equal(stored.get("ae-4").status, "approved", "the store did not return it once: it waits");
   assert.equal(stored.get("mwm53l1ey92bmo").status, "approved", "since 10.12 a seller's own label is kept (the owner: 'תפתח את סוג 2')");
   assert.equal(stored.get("mw7yvbflpnsz3a").status, "approved", "a clean Studio product is kept");
-  assert.deepEqual(r.fixed.map((f) => f.id).sort(), ["ae-1", "ae-3"]);
+  assert.deepEqual(r.fixed.map((f) => f.id).sort(), ["ae-3"]);
   assert.ok(w.kv.get(GUARD.reportKey)?.at, "the report is stored");
   // An hour later: the same verdicts, nothing to change, the store not read again.
   const r2 = await runGuard({ kvGet: w.kvGet, kvSet: w.kvSet, env, fetchImpl: w.fetchImpl, now: now + 3_600_000 });

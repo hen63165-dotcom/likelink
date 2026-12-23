@@ -38,9 +38,17 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { addItemReading } from "../../src/lib/growth/radarOpportunity.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
-import { beforeMarket, marketPhrase, marketPool, storeVerdict, tally } from "../../src/lib/growth/storeGate.js";
+import { beforeMarket, marketPhrase, marketPool, risingGate, storeVerdict, tally } from "../../src/lib/growth/storeGate.js";
 import { screenListing } from "./logo-check.mjs";
 import { DUPE_LANE } from "../../src/lib/growth/dupeLane.js";
+
+// 📈 The owner, 23.12: "widen it from 37 to no limit, with no style defined… take the 'not saturated' rule off and
+// keep only what rises strongly." From that morning the shelf's gate is `risingGate` (identity, hot now, a rise
+// beyond the counting noise): the market's reading — the look's listings, the item's own name, the buzz, 5,000+
+// orders a month — is still made and kept beside each pick as a fact, and refuses nothing. The price rule and the
+// photo screen stay as they were. `SHELF_RULE.saturationRefuses = true` restores the gate of 1.12 exactly.
+export const SHELF_RULE = Object.freeze({ saturationRefuses: false, since: "2026-12-23", screenTop: 40 });
+const gateOf = (c, series) => (SHELF_RULE.saturationRefuses ? beforeMarket({ title: c.title, orders: c.orders, series }) : risingGate({ title: c.title, series }));
 
 export const SHELF = Object.freeze({
   perDay: 8,
@@ -225,6 +233,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const seedDay = /^\d{4}-\d{2}-\d{2}/.test(String(seed?.at || "")) ? israelDay(Date.parse(seed.at)) : null;
     history = seedDay && seedDay < today ? withReadings({}, seed.picks || [], seedDay) : { items: {} };
   }
+  // The radar's own daily readings of the open candidates (open-candidates.mjs, read only): a longer series wins.
+  for (const [id, sr] of Object.entries(doc.series || {})) if (Array.isArray(sr) && sr.length > (history.items?.[id]?.length || 0)) (history.items ||= {})[id] = sr;
   history = withReadings(history, cands, today);
   writeFileSync(process.env.SHELF_HISTORY_OUT || "shelf-history.json", JSON.stringify(history));
 
@@ -234,7 +244,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const verdicts = new Map();
   const ok = [];
   for (const c of fresh) {
-    const v = beforeMarket({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [] });
+    const v = gateOf(c, history.items[String(c.id)] || []);
     verdicts.set(String(c.id), v);
     if (v.ok) ok.push({ ...c, rise: v.momentum.weekPct, momentum: v.momentum });
   }
@@ -242,7 +252,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // list the next run, because only listings new to the shop were read); the same checks before the market.
   const okForChannel = [...ok];
   for (const c of cands.filter((x) => onSite.has(String(x.id)))) {
-    const v = beforeMarket({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [] });
+    const v = gateOf(c, history.items[String(c.id)] || []);
     if (v.ok) okForChannel.push({ ...c, rise: v.momentum.weekPct, momentum: v.momentum });
   }
   const pool = marketPool([...(Array.isArray(doc.pool) ? doc.pool : []), ...cands.map((c) => c.title)]);
@@ -251,16 +261,24 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const passed = [];
   let reads = 0;
   for (const c of readOrder(ok, { compare })) {
-    if (!(Number.isFinite(c.listings) && c.listings <= 2000)) { verdicts.set(String(c.id), { ok: false, reason: Number.isFinite(c.listings) ? "kind_saturated" : "kind_unread" }); continue; }
+    if (SHELF_RULE.saturationRefuses && !(Number.isFinite(c.listings) && c.listings <= 2000)) { verdicts.set(String(c.id), { ok: false, reason: Number.isFinite(c.listings) ? "kind_saturated" : "kind_unread" }); continue; }
     const phrase = marketPhrase(c.title, pool);
     if (phrase) reads += 1;
     const similar = phrase ? await listingsFor(phrase, env) : null;
     const suggestions = phrase && canSuggest ? await suggestionsFor(phrase) : null;
     await pause(300);
     const v = storeVerdict({ title: c.title, orders: c.orders, series: history.items[String(c.id)] || [], kindListings: Number.isFinite(c.listings) ? c.listings : null }, { phrase, similar, suggestions });
+    if (!SHELF_RULE.saturationRefuses) {
+      // Rising only: the reading is a fact beside the pick (its state and count), never a refusal.
+      passed.push({ ...c, market: { state: v.market?.state || (v.ok ? "OPEN" : "UNMEASURED"), similar: v.market?.similar ?? similar ?? null, phrase: v.market?.phrase || phrase || null, kindListings: Number.isFinite(c.listings) ? c.listings : null } });
+      continue;
+    }
     verdicts.set(String(c.id), v);
     if (v.ok) passed.push({ ...c, market: v.market });
   }
+  // Rising only: a riser beyond today's market reads is still a riser; its market stays unread, said as unread.
+  if (!SHELF_RULE.saturationRefuses) for (const c of ok) if (!passed.some((p) => p.id === c.id)) passed.push({ ...c, market: { state: "UNREAD", similar: null, phrase: null, kindListings: Number.isFinite(c.listings) ? c.listings : null } });
+  passed.sort((a, b) => (b.rise || 0) - (a.rise || 0));
   // The re-awakening lane: listings already on the site, the same market read, inside today's leftover reads.
   const reawakeRead = [];
   const reawakePassed = [];
@@ -277,7 +295,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   // Read but beyond today's market reads: a look read saturated needs no further read; the rest wait for tomorrow,
   // never assumed open.
-  for (const c of ok) {
+  for (const c of SHELF_RULE.saturationRefuses ? ok : []) {
     const v = verdicts.get(String(c.id));
     if (!v?.ok || passed.some((p) => p.id === c.id)) continue;
     verdicts.set(String(c.id), Number.isFinite(c.listings) && c.listings > 2000 ? { ok: false, reason: "kind_saturated" } : { ok: false, reason: "market_read_tomorrow" });
@@ -289,8 +307,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const medians = lookMedians(cands);
   const withText = new Set();
   const screened = [];
-  for (const c of passed) {
-    if (!worthwhile(c, medians)) { verdicts.set(String(c.id), { ok: false, reason: "price_above_look_median" }); withText.add(String(c.id)); continue; }
+  // The photo screen reads every photo of a listing; the fastest `screenTop` risers are screened each morning and
+  // the rest wait for the next one (never added unscreened).
+  for (const c of passed.slice(SHELF_RULE.screenTop)) { verdicts.set(String(c.id), { ok: false, reason: "screen_tomorrow" }); withText.add(String(c.id)); }
+  for (const c of passed.slice(0, SHELF_RULE.screenTop)) {
+    // A look's median compares listings of one look. A listing from the radar's whole pool has no look to be
+    // compared with, so that rule is not asked of it (a category's median would refuse half of every category).
+    if (c.source !== "radar-pool" && !worthwhile(c, medians)) { verdicts.set(String(c.id), { ok: false, reason: "price_above_look_median" }); withText.add(String(c.id)); continue; }
     // The image model screens shoes and bags (where a logo is likeliest); every listing's photos are read for words.
     const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
     c.screen = sc;
@@ -348,7 +371,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     dupeCandidates: dupeCands.length,
     marketReads: reads,
     reawake: { read: reawakeRead.length, passed: reawakened.length, refused: tally(reawakeRead.filter((r) => !r.ok || r.reason).map((r) => ({ ok: false, reason: r.reason }))) },
-    chosen: picks.map((p) => ({ id: p.id, look: p.look, lane: p.lane || "main", orders: p.orders, weekPct: p.rise, from: p.momentum?.from, ordersBefore: p.momentum?.ordersBefore, similar: p.market?.similar, phrase: p.market?.phrase })),
+    chosen: picks.map((p) => ({ id: p.id, look: p.look, lane: p.lane || "main", orders: p.orders, weekPct: p.rise, from: p.momentum?.from, ordersBefore: p.momentum?.ordersBefore, similar: p.market?.similar, phrase: p.market?.phrase, market: p.market?.state || null, source: p.source || "look" })),
+    rule: SHELF_RULE.saturationRefuses ? "store-gate-1.12" : "rising-only-23.12",
+    open: doc.open || null,
   };
   // The channel's dupes of the morning, to the server from main only (op=shelf-dupes, AUTOPILOT_SECRET).
   const forChannel = channelDupes(okForChannel, medians);

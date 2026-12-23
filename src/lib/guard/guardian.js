@@ -29,6 +29,7 @@ export const GUARD = Object.freeze({
   channelDays: 7,
   missesToHide: 2, // the store must miss an item twice in a row before its link counts as dead
   marketReads: 24, // the radar's own daily limit for the market check
+  saturationHides: false, // 23.12, the owner: rising only; `true` restores the rule of 1.12
   keepDays: 21,
   readingsKey: "guard:readings",
   reportKey: "guard:report",
@@ -103,6 +104,15 @@ export function productVerdict(p = {}, { facts = null, series = [], missed = 0, 
   if (who) return { ok: false, rule: who };
   if (!itemOf(p)) return { ok: true, rule: null, unmeasured: "no_item_number" };
   if (!facts) return missed >= rules.missesToHide ? { ok: false, rule: "store_not_returned" } : { hold: true, rule: "store_unread" };
+  // 📈 The owner, 23.12: "take the 'not saturated' rule off and keep only what rises strongly". From then the guard
+  // hides a product for its name, a dead link, cooling or a rise that stopped — never for how many sellers list it.
+  if (!rules.saturationHides) {
+    if (boardState === "COOLING") return { ok: false, rule: "cooling", by: "radar" };
+    if (boardState === "HOT") return { ok: true, rule: null, by: "radar" };
+    const r = riseOf(series);
+    if (r.ok) return { ok: true, rule: null, weekPct: r.momentum.weekPct };
+    return r.reason === "measured_once" ? { hold: true, rule: "measured_once" } : { ok: false, rule: r.reason, weekPct: r.momentum?.weekPct ?? null };
+  }
   if (isMass(facts.orders)) return { ok: false, rule: "saturated_mass", orders: facts.orders };
   // The radar's own reads win when it has them (its board is the whole morning's reading, 15 days of history).
   if (boardMarket && ["SATURATED", "BUZZ"].includes(boardMarket.state)) return { ok: false, rule: boardMarket.state === "BUZZ" ? "already_buzzing" : "saturated_sellers", similar: boardMarket.similar ?? null, by: "radar" };
