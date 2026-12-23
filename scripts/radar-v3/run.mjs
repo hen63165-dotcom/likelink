@@ -17,7 +17,7 @@ import { constants, createCipheriv, createHash, publicEncrypt, randomBytes } fro
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cohortLines, cohortStep, cohortTables } from "../../radar-v3/lib/cohort.js";
+import { cohortLines, cohortStep, cohortTables, markHunterDoors } from "../../radar-v3/lib/cohort.js";
 import { GATE, RULE, addToSheet, markTrials, launchControlsWanted, AHEAD, aheadVerdict, gradeAhead, pictureRow, eyesTally, launchVerdict, replicasOf, LAUNCHES, mergeLaunches, unnamedLaunches, parseLaunches, customsLines, HUNTER, ageDaysOf, boxReport, gradePick, headOf, hunt, idClock, oldestOf, picksOf, publicLines, quietOf, recordOf, seasonOf, sheetText, storesNear, marketPasses, worldMark, storyRefusal } from "../../radar-v3/lib/hunter.js";
 import { KINDS } from "../../src/lib/growth/newKinds.js";
 import { WIKI, viewsUrl } from "../../src/lib/growth/wikiSignal.js";
@@ -587,6 +587,13 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     ...lc.rows.map((r) => ({ name: r.name, door: "maker", country: countryOfDoor(r.door), first: r.seen })),
     ...(sp.rows || []).map((r) => ({ name: r.name, door: "story", country: countryOfDoor(r.door), first: r.d })),
   ].filter((x) => x.name);
+  // 📒 The cohort book's wider doors (24.12): today's sheet also marks every unsold name the hunter's own doors named
+  // (the world's search boxes, the makers, the press), kept apart from the earlier record. Counts only.
+  if (co.wrote) {
+    const marked = markHunterDoors(co.wrote, birthSignals, today);
+    const any = co.wrote.rows.filter((r) => r[6] > 0 || r[7] > 0).length;
+    log(`cohort book, wider doors: signals ${birthSignals.length} · unsold names in the band the hunter's own doors named ${marked} (boxes ${co.wrote.rows.filter((r) => r[7] & 1).length}, makers ${co.wrote.rows.filter((r) => r[7] & 2).length}, press ${co.wrote.rows.filter((r) => r[7] & 4).length}) · named by any door outside ${any} of ${co.wrote.rows.length}`);
+  }
   const bornToday = birthsOf(birthSignals, today, { weights: doorWeights(mine.birth?.book || {}) });
   mine.birth = { book: recordBirths(mine.birth?.book || {}, bornToday.births, today), v: 1 };
   log(`births (the birth certificate: one thing named by unrelated doors in the same week, rarity computed): signals ${bornToday.tally.signals}, new this week ${bornToday.tally.fresh}, doors ${bornToday.tally.doors}, things ${bornToday.tally.things}, born today ${bornToday.tally.births}, in the book ${Object.keys(mine.birth.book).length}${bornToday.births.length ? ` · sha256 ${sha256(birthText(bornToday.births, today))}` : ""}`);

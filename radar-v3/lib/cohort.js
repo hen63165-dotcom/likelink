@@ -32,6 +32,42 @@ export const COHORT = Object.freeze({
 
 // Bits of a row's `f`: which doors outside the marketplace named it inside the hunter's window.
 export const OUT = Object.freeze({ creators: 1, shops: 2 });
+// 🌍 From 24.12: the hunter's own doors outside the marketplace, kept apart in a row's eighth cell so the earlier
+// record stays as it was written: the search boxes of the world (Google, YouTube, the shopping box), the makers'
+// shops and the trade press. A sheet marked this way carries `h2`.
+export const OUT2 = Object.freeze({ box: 1, maker: 2, press: 4 });
+const BIT_OF_DOOR = (door) => (/^spark/.test(String(door)) ? OUT2.box : door === "maker" ? OUT2.maker : door === "story" ? OUT2.press : 0);
+
+/** Every two-word key a door's name holds (its words side by side, as written), for the radar's own key rule. */
+export function keysOfName(name = "") {
+  const w = String(name || "").toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter((x) => x.length >= 3);
+  const out = new Set();
+  for (let i = 0; i + 1 < w.length; i++) { const k = keyOf(`${w[i]} ${w[i + 1]}`); if (k) out.add(k); }
+  return out;
+}
+
+/** key → the hunter's doors that named it inside the window ending today. Signals: [{ name, door, first }]. */
+export function hunterBits(signals = [], today, { rules = HUNTER } = {}) {
+  const since = addDays(today, -rules.windowDays);
+  const out = new Map();
+  for (const x of Array.isArray(signals) ? signals : []) {
+    const bit = BIT_OF_DOOR(x?.door);
+    const first = DAY.test(String(x?.first || "")) ? x.first : today;
+    if (!bit || first <= since || first > today) continue;
+    for (const k of keysOfName(x.name)) out.set(k, (out.get(k) || 0) | bit);
+  }
+  return out;
+}
+
+/** Marks today's sheet, once, with the hunter's doors (the eighth cell). A sheet already marked or graded stays. */
+export function markHunterDoors(sheet, signals = [], today, { rules = HUNTER } = {}) {
+  if (!sheet || sheet.d !== today || sheet.h2 || Object.keys(sheet.grades || {}).length) return 0;
+  const bits = hunterBits(signals, today, { rules });
+  let n = 0;
+  for (const r of sheet.rows) { r[7] = bits.get(r[0]) || 0; if (r[7]) n++; }
+  sheet.h2 = true;
+  return n;
+}
 
 /** Per name (its key): every store and the first day the radar saw it list the name unsold. */
 export function storesByKey(prelaunch = {}) {
@@ -147,6 +183,10 @@ export function cohortTables(sheets = [], { cohort = COHORT } = {}) {
     shops: (r) => (r[6] & OUT.shops) > 0,
     rank: (r, i, s) => s.rank.includes(i),
     chance: (r, i, s) => s.chance.includes(i),
+    // Sheets marked with the hunter's own doors only (from 24.12), each against the simple ranking of the same sheets.
+    hunter: (r, i, s) => !!s.h2 && r[7] > 0,
+    wide: (r, i, s) => !!s.h2 && (r[6] > 0 || r[7] > 0),
+    rank2: (r, i, s) => !!s.h2 && s.rank.includes(i),
   };
   const out = { sheets: sheets.length, written: sheets.reduce((t, s) => t + s.rows.length, 0) };
   for (const h of cohort.horizons) {
@@ -173,12 +213,15 @@ export function cohortTables(sheets = [], { cohort = COHORT } = {}) {
       outsideVsNone: { doubled: twoShares(t.outside.doubled, t.outside.graded, t.none.doubled, t.none.graded), line: twoShares(t.outside.line, t.outside.graded, t.none.line, t.none.graded) },
       rankVsChance: { doubled: twoShares(t.rank.doubled, t.rank.graded, t.chance.doubled, t.chance.graded), line: twoShares(t.rank.line, t.rank.graded, t.chance.line, t.chance.graded) },
       outsideVsRank: { doubled: twoShares(t.outside.doubled, t.outside.graded, t.rank.doubled, t.rank.graded), line: twoShares(t.outside.line, t.outside.graded, t.rank.line, t.rank.graded) },
+      hunterVsRank: { doubled: twoShares(t.hunter.doubled, t.hunter.graded, t.rank2.doubled, t.rank2.graded), line: twoShares(t.hunter.line, t.hunter.graded, t.rank2.line, t.rank2.graded) },
+      wideVsRank: { doubled: twoShares(t.wide.doubled, t.wide.graded, t.rank2.doubled, t.rank2.graded), line: twoShares(t.wide.line, t.wide.graded, t.rank2.line, t.rank2.graded) },
     };
     out[h] = t;
   }
   return out;
 }
 
+const c0 = (t) => t.compare;
 /** The log's lines: counts only, never a name. */
 export function cohortLines(step, tables, { cohort = COHORT } = {}) {
   const lines = [];
@@ -194,6 +237,7 @@ export function cohortLines(step, tables, { cohort = COHORT } = {}) {
     if (!t || !t.all.graded) { lines.push(`cohort book, ${h} days: nothing graded yet (sheets ${tables?.sheets ?? 0}, rows written ${tables?.written ?? 0})`); continue; }
     lines.push(`cohort book, ${h} days: ${Object.entries(label).map(([g, name]) => `${name}: stores doubled ${t[g].doubled}/${t[g].graded} (${t[g].doubledPct ?? "-"}%), reached ${cohort.lineStores} ${t[g].line}, mean new stores ${t[g].meanNew ?? "-"}${t[g].unread ? `, unread ${t[g].unread}` : ""}`).join(" · ")}`);
     const c = t.compare;
+    if (t.rank2.graded) lines.push(`cohort book, ${h} days, the hunter's own doors (sheets from 24.12): the boxes, makers and press named it: stores doubled ${t.hunter.doubled}/${t.hunter.graded} (${t.hunter.doubledPct ?? "-"}%), mean new stores ${t.hunter.meanNew ?? "-"} · any door outside: ${t.wide.doubled}/${t.wide.graded} (${t.wide.doubledPct ?? "-"}%), mean ${t.wide.meanNew ?? "-"} · the simple ranking of the same sheets: ${t.rank2.doubled}/${t.rank2.graded} (${t.rank2.doubledPct ?? "-"}%), mean ${t.rank2.meanNew ?? "-"} · p ${c0(t).hunterVsRank.doubled ?? "-"} / ${c0(t).wideVsRank.doubled ?? "-"}`);
     lines.push(`cohort book, ${h} days, p-values (two shares, normal approximation; under 20 a side none): outside vs none ${c.outsideVsNone.doubled ?? "-"} · outside vs the simple ranking ${c.outsideVsRank.doubled ?? "-"} · the simple ranking vs chance ${c.rankVsChance.doubled ?? "-"}`);
   }
   return lines;

@@ -110,3 +110,23 @@ test("the book written backwards: one sheet a past morning the radar read, the f
   assert.equal(early.rows.find((r) => r[0] === "jelly charm"), undefined, "its stores came after day −3");
   assert.ok(sheets.every((s) => s.grades[7]));
 });
+
+test("the hunter's own doors mark today's sheet once, apart from the earlier record", async () => {
+  const { OUT2, hunterBits, keysOfName, markHunterDoors, cohortTables: tables } = await import("../radar-v3/lib/cohort.js");
+  assert.ok(keysOfName("Butter Squishy toy for kids").has("butter squishy"));
+  const today = "2026-12-24";
+  const bits = hunterBits([{ name: "butter squishy", door: "spark-web", first: today }, { name: "butter squishy pack", door: "maker", first: "2026-12-20" }, { name: "old thing here", door: "story", first: "2026-11-01" }], today);
+  assert.equal(bits.get("butter squishy"), OUT2.box | OUT2.maker);
+  assert.equal(bits.has("old thing"), false); // outside the window
+  const sheet = { d: today, rows: [["butter squishy", 5, 1, 2, 0, 0, 0], ["plain rack", 5, 1, 2, 0, 0, 0]], rank: [1], chance: [0], grades: {} };
+  assert.equal(markHunterDoors(sheet, [{ name: "butter squishy", door: "spark-yt", first: today }], today), 1);
+  assert.equal(sheet.rows[0][7], OUT2.box);
+  assert.equal(sheet.rows[1][7], 0);
+  assert.equal(markHunterDoors(sheet, [{ name: "plain rack", door: "maker", first: today }], today), 0); // once
+  assert.equal(sheet.rows[1][7], 0);
+  const t = tables([{ ...sheet, grades: { 7: [6, 0] } }, { d: "2026-12-10", rows: [["old name", 5, 1, 2, 0, 0, 2]], rank: [0], chance: [0], grades: { 7: [9] } }]);
+  assert.equal(t[7].hunter.graded, 1); // only the marked sheet
+  assert.equal(t[7].hunter.doubled, 1);
+  assert.equal(t[7].rank2.graded, 1);
+  assert.equal(t[7].outside.graded, 1); // the earlier record unchanged
+});
