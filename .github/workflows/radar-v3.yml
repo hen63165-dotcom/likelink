@@ -271,6 +271,26 @@ jobs:
           if [ "$MISS_DUEL_WRITE" = "1" ] && [ -s hunter-out/missduel.enc ]; then
             gh release upload radar-v3 hunter-out/missduel.enc --clobber
           fi
+      # 🔦 The exposure study (radar-v3/lib/exposure.js; the owner, 24.12): the marketplace's own hot list for 25
+      # destination countries, sealed (SHA-256 in this log) before any outcome and graded at 3 and 7 days against the
+      # simple ranking's own 20. Look only, encrypted; only a morning run keeps it.
+      - name: The exposure study
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          EXPOSURE_WRITE: ${{ github.event_name != 'push' && '1' || '' }}
+        run: |
+          gh release download radar-v3 --dir hunter-out --pattern exposure.enc --clobber || echo "exposure study: no file of its own yet"
+          node scripts/radar-v3/exposure.mjs hunter-in hunter-out
+          if [ "$EXPOSURE_WRITE" = "1" ] && [ -s hunter-out/exposure.enc ]; then
+            gh release upload radar-v3 hunter-out/exposure.enc --clobber
+          fi
       # 🚀 The launch door (radar-v3/lib/launch.js, scripts/radar-v3/launch.mjs; the owner, 9.12): the big houses' launches
       # from the world's news and Google's box → the look in plain words (never a house's name) → "the look-alike is
       # coming", sealed (SHA-256 in this log) with a one-source control before any outcome, graded at 14 and 28 days by
