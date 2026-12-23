@@ -64,3 +64,21 @@ test("it runs every hunter morning, keeps only an encrypted file, and touches no
   const src = readFileSync(new URL("../scripts/radar-v3/miss-duel.mjs", import.meta.url), "utf8") + readFileSync(new URL("../radar-v3/lib/missDuel.js", import.meta.url), "utf8");
   assert.ok(!/fetch\(|aeCall|writeFileSync\([^)]*stateDir/.test(src), "no network, nothing written into the radar's state");
 });
+
+test("the replay on the blind test's sample: a morning sees only its own readings, and totals add up", async () => {
+  const { replayMorning, replayTotals } = await import("../scripts/radar-v3/miss-replay.mjs");
+  const { rowsOf } = await import("../radar-v3/lib/missLab.js");
+  const day = (n) => new Date(Date.parse("2026-11-25T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const items = {};
+  for (let i = 0; i < 150; i++) items[String(1000000 + i)] = Array.from({ length: 20 }, (_, k) => [day(k), 20 + k * (i % 7)]);
+  const index = new Map(Object.entries(items).map(([id, s]) => [id, rowsOf(s)]));
+  const a = replayMorning(items, index, day(10), 3);
+  assert.ok(a && a.sides.ranking.of === 20);
+  // Changing readings after the grading window leaves the morning as it was.
+  const later = Object.fromEntries(Object.entries(items).map(([id, s]) => [id, s.map((r, k) => (k > 17 ? [r[0], 0] : r))]));
+  const b = replayMorning(later, new Map(Object.entries(later).map(([id, s]) => [id, rowsOf(s)])), day(10), 3);
+  assert.deepEqual(a, b);
+  const t = replayTotals([a, a], "fading");
+  assert.equal(t.mornings, 2);
+  assert.equal(t.won + t.lost + t.tied, 2);
+});

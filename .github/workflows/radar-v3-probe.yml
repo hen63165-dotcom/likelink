@@ -44,6 +44,7 @@ on:
       - scripts/radar-v3/trends-probe.mjs
       - radar-v3/lib/missLab.js
       - scripts/radar-v3/miss-eval.mjs
+      - scripts/radar-v3/miss-replay.mjs
 permissions:
   contents: write
 concurrency:
@@ -74,7 +75,7 @@ jobs:
           echo "age=$(echo "$files" | grep -cE 'scripts/radar-v3/age-eval.mjs|radar-v3/lib/ageLab.js' || true)" >> "$GITHUB_OUTPUT"
           echo "disc=$(echo "$files" | grep -cE 'scripts/radar-v3/discoverer-eval.mjs|radar-v3/lib/discovererLab.js' || true)" >> "$GITHUB_OUTPUT"
           echo "trends=$(echo "$files" | grep -c 'scripts/radar-v3/trends-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
-          echo "miss=$(echo "$files" | grep -cE 'scripts/radar-v3/miss-eval.mjs|radar-v3/lib/missLab.js' || true)" >> "$GITHUB_OUTPUT"
+          echo "miss=$(echo "$files" | grep -cE 'scripts/radar-v3/miss-eval.mjs|scripts/radar-v3/miss-replay.mjs|radar-v3/lib/missLab.js' || true)" >> "$GITHUB_OUTPUT"
       # 🌍 A probe: do Google's public daily trending searches name products, in the world gap's countries? Counts and
       # Google's own public terms only; kept nowhere.
       - name: The trending searches probe
@@ -160,6 +161,10 @@ jobs:
       - name: The miss lab
         if: ${{ steps.changed.outputs.miss != '0' }}
         run: node scripts/radar-v3/miss-eval.mjs hunter-in
+      # The same rule on the blind test's own rebuilt sample (a look back, read only).
+      - name: The miss replay on the blind test's sample
+        if: ${{ steps.changed.outputs.miss != '0' }}
+        run: node scripts/radar-v3/miss-replay.mjs hunter-in
       - name: The edge lab
         if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.edge != '0' }}
         run: node scripts/radar-v3/edge-eval.mjs hunter-in
