@@ -5941,6 +5941,43 @@
     },
     "importSource": "aliexpress-trend-board",
     "originalPrice": 18.2
+   },
+   {
+    "id": "ae-1005013336176745",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "שרשרת· תליון",
+    "storeTitle": "מחזיק כרטיסי תמונה חדש של CORTIS Plush Idol, מארז לכרטיסים 3 אינץ', מחזיק מפתחות, תליון לתיק תלמידים, מתנות לאוהדים, קולקציית 2026",
+    "category": "Accessories",
+    "kind": "necklaces",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/S996ae9b51ce34c39b0e7b012ba431deaW.jpg",
+    "affiliateUrl": "https://s.click.aliexpress.com/s/pyFri10M6ltAv61YZY9TfrxiDaaFXRreuZWJMeLtD8jig1wPxn51K2eq59ds8iT5Wl5L3w5KJyrl7SjOO3B0oJ0Xjwnc7n8AQA7gf5qnT4sCyU05LNms9JvyWQNFHNKtzBcoBpSguMg3UBR1FOODkmGTloXosMhqhnKgzzuJPYPxewVvzupiAiKSJA5SK0iQRxmaQ7UPG0AP2HC7uLitVpvXIfjMl7RnsnN7B8FrGfP9TWP7emQeaXV90Bp9fLEiLe5mOF3ZxRkgXTxDel4NhdR1WLVYSoygR9Mm1fajL9UmwmCVRVHwLPp0N3CmzRQqHeCVrXtVD129hppu40EPIEppDxRxMRHshUyugAglhPm7UaqDWgVtJBf1eLHG1GLm8DUEev99y33ZpF5pmel0enMpseuiFQeAOhCh8BGI8cqQDiFe0tKr5kQj8egpa20KP4WTOX095Am3uEmV4uQvDVTVtidGVy9w1qA6OGmIrqLa4Me80CmxP8fJ8Y1v1LC0St1tKotPNYUADeOKPNSkQsaCJXxxVYTpslmr3SbW5zGhI5QNdJaYReh2QjVtWonA4Blz736ZInjzzSPeeWxf0ZGq1ERksIDmzeOVLZrq7zgB0O9I7psltA4YAF5Gd3Yw5PwM4CilGM2jESCUlpggc0owfAB4gXXdyZUWQSUXBqbJn80IaAJbOagbS4Y8SzWx2jaryJ2PHhW579IoVcL8NY3CunJHtNQ109OPGbbMjy1eDBD360lD6rXjwCJCulH4Cx9z15UxxuA6eLqGKzg65bAGtcyHII8h7zJJfHTL8DA2nCaIngo6dCilhLSK88yaHSXJ9S4fxNyuHkttvoS4VutSIdJppYVzlWlZgYGGVJkrWlRgWkere7cgAIoetwOWDOgacFQxzhWbLeEfIkvhoo0r5vAd0qCHrwIKnIKBUQozbNbdZ9LgL4nhLkwYgZH9wEO2lMtYj2oEgSGqT1SIMkipyk7j8PrgX4mz2HQk6i4Z8PFTC7vUyzdCz2MiSVzVZtTEunFS",
+    "aliexpressId": "1005013336176745",
+    "price": 8.9,
+    "currency": "ILS",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-23T00:06:23.767Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/S996ae9b51ce34c39b0e7b012ba431deaW.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S786fe2eac8b64e6c909173429f18b477k.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sf8436f66b8c1471e83aa05a3c81384f7Q.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sc33664dc2a4a4860b14dbeaca5874b793.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sa6c808d6e9e146eeb0f71a28cbee97dcs.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sa6a2f08135674ecab38369138bf41343R.jpg"
+    ],
+    "createdAt": 1797984383767,
+    "updatedAt": 1797984383767,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005013336176745",
+     "itemUrl": "https://he.aliexpress.com/item/1005013336176745.html?pdp_npi=6%40dis%21ILS%2117.79%218.90%21%21%2135.17%2117.60%21%402140d36117979843845957992e0f9f%2112000060835389662%21affd%21%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-23T00:06:23.767Z"
+    },
+    "importSource": "aliexpress-trend-board",
+    "originalPrice": 17.79
    }
   ],
   "marketplace:marketers": [
