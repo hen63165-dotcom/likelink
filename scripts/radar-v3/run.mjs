@@ -589,10 +589,12 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   ].filter((x) => x.name);
   // 📒 The cohort book's wider doors (24.12): today's sheet also marks every unsold name the hunter's own doors named
   // (the world's search boxes, the makers, the press), kept apart from the earlier record. Counts only.
-  if (co.wrote) {
-    const marked = markHunterDoors(co.wrote, birthSignals, today);
-    const any = co.wrote.rows.filter((r) => r[6] > 0 || r[7] > 0).length;
-    log(`cohort book, wider doors: signals ${birthSignals.length} · unsold names in the band the hunter's own doors named ${marked} (boxes ${co.wrote.rows.filter((r) => r[7] & 1).length}, makers ${co.wrote.rows.filter((r) => r[7] & 2).length}, press ${co.wrote.rows.filter((r) => r[7] & 4).length}) · named by any door outside ${any} of ${co.wrote.rows.length}`);
+  // Today's sheet, written now or by an earlier run of the day, is marked once while it has no grade.
+  const coToday = co.wrote || co.book.sheets.find((x) => x.d === today && !x.h2);
+  if (coToday) {
+    const marked = markHunterDoors(coToday, birthSignals, today);
+    const any = coToday.rows.filter((r) => r[6] > 0 || r[7] > 0).length;
+    log(`cohort book, wider doors: signals ${birthSignals.length} · unsold names in the band the hunter's own doors named ${marked} (boxes ${coToday.rows.filter((r) => r[7] & 1).length}, makers ${coToday.rows.filter((r) => r[7] & 2).length}, press ${coToday.rows.filter((r) => r[7] & 4).length}) · named by any door outside ${any} of ${coToday.rows.length}`);
   }
   const bornToday = birthsOf(birthSignals, today, { weights: doorWeights(mine.birth?.book || {}) });
   mine.birth = { book: recordBirths(mine.birth?.book || {}, bornToday.births, today), v: 1 };
