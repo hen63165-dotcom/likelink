@@ -1662,16 +1662,16 @@ function RadarSure({ board }) {
   const muted = { color: "var(--lx-muted)" };
   return (
     <section className="lx-card lx-rdr-panel mt-6 p-5" id="sure">
-      <h2 className="text-[20px] font-black"><RIcon e="🎯" />{L("🎯 כשהראדאר בטוח", "🎯 When the radar is sure")}</h2>
-      <p className="mt-2 text-[17px] font-extrabold leading-7">{L(`הראדאר אמר מראש "סיכוי של ${SURE.from}% ומעלה" ל־${rec.n} מוצרים, וזה קרה ב־${rec.hits} מהם (${rec.rate}%).`, `The radar said "a ${SURE.from}% chance or more" in advance about ${rec.n} products, and it came true for ${rec.hits} of them (${rec.rate}%).`)}</p>
+      <h2 className="text-[20px] font-black"><RIcon e="🎯" />{L("🎯 הקביעות החזקות של הראדאר", "🎯 The radar's strong calls")}</h2>
+      <p className="mt-2 text-[17px] font-extrabold leading-7">{L(`הראדאר אמר מראש "סיכוי של ${SURE.from}% ומעלה" ${rec.n} פעמים עד היום, וזה קרה ב־${rec.hits} מהן (${rec.rate}%).`, `The radar said "a ${SURE.from}% chance or more" in advance ${rec.n} times so far, and it came true in ${rec.hits} of them (${rec.rate}%).`)}</p>
       <p className="mt-1 text-[14px] leading-6">{L(`הכוונה: ההזמנות של המוצר ב־30 הימים האחרונים גדלו ב־${SURE.line}% או יותר תוך ${SURE.h} ימים. כל סיכוי נחתם בבוקר שבו נאמר, ונבדק אחר כך מול החנות.`, `Meaning: the product's orders over the last 30 days grew by ${SURE.line}% or more within ${SURE.h} days. Every chance is sealed the morning it is said, then checked against the store.`)}</p>
       {doc?.look ? <p className="mt-2 text-[14px] leading-6" style={muted}>{L(`בבדיקה לאחור על ${doc.look.mornings} בקרים (${dm(doc.look.from)}–${dm(doc.look.to)}): ${doc.look.hits} מתוך ${doc.look.of}. הדירוג המהיר, עם אותו מספר בחירות באותם בקרים: ${doc.look.rankHits} מתוך ${doc.look.of}. הערך כאן הוא לדעת מתי לסמוך, ובכמה.`, `Looking back over ${doc.look.mornings} mornings (${dm(doc.look.from)}–${dm(doc.look.to)}): ${doc.look.hits} of ${doc.look.of}. The simple ranking, with the same number of picks on the same mornings: ${doc.look.rankHits} of ${doc.look.of}. The value here is knowing when to rely on a pick, and by how much.`)}</p> : null}
       {mine.length ? (
         <ul className="mt-3 grid gap-2">
-          {mine.map((x) => <li key={x.item} className="lx-card lx-rdr-item p-3 text-[14px] leading-6"><b>{L(`סיכוי ${x.said}%`, `${x.said}% chance`)}</b> · <a className="font-bold underline" href={`/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${x.item}.html`)}`}>{L(`מוצר ${x.item}`, `Item ${x.item}`)}</a> · {L(`${x.orders} הזמנות ב־30 יום · הבדיקה ב־${dm(x.due)}`, `${x.orders} orders in 30 days · checked on ${dm(x.due)}`)}</li>)}
+          {mine.map((x) => <li key={x.item} className="lx-card lx-rdr-item p-3 text-[14px] leading-6"><b>{L(`סיכוי ${x.said}%`, `${x.said}% chance`)}</b> · <a className="font-bold underline" target="_blank" rel="noopener nofollow" href={`https://www.aliexpress.com/item/${x.item}.html`}>{L(`מוצר ${x.item}`, `Item ${x.item}`)}</a> · {L(`${x.orders} הזמנות ב־30 יום · הבדיקה ב־${dm(x.due)}`, `${x.orders} orders in 30 days · checked on ${dm(x.due)}`)}</li>)}
         </ul>
       ) : doc ? (
-        <p className="mt-3 text-[15px] font-bold">{today ? L(`היום נחתמו ${today.n === 1 ? "קביעה בטוחה אחת" : `${today.n} קביעות בטוחות`}. ${today.n === 1 ? "היא נפתחת" : "הן נפתחות"} כאן ב־${dm(today.due)}, פגיעה או החטאה.`, `${today.n === 1 ? "One sure call was" : `${today.n} sure calls were`} sealed today, opening here on ${dm(today.due)}, hit or miss.`) : L("היום עוד שקט: הראדאר מדבר רק כשהוא בטוח.", "Quiet today: the radar speaks only when it is sure.")}</p>
+        <p className="mt-3 text-[15px] font-bold">{today ? L(`היום נחתמו ${today.n === 1 ? "קביעה חזקה אחת" : `${today.n} קביעות חזקות`}. ${today.n === 1 ? "היא נפתחת" : "הן נפתחות"} כאן ב־${dm(today.due)}, פגיעה או החטאה.`, `${today.n === 1 ? "One strong call was" : `${today.n} strong calls were`} sealed today, opening here on ${dm(today.due)}, hit or miss.`) : L("היום עוד שקט: הראדאר מדבר כאן רק מסיכוי של 50% ומעלה.", "Quiet today: the radar speaks here only from a 50% chance and up.")}</p>
       ) : null}
       {doc?.opened.length ? (
         <>

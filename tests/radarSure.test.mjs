@@ -38,6 +38,9 @@ test("the public file: an open call is a count and a day, never an item; a miss 
   const c = cleanSure(JSON.parse(JSON.stringify(doc)));
   assert.equal(c.opened[0].name, "butter squishy");
   assert.equal(cleanSure({ kind: "x" }), null);
+  // The look back reaches the page with its dates (24.12: the first screenshot printed an empty range).
+  const look = { hits: 18, of: 32, rankHits: 18, mornings: 27, from: "2026-11-23", to: "2026-12-19" };
+  assert.deepEqual(cleanSure({ ...doc, look }).look, look);
 });
 
 test("the record comes from the board's sealed bins; a member's book is read, a teaser has none", () => {

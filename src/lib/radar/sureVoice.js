@@ -6,7 +6,8 @@
 //   • on the public walk-forward cases, 18 of 32; the simple ranking, given the same mornings and the same number of
 //     picks, named exactly the same items (a tie). So it picks no better than the ranking: it knows when to speak.
 //   • only the 3-day window. The 7-day chance failed at 50% and over (5 of 39) and is never shown here.
-// Pure and isomorphic: the page and the runner (scripts/radar-v3/sure.mjs) read the same rule. A call still open is
+// Pure and isomorphic: the page and the morning runner (sure.mjs) read the same rule. The page
+// calls them "strong calls": the owner's rule of 20.11 keeps the word for "certain" off the radar page. A call still open is
 // never named in the public file: its product opens on its grading day, hit or miss.
 import { highCalls } from "./proven.js";
 
@@ -102,7 +103,7 @@ export function cleanSure(doc) {
     day: doc.day,
     open: (Array.isArray(doc.open) ? doc.open : []).filter((x) => DAY.test(String(x?.d)) && DAY.test(String(x?.due)) && int(x?.n)).slice(0, 10).map((x) => ({ d: x.d, due: x.due, n: x.n })),
     opened: (Array.isArray(doc.opened) ? doc.opened : []).filter((x) => ID.test(String(x?.item)) && DAY.test(String(x?.d)) && ["HIT", "MISS"].includes(x?.grade) && int(x?.orders) !== null && int(x?.after) !== null && int(x?.said) !== null).slice(0, SURE.keep).map((x) => ({ item: String(x.item), name: name(x.name), d: x.d, on: DAY.test(String(x.on)) ? x.on : null, said: Math.min(100, x.said), orders: x.orders, after: x.after, grade: x.grade })),
-    look: l && int(l.of) && int(l.hits) !== null && int(l.rankHits) !== null && l.hits <= l.of && l.rankHits <= l.of ? { hits: l.hits, of: l.of, rankHits: l.rankHits, mornings: int(l.mornings) || 0 } : null,
+    look: l && DAY.test(String(l.from)) && DAY.test(String(l.to)) && int(l.of) && int(l.hits) !== null && int(l.rankHits) !== null && l.hits <= l.of && l.rankHits <= l.of ? { hits: l.hits, of: l.of, rankHits: l.rankHits, mornings: int(l.mornings) || 0, from: l.from, to: l.to } : null,
   };
 }
 
