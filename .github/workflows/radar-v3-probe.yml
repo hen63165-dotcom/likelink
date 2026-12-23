@@ -37,6 +37,7 @@ on:
       - radar-v3/lib/ignitionLab.js
       - scripts/radar-v3/promo-probe.mjs
       - scripts/radar-v3/money-probe.mjs
+      - scripts/radar-v3/exposure-probe.mjs
       - scripts/radar-v3/customs.mjs
       - radar-v3/lib/customs.js
       - radar-v3/lib/discovererLab.js
@@ -71,6 +72,7 @@ jobs:
           echo "replay=$(echo "$files" | grep -c -e 'scripts/radar-v3/replay-eval.mjs' -e 'radar-v3/lib/replay.js' -e 'radar-v3/lib/cohort.js' || true)" >> "$GITHUB_OUTPUT"
           echo "promo=$(echo "$files" | grep -c 'scripts/radar-v3/promo-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "money=$(echo "$files" | grep -c 'scripts/radar-v3/money-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "expo=$(echo "$files" | grep -c 'scripts/radar-v3/exposure-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "customs=$(echo "$files" | grep -cE 'scripts/radar-v3/customs.mjs|radar-v3/lib/customs.js' || true)" >> "$GITHUB_OUTPUT"
           echo "age=$(echo "$files" | grep -cE 'scripts/radar-v3/age-eval.mjs|radar-v3/lib/ageLab.js' || true)" >> "$GITHUB_OUTPUT"
           echo "disc=$(echo "$files" | grep -cE 'scripts/radar-v3/discoverer-eval.mjs|radar-v3/lib/discovererLab.js' || true)" >> "$GITHUB_OUTPUT"
@@ -114,7 +116,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.miss != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.expo != '0' || steps.changed.outputs.miss != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -132,6 +134,15 @@ jobs:
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
         run: node scripts/radar-v3/promo-probe.mjs hunter-in
+      # 🔦 A probe of the platform's own decision (scripts/radar-v3/exposure-probe.mjs): the hot list and the default
+      # search order, read through the official affiliate account; counts only, nothing kept.
+      - name: The platform's exposure (probe)
+        if: ${{ steps.changed.outputs.expo != '0' }}
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+        run: node scripts/radar-v3/exposure-probe.mjs hunter-in
       # 💸 A probe of the seller's own promotion money (scripts/radar-v3/money-probe.mjs): the affiliate commission
       # each seller chooses per product; is it a choice at all (rates within a category), counts only, nothing kept.
       - name: The seller's promotion money (probe)
