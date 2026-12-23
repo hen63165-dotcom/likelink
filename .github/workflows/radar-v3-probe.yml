@@ -41,6 +41,9 @@ on:
       - radar-v3/lib/customs.js
       - radar-v3/lib/discovererLab.js
       - scripts/radar-v3/discoverer-eval.mjs
+      - scripts/radar-v3/trends-probe.mjs
+      - radar-v3/lib/missLab.js
+      - scripts/radar-v3/miss-eval.mjs
 permissions:
   contents: write
 concurrency:
@@ -70,6 +73,13 @@ jobs:
           echo "customs=$(echo "$files" | grep -cE 'scripts/radar-v3/customs.mjs|radar-v3/lib/customs.js' || true)" >> "$GITHUB_OUTPUT"
           echo "age=$(echo "$files" | grep -cE 'scripts/radar-v3/age-eval.mjs|radar-v3/lib/ageLab.js' || true)" >> "$GITHUB_OUTPUT"
           echo "disc=$(echo "$files" | grep -cE 'scripts/radar-v3/discoverer-eval.mjs|radar-v3/lib/discovererLab.js' || true)" >> "$GITHUB_OUTPUT"
+          echo "trends=$(echo "$files" | grep -c 'scripts/radar-v3/trends-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "miss=$(echo "$files" | grep -cE 'scripts/radar-v3/miss-eval.mjs|radar-v3/lib/missLab.js' || true)" >> "$GITHUB_OUTPUT"
+      # 🌍 A probe: do Google's public daily trending searches name products, in the world gap's countries? Counts and
+      # Google's own public terms only; kept nowhere.
+      - name: The trending searches probe
+        if: ${{ steps.changed.outputs.trends != '0' }}
+        run: node scripts/radar-v3/trends-probe.mjs
       - name: The open models' library
         run: |
           for i in 1 2 3; do
@@ -103,7 +113,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.miss != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -146,6 +156,10 @@ jobs:
       - name: The discoverers lab
         if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.disc != '0' }}
         run: node scripts/radar-v3/discoverer-eval.mjs hunter-in
+      # 🩺 The miss lab (radar-v3/lib/missLab.js): the simple ranking minus the picks a rule marks as its likely misses.
+      - name: The miss lab
+        if: ${{ steps.changed.outputs.miss != '0' }}
+        run: node scripts/radar-v3/miss-eval.mjs hunter-in
       - name: The edge lab
         if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.edge != '0' }}
         run: node scripts/radar-v3/edge-eval.mjs hunter-in
