@@ -12,7 +12,7 @@ const PATH = "/trending/rss";
 const PRODUCT = /\b(watch|bag|shoes?|sneakers?|boots?|dress|jacket|coat|hoodie|toy|doll|plush|squishy|lamp|mug|cup|tumbler|bottle|perfume|lipstick|blush|serum|necklace|earrings?|ring|bracelet|sunglasses|phone case|headphones|earbuds|backpack|wallet|keychain|blanket|pillow|candle|lego|labubu|stanley|dupe)\b|שעון|תיק|נעלי|צעצוע|בובה|מנורה|כוס|בושם|שרשרת|עגילי|טבעת|צמיד|uhr|tasche|schuhe|spielzeug|montre|sac |chaussures|jouet|reloj|bolso|zapatillas|juguete|orologio|borsa|scarpe|giocattolo|relógio|bolsa|tênis|brinquedo|時計|バッグ|おもちゃ|시계|가방|장난감/i;
 
 const text = async (url) => { try { const r = await fetch(url, { headers: { "user-agent": UA, accept: "*/*" }, signal: AbortSignal.timeout(15_000) }); return { status: r.status, body: r.status === 200 ? await r.text() : "" }; } catch { return { status: 0, body: "" }; } };
-const decode = (s) => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').trim();
+const decode = (s) => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").trim(); // &amp; last: never unescaped twice
 
 const robots = await text(`${HOST}/robots.txt`);
 const open = robotsAllows(robots.status, robots.body, PATH);
