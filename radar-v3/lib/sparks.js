@@ -78,7 +78,13 @@ export const SPARKS = Object.freeze({
   newDays: 3, // a completion first offered within this many days is new
   holdDays: 2, // …and it must be offered on this many different mornings (one morning's flicker is not a spark)
   keepDays: 45,
-  perRun: 12, // sparks asked about on the marketplace a run
+  // 23.12 (the owner: "open it now"): of 175 new sparks that morning 131 waited for an English name (only Japanese was
+  // named), 12 were asked and 8 of those ran out of the pass's 3 minutes. From then: every spark's language is read
+  // in English by the open translation model on the runner (`sparkLang`, `tidyEnglish`), 40 are asked a run, on
+  // their own 15-minute clock. Look only, as before: a spark named in another language is shown, never picked.
+  perRun: 40, // sparks asked about on the marketplace a run
+  askBudgetMs: 900_000,
+  translatePerRun: 120,
   concurrency: 4,
   pauseMs: 300,
   maxFailures: 25,
@@ -175,4 +181,22 @@ export function birthName(spark) {
   if (!spark.en) return term;
   const latin = term.split(/\s+/).filter((w) => /^[a-z0-9][a-z0-9'-]*$/i.test(w) && /[a-z]/i.test(w));
   return `${spark.en} ${spark.hl === "he" && latin.length ? latin.join(" ") : term}`;
+}
+
+// 🔤 A spark's own language, for the open translation model (NLLB-200's language codes). Japanese keeps the naming
+// model first; a language outside this list waits.
+const NLLB = Object.freeze({ he: "heb_Hebr", ko: "kor_Hang", ja: "jpn_Jpan", de: "deu_Latn", fr: "fra_Latn", es: "spa_Latn", it: "ita_Latn", pt: "por_Latn", zh: "zho_Hans" });
+export const sparkLang = (hl) => NLLB[String(hl || "").toLowerCase().slice(0, 2)] || null;
+
+/**
+ * A translated spark as a name to ask the store about: lower case, Latin letters and digits only, 2–6 words, none
+ * repeated side by side. Anything else is no name (the spark waits), never a guess.
+ */
+export function tidyEnglish(text) {
+  const t = String(text || "").toLowerCase().replace(/["'`.,;:!?()\[\]{}]/g, " ").replace(/\s+/g, " ").trim();
+  if (!t || /[^a-z0-9 &+\/-]/.test(t)) return null;
+  const words = t.split(" ").filter((w) => /[a-z]/.test(w));
+  if (words.length < 2 || words.length > 6) return null;
+  if (words.some((w, i) => i && w === words[i - 1])) return null;
+  return words.join(" ");
 }
