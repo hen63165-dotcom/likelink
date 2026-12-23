@@ -54,7 +54,7 @@ import { worldReader, boxDoor } from "./world.mjs";
 import { racePass, raceDuePass, readCore } from "./race.mjs";
 import { dueIds, worldDue } from "../../radar-v3/lib/race.js";
 import { RECEIPTS_FILE, writeReceipts } from "./receipts.mjs";
-import { SPARKS, birthName } from "../../radar-v3/lib/sparks.js";
+import { SPARKS, birthName, sparkLang, tidyEnglish } from "../../radar-v3/lib/sparks.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const UA = "LikeLink2-radar/1.0 (+https://likelink2.vercel.app/radar)";
@@ -526,22 +526,30 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
     const asked = (mine.sparks.asked ||= {});
     for (const [k, v] of Object.entries(asked)) if (!v?.d || Date.parse(`${today}T00:00:00Z`) - Date.parse(`${v.d}T00:00:00Z`) > 60 * 86_400_000) delete asked[k];
     const things = [];
-    const tally = { sparks: sk.sparks.length, refused: 0, unnamed: 0, already: 0, asked: 0, verdicts: {} };
+    const tally = { sparks: sk.sparks.length, refused: 0, unnamed: 0, already: 0, asked: 0, translated: 0, named: 0, verdicts: {} };
     for (const sp of sk.sparks) {
       const key = `box:${sp.seed}:${sp.term}`;
       if (asked[key]) { tally.already++; continue; }
-      const english = sp.hl === "en" ? sp.term : (nameSpark ? await nameSpark(sp.term).catch(() => null) : null);
+      let english = sp.hl === "en" ? sp.term : (nameSpark ? await nameSpark(sp.term).catch(() => null) : null);
+      // 🔤 Every other language (23.12): the open translation model on this runner, its answer kept only as a
+      // clean 2–6 word name. Not asked once the run already has its sparks to ask about.
+      if (!english && sp.hl !== "en" && net && env.HUNTER_TRANSLATE !== "0" && things.length < SPARKS.perRun && tally.translated < SPARKS.translatePerRun && sparkLang(sp.hl)) {
+        const tr = await getTranslator();
+        tally.translated++;
+        english = tr ? tidyEnglish(await tr(sp.term, sparkLang(sp.hl)).catch(() => "")) : null;
+        if (english) tally.named++;
+      }
       if (!english) { tally.unnamed++; continue; }
       if (storyRefusal(english) || english.split(" ").length < 2) { tally.refused++; asked[key] = { d: today, english, verdict: "REFUSED" }; continue; }
       if (things.length < SPARKS.perRun) things.push({ key, name: english, seed: sp.seed, term: sp.term, first: sp.first, ...(sp.hl !== "en" ? { translated: true } : {}) });
     }
-    for (const r of await namePass({ mine, state, things, today, eye: theEye, measure })) {
+    for (const r of await namePass({ mine, state, things, today, eye: theEye, measure, budgetMs: SPARKS.askBudgetMs })) {
       if (r.verdict !== "UNREAD") asked[r.key] = { d: today, english: r.name, verdict: r.verdict };
       tally.asked++;
       tally.verdicts[r.verdict] = (tally.verdicts[r.verdict] || 0) + 1;
       sparkRows.push(r);
     }
-    log(`sparks asked about on the marketplace (by name, and by the stores' own pictures): new today ${tally.sparks} · asked earlier ${tally.already} · waiting for an English name ${tally.unnamed} · refused by their words ${tally.refused} · asked now ${tally.asked}: ${Object.entries(tally.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
+    log(`sparks asked about on the marketplace (by name, and by the stores' own pictures): new today ${tally.sparks} · asked earlier ${tally.already} · read in English by the open translation model ${tally.named} of ${tally.translated} asked · waiting for an English name ${tally.unnamed} · refused by their words ${tally.refused} · asked now ${tally.asked}: ${Object.entries(tally.verdicts).map(([k, n]) => `${k} ${n}`).join(" · ") || "-"}`);
   }
   const box = boxReport(state, today);
   const clock = idClock(state.pool);

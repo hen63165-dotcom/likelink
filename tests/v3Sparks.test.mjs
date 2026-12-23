@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SEEDS, SPARKS, mergeSeed, seedQueries, seedState, sparksOf, termOf } from "../radar-v3/lib/sparks.js";
+import { SEEDS, SPARKS, sparkLang, tidyEnglish, mergeSeed, seedQueries, seedState, sparksOf, termOf } from "../radar-v3/lib/sparks.js";
 import { sparkPass } from "../scripts/radar-v3/sparks.mjs";
 import { namePass } from "../scripts/radar-v3/look.mjs";
 
@@ -21,7 +21,7 @@ test("the seeds: makers' and unboxers' opening words in the US, Korea and Japan;
   assert.equal(seedQueries(seed("en-make"))[1], "how to make a b");
   const src = readFileSync("scripts/radar-v3/sparks.mjs", "utf8") + readFileSync("radar-v3/lib/sparks.js", "utf8");
   assert.ok(!/process\.env|API_KEY|googleapis|youtube\.com/i.test(src), "the spark reader holds a key or asks YouTube itself");
-  assert.deepEqual([SPARKS.seedDays, SPARKS.newDays, SPARKS.holdDays, SPARKS.perRun], [3, 3, 2, 12]);
+  assert.deepEqual([SPARKS.seedDays, SPARKS.newDays, SPARKS.holdDays, SPARKS.perRun], [3, 3, 2, 40]);
 });
 
 test("the thing a completion names: its seed's words and the words of how and where are dropped", () => {
@@ -220,4 +220,19 @@ test("the seeds the budget leaves for later move every day", async () => {
   const two = SEEDS.filter((s) => s.id === "en-make" || s.id === "ko-squishy");
   const readOn = async (d) => { const mine = {}; await sparkPass({ mine, today: d, seeds: two, fetchImpl: box, rules: { ...SPARKS, maxAsks: two[0].letters.length } }); return Object.keys(mine.sparks.seeds); };
   assert.notDeepEqual(await readOn("2026-12-19"), await readOn("2026-12-20"));
+});
+
+test("23.12: every spark's language is read in English, and only a clean 2-6 word name is asked about", () => {
+  assert.deepEqual([SPARKS.perRun, SPARKS.askBudgetMs, SPARKS.translatePerRun], [40, 900_000, 120]);
+  assert.equal(sparkLang("he"), "heb_Hebr");
+  assert.equal(sparkLang("ko"), "kor_Hang");
+  assert.equal(sparkLang("de"), "deu_Latn");
+  assert.equal(sparkLang("xx"), null, "a language outside the list waits");
+  for (const s of SEEDS) if (s.hl !== "en") assert.ok(sparkLang(s.hl), `seed ${s.id} has a language the model reads`);
+  assert.equal(tidyEnglish("Smart Watch for Kids."), "smart watch for kids");
+  assert.equal(tidyEnglish("watch"), null, "one word names nothing");
+  assert.equal(tidyEnglish("a new product a new product a new product"), null, "too long");
+  assert.equal(tidyEnglish("watch watch strap"), null, "a repeated word is the model stuttering");
+  assert.equal(tidyEnglish("שעון חכם"), null, "an untranslated answer is no name");
+  assert.equal(tidyEnglish(""), null);
 });
