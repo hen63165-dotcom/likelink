@@ -38,6 +38,7 @@ on:
       - scripts/radar-v3/promo-probe.mjs
       - scripts/radar-v3/money-probe.mjs
       - scripts/radar-v3/exposure-probe.mjs
+      - scripts/radar-v3/engines-probe.mjs
       - scripts/radar-v3/customs.mjs
       - radar-v3/lib/customs.js
       - radar-v3/lib/discovererLab.js
@@ -72,6 +73,7 @@ jobs:
           echo "replay=$(echo "$files" | grep -c -e 'scripts/radar-v3/replay-eval.mjs' -e 'radar-v3/lib/replay.js' -e 'radar-v3/lib/cohort.js' || true)" >> "$GITHUB_OUTPUT"
           echo "promo=$(echo "$files" | grep -c 'scripts/radar-v3/promo-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "money=$(echo "$files" | grep -c 'scripts/radar-v3/money-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
+          echo "engines=$(echo "$files" | grep -c 'scripts/radar-v3/engines-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "expo=$(echo "$files" | grep -c 'scripts/radar-v3/exposure-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "customs=$(echo "$files" | grep -cE 'scripts/radar-v3/customs.mjs|radar-v3/lib/customs.js' || true)" >> "$GITHUB_OUTPUT"
           echo "age=$(echo "$files" | grep -cE 'scripts/radar-v3/age-eval.mjs|radar-v3/lib/ageLab.js' || true)" >> "$GITHUB_OUTPUT"
@@ -80,6 +82,9 @@ jobs:
           echo "miss=$(echo "$files" | grep -cE 'scripts/radar-v3/miss-eval.mjs|scripts/radar-v3/miss-replay.mjs|radar-v3/lib/missLab.js' || true)" >> "$GITHUB_OUTPUT"
       # 🌍 A probe: do Google's public daily trending searches name products, in the world gap's countries? Counts and
       # Google's own public terms only; kept nowhere.
+      - name: The world's other search boxes and open doors (probe)
+        if: ${{ steps.changed.outputs.engines != '0' }}
+        run: node scripts/radar-v3/engines-probe.mjs
       - name: The trending searches probe
         if: ${{ steps.changed.outputs.trends != '0' }}
         run: node scripts/radar-v3/trends-probe.mjs
