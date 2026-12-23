@@ -41,6 +41,7 @@ on:
       - radar-v3/lib/customs.js
       - radar-v3/lib/discovererLab.js
       - scripts/radar-v3/discoverer-eval.mjs
+      - scripts/radar-v3/trends-probe.mjs
 permissions:
   contents: write
 concurrency:
@@ -70,6 +71,12 @@ jobs:
           echo "customs=$(echo "$files" | grep -cE 'scripts/radar-v3/customs.mjs|radar-v3/lib/customs.js' || true)" >> "$GITHUB_OUTPUT"
           echo "age=$(echo "$files" | grep -cE 'scripts/radar-v3/age-eval.mjs|radar-v3/lib/ageLab.js' || true)" >> "$GITHUB_OUTPUT"
           echo "disc=$(echo "$files" | grep -cE 'scripts/radar-v3/discoverer-eval.mjs|radar-v3/lib/discovererLab.js' || true)" >> "$GITHUB_OUTPUT"
+          echo "trends=$(echo "$files" | grep -c 'scripts/radar-v3/trends-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
+      # 🌍 A probe: do Google's public daily trending searches name products, in the world gap's countries? Counts and
+      # Google's own public terms only; kept nowhere.
+      - name: The trending searches probe
+        if: ${{ steps.changed.outputs.trends != '0' }}
+        run: node scripts/radar-v3/trends-probe.mjs
       - name: The open models' library
         run: |
           for i in 1 2 3; do
