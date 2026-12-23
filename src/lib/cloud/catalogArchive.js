@@ -20,7 +20,11 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 const clip = (s, n) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, n);
 
 /** Validate the asked changes against the stored catalog (pure). → { products, applied, refused } */
-export function applyArchive(products = [], decisions = [], { ownerId = "", now = Date.now(), max = MAX_CHANGES } = {}) {
+// 23.12, the owner: "do not hide anything any more, I mean all the products". The radar's daily archive hides nothing;
+// its restores still apply. `hides: true` restores the earlier behaviour.
+export const ARCHIVE = Object.freeze({ hides: false, since: "2026-12-23" });
+
+export function applyArchive(products = [], decisions = [], { ownerId = "", now = Date.now(), max = MAX_CHANGES, rules = ARCHIVE } = {}) {
   const byId = new Map(arr(products).map((p) => [String(p?.id || ""), p]));
   const accepted = new Map();
   const refused = [];
@@ -32,6 +36,7 @@ export function applyArchive(products = [], decisions = [], { ownerId = "", now 
     if (!p) { refuse("unknown_product"); continue; }
     if (!ownerId || String(p.marketerId || "") !== ownerId) { refuse("not_owner_product"); continue; }
     if (d.action === "archive") {
+      if (!rules.hides) { refuse("owner_rule_no_hiding"); continue; }
       if (p.status !== "approved") { refuse("not_approved"); continue; }
     } else if (d.action === "restore") {
       if (p.status !== "archived" || p.archivedBy !== "radar") { refuse("not_radar_archived"); continue; }
@@ -84,7 +89,7 @@ export function client({ env = process.env, fetchImpl = globalThis.fetch } = {})
 }
 
 /** POST op=catalog-archive (machine auth). Dry run unless body.confirm === "archive". */
-export async function syncArchive(body = {}, { env = process.env, fetchImpl, now = Date.now(), attempts = 3 } = {}) {
+export async function syncArchive(body = {}, { env = process.env, fetchImpl, now = Date.now(), attempts = 3, rules = ARCHIVE } = {}) {
   const ownerId = String(env.MARKETPLACE_SINGLE_OWNER_ID || "msd6go4kff49s5");
   const c = client({ env, fetchImpl });
   const dry = body?.confirm !== "archive";
@@ -93,7 +98,7 @@ export async function syncArchive(body = {}, { env = process.env, fetchImpl, now
   for (let i = 0; i < attempts && !swapped; i++) {
     const p = await c.kvRead(PRODUCTS_KEY);
     if (!p.ok || !p.version) return { ok: false, status: 503, error: "kv_read_failed" };
-    r = applyArchive(arr(p.value), arr(body?.decisions), { ownerId, now });
+    r = applyArchive(arr(p.value), arr(body?.decisions), { ownerId, now, rules });
     if (dry || !r.applied.length) return { ok: true, status: 200, dryRun: dry, applied: r.applied, refused: r.refused, proof: { status: dry ? "DRY_RUN" : "NOTHING_TO_CHANGE" } };
     swapped = await c.kvSwap(PRODUCTS_KEY, r.products, p.version);
   }

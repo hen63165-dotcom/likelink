@@ -30,6 +30,7 @@ export const GUARD = Object.freeze({
   missesToHide: 2, // the store must miss an item twice in a row before its link counts as dead
   marketReads: 24, // the radar's own daily limit for the market check
   saturationHides: false, // 23.12, the owner: rising only; `true` restores the rule of 1.12
+  identityOnly: true, // 23.12, the owner: "do not hide anything any more, I mean all the products": the guard hides only for a name (brand, copy claim, licensed character, unlisted kind) and shows again what it hid for anything else; `false` restores the rules below
   keepDays: 21,
   readingsKey: "guard:readings",
   reportKey: "guard:report",
@@ -89,7 +90,7 @@ function identityOf(p = {}, facts = null) {
  */
 export function identityVerdict(p = {}) {
   const who = identityOf(p);
-  if (who) return { ok: false, rule: who };
+  if (who) return { ok: false, rule: who, name: true };
   return itemOf(p) ? null : { ok: true, rule: null, unmeasured: "no_item_number" };
 }
 
@@ -101,7 +102,7 @@ export function productVerdict(p = {}, { facts = null, series = [], missed = 0, 
   // Every title the product carries (the store's English one when read, its stored store title, the shop's Hebrew one);
   // an empty one is skipped, never a refusal of its own. Asked before the store's answer: a name needs no store read.
   const who = identityOf(p, facts);
-  if (who) return { ok: false, rule: who };
+  if (who) return { ok: false, rule: who, name: true };
   if (!itemOf(p)) return { ok: true, rule: null, unmeasured: "no_item_number" };
   if (!facts) return missed >= rules.missesToHide ? { ok: false, rule: "store_not_returned" } : { hold: true, rule: "store_unread" };
   // 📈 The owner, 23.12: "take the 'not saturated' rule off and keep only what rises strongly". From then the guard
@@ -132,8 +133,9 @@ export function storeDecisions(products = [], verdicts = new Map(), { rules = GU
   for (const p of arr(products)) {
     const v = verdicts.get(String(p.id));
     if (!v || v.hold) continue;
-    if (!v.ok && p.status === "approved") out.push({ id: p.id, action: "archive", reason: v.rule });
-    else if (v.ok && p.status === "archived" && p.archivedBy === "guard") out.push({ id: p.id, action: "restore", reason: "passes_the_gate" });
+    const fails = !v.ok && (v.name || !rules.identityOnly);
+    if (fails && p.status === "approved") out.push({ id: p.id, action: "archive", reason: v.rule });
+    else if (!fails && p.status === "archived" && p.archivedBy === "guard") out.push({ id: p.id, action: "restore", reason: "passes_the_gate" });
     if (out.length >= rules.maxChanges) break;
   }
   return out;
