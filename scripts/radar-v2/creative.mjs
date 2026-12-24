@@ -146,6 +146,8 @@ const GLYPH = {
   cta: '<path d="M22 30h76v46H54l-18 16V76H22z"/>',
 };
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// "רדאר V2: 7 מתוך 10" drew as "7 :V2" (24.12): the Latin name pulled the number after it into its own direction.
+export const heb = (t) => esc(t).replace(/\bV2\b/g, "<bdi>V2</bdi>");
 
 // The visual of a scene or slide (scene.visual), drawn in SVG/CSS by Chromium: a sealed envelope, a locked product
 // shown blurred (never the product itself before its day), the verification stamp, the demand chart of a graded
@@ -163,13 +165,16 @@ export function visualHtml(v, facts, scene = {}) {
     const x = facts?.hit || facts?.trap;
     if (!x) return "";
     const line = facts?.trap && !facts?.hit ? Number(facts.trap.line) : null;
-    const rise = Math.max(4, Math.min(100, Number(x.pct)));
-    const lineY = line ? 200 - Math.min(150, line * 3) : null;
-    const top = 200 - Math.min(150, rise * (line ? 3 : 1.5));
+    // Both bars to one scale, in their true ratio (24.12: the base bar was fixed at 50 px and a rise of 17% drew 25 px,
+    // so the picture fell while the words said it rose). Hebrew reads from the right: the seal's day stands there.
+    const after = 1 + Number(x.pct) / 100;
+    const unit = 160 / Math.max(1, after, line ? 1 + line / 100 : 1);
+    const px = (n) => Math.round(Math.max(4, n * unit) * 10) / 10;
+    const base = px(1), then = px(after), lineY = line ? 200 - px(1 + line / 100) : null;
     return `<svg class="vis chart" viewBox="0 0 360 230"><path d="M30 200H340" stroke="rgba(255,255,255,.35)" stroke-width="3"/>
-<rect x="70" y="150" width="80" height="50" rx="10" fill="rgba(255,255,255,.28)"/><rect x="210" y="${top}" width="80" height="${200 - top}" rx="10" fill="${line ? "#f59e0b" : teal}"/>
-${lineY ? `<path d="M30 ${lineY}H340" stroke="#f87171" stroke-width="4" stroke-dasharray="10 8"/>` : `<path d="M110 150 Q 200 140 250 ${top}" fill="none" stroke="${teal}" stroke-width="5" stroke-dasharray="4 8"/>`}
-<text x="110" y="226" text-anchor="middle" font-size="22" fill="#cbd5e1" font-family="Heebo">בנעילה</text><text x="250" y="226" text-anchor="middle" font-size="22" fill="#cbd5e1" font-family="Heebo">אחרי ${esc(x.h)} ימים</text></svg>`;
+<rect data-bar="base" x="210" y="${200 - base}" width="80" height="${base}" rx="10" fill="rgba(255,255,255,.28)"/><rect data-bar="after" x="70" y="${200 - then}" width="80" height="${then}" rx="10" fill="${line ? "#f59e0b" : teal}"/>
+${lineY !== null ? `<path d="M30 ${lineY}H340" stroke="#f87171" stroke-width="4" stroke-dasharray="10 8"/>` : ""}
+<text x="250" y="226" text-anchor="middle" font-size="22" fill="#cbd5e1" font-family="Heebo">בנעילה</text><text x="110" y="226" text-anchor="middle" font-size="22" fill="#cbd5e1" font-family="Heebo">אחרי ${esc(x.h)} ימים</text></svg>`;
   }
   if (v === "question") return `<svg class="vis q" viewBox="0 0 220 220"><circle cx="110" cy="110" r="96" fill="rgba(94,234,212,.08)" stroke="${teal}" stroke-width="6"/><path d="M80 86a30 30 0 1 1 42 28c-8 4-12 10-12 18v8" fill="none" stroke="${teal}" stroke-width="14" stroke-linecap="round"/><circle cx="110" cy="168" r="9" fill="${teal}"/></svg>`;
   if (v === "cta") return `<svg class="vis q" viewBox="0 0 220 200"><path d="M20 28h180v110H96l-42 38v-38H20z" fill="rgba(94,234,212,.08)" stroke="${teal}" stroke-width="7" stroke-linejoin="round"/><path d="M62 72h96M62 100h60" stroke="${teal}" stroke-width="9" stroke-linecap="round"/></svg>`;
@@ -243,8 +248,8 @@ html,body{background:#060b16;color:#f4f7fb;font-family:Heebo,"DejaVu Sans",sans-
 // A caption line that opens with a number shows the number big (the hook's "stop": a verified number).
 function capHtml(line, size) {
   const m = /^([\d.,]+)(?::)?\s+(.+)$/.exec(String(line || ""));
-  if (m && !/\./.test(m[1])) return `<div class="big">${esc(m[1])}</div><div class="cap" style="font-size:${size}px">${esc(m[2])}</div>`;
-  return `<div class="cap" style="font-size:${String(line).length > 15 ? Math.round(size * 0.86) : size}px">${esc(line)}</div>`;
+  if (m && !/\./.test(m[1])) return `<div class="big">${esc(m[1])}</div><div class="cap" style="font-size:${size}px">${heb(m[2])}</div>`;
+  return `<div class="cap" style="font-size:${String(line).length > 15 ? Math.round(size * 0.86) : size}px">${heb(line)}</div>`;
 }
 function reelFrame(scene, i, total, { full, voice }) {
   const [l1, l2] = String(scene.caption).split("\n");
@@ -255,7 +260,7 @@ function reelFrame(scene, i, total, { full, voice }) {
 .glyph{width:190px;height:190px;margin-bottom:22px}.mono{font-size:66px;padding:30px 44px;margin-top:22px}</style></head><body><div class="f"><div class="grid"></div>
 <div class="brand"><i></i>LikeLink · רדאר</div><div class="count">${i + 1}/${total}</div>
 <div class="mid">${scene.visual && visualHtml(scene.visual, FACTS, scene) ? visualHtml(scene.visual, FACTS, scene) : `<svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>`}
-${capHtml(l1, size)}${full && l2 ? `<div class="cap l2" style="font-size:${l2.length > 15 ? Math.round(size * 0.8) : size}px">${esc(l2)}</div>` : ""}
+${capHtml(l1, size)}${full && l2 ? `<div class="cap l2" style="font-size:${l2.length > 15 ? Math.round(size * 0.8) : size}px">${heb(l2)}</div>` : ""}
 ${full && scene.mono ? `<div class="mono">${esc(scene.mono)}</div>` : ""}</div>
 ${voice ? `<div class="label">${esc(CREATIVE.voiceLabel)}</div>` : ""}
 <div class="bar">${Array.from({ length: total }, (_, k) => `<b class="${k <= i ? "on" : ""}"></b>`).join("")}</div></div></body></html>`;
@@ -275,9 +280,9 @@ function slideFrame(slide, i, total) {
 .bar{bottom:80px}.glyph{width:${first ? 0 : 120}px;height:${first ? 0 : 120}px}</style></head><body><div class="f"><div class="grid"></div>
 <div class="brand"><i></i>LikeLink · רדאר</div><div class="count">${i + 1}/${total}</div>
 <div class="mid">${slide.visual && visualHtml(slide.visual, FACTS, slide) ? visualHtml(slide.visual, FACTS, slide) : first ? "" : `<svg class="glyph" viewBox="0 0 120 120">${glyph}</svg>`}
-<div class="cap">${esc(glue(t1))}${t2 ? `<br><span class="l2">${esc(glue(t2))}</span>` : ""}</div>
+<div class="cap">${heb(glue(t1))}${t2 ? `<br><span class="l2">${heb(glue(t2))}</span>` : ""}</div>
 ${slide.mono ? `<div class="mono">${esc(slide.mono)}</div>` : ""}
-<div class="body">${esc(slide.body || "")}</div></div>
+<div class="body">${heb(slide.body || "")}</div></div>
 <div class="bar">${Array.from({ length: total }, (_, k) => `<b class="${k <= i ? "on" : ""}"></b>`).join("")}</div></div></body></html>`;
 }
 
