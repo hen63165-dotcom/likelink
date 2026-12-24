@@ -46,6 +46,7 @@ on:
       - scripts/radar-v3/miss-eval.mjs
       - scripts/radar-v3/miss-replay.mjs
       - scripts/radar-v3/sure.mjs
+      - scripts/radar-v3/learn-eval.py
       - src/lib/radar/sureVoice.js
 permissions:
   contents: write
@@ -78,6 +79,7 @@ jobs:
           echo "disc=$(echo "$files" | grep -cE 'scripts/radar-v3/discoverer-eval.mjs|radar-v3/lib/discovererLab.js' || true)" >> "$GITHUB_OUTPUT"
           echo "trends=$(echo "$files" | grep -c 'scripts/radar-v3/trends-probe.mjs' || true)" >> "$GITHUB_OUTPUT"
           echo "sure=$(echo "$files" | grep -cE 'scripts/radar-v3/sure.mjs|src/lib/radar/sureVoice.js' || true)" >> "$GITHUB_OUTPUT"
+          echo "learn=$(echo "$files" | grep -c 'scripts/radar-v3/learn-eval.py' || true)" >> "$GITHUB_OUTPUT"
           echo "miss=$(echo "$files" | grep -cE 'scripts/radar-v3/miss-eval.mjs|scripts/radar-v3/miss-replay.mjs|radar-v3/lib/missLab.js' || true)" >> "$GITHUB_OUTPUT"
       # 🌍 A probe: do Google's public daily trending searches name products, in the world gap's countries? Counts and
       # Google's own public terms only; kept nowhere.
@@ -117,7 +119,7 @@ jobs:
           node scripts/radar-v3/eye-eval.mjs hunter-out
           test -s hunter-out/eval.enc && cp hunter-out/eval.enc hunter-out/eval-3.enc && gh release upload radar-v3 hunter-out/eval-3.enc --clobber
       - name: The radar's state (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.miss != '0' || steps.changed.outputs.sure != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.history != '0' || steps.changed.outputs.miss != '0' || steps.changed.outputs.learn != '0' || steps.changed.outputs.sure != '0' || steps.changed.outputs.replay != '0' || steps.changed.outputs.edge != '0' || steps.changed.outputs.promo != '0' || steps.changed.outputs.money != '0' || steps.changed.outputs.customs != '0' || steps.changed.outputs.age != '0' || steps.changed.outputs.disc != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
@@ -179,6 +181,19 @@ jobs:
       - name: The miss replay on the blind test's sample
         if: ${{ steps.changed.outputs.miss != '0' }}
         run: node scripts/radar-v3/miss-replay.mjs hunter-in
+      # 🎓 The learn lab (scripts/radar-v3/learn-eval.py): one learned order against the simple ranking on the whole
+      # measured pool, trained only on outcomes already known each morning. Read only; totals only.
+      - name: The learn lab
+        if: ${{ steps.changed.outputs.learn != '0' }}
+        env:
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          pip install --quiet scikit-learn==1.5.2
+          mkdir -p learn-out
+          python3 scripts/radar-v3/learn-eval.py sheet hunter-in "$RUNNER_TEMP/learn-sheet.json"
+          node scripts/radar-v3/learn-duel.mjs hunter-in learn-out "$RUNNER_TEMP/learn-sheet.json"
+          python3 scripts/radar-v3/learn-eval.py hunter-in
       - name: The edge lab
         if: ${{ github.event_name == 'workflow_dispatch' || steps.changed.outputs.edge != '0' }}
         run: node scripts/radar-v3/edge-eval.mjs hunter-in
