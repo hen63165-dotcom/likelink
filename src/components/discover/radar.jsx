@@ -21,6 +21,7 @@ import { SectionBoundary as SB } from "../SectionBoundary.jsx";
 import { SignalsExplorer, SignalsHero } from "./RadarSignals.jsx";
 import { displayBoard, marketLine } from "../../lib/radar/signals.js";
 import { provenFacts } from "../../lib/radar/proven.js";
+import { SURE, cleanSure, sureRecord, sureToday } from "../../lib/radar/sureVoice.js";
 import { LABELS as EN_LABELS, doorEn, englishBoard } from "../../lib/radar/english.js";
 import { enCardTitle } from "../../lib/heName.js";
 import { DealCompass } from "./DealCompass.jsx";
@@ -1634,6 +1635,56 @@ function RelyToday({ board }) {
   );
 }
 
+// 🎯 "The radar is sure" (src/lib/radar/sureVoice.js; the owner, 23.12): only the calls it sealed at 50% and over for 3
+// days. The sealed record first, then the look back with the simple ranking's tie said plainly, then what is open (a
+// count and its opening day; named for a member whose board carries the day's book) and what has opened, misses too.
+const RADAR_SURE_HOME = "https://hen63165-dotcom.github.io/likelink/radar/sure.json";
+function RadarSure({ board }) {
+  const { L } = usePlainL();
+  const [doc, setDoc] = useState(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      for (const u of [...new Set([RADAR_SURE_HOME, typeof location !== "undefined" ? `${location.origin}${BASE}/radar/sure.json` : ""].filter(Boolean))]) {
+        try {
+          const res = await fetch(u, { cache: "no-cache" });
+          const d = res.ok ? cleanSure(await res.json()) : null;
+          if (d) { if (live) setDoc(d); return; }
+        } catch { /* the next address */ }
+      }
+    })();
+    return () => { live = false; };
+  }, []);
+  const rec = sureRecord(board);
+  if (!rec) return null;
+  const mine = sureToday(board);
+  const today = doc?.open.find((x) => x.d === doc.day);
+  const muted = { color: "var(--lx-muted)" };
+  return (
+    <section className="lx-card lx-rdr-panel mt-6 p-5" id="sure">
+      <h2 className="text-[20px] font-black"><RIcon e="🎯" />{L("🎯 הקביעות החזקות של הראדאר", "🎯 The radar's strong calls")}</h2>
+      <p className="mt-2 text-[17px] font-extrabold leading-7">{L(`הראדאר אמר מראש "סיכוי של ${SURE.from}% ומעלה" ${rec.n} פעמים עד היום, וזה קרה ב־${rec.hits} מהן (${rec.rate}%).`, `The radar said "a ${SURE.from}% chance or more" in advance ${rec.n} times so far, and it came true in ${rec.hits} of them (${rec.rate}%).`)}</p>
+      <p className="mt-1 text-[14px] leading-6">{L(`הכוונה: ההזמנות של המוצר ב־30 הימים האחרונים גדלו ב־${SURE.line}% או יותר תוך ${SURE.h} ימים. כל סיכוי נחתם בבוקר שבו נאמר, ונבדק אחר כך מול החנות.`, `Meaning: the product's orders over the last 30 days grew by ${SURE.line}% or more within ${SURE.h} days. Every chance is sealed the morning it is said, then checked against the store.`)}</p>
+      {doc?.look ? <p className="mt-2 text-[14px] leading-6" style={muted}>{L(`בבדיקה לאחור על ${doc.look.mornings} בקרים (${dm(doc.look.from)}–${dm(doc.look.to)}): ${doc.look.hits} מתוך ${doc.look.of}. הדירוג המהיר, עם אותו מספר בחירות באותם בקרים: ${doc.look.rankHits} מתוך ${doc.look.of}. הערך כאן הוא לדעת מתי לסמוך, ובכמה.`, `Looking back over ${doc.look.mornings} mornings (${dm(doc.look.from)}–${dm(doc.look.to)}): ${doc.look.hits} of ${doc.look.of}. The simple ranking, with the same number of picks on the same mornings: ${doc.look.rankHits} of ${doc.look.of}. The value here is knowing when to rely on a pick, and by how much.`)}</p> : null}
+      {mine.length ? (
+        <ul className="mt-3 grid gap-2">
+          {mine.map((x) => <li key={x.item} className="lx-card lx-rdr-item p-3 text-[14px] leading-6"><b>{L(`סיכוי ${x.said}%`, `${x.said}% chance`)}</b> · <a className="font-bold underline" target="_blank" rel="noopener nofollow" href={`https://www.aliexpress.com/item/${x.item}.html`}>{L(`מוצר ${x.item}`, `Item ${x.item}`)}</a> · {L(`${x.orders} הזמנות ב־30 יום · הבדיקה ב־${dm(x.due)}`, `${x.orders} orders in 30 days · checked on ${dm(x.due)}`)}</li>)}
+        </ul>
+      ) : doc ? (
+        <p className="mt-3 text-[15px] font-bold">{today ? L(`היום נחתמו ${today.n === 1 ? "קביעה חזקה אחת" : `${today.n} קביעות חזקות`}. ${today.n === 1 ? "היא נפתחת" : "הן נפתחות"} כאן ב־${dm(today.due)}, פגיעה או החטאה.`, `${today.n === 1 ? "One strong call was" : `${today.n} strong calls were`} sealed today, opening here on ${dm(today.due)}, hit or miss.`) : L("היום עוד שקט: הראדאר מדבר כאן רק מסיכוי של 50% ומעלה.", "Quiet today: the radar speaks here only from a 50% chance and up.")}</p>
+      ) : null}
+      {doc?.opened.length ? (
+        <>
+          <h3 className="mt-4 text-[16px] font-extrabold">{L("מה כבר נפתח", "Already opened")}</h3>
+          <ul className="mt-2 grid gap-2">
+            {doc.opened.slice(0, 8).map((x) => <li key={`${x.item}-${x.d}`} className="lx-card lx-rdr-item p-3 text-[14px] leading-6"><b>{x.grade === "HIT" ? L("✅ קרה", "✅ Came true") : L("✖️ החטאה", "✖️ A miss")}</b> · <span dir={x.name ? "ltr" : undefined}>{x.name || L(`מוצר ${x.item}`, `Item ${x.item}`)}</span> · {L(`נאמר ${x.said}% ב־${dm(x.d)} · הזמנות: ${x.orders} ואז ${x.after}`, `said ${x.said}% on ${dm(x.d)} · orders: ${x.orders}, then ${x.after}`)}</li>)}
+          </ul>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 function ThirtyDays({ board }) {
   const { L } = usePlainL();
   const s = scorecard(board, israelDay(new Date().toISOString()));
@@ -3049,6 +3100,7 @@ export function RadarPage({ routeLang = "he" }) {
           <div className="lx-wrap mt-6"><p className="rounded-2xl p-3 text-[15px] font-bold" style={{ background: "#ecfdf3", border: "1px solid #abefc6" }}>{L(`🎁 תקופת הניסיון החינמית פעילה: ${acc.daysLeft === 1 ? "נשאר יום אחד" : `נשארו ${acc.daysLeft} ימים`}.`, `🎁 Your free trial is on: ${enN(acc.daysLeft, "day", "days")} left.`)} <button type="button" className="underline" onClick={() => pick("plans")}>{L("למסלולים", "See the plans")}</button></p></div>
         ) : null}
         {gated ? <div className="lx-wrap mt-6"><AccessCard acc={acc} /></div> : null}
+        {board ? <div className="lx-wrap"><SB name="RadarSure" reset={rk}><RadarSure board={board} /></SB></div> : null}
         {board ? <div className="lx-wrap"><SB name="RelyToday" reset={rk}><RelyToday board={board} /></SB></div> : null}
         {/* #supply (the "demand ahead of supply" book) lands on the signals that now show it. */}
         <span id="supply" aria-hidden="true" />
