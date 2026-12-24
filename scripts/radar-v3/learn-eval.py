@@ -223,8 +223,29 @@ def lines(h, ms):
     return out
 
 
+def sheet(items, prices, last):
+    """This morning's sheet for the sealed learn duel (radar-v3/lib/learnDuel.js): item numbers and base orders only."""
+    out = {"d": dt.date.fromordinal(last).isoformat(), "pool": 0, "sides": {}}
+    for h in LINES:
+        t = sorted(table(items, prices, h), key=lambda r: (r[0], r[1]))
+        D, X = np.array([r[0] for r in t]), np.array([r[4] for r in t], dtype=float)
+        Y = np.array([-1 if r[5] is None else r[5] for r in t])
+        tr, live = np.where((D + h + 1 <= last) & (Y >= 0))[0][-MAX_TRAIN:], np.where(D == last)[0]
+        if len(tr) < MIN_TRAIN or Y[tr].sum() < 20 or len(live) < 60:
+            return None
+        s = scores(X, Y, tr, live, STRICT)
+        pick = lambda key: [[t[i][1], int(math.exp(X[i][FEATURES.index("log_orders")]) + 0.5)] for i in sorted(live.tolist(), key=key)[:K]]
+        out["pool"] = len(live)
+        out["sides"][f"learned{h}"] = pick(lambda i: (-s[i], -t[i][2], t[i][1]))
+        out["sides"]["ranking"] = pick(lambda i: (-t[i][2], t[i][1]))
+        print(f"learn sheet: {h} days, trained on {len(tr)} known outcomes ({int(Y[tr].sum())} grew)", flush=True)
+    return out
+
+
 def main():
-    d = sys.argv[1] if len(sys.argv) > 1 else "hunter-in"
+    making = len(sys.argv) > 1 and sys.argv[1] == "sheet"
+    args = sys.argv[2:] if making else sys.argv[1:]
+    d = args[0] if args else "hunter-in"
     items = json.load(open(os.path.join(d, "items.json")))
     try:
         raw = json.load(open(os.path.join(d, "prices.json")))
@@ -233,6 +254,12 @@ def main():
     raw = raw.get("ledger", raw) if isinstance(raw, dict) else {}
     prices = {k: [(day(r[0]), float(r[1])) for r in v if isinstance(r, list) and len(r) > 1 and r[1]] for k, v in raw.items() if k in items and isinstance(v, list)}
     last = max(r[-1][0] for r in map(rows_of, items.values()) if r)
+    if making:
+        made = sheet(items, prices, last)
+        with open(args[1], "w") as f:
+            json.dump(made, f)
+        print("learn sheet: made" if made else "learn sheet: too little known yet; none made")
+        return
     print(f"learn: {len(items)} measured items, {len(prices)} with a price record · a look back, never a sealed result", flush=True)
     longest = max(len(v) for v in items.values() if isinstance(v, list))
     print(f"learn: the longest series holds {longest} readings; {sum(len(v) == longest for v in items.values() if isinstance(v, list))} items hold that many", flush=True)

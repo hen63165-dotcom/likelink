@@ -271,6 +271,27 @@ jobs:
           if [ "$MISS_DUEL_WRITE" = "1" ] && [ -s hunter-out/missduel.enc ]; then
             gh release upload radar-v3 hunter-out/missduel.enc --clobber
           fi
+      # 🎓 The learn duel (radar-v3/lib/learnDuel.js, scripts/radar-v3/learn-duel.mjs; the owner, 24.12): the sealed forward
+      # test of the learn lab's finding — the simple ranking's 20 against an order learned from known outcomes, both from
+      # the radar's own readings (read only). The sheet's SHA-256 is printed here before any outcome; look only,
+      # encrypted; only main's morning run keeps it.
+      - name: The learn duel
+        if: ${{ !contains(github.event.head_commit.message, '[probe]') && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          LEARN_DUEL_WRITE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && '1' || '' }}
+        run: |
+          gh release download radar-v3 --dir hunter-out --pattern learnduel.enc --clobber || echo "learn duel: no file of its own yet"
+          pip install --quiet scikit-learn==1.5.2
+          python3 scripts/radar-v3/learn-eval.py sheet hunter-in "$RUNNER_TEMP/learn-sheet.json"
+          node scripts/radar-v3/learn-duel.mjs hunter-in hunter-out "$RUNNER_TEMP/learn-sheet.json"
+          if [ "$LEARN_DUEL_WRITE" = "1" ] && [ -s hunter-out/learnduel.enc ]; then
+            gh release upload radar-v3 hunter-out/learnduel.enc --clobber
+          fi
       # 🎯 "The radar is sure" (src/lib/radar/sureVoice.js; the owner, 23.12): the frozen radar's own sealed 3-day chances
       # at 50% and over (read only, no network). An open call stays in the encrypted book; the public file carries
       # counts and grading days, and names a call only once it is graded, hit or miss. Main's morning run keeps it.
