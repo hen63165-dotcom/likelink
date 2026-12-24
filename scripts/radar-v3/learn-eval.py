@@ -116,6 +116,57 @@ def sign_p(w, l):
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(w, l) + 1)) / 2 ** n) if n else None
 
 
+# The audit (written after the first reading, run 51473058807, to try to break it): a stored series may be trimmed as
+# it grows, so how long it is could whisper about its future; `strict` drops every fact that rests on that length, and
+# `readings` leaves the store's prices out as well.
+STRICT = [i for i, f in enumerate(FEATURES) if f not in ("readings", "age", "leaving", "older_pace")]
+READINGS = [i for i in STRICT if not FEATURES[i].startswith("price")]
+
+
+def fnv(s):
+    h = 0x811C9DC5
+    for ch in s:
+        h = ((h ^ ord(ch)) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def scores(X, Y, tr, at, cols):
+    m = HistGradientBoostingClassifier(max_iter=150, learning_rate=0.06, max_leaf_nodes=15, min_samples_leaf=40, l2_regularization=5, random_state=0)
+    A = X[:, cols]
+    use = np.array([len(np.unique(c[~np.isnan(c)])) > 1 for c in A[tr].T])  # a fact nobody had yet teaches nothing
+    return dict(zip(at.tolist(), m.fit(A[tr][:, use], Y[tr]).predict_proba(A[at][:, use])[:, 1].tolist()))
+
+
+def audit(items, prices, h, last):
+    """The strict orders on the whole pool as run live (an unread pick is no hit), and on a 400-item sample a morning."""
+    t = sorted((r for r in table(items, prices, h) if r[0] + h <= last), key=lambda r: (r[0], r[1]))
+    D, X = np.array([r[0] for r in t]), np.array([r[4] for r in t], dtype=float)
+    Y = np.array([-1 if r[5] is None else r[5] for r in t])
+    ms = []
+    for n in sorted(set(D.tolist())):
+        tr, live = np.where((D + h + 1 <= n) & (Y >= 0))[0][-MAX_TRAIN:], np.where(D == n)[0]
+        if len(tr) < MIN_TRAIN or (Y[live] >= 0).sum() < 60 or Y[tr].sum() < 20:
+            continue
+        s = {"strict": scores(X, Y, tr, live, STRICT), "readings": scores(X, Y, tr, live, READINGS)}
+        iso = dt.date.fromordinal(n).isoformat()
+        sample = sorted(live.tolist(), key=lambda i: fnv(f"{iso}|{t[i][1]}"))[:400]
+        row = {"n": n}
+        for name, pool in (("pool", live.tolist()), ("sample", sample)):
+            tops = {"ranking": sorted(pool, key=lambda i: (-t[i][2], t[i][1]))[:K], **{k: sorted(pool, key=lambda i: (-v[i], -t[i][2], t[i][1]))[:K] for k, v in s.items()}}
+            row[name] = {k: (int((Y[v] == 1).sum()), int((Y[v] >= 0).sum()), [t[i][1] for i in v]) for k, v in tops.items()}
+        ms.append(row)
+    late = ms[len(ms) // 2:]
+    for name in ("pool", "sample"):
+        for part, set_ in (("earlier half", ms[:len(ms) // 2]), ("later half", late), (f"later half, every {h + 1}th", late[::h + 1])):
+            for side in ("ranking", "strict", "readings"):
+                a, b = (sum(m[name][side][j] for m in set_) for j in (0, 1))
+                w = sum(m[name][side][0] > m[name]["ranking"][0] for m in set_)
+                l = sum(m[name][side][0] < m[name]["ranking"][0] for m in set_)
+                p = sign_p(w, l)
+                u = len({i for m in set_ for i in m[name][side][2]})
+                print(f"  audit {h} days · {name.ljust(6)} · {part} · {side.ljust(8)} {a} hits of {K * len(set_)} named, {b} read, {u} different products" + ("" if side == "ranking" else f" · won {w} lost {l} (p {'-' if p is None else round(p, 4)})"), flush=True)
+
+
 def run(items, prices, h, last):
     t = table(items, prices, h)
     t = [r for r in t if r[0] + h <= last]
@@ -129,11 +180,8 @@ def run(items, prices, h, last):
         te = np.where((D == n) & (Y >= 0))[0]
         if len(tr) < MIN_TRAIN or len(te) < 60 or Y[tr].sum() < 20:
             continue
-        m = HistGradientBoostingClassifier(max_iter=150, learning_rate=0.06, max_leaf_nodes=15, min_samples_leaf=40, l2_regularization=5, random_state=0)
         live = np.where(D == n)[0]
-        use = np.array([len(np.unique(c[~np.isnan(c)])) > 1 for c in X[tr].T])  # a fact nobody had yet teaches nothing
-        s_live = m.fit(X[tr][:, use], Y[tr]).predict_proba(X[live][:, use])[:, 1]
-        s = dict(zip(live.tolist(), s_live.tolist()))
+        s = scores(X, Y, tr, live, list(range(len(FEATURES))))
         rank = sorted(te.tolist(), key=lambda i: (-t[i][2], t[i][1]))
         orders = {"ranking": rank, "misses": [i for i in rank if not t[i][3]],
                   "learned": sorted(te.tolist(), key=lambda i: (-s[i], -t[i][2], t[i][1])),
@@ -186,6 +234,10 @@ def main():
     prices = {k: [(day(r[0]), float(r[1])) for r in v if isinstance(r, list) and len(r) > 1 and r[1]] for k, v in raw.items() if k in items and isinstance(v, list)}
     last = max(r[-1][0] for r in map(rows_of, items.values()) if r)
     print(f"learn: {len(items)} measured items, {len(prices)} with a price record · a look back, never a sealed result", flush=True)
+    longest = max(len(v) for v in items.values() if isinstance(v, list))
+    print(f"learn: the longest series holds {longest} readings; {sum(len(v) == longest for v in items.values() if isinstance(v, list))} items hold that many", flush=True)
+    for h in LINES:
+        audit(items, prices, h, last)
     for h in LINES:
         for x in lines(h, run(items, prices, h, last)):
             print(x, flush=True)
