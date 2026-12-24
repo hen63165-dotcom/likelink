@@ -6015,6 +6015,42 @@
     },
     "importSource": "aliexpress-trend-board",
     "originalPrice": 777.28
+   },
+   {
+    "id": "ae-1005013342370171",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "פח אשפה חכם לשנת",
+    "storeTitle": "פח אשפה חכם חדש לשנת 2026, בנפח 12 ליטר, בעל קיבולת גדולה, עם חיישן, מתאים למטבח ולחדר האמבטיה, כולל מכסה אטום.",
+    "category": "Home",
+    "kind": "home",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/S7fed9bf50287479b8c3485df366d86d5g.jpg",
+    "affiliateUrl": "https://s.click.aliexpress.com/s/pyFri10M6ltAv61YZY9TfrxiDaaFXRreuZWJMeLtD8jig1wPxn51K2eq59ds8iT5Wl5L3w5KJyrl7SjOO3B0oJ0Xjwnc7n8AQA7gf5qnT4sCyU05LNms9JvyWQNFHNKtzBcoBpSguMg3UBR1FOODkmGTloXosMhqhnKgzzuJPYPxewVvzupiAiKSJA5SK0iQRxmaQ7UPG0AP2HC7uLitVpvXIfjMl7RnsnN7B8FrGfP9TWP7emQeaXV90Bp9fLEiLe5mOF3ZxRkgXTxDel4NhdR1WLVYSoygR9Mm1fajL9UmwmCVRVHwLPp0N3CmxF7NZM4l7FuH4q2ISxgKJVMMpJdKpD1uqLYRJnGpoRWN8qMahDKxD22XzMFAKqA6pElQwWWP7TRMbFGX5s9gS23YEAGemgSabyCtpIfmRGi38xPm8F3AnkCRB9dpyuKG7P7f8xu30KQVgDkw1JtKyg6UqEyvSxYjVuR8RZxF1v1hWlXmhVUfowmxtfouBAwtVkLg1fiMGgEtjvTYWxPktaMs9ZhK6CEw07ls7G7uie6NSc5sTeRmgEsdafyDdFcowPjzDySm8OLqiWm2TpX8o5gscxXjcprucqSFwMoZMDRsjxz6GQPfXOXCTyW3ksC6wen4ysfJ4BYSXXooFSHwjftFTHXOxJgHKORf0HEty1qKwAaDQj7y5PAUTbi2O6F1aUBCeamjZwQ7By3Ww8z777kXKun2JOt0NG6yqqwVz65NLAf7Y8Tj0Gxf66l4yJqwYqpD3AZS4cB6UZtNaPlRAaW8qjBfF87aM56bEcQXioUZ6fvxLis134DDQYNGDMsapAHJ4QH2zaqs7yYdVUzoa8TShCXRB5uSa5xr6PfcGBNIAf2DwohKnOOI39iK1dtO8F75QJabneq7vXssqGe2Hk7g7pHPYrm5bCeHblwrOh5CcLqHF1r68qSZ0D1mGN41k1ZCPwNXvJtUGiRDA3mnVOrXAU2FCMODmvYTlexrTXTHVDrlko8IpncDItQaaxCAZzkxyrGhhlpI",
+    "aliexpressId": "1005013342370171",
+    "price": 39,
+    "currency": "ILS",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-24T07:48:29.842Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/S7fed9bf50287479b8c3485df366d86d5g.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sdc8f3ef0c7dc495d90ad9ebd53495356i.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sfefeeba97b114be8b8bc72d6f19be4729.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sdf94f5ab022e4b59ae0f96a8f8eee21fr.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Seef366e597194b7dbc60ce36df3615bdG.jpg"
+    ],
+    "createdAt": 1798098509842,
+    "updatedAt": 1798098509842,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005013342370171",
+     "itemUrl": "https://he.aliexpress.com/item/1005013342370171.html?pdp_npi=6%40dis%21ILS%2181.98%2139.00%21%21%21162.70%2177.40%21%400b8ded7b17980985106027354e0f64%2112000060904738284%21affd%21IL%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-24T07:48:29.842Z"
+    },
+    "importSource": "aliexpress-trend-board",
+    "originalPrice": 81.98
    }
   ],
   "marketplace:marketers": [
