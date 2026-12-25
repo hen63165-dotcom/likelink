@@ -39,7 +39,7 @@ try {
     const at = new URL(page.url());
     say(at.hostname === "www.paypal.com", `${plan}_${period} (₪${price}): ${at.hostname === "www.paypal.com" ? "reached PayPal" : await text("[data-msg]")}`);
     await page.waitForLoadState("domcontentloaded").catch(() => {});
-    await rest(6000);
+    await page.waitForFunction(() => (document.body?.innerText || "").length > 80, null, { timeout: 25_000 }).catch(() => {});
     const body = await page.locator("body").innerText().catch(() => "");
     console.log(`     PayPal's page: title "${(await page.title()).slice(0, 60)}", ${body.length} characters, error words: ${/something went wrong|can.t process|not available|לא ניתן|שגיאה/i.test(body)}`);
     await page.goto(`${home}?paypal=cancel`, { waitUntil: "networkidle", timeout: 60_000 });
