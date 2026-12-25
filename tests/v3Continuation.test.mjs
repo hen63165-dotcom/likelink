@@ -88,3 +88,26 @@ test("candidate gate waits for completion and fails on missing rival observation
   sheets[day(0)].grade.ranking.unread=1;
   assert.equal(summary({sheets},day(63)).replicationCandidate,false);
 });
+
+import {checkHistory} from "../scripts/radar-v3/learn-duel.mjs";
+import {LEARN_DUEL} from "../radar-v3/lib/learnDuel.js";
+test("a missing download, invalid history or stale radar must not replace the sealed release",()=>{
+  const {source}=fixture();
+  source.sides.learned7=source.sides.learned3;
+  source.hash=createHash("sha256").update(duelText(source,{rules:LEARN_DUEL})).digest("hex");
+  const book={v:LEARN_DUEL.version,sheets:{[source.d]:source}};
+  assert.doesNotThrow(()=>checkHistory(book,day(0)));
+  for(const bad of [undefined,{}, {...book,sheets:{}},{...book,v:"unexpected"}])
+    assert.throws(()=>checkHistory(bad,day(1)));
+  assert.throws(()=>checkHistory(book,day(-1)));
+  source.sides.ranking[0][1]++;
+  assert.throws(()=>checkHistory(book,day(1)));
+});
+test("best possible gap counts actual pending swaps and never assumes a repeat day",()=>{
+  const {source,items}=fixture();
+  const b=advance(null,source,items,day(0),seal);
+  assert.equal(summary(b,day(0)).maxRankingDelta,300);
+  assert.equal(summary(b,day(59)).maxRankingDelta,10);
+  const done=advance(b,null,{},day(4),seal);
+  assert.equal(summary(done,day(63)).maxRankingDelta,-20);
+});

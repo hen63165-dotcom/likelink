@@ -103,6 +103,13 @@ export function summary(book,day) {
     }
     ref.lowerDelta=out.continuation.hits-ref.hits-ref.unread;
   }
+  // Upper bound, never a prediction. Credit every pending swap and all
+  // five possible replacements on each future morning as net wins.
+  const remaining=Math.max(0,Math.min(TRIAL.days,TRIAL.days-offset(day)-(book.sheets[day]?1:0)));
+  const pending=rows.filter(s=>!s.grade).reduce((n,s)=>n+s.sides.continuation
+    .filter(([id],i)=>id!==s.sides.ranking[i][0]).length,0);
+  out.pendingSwaps=pending;
+  out.maxRankingDelta=out.ranking.lowerDelta+pending+5*remaining;
   out.status=offset(day)<TRIAL.days+3?"measuring":done.length===TRIAL.days?"complete":"incomplete";
   out.replicationCandidate=out.status!=="complete" ? null :
     out.ranking.lowerDelta>=60 && out.learned3.lowerDelta>0 &&
