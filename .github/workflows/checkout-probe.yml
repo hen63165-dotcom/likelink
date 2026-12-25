@@ -1,0 +1,28 @@
+name: Checkout probe
+# Walks the live checkout in a real browser up to PayPal's own page, never past it: a test account with a virtual
+# passkey, each paid plan's button, back without paying, the account deleted (scripts/audit/checkout-probe.mjs).
+# Nothing is charged. By hand, or on a push to a branch that changes the probe itself.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["scripts/audit/checkout-probe.mjs", ".github/workflows/checkout-probe.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: checkout-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Playwright module (the browser comes with the image)
+        run: npm install --prefix /tmp/pw --no-audit --no-fund playwright@1.56.1 >/dev/null
+      - name: Walk the live checkout, without paying
+        env:
+          PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright
+        run: node scripts/audit/checkout-probe.mjs
