@@ -126,6 +126,8 @@ export function listedFromSnapshot(doc) {
 // `catalog`: the catalog doc to publish (the build passes the copy merged with
 // the live cloud, scripts/catalog/live-catalog.mjs); without it, the copy alone.
 export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "public/snapshot/kv.json"), origin = CANONICAL_ORIGIN, now = new Date(), catalog = null, radarBoard = null } = {}) {
+  // Serve the same matching rules as /magic on the standalone deal check.
+  if (existsSync(join(dist, "deal-check.html"))) writeFileSync(join(dist, "receipt-match.js"), readFileSync(join(ROOT,"src/lib/growth/openReceipt.js")));
   const shellPath = join(dist, "index.html");
   if (!existsSync(shellPath) || (!catalog && !existsSync(snapshot))) return { pages: 0, skipped: true };
   const shell = readFileSync(shellPath, "utf8");
@@ -173,7 +175,7 @@ export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "pu
     writeFileSync(redirectsPath, at >= 0 ? text.slice(0, at) + block + text.slice(at) : `${text}\n${block}`);
   }
   const today = now.toISOString().slice(0, 10);
-  const paths = ["/", "/shop", "/discover", "/products", "/creators", "/reels", "/trends", "/collections", "/deals", "/guide", ...GUIDE_CHECK_PATHS, ...SALE_PATHS, "/size", "/magic", "/early", "/radar", "/en/radar", "/ledger", "/radar-pro", "/join", "/keys", "/api-keys", "/pricing", "/legal",
+  const paths = ["/", "/shop", "/discover", "/products", "/creators", "/reels", "/trends", "/collections", "/deals", "/guide", ...GUIDE_CHECK_PATHS, ...SALE_PATHS, "/size", "/magic", "/early", "/deal-check", "/radar", "/en/radar", "/ledger", "/radar-pro", "/join", "/keys", "/api-keys", "/pricing", "/legal",
     ...creators.map((c) => `/u/${c.slug}`), ...products.map(({ product }) => `/p/${product.id}`)];
   writeFileSync(join(dist, "sitemap-static.xml"), sitemapXml(origin, paths, today));
   return { pages: products.length, urls: paths.length };

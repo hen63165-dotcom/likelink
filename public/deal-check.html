@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LikeLink · בדיקת כדאיות | Deal check</title>
+<meta name="description" content="בחירות הרדאר, הזמנות ועלויות לעסקה אחת. Inspect historical radar selections and estimate unit economics.">
+<link rel="canonical" href="https://likelink.ai/deal-check">
+<link rel="alternate" type="application/json" href="/early.json">
+<link rel="stylesheet" href="/deal-check.css">
+<script type="module" src="/deal-check.js"></script>
+</head>
+<body>
+<header><a id="home" href="/" dir="ltr">LikeLink <span>Radar</span></a><a id="language" href="?lang=en">English</a></header>
+<main>
+<h1 data-en="Is this deal worth testing?">האם כדאי לנסות למכור את המוצר?</h1>
+<p data-en="Explore a published radar pick and estimate what one sale would leave you.">בחרו פריט מגיליון שפורסם וחשבו כמה יישאר ממכירה אחת.</p>
+<noscript>החישוב זמין עם JavaScript · <a href="/early">לתוצאות הפתוחות · Open results</a></noscript>
+<div class="grid">
+<section>
+<h2 data-en="Order history">היסטוריית הזמנות</h2>
+<label for="pick" data-en="Latest open selection for each listing">הבחירה הפתוחה האחרונה לכל פריט</label>
+<select id="pick" disabled><option data-en="Loading…">טוען…</option></select>
+<p id="status" role="status"></p>
+<div id="evidence" hidden>
+<p><a id="listing" rel="nofollow noopener noreferrer" data-en="View listing on AliExpress">לפריט באליאקספרס</a></p>
+<table><caption data-en="Store orders in the trailing 30 days">הזמנות בחנות ב־30 הימים שקדמו למדידה</caption>
+<thead><tr><th scope="col" data-en="Reading">מדידה</th><th scope="col" data-en="Date">תאריך</th><th scope="col" data-en="Orders">הזמנות</th></tr></thead><tbody></tbody></table>
+<p id="targets"></p>
+<p class="small" data-en="Source: LikeLink’s AliExpress readings. The selection matches the file’s fingerprint. Later counts are separate. A dash means a reading is missing or pending.">מקור הנתונים הוא מדידות LikeLink באליאקספרס. הבחירה תואמת לטביעת האצבע בקובץ. מדידות ההמשך נפרדות. קו מציין מדידה חסרה או שעדיין ממתינים לה.</p>
+<div class="links"><a class="primary" id="check" rel="nofollow" data-en="Check current offer">בדיקה עדכנית בחנות</a><a id="sheet" data-en="Original sheet (Hebrew)">לגיליון המקורי</a></div>
+<p><button type="button" id="share" data-en="Copy link to latest public record">העתקת קישור לרישום הציבורי האחרון</button></p>
+<input id="manual" readonly hidden aria-label="Public link / קישור ציבורי">
+<p id="copied" role="status"></p>
+</div>
+<a href="/early" data-en="All selections and misses (Hebrew)">לכל הבחירות והפספוסים</a>
+</section>
+<section>
+<h2 data-en="Estimate per sale">חישוב למכירה אחת</h2>
+<p class="small" data-en="Use one currency. Include taxes, returns and fees in costs. Enter 0 where relevant. Your figures stay on this device.">הזינו סכומים באותו מטבע. כללו מסים, החזרות ועמלות בהוצאות. אם הוצאה אינה חלה הזינו 0. המספרים נשארים במכשיר.</p>
+<div id="inputs">
+<label><span data-en="Sale price">מחיר מכירה</span><input id="sale" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+<label><span data-en="Product cost">עלות המוצר</span><input id="cost" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+<label><span data-en="Shipping and duties">משלוח ומכס</span><input id="ship" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+<label><span data-en="Other costs">שאר ההוצאות</span><input id="extra" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+<label><span data-en="Ads per sale">פרסום למכירה</span><input id="ads" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+</div>
+<output id="result" aria-live="polite"></output>
+<button type="button" id="reset" data-en="Clear figures">ניקוי הסכומים</button>
+<p class="small" data-en="An estimate using your inputs only. Check the variant, delivery, fees and final checkout price before committing.">זה אומדן לפי ההנחות שלכם בלבד. לפני התחייבות בדקו את הדגם, מועד האספקה, העמלות והמחיר הסופי בקופה.</p>
+</section>
+</div>
+<nav aria-label="LikeLink">
+<a href="/magic" data-en="Check another product">בדיקת מוצר אחר</a>
+<a href="/magic#smart-link" data-en="Creator links">קישורים ליוצרות וליוצרים</a>
+<a href="/api-keys" data-en="Developer API and MCP">ממשקי API ו־MCP</a>
+<a href="/early.json" data-en="Public data (JSON)">נתונים פתוחים (JSON)</a>
+<a id="plans" href="/v2-account" data-en="Radar account">החשבון ברדאר</a>
+</nav>
+</main>
+</body></html>

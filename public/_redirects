@@ -36,6 +36,7 @@
 /media/studio/*  https://hen63165-dotcom.github.io/likelink/media/studio/:splat  200
 /media/studio3d/*  https://hen63165-dotcom.github.io/likelink/media/studio3d/:splat  200
 /radar/board.json  https://hen63165-dotcom.github.io/likelink/radar/board.json  200
+/deal-check  /deal-check.html  200
 /early.json  https://hen63165-dotcom.github.io/likelink/radar/early.json  200
 /early  https://hen63165-dotcom.github.io/likelink/early.html  200
 /decisions.json  https://hen63165-dotcom.github.io/likelink/radar/decisions.json  200
