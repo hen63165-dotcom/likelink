@@ -14,3 +14,12 @@ test("unit economics preserve cents, pre-ad losses and zero margin",()=>{
   assert.equal(estimate(["10","10","1","2","0"]).beforeAds,-3);
   assert.equal(estimate(["0.30","0.10","0.20","0","0"]).remaining,0);
 });
+
+import { readFileSync } from "node:fs";
+test("deal page provides every required control, exactly once",()=>{
+  const js=readFileSync("public/deal-check.js","utf8");
+  const html=readFileSync("public/deal-check.html","utf8");
+  for(const [,id] of js.matchAll(/\$\("([\w-]+)"\)/g)){
+    assert.equal(html.split(`id="${id}"`).length,2,id);
+  }
+});
