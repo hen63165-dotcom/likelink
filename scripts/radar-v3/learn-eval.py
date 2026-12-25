@@ -263,6 +263,10 @@ def main():
     print(f"learn: {len(items)} measured items, {len(prices)} with a price record · a look back, never a sealed result", flush=True)
     longest = max(len(v) for v in items.values() if isinstance(v, list))
     print(f"learn: the longest series holds {longest} readings; {sum(len(v) == longest for v in items.values() if isinstance(v, list))} items hold that many", flush=True)
+    # Research runner only, after the sheet mode return. Separate replay,
+    # fixed before its first run. Never writes to the sealed duel.
+    from measured_gain import audit as measured_audit
+    measured_audit(items, rows_of, HistGradientBoostingClassifier)
     for h in LINES:
         audit(items, prices, h, last)
     for h in LINES:
