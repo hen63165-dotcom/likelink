@@ -1,3 +1,4 @@
+import { TRIAL, advance, summary } from "../../radar-v3/lib/continuation.js";
 // 🎓 The learn duel on the runner (radar-v3/lib/learnDuel.js): every morning seals the simple ranking's 20 and the
 // learned order's 20 (made beside it by learn-eval.py from the radar's own readings, no network), and grades the
 // sheets that are due. Its own encrypted file; the log prints the sheet's SHA-256 and counts, never an item.
@@ -40,10 +41,24 @@ function main() {
   }
   for (const l of learnLines(book)) console.log(l);
   if (!write) return;
+  // Independent experiment, stored alongside the existing encrypted record.
+  // A retry may grade existing sheets but can never backfill a prediction.
+  let trialLog;
+  try {
+    const source=book.sheets?.[day];
+    const digest=(sheet,rule)=>createHash("sha256").update(duelText(sheet,{rules:rule})).digest("hex");
+    if(source && digest(source,rules)!==source.hash) throw Error("source mismatch");
+    const today=new Date().toISOString().slice(0,10);
+    const trial=advance(book.continuation,day===today?source:null,items,day,s=>digest(s,TRIAL));
+    const hash=trial.sheets[day]?.hash;
+    trialLog=`continuation-1 ${day} sha256 ${hash??"no new sheet"} · ${JSON.stringify(summary(trial,day))}`;
+    book={...book,continuation:trial};
+  } catch { console.log("continuation-1: check failed, no trial update"); }
   const text = JSON.stringify(book);
   const sealed = sealStrong({ "learnduel.json": text }, keys[0].key);
   if (openAny(sealed, keys).files["learnduel.json"] !== text) throw new Error("learn duel file did not survive its own seal");
   writeFileSync(file, sealed);
+  if(trialLog) console.log(trialLog);
   console.log(`learn duel: kept (${Object.keys(book.sheets || {}).length} sheets, encrypted)`);
 }
 
