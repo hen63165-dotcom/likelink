@@ -1,3 +1,4 @@
+import { guardHtml } from "./paceGuard.js";
 import { trialHtml } from "./repeatTrial.js";
 // 🧾 The early receipts (the owner, 12.12: "כן תבנה את הדף ותמזג"; before it the hunter's race was look only).
 //
@@ -145,6 +146,7 @@ ul{padding:0 18px}li{margin:4px 0}a{color:inherit}
 <p>עודכן: <time datetime="${esc(day)}" data-updated>${esc(day)}</time>${r?.since ? ` · גיליונות חתומים מאז ${dm(r.since)}` : ""} · <a href="${EARLY_HOME}/early.json">הקובץ לכלים ולמפתחים</a></p>
 <h2>התוצאות עד היום, כמו שהן</h2>
 ${(r?.sheets || []).length && tot ? tot : '<p class="st">הגיליון החתום הראשון בדרך.</p>'}
+${guardHtml(r?.sheets || [])}
 ${trialHtml(r?.sheets || [])}
 <h2>גיליונות שנפתחו</h2>
 ${opened || '<p class="st">הגיליון הראשון נפתח שבוע אחרי החתימה שלו.</p>'}
