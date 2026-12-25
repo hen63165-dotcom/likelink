@@ -350,9 +350,8 @@ export function homeJsonLd() {
       {
         "@type": "SoftwareApplication", "@id": `${SITE}/#radar`, name: "LikeLink Radar V2", applicationCategory: "BusinessApplication", operatingSystem: "Web", url: `${SITE}/`, inLanguage: ["he", "en"], publisher: { "@id": `${SITE}/#org` },
         description: `${HOME.lead} ${HOME.sentence} ${HOME.graded}`,
-        // The paid predictions are sold only once the public record proves an edge (the owner, 17.12); until then
-        // the structured data offers what is open to everyone today.
-        offers: [offer("Free", 0)],
+        // The paid plans are open (the owner, 25.12: "תפתח לי את התשלומים באתר עכשיו"), so the data names their prices.
+        offers: [offer("Free", 0), offer("Pro · חודשי", HOME_PLANS.pro.m, "P1M"), offer("Pro · שנתי", HOME_PLANS.pro.y, "P1Y"), offer("Business · חודשי", HOME_PLANS.biz.m, "P1M"), offer("Business · שנתי", HOME_PLANS.biz.y, "P1Y")],
       },
       {
         "@type": "Dataset", "@id": `${SITE}/#ledger`, name: "LikeLink Radar V2 · ספר התחזיות החתום", url: `${SITE}/v2`, creator: { "@id": `${SITE}/#org` }, isAccessibleForFree: true, inLanguage: "he", temporalCoverage: `${V2_START_DAY}/..`,

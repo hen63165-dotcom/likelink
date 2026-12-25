@@ -53,7 +53,7 @@ function paint() {
   for (const b of $$("[data-period]")) b.setAttribute("aria-pressed", String(b.dataset.period === period));
   $("[data-billing-note]").textContent = me?.billing?.on
     ? `התשלום ב־PayPal. נותרו ${nf.format(me.billing.seatsLeft)} מקומות במחזור הראשון.${seats ? ` במסלול Business פנויים ${nf.format(seats.left)} מושבים מתוך ${nf.format(seats.cap)}.` : ""}`
-    : "תחזיות הרדאר נמכרות רק אחרי שהרקורד הציבורי שלו מוכיח יתרון. עד אז כל מעטפה נפתחת לכולם ביום הפתיחה שלה.";
+    : open ? "התשלום פתוח, דרך PayPal ובשקלים. פותחים חשבון בתחילת העמוד, ובוחרים כאן מסלול." : "הרכישה נפתחת בעמוד הזה. המחירים בשקלים, כולל הכול.";
 }
 
 const canBuy = () => Boolean(me && me.billing?.on && me.account.tier === "free");
@@ -146,8 +146,11 @@ function show(data) {
 
 // The Business seats, live from the server (counts only; null when unread, then nothing is said about them).
 let seats = null;
+// Whether the paid plans are open now, for a visitor who has no account yet.
+let open = false;
 async function loadSeats() {
   const r = await api("/plans");
+  open = r.status === 200 && r.data?.on === true;
   seats = r.status === 200 && r.data?.businessSeats && Number.isInteger(r.data.businessSeats.left) ? r.data.businessSeats : null;
 }
 
@@ -250,7 +253,12 @@ $("[data-logout-all]").addEventListener("click", async () => { await api("/auth/
   const back = new URLSearchParams(location.search).get("paypal");
   dealer();
   await load();
-  if (back === "cancel") msg("התשלום ב־PayPal לא הושלם. שום דבר לא חויב.");
+  if (back === "cancel") {
+    // The page has just read PayPal's own word (load → /me). A subscription still waiting was never approved: it is
+    // released, so the person can choose a plan again at once instead of waiting an hour.
+    if (me?.account?.tier === "free" && me.subscriptions.some((s) => s.status === "PENDING") && !me.subscriptions.some((s) => s.status === "ACTIVE")) { await api("/billing/cancel", { method: "POST", body: {} }); await load(); }
+    msg("התשלום ב־PayPal לא הושלם. שום דבר לא חויב.");
+  }
   if (back === "ok") {
     msg("PayPal מאשר את התשלום. הגישה נפתחת ברגע שהאישור מגיע.");
     for (let i = 0; i < 9 && me?.account?.tier === "free"; i++) { await new Promise((r) => setTimeout(r, 10_000)); await load(); }
