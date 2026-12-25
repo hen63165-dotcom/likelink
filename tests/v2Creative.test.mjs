@@ -220,7 +220,7 @@ test("the function's side: files on its own release, quiet hours equal to the fe
 });
 
 test("the visuals: an envelope, a blurred locked card with its countdown, the stamp, a relative chart, the trap sign", async () => {
-  const { visualHtml } = await import("../scripts/radar-v2/creative.mjs");
+  const { heb, visualHtml } = await import("../scripts/radar-v2/creative.mjs");
   const hit = { d: "2026-11-30", h: 3, pct: 32, line: 10 };
   const trap = { d: "2026-11-30", h: 3, pct: 4, line: 10 };
   for (const v of ["envelope", "stamp", "question", "cta", "trap"]) assert.match(visualHtml(v, {}), /^<svg class="vis/);
@@ -228,6 +228,16 @@ test("the visuals: an envelope, a blurred locked card with its countdown, the st
   assert.doesNotMatch(visualHtml("blur", {}, {}), /עוד/, "no countdown without a measured number of days");
   assert.match(visualHtml("curve", { hit }), /אחרי 3 ימים/);
   assert.match(visualHtml("curve", { trap }), /stroke-dasharray="10 8"/, "the trap's chart draws its line");
+  // 24.12: a rise of 17% was drawn as a fall; the bars keep their true ratio and time runs from the right.
+  const bar = (svg, k) => { const m = new RegExp(`data-bar="${k}" x="(\\d+)" y="([\\d.]+)" width="80" height="([\\d.]+)"`).exec(svg); return { x: +m[1], h: +m[3] }; };
+  for (const pct of [4, 17, 60, 200]) {
+    const svg = visualHtml("curve", { hit: { h: 3, pct } });
+    assert.ok(Math.abs(bar(svg, "after").h / bar(svg, "base").h - (1 + pct / 100)) < 0.02, `${pct}% is drawn as ${pct}%`);
+    assert.ok(bar(svg, "base").x > bar(svg, "after").x, "the seal's day on the right");
+  }
+  const fell = visualHtml("curve", { trap: { h: 3, pct: -20, line: 10 } });
+  assert.ok(bar(fell, "after").h < bar(fell, "base").h, "a fall is drawn as a fall");
+  assert.equal(heb("רדאר V2: 7 מתוך 10"), "רדאר <bdi>V2</bdi>: 7 מתוך 10");
   assert.equal(visualHtml("curve", {}), "", "no chart without a graded claim");
   for (const v of ["envelope", "blur", "stamp", "curve", "trap"]) assert.doesNotMatch(visualHtml(v, { hit }, { countdown: 2 }).replace(/font-weight/g, ""), /weight|threshold|score/i);
 });
