@@ -665,6 +665,7 @@ function RadarDoors() {
               <a href="/ledger" className="ll-sig-action ll-sig-secondary"><ShieldCheck size={18} aria-hidden="true" />{L("ספר ההוכחות", "Proof ledger")}</a>
               <a href="/trends" className="ll-sig-action ll-sig-secondary">{L("למציאות ולטרנדים", "Discover trends & finds")} <ChevronLeft size={18} aria-hidden="true" /></a>
             </div>
+            <p className="ll-sig-footnote"><a className="underline font-bold" href={L("/deal-check?lang=he", "/deal-check?lang=en")}>{L("דוגמה אמיתית מהרדאר וחישוב כדאיות", "Explore a real radar pick and estimate your costs")}</a></p>
             <p className="ll-sig-footnote">{L("מבוסס על מדידות. כשאין מספיק מידע, אומרים זאת.", "Based on measurements. When evidence is insufficient, we say so.")}</p>
           </div>
           {/* Brand illustration only: no points, numbers, status or implied live reading. */}

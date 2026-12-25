@@ -109,7 +109,8 @@ function recentChecks(sheets) {
     const name = esc(p.name || `פריט ${p.item}`);
     return `<li><strong><bdi>${name}</bdi></strong>
 <span>הזמנות ${after ? "מ־" : ""}${Number.isFinite(p.base) ? p.base : "—"}${after} · ${result?.grade === "UNREAD" ? "מדידה חסרה" : label}</span>
-<a rel="nofollow" href="${checkUrl(p.item)}" aria-label="בדיקה עדכנית של ${name}">לבדיקת המוצר היום</a></li>`;
+<a rel="nofollow" href="${checkUrl(p.item)}" aria-label="בדיקה עדכנית של ${name}">לבדיקת המוצר היום</a>
+<a href="/deal-check?lang=he&amp;item=${p.item}">לחישוב כדאיות ושיתוף</a></li>`;
   }).join("");
   return `<section class="c" id="recent"><h2>מה קרה לבחירות הרדאר מ־${dm(latest.d)}?</h2>
 <p class="sm">הגיליון האחרון שנפתח עם פריטי רדאר. משווים את מונה ההזמנות ל־30 יום ביום הבחירה ובבדיקת שלושת הימים. יעד הפגיעה הוא עלייה של 10% לפחות. הבדיקה העדכנית נפרדת מהציון ההיסטורי.</p>

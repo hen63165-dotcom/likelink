@@ -574,6 +574,7 @@ function RadarReceipt({ id }) {
       <p><bdi>{entry.day}</bdi> · {entry.base} {L("ביום הבחירה", "at selection")}</p>
       {entry.readings.map(r => <p key={r.h}><bdi>{r.day}</bdi> · {r.orders} {L("בבדיקת ההמשך", "at follow-up")}</p>)}
       <p className="lx-mute">{L("פרטי הבחירה תואמים לטביעת האצבע שבקובץ. מדידות ההמשך נפרדות.", "Selection matches the file’s fingerprint. Follow-up readings are separate.")}</p>
+      <p><a className="underline font-bold" href={`/deal-check?lang=${L("he","en")}&item=${id}`}>{L("חישוב כדאיות ושיתוף הפריט", "Estimate costs and share this listing")}</a></p>
       <a href={`/early#sheet-${entry.day}`} className="underline font-bold">{L("לגיליון המלא", "Full record (Hebrew)")}</a>
     </section>
   );
