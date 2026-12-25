@@ -262,11 +262,13 @@ export async function runGrowthCycle({
   origin = "https://likelink2.vercel.app",
   now = Date.now(),
   allowExternalPublish = false,
+  // The catalog's one scan, shared by a run over many products (else every product scans the whole catalog again).
+  scan = null,
 } = {}) {
   const actions = []
 
   // 1. DETECT
-  const opportunities = detectOpportunities({ products, sales, clicks, views, now })
+  const opportunities = scan || detectOpportunities({ products, sales, clicks, views, now })
   const opportunity = opportunities.opportunities.find((o) => o.productId === product.id) || null
   actions.push({
     type: LUNA_ACTION_TYPE.TREND_SCAN,

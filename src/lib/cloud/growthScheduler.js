@@ -63,6 +63,26 @@ export function getJobs() {
 }
 
 /**
+ * A job whose worker was killed in the middle (the host's CPU or memory limit)
+ * never writes its end: its record stays RUNNING past maxDurationMs. Until
+ * 25.12.2026 such a record had no lastRunAt, so the job read as "never ran",
+ * went first on every beat, was killed again and no other job ran for 40 hours.
+ * It now counts as an attempt: the next one waits an hour, doubled for every
+ * kill in a row, at most the job's own interval (never under 15 minutes).
+ */
+export const CRASH = { baseMs: 60 * 60 * 1000, minMs: 15 * 60 * 1000 };
+export const wasKilled = (state, job, now) =>
+  state?.state === JOB_STATE.RUNNING && now - (Number(state.startedAt) || 0) >= job.maxDurationMs;
+export function dueAt(state, job, now) {
+  if (wasKilled(state, job, now) && Number(state.startedAt)) {
+    const kills = (Number(state.kills) || 0) + 1;
+    const wait = Math.min(CRASH.baseMs * 2 ** Math.min(kills - 1, 10), Math.max(CRASH.minMs, job.intervalMs));
+    return Number(state.startedAt) + wait;
+  }
+  return (Number(state?.lastRunAt) || 0) + job.intervalMs;
+}
+
+/**
  * Execute a single job by id.
  * Pure execution — no provider-specific logic.
  */
@@ -74,8 +94,9 @@ export async function executeJob(id, { kvGet, kvSet, skipAudit = false, force = 
   const now = Date.now();
 
   // Check if already running (idempotency guard)
+  let currentState = {};
   try {
-    const currentState = (await kvGet(stateKey)) || {};
+    currentState = (await kvGet(stateKey)) || {};
     if (currentState.state === JOB_STATE.RUNNING && now - (currentState.startedAt || 0) < job.maxDurationMs) {
       return { ok: false, error: "already_running", id, startedAt: currentState.startedAt };
     }
@@ -93,6 +114,9 @@ export async function executeJob(id, { kvGet, kvSet, skipAudit = false, force = 
     state: JOB_STATE.RUNNING,
     startedAt: now,
     description: job.description,
+    // What a killed worker leaves behind: the last real run and how many kills in a row.
+    ...(currentState.lastRunAt ? { lastRunAt: currentState.lastRunAt } : {}),
+    kills: wasKilled(currentState, job, now) ? (Number(currentState.kills) || 0) + 1 : 0,
   };
   try {
     await kvSet(stateKey, runRecord);
@@ -102,13 +126,16 @@ export async function executeJob(id, { kvGet, kvSet, skipAudit = false, force = 
 
   // Execute with timeout
   let result;
+  let timer;
   try {
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("timeout")), job.maxDurationMs)
-    );
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("timeout")), job.maxDurationMs);
+    });
     result = await Promise.race([job.fn({ kvGet, kvSet, now }), timeoutPromise]) || {};
   } catch (e) {
     result = { ok: false, error: String(e.message || e) };
+  } finally {
+    clearTimeout(timer);
   }
 
   // Distinguish skipped (ok:false + skipped reason) from failed (ok:false + error)
@@ -121,6 +148,7 @@ export async function executeJob(id, { kvGet, kvSet, skipAudit = false, force = 
     state: result.ok ? JOB_STATE.SUCCESS : (isSkipped ? JOB_STATE.SKIPPED : JOB_STATE.FAILED),
     finishedAt,
     durationMs: finishedAt - runRecord.startedAt,
+    kills: 0,
     lastRunAt: finishedAt,
     nextRunAt: finishedAt + job.intervalMs,
     result: result.ok ? "success" : (isSkipped ? result.skipped : result.error),
@@ -164,10 +192,11 @@ export async function runDueJobs({ kvGet, kvSet, now = Date.now(), force = false
   for (const [id, job] of JOB_REGISTRY) {
     try {
       const state = (await kvGet(`growth:job:${id}`)) || {};
-      const isDue = !state.lastRunAt || now - state.lastRunAt >= job.intervalMs;
+      const at = dueAt(state, job, now);
+      const isDue = now >= at;
       const notRunning = state.state !== JOB_STATE.RUNNING || now - (state.startedAt || 0) >= job.maxDurationMs;
       if ((isDue || force) && notRunning) {
-        due.push({ id, overdueSince: (state.lastRunAt || 0) + job.intervalMs });
+        due.push({ id, overdueSince: at });
       }
     } catch (e) {
       results.push({ id, ok: false, error: String(e.message || e) });

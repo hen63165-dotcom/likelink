@@ -93,6 +93,8 @@ registerJob("autonomous-growth-cycle", {
   async fn({ kvGet, kvSet, now }) {
     const data = await getMarketplaceData(kvGet);
     const results = [];
+    // One scan for the whole run: with 343 approved products, a scan per product used up the host's CPU limit (25.12.2026).
+    const scan = detectOpportunities({ products: data.products, sales: data.sales, clicks: data.clicks, now });
 
     for (const product of data.products.filter(p => p.status === "approved")) {
       try {
@@ -106,6 +108,7 @@ registerJob("autonomous-growth-cycle", {
           origin: ORIGIN,
           now,
           allowExternalPublish: false,
+          scan,
         });
         results.push({ productId: product.id, ok: result.ok });
       } catch (e) {
