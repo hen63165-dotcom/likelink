@@ -1,3 +1,4 @@
+import { compactBook, compareBooks, commonDays } from "./radar-history.mjs";
 import { loadRadar } from "./radar-client.mjs";
 import { recordsCsv } from "./radar-records.mjs";
 
@@ -20,6 +21,7 @@ const limit=12;
 let index=0;
 function render(data){
   const id=el("query").value.trim(), method=el("method").value, days=Number(el("horizon").value);
+  benchmark(data,days);
   const rows=data.records.filter(r=>r.horizon_days===days && (!method||method===r.method) && (!id||id===r.listing_id)).reverse();
   const distinct=new Set(rows.map(r=>r.listing_id)).size;
   const counts=["HIT","MISS","OPEN","UNREAD"].map(k=>names[k]+" "+rows.filter(r=>r.status===k).length);
@@ -62,13 +64,98 @@ function render(data){
   q.set("lang",t("en","he"));
   el("lang").href=url.href;
 }
+function benchmark(data,horizon){
+  const result=commonDays(data,horizon);
+  el("coverage").textContent=t(
+    `טווח של ${horizon} ימים · בקרים שנכללו ${result.complete.length} · בקרים שהושמטו ${result.excluded}`,
+    `${horizon}-day window · Mornings included ${result.complete.length} · Excluded ${result.excluded}`);
+  el("dates").textContent=result.complete.join(" · ") || "—";
+  el("scores").replaceChildren();
+  if(!result.complete.length) return;
+  for(const r of result.results){
+    const card=document.createElement("div");
+    const title=document.createElement("strong");
+    title.textContent=names[r.method];
+    card.append(title);
+    for (const [label,value] of [
+      [t("פגיעות מתוך בחירות","Hits per pick"),r.hits+"/"+r.picks],
+      [t("פגיעות בבחירה ראשונה","Hits on first picks"),r.firstHits+"/"+r.distinct],
+      [t("מדידות חסרות","Missing readings"),String(r.missing)]
+    ]){
+      const line=document.createElement("div"), n=document.createElement("bdi");
+      n.dir="ltr";
+      n.textContent=value;
+      line.append(label+" ",n);
+      card.append(line);
+    }
+    el("scores").append(card);
+  }
+}
+function historyCheck(book) {
+  const current=compactBook(book);
+  const closed=current.sheets.filter(s=>!s.opened).sort((a,b)=>a.opens.localeCompare(b.opens));
+  el("upcoming").textContent=closed.length?t(
+    `גיליונות שטרם נפתחו · ${closed.length}. הפתיחה הקרובה · ${closed[0].opens}.`,
+    `Sealed sheets awaiting release · ${closed.length}. Next opening · ${closed[0].opens}.`):"";
+  download("archive",JSON.stringify(current),"application/json","radar-history-"+current.generatedAt+".json");
+  el("history").hidden=false;
+  el("history-link").hidden=false;
+  const form=el("previous"), status=el("verdict"), details=el("findings");
+  const words={
+    expired:t("מחוץ לחלון השמירה","Outside retention window"),
+    missing:t("גיליון חסר","Sheet missing"),different:t("טביעת האצבע השתנתה","Fingerprint changed"),
+    waiting:t("עדיין סגור","Still sealed"),same:t("טביעת האצבע תואמת","Fingerprint matches"),
+    revealed:t("נפתח ותואם לעותק השמור","Opened and matches saved copy")
+  };
+  form.onchange=async()=>{
+    const file=form.files[0];
+    if(!file) return;
+    status.textContent=t("ההשוואה מתבצעת…","Comparing…");
+    details.hidden=true;
+    form.disabled=true;
+    try {
+      if(file.size>5*1024*1024) throw Error("size");
+      const report=await compareBooks(JSON.parse(await file.text()),current);
+      const n=report.sheets.filter(s=>s.state==="revealed").length;
+      const sameDay=report.from===report.to;
+      const note=sameDay?t("שני העותקים מאותו תאריך. ","Both copies have the same date. "):"";
+      const alert=report.review?t("נמצאו הבדלים לבדיקה. ","Differences need review. "):"";
+      status.toggleAttribute("data-warning",report.review);
+      status.textContent=alert+note+t(
+        `מאז ${report.from} · גיליונות שנפתחו והתאימו ${n} · תוצאות שהשתנו ${report.changes.length} · רשומות שיצאו מהמתנה ${report.resolved} · רשומות סופיות זהות ${report.unchanged}.`,
+        `Since ${report.from} · Newly opened matches ${n} · Revised results ${report.changes.length} · Left pending status ${report.resolved} · Unchanged final records ${report.unchanged}.`);
+      const list=el("differences");
+      list.replaceChildren();
+      for(const row of report.sheets){
+        const li=document.createElement("li");
+        li.textContent=row.day+" · "+words[row.state];
+        list.append(li);
+      }
+      for(const change of report.changes.slice(0,10)){
+        const li=document.createElement("li");
+        li.dir="ltr";
+        const show=x=>[x.status,x.orders??"—",x.observed_on??"—"].join(" ");
+        li.textContent=change.id+" · "+show(change.before)+" → "+show(change.after);
+        list.prepend(li);
+      }
+      download("audit-file",JSON.stringify(report,null,2),"application/json","comparison-"+report.from+"-"+report.to+".json");
+      details.hidden=false;
+    } catch (err) {
+      status.dataset.warning="";
+      status.textContent=err.message==="size"?t("הגודל המרבי הוא 5MB.","Maximum file size is 5 MB."):
+        err.message==="reversed_dates"?t("העותק חדש יותר מהמקור הזמין.","Your copy is newer than the available source."):
+        t("ההשוואה נעצרה. בחרו עותק שמור או early.json תקין. קובץ השורות הרגיל אינו מכיל חותמים סגורים.","Comparison stopped. Choose a valid saved copy or early.json. The standard record export excludes closed sheets.");
+    } finally { form.disabled=false; form.value=""; }
+  };
+}
 function download(id,contents,type,filename) {
   const a=el(id);
+  if(a.href.startsWith("blob:")) URL.revokeObjectURL(a.href);
   a.href=URL.createObjectURL(new Blob([contents],{type}));
   a.download=filename;
 }
 async function load(){
-  const {data,age,mode,ready}=await loadRadar();
+  const {data,age,mode,ready,book}=await loadRadar({includeBook:true});
   const fallback=mode==="source_only";
   const state=el("state");
   state.toggleAttribute("data-warning",!ready || fallback);
@@ -93,6 +180,9 @@ async function load(){
   el("next").onclick=()=>{index++;render(data);};
   render(data);
   el("ready").hidden=false;
+  if(ready) {
+    try { historyCheck(book); } catch { el("history").hidden=true; }
+  }
 }
 el("copy").onclick=async()=>{
   try{

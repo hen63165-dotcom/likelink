@@ -1,69 +1,77 @@
-// 📜 Ten years back (radarHistory.js): the early-alarm rule on public pageviews. Pinned: complete weeks
-// only; the usual week never includes the rise itself; an alarm needs two readings and a real crowd; a
-// boom is 10× the usual and a 2-year high; no week sees its future; the base rate is a random week's.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ARTICLES, HISTORY, cleanHistory, gradeAlarms, historyStudy, pageviewsUrl, scan, usualAt, weekly } from "../src/lib/growth/radarHistory.js";
-
-const day = (i) => { const d = new Date(Date.UTC(2015, 6, 6) + i * 86_400_000); return `${d.toISOString().slice(0, 10).replace(/-/g, "")}00`; };
-const daily = (perWeek) => perWeek.flatMap((v, w) => Array.from({ length: 7 }, (_, k) => ({ timestamp: day(w * 7 + k), views: Math.floor(v / 7) + (k === 0 ? v % 7 : 0) })));
-
-test("weeks: Monday to Sunday, complete weeks only", () => {
-  const w = weekly([...daily([700, 1400]), { timestamp: day(14), views: 5 }]);
-  assert.equal(w.length, 2);
-  assert.equal(w[0].w, "2015-07-06");
-  assert.equal(w[0].v, 700);
+import {createHash,webcrypto} from "node:crypto";
+import {compactBook,compareBooks,commonDays} from "../public/radar-history.mjs";
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+function sample(){
+  const text="race|2026-12-11|v2\nradar|123456|100|early";
+  const sha256=createHash("sha256").update(text).digest("hex");
+  const row={side:"radar",item:"123456",base:100,early:true,store:{
+    3:{grade:"HIT",orders:115,read:"2026-12-14"},7:{grade:"MISS",orders:150,read:"2026-12-18"},14:{grade:"OPEN"}
+  }};
+  return {kind:"likelink-early-receipts/1",rule:{revealDays:7,storeLines:{3:10,7:100,14:50}},generatedAt:"2026-12-18",
+    sheets:[{d:"2026-12-11",opened:true,opens:"2026-12-18",sha256,text,picks:1,rows:[row]}]};
+}
+test("an earlier public seal can be matched without reading any closed picks",async()=>{
+  const b=sample();
+  b.generatedAt="2026-12-15";
+  b.sheets[0].opened=false;
+  Object.defineProperty(b.sheets[0],"rows",{get(){throw Error("private");}});
+  const saved=compactBook(b);
+  assert.equal(saved.sheets[0].text,undefined);
+  const a=await compareBooks(saved,sample());
+  assert.equal(a.sheets[0].state,"revealed");
+  assert.equal(a.review,false);
+  saved.sheets[0].sha256="0".repeat(64);
+  const diff=await compareBooks(saved,sample());
+  assert.equal(diff.review,true);
+  assert.equal(diff.sheets[0].state,"different");
 });
-
-test("an alarm two readings early, then the boom; the usual week leaves out the rise", () => {
-  const flat = Array(70).fill(1000);
-  const rise = [2500, 3500, 6000, 12_000, 20_000, 30_000, 25_000, 15_000];
-  const weeks = weekly(daily([...flat, ...rise, ...Array(40).fill(1000)]));
-  const i = 70 + 1;
-  assert.equal(usualAt(weeks, i), 1000, "the usual is from weeks ending 4 before");
-  const found = scan(weeks);
-  assert.equal(found.alarms.length, 1);
-  assert.equal(found.alarms[0].i, 71, "≥3× now and ≥2× the week before");
-  assert.equal(found.booms.length, 1);
-  assert.equal(found.booms[0].i, 73, "≥10× and the highest in 2 years");
-  const g = gradeAlarms(found, { weeks });
-  assert.equal(g[0].hit, true);
-  assert.equal(g[0].leadToBoom, 2);
-  assert.equal(g[0].leadToPeak, 4);
+test("a changed count on the same side of the threshold still needs review",async()=>{
+  const now=sample();
+  now.sheets[0].rows[0].store[3].orders++;
+  const r=await compareBooks(sample(),now);
+  assert.equal(r.changes[0].after.orders,116);
+  assert.equal(r.unchanged,1);
+  assert.equal(r.review,true);
 });
-
-test("no week sees its future: changing what came after leaves every earlier alarm as it was", () => {
-  const base = [...Array(70).fill(1000), 2500, 3500, 6000, 12_000];
-  const a = scan(weekly(daily([...base, ...Array(40).fill(30_000)])));
-  const b = scan(weekly(daily([...base, ...Array(40).fill(10)])));
-  assert.deepEqual(a.alarms.filter((x) => x.i < 74), b.alarms.filter((x) => x.i < 74));
+test("first follow-up is not a revision and does not hide prior misses",async()=>{
+  const now=sample();
+  now.generatedAt="2026-12-25";
+  now.sheets[0].rows[0].store[14]={grade:"MISS",read:now.generatedAt,orders:149};
+  const r=await compareBooks(sample(),now);
+  assert.equal(r.review,false);
+  assert.equal(r.resolved,1);
+  assert.equal(r.unchanged,2);
+  await assert.rejects(compareBooks(now,sample()),/reversed_dates/);
 });
-
-test("a small article never alarms (a real crowd), and a one-week spike is no alarm", () => {
-  assert.equal(scan(weekly(daily([...Array(70).fill(50), 300, 400, 450]))).alarms.length, 0, "under 500 a week");
-  assert.equal(scan(weekly(daily([...Array(70).fill(1000), 1100, 9000, 1000]))).alarms.length, 0, "the week before must be ≥2× too");
+test("same-day recheck cannot claim a new reveal; inconsistent files rejected",async()=>{
+  const b=sample();
+  assert.equal((await compareBooks(b,b)).sheets[0].state,"same");
+  b.sheets[0].text+=" ";
+  await assert.rejects(compareBooks(b,sample()),/incomplete_checks/);
+  assert.throws(()=>compactBook({sheets:[]}));
 });
-
-test("the study: precision against a random week of the same articles, and the public copy", () => {
-  const boomer = weekly(daily([...Array(70).fill(1000), 2500, 3500, 6000, 12_000, 20_000, ...Array(40).fill(3000)]));
-  const steady = weekly(daily(Array(120).fill(5000)));
-  const s = historyStudy({ Fidget_spinner: boomer, Toaster: steady }, "2026-11-27");
-  assert.equal(s.articles, 2);
-  assert.equal(s.alarms.graded, 1);
-  assert.equal(s.alarms.precisionPct, 100);
-  assert.ok(s.baseRatePct > 0 && s.baseRatePct < 30);
-  assert.ok(s.lift > 1);
-  assert.equal(s.booms.ahead, 1);
-  const c = cleanHistory(s);
-  assert.equal(c.alarms.hits, 1);
-  assert.equal(c.list[0].title, "Fidget_spinner");
-  assert.equal(cleanHistory({ v: 2 }), null);
-  assert.equal(cleanHistory({ ...s, list: [{ title: "<script>", alarm: "2020-01-06" }] }).list.length, 0);
+test("missing sheets need review inside retention and expire outside it",async()=>{
+  const b=sample();
+  b.sheets=[{opened:false,d:"2026-12-17",opens:"2026-12-24",sha256:"b".repeat(64)}];
+  assert.equal((await compareBooks(sample(),b)).review,true);
+  b.generatedAt="2027-03-01";
+  b.sheets[0].d=b.generatedAt;
+  b.sheets[0].opens="2027-03-08";
+  const report=await compareBooks(sample(),b);
+  assert.equal(report.sheets[0].state,"expired");
+  assert.equal(report.review,false);
 });
-
-test("the articles are fixed in the file and asked only from Wikimedia's own Pageviews API", () => {
-  assert.ok(ARTICLES.length >= 60);
-  assert.equal(new Set(ARTICLES).size, ARTICLES.length);
-  assert.match(pageviewsUrl("Fidget_spinner", "20261126"), /^https:\/\/wikimedia\.org\/api\/rest_v1\/metrics\/pageviews\/per-article\/en\.wikipedia\/all-access\/user\/Fidget_spinner\/daily\/2015070100\/2026112600$/);
-  assert.equal(HISTORY.alarm.ratio < HISTORY.boom.ratio, true);
+test("common mornings ignore partial days and preserve the first miss",()=>{
+  const rows=[];
+  for(const day of ["12","11","13","14"])for(const method of ["radar","rank","chance"]){
+    if(day==="14"&&method==="rank")continue;
+    rows.push({method,selected_on:"2026-12-"+day,horizon_days:3,listing_id:"a",
+      status:day==="13"&&method==="chance"?"OPEN":day==="11"?"UNREAD":"HIT"});
+  }
+  const r=commonDays({records:rows},3);
+  assert.equal(r.excluded,2);
+  assert.equal(r.complete.length,2);
+  assert.deepEqual(r.results[0],{method:"radar",hits:1,picks:2,missing:1,distinct:1,firstHits:0});
 });
