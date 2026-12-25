@@ -9,7 +9,7 @@
 import { openReceipt, checkedTime } from "../../lib/growth/openReceipt.js";
 import React, { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ClipboardPaste, Compass, ExternalLink, Info, Octagon, Search, Smartphone, Sparkles } from "lucide-react";
-import { MAGIC_FAQ, MAGIC_PATH, RECENT_KEY, addRecent, catalogMatch, firstLink, isStoreLink, priceMemory, shekel, shortDate } from "../../lib/growth/magic.js";
+import { MAGIC_FAQ, MAGIC_PATH, RECENT_KEY, addRecent, catalogMatch, firstLink, isStoreLink, itemIdIn, priceMemory, shekel, shortDate } from "../../lib/growth/magic.js";
 import { activeSeasons, seasonName } from "../../lib/saleSeason.js";
 import { trackFunnel, BOT_UA } from "../../lib/funnel.js";
 import { firstCheckThisSession } from "../../lib/growth/crowdSensor.js";
@@ -45,7 +45,7 @@ const ERRORS = {
   no_item: ["לא הצלחנו לזהות לאיזה מוצר הקישור מוביל. נסי להעתיק אותו שוב מעמוד המוצר עצמו.", "We couldn't tell which product the link opens. Copy it again from the product page itself."],
   store_not_returned: ["החנות לא החזירה את המוצר הזה. אולי הקישור ישן, או שהמוצר לא נשלח לישראל.", "The store didn't return this product. The link may be old, or it doesn't ship to Israel."],
   rate_limited: ["הרבה בדיקות ברצף. נסי שוב בעוד דקה.", "Many checks in a row. Try again in a minute."],
-  store_busy: ["אליאקספרס עמוסה כרגע ולא ענתה. נסי שוב בעוד דקה, הקישור שלך בסדר.", "AliExpress is busy and didn't answer. Try again in a minute; your link is fine."],
+  store_busy: ["החנות הגבילה כרגע את הגישה לנתונים. אפשר לנסות שוב בהמשך.", "Store data access is limited right now. Please try later."],
   no_words: ["כתבי מה את מחפשת, למשל „עגילי זהב עד 30 ש״ח”.", "Write what you're looking for, e.g. \"gold earrings up to ₪30\"."],
   unavailable: ["הבדיקה לא זמינה כרגע. נסי שוב בעוד כמה דקות.", "The check isn't available right now. Try again in a few minutes."],
 };
@@ -569,7 +569,7 @@ function RadarReceipt({ id }) {
   if (!entry || entry.id !== id) return null;
   if (entry.state === "matched") return (
     <section className="lx-card mt-3 p-3 text-[14px] leading-6">
-      <h3 className="font-extrabold">{L("אותו פריט בגיליון הרדאר", "Same listing in the radar record")}</h3>
+      <h3 className="font-extrabold">{L("היסטוריית הרדאר לפריט", "Radar history for listing")} <bdi>{id}</bdi></h3>
       <p>{L("הזמנות ב־30 יום לפי החנות", "Store orders over 30 days")}</p>
       <p><bdi>{entry.day}</bdi> · {entry.base} {L("ביום הבחירה", "at selection")}</p>
       {entry.readings.map(r => <p key={r.h}><bdi>{r.day}</bdi> · {r.orders} {L("בבדיקת ההמשך", "at follow-up")}</p>)}
@@ -791,8 +791,13 @@ export function MagicPage({ graph }) {
   const input = useRef(null);
   const result = useRef(null);
 
+  const pendingLink = useRef(null);
+  const checkNumber = useRef(0);
   async function check(raw) {
     const link = firstLink(raw);
+    if (link && pendingLink.current === link) return;
+    const request = ++checkNumber.current;
+    pendingLink.current = null;
     setText(link || String(raw || ""));
     if (!link) {
       // One box for everything (the owner, 7.12): words without a link are a product's name, searched and measured.
@@ -817,8 +822,11 @@ export function MagicPage({ graph }) {
       // server (its redirect's address only); a video or a post asks for the product's name.
       let ask = linkInputOf(String(raw || ""));
       if (ask.kind === "short_link") {
+        pendingLink.current = link;
         setState({ phase: "loading", link });
         const answer = await fetch(ask.url, { headers: { accept: "application/json" } }).then((r) => r.json()).catch(() => null);
+        if (checkNumber.current !== request) return;
+        pendingLink.current = null;
         ask = askAfterLink(answer) || ask;
       }
       if (ask.kind === "link") { check(decodeURIComponent(ask.url.split("u=")[1] || "")); return; }
@@ -837,11 +845,13 @@ export function MagicPage({ graph }) {
       setState({ phase: "error", reason: ask.social ? "social_link" : "not_aliexpress" });
       return;
     }
+    pendingLink.current = link;
     setState({ phase: "loading", link });
     try {
       const res = await fetch(`/api/store?mode=magic&u=${encodeURIComponent(link)}`, { headers: { accept: "application/json" } });
       const body = await res.json().catch(() => null);
-      if (!body?.ok || !body.report) { setState({ phase: "error", reason: body?.reason && ERRORS[body.reason] ? body.reason : "unavailable" }); return; }
+      if (checkNumber.current !== request) return;
+      if (!body?.ok || !body.report) { setState({ phase: "error", link, reason: body?.reason && ERRORS[body.reason] ? body.reason : "unavailable" }); return; }
       const item = body.report.item || {};
       const memory = priceMemory(recent, item);
       const next = addRecent(recent, { link, title: item.title, image: item.image, itemId: item.id, price: item.currency === "ILS" ? item.price : null });
@@ -876,7 +886,9 @@ export function MagicPage({ graph }) {
       } catch { /* the address stays as it was */ }
       setTimeout(() => result.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     } catch {
-      setState({ phase: "error", reason: "unavailable" });
+      if (checkNumber.current === request) setState({ phase: "error", link, reason: "unavailable" });
+    } finally {
+      if (checkNumber.current === request) pendingLink.current = null;
     }
   }
 
@@ -897,6 +909,8 @@ export function MagicPage({ graph }) {
   }, []);
 
   const report = state.phase === "done" ? state.report : null;
+  const historicalId = !report && isStoreLink(state.link) && /^\/item\/\d{10,20}\.html$/.test(new URL(state.link).pathname)
+    ? itemIdIn(state.link) : "";
   const listed = report ? catalogMatch(graph?.products || [], report.item.id) : null;
   const listedCreator = listed ? (graph?.creators || []).find((c) => c.id === listed.marketerId) || null : null;
 
@@ -927,7 +941,7 @@ export function MagicPage({ graph }) {
             </>
           ) : (<>
           <p className="lx-profile-bio mt-4" style={{ fontSize: 16, maxWidth: "56ch" }}>
-            {L("ראיתם מוצר באמזון, בטמו, בשיין, באטסי, באיביי, באליאקספרס, בטיקטוק או בכל חנות ואפליקציה בעולם? הדביקו כאן את הקישור, או כתבו את שם המוצר. קישור מאליאקספרס מקבל תוך שניות את המחיר בחנות עכשיו, מה לבדוק לפני שקונים, ואם זה כנראה חיקוי של מותג. קישור מכל חנות אחרת: הרדאר קורא את שם המוצר מהכתובת, מוצא את אותו סוג מוצר ומודד אותו.", "Saw a product on AliExpress, Amazon, Temu, Shein or any other store or app? Paste the link here. An AliExpress link gets, in seconds, the store's price now, what to check before buying, and whether it's likely a brand imitation. A link from any other store: the radar reads the product's name in the address, finds the same kind and measures it.")}
+            {L("ראיתם מוצר באמזון, בטמו, בשיין, באטסי, באיביי, באליאקספרס, בטיקטוק או בכל חנות ואפליקציה בעולם? הדביקו כאן את הקישור, או כתבו את שם המוצר. בקישור מאליאקספרס נבדוק מחיר ופרטים בחנות לפי זמינות הנתונים. קישור מכל חנות אחרת: הרדאר קורא את שם המוצר מהכתובת, מוצא את אותו סוג מוצר ומודד אותו.", "Saw a product on AliExpress, Amazon, Temu, Shein or any other store or app? Paste the link here. For AliExpress, we check price and product details when available. A link from any other store: the radar reads the product's name in the address, finds the same kind and measures it.")}
           </p>
 
           <div className="mt-6 grid max-w-xl gap-3">
@@ -973,6 +987,7 @@ export function MagicPage({ graph }) {
             ) : null}
             {pasteHint ? <p className="lx-mute text-[13.5px]">{L("הדפדפן לא נתן לקרוא את ההעתקה. לחיצה ארוכה בתיבה ← „הדבקה”.", "The browser didn't allow reading the clipboard. Long-press the box → Paste.")}</p> : null}
             {state.phase === "error" ? <p role="alert" className="text-[14.5px] font-bold" style={{ color: "#b42318" }}>{(ERRORS[state.reason] || ERRORS.unavailable)[he ? 0 : 1]}</p> : null}
+            {historicalId && <RadarReceipt key={historicalId} id={historicalId} />}
           </div>
           </>)}
           <KeepIt />
