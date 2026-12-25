@@ -55,12 +55,13 @@ test("stale or future snapshots are distinguished",()=>{
   for(const [date,state] of [["2026-12-24","recent"],["2026-12-23","stale"],["2026-12-26","future"],["?","unknown"]])
     assert.equal(freshness(date,now),state);
 });
-test("published URLs point to the same exports in both deployments",()=>{
-  const v=JSON.parse(readFileSync("vercel.json","utf8"));
+test("published samples and discovery link to the actual Pages exports",()=>{
   for(const suffix of ["csv","json"]){
     const path="/radar-records."+suffix;
     const dst="https://hen63165-dotcom.github.io/likelink/radar"+path;
-    assert.equal(v.rewrites.find(r=>r.source===path).destination,dst);
     assert.ok(readFileSync("public/_redirects","utf8").includes(path+"  "+dst));
+    assert.ok(readFileSync("public/radar-data.html","utf8").includes(dst));
+    assert.ok(readFileSync("public/llms.txt","utf8").includes(dst));
+    if(suffix==="json") assert.ok(readFileSync("public/radar-data.js","utf8").includes(dst));
   }
 });

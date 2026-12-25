@@ -158,14 +158,6 @@
       "destination": "https://hen63165-dotcom.github.io/likelink/radar/decisions.json"
     },
     {
-      "source": "/radar-records.json",
-      "destination": "https://hen63165-dotcom.github.io/likelink/radar/radar-records.json"
-    },
-    {
-      "source": "/radar-records.csv",
-      "destination": "https://hen63165-dotcom.github.io/likelink/radar/radar-records.csv"
-    },
-    {
       "source": "/early.json",
       "destination": "https://hen63165-dotcom.github.io/likelink/radar/early.json"
     },
@@ -659,7 +651,7 @@
       ]
     },
     {
-      "source": "/(audit.json|audit.py|five.json|early.json|edge.json|decisions.json|radar-records.json|radar-records.csv|radar-records.mjs|radar-records.schema.json)",
+      "source": "/(audit.json|audit.py|five.json|early.json|edge.json|decisions.json)",
       "headers": [
         {
           "key": "Access-Control-Allow-Origin",

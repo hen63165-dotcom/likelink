@@ -67,7 +67,7 @@ const read=async path=>{
   return res.json();
 };
 async function load(){
-  const [data,raw]=await Promise.all([read("/radar-records.json"),read("/early.json")]);
+  const [data,raw]=await Promise.all([read("https://hen63165-dotcom.github.io/likelink/radar/radar-records.json"),read("/early.json")]);
   const derived=await buildRecords(raw);
   if(JSON.stringify(data)!==JSON.stringify(derived)) throw Error();
   const age=freshness(data.as_of);
