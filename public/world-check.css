@@ -1,0 +1,22 @@
+section.interest{margin-top:18px}
+form,.pair,.reading{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+form label{flex:1 1 165px;min-width:0}
+.pair label{flex:1 1 140px;min-width:0}
+.reading{align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.reading span,.reading a{flex:1 1 140px;min-width:0}
+.reading button{font-size:14px}
+#prices,#views{padding-block:8px}
+#prices button{background:#f3f7f6}
+button:disabled{opacity:.65;cursor:progress}
+#views bdi{font-weight:650}
+#total{margin-top:12px}
+#fit:not(:empty){background:#e7f5ed;padding:14px;border-radius:12px;font-weight:600}
+#topic{margin-top:14px}
+#creators select{max-width:240px;display:block}
+.shortcuts{padding:12px 0 0}
+.shortcuts a{border:1px solid var(--line);padding:8px 14px;border-radius:20px;background:white;text-decoration:none}
+:target{scroll-margin-top:14px}
+#seller,#developers{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:650;margin-bottom:12px}
+#developers a{margin-inline-end:18px}
+#developers [hidden]{display:none}

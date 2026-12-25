@@ -1,0 +1,83 @@
+<!doctype html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>השוואה עולמית · LikeLink</title>
+<link rel="stylesheet" href="/deal-check.css">
+<link rel="stylesheet" href="/world-check.css">
+<script type="module" src="/world-check.js"></script>
+</head>
+<body>
+<header><a href="/" dir="ltr">LikeLink <span>Radar</span></a><a id="lang" href="?lang=en">English</a></header>
+<main>
+<h1 data-en="Is it worth ordering from abroad?">משתלם להזמין מחו״ל?</h1>
+<p data-en="Compare a quote from any store with a local offer. Check recent price reports and changes in public interest separately.">השוו הצעה מכל חנות למחיר מקומי. אפשר לבדוק גם דיווחי מחיר ושינויים בהתעניינות במוצר.</p>
+<nav class="shortcuts">
+<a href="#lookup" data-en="Check a barcode">בדיקת ברקוד</a>
+<a href="#cost" data-en="Compare a deal">השוואת עסקה</a>
+<a href="#creators" data-en="Creators and audiences">יוצרים ומשפיענים</a>
+<a href="#seller" data-en="Seller profit">רווח למוכרים</a>
+<a href="#developers" data-en="Developer tools">כלים למפתחים</a>
+</nav>
+<div class="grid">
+<section>
+<h2 data-en="Recent price reports">כמה שילמו בעולם?</h2>
+<form id="lookup">
+<label><span data-en="Product barcode (GTIN)">ברקוד המוצר (GTIN)</span><input required inputmode="numeric" maxlength="14" id="code" dir="ltr" placeholder="3017620422003"></label>
+<button class="primary" data-en="Find prices">חיפוש מחירים</button>
+</form>
+<p class="small" data-en="Only the barcode goes to Open Prices. The latest 50 reports are checked for a matching barcode and date within 90 days. Coverage varies, mostly groceries. These are past observations, not live offers.">רק הברקוד נשלח ל־Open Prices. מתוך 50 הדיווחים האחרונים נבדקים דיווחים עם אותו ברקוד מ־90 הימים האחרונים. הכיסוי משתנה ומתמקד במוצרי מכולת. אלו תצפיות עבר, לא הצעות רכישה חיות.</p>
+<div id="prices" role="status"></div>
+<a class="small" href="https://prices.openfoodfacts.org/">Open Prices · Open Food Facts · ODbL</a>
+</section>
+<section id="cost">
+<h2 data-en="Delivered cost in shekels">מחיר עד הבית בשקלים</h2>
+<div class="pair">
+<label><span data-en="Item price">מחיר המוצר</span><input id="amount" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+<label><span data-en="Currency">מטבע</span><select id="currency" dir="ltr"><option>ILS</option></select></label>
+<label><span data-en="All extras in ₪">כל התוספות בש״ח</span><input id="fees" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+<label><span data-en="Local total in ₪">מחיר סופי בארץ בש״ח</span><input id="local" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+</div>
+<p class="small" data-en="Include delivery, taxes and conversion fees. Enter 0 only if none apply. Check the same size, variant and delivery date. Your figures stay in this browser.">כללו משלוח, מסים ועמלת המרה. הזינו 0 רק אם אין תוספות. ודאו שמדובר באותו גודל ודגם ובדקו את מועד המשלוח. הסכומים נשארים בדפדפן.</p>
+<output id="total" aria-live="polite"></output>
+<p class="small" id="fx"></p>
+<a href="https://frankfurter.dev/" class="small" data-en="Reference rates · Frankfurter">שערי ייחוס · Frankfurter</a>
+<details id="seller">
+<summary data-en="Selling this item? Estimate profit per unit">מוכרים את המוצר? חשבו רווח ליחידה</summary>
+<div class="pair">
+<label><span data-en="Sale price in ₪">מחיר מכירה בש״ח</span><input id="sale" inputmode="decimal" dir="ltr"></label>
+<label><span data-en="Selling costs per unit in ₪">הוצאות מכירה ליחידה בש״ח</span><input id="expenses" inputmode="decimal" dir="ltr"></label>
+</div>
+<p class="small" data-en="Include commissions, delivery to customer and expected returns. Enter 0 if none. Estimate before income tax and overhead.">כללו עמלות, משלוח ללקוח והחזרות צפויות. אם אין הוצאות הזינו 0. האומדן לפני מס הכנסה והוצאות קבועות.</p>
+<output id="profit" aria-live="polite"></output>
+</details>
+</section>
+</div>
+<section class="interest" id="creators">
+<h2 data-en="Is interest rising across languages?">האם ההתעניינות עולה בכמה שפות?</h2>
+<p data-en="Compare two complete weeks of Wikipedia page views for the same topic. Languages are not countries. Attention can come from news, not purchases.">השוו בין שני שבועות מלאים של צפיות באותו נושא בוויקיפדיה. השפה אינה מעידה על המדינה. גם חדשות עשויות לעורר עניין ללא רכישות.</p>
+<div class="pair"><label><span data-en="My audience’s language">שפת הקהל שלי</span><select id="audience"></select></label>
+<label><span data-en="Creator goal">מטרת התוכן</span><select id="goal">
+<option value="teach" data-en="Teach">הדרכה</option>
+<option value="engage" data-en="Start a conversation">יצירת שיחה</option>
+<option value="sell" data-en="Recommend a product">המלצה על מוצר</option>
+</select></label></div>
+<form id="topic">
+<label><span data-en="Article title in Hebrew or English">שם ערך בעברית או באנגלית</span><input required id="term" maxlength="85" dir="auto" placeholder="Sneakers"></label>
+<button class="primary" data-en="Compare interest">השוואת עניין</button>
+</form>
+<p class="small" data-en="Submitting sends the title to Wikimedia. Use a public topic, such as Sneakers.">שם הערך נשלח לוויקימדיה בלחיצה. הזינו נושא ציבורי, למשל Sneakers.</p>
+<div aria-live="polite" id="fit"></div>
+<div id="views" role="status"></div>
+<p class="small" data-en="Ideas for creators use a rule of thumb of 100 prior weekly views and 20% growth. Check audience fit in your own analytics.">ההצעה ליוצרים מבוססת על כלל אצבע של 100 צפיות בשבוע הקודם ועלייה של 20%. בדקו התאמה בנתוני הקהל שלכם.</p>
+<a class="small" href="https://pageviews.wmcloud.org/">Wikimedia · Pageviews</a>
+<div id="developers">
+<p data-en="Developers can download complete series as weekly totals with source URLs and dates. Financial inputs stay out of the file.">למפתחים אפשר להוריד את הסדרות המלאות בסיכום שבועי עם תאריכים וקישורי מקור. הקובץ אינו כולל את הסכומים שהזנתם.</p>
+<a id="download" hidden download="wikimedia-weeks.json" data-en="Download interest data (JSON)">הורדת נתוני עניין (JSON)</a>
+<a href="/radar-data#integrate" data-en="Radar integration">חיבור לנתוני הרדאר</a>
+</div>
+</section>
+<nav><a href="/trends" data-en="Daily picks">בחירות היום</a><a href="/deal-check" data-en="Seller margins">רווחיות למוכרים</a><a href="/radar-data" data-en="Radar evidence">נתוני הרדאר</a></nav>
+</main></body></html>

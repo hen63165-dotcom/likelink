@@ -116,3 +116,14 @@
 .ll-style-catalog-filters button, .ll-style-load { border:1px solid var(--edit-line); border-radius:8px; padding:9px 15px; min-height:44px; color:var(--edit-text); background:var(--edit-card); font:inherit; font-weight:650; cursor:pointer; }
 .ll-style-catalog-filters button[aria-pressed="true"] { background:var(--edit-action);color:var(--edit-action-ink);border-color:var(--edit-action); }
 .ll-style-load { display:block; margin:20px auto 0; }
+
+.ll-style-edit .ll-early-facts { border-inline-start:3px solid #317563; padding:8px 10px; background:#e9f6ee; color:#153e33; border-radius:6px; font-size:13px; line-height:1.55; }
+.ll-style-edit .ll-early-facts p, .ll-style-edit .ll-final-price p { margin:5px 0; }
+.ll-style-edit .ll-final-price { width:100%; min-width:0; box-sizing:border-box; margin:8px 0; color:var(--edit-text); background:var(--edit-card); padding:0 10px; border:1px solid var(--edit-line); border-radius:10px; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.ll-style-edit .ll-final-price summary { cursor:pointer; padding:12px 0; font-weight:700; }
+.ll-style-edit .ll-cost-fields { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr)); }
+.ll-style-edit .ll-cost-fields label { min-width:0; display:flex; flex-direction:column; justify-content:space-between; gap:4px; }
+.ll-style-edit .ll-cost-fields input { width:100%; min-width:0; box-sizing:border-box; min-height:44px; border:1px solid var(--edit-muted); border-radius:7px; padding:6px; font-size:16px; background:var(--edit-card); color:inherit; }
+.ll-style-edit .ll-final-price output { display:block; padding:10px 0; font-weight:700; font-variant-numeric:tabular-nums; }
+.ll-style-edit .ll-final-price :focus-visible { outline:3px solid var(--edit-action); outline-offset:2px; }
+.ll-style-edit .ll-world-link { display:inline-block; text-decoration:underline; text-underline-offset:4px; font-weight:700; padding-block:10px; color:var(--edit-action); }

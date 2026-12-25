@@ -12,6 +12,7 @@
 // for the photo screen, and the satisfaction share (the same floor as the looks: ≥ 95%). An item the store does not
 // return stays out; nothing is guessed. Their order series go into the document (`series`), so the shelf judges the
 // rise from the radar's real readings and not from a first reading of its own. Prints counts only.
+import { marketSignals } from "./deal-timing.mjs";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
@@ -94,6 +95,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
     } catch (err) { unanswered += part.length; console.log(`open candidates: the store did not answer (${String(err.message || err).slice(0, 60)})`); }
   }
-  writeFileSync(outPath, JSON.stringify({ ...doc, picks: [...(doc.picks || []), ...added], pool: [...(doc.pool || []), ...added.map((c) => c.title)], series, open: { day: today, pool: Object.keys(pool).length, rising: rising.length, read: top.length, added: added.length } }, null, 1));
+  const picks = [...(doc.picks || []), ...added];
+  try {
+    const signals = marketSignals(readJson(join(stateDir,"board.json"),null),readJson(join(stateDir,"awareness.json"),{}));
+    let matched = 0;
+    for (const p of picks) {
+      delete p.timingSignal;
+      if (signals.has(p.id)) { p.timingSignal = signals.get(p.id); matched++; }
+    }
+    console.log(`deal timing: ${signals.size} eligible listings, ${matched} candidate matches before market and price checks`);
+  } catch { console.log("deal timing: skipped unreadable timing input"); }
+  writeFileSync(outPath, JSON.stringify({ ...doc, picks, pool: [...(doc.pool || []), ...added.map((c) => c.title)], series, open: { day: today, pool: Object.keys(pool).length, rising: rising.length, read: top.length, added: added.length } }, null, 1));
   console.log(`open candidates ${today}: ${Object.keys(pool).length} listings in the radar's pool · ${rising.length} rising now · ${top.length} read at the store · ${added.length} added (${unanswered} left out: no shekel price, photo, 95% or answer) · ${new Set(added.map((c) => c.look)).size} categories`);
 }

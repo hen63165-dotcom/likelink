@@ -32,6 +32,9 @@
 // under 5,000), ≥ 95% satisfaction (the look candidates' floor), no brand, maker's brand, model code, character or
 // copy claim, a price at or under the look's median, every photo screened. Unread is never a dupe. At most two a day,
 // one per look, after the main lane (a look the market has not filled always goes first).
+import { dailyShelfReceipts } from "./daily-trend-evidence.mjs";
+import { followDeals } from "./deal-followup.mjs";
+import { shelfTiming } from "./deal-timing.mjs";
 import { dailyPricePool, screenOK, MARKS_REQUIRED } from "./daily-price-pool.mjs";
 import { isShekel } from "../../src/lib/growth/shekelPrice.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -110,12 +113,12 @@ const priority = compare => (a,b) => Number(Boolean(compare(b))) - Number(Boolea
 const noPriceHint = () => null;
 
 /** Pure: the day's picks from the gated candidates (each with `rise`), the ids on the site and those with photo text. */
-export function choose(passed = [], { onSite = new Set(), withText = new Set(), rules = SHELF, compare = noPriceHint } = {}) {
+export function choose(passed = [], { timed = () => 0, onSite = new Set(), withText = new Set(), rules = SHELF, compare = noPriceHint } = {}) {
   const out = [];
   const perLook = new Map();
   const byPrice = priority(compare);
   const ids = new Set();
-  for (const c of [...passed].sort((a, b) => byPrice(a,b) || (b.rise || 0) - (a.rise || 0) || (a.orders || 0) - (b.orders || 0))) {
+  for (const c of [...passed].sort((a, b) => byPrice(a,b) || timed(b)-timed(a) || (b.rise || 0) - (a.rise || 0) || (a.orders || 0) - (b.orders || 0))) {
     if (out.length >= rules.perDay) break;
     if (ids.has(String(c.id)) || onSite.has(String(c.id)) || withText.has(String(c.id))) continue;
     // Shoes and bags: only when the image model screened every photo (a logo is likelier there).
@@ -235,8 +238,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   // The radar's own daily readings of the open candidates (open-candidates.mjs, read only): a longer series wins.
   for (const [id, sr] of Object.entries(doc.series || {})) if (Array.isArray(sr) && sr.length > (history.items?.[id]?.length || 0)) (history.items ||= {})[id] = sr;
+  const priorDeals = history.timingDays;
   history = withReadings(history, cands, today);
-  writeFileSync(process.env.SHELF_HISTORY_OUT || "shelf-history.json", JSON.stringify(history));
+
 
   const kv = readJson("public/snapshot/kv.json", {});
   const onSite = new Set((kv.keys?.["marketplace:products"] || []).map((p) => String(p.id || "").replace(/^ae-/, "")));
@@ -327,7 +331,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const sc = await screenListing(c, { marks: SHELF.needsHerEye.test(String(c.look || "")) });
     sample.push({ id: c.id, look: c.look, clean: sc.clean, reason: sc.reason, marks: sc.marks, logo: sc.logo, words: sc.words });
   }
-  const mainPicks = choose(passed, { onSite, withText, compare });
+  // Prefer an exact same-day match among price-qualified picks only.
+  const timed = c => compare(c) && shelfTiming(c,today)?.state === "signal" ? 1 : 0;
+  const mainPicks = choose(passed, { onSite, withText, compare, timed });
   // The dupe lane: the same price and photo checks, then at most two looks the main lane left.
   const dupeScreened = [];
   for (const c of dupeCands) {
@@ -351,6 +357,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     reawakened.push({ ...c, lane: "reawake" });
   }
   const picks = [...mainPicks, ...dupePicks, ...reawakened];
+  try {
+    const receipts = dailyShelfReceipts(doc,picks,{now});
+    const result = followDeals(priorDeals,today,receipts,cands);
+    history.timingDays = result.days;
+    console.error("shelf timing +10% on days 3/7/14/28",JSON.stringify(result.report));
+  } catch {
+    if (priorDeals) history.timingDays = priorDeals;
+    console.error("shelf timing: no update, check history");
+  }
+  writeFileSync(process.env.SHELF_HISTORY_OUT || "shelf-history.json", JSON.stringify(history));
   const report = {
     day: today,
     candidates: cands.length,
