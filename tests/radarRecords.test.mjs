@@ -62,6 +62,56 @@ test("published samples and discovery link to the actual Pages exports",()=>{
     assert.ok(readFileSync("public/_redirects","utf8").includes(path+"  "+dst));
     assert.ok(readFileSync("public/radar-data.html","utf8").includes(dst));
     assert.ok(readFileSync("public/llms.txt","utf8").includes(dst));
-    if(suffix==="json") assert.ok(readFileSync("public/radar-data.js","utf8").includes(dst));
+    if(suffix==="json") assert.ok(readFileSync("public/radar-client.mjs","utf8").includes(dst));
   }
+});
+
+import { loadRadar } from "../public/radar-client.mjs";
+import { webcrypto } from "node:crypto";
+if (!globalThis.crypto) globalThis.crypto=webcrypto;
+const success=body=>({ok:true,json:async()=>body});
+const absent={ok:false,status:404};
+const options={now:new Date("2026-12-18T12:00:00Z"),sleep:async()=>{}};
+
+test("an export 404 is retried once and the verified public source remains usable",async()=>{
+  const b=fixture();
+  let attempts=0;
+  const result=await loadRadar({...options,fetcher:async url=>{
+    if(url.endsWith("early.json"))return success(b);
+    attempts++;
+    return absent;
+  }});
+  assert.equal(attempts,2);
+  assert.equal(result.mode,"source_only");
+  assert.equal(result.ready,true);
+  assert.deepEqual(result.data,await buildRecords(b,hash));
+});
+
+test("an unavailable site uses the mirror, and a recovered export is compared",async()=>{
+  const b=fixture(), file=await buildRecords(b,hash);
+  let count=0;
+  const result=await loadRadar({...options,fetcher:async url=>{
+    if(url.startsWith("https://likelink.ai/"))throw Error("offline");
+    if(url.endsWith("early.json"))return success(b);
+    return count++===0 ? absent : success(file);
+  }});
+  assert.equal(result.ready,true);
+  assert.equal(result.mode,"compared");
+});
+
+test("a bad or conflicting export cannot masquerade as an outage",async()=>{
+  for(const response of [success({}),success(null),{ok:false,status:403},{ok:true,json:async()=>{throw Error("broken");}}]) {
+    await assert.rejects(loadRadar({...options,fetcher:async url=>url.endsWith("early.json")?success(fixture()):response}));
+  }
+  await assert.rejects(loadRadar({...options,fetcher:async()=>absent}),/source_unavailable/);
+});
+
+test("stale and withheld data keep ingestion off even when the export is missing",async()=>{
+  const b=fixture();
+  const fetcher=async url=>url.endsWith("early.json")?success(b):absent;
+  const stale=await loadRadar({...options,now:new Date("2026-12-23"),fetcher});
+  assert.equal(stale.age,"stale");
+  assert.equal(stale.ready,false);
+  b.sheets[0].rows[0].base=1;
+  assert.equal((await loadRadar({...options,fetcher})).ready,false);
 });
