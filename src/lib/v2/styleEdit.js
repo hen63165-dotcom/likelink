@@ -1,6 +1,7 @@
 // The Style Edit is a display-only view of the existing approved public catalog.
 // No new searches, imports, writes, or brand/authenticity assertions. The daily
 // trend shelf and guardian still determine which products enter the catalog.
+import { timingProof } from "../growth/dealTiming.js";
 import { groupOf, editorialTitle } from "./editorial.js";
 import { rankTrending, showcaseReady } from "./trendRank.js";
 import { picturesOf } from "./storeHome.js";
@@ -75,7 +76,8 @@ function dailyEvidence(p, snapshot, now, ownerId) {
       snapshot.currency !== p.currency || (snapshot.storeTitle || snapshot.title) !== (p.storeTitle || p.title)) return null;
   const proof = checkedDailyTrend(snapshot, now);
   if (!proof) return null;
-  return { priority: 1, he: "ביקוש עולה שנמדד", en: "Measured rising demand", proof, priceCheckedAt: snapshot.priceCheckedAt };
+  const timing = timingProof(proof.timing, proof.itemId, proof.day);
+  return { ...(timing ? {timing} : {}), priority: 1, he: "ביקוש עולה שנמדד", en: "Measured rising demand", proof, priceCheckedAt: snapshot.priceCheckedAt };
 }
 /** One decision pipeline for previews, the full catalog and its audit.
  *  Rejections are counted at the first failed gate, never silently promoted.
@@ -128,7 +130,7 @@ export function styleEditReport(products = [], { now = Date.now(), proofProducts
     eligible.set(id, { product: p, id, title, group, look: look?.id || group, label: look ? { he: look.he, en: look.en } : { he, en }, images, reason });
   }
   const ranked = rankTrending([...eligible.values()].map((r) => r.product), { now }).map((p) => eligible.get(String(p.id)));
-  ranked.sort((a, b) => (a.product.price / a.reason.proof.medianILS) - (b.product.price / b.reason.proof.medianILS) || Number(b.look !== b.group) - Number(a.look !== a.group));
+  ranked.sort((a, b) => Number(b.reason.timing?.state === "signal") - Number(a.reason.timing?.state === "signal") || (a.product.price / a.reason.proof.medianILS) - (b.product.price / b.reason.proof.medianILS) || Number(b.look !== b.group) - Number(a.look !== a.group));
   const used = new Set(), firstImages = new Set(), groups = new Set(), looks = new Set();
   const result = [];
   const take = (row) => {

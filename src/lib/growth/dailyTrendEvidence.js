@@ -1,5 +1,6 @@
 // A receipt is an additive public summary of the existing daily shelf's checks.
 // It grants no permission to import a product, and never claims worldwide demand.
+import { timingProof } from "./dealTiming.js";
 const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" });
 export const evidenceDay = (now) => Number.isFinite(now) && Number.isFinite(new Date(now).getTime()) ? fmt.format(now) : null;
 export const DAILY_PRICE_FRACTION = 0.9;
@@ -22,7 +23,8 @@ export function attestDailyTrend(receipt, { id, price, currency, positive, image
   if (!shape(receipt, String(id), now) || currency !== "ILS" || !positiveNumber(price) ||
       !Array.isArray(detailImages) || !detailImages.includes(image) || !evidencePhotos(receipt).includes(image) ||
       !dailyDiscount(price, receipt.medianILS) || !Number.isFinite(positive) || positive < 95 || positive > 100) return null;
-  return { source: "trend_shelf", itemId: String(id), day: receipt.day, satisfactionFloor: 95,
+  const timing = timingProof(receipt.timing,String(id),receipt.day);
+  return { ...(timing ? {timing} : {}), source: "trend_shelf", itemId: String(id), day: receipt.day, satisfactionFloor: 95,
     rising: true, orders30d: receipt.orders30d, weeklyRisePct: receipt.weeklyRisePct, photoScreened: true, screenedImages: evidencePhotos(receipt).filter(u => detailImages.includes(u)), compared: receipt.compared, medianILS: receipt.medianILS, readPriceILS: receipt.readPriceILS };
 }
 

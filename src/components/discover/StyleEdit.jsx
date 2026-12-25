@@ -6,6 +6,7 @@ import { productPath } from "../../lib/acquisition.js";
 import { snapshotDailyEditData } from "../../lib/catalogSnapshot.js";
 import { evidenceDay } from "../../lib/growth/dailyTrendEvidence.js";
 import { styleEdit, styleEditReport, dailyCatalogGroups, editPhotoKey, visibleEditRows } from "../../lib/v2/styleEdit.js";
+import { DealCost } from "./DealCost.jsx";
 import "./styleEdit.css";
 
 function EditImage({ src, alt = "", onFailure, ...props }) {
@@ -17,6 +18,7 @@ function EditCard({ row, onFailure }) {
   const { L, lang } = useL();
   const fail = useCallback((url) => onFailure(editPhotoKey(row,url)), [row, onFailure]);
   const to = productPath(row.id);
+  const timing = row.reason.timing;
   const saving = Math.floor((1 - Number(row.product.price) / row.reason.proof.medianILS) * 100 + 1e-9);
   const date = new Date(row.reason.priceCheckedAt).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric", timeZone: "Asia/Jerusalem" });
   return (
@@ -32,12 +34,18 @@ function EditCard({ row, onFailure }) {
         <Go to={to} className="ll-style-name">{row.title}</Go>
         <div className="ll-style-card-price"><PriceLine product={row.product} /></div>
         <strong className="ll-style-value">{L(`${saving}% מתחת לחציון שנמדד`, `${saving}% below checked median`)}</strong>
+        {timing?.state === "signal" ? <div className="ll-early-facts">
+          <strong>{L("סימנים בחו״ל · שקט בחיפוש בעברית","Interest abroad · quiet Hebrew searches")}</strong>
+          <p>{L(`השלמות חיפוש ב־${timing.countries} מדינות מחוץ לישראל. בגוגל וביוטיוב בעברית לא נמצאו השלמות היום.`,`Search suggestions in ${timing.countries} countries outside Israel. No Hebrew suggestions on Google or YouTube today.`)}</p>
+          <p>{L(`${timing.similar} מודעות בחיפוש הפריט באליאקספרס. היצע בחנויות בישראל לא נבדק.`,`${timing.similar} listings in the AliExpress item search. Israeli store supply was not measured.`)}</p>
+        </div> : timing?.state === "crowded" ? <p className="ll-style-reason">{L(`היצע רחב באליאקספרס · ${timing.similar} מודעות באחד החיפושים`,`Broad supply on AliExpress · ${timing.similar} listings in one search`)}</p> : null}
         <div className="ll-style-proof">
           <p className="ll-style-reason">{L(row.reason.he, row.reason.en)} · {L("95%+ לפי דיווח החנות", "95%+ store-reported satisfaction")}</p>
           <p className="ll-style-reason">{L(`נבדקו ${row.reason.proof.compared} מודעות · חציון ₪${row.reason.proof.medianILS.toFixed(2)}`, `${row.reason.proof.compared} listings checked · median ₪${row.reason.proof.medianILS.toFixed(2)}`)}</p>
           <p className="ll-style-reason">{L(`${row.reason.proof.orders30d.toLocaleString("he-IL")} הזמנות ב־30 יום · קצב שבועי מחושב +${row.reason.proof.weeklyRisePct.toFixed(1)}%`, `${row.reason.proof.orders30d.toLocaleString("en-US")} orders in 30 days · estimated weekly growth +${row.reason.proof.weeklyRisePct.toFixed(1)}%`)}</p>
           <p className="ll-style-date">{L(`מחיר נקרא ב־${date}`, `Price read ${date}`)}</p>
         </div>
+        <DealCost key={JSON.stringify([row.id,row.product.price,row.reason.proof.day,row.reason.proof.medianILS])} L={L} price={row.product.price} median={row.reason.proof.medianILS} />
         <div className="ll-style-card-actions">
           <Go to={to} className="ll-style-cta">{L("לפרטים ולרכישה", "Details & buy")}{lang === "he" ? <ArrowLeft size={15} aria-hidden="true" /> : <ArrowRight size={15} aria-hidden="true" />}</Go>
           <ShareButton path={to} title={row.title} image={row.images[0]} productId={row.id} marketerId={row.product.marketerId} className="ll-style-share" />
@@ -92,6 +100,7 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true, full
       <div className="ll-style-top">
         <div>
           <p className="ll-style-kicker" lang="en" dir="ltr">LIKELINK / THE DAILY EDIT</p>
+          <a className="ll-world-link" href={lang === "he" ? "/world-check?lang=he" : "/world-check?lang=en"}>{L("מחירים בעולם והתאמה לקהל שלי", "Worldwide prices and audience fit")}</a>
           <h2 id={`${id}-title`}>{fullCatalog ? L("קטלוג הטרנדים המאומתים","Verified trend catalog") : L("המציאות של היום", "Today's discoveries")}</h2>
           <p className="ll-style-intro">{L("ביקוש עולה שנמדד, תמונות שנבדקו ומחיר נמוך לפחות ב־10% מחציון המודעות שנבדקו באותו סגנון. שביעות רצון של 95% לפחות לפי דיווח החנות.", "Measured rising demand, screened photos and a price at least 10% below the median of checked listings of the same style. At least 95% store-reported satisfaction.")}</p>
         </div>
@@ -112,6 +121,7 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true, full
         </div>
         <Go to="/magic" className="ll-style-empty-action">{L("בדיקת מוצר", "Check a product")}{lang === "he" ? <ArrowLeft size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}</Go>
       </div>}
+      {!visible.length && !pending ? <DealCost L={L} /> : null}
       <p className="ll-style-disclosure">{L("ההשוואה היא בין המודעות שנבדקו, לא הבטחה למחיר הנמוך בעולם. אין הבטחת איכות או מקוריות. המחיר הסופי בחנות. #פרסומת · קישורי שותפים.", "Comparison is limited to checked listings, not a worldwide lowest-price guarantee. No guarantee of quality or authenticity. Final price at the store. #ad · affiliate links.")}</p>
     </section>
   );

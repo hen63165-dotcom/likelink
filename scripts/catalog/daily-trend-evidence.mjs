@@ -1,6 +1,7 @@
 // Read only artifacts the *existing* main Trend shelf run already produced.
 // No provider requests, no new schedule, no writes. Fail closed if a receipt
 // cannot be constructed, but never interrupt the ordinary catalog import.
+import { shelfTiming } from "./deal-timing.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { evidenceDay } from "../../src/lib/growth/dailyTrendEvidence.js";
@@ -30,8 +31,9 @@ export function dailyShelfReceipts(candidates = {}, picks = [], {now = Date.now(
       c.currency === p.currency && c.orders === p.orders && c.positive === p.positive &&
       JSON.stringify(photosOf(c)) === JSON.stringify(screenedImages));
     if (!matched) continue;
+    const timing = shelfTiming(p,day);
     out.set(String(p.id), {source:"trend_shelf", itemId:String(p.id), day, satisfactionFloor:95,
-      rising:true, orders30d:p.orders, weeklyRisePct:p.rise, photoScreened:true, screenedImages, ...b, readPriceILS:p.price});
+      rising:true, orders30d:p.orders, weeklyRisePct:p.rise, photoScreened:true, screenedImages, ...b, readPriceILS:p.price, ...(timing ? {timing} : {})});
   }
   return out;
 }
