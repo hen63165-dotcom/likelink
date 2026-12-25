@@ -1,6 +1,6 @@
-import { compactBook, compareBooks, commonDays } from "./radar-history.mjs";
+import { compactBook, compareBooks, commonDays, gapBounds } from "./radar-history.mjs";
 import { loadRadar } from "./radar-client.mjs";
-import { recordsCsv } from "./radar-records.mjs";
+import { recordsCsv, buildCoverage } from "./radar-records.mjs";
 
 const el=id=>document.getElementById(id);
 const params=new URL(location.href).searchParams;
@@ -71,6 +71,10 @@ function benchmark(data,horizon){
     `${horizon}-day window · Mornings included ${result.complete.length} · Excluded ${result.excluded}`);
   el("dates").textContent=result.complete.join(" · ") || "—";
   el("scores").replaceChildren();
+  const gap=gapBounds(result);
+  el("gap").textContent=gap?t(
+    `פער בשיעור הפגיעות של הרדאר פחות הדירוג הפשוט, בנקודות אחוז, בין ‎${gap.low.toFixed(1)} ל־‎${gap.high.toFixed(1)}. הטווח משקף את תרחישי הקיצון למדידות חסרות בלבד. הוא אינו רווח סמך.`,
+    `Radar minus simple ranking in percentage points ranges from ${gap.low.toFixed(1)} to ${gap.high.toFixed(1)}. These extremes cover missing readings only. They are not a confidence interval.`):"";
   if(!result.complete.length) return;
   for(const r of result.results){
     const card=document.createElement("div");
@@ -154,7 +158,29 @@ function download(id,contents,type,filename) {
   a.href=URL.createObjectURL(new Blob([contents],{type}));
   a.download=filename;
 }
+el("replay").onclick=async()=>{
+  const button=el("replay"), proof=el("proof");
+  button.disabled=true;
+  el("report").hidden=true;
+  proof.textContent=t("בודקים…","Checking…");
+  try {
+    const res=await fetch("/radar-replay.json");
+    if(!res.ok) throw Error("unavailable");
+    const {before,after}=await res.json();
+    const r=await compareBooks(before,after);
+    const count=r.sheets.filter(s=>s.state==="revealed").length;
+    if(r.review || count!==7 || r.from!=="2026-12-18" || r.to!=="2026-12-25") throw Error("review");
+    proof.textContent=t(
+      `כל ${count} הגיליונות שנפתחו תאמו. תוצאות סופיות ללא שינוי · ${r.unchanged}. יצאו מהמתנה · ${r.resolved}. עדיין בהמתנה מתוך העותק הקודם · ${r.pending}.`,
+      `All ${count} openings matched. Unchanged final results · ${r.unchanged}. Left pending status · ${r.resolved}. Still pending from the earlier copy · ${r.pending}.`);
+    download("report",JSON.stringify(r,null,2),"application/json","replay-2026-12-25.json");
+    el("report").hidden=false;
+  } catch {
+    proof.textContent=t("לא ניתן לאמת את ההשוואה.","Could not verify the comparison.");
+  } finally {button.disabled=false;}
+};
 async function load(){
+  el("expanded").hidden=true;
   const {data,age,mode,ready,book}=await loadRadar({includeBook:true});
   const fallback=mode==="source_only";
   const state=el("state");
@@ -181,6 +207,15 @@ async function load(){
   render(data);
   el("ready").hidden=false;
   if(ready) {
+    try {
+      const c=await buildCoverage(book);
+      el("breadth").textContent=t(
+        `${c.as_of} · ${c.listings} פריטים שונים, מהם ${c.additional_listings} מעבר לקובץ הרגיל. מספר פריטים שונים בכל שיטה`,
+        `${c.as_of} · ${c.listings} distinct listings, including ${c.additional_listings} additional listings. Distinct listings per method`)+
+        " · "+c.methods.map(m=>(names[m.method]||m.method)+" "+m.listings).join(" · ");
+      download("extended",JSON.stringify(c),"application/json","coverage-"+c.as_of+".json");
+      el("expanded").hidden=false;
+    } catch { el("expanded").hidden=true; }
     try { historyCheck(book); } catch { el("history").hidden=true; }
   }
 }

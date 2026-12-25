@@ -22,6 +22,7 @@
 <a id="json" href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.json">JSON</a><a href="/radar-records.schema.json">JSON Schema</a>
 <a href="/early.json" data-en="Source data">נתוני המקור</a>
 <a href="#history" hidden id="history-link" data-en="Compare saved records">השוואה לעותק שמור</a>
+<a href="#rights" data-en="Commercial use">שימוש מסחרי</a>
 <a href="#integrate" data-en="Developer guide">מדריך למפתחים</a>
 </div>
 <noscript>לחיפוש הפעילו JavaScript. הקבצים זמינים ישירות. Enable JavaScript to search or download the data directly.</noscript>
@@ -42,7 +43,7 @@
 <summary data-en="Compare all three methods on the same mornings">השוואת שלוש השיטות באותם בקרים</summary>
 <p class="small" data-en="Uses the selected horizon across all listings. Includes only mornings with all three methods and no pending results. Missing readings remain in the denominator. The second measure counts only the first appearance of each listing per method.">ההשוואה מתייחסת לטווח שנבחר ולכל הפריטים. נכללים רק בקרים שבהם לכל שלוש השיטות היו בחירות וכל התוצאות יצאו מהמתנה. מדידה חסרה נשארת במכנה. המדד השני סופר רק את הבחירה הראשונה בכל פריט בכל שיטה.</p>
 <p id="coverage" aria-live="polite"></p>
-<div id="scores"></div>
+<div id="scores"></div><p id="gap"></p>
 <details><summary data-en="Included dates">תאריכים שנכללו</summary><p dir="ltr" id="dates"></p></details>
 </details>
 <p id="stats" aria-live="polite"></p>
@@ -52,6 +53,19 @@
 </div>
 <div class="links pager"><button id="prev" data-en="Previous">הקודם</button><span id="page"></span><button id="next" data-en="Next">הבא</button><a id="save" data-en="Link to this view">קישור לתצוגה זו</a></div>
 </div>
+</section>
+<section id="evidence">
+<h2 data-en="Replay a real opening">בדקו פתיחה אמיתית</h2>
+<p data-en="Compare the archived selections from 18 and 25 December 2026. The browser checks the original selection hashes and recalculates grades. Both copies come from LikeLink. This cannot verify the store’s counts or prove forecast accuracy.">השוו בין העותקים מ־18 ומ־25 בדצמבר 2026. הדפדפן בודק את חותמות הבחירה ומחשב מחדש את התוצאות. שני העותקים מגיעים מ־LikeLink. הבדיקה אינה מאמתת את נתוני החנות או מוכיחה יתרון חיזוי.</p>
+<div class="links"><button id="replay" data-en="Run the comparison">בדיקה בלחיצה</button><a href="/radar-replay.json" download data-en="Archived inputs (JSON)">נתוני הבדיקה (JSON)</a></div>
+<p role="status" id="proof"></p>
+<a hidden id="report" download data-en="Download results by date">הורדת התוצאות לפי תאריך</a>
+</section>
+<section id="expanded" hidden>
+<h2 data-en="Additional research data">נתונים נוספים למחקר</h2>
+<p id="breadth"></p>
+<p data-en="Experimental methods can select the same listings. Counts overlap. These picks stay outside the benchmark. For price history, see the separate ledger.">שיטות הניסוי עשויות לבחור את אותם פריטים. יש חפיפה בין הספירות. הבחירות הנוספות אינן נכללות בהשוואת הביצועים. היסטוריית המחירים זמינה בנפרד.</p>
+<div class="links"><a id="extended" download data-en="Extended JSON">קובץ JSON מורחב</a><a href="/ledger" data-en="Price ledger">יומן מחירים</a></div>
 </section>
 <section id="history" hidden>
 <h2 data-en="Check for changes since your last visit">מה השתנה מאז הביקור הקודם?</h2>
@@ -69,9 +83,14 @@
 <a id="audit-file" download data-en="Download full comparison (JSON)">הורדת ההשוואה המלאה (JSON)</a>
 </div>
 </section>
+<section id="rights">
+<h2 data-en="Commercial use">שימוש מסחרי</h2>
+<p data-en="You can share links and quote short passages with attribution and a source link. Public access does not grant a commercial license. Request written permission before automated collection, copying or redistribution. Check third-party rights separately.">אפשר לשתף קישורים ולצטט קטעים קצרים בציון המקור ובקישור אליו. גישה ציבורית אינה מקנה רישיון מסחרי. לפני איסוף אוטומטי, העתקה או הפצה מחדש פנו לקבלת אישור בכתב. יש לבדוק בנפרד זכויות של צדדים שלישיים.</p>
+<div class="links"><a href="mailto:hen63165@gmail.com?subject=Radar%20data%20license&amp;body=Organization%3A%20%0AIntended%20use%3A%20%0AFields%20and%20frequency%3A%20%0ARedistribution%3A%20" data-en="Request a license by email">בקשת רישיון במייל</a><a href="/legal/acceptable-use" data-en="Acceptable use (Hebrew)">שימוש הוגן</a><a href="/legal/terms" data-en="Terms (Hebrew)">תנאי השימוש</a></div>
+</section>
 <section id="integrate">
 <h2 data-en="Use the data">איך משתמשים בנתונים?</h2>
-<p data-en="Public GET, no API key. All downloads include every method and horizon. Use id to update rows as outcomes arrive. Import listing_id as text in spreadsheets to preserve every digit.">בקשת GET ציבורית בלי מפתח. ההורדות כוללות את כל השיטות והטווחים. השתמשו בשדה id לעדכון שורה כאשר מתקבלת תוצאה. בגיליון חישוב ייבאו את listing_id כטקסט כדי לשמור על כל הספרות.</p>
+<p data-en="Public GET, no API key. Standard files cover radar, ranking and random picks at all three horizons. Use id to update rows as outcomes arrive. Import listing_id as text in spreadsheets to preserve every digit.">בקשת GET ציבורית בלי מפתח. הקבצים הרגילים כוללים רדאר, דירוג ובחירות אקראיות בשלושת הטווחים. השתמשו בשדה id לעדכון שורה כאשר מתקבלת תוצאה. בגיליון חישוב ייבאו את listing_id כטקסט כדי לשמור על כל הספרות.</p>
 <p data-en="Browser module. If the export stays unavailable after a retry, rebuild from the published selection sheets. A mismatch stops the import.">מודול לדפדפן. אם הייצוא חסר גם אחרי ניסיון חוזר, הנתונים מחושבים מהגיליונות שפורסמו. אי־התאמה עוצרת את הייבוא.</p>
 <pre dir="ltr" tabindex="0"><code>import { loadRadar } from "https://likelink.ai/radar-client.mjs";
 const snapshot = await loadRadar();
