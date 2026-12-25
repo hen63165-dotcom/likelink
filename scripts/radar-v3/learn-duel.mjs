@@ -16,18 +16,34 @@ const rules = LEARN_DUEL;
 export const LEARN_DUEL_FILE = "learnduel.enc";
 const readJson = (p, f) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return f; } };
 
+const digest=(sheet,rule)=>createHash("sha256").update(duelText(sheet,{rules:rule})).digest("hex");
+
+// This release already has sealed mornings. A download outage must never
+// turn into a fresh book and a successful --clobber of the only history.
+export function checkHistory(book,day) {
+  const days=Object.keys(book?.sheets??{}).sort();
+  if(book?.v!==rules.version || !days.length || days.at(-1)>day) throw Error("missing or newer learn history");
+  for(const d of days){
+    const s=book.sheets[d];
+    if(!cleanSheet(s,d) || digest(s,rules)!==s.hash) throw Error("invalid learn history");
+  }
+}
+
 function main() {
   const [stateDir = "hunter-in", outDir = "hunter-out", sheetFile = "learn-sheet.json"] = process.argv.slice(2);
   const write = process.env.LEARN_DUEL_WRITE === "1";
+  const publishing = write && process.env.GITHUB_ACTIONS==="true";
   const keys = stateKeys(process.env);
   const file = join(outDir, LEARN_DUEL_FILE);
   let book = {};
   if (existsSync(file)) {
-    try { book = JSON.parse(openAny(readFileSync(file), keys).files["learnduel.json"] || "{}"); } catch (e) { console.log(`learn duel: the earlier file did not open (${String(e.message).slice(0, 60)}); nothing written`); return; }
+    try { book=JSON.parse(openAny(readFileSync(file),keys).files["learnduel.json"]); }
+    catch { throw Error("learn history did not open"); }
   }
   const items = readJson(join(stateDir, "items.json"), {});
   const day = latestDay(items);
-  if (!day) { console.log("learn duel: the radar's readings were not found; nothing written"); return; }
+  if (!day) throw Error("no radar readings");
+  if (publishing) checkHistory(book,day);
   book = gradeBook(pruneBook(book, day, { rules }), items, { rules });
   if (book.sheets?.[day]) console.log(`learn duel: the sheet of ${day} already stands (sha256 ${book.sheets[day].hash})`);
   else {
@@ -46,7 +62,6 @@ function main() {
   let trialLog;
   try {
     const source=book.sheets?.[day];
-    const digest=(sheet,rule)=>createHash("sha256").update(duelText(sheet,{rules:rule})).digest("hex");
     if(source && digest(source,rules)!==source.hash) throw Error("source mismatch");
     const today=new Date().toISOString().slice(0,10);
     const trial=advance(book.continuation,day===today?source:null,items,day,s=>digest(s,TRIAL));
@@ -62,4 +77,12 @@ function main() {
   console.log(`learn duel: kept (${Object.keys(book.sheets || {}).length} sheets, encrypted)`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) { try { main(); } catch (e) { console.log(`learn duel: stopped (${String(e.message).slice(0, 80)})`); } }
+if (import.meta.url === `file://${process.argv[1]}`) {
+  try { main(); }
+  catch {
+    console.error("learn duel: stopped before upload, check saved history and input readings");
+    // The Actions shell uses -e. A failure skips release upload. The step
+    // itself is continue-on-error so unrelated experiments still run.
+    if(process.env.LEARN_DUEL_WRITE==="1") process.exitCode=1;
+  }
+}
