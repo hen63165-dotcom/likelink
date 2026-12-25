@@ -28,17 +28,17 @@ function grade(g, selected, horizon, base, asOf) {
   return {status:g.grade,observed_on:g.read,orders:g.orders};
 }
 
-async function readSheet(sheet,asOf,hash) {
+async function readSheet(sheet,asOf,hash,methods) {
   const {d,opens,sha256,text,rows} = sheet;
   requireValid(dateOK(d) && dateOK(opens) && gap(opens,d)===7 && opens<=asOf);
   requireValid(typeof text==="string" && /^[a-f0-9]{64}$/.test(sha256) && await hash(text)===sha256);
   const [header,...all]=text.split("\n");
   requireValid(header==="race|"+d+"|v2" && Array.isArray(rows) && all.length===rows.length && rows.length===sheet.picks);
   const records=[], seen=new Set();
-  const signed=all.filter(line=>METHODS.includes(line.split("|",1)[0]));
+  const signed=all.filter(line=>methods.includes(line.split("|",1)[0]));
   let i=0;
   for (const p of rows) {
-    if (!METHODS.includes(p.side)) continue;
+    if (!methods.includes(p.side)) continue;
     requireValid(typeof p.item==="string" && /^\d{6,20}$/.test(p.item) && Number.isSafeInteger(p.base) && p.base>0);
     requireValid([true,false,null].includes(p.early));
     const key=[d,p.side,p.item].join(":");
@@ -60,6 +60,30 @@ async function readSheet(sheet,asOf,hash) {
 }
 
 export async function buildRecords(book,hash=digest) {
+  return collect(book,hash,METHODS);
+}
+
+// Opt in separately. Never mix experimental selections into the v1 benchmark.
+export async function buildCoverage(book) {
+  const methods=[...METHODS,"gated","council","creators"];
+  const data=await collect(book,digest,methods);
+  if(data.withheld_sheets || !data.checked_sheets) throw Error("incomplete_checks");
+  const unique=rows=>new Set(rows.map(r=>r.listing_id)).size;
+  const core=unique(data.records.filter(r=>METHODS.includes(r.method)));
+  const listings=unique(data.records);
+  return {
+    version:"likelink-coverage/1",as_of:data.as_of,metric:data.metric,source:data.source,
+    terms:"https://likelink.ai/legal/acceptable-use",commercial_license_included:false,
+    checked_sheets:data.checked_sheets,listings,additional_listings:listings-core,
+    methods:methods.map(method=>{
+      const rows=data.records.filter(r=>r.method===method);
+      return {method,listings:unique(rows),picks:rows.length/3};
+    }),
+    records:data.records
+  };
+}
+
+async function collect(book,hash,methods) {
   requireValid(book?.kind==="likelink-early-receipts/1" && dateOK(book.generatedAt) && Array.isArray(book.sheets));
   requireValid(book.rule?.revealDays===7 && [3,7,14].every(h=>book.rule.storeLines?.[h]===TARGET[h]));
   const dates=new Set(), records=[];
@@ -69,7 +93,7 @@ export async function buildRecords(book,hash=digest) {
     dates.add(s.d);
     if (!s.opened) continue;
     try {
-      const batch=await readSheet(s,book.generatedAt,hash);
+      const batch=await readSheet(s,book.generatedAt,hash,methods);
       records.push(...batch);
       checked++;
     } catch { withheld++; } // never publish even a partial sheet on mismatch

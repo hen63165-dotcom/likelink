@@ -75,3 +75,34 @@ test("common mornings ignore partial days and preserve the first miss",()=>{
   assert.equal(r.complete.length,2);
   assert.deepEqual(r.results[0],{method:"radar",hits:1,picks:2,missing:1,distinct:1,firstHits:0});
 });
+
+import {readFileSync} from "node:fs";
+import {gapBounds} from "../public/radar-history.mjs";
+import {buildCoverage,buildRecords} from "../public/radar-records.mjs";
+const archived=()=>JSON.parse(readFileSync(new URL("../public/radar-replay.json",import.meta.url)));
+test("December archive verifies seven real openings and prior final readings",async()=>{
+  const {before,after}=archived();
+  const report=await compareBooks(before,after);
+  assert.equal(report.review,false);
+  assert.equal(report.sheets.filter(s=>s.state==="revealed").length,7);
+  assert.deepEqual([report.unchanged,report.resolved,report.pending],[72,34,2]);
+  after.sheets.find(s=>s.opened).text+="x";
+  await assert.rejects(compareBooks(before,after));
+});
+test("experimental coverage counts unique listings and cannot change the benchmark",async()=>{
+  const {after}=archived();
+  const c=await buildCoverage(after);
+  assert.deepEqual([c.records.length,c.listings,c.additional_listings],[612,106,15]);
+  assert.equal(c.commercial_license_included,false);
+  const core=await buildRecords(after);
+  assert.equal(core.records.length,384);
+  const row=after.sheets.flatMap(s=>s.rows||[]).find(r=>r.side==="gated");
+  row.base++;
+  await assert.rejects(buildCoverage(after));
+  assert.deepEqual(await buildRecords(after),core);
+});
+test("missing observations bound the hit gap in both directions",()=>{
+  assert.equal(gapBounds({results:[]}),null);
+  assert.deepEqual(gapBounds({results:[{method:"rank",hits:2,picks:4,missing:1},
+    {method:"radar",hits:1,picks:4,missing:2}]}),{low:-50,high:25});
+});

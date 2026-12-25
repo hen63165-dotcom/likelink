@@ -76,3 +76,13 @@ export function commonDays(data,horizon){
   });
   return {horizon,complete,excluded:groups.size-complete.length,results};
 }
+
+// Extreme outcomes for missing observations, not a confidence interval.
+export function gapBounds({results}) {
+  const a=results.find(r=>r.method==="radar"), b=results.find(r=>r.method==="rank");
+  if(!a?.picks || !b?.picks) return null;
+  return {
+    low:100*(a.hits/a.picks-(b.hits+b.missing)/b.picks),
+    high:100*((a.hits+a.missing)/a.picks-b.hits/b.picks)
+  };
+}
