@@ -145,7 +145,11 @@ export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "pu
     const head = pageHead(shell, page);
     // /en/radar is an English document with the radar's facts in English (the owner, 2.12); both radar addresses
     // name each other for search engines.
-    const body = page.path === "/radar" ? withRadarMain(head, radarBoard) : page.path === "/en/radar" ? withRadarMainEn(head, radarBoard) : head;
+    const body = page.path === "/magic" ? head.replace(/<main>[\s\S]*?<\/main>/, `<main>
+          <h1>כפתור הקסם · בדיקת מוצר</h1>
+          <p>הכינו שם מוצר או קישור לחנות. כשהבדיקה תיטען תוכלו להדביק את הקישור ולראות אילו נתונים זמינים על המוצר.</p>
+          <nav aria-label="בדיקות נוספות"><a href="/early">בחירות קודמות ותוצאות</a> · <a href="/radar">רדאר הטרנדים</a></nav>
+        </main>`) : page.path === "/radar" ? withRadarMain(head, radarBoard) : page.path === "/en/radar" ? withRadarMainEn(head, radarBoard) : head;
     writeFileSync(join(dist, file), page.path === "/radar" || page.path === "/en/radar" ? withRadarAlternates(body, origin) : body);
     rules.push(`${page.path}  /${file}  200`);
   }
@@ -169,7 +173,7 @@ export function prerender({ dist = join(ROOT, "dist"), snapshot = join(ROOT, "pu
     writeFileSync(redirectsPath, at >= 0 ? text.slice(0, at) + block + text.slice(at) : `${text}\n${block}`);
   }
   const today = now.toISOString().slice(0, 10);
-  const paths = ["/", "/shop", "/discover", "/products", "/creators", "/reels", "/trends", "/collections", "/deals", "/guide", ...GUIDE_CHECK_PATHS, ...SALE_PATHS, "/size", "/magic", "/radar", "/en/radar", "/ledger", "/radar-pro", "/join", "/keys", "/api-keys", "/pricing", "/legal",
+  const paths = ["/", "/shop", "/discover", "/products", "/creators", "/reels", "/trends", "/collections", "/deals", "/guide", ...GUIDE_CHECK_PATHS, ...SALE_PATHS, "/size", "/magic", "/early", "/radar", "/en/radar", "/ledger", "/radar-pro", "/join", "/keys", "/api-keys", "/pricing", "/legal",
     ...creators.map((c) => `/u/${c.slug}`), ...products.map(({ product }) => `/p/${product.id}`)];
   writeFileSync(join(dist, "sitemap-static.xml"), sitemapXml(origin, paths, today));
   return { pages: products.length, urls: paths.length };

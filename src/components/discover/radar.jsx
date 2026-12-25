@@ -2404,6 +2404,7 @@ function Proof({ record, hasLedger = false }) {
         <h2 className="text-[22px] font-black"><RIcon e="🔍" />{L("🔍 איך יודעים שזה אמיתי?", "🔍 How do you know it's real?")}</h2>
         <p className="mt-2 text-[16px] font-black leading-7">{L(RADAR_CLAIM.he, RADAR_CLAIM.en)}</p>
         <p className="text-[12px]" style={{ color: "var(--lx-muted)" }}>{L(`לפי בדיקה עולמית מ־${dmy(RADAR_CLAIM.checked)} · כל הספרים נחתמים יחד מ־18.11.2026`, `Per a worldwide check on ${dmy(RADAR_CLAIM.checked)} · every book sealed together since 18 Nov 2026`)}</p>
+        <a href="/early" className="mt-3 inline-block py-2 font-bold underline">{L("השוו את בחירות הרדאר לדירוג הפשוט ובדקו מוצר מהגיליון", "Compare radar picks with the simple ranking and check a product (Hebrew)")}</a>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <div className="lx-card lx-rdr-item p-3">
             <p className="text-[13px] font-black">{L("בכלי טרנדים אחרים", "In other trend tools")}</p>

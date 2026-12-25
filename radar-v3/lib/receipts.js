@@ -1,3 +1,4 @@
+import { CANONICAL_ORIGIN } from "../../src/lib/siteHosts.js";
 import { guardHtml } from "./paceGuard.js";
 import { trialHtml } from "./repeatTrial.js";
 // 🧾 The early receipts (the owner, 12.12: "כן תבנה את הדף ותמזג"; before it the hunter's race was look only).
@@ -15,7 +16,7 @@ import { RACE, SIDES, gradeOf, israelGradeOf, raceSheetText, raceTables, worldGr
 import { identityRefusalStrict } from "../../src/lib/growth/storeGate.js";
 
 export const RECEIPTS = Object.freeze({ v: 1, kind: "likelink-early-receipts/1", revealDays: 7 });
-export const EARLY_HOME = "https://likelink2.vercel.app";
+export const EARLY_HOME = CANONICAL_ORIGIN;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -92,6 +93,29 @@ const SIDE_HE = Object.freeze({
 const GRADE_HE = Object.freeze({ HIT: "פגע", MISS: "פספס", OPEN: "ממתין", UNREAD: "נשאר בחוץ", REACHED: "הגיע לעולם", QUIET: "עוד שקט", ARRIVED: "הגיע לישראל", NOT_BEFORE_ISRAEL: "כבר היה בישראל" });
 const ORDER = ["radar", "gated", "council", "creators", "doors", "rank", "chance"];
 
+const storeUrl = id => `https://www.aliexpress.com/item/${id}.html`;
+const canCheck = id => typeof id === "string" && /^\d{6,20}$/.test(id);
+const checkUrl = id => `/magic?u=${encodeURIComponent(storeUrl(id))}`;
+
+// Show the entire latest opened radar list in sealed order, even when every call missed.
+function recentChecks(sheets) {
+  const latest = sheets.filter(s => s.opened === true && DAY.test(s.d) && s.rows?.some(p => p.side === "radar" && canCheck(p.item)))
+    .sort((a,b) => b.d.localeCompare(a.d))[0];
+  if (!latest) return "";
+  const cards = latest.rows.filter(p => p.side === "radar" && canCheck(p.item)).map(p => {
+    const result = p.store?.[3];
+    const label = GRADE_HE[result?.grade] || GRADE_HE.OPEN;
+    const after = Number.isFinite(result?.orders) ? ` ל־${result.orders}` : "";
+    const name = esc(p.name || `פריט ${p.item}`);
+    return `<li><strong><bdi>${name}</bdi></strong>
+<span>הזמנות ${after ? "מ־" : ""}${Number.isFinite(p.base) ? p.base : "—"}${after} · ${result?.grade === "UNREAD" ? "מדידה חסרה" : label}</span>
+<a rel="nofollow" href="${checkUrl(p.item)}" aria-label="בדיקה עדכנית של ${name}">לבדיקת המוצר היום</a></li>`;
+  }).join("");
+  return `<section class="c" id="recent"><h2>מה קרה לבחירות הרדאר מ־${dm(latest.d)}?</h2>
+<p class="sm">הגיליון האחרון שנפתח עם פריטי רדאר. משווים את מונה ההזמנות ל־30 יום ביום הבחירה ובבדיקת שלושת הימים. יעד הפגיעה הוא עלייה של 10% לפחות. הבדיקה העדכנית נפרדת מהציון ההיסטורי.</p>
+<ul class="checks">${cards}</ul><a href="#sheet-${latest.d}">לגיליון המלא ולבחירות הדירוג הפשוט</a></section>`;
+}
+
 /** The static page (no script): the totals, every opened sheet with its sealed text, the sheets still closed. */
 export function receiptsHtml(r) {
   const day = String(r?.generatedAt || "").slice(0, 10);
@@ -108,11 +132,11 @@ export function receiptsHtml(r) {
   const opened = (r?.sheets || []).filter((s) => s.opened).reverse().map((s) => {
     const rows = (s.rows || []).map((p) => {
       const cells = (r.rule?.sides ? [3, 7, 14] : []).map((h) => { const g = p.store?.[h]; return `<td>${g ? `${esc(GRADE_HE[g.grade] || g.grade)}${Number.isFinite(g.orders) ? ` (${g.orders})` : ""}` : "—"}</td>`; }).join("");
-      const what = p.item ? `<a href="https://www.aliexpress.com/item/${esc(p.item)}.html" rel="nofollow noopener">${esc(p.name || `פריט ${p.item}`)}</a>` : esc(p.name || "שם ממקור חיצוני");
+      const what = canCheck(p.item) ? `<a href="${storeUrl(p.item)}" rel="nofollow noopener">${esc(p.name || `פריט ${p.item}`)}</a><br><a dir="rtl" rel="nofollow" href="${checkUrl(p.item)}">בדיקה היום</a>` : esc(p.name || "שם ממקור חיצוני");
       return `<tr><td>${esc(SIDE_HE[p.side] || p.side)}</td><td dir="ltr">${what}</td><td>${p.early === true ? "מוקדם" : p.early === false ? "כבר מוכר" : "נמדד חלקית"}</td><td>${p.base ?? "—"}</td>${cells}</tr>`;
     }).join("");
     return `<details class="c"><summary><b>הבוקר של ${dm(s.d)}</b> · ${s.picks} בחירות, ${s.early} מוקדמות · נפתח ב־${dm(s.opens)}</summary>
-<p class="sm">החותם שהודפס ביומן הפומבי באותו בוקר, לפני כל תוצאה:</p><p class="hash" dir="ltr">${esc(s.sha256)}</p>
+<p id="sheet-${esc(s.d)}" class="sm">החותם שהודפס ביומן הפומבי באותו בוקר, לפני כל תוצאה:</p><p class="hash" dir="ltr">${esc(s.sha256)}</p>
 <table><thead><tr><th>מי בחר</th><th>מה</th><th>ביום החתימה</th><th>הזמנות ב־30 יום</th><th>3 ימים</th><th>7 ימים</th><th>14 ימים</th></tr></thead><tbody>${rows}</tbody></table>
 <p class="sm">הטקסט החתום כולו (SHA-256 שלו הוא החותם שלמעלה):</p><pre dir="ltr">${esc(s.text)}</pre></details>`;
   }).join("\n");
@@ -137,6 +161,11 @@ main{max-width:960px;margin:0 auto;padding:24px 16px 64px}h1{font-size:30px;marg
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--mut);font-weight:500}summary{cursor:pointer}.hash,pre{font:12px/1.5 ui-monospace,monospace;word-break:break-all;white-space:pre-wrap;text-align:left;margin:2px 0}
 ul{padding:0 18px}li{margin:4px 0}a{color:inherit}
+nav,.checks{display:flex;gap:12px;flex-wrap:wrap}nav a,.checks a{padding:10px 14px;border:1px solid var(--line);border-radius:12px;font-weight:700}nav a:first-child{background:var(--ok);color:var(--card);text-decoration:none}
+.checks{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.checks li{margin:0;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--bg);border-radius:14px;overflow-wrap:anywhere}
+.checks a{margin-top:auto;text-align:center;color:var(--ok)}.checks span{font-size:14px}
+details :target{outline:2px solid var(--ok)}a:focus-visible,summary:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -144,7 +173,9 @@ ul{padding:0 18px}li{margin:4px 0}a{color:inherit}
 <h1>מוקדם וצודק</h1>
 <p class="lead">כל בוקר הראדאר חותם מראש רשימת בחירות: מוצרים שעולים, שהשוק עוד פתוח בהם ושהעולם עוד שקט לגביהם. לצידן נחתמות באותו רגע הבחירות של דירוג פשוט ושל בחירה אקראית. החותם מודפס ביומן פומבי ונשלח ליומני הביטקוין לפני כל תוצאה. שבוע אחר כך הגיליון נפתח כאן כולו, עם הפגיעות ועם הפספוסים.</p>
 <p>עודכן: <time datetime="${esc(day)}" data-updated>${esc(day)}</time>${r?.since ? ` · גיליונות חתומים מאז ${dm(r.since)}` : ""} · <a href="${EARLY_HOME}/early.json">הקובץ לכלים ולמפתחים</a></p>
-<h2>התוצאות עד היום, כמו שהן</h2>
+<nav aria-label="בדיקת מוצר ותוצאות"><a href="/magic">בדיקת מוצר משלי</a><a href="/radar">לרדאר הטרנדים</a><a href="#results">לכל התוצאות</a></nav>
+${recentChecks(r?.sheets || [])}
+<h2 id="results">התוצאות עד היום, כמו שהן</h2>
 ${(r?.sheets || []).length && tot ? tot : '<p class="st">הגיליון החתום הראשון בדרך.</p>'}
 ${guardHtml(r?.sheets || [])}
 ${trialHtml(r?.sheets || [])}

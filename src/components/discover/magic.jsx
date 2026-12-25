@@ -6,6 +6,7 @@
 // and the store button one exit (med "magic") in the owner's numbers. After a check, the trend
 // radar's board (radarBoard.js radarForItem) says where the item's kind stands: rising or not, and
 // whether Israelis already search it in Hebrew.
+import { openReceipt, checkedTime } from "../../lib/growth/openReceipt.js";
 import React, { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ClipboardPaste, Compass, ExternalLink, Info, Octagon, Search, Smartphone, Sparkles } from "lucide-react";
 import { MAGIC_FAQ, MAGIC_PATH, RECENT_KEY, addRecent, catalogMatch, firstLink, isStoreLink, priceMemory, shekel, shortDate } from "../../lib/growth/magic.js";
@@ -549,6 +550,41 @@ function OneAnswer({ report, deal, hype, link }) {
 /** 🏷️ המבצע האמיתי (realDeal.js): the price now against the radar's recorded, Bitcoin-sealed daily prices. */
 /** The stages a check really goes through, said while it runs (the store, then the market, then the price record). */
 const STAGES = [["קוראת את המוצר באליאקספרס…", "Reading the product on AliExpress…"], ["סופרת מוכרים דומים בכל אליאקספרס…", "Counting similar sellers on AliExpress…"], ["בודקת את החיפושים בגוגל…", "Checking Google's searches…"], ["משווה למחירים שהרדאר רשם כל בוקר…", "Comparing with the prices the radar recorded…"]];
+function RadarReceipt({ id }) {
+  const { L } = useL();
+  const [entry, setEntry] = useState(null);
+  useEffect(() => {
+    if (!/^\d{6,20}$/.test(id)) return;
+    let active = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6500);
+    fetch("/early.json", { signal:controller.signal, credentials:"omit", referrerPolicy:"no-referrer" })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(book => openReceipt(book,id))
+      .catch(() => ({state:"unavailable"}))
+      .then(value => { if (active) setEntry({ id, ...value }); })
+      .finally(() => clearTimeout(timer));
+    return () => { active=false; clearTimeout(timer); controller.abort(); };
+  }, [id]);
+  if (!entry || entry.id !== id) return null;
+  if (entry.state === "matched") return (
+    <section className="lx-card mt-3 p-3 text-[14px] leading-6">
+      <h3 className="font-extrabold">{L("אותו פריט בגיליון הרדאר", "Same listing in the radar record")}</h3>
+      <p>{L("הזמנות ב־30 יום לפי החנות", "Store orders over 30 days")}</p>
+      <p><bdi>{entry.day}</bdi> · {entry.base} {L("ביום הבחירה", "at selection")}</p>
+      {entry.readings.map(r => <p key={r.h}><bdi>{r.day}</bdi> · {r.orders} {L("בבדיקת ההמשך", "at follow-up")}</p>)}
+      <p className="lx-mute">{L("פרטי הבחירה תואמים לטביעת האצבע שבקובץ. מדידות ההמשך נפרדות.", "Selection matches the file’s fingerprint. Follow-up readings are separate.")}</p>
+      <a href={`/early#sheet-${entry.day}`} className="underline font-bold">{L("לגיליון המלא", "Full record (Hebrew)")}</a>
+    </section>
+  );
+  return <p className="mt-2 text-[13px] lx-mute">
+    {entry.state === "absent" ? L(`עד ${entry.asOf} הפריט טרם הופיע בבחירות הרדאר בגיליונות הפתוחים שבקובץ.`, `Through ${entry.asOf} this item is absent from the file’s open radar picks.`)
+      : entry.state === "mismatch" ? L("פרטי הבחירה והחותם דורשים בדיקה.", "Selection and fingerprint need review.")
+      : L("בדיקת הגיליון ההיסטורי ממתינה לנתונים.", "Historical check unavailable.")}{" "}
+    <a className="underline" href="/early">{L("לתוצאות הרדאר", "Radar results (Hebrew)")}</a>
+  </p>;
+}
+
 function LoadingStage() {
   const { L } = useL();
   const [i, setI] = useState(0);
@@ -955,10 +991,11 @@ export function MagicPage({ graph }) {
               <p className="lx-kicker">{L("תמונת המוכר · הנתונים מהחנות, עכשיו", "The seller's photo · the store's own data, now")}</p>
               <h2 id="magic-result" className="mt-2 text-[18px] font-extrabold leading-7 md:text-[21px]">{report.item.title || L("המוצר מהקישור", "The linked product")}</h2>
               {report.item.price ? (
-                <p className="mt-2 text-[22px] font-extrabold">{L(`מ־₪${shekel(report.item.price)}`, `from ₪${shekel(report.item.price)}`)} <span className="lx-mute text-[13px] font-normal">{L("נבדק עכשיו בחנות", "checked just now")}</span></p>
+                <p className="mt-2 text-[22px] font-extrabold">{L(`מ־₪${shekel(report.item.price)}`, `from ₪${shekel(report.item.price)}`)} <span className="lx-mute text-[13px] font-normal">{L("מחיר פתיחה לפי AliExpress", "Starting price from AliExpress")} <bdi>{checkedTime(report.item, he ? "he-IL" : "en-US")}</bdi></span></p>
               ) : <p className="lx-mute mt-2 text-[14px]">{L("המחיר המעודכן בחנות", "See the price in the store")}</p>}
               <OneAnswer report={report} deal={state.deal} hype={state.hype} link={state.link} />
               {report.verdict === "OK" ? <ProvenChance item={report.item} /> : null}
+              {report.item.id && <RadarReceipt key={report.item.id} id={String(report.item.id)} />}
               <PriceMemory memory={state.memory} saved={state.saved} price={report.item.price} />
               <RealDeal deal={state.deal} title={report.item.title} link={state.link} />
               {state.deal?.verdict?.state === "UNTRACKED" ? <p className="mt-2 text-[13.5px] font-bold leading-6">{L("את הראשונה שבודקת את המוצר הזה. הוספה למעקב מתחילה לרשום את המחיר שלו מהיום, ותקבלי הודעה כשהוא יורד באמת.", "You're the first to check this product. Following it starts its price record today, with an alert when it really drops.")}</p> : null}

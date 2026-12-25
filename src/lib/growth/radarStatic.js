@@ -81,7 +81,7 @@ export function radarStaticMain(board = null) {
           <h2 lang="en" dir="ltr">In English</h2>
           <p lang="en" dir="ltr">Every morning the LikeLink radar reads what starts to run worldwide: Google and YouTube searches in dozens of countries, creators' new videos, shop domains registered worldwide, EU, UK and US customs records, Wikipedia and social talk. It measures the pace of orders, new sellers and prices in AliExpress's stores, where every call is also graded, and makes a call only when all four signals agree: the world, demand, sellers and Israel. How many requests each run sent and how many were answered is in its run receipt, with the run's public log. ${esc(RADAR_CLAIM.en)} (Per a worldwide check on ${esc(dm(RADAR_CLAIM.checked))}.) Each day's books are hashed with SHA-256 and timestamped in Bitcoin through OpenTimestamps, so anyone can check that nothing was added, removed or changed later. Beside the calls, one kind is drawn at random each day (seeded by the hash of that day's sealed store prices) and graded by the same rule, so the record shows the radar against luck.</p>
           <nav aria-label="הרדאר">
-            <a href="/radar#proof">איך יודעים שזה אמיתי</a> · <a href="/radar#ledger">ספר החתימות המלא</a> · <a href="/radar#data">המאגר החתום והקבצים הפתוחים</a> · <a href="/magic">כפתור הקסם</a> · <a href="/radar-pro">המסלולים</a>
+            <a href="/radar#proof">איך יודעים שזה אמיתי</a> · <a href="/radar#ledger">ספר החתימות המלא</a> · <a href="/radar#data">המאגר החתום והקבצים הפתוחים</a> · <a href="/early">בחירות הרדאר מול הדירוג הפשוט</a> · <a href="/magic">כפתור הקסם</a> · <a href="/radar-pro">המסלולים</a>
           </nav>
         </main>`;
 }
