@@ -256,6 +256,14 @@ def main():
     last = max(r[-1][0] for r in map(rows_of, items.values()) if r)
     if making:
         made = sheet(items, prices, last)
+        # cleanSheet explicitly takes only its original sides. Never replace
+        # a learned selection if this independent run fails.
+        if made:
+            try:
+                from measured_gain import audit as live_gain
+                made["measuredGain"] = live_gain(items, rows_of, HistGradientBoostingClassifier, today=last)
+            except Exception:
+                print("measured-gain-v1 unavailable", flush=True)
         with open(args[1], "w") as f:
             json.dump(made, f)
         print("learn sheet: made" if made else "learn sheet: too little known yet; none made")
