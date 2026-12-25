@@ -1,4 +1,4 @@
-"""Retrospective only. No writes. Predict a verifiable three-day gain per slot.
+"""Read-only replay and separate prospective trial. Predict a verifiable three-day gain per slot.
 Use fixed calendar lags, never length of the retained history. Train after the
 fourth day. An absent follow-up costs a slot but is not evidence of a decline.
 """
@@ -39,12 +39,14 @@ def compare(ids, pace, scores, outcomes, k=20):
                 low=delta-missing(rank-model), high=delta+missing(model-rank))
 
 
-def replay(items, fit, min_train=2000, max_train=150000):
+def replay(items, fit, min_train=2000, max_train=150000, *, today=None):
     rows = []
     last = 0
     for item, series in items.items():
         counts = {}
         for d, c in series:
+            if today is not None and d > today:
+                continue
             if not float(c).is_integer() or (d in counts and counts[d] != c):
                 raise ValueError("invalid order count")
             counts[d] = int(c)
@@ -57,11 +59,11 @@ def replay(items, fit, min_train=2000, max_train=150000):
             label = -1 if after is None else int(10*after >= 11*c)
             rows.append((d, item, x, label))
     if not rows:
-        return []
+        return [] if today is None else None
     rows.sort()
     days, ids, x, outcomes = map(np.asarray, zip(*rows))
     result = []
-    for d in np.unique(days[days+4 <= last]):
+    for d in ([today] if today is not None else np.unique(days[days+4 <= last])):
         tr = np.flatnonzero(days+4 <= d)[-max_train:]
         at = np.flatnonzero(days == d)
         if len(tr) < min_train or len(at) < 60 or (outcomes[tr] == 1).sum() < 20:
@@ -69,17 +71,27 @@ def replay(items, fit, min_train=2000, max_train=150000):
         predictions = fit(x[tr], (outcomes[tr] == 1).astype(int), x[at])
         if len(predictions) != len(at) or not np.isfinite(predictions).all():
             raise ValueError("invalid scores")
+        if today is not None:
+            # Same sort keys and tie-breaks as compare. Only base counts leave Python.
+            order = sorted(range(len(at)), key=lambda i: (-x[at[i], 0], ids[at[i]]))
+            def picks(indices):
+                return [[str(ids[at[i]]), int(round(np.exp(x[at[i], 1])))] for i in indices[:20]]
+            return dict(d=dt.date.fromordinal(int(d)).isoformat(), pool=len(at),
+                        sides=dict(ranking=picks(order),
+                                   measured=picks(sorted(order,key=lambda i:-predictions[i]))))
         result.append(dict(day=dt.date.fromordinal(int(d)).isoformat(), pool=len(at),
                            **compare(ids[at], x[at, 0], predictions, outcomes[at])))
-    return result
+    return result if today is None else None
 
 
-def audit(items, rows_of, classifier):
+def audit(items, rows_of, classifier, *, today=None):
     def fit(x, y, live):
         model = classifier(max_iter=150, learning_rate=0.06, max_leaf_nodes=15,
                            min_samples_leaf=40, l2_regularization=5, random_state=0)
         return model.fit(x, y).predict_proba(live)[:, 1]
-    rows = replay({k: rows_of(v) for k, v in items.items()}, fit)
+    rows = replay({k: rows_of(v) for k, v in items.items()}, fit, today=today)
+    if today is not None:
+        return rows
     for row in rows:
         print("measured-gain-v1", json.dumps(row, sort_keys=True), flush=True)
     print("measured-gain-v1 mornings", len(rows), flush=True)

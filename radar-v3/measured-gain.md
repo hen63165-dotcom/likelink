@@ -1,0 +1,12 @@
+# Verified growth per selection, version 1
+
+The [retrospective run](https://github.com/hen63165-dotcom/likelink/actions/runs/51862394257) at a9794c672c50582ad3c2eb3029e4a610e0ec2495 reported 308 verified gains vs 259 over 540 positions each on 27 mornings from 25 Nov through 21 Dec 2026. Selections without follow-up numbered 62 and 117. Assigning unknown outcomes adversarially on either side gives a difference between −46 and +89. The stored history can be affected by retention. This is a research result.
+
+## Forward protocol
+
+* Lock the 28 consecutive UTC mornings 26 Dec 2026 through 22 Jan 2027. Only the normal writing run can store today's choices. Print the dated digest of both ordered lists and their base counts. No backfill. Any missed morning makes the result incomplete.
+* Use the same candidate pool and ordered weekly top 20 as the learn duel. A mismatch invalidates the new selection. For the model, fit trees to the last 150,000 eligible rows through day −4 in date and ID order. Target a verified gain, including an absent reading as zero verified hits. Use only fixed recent lags. Daily ties break by pace then ID. Do not change the existing duel.
+* Grade both sets once after the fourth day. Count at least 10% growth in trailing marketplace orders using integer comparison on day +3 or, only if missing, day +4. Both missing means an unverified slot. Report those separately. Shared missing outcomes cancel in the lower and upper bounds on growth.
+* Review on 26 Jan 2027 or later after all 560 slots per side mature. Require at least 28 extra verified gains, more winning than losing mornings, and a strictly positive difference for each of the four subsets starting on mornings 1 through 4 and stepping four days at a time. These are replication criteria. No automatic promotion, no claim of independent trials, sales revenue, early discovery or superiority on other horizons.
+
+Run python3 scripts/radar-v3/test_measured_gain.py and node --test tests/v3MeasuredGain.test.mjs for method checks. The public numerical excerpt allows totals to be checked. Replaying the full model requires the private morning data.

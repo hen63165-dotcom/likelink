@@ -33,5 +33,18 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(replay(items, fit, 60)[0]['model'], 20)
 
 
+    def test_live_matches_replay_on_identical_pool_and_ignores_future(self):
+        items = {str(100000+i): [(d, 100+10*d+i) for d in range(10)] +
+                 [(12, 400 if i>=40 else 100), (13, 0)] for i in range(60)}
+        fit = lambda x, y, live: live[:,1]
+        live = replay(items, fit, 60, today=9)
+        self.assertEqual(live, replay({i:s[:-2] for i,s in items.items()}, fit, 60, today=9))
+        self.assertEqual(live['sides']['ranking'][0], ['100000',190])
+        self.assertEqual(live['sides']['measured'][0], ['100059',249])
+        historical = replay(items, fit, 60)[0]
+        for name, side in [('model','measured'), ('ranking','ranking')]:
+            self.assertEqual(sum(items[i][-2][1]*10>=11*c for i,c in live['sides'][side]),historical[name])
+
+
 if __name__ == '__main__':
     unittest.main()
