@@ -4,6 +4,8 @@
 
 ## Start here
 
+- [Opened radar selections and follow-up observations](https://likelink.ai/radar-data) · [JSON](https://likelink.ai/radar-records.json) · [CSV](https://likelink.ai/radar-records.csv) · [JSON Schema](https://likelink.ai/radar-records.schema.json). Check as_of and withheld_sheets. Historical AliExpress 30-day counts. OPEN and UNREAD have no outcome. Cite each row's source and date. A listing can recur; these are not independent sales or live forecasts.
+
 - [Radar V2 home](https://likelink.ai/) (Hebrew) and [English](https://likelink.ai/en): product forecasts locked in advance and graded in public.
 - [The blind test](https://likelink.ai/en/blindtest) ([Hebrew](https://likelink.ai/blindtest)): 30 mornings, the radar's pick against a simple ranking, the raw result published on 29 December 2026.
 - [The trend radar](https://likelink.ai/radar) and [the open proof ledger](https://likelink.ai/ledger).

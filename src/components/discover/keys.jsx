@@ -136,6 +136,7 @@ export function KeysPage({ instant = false } = {}) {
       <section className="lx-profile">
         <div className="lx-wrap py-10 md:py-16">
           <p className="lx-kicker mb-3"><KeyRound size={14} aria-hidden="true" /> {L("מפתח בדיקה חינמי", "A free check key")}</p>
+          <a className="inline-block py-2 underline font-bold" href={L("/radar-data?lang=he", "/radar-data?lang=en")}>{L("לנתוני העבר ולדוגמאות קוד בגישה ישירה", "Explore historical data and code samples without a key")}</a>
           <h1 className="lx-profile-name">{L("הרדאר עונה גם למערכת שלכם", "The radar answers your system too")}</h1>
           <p className="lx-profile-bio" style={{ fontSize: 16, maxWidth: "60ch" }}>
             {L(
