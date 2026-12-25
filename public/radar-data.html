@@ -21,6 +21,7 @@
 <a id="csv" class="primary" href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.csv" download data-en="Download CSV">הורדת CSV</a>
 <a id="json" href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.json">JSON</a><a href="/radar-records.schema.json">JSON Schema</a>
 <a href="/early.json" data-en="Source data">נתוני המקור</a>
+<a href="#history" hidden id="history-link" data-en="Compare saved records">השוואה לעותק שמור</a>
 <a href="#integrate" data-en="Developer guide">מדריך למפתחים</a>
 </div>
 <noscript>לחיפוש הפעילו JavaScript. הקבצים זמינים ישירות. Enable JavaScript to search or download the data directly.</noscript>
@@ -37,12 +38,35 @@
 <label><span data-en="Target">יעד</span>
 <select id="horizon"><option value="3" data-en="3 days · +10%">3 ימים · 10%+</option><option value="7" data-en="7 days · +100%">7 ימים · 100%+</option><option value="14" data-en="14 days · +50%">14 ימים · 50%+</option></select></label>
 </div>
+<details id="benchmark">
+<summary data-en="Compare all three methods on the same mornings">השוואת שלוש השיטות באותם בקרים</summary>
+<p class="small" data-en="Uses the selected horizon across all listings. Includes only mornings with all three methods and no pending results. Missing readings remain in the denominator. The second measure counts only the first appearance of each listing per method.">ההשוואה מתייחסת לטווח שנבחר ולכל הפריטים. נכללים רק בקרים שבהם לכל שלוש השיטות היו בחירות וכל התוצאות יצאו מהמתנה. מדידה חסרה נשארת במכנה. המדד השני סופר רק את הבחירה הראשונה בכל פריט בכל שיטה.</p>
+<p id="coverage" aria-live="polite"></p>
+<div id="scores"></div>
+<details><summary data-en="Included dates">תאריכים שנכללו</summary><p dir="ltr" id="dates"></p></details>
+</details>
 <p id="stats" aria-live="polite"></p>
 <p class="small" data-en="AliExpress order counts cover the previous 30 days. Listings may recur. Pending and missing readings are counted separately.">מונה ההזמנות באליאקספרס מתייחס ל־30 הימים האחרונים בכל מדידה. פריט עשוי להופיע שוב. תוצאות בהמתנה ומדידות חסרות נספרות בנפרד.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Results · תוצאות">
 <table><thead><tr><th scope="col" data-en="Selection">בחירה</th><th scope="col" data-en="Method">שיטה</th><th scope="col" data-en="Listing ID">מספר פריט</th><th scope="col" data-en="Initial">בתחילה</th><th scope="col" data-en="Follow-up">בהמשך</th><th scope="col" data-en="Read on">נמדד בתאריך</th><th scope="col" data-en="Result">תוצאה</th></tr></thead><tbody id="rows"></tbody></table>
 </div>
 <div class="links pager"><button id="prev" data-en="Previous">הקודם</button><span id="page"></span><button id="next" data-en="Next">הבא</button><a id="save" data-en="Link to this view">קישור לתצוגה זו</a></div>
+</div>
+</section>
+<section id="history" hidden>
+<h2 data-en="Check for changes since your last visit">מה השתנה מאז הביקור הקודם?</h2>
+<p data-en="Save a dated copy today. When a sheet opens, compare it with your own copy to check the original selection and spot changes in published readings.">שמרו עותק מתוארך היום. כשגיליון ייפתח, השוו אותו לעותק שלכם כדי לבדוק את הבחירה המקורית ולזהות שינויים במדידות שכבר פורסמו.</p>
+<p id="upcoming"></p>
+<div class="links">
+<a class="primary" id="archive" download data-en="Save a copy">שמירת עותק</a>
+<label for="previous" data-en="Compare a saved copy or early.json">השוואה עם עותק קודם או עם early.json</label>
+<input id="previous" type="file" accept="application/json,.json" aria-describedby="file-note">
+</div>
+<p id="file-note" class="small" data-en="The file stays in this browser. This checks consistency with your copy. It cannot authenticate the date you saved it or the store’s counts.">הקובץ נשאר בדפדפן שלכם. הבדיקה משווה לעותק שלכם. היא אינה מאמתת את מועד השמירה או את נכונות מוני ההזמנות בחנות.</p>
+<p role="status" id="verdict"></p>
+<div id="findings" hidden>
+<ul id="differences"></ul>
+<a id="audit-file" download data-en="Download full comparison (JSON)">הורדת ההשוואה המלאה (JSON)</a>
 </div>
 </section>
 <section id="integrate">
@@ -84,6 +108,7 @@ for r in data["records"]:
 <h3 data-en="What was checked?">מה נבדק?</h3>
 <p data-en="Sheets open after seven days and rotate out of the public file. The selection text is checked against its SHA-256 in the same file. This checks consistency only. Later readings are outside that fingerprint. Grades are recomputed from the reported counts. Cite the source and observation date.">הגיליונות נפתחים לאחר שבעה ימים ובהמשך יוצאים מחלון הנתונים. משווים את טקסט הבחירה לטביעת SHA-256 שבאותו קובץ. הבדיקה מעידה על התאמה פנימית בלבד. מדידות ההמשך מחוץ לטביעת האצבע. הציונים מחושבים מחדש לפי מוני ההזמנות שדווחו. בציטוט צרפו את המקור ותאריך המדידה.</p>
 <p data-en="HIT reached the target. MISS fell short. OPEN is pending. UNREAD means no usable reading was received within the waiting period. Three days is a secondary measure. Results do not establish profit or future demand.">HIT הוא יעד שהושג, MISS הוא יעד שהוחמץ, OPEN הוא ציון בהמתנה ו־UNREAD מציין שחסרה מדידה בתום ההמתנה. שלושה ימים הוא מדד משני. מהתוצאות לבדן אי אפשר להסיק על רווחיות או ביקוש עתידי.</p>
-<div class="links"><a href="/radar-records.mjs" data-en="Verification code">קוד הבדיקה</a><a href="/early" data-en="Original sheets (Hebrew)">הגיליונות המקוריים</a><a href="/api-keys">API &amp; MCP</a><a href="/deal-check" data-en="Deal calculator">חישוב כדאיות</a></div>
+<p data-en="To compare saved /early.json files locally, import compareBooks from /radar-history.mjs. A review flag marks revised final observations, changed commitments or unexpectedly missing sheets.">כדי להשוות קובצי early.json במערכת חיצונית, ייבאו את compareBooks מתוך radar-history.mjs. השדה review מסמן שינוי במדידה סופית, שינוי בחותם או גיליון חסר בתוך חלון השמירה.</p>
+<div class="links"><a href="/radar-history.mjs" data-en="Comparison code">קוד ההשוואה</a><a href="/radar-records.mjs" data-en="Verification code">קוד הבדיקה</a><a href="/early" data-en="Original sheets (Hebrew)">הגיליונות המקוריים</a><a href="/api-keys">API &amp; MCP</a><a href="/deal-check" data-en="Deal calculator">חישוב כדאיות</a></div>
 </section>
 </main></body></html>

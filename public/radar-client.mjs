@@ -18,7 +18,7 @@ async function get(fetcher,url) {
   return res.json();
 }
 
-export async function loadRadar({fetcher=globalThis.fetch, sleep=wait, now=new Date()}={}) {
+export async function loadRadar({includeBook=false,fetcher=globalThis.fetch, sleep=wait, now=new Date()}={}) {
   const exportUrl="https://hen63165-dotcom.github.io/likelink/radar/radar-records.json";
   let [book,file]=await Promise.all([get(fetcher,SITE),get(fetcher,exportUrl)]);
   if (book===unavailable || file===unavailable) {
@@ -34,6 +34,6 @@ export async function loadRadar({fetcher=globalThis.fetch, sleep=wait, now=new D
   const age=freshness(data.as_of,now);
   const mode=file===unavailable?"source_only":"compared";
   // Consumers get a separate explicit ingestion decision even on partial data.
-  return {data,mode,age,ready:age==="recent" && data.checked_sheets>0 &&
+  return {data,mode,age,...(includeBook ? {book} : {}),ready:age==="recent" && data.checked_sheets>0 &&
     data.withheld_sheets===0 && data.records.length>0};
 }
