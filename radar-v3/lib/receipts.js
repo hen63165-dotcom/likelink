@@ -174,7 +174,7 @@ details :target{outline:2px solid var(--ok)}a:focus-visible,summary:focus-visibl
 <h1>מוקדם וצודק</h1>
 <p class="lead">כל בוקר הראדאר חותם מראש רשימת בחירות: מוצרים שעולים, שהשוק עוד פתוח בהם ושהעולם עוד שקט לגביהם. לצידן נחתמות באותו רגע הבחירות של דירוג פשוט ושל בחירה אקראית. החותם מודפס ביומן פומבי ונשלח ליומני הביטקוין לפני כל תוצאה. שבוע אחר כך הגיליון נפתח כאן כולו, עם הפגיעות ועם הפספוסים.</p>
 <p>עודכן: <time datetime="${esc(day)}" data-updated>${esc(day)}</time>${r?.since ? ` · גיליונות חתומים מאז ${dm(r.since)}` : ""} · <a href="${EARLY_HOME}/early.json">הקובץ לכלים ולמפתחים</a></p>
-<nav aria-label="בדיקת מוצר ותוצאות"><a href="/magic">בדיקת מוצר משלי</a><a href="/radar">לרדאר הטרנדים</a><a href="#results">לכל התוצאות</a></nav>
+<nav aria-label="בדיקת מוצר ותוצאות"><a href="/magic">בדיקת מוצר משלי</a><a href="/radar">לרדאר הטרנדים</a><a href="/radar-data?lang=he">חיפוש בנתונים והורדה</a><a href="#results">לכל התוצאות</a></nav>
 ${recentChecks(r?.sheets || [])}
 <h2 id="results">התוצאות עד היום, כמו שהן</h2>
 ${(r?.sheets || []).length && tot ? tot : '<p class="st">הגיליון החתום הראשון בדרך.</p>'}

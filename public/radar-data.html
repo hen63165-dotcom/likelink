@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LikeLink | נתוני הרדאר · Radar data</title>
+<meta name="description" content="Search historical AliExpress order counts for radar, simple ranking and random picks. Inspect source sheets and export JSON or CSV.">
+<link rel="canonical" href="https://likelink.ai/radar-data">
+<link rel="alternate" type="application/json" href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.json">
+<link rel="alternate" type="text/csv" href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.csv">
+<link rel="stylesheet" href="/deal-check.css">
+<link rel="stylesheet" href="/radar-data.css">
+<script type="module" src="/radar-data.js"></script>
+</head>
+<body>
+<header><a dir="ltr" id="home" href="/">LikeLink <span>Radar</span></a><a id="lang" href="?lang=en">English</a></header>
+<main>
+<h1 data-en="Radar data">נתוני הרדאר</h1>
+<p data-en="Compare historical picks with what happened next. Each row links to the original selection sheet.">השוו בין הבחירות לתוצאות שנמדדו בהמשך. מכל שורה אפשר לחזור לגיליון המקורי.</p>
+<div class="links">
+<a class="primary" href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.csv" download data-en="Download CSV">הורדת CSV</a>
+<a href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.json">JSON</a><a href="/radar-records.schema.json">JSON Schema</a>
+<a href="/early.json" data-en="Source data">נתוני המקור</a>
+<a href="#integrate" data-en="Developer guide">מדריך למפתחים</a>
+</div>
+<noscript>לחיפוש הפעילו JavaScript. הקבצים זמינים ישירות. Enable JavaScript to search or download the data directly.</noscript>
+<section>
+<h2 data-en="Historical selections">בחירות קודמות</h2>
+<p id="state" role="status" data-en="Comparing the export with the source…">משווים את הקובץ למקור…</p>
+<div hidden id="ready">
+<div class="filters">
+<label><span data-en="AliExpress listing ID">מספר פריט באליאקספרס</span>
+<input id="query" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="1005013616706197" maxlength="20"></label>
+<label><span data-en="Method">שיטה</span>
+<select id="method"><option value="" data-en="All methods">כל השיטות</option><option value="radar" data-en="Early radar">רדאר מוקדם</option><option value="rank" data-en="Simple ranking">דירוג פשוט</option><option value="chance" data-en="Random">אקראי</option></select></label>
+<label><span data-en="Target">יעד</span>
+<select id="horizon"><option value="3" data-en="3 days · +10%">3 ימים · 10%+</option><option value="7" data-en="7 days · +100%">7 ימים · 100%+</option><option value="14" data-en="14 days · +50%">14 ימים · 50%+</option></select></label>
+</div>
+<p id="stats" aria-live="polite"></p>
+<p class="small" data-en="AliExpress order counts cover the previous 30 days. Listings may recur. Pending and missing readings are counted separately.">מונה ההזמנות באליאקספרס מתייחס ל־30 הימים האחרונים בכל מדידה. פריט עשוי להופיע שוב. תוצאות בהמתנה ומדידות חסרות נספרות בנפרד.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Results · תוצאות">
+<table><thead><tr><th scope="col" data-en="Selection">בחירה</th><th scope="col" data-en="Method">שיטה</th><th scope="col" data-en="Listing ID">מספר פריט</th><th scope="col" data-en="Initial">בתחילה</th><th scope="col" data-en="Follow-up">בהמשך</th><th scope="col" data-en="Read on">נמדד בתאריך</th><th scope="col" data-en="Result">תוצאה</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<div class="links pager"><button id="prev" data-en="Previous">הקודם</button><span id="page"></span><button id="next" data-en="Next">הבא</button><a id="save" data-en="Link to this view">קישור לתצוגה זו</a></div>
+</div>
+</section>
+<section id="integrate">
+<h2 data-en="Use the data">איך משתמשים בנתונים?</h2>
+<p data-en="Public GET, no API key. All downloads include every method and horizon. Use id to update rows as outcomes arrive. Import listing_id as text in spreadsheets to preserve every digit.">בקשת GET ציבורית בלי מפתח. ההורדות כוללות את כל השיטות והטווחים. השתמשו בשדה id לעדכון שורה כאשר מתקבלת תוצאה. בגיליון חישוב ייבאו את listing_id כטקסט כדי לשמור על כל הספרות.</p>
+<pre dir="ltr" tabindex="0"><code>curl -fsSL https://hen63165-dotcom.github.io/likelink/radar/radar-records.json
+curl -fsSL https://hen63165-dotcom.github.io/likelink/radar/radar-records.csv -o radar.csv</code></pre>
+<p data-en="Python example · read only completed seven-day radar results. Reject stale, incomplete or future snapshots.">דוגמת Python לקריאת תוצאות רדאר שהושלמו לשבעה ימים. הדוגמה עוצרת אם הגיליון ישן, חלקי או נושא תאריך עתידי.</p>
+<pre dir="ltr" tabindex="0"><code id="python">import datetime as dt, json, urllib.request
+url = "https://hen63165-dotcom.github.io/likelink/radar/radar-records.json"
+with urllib.request.urlopen(url, timeout=15) as res:
+    data = json.load(res)
+age = dt.datetime.now(dt.timezone.utc).date() - dt.date.fromisoformat(data["as_of"])
+if (data["version"] != "likelink-radar/1" or data["withheld_sheets"]
+        or not data["checked_sheets"] or age.days not in (0, 1)):
+    raise ValueError("Check version, date and coverage")
+for r in data["records"]:
+    if (r["method"] == "radar" and r["horizon_days"] == 7
+            and r["status"] in ("HIT", "MISS")):
+        print(r["id"], r["status"], r["observed_on"], r["source"])</code></pre>
+<button id="copy" data-en="Copy Python example">העתקת דוגמת Python</button>
+<span id="notice" role="status"></span>
+<h3 data-en="What was checked?">מה נבדק?</h3>
+<p data-en="Sheets open after seven days and rotate out of the public file. The selection text is checked against its SHA-256 in the same file. This checks consistency only. Later readings are outside that fingerprint. Grades are recomputed from the reported counts. Cite the source and observation date.">הגיליונות נפתחים לאחר שבעה ימים ובהמשך יוצאים מחלון הנתונים. משווים את טקסט הבחירה לטביעת SHA-256 שבאותו קובץ. הבדיקה מעידה על התאמה פנימית בלבד. מדידות ההמשך מחוץ לטביעת האצבע. הציונים מחושבים מחדש לפי מוני ההזמנות שדווחו. בציטוט צרפו את המקור ותאריך המדידה.</p>
+<p data-en="HIT reached the target. MISS fell short. OPEN is pending. UNREAD means no usable reading was received within the waiting period. Three days is a secondary measure. Results do not establish profit or future demand.">HIT הוא יעד שהושג, MISS הוא יעד שהוחמץ, OPEN הוא ציון בהמתנה ו־UNREAD מציין שחסרה מדידה בתום ההמתנה. שלושה ימים הוא מדד משני. מהתוצאות לבדן אי אפשר להסיק על רווחיות או ביקוש עתידי.</p>
+<div class="links"><a href="/radar-records.mjs" data-en="Verification code">קוד הבדיקה</a><a href="/early" data-en="Original sheets (Hebrew)">הגיליונות המקוריים</a><a href="/api-keys">API &amp; MCP</a><a href="/deal-check" data-en="Deal calculator">חישוב כדאיות</a></div>
+</section>
+</main></body></html>
