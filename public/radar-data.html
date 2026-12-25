@@ -18,8 +18,8 @@
 <h1 data-en="Radar data">נתוני הרדאר</h1>
 <p data-en="Compare historical picks with what happened next. Each row links to the original selection sheet.">השוו בין הבחירות לתוצאות שנמדדו בהמשך. מכל שורה אפשר לחזור לגיליון המקורי.</p>
 <div class="links">
-<a class="primary" href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.csv" download data-en="Download CSV">הורדת CSV</a>
-<a href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.json">JSON</a><a href="/radar-records.schema.json">JSON Schema</a>
+<a id="csv" class="primary" href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.csv" download data-en="Download CSV">הורדת CSV</a>
+<a id="json" href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.json">JSON</a><a href="/radar-records.schema.json">JSON Schema</a>
 <a href="/early.json" data-en="Source data">נתוני המקור</a>
 <a href="#integrate" data-en="Developer guide">מדריך למפתחים</a>
 </div>
@@ -27,6 +27,7 @@
 <section>
 <h2 data-en="Historical selections">בחירות קודמות</h2>
 <p id="state" role="status" data-en="Comparing the export with the source…">משווים את הקובץ למקור…</p>
+<button id="retry" hidden data-en="Try again">ניסיון חוזר</button>
 <div hidden id="ready">
 <div class="filters">
 <label><span data-en="AliExpress listing ID">מספר פריט באליאקספרס</span>
@@ -47,13 +48,29 @@
 <section id="integrate">
 <h2 data-en="Use the data">איך משתמשים בנתונים?</h2>
 <p data-en="Public GET, no API key. All downloads include every method and horizon. Use id to update rows as outcomes arrive. Import listing_id as text in spreadsheets to preserve every digit.">בקשת GET ציבורית בלי מפתח. ההורדות כוללות את כל השיטות והטווחים. השתמשו בשדה id לעדכון שורה כאשר מתקבלת תוצאה. בגיליון חישוב ייבאו את listing_id כטקסט כדי לשמור על כל הספרות.</p>
+<p data-en="Browser module. If the export stays unavailable after a retry, rebuild from the published selection sheets. A mismatch stops the import.">מודול לדפדפן. אם הייצוא חסר גם אחרי ניסיון חוזר, הנתונים מחושבים מהגיליונות שפורסמו. אי־התאמה עוצרת את הייבוא.</p>
+<pre dir="ltr" tabindex="0"><code>import { loadRadar } from "https://likelink.ai/radar-client.mjs";
+const snapshot = await loadRadar();
+if (!snapshot.ready) throw Error("Check date and coverage");
+console.log(snapshot.mode, snapshot.data.records.length);</code></pre>
 <pre dir="ltr" tabindex="0"><code>curl -fsSL https://hen63165-dotcom.github.io/likelink/radar/radar-records.json
 curl -fsSL https://hen63165-dotcom.github.io/likelink/radar/radar-records.csv -o radar.csv</code></pre>
 <p data-en="Python example · read only completed seven-day radar results. Reject stale, incomplete or future snapshots.">דוגמת Python לקריאת תוצאות רדאר שהושלמו לשבעה ימים. הדוגמה עוצרת אם הגיליון ישן, חלקי או נושא תאריך עתידי.</p>
-<pre dir="ltr" tabindex="0"><code id="python">import datetime as dt, json, urllib.request
+<pre dir="ltr" tabindex="0"><code id="python">import datetime as dt, json, time, urllib.request, urllib.error
 url = "https://hen63165-dotcom.github.io/likelink/radar/radar-records.json"
-with urllib.request.urlopen(url, timeout=15) as res:
-    data = json.load(res)
+for attempt in range(3):
+    try:
+        with urllib.request.urlopen(url, timeout=15) as res:
+            data = json.load(res)
+        break
+    except urllib.error.HTTPError as e:
+        if attempt == 2 or e.code not in (404, 408, 500, 502, 503, 504):
+            raise
+        time.sleep(2 ** attempt)
+    except (urllib.error.URLError, TimeoutError):
+        if attempt == 2:
+            raise
+        time.sleep(2 ** attempt)
 age = dt.datetime.now(dt.timezone.utc).date() - dt.date.fromisoformat(data["as_of"])
 if (data["version"] != "likelink-radar/1" or data["withheld_sheets"]
         or not data["checked_sheets"] or age.days not in (0, 1)):

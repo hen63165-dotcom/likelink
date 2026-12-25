@@ -1,4 +1,5 @@
-import { buildRecords, freshness } from "./radar-records.mjs";
+import { loadRadar } from "./radar-client.mjs";
+import { recordsCsv } from "./radar-records.mjs";
 
 const el=id=>document.getElementById(id);
 const params=new URL(location.href).searchParams;
@@ -61,23 +62,28 @@ function render(data){
   q.set("lang",t("en","he"));
   el("lang").href=url.href;
 }
-const read=async path=>{
-  const res=await fetch(path,{credentials:"omit",referrerPolicy:"no-referrer",cache:"no-cache",signal:AbortSignal.timeout(15000)});
-  if(!res.ok) throw Error();
-  return res.json();
-};
+function download(id,contents,type,filename) {
+  const a=el(id);
+  a.href=URL.createObjectURL(new Blob([contents],{type}));
+  a.download=filename;
+}
 async function load(){
-  const [data,raw]=await Promise.all([read("https://hen63165-dotcom.github.io/likelink/radar/radar-records.json"),read("/early.json")]);
-  const derived=await buildRecords(raw);
-  if(JSON.stringify(data)!==JSON.stringify(derived)) throw Error();
-  const age=freshness(data.as_of);
+  const {data,age,mode,ready}=await loadRadar();
+  const fallback=mode==="source_only";
   const state=el("state");
-  state.toggleAttribute("data-warning",!!data.withheld_sheets || !data.checked_sheets || age!=="recent");
+  state.toggleAttribute("data-warning",!ready || fallback);
   const warning=age==="recent"?"":age==="stale"?t("קובץ ישן. ","Stale snapshot. "):t("בדקו את תאריך הקובץ. ","Check the snapshot date. ");
-  state.textContent=warning+t(
-    `הקובץ תואם למקור מ־${data.as_of}. גיליונות שעברו בדיקה · ${data.checked_sheets}. גיליונות פתוחים שהושמטו · ${data.withheld_sheets}.`,
-    `Matches source dated ${data.as_of}. Checked sheets · ${data.checked_sheets}. Opened sheets withheld · ${data.withheld_sheets}.`);
+  const status=fallback ?
+    t("הייצוא אינו זמין כעת. הנתונים וההורדות חושבו מקובץ המקור. ","Export unavailable. Records and downloads rebuilt from source. ") :
+    t("הייצוא תואם למקור. ","Export matches source. ");
+  state.textContent=warning+status+t(
+    `תאריך המקור · ${data.as_of}. גיליונות שעברו בדיקה · ${data.checked_sheets}. גיליונות פתוחים שהושמטו · ${data.withheld_sheets}.`,
+    `Source dated ${data.as_of}. Checked sheets · ${data.checked_sheets}. Opened sheets withheld · ${data.withheld_sheets}.`);
+  if(!ready || fallback) el("retry").hidden=false;
   if(!data.checked_sheets) return;
+  // Keep both downloads on the exact snapshot shown, even during a rollout.
+  download("csv",recordsCsv(data),"text/csv;charset=utf-8","radar-"+data.as_of+".csv");
+  download("json",JSON.stringify(data)+"\n","application/json","radar-"+data.as_of+".json");
   if(["3","7","14"].includes(params.get("days"))) el("horizon").value=params.get("days");
   if(["rank","radar","chance"].includes(params.get("method"))) el("method").value=params.get("method");
   if(params.has("item")) el("query").value=/^\d{6,20}$/.test(params.get("item")) ? params.get("item") : "?";
@@ -101,7 +107,12 @@ el("copy").onclick=async()=>{
     el("notice").textContent=t("הקוד מסומן להעתקה","Code selected for copying");
   }
 };
-load().catch(()=>{
+el("retry").onclick=()=>location.reload();
+load().catch(error=>{
+  el("retry").hidden=false;
+  el("csv").hidden=el("json").hidden=true;
   el("state").dataset.warning="";
-  el("state").textContent=t("לא ניתן לאמת התאמה בין הקבצים כרגע. בדקו את המקור או נסו לרענן בהמשך.","Could not confirm that the files agree. Inspect the source or refresh later.");
+  el("state").textContent=error.message==="snapshot_mismatch" ?
+    t("נמצאה אי־התאמה בין הקבצים. ההצגה הושהתה עד לסנכרון.", "Snapshots disagree. Display paused pending synchronization.") :
+    t("לא ניתן לאמת התאמה בין הקבצים כרגע. בדקו את המקור או נסו לרענן בהמשך.","Could not confirm that the files agree. Inspect the source or refresh later.");
 });
