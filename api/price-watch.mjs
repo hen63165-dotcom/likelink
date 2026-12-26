@@ -222,18 +222,52 @@ export function productItemId(p = {}) {
   if (/^\d{10,20}$/.test(raw)) return aliexpressItemId(`/item/${raw}.html`);
   return aliexpressItemId(p.imageSource?.itemUrl || p.sourceUrl || p.affiliateUrl || "") || aliexpressItemId(storeLinkOf(p));
 }
-export async function officialStorePrices(pool = [], { env: rawEnv = process.env, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
+export async function officialStorePrices(pool = [], { reserve = [], env: rawEnv = process.env, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
   const out = new Map();
   const env = aeEnv(rawEnv);
   const ali = pool.filter((p) => storeLinkOf(p) || productItemId(p));
   if (!ali.length) return out;
   if (!aeStatus(env).configured) { for (const p of ali) out.set(p.id, { reason: "store_not_connected" }); return out; }
   const ids = new Map();
-  for (const p of ali) {
-    const id = productItemId(p) || (await aliexpressItemFromLink(storeLinkOf(p), fetchImpl));
-    if (id) ids.set(p.id, id); else out.set(p.id, { reason: "no_item_number" });
+  // Resolve each distinct short link once. A slow host must not consume the
+  // whole run before known item numbers get their official price.
+  const pending = [...new Set(ali.filter(p => !productItemId(p)).map(storeLinkOf))];
+  const resolved = new Map();
+  const deadline = Date.now() + 10000;
+  let cursor = 0;
+  async function worker() {
+    while (cursor < pending.length && Date.now() < deadline) {
+      const link = pending[cursor++];
+      const id = await aliexpressItemFromLink(link, fetchImpl);
+      resolved.set(link, id);
+    }
   }
-  const unique = [...new Set(ids.values())];
+  await Promise.all(Array.from({ length: Math.min(3, pending.length) }, worker));
+  for (const p of ali) {
+    const id = productItemId(p) || resolved.get(storeLinkOf(p));
+    if (id) ids.set(p.id, id);
+    else out.set(p.id, { reason: resolved.has(storeLinkOf(p)) ? "no_item_number" : "resolution_budget" });
+  }
+  // Fill only unused slots in the last existing official batch. No additional
+  // requests, redirects, or eligibility for flash messages. Rotate daily.
+  const distinct = new Set(ids.values());
+  const capacity = Math.min(MAX_PRODUCTS_PER_RUN - pool.length + out.size,
+    (STORE_BATCH - distinct.size % STORE_BATCH) % STORE_BATCH);
+  if (capacity > 0) {
+    const candidates = reserve.filter(p => p.id && productItemId(p) && aliexpressItemId(storeLinkOf(p)) === productItemId(p)
+      && !pool.some(first => first.id === p.id));
+    const start = Math.floor(now / 86400000) * capacity;
+    let added = 0;
+    for (let n = 0; n < candidates.length && added < capacity; n++) {
+      const p = candidates[(start + n) % candidates.length];
+      const id = productItemId(p);
+      if (distinct.has(id) || ids.has(p.id)) continue;
+      distinct.add(id);
+      ids.set(p.id, id);
+      added++;
+    }
+  }
+  const unique = [...distinct];
   const found = new Map();
   for (let i = 0; i < unique.length; i += STORE_BATCH) {
     let result = null;
@@ -246,7 +280,7 @@ export async function officialStorePrices(pool = [], { env: rawEnv = process.env
     const list = result?.result?.products?.product;
     for (const x of Array.isArray(list) ? list : list ? [list] : []) {
       const price = Number(x?.target_sale_price);
-      const ils = price > 0 && String(x?.target_sale_price_currency || "") === "ILS";
+      const ils = Number.isSafeInteger(Math.round(price * 100)) && Math.round(price * 100) > 0 && String(x?.target_sale_price_currency || "") === "ILS";
       found.set(String(x?.product_id), ils ? { price: Math.round(price * 100) / 100, currency: "ILS" } : { reason: "price_not_in_shekels" });
     }
   }
@@ -286,9 +320,10 @@ export default async function handler(req, res) {
   // posts carry correct store links on any deployment.
   const origin = process.env.PUBLIC_ORIGIN || process.env.LIKELINK_BASE_URL || originFromRequest(req);
 
-  const pool = products
-    .filter((p) => p?.status === "approved" && /^https?:\/\//i.test(p.affiliateUrl || ""))
-    .slice(0, MAX_PRODUCTS_PER_RUN);
+  const eligible = products
+    .filter((p) => p?.status === "approved" && /^https?:\/\//i.test(p.affiliateUrl || ""));
+  const pool = eligible.slice(0, MAX_PRODUCTS_PER_RUN);
+  const reserve = eligible.slice(MAX_PRODUCTS_PER_RUN);
 
   const checked = [];
   let newNotifications = 0;
@@ -298,8 +333,17 @@ export default async function handler(req, res) {
   const MAX_RUN_MS = 50000;
 
   // AliExpress products: the store's own price through the official API (never its page). Other stores: their page.
-  const official = await officialStorePrices(pool);
-  for (const p of pool) {
+  const official = await officialStorePrices(pool, { reserve });
+  const primary = new Set(pool.map(p => p.id));
+  const extra = [];
+  const seen = new Set(primary);
+  for (const p of reserve) {
+    if (official.has(p.id) && !seen.has(p.id)) {
+      extra.push(p);
+      seen.add(p.id);
+    }
+  }
+  for (const p of [...pool, ...extra]) {
     if (Date.now() - startTime > MAX_RUN_MS) break;
     const fromStore = official.get(p.id);
     if (fromStore?.reason) { checked.push({ productId: p.id, ok: false, reason: fromStore.reason }); continue; }
@@ -321,6 +365,11 @@ export default async function handler(req, res) {
     const last = entries.length ? entries[entries.length - 1].price : p.price;
 
     history[p.id] = [...entries, { ts: Date.now(), price: live }].slice(-MAX_HISTORY_PER_PRODUCT);
+
+    if (!primary.has(p.id)) {
+      checked.push({ productId: p.id, ok: true, live, last: last ?? null, historyOnly: true });
+      continue;
+    }
 
     // price drop vs the seller's listed price → notify the creator
     const listed = Number(p.price);
@@ -380,6 +429,10 @@ export default async function handler(req, res) {
 
   json(res, {
     ok: true,
+    eligible: eligible.length,
+    selected: pool.length + extra.length,
+    measured: checked.filter(r => r.ok).length,
+    historyOnly: checked.filter(r => r.historyOnly).length,
     checked: checked.length,
     results: checked,
     newNotifications,
