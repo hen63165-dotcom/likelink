@@ -69,7 +69,21 @@ export function channelEnv(env = {}) {
   };
 }
 
-export async function loadDiscoveryData(kvGet, { productIds = null } = {}) {
+// Preserve catalog order while bounding concurrent KV operations.
+async function mapLimited(rows, limit, fn) {
+  const output = new Array(rows.length);
+  let next = 0;
+  async function worker() {
+    while (next < rows.length) {
+      const i = next++;
+      output[i] = await fn(rows[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, rows.length) }, worker));
+  return output;
+}
+
+export async function loadDiscoveryData(kvGet, { productIds = null, publicOnly = false } = {}) {
   const [products, marketers, clicks, sales, collections, publications, brandPulse] = await Promise.all([
     read(kvGet, "marketplace:products", []),
     read(kvGet, "marketplace:marketers", []),
@@ -80,15 +94,16 @@ export async function loadDiscoveryData(kvGet, { productIds = null } = {}) {
     read(kvGet, "brand_pulse:posts", []),
   ]);
   const all = arr(products).filter((p) => p && p.id);
-  const scope = productIds ? all.filter((p) => productIds.includes(String(p.id))) : all;
-  const perProduct = await Promise.all(scope.map(async (p) => {
+  const selected = productIds ? all.filter((p) => productIds.includes(String(p.id))) : all;
+  const scope = publicOnly ? selected.filter(p => isPublicProduct(p, arr(marketers))) : selected;
+  const perProduct = await mapLimited(scope, 8, async (p) => {
     const [ugc, assets, passport] = await Promise.all([
       read(kvGet, `ugc:assets:${p.id}`, []),
       read(kvGet, KEYS.assets(p.id), null),
       read(kvGet, KEYS.passport(p.id), null),
     ]);
     return [String(p.id), { ugc: arr(ugc), assets, passport }];
-  }));
+  });
   return {
     products: all,
     scope,
@@ -102,9 +117,14 @@ export async function loadDiscoveryData(kvGet, { productIds = null } = {}) {
   };
 }
 
-export function computePassports(data, { env = {}, origin = ORIGIN, now = Date.now() } = {}) {
+function channelContext(data, env, origin) {
   const merchantEligibleCount = data.products.filter((p) => merchantStatus(p, data.marketers, origin).eligible).length;
   const channels = buildChannelRegistry({ env: channelEnv(env), publications: data.publications, merchantEligibleCount });
+  return { channels, merchantEligibleCount };
+}
+
+export function computePassports(data, { env = {}, origin = ORIGIN, now = Date.now() } = {}) {
+  const { channels, merchantEligibleCount } = channelContext(data, env, origin);
   const titleCounts = new Map();
   for (const p of data.products) {
     const t = String(p.title || "").trim().toLowerCase();
@@ -554,26 +574,35 @@ export async function memoryAnswer({ kvGet, scope, depth = 50 }) {
 
 /** Daily autonomous sweep over every public product (idempotent). */
 export async function runSweep({ kvGet, kvSet, env = {}, origin = ORIGIN, now = Date.now() }) {
-  const base = await loadDiscoveryData(kvGet, { productIds: [] });
-  const publicIds = base.products.filter((p) => isPublicProduct(p, base.marketers)).map((p) => String(p.id));
-  const data = await loadDiscoveryData(kvGet, { productIds: publicIds });
-  const { channels, merchantEligibleCount } = computePassports(data, { env, origin, now });
+  const data = await loadDiscoveryData(kvGet, { publicOnly: true });
+  const { channels, merchantEligibleCount } = channelContext(data, env, origin);
+  const failureCounts = {};
+  function recordFailure(kind) {
+    failureCounts[kind] = (failureCounts[kind] || 0) + 1;
+  }
   let assetsWritten = 0; let assetsUpToDate = 0; let failures = 0;
   const deadLetters = [];
-  for (const product of data.scope) {
+  await mapLimited(data.scope, 4, async product => {
     const stored = data.perProduct.get(String(product.id))?.assets || null;
     const r = await persistAssets({ kvSet, product, data, channels, origin, now, stored });
     if (r.status === OPPORTUNITY_STATUS.EXECUTED) assetsWritten += 1;
     else if (r.status === OPPORTUNITY_STATUS.UP_TO_DATE) assetsUpToDate += 1;
     else {
       failures += 1;
+      recordFailure(r.status === "failed" ? "asset_" + classifyFailure(r.error).class : "asset_blocked");
       if (r.status === "failed") deadLetters.push({ runId: "sweep", at: now, step: `${product.id}:create_share_asset`, capability: "create_share_asset", productId: String(product.id), failure: classifyFailure(r.error), error: r.error });
     }
     if (r.assets) data.perProduct.get(String(product.id)).assets = r.assets;
-  }
+  });
   const after = computePassports(data, { env, origin, now }).passports;
-  const snaps = await Promise.all(after.map((p) => persistSnapshot({ kvSet, passport: p, previous: data.perProduct.get(p.productId)?.passport || null, now })));
-  await appendCapped(kvGet, kvSet, KEYS.deadLetter, deadLetters, DEAD_LETTER_CAP);
+  const snaps = await mapLimited(after, 4, p => persistSnapshot({
+    kvSet, passport: p, previous: data.perProduct.get(p.productId)?.passport || null, now
+  }));
+  for (const snap of snaps) {
+    if ("error" in snap) recordFailure("snapshot_" + classifyFailure(snap.error).class);
+  }
+  const letters = await appendCapped(kvGet, kvSet, KEYS.deadLetter, deadLetters, DEAD_LETTER_CAP);
+  if ("error" in letters) recordFailure("dead_letter_write");
   const ranked = prioritize(after, { now });
   const counts = {};
   for (const p of after) for (const o of p.opportunities) counts[`${o.kind}:${o.status}`] = (counts[`${o.kind}:${o.status}`] || 0) + 1;
@@ -582,7 +611,8 @@ export async function runSweep({ kvGet, kvSet, env = {}, origin = ORIGIN, now = 
     products: after.length,
     assetsWritten,
     assetsUpToDate,
-    failures,
+    failures, // existing asset failure metric
+    failureCounts,
     snapshotsWritten: snaps.filter((s) => s.written).length,
     avgScore: after.length ? Math.round(after.reduce((s, p) => s + p.score.score, 0) / after.length) : 0,
     avgMerchantReadiness: after.length ? Math.round(after.reduce((s, p) => s + (p.merchant.readiness?.score || 0), 0) / after.length) : 0,
@@ -594,9 +624,10 @@ export async function runSweep({ kvGet, kvSet, env = {}, origin = ORIGIN, now = 
   try {
     await kvSet(KEYS.sweep, summary);
   } catch (e) {
+    recordFailure("summary_write");
     summary.summaryWriteError = String(e?.message || e);
   }
-  return { ok: failures === 0, ...summary };
+  return { ok: Object.keys(failureCounts).length === 0, ...summary };
 }
 
 /** Read-only public passport for an approved, attributed product. */

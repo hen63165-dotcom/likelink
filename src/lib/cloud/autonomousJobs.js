@@ -605,6 +605,7 @@ registerJob("discovery-sweep", {
       snapshotsWritten: summary.snapshotsWritten,
       avgScore: summary.avgScore,
       failures: summary.failures,
+      failureCounts: summary.failureCounts,
     };
   },
 });

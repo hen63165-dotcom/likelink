@@ -57,3 +57,31 @@ test('a fee range must preserve both extremes, including equality',()=>{
   for(const text of ['80 + 12-11 vs 120','0 + 0-3 vs 120','80 + 0-3 vs 0'])
     assert.equal(quickIntent(text).kind,'invalid');
 });
+
+test('currency conversion rounds an exact half agora up and agrees with integer cents',()=>{
+  assert.equal(landed('0.07',0.56,'0','1').converted,13);
+  for(let cents=1;cents<=100;cents++){
+    for(let hundredths=1;hundredths<=100;hundredths++){
+      const expected=Math.floor((200*cents+hundredths)/(2*hundredths));
+      const r=landed((cents/100).toFixed(2),hundredths/100,'1.30','4');
+      assert.equal(r.converted,expected);
+      assert.equal(r.total,expected+130);
+      assert.equal(r.difference,270-expected);
+    }
+  }
+});
+test('the same observation cannot support conflicting quotes',()=>{
+  const code='3017620422003';
+  const row={id:1,product_code:code,product:{code},date:'2026-01-08',price:5,currency:'EUR',location:{osm_address_country_code:'fr'}};
+  assert.equal(reports({items:[row,row]},code,now).length,1);
+  for(const change of [{price:0.5},{currency:'USD'},{product_code:'0000'},{date:'2026-01-05'}]){
+    assert.equal(reports({items:[row,{...row,...change},row]},code,now).length,0);
+  }
+});
+test('interest requires the requested article and consistent access and granularity',()=>{
+  const items=Array.from({length:14},(_,i)=>({project:'en.wikipedia',timestamp:dateAt(now,15-i).replaceAll('-','')+'00',agent:'user',views:10,article:'Electric_car',access:'all-access',granularity:'daily'}));
+  assert.deepEqual(weeks({items},'en',now,'Electric car'),[70,70]);
+  for(const change of [{article:'Car'},{access:'desktop'},{granularity:'monthly'},{views:Number.MAX_SAFE_INTEGER}]){
+    assert.equal(weeks({items:[{...items[0],...change},...items.slice(1)]},'en',now,'Electric car'),null);
+  }
+});

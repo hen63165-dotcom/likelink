@@ -28,3 +28,7 @@ picks all favor one side. A positive low only supports an advantage on
 the observed sheets. A zero-crossing interval cannot settle the direction
 of underlying growth. These bounds do not quantify sampling uncertainty.
 Neither audit measures local sales.
+
+## Descriptive diagnostic added 26 December before any grades
+
+Report the first pick, the first five and all twenty in the sealed order on both sides. Always show all three prefixes. Coverage uses observed slots over all slots. Verified yield uses hits over all slots. Observed hit rate uses hits over observed slots only and is undefined with no readings. First appearances count a listing once per method and prefix, including unresolved first attempts. Omit the diagnostic if ordered status codes are absent or inconsistent with the official counts. This does not change the original twenty-pick test. No subgroup establishes the probability of a future hit. Repeated listings and overlapping mornings need not be independent.
