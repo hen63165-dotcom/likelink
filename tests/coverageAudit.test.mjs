@@ -42,3 +42,15 @@ test('multiple winning mornings count once per listing',()=>{
  assert.equal(x.distinctWinners,2);
  assert.equal(Object.values(x.missed).reduce((a,b)=>a+b,0),2);
 });
+
+test('first observation is not a zero; compare displaced outcomes with identical slots',()=>{
+ const x=data();
+ x['2026-12-02'].o['1005011111111']=15;
+ x['2026-12-09'].o['1005011111111']=30;
+ const r=coverageAudit(x,true);
+ assert.equal(r.rescued,1);
+ assert.equal(r.fast.slots,r.challenger.slots);
+ assert.equal(r.minNet,1);
+ x['2026-12-01'].o['1005011111111']=0;
+ assert.equal(coverageAudit(x,true).changed,0);
+});
