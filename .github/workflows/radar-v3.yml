@@ -348,6 +348,32 @@ jobs:
           if [ "$CUSTOMS_WRITE" = "1" ] && [ -s hunter-out/customs.enc ]; then
             gh release upload radar-v3 hunter-out/customs.enc --clobber
           fi
+      # Separate observation of both frozen lists. Never replace a trial or day.
+      - name: Verify both measured gain lists directly
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+        run: |
+          set -euo pipefail
+          day=$(date -u +%F)
+          if [[ "$day" < "2026-12-29" || "$day" > "2027-01-26" ]]; then exit 0; fi
+          dir=$(mktemp -d)
+          gh release download radar-v3 --dir "$dir" -p learnduel.enc
+          list=$(gh release view radar-v3 --json assets --jq '.assets[].name')
+          if grep -q '^direct-gain-' <<< "$list"; then
+            gh release download radar-v3 --dir "$dir" -p 'direct-gain-*.enc'
+          fi
+          asset="direct-gain-$day.enc"
+          if [[ -f "$dir/$asset" ]]; then echo "Direct reading already stored for $day"; exit 0; fi
+          node scripts/radar-v3/direct-gain.mjs "$dir"
+          gh release upload radar-v3 "$dir/direct-gain-$day".enc
       - name: Give the store lease back
         if: always()
         continue-on-error: true

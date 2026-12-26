@@ -10,3 +10,21 @@ The [retrospective run](https://github.com/hen63165-dotcom/likelink/actions/runs
 * Review on 26 Jan 2027 or later after all 560 slots per side mature. Require at least 28 extra verified gains, more winning than losing mornings, and a strictly positive difference for each of the four subsets starting on mornings 1 through 4 and stepping four days at a time. These are replication criteria. No automatic promotion, no claim of independent trials, sales revenue, early discovery or superiority on other horizons.
 
 Run python3 scripts/radar-v3/test_measured_gain.py and node --test tests/v3MeasuredGain.test.mjs for method checks. The public numerical excerpt allows totals to be checked. Replaying the full model requires the private morning data.
+
+## Supplemental direct observations
+
+The separate store audit is descriptive only. It does not change the primary
+score, inputs, dates or promotion rule. From 29 Dec through 26 Jan inclusive
+the main run can request the union of both third-day lists by product ID,
+plus fourth-day gaps. Shared items have one observation. Batch order depends
+on date and ID only. At most four calls of 20, no retries within a pass.
+Encrypted day files are append-only in the runner. A new reading cannot
+replace an earlier zero or a measured miss.
+
+Read the direct-gain audit log alongside the original measured-gain-v1 log.
+It reports aggregate counts after day four. Missing sheets and passes are
+explicit. Low and high bound the hit difference if unresolved exclusive
+picks all favor one side. A positive low only supports an advantage on
+the observed sheets. A zero-crossing interval cannot settle the direction
+of underlying growth. These bounds do not quantify sampling uncertainty.
+Neither audit measures local sales.
