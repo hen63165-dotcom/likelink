@@ -17,16 +17,16 @@
 <form id="quick">
 <label for="query"><span id="ask" data-en="Compare prices in ₪, paste an AliExpress link, enter a barcode or a public topic">השוו מחירים בשקלים, הדביקו קישור מאליאקספרס, ברקוד או נושא ציבורי</span>
 <input id="query" maxlength="2000" autocomplete="off" spellcheck="false" dir="auto" placeholder="80 + 12 מול 120" aria-describedby="hint" required></label>
-<button class="primary" id="go" data-en="Check">בדיקה</button>
+<button class="primary" id="go" disabled data-en="Check">בטעינה…</button>
 </form>
-<p id="hint" class="small"></p>
+<p id="hint" class="small" role="status">בטעינה… אם הבדיקה לא זמינה, רעננו את העמוד. · Loading… Refresh if unavailable.</p>
 <div id="answer" role="status" aria-live="polite"></div>
 <div class="samples" role="group" aria-labelledby="try"><span id="try" data-en="Try an example">נסו דוגמה</span>
-<button type="button" data-example="compare" data-en="Buying">קנייה</button>
-<button type="button" data-example="range" data-en="Uncertain fees">טווח עלויות</button>
-<button type="button" data-example="sell" data-en="Selling">מכירה</button>
-<button type="button" data-example="topic" data-en="Sneakers · Wikimedia">סניקרס · Wikimedia</button>
-<button type="button" data-example="barcode" data-en="Barcode · Open Prices">ברקוד · Open Prices</button>
+<button type="button" disabled data-example="compare" data-en="Buying">קנייה</button>
+<button type="button" disabled data-example="range" data-en="Uncertain fees">טווח עלויות</button>
+<button type="button" disabled data-example="sell" data-en="Selling">מכירה</button>
+<button type="button" disabled data-example="topic" data-en="Sneakers · Wikimedia">סניקרס · Wikimedia</button>
+<button type="button" disabled data-example="barcode" data-en="Barcode · Open Prices">ברקוד · Open Prices</button>
 </div>
 </section>
 <nav class="shortcuts">
@@ -41,7 +41,7 @@
 <h2 data-en="Recent price reports">כמה שילמו בעולם?</h2>
 <form id="lookup">
 <label><span data-en="Product barcode (GTIN)">ברקוד המוצר (GTIN)</span><input required inputmode="numeric" maxlength="14" id="code" dir="ltr" placeholder="3017620422003"></label>
-<button class="primary" data-en="Find prices">חיפוש מחירים</button>
+<button class="primary" disabled data-en="Find prices">חיפוש מחירים</button>
 </form>
 <p class="small" data-en="Only the barcode goes to Open Prices. The latest 50 reports are checked for a matching barcode and date within 90 days. Coverage varies, mostly groceries. These are past observations, not live offers.">רק הברקוד נשלח ל־Open Prices. מתוך 50 הדיווחים האחרונים נבדקים דיווחים עם אותו ברקוד מ־90 הימים האחרונים. הכיסוי משתנה ומתמקד במוצרי מכולת. אלו תצפיות עבר, לא הצעות רכישה חיות.</p>
 <div id="prices" role="status"></div>
@@ -82,7 +82,7 @@
 </select></label></div>
 <form id="topic">
 <label><span data-en="Article title in Hebrew or English">שם ערך בעברית או באנגלית</span><input required id="term" maxlength="85" dir="auto" placeholder="Sneakers"></label>
-<button class="primary" data-en="Compare interest">השוואת עניין</button>
+<button class="primary" disabled data-en="Compare interest">השוואת עניין</button>
 </form>
 <p class="small" data-en="Submitting sends the title to Wikimedia. Use a public topic, such as Sneakers.">שם הערך נשלח לוויקימדיה בלחיצה. הזינו נושא ציבורי, למשל Sneakers.</p>
 <div aria-live="polite" id="fit"></div>

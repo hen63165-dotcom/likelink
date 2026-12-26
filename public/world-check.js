@@ -65,7 +65,6 @@ $("cost").oninput=e=>{
   total();
 };
 $("code").oninput=()=>$("prices").replaceChildren();
-total();
 $("fx").textContent=checking;
 const fxReady=load("https://api.frankfurter.dev/v1/latest?base=ILS").then(data=>{
   const ref=reference(data,Date.now());
@@ -317,8 +316,12 @@ function decide(sample){
 }
 $("quick").onsubmit=e=>{e.preventDefault();decide(false);};
 document.querySelectorAll("[data-example]").forEach(button=>{
+  button.disabled=false;
   button.onclick=()=>{
     query.value=examples[button.dataset.example];
     decide(true);
   };
 });
+
+for(const selector of ["#go","#topic button","#lookup button"])document.querySelector(selector).disabled=false;
+total();
