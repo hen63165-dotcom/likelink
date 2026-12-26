@@ -1,3 +1,4 @@
+import { listingCards, searchWords } from "./listingCards.js";
 import { headroom } from "./headroom.js";
 // /magic — "כפתור הקסם" (src/lib/growth/magic.js; the server: api/_utils/magicHandler.mjs).
 // One tap: paste an AliExpress link seen on TikTok, Instagram or in the app, and
@@ -96,18 +97,21 @@ function FindOnAli() {
   const he = lang === "he";
   const [q, setQ] = useState(startQuery);
   const [state, setState] = useState({ phase: "idle" });
+  const searchSeq = useRef(0);
   const list = useRef(null);
 
   async function run(words) {
+    const seq = ++searchSeq.current;
     const w = String(words || "").trim();
     setQ(w);
     if (!w) { setState({ phase: "error", reason: "no_words" }); return; }
     setState({ phase: "loading" });
     try {
-      const res = await fetch(`/api/store?mode=magic&q=${encodeURIComponent(w)}`, { headers: { accept: "application/json" } });
+      const res = await fetch(`/api/store?mode=magic&q=${encodeURIComponent(searchWords(w))}`, { headers: { accept: "application/json" } });
       const body = await res.json().catch(() => null);
+      if (seq !== searchSeq.current) return;
       if (!body?.ok) { setState({ phase: "error", reason: body?.reason && ERRORS[body.reason] ? body.reason : "unavailable" }); return; }
-      setState({ phase: "done", items: Array.isArray(body.items) ? body.items : [], query: body.query || {} });
+      setState({ phase: "done", words: w, items: listingCards(w, body.items, he), query: body.query || {} });
       trackFunnel("magic_check", "find");
       try {
         const u = new URL(window.location.href);
@@ -117,6 +121,7 @@ function FindOnAli() {
       } catch { /* the address stays as it was */ }
       setTimeout(() => list.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     } catch {
+      if (seq !== searchSeq.current) return;
       setState({ phase: "error", reason: "unavailable" });
     }
   }
@@ -138,7 +143,7 @@ function FindOnAli() {
             autoComplete="off"
             maxLength={80}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => { searchSeq.current++; setQ(e.target.value); setState({ phase: "idle" }); }}
             placeholder={L("למשל: עגילי זהב עד 30 ש״ח", "e.g. gold earrings up to ₪30")}
             className="lx-input min-w-0 flex-1"
             style={{ minHeight: 56, borderRadius: 999, padding: "0 20px", border: "1px solid var(--lx-line)", background: "var(--lx-bg, #fff)", fontSize: 16 }}
@@ -156,19 +161,25 @@ function FindOnAli() {
       </div>
       {state.phase === "done" ? (
         <div ref={list} className="mt-8" style={{ scrollMarginTop: 80 }}>
+          <h2 dir="auto" className="mb-2 text-lg font-bold">{L("תוצאות עבור ", "Results for ")}<bdi>{state.words}</bdi></h2>
           {state.items.length ? (
             <>
               <p className="lx-mute max-w-[70ch] text-[13px] leading-6">
-                {L("#פרסומת · קישורי שותפים: הכפתורים לחנות הם קישורים של LikeLink, ואם תקני דרכם נקבל עמלה קטנה מהחנות. המחיר שלך לא משתנה. בחרנו לפי הנתונים של החנות: רק מוצרים עם הרבה הזמנות ושביעות רצון גבוהה, בלי חיקויים של מותגים. המחיר הוא „החל מ־”, נבדק עכשיו.", "#ad · affiliate links: the store buttons are LikeLink's links, and if you buy through them we get a small commission. Your price does not change. Chosen by the store's own data: only items with many orders and high satisfaction, no brand imitations. Prices are \"from\", checked just now.")}
+                {L("#פרסומת · קישורי שותפים: הכפתורים לחנות הם קישורים של LikeLink, ואם תקני דרכם נקבל עמלה קטנה מהחנות. המחיר שלך לא משתנה. התמונה והפרטים מהמודעה בחנות. המחיר התחלתי ועשוי להשתנות לפי הדגם והמשלוח.", "#ad · affiliate links: the store buttons are LikeLink's links, and if you buy through them we get a small commission. Your price does not change. Photos and details come from the listing. Starting prices may vary by option and delivery.")}
               </p>
               <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
                 {state.items.map((it) => (
-                  <li key={it.id} className="lx-card overflow-hidden" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
+                  <li key={it.id + ":" + it.image} className="lx-card overflow-hidden" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
                     <div style={{ aspectRatio: "1 / 1", background: "var(--lx-sky-50, #eef6fb)" }}>
-                      <Img src={it.image} alt={it.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      <Img src={it.image} alt={it.title} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     </div>
                     <div className="p-3">
-                      <p className="text-[13.5px] font-bold leading-5" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{it.title}</p>
+                      <p dir="auto" className="text-[15px] font-bold leading-6" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{it.title}</p>
+                      <details className="mt-2 text-sm leading-5">
+                        <summary className="cursor-pointer py-2 underline">{L("פרטי המודעה", "Listing details")}</summary>
+                        <p dir="auto" style={{overflowWrap:"anywhere"}}>{it.storeTitle}</p>
+                        {Number.isFinite(Date.parse(it.checkedAt)) && <p>{L("נבדק בתאריך ", "Checked ")}{new Date(it.checkedAt).toLocaleDateString(he ? "he-IL" : "en-GB")}</p>}
+                      </details>
                       <p className="mt-1 text-[16px] font-extrabold">{L(`מ־₪${shekel(it.price)}`, `from ₪${shekel(it.price)}`)}</p>
                       <div className="mt-2 grid gap-2">
                         <a
@@ -197,7 +208,7 @@ function FindOnAli() {
               </ul>
             </>
           ) : (
-            <p className="text-[15px] font-bold">{L("לא מצאנו בחנות מוצר שעובר את הכללים שלנו לחיפוש הזה. נסי מילה אחרת או תקציב גבוה יותר.", "Nothing in the store passed our rules for this search. Try another word or a higher budget.")}</p>
+            <p className="text-[15px] font-bold">{L("לא נמצאה התאמה ברורה בתוצאות שקיבלנו. נסו שם מוצר קצר ומדויק.", "No clear match in the returned listings. Try a shorter product name.")}</p>
           )}
         </div>
       ) : null}
