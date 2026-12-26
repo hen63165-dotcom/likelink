@@ -66,6 +66,87 @@ export function replay(days) {
   }
   const {eligible,twoIntervals,priced,qualified,...lists}=select(days,latest);
   const digest=createHash('sha256').update(JSON.stringify([latest,lists])).digest('hex');
-  return {status:'EXPLORATORY_ONLY',from:dates[0],latest,mornings,active,overlap,signal,control,
+  return {coverage:coverageAudit(days),status:'EXPLORATORY_ONLY',from:dates[0],latest,mornings,active,overlap,signal,control,
     current:{eligible,twoIntervals,priced,qualified,selected:lists.signal.length,digest}};
+}
+
+// Listing-level audit. Use calendar days, never infer missing outcomes or external virality.
+// Only observed doubling events (>=10 to >=2x on D+7) enter the distinct winner ledger.
+// The experimental list reserves up to five of twenty slots for listings with a first
+// measurable rise from zero (which ratio rankings cannot see); remaining slots use pace.
+export function coverageAudit(days) {
+  const dates = Object.keys(days).sort();
+  if (!dates.length) return { status: 'NO_DATA' };
+  const last = dates.at(-1);
+  const winners = new Set(), first = new Set();
+  const missed = {firstReading:0, noRecentReading:0, onlyZero:0, rankedBelowCut:0, inFast:0};
+  const summary = () => ({slots:0, observed:0, hits:0, missing:0, distinctHits:0});
+  const fast=summary(), challenger=summary();
+  const hitSets = new Map([[fast,new Set()],[challenger,new Set()]]);
+  let pairedDays=0, unpairedDays=0, dueMissing=0, observed=0, changed=0, rescued=0, displaced=0;
+  let minNet=0, maxNet=0, daysWon=0, daysLost=0, uncertainDays=0;
+  let current;
+  for (const d of dates) {
+    const due=shift(d,7), future=days[due]?.o;
+    const mature=due<=last;
+    const past=Array.from({length:7},(_,i)=>days[shift(d,-i-1)]?.o);
+    const fastRows=[], zero=[], rows=[];
+    for(const [id,base] of Object.entries(days[d]?.o||{})) {
+      if (!count(base)) continue;
+      const known=first.has(id);
+      first.add(id);
+      if (base<10) continue;
+      let recent=false, pace=null, zeroDays=0;
+      for (let k=1;k<=7;k++) {
+        const prev=past[k-1]?.[id];
+        if(!count(prev)) continue;
+        recent=true;
+        if (prev>0) { pace=Math.log(base/prev)/k; break; }
+        if(!zeroDays) zeroDays=k;
+      }
+      const row={id,base,pace,known,recent,rate:zeroDays?base/zeroDays:0};
+      rows.push(row);
+      if(pace!==null) fastRows.push(row);
+      else if(recent) zero.push(row);
+    }
+    const a=rank(fastRows,'pace').slice(0,20);
+    const inserts=rank(zero,'rate').slice(0,Math.min(5,Math.floor(a.length/4)));
+    const b=[...a.slice(0,a.length-inserts.length),...inserts];
+    const ids=new Set(a.map(r=>r.id)), alt=new Set(b.map(r=>r.id));
+    if(d===last) current={eligible:rows.length,fast:a.length,zeroPool:zero.length,replacements:inserts.length,
+      digest:createHash('sha256').update(JSON.stringify([d,a,b])).digest('hex')};
+    if(!mature) continue;
+    const outcome=r=>count(future?.[r.id])?Number(future[r.id]>=2*r.base):null;
+    for(const r of rows) {
+      const hit=outcome(r);
+      if(hit===null){dueMissing++;continue;}
+      observed++;
+      if(!hit||winners.has(r.id)) continue;
+      winners.add(r.id);
+      const reason=!r.known?'firstReading':!r.recent?'noRecentReading':r.pace===null?'onlyZero':ids.has(r.id)?'inFast':'rankedBelowCut';
+      missed[reason]++;
+      if(alt.has(r.id)&&!ids.has(r.id)) rescued++;
+      if(ids.has(r.id)&&!alt.has(r.id)) displaced++;
+    }
+    if(!a.length){unpairedDays++;continue;}
+    pairedDays++;
+    let low=0,high=0;
+    for(const [list,group,other,sign] of [[a,fast,alt,-1],[b,challenger,ids,1]]) {
+      for(const r of list){
+        group.slots++;
+        const hit=outcome(r);
+        if(hit===null) group.missing++;
+        else {group.observed++;group.hits+=hit;if(hit)hitSets.get(group).add(r.id);}
+        if(other.has(r.id)) continue; // shared unknowns cancel exactly
+        if(sign===1) changed++;
+        low+=hit===null?Math.min(0,sign):sign*hit;
+        high+=hit===null?Math.max(0,sign):sign*hit;
+      }
+    }
+    minNet+=low;maxNet+=high;
+    if(low>0)daysWon++;else if(high<0)daysLost++;else if(low!==high)uncertainDays++;
+  }
+  for(const [group,set] of hitSets) group.distinctHits=set.size;
+  return {status:'REPLAY_ONLY',observed,dueMissing,distinctWinners:winners.size,missed,rescued,displaced,
+    pairedDays,unpairedDays,fast,challenger,changed,minNet,maxNet,daysWon,daysLost,uncertainDays,current};
 }
