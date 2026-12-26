@@ -926,6 +926,7 @@ export function MagicPage({ graph }) {
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`lx-btn ${tab === id ? "lx-btn-ink" : "lx-btn-ghost"}`} style={{ minHeight: 44 }}>{label}</button>
             ))}
           </div>
+          <a className="mt-3 inline-block py-2 text-sm font-bold underline" href={he?"/world-check?lang=he":"/world-check?lang=en"}>{L("השוואת מחירים, ברקוד או בדיקת עניין בקהל", "Compare prices, check a barcode or explore audience interest")}</a>
           {tab === "lens" ? (
             <>
               <p className="lx-profile-bio mt-4" style={{ fontSize: 16, maxWidth: "56ch" }}>

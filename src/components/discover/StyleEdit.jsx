@@ -100,7 +100,7 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true, full
       <div className="ll-style-top">
         <div>
           <p className="ll-style-kicker" lang="en" dir="ltr">LIKELINK / THE DAILY EDIT</p>
-          <a className="ll-world-link" href={lang === "he" ? "/world-check?lang=he" : "/world-check?lang=en"}>{L("מחירים בעולם והתאמה לקהל שלי", "Worldwide prices and audience fit")}</a>
+          <a className="ll-world-link" href={lang === "he" ? "/world-check?lang=he" : "/world-check?lang=en"}>{L("בדיקה מהירה · מחיר עד הבית, רווח או עניין בקהל", "Quick check · delivered cost, profit or audience interest")}</a>
           <h2 id={`${id}-title`}>{fullCatalog ? L("קטלוג הטרנדים המאומתים","Verified trend catalog") : L("המציאות של היום", "Today's discoveries")}</h2>
           <p className="ll-style-intro">{L("ביקוש עולה שנמדד, תמונות שנבדקו ומחיר נמוך לפחות ב־10% מחציון המודעות שנבדקו באותו סגנון. שביעות רצון של 95% לפחות לפי דיווח החנות.", "Measured rising demand, screened photos and a price at least 10% below the median of checked listings of the same style. At least 95% store-reported satisfaction.")}</p>
         </div>

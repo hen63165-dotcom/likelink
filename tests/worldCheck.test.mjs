@@ -30,3 +30,30 @@ test('two complete weeks across year boundary without duplicates or other agents
   items[0].agent='spider';
   assert.equal(weeks({items},'ja',now),null);
 });
+
+import {quickIntent,direction} from '../public/world-check.mjs';
+test('quick price inputs preserve unknowns and never reinterpret invalid costs as a topic',()=>{
+  assert.deepEqual(quickIntent('80 + 12 מול 120'),{kind:'compare',amount:'80',fees:'12',other:'120',expenses:''});
+  assert.equal(quickIntent('80 vs 120').fees,'');
+  assert.equal(quickIntent('80 + 0 מול 120').fees,'0');
+  assert.equal(quickIntent('₪80,50 + 12 למכירה ב 150 - 18').expenses,'18');
+  assert.equal(quickIntent('80 + 12 sell at 150 - 18').kind,'sell');
+  for(const raw of ['10.005 vs 22','80 - 10 מול 100','0 vs 90','80 + 5 vs 100 - 3','USD 90 vs 100','me@example.org','https://user@aliexpress.com/item/1.html','https://aliexpress.com.example.org/','3017620422004'])
+    assert.ok(['invalid','digits','link'].includes(quickIntent(raw).kind));
+  const url='https://s.click.aliexpress.com/e/example?aff_id=1';
+  assert.equal(quickIntent(url).url,url);
+  assert.equal(quickIntent('3017620422003').kind,'barcode');
+  assert.equal(quickIntent('סניקרס').kind,'topic');
+});
+test('small and incomplete series never count toward cross-language growth',()=>{
+  assert.deepEqual(direction({en:[100,120],he:[1,400],fr:[200,198],ar:[null,30],es:[150,151]}),{eligible:3,rising:1,falling:1});
+});
+test('a fee range must preserve both extremes, including equality',()=>{
+  const q=quickIntent('80 + 10–45 מול 120');
+  assert.deepEqual([q.kind,q.best,q.worst,q.minSaving,q.maxSaving,q.limit],['range',9000,12500,-500,3000,4000]);
+  assert.equal(quickIntent('80 + 0-40 vs 120').minSaving,0);
+  assert.equal(quickIntent('80 + 0-2 vs 120').minSaving,3800);
+  assert.equal(quickIntent('80 + 10-20 vs 70').maxSaving,-2000);
+  for(const text of ['80 + 12-11 vs 120','0 + 0-3 vs 120','80 + 0-3 vs 0'])
+    assert.equal(quickIntent(text).kind,'invalid');
+});
