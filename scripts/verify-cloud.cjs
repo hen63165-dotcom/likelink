@@ -1,0 +1,51 @@
+// Print only counts and validated machine names. Never log the raw cron payload.
+module.exports = function verify(mode, data, core) {
+  let errors = 0;
+  function fail(message) { errors++; core.error(message); }
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  if (data?.ok !== true || data.error) return core.setFailed("Cloud operation failed or missing status");
+  if (mode === "price-watch") {
+    const rows = data.results;
+    if (!Array.isArray(rows) || rows.length !== data.checked || !rows.length ||
+        rows.some(r => typeof r?.ok !== "boolean" || (r.ok && !(Number.isFinite(r.live) && r.live > 0)))) {
+      return core.setFailed("Missing or inconsistent price results");
+    }
+    const measured = rows.filter(r => r.ok).length;
+    const missing = rows.filter(r => r.reason === "no_item_number").length;
+    core.info(`Measured ${measured}/${rows.length}, no item number ${missing}`);
+    if (!measured || (data.measured !== undefined && data.measured !== measured)) fail("No reliable price coverage");
+    else if (measured < rows.length) core.warning(`Missing prices: ${rows.length - measured}`);
+    if (count(data.selected) && rows.length < data.selected) fail("Price run ended before selected items were processed");
+  } else {
+    if (!["light", "daily"].includes(mode) || data.cron !== mode) return core.setFailed("Unexpected cron mode");
+    const due = mode === "light" ? data.due : data;
+    if (due?.ok !== true || !Array.isArray(due.ran) || due.ran.some(r => r?.ok !== true)) fail("Due queue incomplete or failed");
+    if (due?.budgetHit) core.warning("Queue budget reached");
+    if (mode === "daily" && data.daily?.skipped === "already_ran") {
+      core.info("Daily duplicate suppressed");
+    } else {
+      if (mode === "daily") {
+        for (const key of ["payoutRun", "siteCycle", "growthCycle", "cloudCycle", "ownerReport"]) {
+          const r = data[key];
+          if (!r || r.error || ["time_budget", "not_run"].includes(r.skipped) || (r.ok === false && !r.skipped)) fail(key + " incomplete");
+          else if (r.skipped) core.warning(key + " skipped");
+        }
+      }
+      if (!Array.isArray(data.autonomousJobs)) fail("Missing autonomous job results");
+      else for (const job of data.autonomousJobs) {
+        const name = /^[a-z][a-z0-9-]{0,60}$/.test(job?.id || "") ? job.id : "unknown";
+        if (name === "unknown" || job.error || job.summaryWriteError || (job.failures ?? 0) !== 0) {
+          fail(name + " failed" + (count(job?.failures) ? ": " + job.failures : ""));
+        } else if (job.deferred === true && job.skipped === "time_budget") core.warning(name + " deferred");
+        else if (["cooldown", "campaign_already_ran_today"].includes(job.skipped)) core.info(name + " held");
+        else if (job.ok !== true) fail(name + " unsuccessful");
+        else {
+          core.info(name + " ok" + (count(job.durationMs) ? " ms=" + job.durationMs : ""));
+          if (job.deadLettered > 0 && count(job.deadLettered)) core.warning(name + " dead letters=" + job.deadLettered);
+          if (Array.isArray(job.external)) core.info(name + " connections missing=" + job.external.filter(x => x?.status === "NEEDS_CONNECTION").length);
+        }
+      }
+    }
+  }
+  if (errors) core.setFailed(`${errors} cloud checks failed. Inspect before any retry.`);
+};
