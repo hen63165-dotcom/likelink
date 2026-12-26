@@ -2,6 +2,7 @@
 //   node scripts/research/winner-study.mjs <work dir>
 // It downloads the product memory's month files, opens them and prints counts and shares only (never an item
 // number). It writes nothing to any release, asks no store and no site, and changes no rule.
+import { replay } from "../../research/lib/resilientRise.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -40,6 +41,12 @@ export function run({ workDir, repo, env = process.env, log = console.log, exec 
   const s = shortPaceStudy(byDay, { registeredOn: "2026-12-17" });
   for (const l of shortLines(s)) log(l);
   writeFileSync(join(workDir, "winner-study.json"), JSON.stringify({ at: new Date().toISOString(), protocol: protocolHash(), ...r, exp006: s }, null, 1));
+  // Separate exploratory report. Reuse the already-opened snapshot without writing to the book.
+  try {
+    log("resilient-rise research only: " + JSON.stringify(replay(byDay)));
+  } catch {
+    log("::warning::resilient-rise unavailable; no result");
+  }
   return r;
 }
 
