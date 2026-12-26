@@ -1,3 +1,5 @@
+import { listingCards, searchWords } from "./listingCards.js";
+import { headroom } from "./headroom.js";
 // /magic — "כפתור הקסם" (src/lib/growth/magic.js; the server: api/_utils/magicHandler.mjs).
 // One tap: paste an AliExpress link seen on TikTok, Instagram or in the app, and
 // get the store's own price now, what to check before buying, a plain warning
@@ -95,18 +97,21 @@ function FindOnAli() {
   const he = lang === "he";
   const [q, setQ] = useState(startQuery);
   const [state, setState] = useState({ phase: "idle" });
+  const searchSeq = useRef(0);
   const list = useRef(null);
 
   async function run(words) {
+    const seq = ++searchSeq.current;
     const w = String(words || "").trim();
     setQ(w);
     if (!w) { setState({ phase: "error", reason: "no_words" }); return; }
     setState({ phase: "loading" });
     try {
-      const res = await fetch(`/api/store?mode=magic&q=${encodeURIComponent(w)}`, { headers: { accept: "application/json" } });
+      const res = await fetch(`/api/store?mode=magic&q=${encodeURIComponent(searchWords(w))}`, { headers: { accept: "application/json" } });
       const body = await res.json().catch(() => null);
+      if (seq !== searchSeq.current) return;
       if (!body?.ok) { setState({ phase: "error", reason: body?.reason && ERRORS[body.reason] ? body.reason : "unavailable" }); return; }
-      setState({ phase: "done", items: Array.isArray(body.items) ? body.items : [], query: body.query || {} });
+      setState({ phase: "done", words: w, items: listingCards(w, body.items, he), query: body.query || {} });
       trackFunnel("magic_check", "find");
       try {
         const u = new URL(window.location.href);
@@ -116,6 +121,7 @@ function FindOnAli() {
       } catch { /* the address stays as it was */ }
       setTimeout(() => list.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     } catch {
+      if (seq !== searchSeq.current) return;
       setState({ phase: "error", reason: "unavailable" });
     }
   }
@@ -137,7 +143,7 @@ function FindOnAli() {
             autoComplete="off"
             maxLength={80}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => { searchSeq.current++; setQ(e.target.value); setState({ phase: "idle" }); }}
             placeholder={L("למשל: עגילי זהב עד 30 ש״ח", "e.g. gold earrings up to ₪30")}
             className="lx-input min-w-0 flex-1"
             style={{ minHeight: 56, borderRadius: 999, padding: "0 20px", border: "1px solid var(--lx-line)", background: "var(--lx-bg, #fff)", fontSize: 16 }}
@@ -155,19 +161,25 @@ function FindOnAli() {
       </div>
       {state.phase === "done" ? (
         <div ref={list} className="mt-8" style={{ scrollMarginTop: 80 }}>
+          <h2 dir="auto" className="mb-2 text-lg font-bold">{L("תוצאות עבור ", "Results for ")}<bdi>{state.words}</bdi></h2>
           {state.items.length ? (
             <>
               <p className="lx-mute max-w-[70ch] text-[13px] leading-6">
-                {L("#פרסומת · קישורי שותפים: הכפתורים לחנות הם קישורים של LikeLink, ואם תקני דרכם נקבל עמלה קטנה מהחנות. המחיר שלך לא משתנה. בחרנו לפי הנתונים של החנות: רק מוצרים עם הרבה הזמנות ושביעות רצון גבוהה, בלי חיקויים של מותגים. המחיר הוא „החל מ־”, נבדק עכשיו.", "#ad · affiliate links: the store buttons are LikeLink's links, and if you buy through them we get a small commission. Your price does not change. Chosen by the store's own data: only items with many orders and high satisfaction, no brand imitations. Prices are \"from\", checked just now.")}
+                {L("#פרסומת · קישורי שותפים: הכפתורים לחנות הם קישורים של LikeLink, ואם תקני דרכם נקבל עמלה קטנה מהחנות. המחיר שלך לא משתנה. התמונה והפרטים מהמודעה בחנות. המחיר התחלתי ועשוי להשתנות לפי הדגם והמשלוח.", "#ad · affiliate links: the store buttons are LikeLink's links, and if you buy through them we get a small commission. Your price does not change. Photos and details come from the listing. Starting prices may vary by option and delivery.")}
               </p>
               <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
                 {state.items.map((it) => (
-                  <li key={it.id} className="lx-card overflow-hidden" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
+                  <li key={it.id + ":" + it.image} className="lx-card overflow-hidden" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
                     <div style={{ aspectRatio: "1 / 1", background: "var(--lx-sky-50, #eef6fb)" }}>
-                      <Img src={it.image} alt={it.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      <Img src={it.image} alt={it.title} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     </div>
                     <div className="p-3">
-                      <p className="text-[13.5px] font-bold leading-5" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{it.title}</p>
+                      <p dir="auto" className="text-[15px] font-bold leading-6" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{it.title}</p>
+                      <details className="mt-2 text-sm leading-5">
+                        <summary className="cursor-pointer py-2 underline">{L("פרטי המודעה", "Listing details")}</summary>
+                        <p dir="auto" style={{overflowWrap:"anywhere"}}>{it.storeTitle}</p>
+                        {Number.isFinite(Date.parse(it.checkedAt)) && <p>{L("נבדק בתאריך ", "Checked ")}{new Date(it.checkedAt).toLocaleDateString(he ? "he-IL" : "en-GB")}</p>}
+                      </details>
                       <p className="mt-1 text-[16px] font-extrabold">{L(`מ־₪${shekel(it.price)}`, `from ₪${shekel(it.price)}`)}</p>
                       <div className="mt-2 grid gap-2">
                         <a
@@ -196,7 +208,7 @@ function FindOnAli() {
               </ul>
             </>
           ) : (
-            <p className="text-[15px] font-bold">{L("לא מצאנו בחנות מוצר שעובר את הכללים שלנו לחיפוש הזה. נסי מילה אחרת או תקציב גבוה יותר.", "Nothing in the store passed our rules for this search. Try another word or a higher budget.")}</p>
+            <p className="text-[15px] font-bold">{L("לא נמצאה התאמה ברורה בתוצאות שקיבלנו. נסו שם מוצר קצר ומדויק.", "No clear match in the returned listings. Try a shorter product name.")}</p>
           )}
         </div>
       ) : null}
@@ -426,9 +438,8 @@ const measuredAtHe = (iso) => {
   const t = Date.parse(iso || "");
   return Number.isFinite(t) ? new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(t)) : "";
 };
-function OneAnswer({ report, deal, hype, link }) {
+function OneAnswer({ report, deal, hype, link, role, setRole }) {
   const { he } = useL();
-  const [role, setRole] = useState("buy");
   const { pace, radar, boardDay } = useItemPace(report?.item);
   // The two panels under the answer: this listing's own history (the product memory) and this answer's own proofs.
   const [panel, setPanel] = useState(null);
@@ -781,7 +792,50 @@ function CreatorsSmartLink() {
   );
 }
 
+function DecisionGuide({ role, setRole }) {
+  const { L } = useL();
+  const [values, setValues] = useState(["", "", ""]);
+  useEffect(() => { setValues(["", "", ""]); }, [role]);
+  const [unit, setUnit] = useState("ILS");
+  const goals = [
+    ["buy", L("לקנות", "Buy"), L("בדקו את העלות עד הבית מול התקציב. להשוואת מחירים בחרו אותו דגם וגודל.", "Compare the delivered cost with your budget. Match the model and size first.")],
+    ["sell", L("למכור", "Sell"), L("כמה נשאר מכל מכירה אחרי עלות המוצר, עמלות, פרסום ומשלוח?", "What remains per sale after the item, fees, ads and shipping?")],
+    ["create", L("ליצור תוכן", "Create"), L("לפני שממליצים, בדקו מה נמדד ומתי. חיפושים לבדם לא מוכיחים רכישות.", "Check what was measured and when. Searches alone do not prove purchases.")],
+    ["import", L("לייבא", "Import"), L("חשבו ליחידה אחת, כולל הובלה ומסים. בדקו בנפרד אם קצב ההזמנות נשמר.", "Include freight and taxes per unit. Check separately whether order growth holds.")],
+    ["agent", L("לחבר סוכן", "Integrate"), L("בדקו את תאריך המדידה, המטבע והמקור לפני פעולה אוטומטית. מידע חסר אינו אפס.", "Check date, currency and source before automation. Missing data is not zero.")]
+  ];
+  const result = headroom(...values);
+  const money = n => (n / 100).toFixed(2) + " " + unit;
+  const reset = () => setValues(["", "", ""]);
+  return (
+    <section className="mt-4 rounded-2xl p-4" style={{background:"#f0f5f2",color:"#142b25",maxWidth:680}}>
+      <h2 className="text-lg font-bold">{L("מה תרצו להחליט?", "What are you deciding?")}</h2>
+      <div className="my-2 flex flex-wrap gap-2" role="group" aria-label={L("מטרה", "Goal")}>
+        {goals.map(([id,label]) => <button key={id} type="button" aria-pressed={role === id}
+          onClick={() => { if (id !== role) { reset(); setRole(id); } }}
+          className="rounded-full px-3 text-sm font-bold" style={{minHeight:44,background:role === id ? "#143d32" : "white",color:role === id ? "white" : "#143d32"}}>{label}</button>)}
+      </div>
+      <p aria-live="polite" className="text-sm leading-6">{goals.find(([id]) => id === role)?.[2]}</p>
+      {["buy","sell","import"].includes(role) && <details key={role} className="mt-2">
+        <summary className="cursor-pointer py-2 font-bold">{role === "sell" ? L("כמה נשאר ליחידה?", "What remains per unit?") : L("אני בתקציב?", "Am I within budget?")}</summary>
+        <p className="text-sm">{L("תרחיש ידני ליחידה אחת. הזינו הכול באותו מטבע, עד שתי ספרות אחרי הנקודה. רק אם אין תוספות הזינו 0.", "Manual estimate per unit. Use one currency and up to two decimals. Enter 0 only if there are no extra costs.")}</p>
+        <label>{L("מטבע ", "Currency ")}<select className="my-2 rounded-lg p-2" value={unit} onChange={e => { reset(); setUnit(e.target.value); }}>
+          {["ILS","USD","EUR","GBP"].map(c => <option key={c}>{c}</option>)}</select></label>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {[role === "sell" ? L("מחיר מכירה", "Sale price") : L("תקציב", "Budget"), L("עלות מוצר", "Item cost"), L("כל התוספות", "All extra costs")].map((label,i) =>
+            <label key={i} className="min-w-0 text-sm">{label}<input type="text" inputMode="decimal" dir="ltr" autoComplete="off" className="block w-full rounded-lg border p-2 text-base" value={values[i]} onChange={e => setValues(values.map((v,j) => i === j ? e.target.value : v))}/></label>)}
+        </div>
+        <p className="mt-2 font-bold" role="status">{result ? <>
+          {L("עלות לפי ההזנה ", "Entered cost ")}<bdi>{money(result.total)}</bdi> · {result.left < 0 ? L("חסר ", "Shortfall ") : L("נותר ", "Remaining ")}<bdi>{money(Math.abs(result.left))}</bdi>
+        </> : L("השלימו שלושה סכומים תקינים. התקציב או מחיר המכירה ועלות המוצר חייבים להיות חיוביים.", "Enter three valid amounts. Budget or sale price and item cost must be positive.")}</p>
+        <button type="button" onClick={reset} className="py-3 underline">{L("ניקוי סכומים", "Clear amounts")}</button>
+      </details>}
+    </section>
+  );
+}
+
 export function MagicPage({ graph }) {
+  const [role, setRole] = useState("buy");
   const { L, lang } = useL();
   const he = lang === "he";
   const [tab, setTab] = useState(() => (startQuery() ? "find" : "link"));
@@ -921,6 +975,7 @@ export function MagicPage({ graph }) {
         <div className="lx-wrap py-10 md:py-16">
           <p className="lx-kicker mb-3"><Sparkles size={14} aria-hidden="true" /> {L("חדש ב־LikeLink · בחינם, בלי הרשמה", "New on LikeLink · free, no sign-up")}</p>
           <h1 className="lx-profile-name">{L("כפתור הקסם ✨", "The magic button ✨")}</h1>
+          <DecisionGuide role={role} setRole={setRole} />
           <div role="tablist" aria-label={L("מה עושים", "What to do")} className="mt-4 flex flex-wrap gap-2">
             {[["link", L("🔗 קישור מכל חנות בעולם", "🔗 A link from any store")], ["find", L("🔎 חיפוש לפי שם המוצר", "🔎 Search by name")], ["lens", L("📸 צילום מסך", "📸 A screenshot")]].map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`lx-btn ${tab === id ? "lx-btn-ink" : "lx-btn-ghost"}`} style={{ minHeight: 44 }}>{label}</button>
@@ -1010,7 +1065,7 @@ export function MagicPage({ graph }) {
               {report.item.price ? (
                 <p className="mt-2 text-[22px] font-extrabold">{L(`מ־₪${shekel(report.item.price)}`, `from ₪${shekel(report.item.price)}`)} <span className="lx-mute text-[13px] font-normal">{L("מחיר פתיחה לפי AliExpress", "Starting price from AliExpress")} <bdi>{checkedTime(report.item, he ? "he-IL" : "en-US")}</bdi></span></p>
               ) : <p className="lx-mute mt-2 text-[14px]">{L("המחיר המעודכן בחנות", "See the price in the store")}</p>}
-              <OneAnswer report={report} deal={state.deal} hype={state.hype} link={state.link} />
+              <OneAnswer role={role} setRole={setRole} report={report} deal={state.deal} hype={state.hype} link={state.link} />
               {report.verdict === "OK" ? <ProvenChance item={report.item} /> : null}
               {report.item.id && <RadarReceipt key={report.item.id} id={String(report.item.id)} />}
               <PriceMemory memory={state.memory} saved={state.saved} price={report.item.price} />
