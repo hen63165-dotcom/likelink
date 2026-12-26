@@ -350,7 +350,7 @@ jobs:
           fi
       # Separate observation of both frozen lists. Never replace a trial or day.
       - name: Verify both measured gain lists directly
-        if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && github.event_name != 'schedule' && inputs.pass != 'recovery' }}
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
         continue-on-error: true
         timeout-minutes: 4
         env:
@@ -373,7 +373,7 @@ jobs:
           asset="direct-gain-$day.enc"
           if [[ -f "$dir/$asset" ]]; then echo "Direct reading already stored for $day"; exit 0; fi
           node scripts/radar-v3/direct-gain.mjs "$dir"
-          gh release upload radar-v3 "$dir/$asset"
+          gh release upload radar-v3 "$dir/direct-gain-$day".enc
       - name: Give the store lease back
         if: always()
         continue-on-error: true
