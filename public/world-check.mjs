@@ -57,3 +57,49 @@ export function weeks(data,lang,now){
   }
   return totals;
 }
+
+// Explicit grammar. Never infer zero costs or send a failed calculation to search.
+export function quickIntent(raw) {
+  const s=String(raw??"").trim();
+  if(!s)return {kind:"empty"};
+  if(s.length>2000)return {kind:"invalid"};
+  if(/^https?:\/\//i.test(s)){
+    try{
+      const u=new URL(s);
+      if(!u.username&&!u.password&&!u.port&&!/\s/.test(s)&&
+        /(^|\.)aliexpress\.(com|us|ru)$/i.test(u.hostname))
+        return {kind:"item",url:s};
+    }catch{}
+    return {kind:"link"};
+  }
+  if(/^\d+$/.test(s))return gtin(s)?{kind:"barcode",code:s}:{kind:"digits"};
+  if(s.length>120)return {kind:"invalid"};
+  const words=s.replace(/\s+/g," ").replace(/ש["״']ח/gu,"₪");
+  const number=String.raw`\s*₪?\s*(\d{1,7}(?:[.,]\d{1,2})?)\s*₪?\s*`;
+  const range=words.match(new RegExp("^"+number+"[+]"+number+"[-–]"+number+"(?:מול|לעומת|vs[.]?)"+number+"$","i"));
+  if(range){
+    const [,amount,low,high,local]=range;
+    const best=landed(amount,1,low,local),worst=landed(amount,1,high,local);
+    if(best?.difference==null||worst?.difference==null||best.total> worst.total)return {kind:"invalid"};
+    return {kind:"range",best:best.total,worst:worst.total,minSaving:worst.difference,
+      maxSaving:best.difference,limit:best.limit,amount,local};
+  }
+  const m=words.match(new RegExp("^"+number+"(?:[+]"+number+")?(מול|לעומת|vs[.]?|sell at|למכירה ב)"+number+"(?:[-]"+number+")?$","i"));
+  if(m){
+    const [,amount,fees="",action,other,expenses=""]=m;
+    const sale=/^(sell|למכירה)/i.test(action);
+    if(!parse(amount)||!parse(other)||(!sale&&expenses))return {kind:"invalid"};
+    return {kind:sale?"sell":"compare",amount,fees,other,expenses};
+  }
+  if(s.length<=85 && /^[A-Za-zא-ת][A-Za-zא-ת '״׳’-]*$/u.test(s))
+    return {kind:"topic",term:s};
+  return {kind:"invalid"};
+}
+
+// Count changes only on complete series with a sufficient prior base.
+export function direction(series){
+  const usable=Object.values(series).filter(v=>Array.isArray(v)&&v.length===2&&
+    v.every(n=>Number.isSafeInteger(n)&&n>=0)&&v[0]>=100);
+  return {eligible:usable.length,rising:usable.filter(([a,b])=>b>=1.2*a).length,
+    falling:usable.filter(([a,b])=>b<a).length};
+}
