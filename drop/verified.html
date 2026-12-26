@@ -1,0 +1,38 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>The Daily Edit · ערכת שיתוף LikeLink</title>
+<style>:root{--bg:#f5f0e9;--card:#fffdfa;--ink:#241e1a;--mute:#5a4e43;--line:#d6cabe;--gold:#e9c46a}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:740px;margin:auto;padding:16px}.card{background:var(--card);padding:clamp(14px,3vw,24px);border:1px solid var(--line);border-radius:18px}.note{color:var(--mute);font-size:14px}.row{display:flex;flex-wrap:wrap;gap:8px}a{color:inherit}h1{font-size:clamp(24px,5vw,38px)}
+.verified-pick{border-block-start:1px solid var(--line);padding-block:18px}
+.verified-pick h3{margin:10px 0 0}
+.verified-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-width:540px;margin:auto;border-radius:14px;overflow:hidden}
+.edit-caption{max-width:540px;margin:18px auto;overflow-wrap:anywhere}
+.edit-caption small{font:600 11px system-ui;letter-spacing:.18em}
+.verified-gallery[data-count="4"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.verified-gallery[data-count="5"]{grid-template-columns:repeat(6,minmax(0,1fr))}
+.verified-gallery[data-count="5"] img{grid-column:span 3;aspect-ratio:4/3}
+.verified-gallery[data-count="5"] img:nth-child(n+4){grid-column:span 2;aspect-ratio:1}
+.verified-gallery[data-count="0"]{display:none}
+.verified-gallery[data-count="1"]{grid-template-columns:1fr}
+.verified-gallery img{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;background:#f6f5f2;min-width:0}
+.verified-gallery:is([data-count="3"],[data-count="4"],[data-count="5"]) img:first-child{grid-column:1/-1;aspect-ratio:5/4}
+.verified-gallery[data-count="1"] img{max-height:520px}
+.verified-pick:has(.verified-gallery[data-count="0"]) details{display:none}
+.verified-pick details{border-block-end:1px solid var(--line)}
+.verified-pick summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.verified-field{margin:8px 0 14px}.verified-field span{display:block;font-size:13px}
+.verified-field textarea{box-sizing:border-box;width:100%;max-width:100%;border:1px solid var(--line);color:var(--ink);background:var(--bg);border-radius:10px;padding:8px;font:inherit}
+.verified-copy,.verified-open{min-height:44px;border-radius:8px;border:1px solid var(--line);padding:8px 14px;color:var(--ink);background:var(--card);font:inherit;cursor:pointer}
+.verified-open{background:var(--gold);color:#1b1406;font-weight:700}.verified-pick button:disabled{opacity:.5;cursor:not-allowed}
+.verified-pick button:focus-visible, .verified-pick summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+[data-verified-until][data-expired="yes"] .verified-field{display:none}
+</style></head><body><main><h1>ערכת השיתוף היומית</h1><p><a href="https://likelink.ai/shop">לחנות LikeLink</a></p><section class="card"><h2>The Daily Edit · הבחירות המאומתות</h2><p class="note">עדיין אין בחירת טרנד מאומתת להיום.</p></section></main><script>(function(){
+var s=document.querySelector("[data-verified-until]");if(!s)return;
+function valid(){var n=Date.now(),a=Date.parse(s.dataset.verifiedFrom),b=Date.parse(s.dataset.verifiedUntil);return Number.isFinite(a)&&Number.isFinite(b)&&a<=n&&n<b}
+function refresh(){var ok=valid();s.dataset.expired=ok?"no":"yes";s.querySelectorAll(".verified-copy,.verified-open,textarea").forEach(function(e){e.disabled=!ok});s.querySelector("[data-verified-status]").textContent=ok?"הנוסחים בתוקף. טרם נשלחו.":"תוקף החבילה אינו תקף. אין להפיץ את הנוסחים האלו.";return ok}
+s.querySelectorAll(".verified-copy").forEach(function(b){b.addEventListener("click",async function(){
+if(!refresh())return;var field=b.closest(".verified-field"),t=field.querySelector("textarea"),status=field.querySelector("[data-copy-status]"),copied=false;
+try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(t.value);copied=true}else{t.select();copied=document.execCommand("copy")===true}}catch(e){if(!valid()){refresh();return}try{t.select();copied=document.execCommand("copy")===true}catch(e){}}
+if(!refresh())return;status.textContent=copied?"הטקסט הועתק. לא נשלח.":"ההעתקה לא אושרה בדפדפן. אפשר לבחור את הטקסט ולהעתיק ידנית.";
+})});
+s.querySelectorAll(".verified-open").forEach(function(b){b.addEventListener("click",function(){if(!refresh())return;var u=b.dataset.shareUrl;if(u.startsWith("https://wa.me/?text=")||u.startsWith("https://t.me/share/url?"))location.assign(u)})});
+s.querySelectorAll(".verified-gallery img").forEach(function(img){function hide(){var gallery=img.closest(".verified-gallery");if(!gallery)return;var alt=img.alt;img.remove();var remaining=gallery.querySelectorAll("img");gallery.dataset.count=String(remaining.length);if(alt&&remaining.length)remaining[0].alt=alt;}img.addEventListener("error",hide);if(img.complete&&!img.naturalWidth)hide()});
+refresh();setInterval(refresh,30000);document.addEventListener("visibilitychange",refresh);
+})();</script></body></html>

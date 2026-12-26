@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ערכת הבודק · LikeLink Radar</title>
+<meta name="description" content="ערכת הבודק של רדאר LikeLink: כל טענה של הרדאר עם המספרים שלה, הרף שנכתב מראש והסטטוס, וסקריפט שכל בודק מריץ בעצמו כדי לחשב הכול מחדש מהרישום החתום.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://likelink.ai/audit">
+<link rel="alternate" type="application/json" href="https://likelink.ai/audit.json">
+<style>
+:root{--bg:#fbfbfd;--ink:#18181b;--mut:#52525b;--line:#e4e4e7;--ok:#047857;--warn:#b45309;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b0d;--ink:#f4f4f5;--mut:#a1a1aa;--line:#27272a;--ok:#34d399;--warn:#fbbf24;--card:#141417}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Heebo,system-ui,sans-serif}
+main{max-width:880px;margin:0 auto;padding:24px 16px 64px}h1{font-size:30px;margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px}
+.lead{color:var(--mut)}.sum{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.sum span{border:1px solid var(--line);padding:6px 10px;background:var(--card)}
+ol,ul{padding:0;margin:0;list-style:none;display:grid;gap:10px}.c,.lim li{background:var(--card);border:1px solid var(--line);padding:12px 14px}
+.c p{margin:2px 0}.st{font-size:14px}.c-proven .st b{color:var(--ok)}.c-not_met .st b{color:var(--warn)}.num{font-variant-numeric:tabular-nums;font-weight:600}
+.nt,.en{color:var(--mut);font-size:14px}.en{text-align:left}code{font-size:13px;word-break:break-all}pre{background:var(--card);border:1px solid var(--line);padding:10px;overflow:auto;direction:ltr;text-align:left}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+<h1>ערכת הבודק של הרדאר</h1>
+<p class="lead">שני הרדארים בדלת אחת. כל טענה של הרדאר, עם המספרים שלה, הרף שנכתב מראש והסטטוס. בודק חיצוני, אדם או בינה מלאכותית, מוריד את הקובץ ומריץ את הסקריפט, וכך מחשב בעצמו הכול מחדש מהרישום החתום.</p>
+<p class="lead" dir="ltr" lang="en" style="text-align:left">Every statement the radar makes, with its numbers, the bar written in advance and its status. Any reviewer, a person or an AI with a Python sandbox, downloads <a href="https://likelink.ai/audit.json">audit.json</a> and runs <a href="https://likelink.ai/audit.py">audit.py</a> (standard library only) to recompute everything from the sealed record.</p>
+<p>עודכן: <time datetime="2026-12-26" data-updated>2026-12-26</time> · לוח הרדאר מ־<span dir="ltr">2026-12-26T05:50:40.179Z</span></p>
+<div class="sum"><span>מוכח: 8</span><span>בבדיקה: 4</span><span>מתחת לרף: 3</span><span>גולמי: 3</span></div>
+<h2>איך בודקים בעצמך</h2>
+<pre>curl -sO https://likelink.ai/audit.py
+python3 audit.py https://likelink.ai/audit.json</pre>
+<p>הסקריפט בודק שה־SHA-256 של טקסט השורש שווה לשורש, מאמת את חתימת Ed25519 במפתח הקבוע של הרדאר, ומחשב מחדש כל מבחן וכל סטטוס מהספירות לפי הרפים.</p>
+<h2>הטענות</h2>
+<ol>
+<li class="c c-proven" id="momentum-3">
+  <p class="st"><b>מוכח</b> · Proven</p>
+  <p class="he">מוצרים שההזמנות שלהם גדלות הכי מהר עכשיו ממשיכים לגדול (⁦+10%⁩ תוך 3 ימים) יותר מבחירה אקראית מאותו מדגם חתום.</p>
+  <p class="num">הדירוג 119/498 (23.9%) · אקראי 7/517 (1.4%) · ⁦p = 8.307e-32⁩</p>
+  <p class="nt">זה הדירוג הפשוט, קו הייחוס של המבחן העיוור. התוצאה מראה שהמומנטום נמדד נכון, והיתרון של הרדאר עצמו נבדק בשורה של הבחירה שלו.</p>
+  <p class="en" dir="ltr" lang="en">Products whose orders grow fastest now keep growing (+10% within 3 days) more than a random pick from the same sealed sample.<br>ranking 119/498 (23.9%) · random 7/517 (1.4%) · p = 8.307e-32<br>This is the simple ranking, the blind test's yardstick. It shows the momentum is measured right; the radar's own edge is the pick's row.</p>
+</li>
+<li class="c c-proven" id="momentum-7">
+  <p class="st"><b>מוכח</b> · Proven</p>
+  <p class="he">מוצרים שההזמנות שלהם גדלות הכי מהר עכשיו ממשיכים לגדול (⁦+25%⁩ תוך 7 ימים) יותר מבחירה אקראית מאותו מדגם חתום.</p>
+  <p class="num">הדירוג 76/383 (19.8%) · אקראי 2/405 (0.5%) · ⁦p = 2.179e-23⁩</p>
+  <p class="nt">זה הדירוג הפשוט, קו הייחוס של המבחן העיוור. התוצאה מראה שהמומנטום נמדד נכון, והיתרון של הרדאר עצמו נבדק בשורה של הבחירה שלו.</p>
+  <p class="en" dir="ltr" lang="en">Products whose orders grow fastest now keep growing (+25% within 7 days) more than a random pick from the same sealed sample.<br>ranking 76/383 (19.8%) · random 2/405 (0.5%) · p = 2.179e-23<br>This is the simple ranking, the blind test's yardstick. It shows the momentum is measured right; the radar's own edge is the pick's row.</p>
+</li>
+<li class="c c-in_test" id="radar-pick-3">
+  <p class="st"><b>בבדיקה</b> · In test</p>
+  <p class="he">הבחירה של הרדאר עצמו מנצחת את הדירוג הפשוט ב־3 ימים, לפי הכלל החתום של המבחן העיוור.</p>
+  <p class="num">הרדאר 97/440 (22%) · הדירוג 119/498 (23.9%) · בקרים 3–4–16</p>
+  <p class="nt">נקרא פעם אחת ב־29.12.2026 ומתפרסם כמו שהוא, גם הפסד. היום: הרדאר 22% מול הדירוג 23.9%, בקרים 3 ניצחו, 4 הפסידו, 16 בתיקו.</p>
+  <p class="en" dir="ltr" lang="en">The radar's own pick beats the simple ranking at 3 days, by the blind test's sealed rule.<br>radar 97/440 (22%) · ranking 119/498 (23.9%) · mornings 3–4–16<br>Read once on 29 Dec 2026 and published as it is, a loss included. Today: the radar 22% against the ranking 23.9%, mornings 3 won, 4 lost, 16 tied.</p>
+</li>
+<li class="c c-in_test" id="radar-pick-7">
+  <p class="st"><b>בבדיקה</b> · In test</p>
+  <p class="he">הבחירה של הרדאר עצמו מנצחת את הדירוג הפשוט ב־7 ימים, לפי הכלל החתום של המבחן העיוור.</p>
+  <p class="num">הרדאר 63/324 (19.4%) · הדירוג 76/383 (19.8%) · בקרים 3–0–15</p>
+  <p class="nt">נקרא פעם אחת ב־29.12.2026 ומתפרסם כמו שהוא, גם הפסד. היום: הרדאר 19.4% מול הדירוג 19.8%, בקרים 3 ניצחו, 0 הפסידו, 15 בתיקו.</p>
+  <p class="en" dir="ltr" lang="en">The radar's own pick beats the simple ranking at 7 days, by the blind test's sealed rule.<br>radar 63/324 (19.4%) · ranking 76/383 (19.8%) · mornings 3–0–15<br>Read once on 29 Dec 2026 and published as it is, a loss included. Today: the radar 19.4% against the ranking 19.8%, mornings 3 won, 0 lost, 15 tied.</p>
+</li>
+<li class="c c-proven" id="range-3-80">
+  <p class="st"><b>מוכח</b> · Proven</p>
+  <p class="he">טווח 80% ל־3 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 78% מהפעמים.</p>
+  <p class="num">3556 מתוך 4071 (87.3%) · הרף 78% מ־100 בדיקות</p>
+  
+  <p class="en" dir="ltr" lang="en">The 80% range at 3 days: a product's 30-day orders land inside the range the radar issued in advance at least 78% of the time.<br>3556 of 4071 (87.3%) · bar 78% from 100 graded</p>
+</li>
+<li class="c c-proven" id="range-3-90">
+  <p class="st"><b>מוכח</b> · Proven</p>
+  <p class="he">טווח 90% ל־3 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 88% מהפעמים.</p>
+  <p class="num">3780 מתוך 4071 (92.9%) · הרף 88% מ־100 בדיקות</p>
+  
+  <p class="en" dir="ltr" lang="en">The 90% range at 3 days: a product's 30-day orders land inside the range the radar issued in advance at least 88% of the time.<br>3780 of 4071 (92.9%) · bar 88% from 100 graded</p>
+</li>
+<li class="c c-proven" id="range-7-80">
+  <p class="st"><b>מוכח</b> · Proven</p>
+  <p class="he">טווח 80% ל־7 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 78% מהפעמים.</p>
+  <p class="num">3279 מתוך 3738 (87.7%) · הרף 78% מ־100 בדיקות</p>
+  
+  <p class="en" dir="ltr" lang="en">The 80% range at 7 days: a product's 30-day orders land inside the range the radar issued in advance at least 78% of the time.<br>3279 of 3738 (87.7%) · bar 78% from 100 graded</p>
+</li>
+<li class="c c-proven" id="range-7-90">
+  <p class="st"><b>מוכח</b> · Proven</p>
+  <p class="he">טווח 90% ל־7 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 88% מהפעמים.</p>
+  <p class="num">3479 מתוך 3738 (93.1%) · הרף 88% מ־100 בדיקות</p>
+  
+  <p class="en" dir="ltr" lang="en">The 90% range at 7 days: a product's 30-day orders land inside the range the radar issued in advance at least 88% of the time.<br>3479 of 3738 (93.1%) · bar 88% from 100 graded</p>
+</li>
+<li class="c c-not_met" id="range-14-80">
+  <p class="st"><b>מתחת לרף</b> · Below its bar</p>
+  <p class="he">טווח 80% ל־14 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 78% מהפעמים.</p>
+  <p class="num">1396 מתוך 1886 (74%) · הרף 78% מ־100 בדיקות</p>
+  
+  <p class="en" dir="ltr" lang="en">The 80% range at 14 days: a product's 30-day orders land inside the range the radar issued in advance at least 78% of the time.<br>1396 of 1886 (74%) · bar 78% from 100 graded</p>
+</li>
+<li class="c c-not_met" id="range-14-90">
+  <p class="st"><b>מתחת לרף</b> · Below its bar</p>
+  <p class="he">טווח 90% ל־14 ימים: הזמנות 30 הימים של מוצר נופלות בתוך הטווח שהרדאר נתן מראש לפחות 88% מהפעמים.</p>
+  <p class="num">1531 מתוך 1886 (81.2%) · הרף 88% מ־100 בדיקות</p>
+  
+  <p class="en" dir="ltr" lang="en">The 90% range at 14 days: a product's 30-day orders land inside the range the radar issued in advance at least 88% of the time.<br>1531 of 1886 (81.2%) · bar 88% from 100 graded</p>
+</li>
+<li class="c c-proven" id="chance-3">
+  <p class="st"><b>מוכח</b> · Proven</p>
+  <p class="he">הסיכוי המכויל ל־3 ימים (צמיחה של ⁦+10%⁩) מדויק יותר מניחוש קבוע של שיעור הבסיס.</p>
+  <p class="num">3402 בדיקות · מיומנות 21.8% · Brier 0.024 · שיעור בסיס 3.1%</p>
+  <p class="nt">מתוך 26 מקרים שבהם אמר 50% ומעלה, 22 קרו.</p>
+  <p class="en" dir="ltr" lang="en">The calibrated chance at 3 days (growth of +10%) is more accurate than always guessing the base rate.<br>3402 graded · skill 21.8% · Brier 0.024 · base rate 3.1%<br>Of 26 cases it called at 50% or more, 22 happened.</p>
+</li>
+<li class="c c-not_met" id="chance-7">
+  <p class="st"><b>מתחת לרף</b> · Below its bar</p>
+  <p class="he">הסיכוי המכויל ל־7 ימים (צמיחה של ⁦+25%⁩) מדויק יותר מניחוש קבוע של שיעור הבסיס.</p>
+  <p class="num">2870 בדיקות · מיומנות -52.1% · Brier 0.019 · שיעור בסיס 1.3%</p>
+  <p class="nt">מתוך 40 מקרים שבהם אמר 50% ומעלה, 5 קרו.</p>
+  <p class="en" dir="ltr" lang="en">The calibrated chance at 7 days (growth of +25%) is more accurate than always guessing the base rate.<br>2870 graded · skill -52.1% · Brier 0.019 · base rate 1.3%<br>Of 40 cases it called at 50% or more, 5 happened.</p>
+</li>
+<li class="c c-proven" id="chance-14">
+  <p class="st"><b>מוכח</b> · Proven</p>
+  <p class="he">הסיכוי המכויל ל־14 ימים (צמיחה של ⁦+50%⁩) מדויק יותר מניחוש קבוע של שיעור הבסיס.</p>
+  <p class="num">1261 בדיקות · מיומנות 8.8% · Brier 0.011 · שיעור בסיס 1.3%</p>
+  <p class="nt">מתוך 1 מקרים שבהם אמר 50% ומעלה, 1 קרו.</p>
+  <p class="en" dir="ltr" lang="en">The calibrated chance at 14 days (growth of +50%) is more accurate than always guessing the base rate.<br>1261 graded · skill 8.8% · Brier 0.011 · base rate 1.3%<br>Of 1 cases it called at 50% or more, 1 happened.</p>
+</li>
+<li class="c c-raw" id="race-google">
+  <p class="st"><b>גולמי</b> · Raw</p>
+  <p class="he">מי אמר ראשון: הרדאר או החיפוש של גוגל (תיבת ההשלמות, ההד והחיפושים החמים).</p>
+  <p class="num">calls 10 · read 10 · radarFirst 0 · googleFirst 0 · quiet 5 · lateRead 5 · unread 0</p>
+  <p class="nt">&quot;נקראו מאוחר&quot; (5) הן קביעות שבקריאה הראשונה גוגל כבר הראתה אותן, ונספרות בנפרד.</p>
+  <p class="en" dir="ltr" lang="en">Who said it first: the radar or Google's own search (the suggestion box, the echo and the trending searches).<br>calls 10 · read 10 · radarFirst 0 · googleFirst 0 · quiet 5 · lateRead 5 · unread 0<br>&quot;Late read&quot; (5) are calls Google already showed at their first reading, counted apart.</p>
+</li>
+<li class="c c-raw" id="race-trend-blogs">
+  <p class="st"><b>גולמי</b> · Raw</p>
+  <p class="he">מי אמר ראשון: הרדאר או הבלוגים הפתוחים של חברות הטרנדים.</p>
+  <p class="num">calls 10 · compared 2 · radarFirst 0 · theyFirst 0 · quiet 2 · sealedBeforeTracking 8</p>
+  
+  <p class="en" dir="ltr" lang="en">Who said it first: the radar or the trend companies' open blogs.<br>calls 10 · compared 2 · radarFirst 0 · theyFirst 0 · quiet 2 · sealedBeforeTracking 8</p>
+</li>
+<li class="c c-in_test" id="radar2-picks">
+  <p class="st"><b>בבדיקה</b> · In test</p>
+  <p class="he">הבחירות של רדאר 2 מול המזל (סדר הגיבוב של אותו יום, אותה קבוצה, אותו כלל) ומול הדירוג הפשוט, על כל קביעות הצמיחה שנסגרו.</p>
+  <p class="num">נסגרו 1491 קביעות · הפער מול המזל: 35.7 · מול הדירוג: -28.1 · נקרא ב־2026-12-29</p>
+  
+  <p class="en" dir="ltr" lang="en">Radar 2's own picks against chance (the same day's hash order, same pool, same rule) and against the simple ranking, on every closed growth claim.<br>1491 closed · spread vs chance: 35.7 · vs ranking: -28.1 · read on 2026-12-29</p>
+</li>
+<li class="c c-in_test" id="radar2-traps">
+  <p class="st"><b>בבדיקה</b> · In test</p>
+  <p class="he">המלכודות של רדאר 2: מוצרים מהירים שרדאר 2 קבע מראש שיישארו מתחת לקו שלהם, נבדקים לפי הכלל ההפוך.</p>
+  <p class="num">מלכודות שנסגרו: 419 · דיוק: 29.8</p>
+  
+  <p class="en" dir="ltr" lang="en">Radar 2's traps: fast products Radar 2 sealed in advance as staying under their line, graded by the inverted rule.<br>traps closed: 419 · accuracy: 29.8</p>
+</li>
+<li class="c c-raw" id="radar2-lead">
+  <p class="st"><b>גולמי</b> · Raw</p>
+  <p class="he">זמן ההקדמה המאומת של רדאר 2: חציון הימים מהחתימה עד הפגיעה, על הפגיעות שנבדקו.</p>
+  <p class="num">חציון 2 ימים · על 6 פגיעות</p>
+  
+  <p class="en" dir="ltr" lang="en">Radar 2's verified lead time: the median days from the seal to the hit, over its graded hits.<br>median 2 days · over 6 hits</p>
+</li>
+</ol>
+<h2>החותם של היום</h2>
+<p>השורש של 2026-12-26: <code dir="ltr">c38205c4a176bfeccede5149ff0e189e37c8217a05003d0ba1c37ce2a7f3ded2</code> · 13 רשימות · חתימת Ed25519 במפתח <code dir="ltr">8bf2d5afd249affc</code>.</p>
+<p>בלוקים של ביטקוין שבהם השורשים אומתו: <span dir="ltr">2026-12-25 → 981525</span> · <span dir="ltr">2026-12-24 → 981404</span> · <span dir="ltr">2026-12-23 → 981283</span> · <span dir="ltr">2026-12-22 → 981142</span> · <span dir="ltr">2026-12-21 → 981036</span> · <span dir="ltr">2026-12-20 → 980892</span> · <span dir="ltr">2026-12-19 → 980765</span> · <span dir="ltr">2026-12-18 → 980638</span> · <span dir="ltr">2026-12-17 → 980525</span> · <span dir="ltr">2026-12-16 → 980354</span>.</p>
+<h2>רדאר 2: השרשרת החתומה</h2>
+<p>27 ימים חתומים מ־<span dir="ltr">2026-11-30</span> עד <span dir="ltr">2026-12-26</span> · שרשרת רציפה של 27 ימים · 0 רשומות שנערכו בדיעבד · מפתח <code dir="ltr">c6149feaa7faac2c</code> · בלוק ביטקוין <span dir="ltr">981652</span>.</p>
+<p>קובץ ההוכחה של היום כלול בערכה, והסקריפט מאמת אותו: השרשרת מהיום הראשון, ספר המפתח, השורש, החתימה, ספר מרקל וחותמות הזמן.</p>
+<h2>מה הערכה מראה, ומה בודקים במקום אחר</h2>
+<ul class="lim">
+<li><p>התוצאות נקראות מספירת ההזמנות של החנות עצמה, אחרי שהבחירות ננעלו מראש בשורש היומי החתום והמעוגן בביטקוין. את הקביעות על מוצרים חדשים אפשר לחשב מחדש מהקריאות היומיות שלהן בקובץ הראיות הפתוח.</p><p class="en" dir="ltr" lang="en">Outcomes are read from the store's own order counts after the picks were locked in the day's signed, Bitcoin-anchored root. The new-product calls can be re-graded from their daily readings in the open evidence file.</p></li>
+<li><p>השוואה למאגרים הסגורים של חברות אחרות אפשרית רק עם הנתונים שלהן. המרוצים הפתוחים (החיפוש של גוגל, הבלוגים של חברות הטרנדים, החדשות) מוצגים גולמית.</p><p class="en" dir="ltr" lang="en">A comparison with other companies' closed datasets needs their data. The open races (Google's search, the trend companies' blogs, the news) are shown raw.</p></li>
+<li><p>רדאר 2 פעיל: חותם כל בוקר בשרשרת אחת רציפה מהיום הראשון שלו, בחתימת Ed25519 ובעוגן בביטקוין, והסקריפט הזה מאמת את השרשרת. הבחירות שלו נקראות מול המזל ומול הדירוג הפשוט לפי הכלל החתום, ב־29.12.2026.</p><p class="en" dir="ltr" lang="en">Radar 2 is live: it seals every morning in one unbroken chain from its first day, signed with Ed25519 and anchored in Bitcoin, and this script verifies the chain. Its picks are read against chance and the simple ranking by the sealed rule on 29 Dec 2026.</p></li>
+</ul>
+<p><a href="https://likelink.ai/ledger">ספר ההוכחות הפתוח</a> · <a href="https://likelink.ai/radar">הרדאר</a> · <a href="https://likelink.ai/en/blindtest">המבחן העיוור</a> · <a href="https://likelink.ai/.well-known/likelink-proof.json">רדאר 2: מניפסט ההוכחה</a></p>
+</main>
+</body>
+</html>

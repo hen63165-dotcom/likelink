@@ -1,0 +1,44 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://likelink.ai/radar-records.schema.json",
+  "title":"LikeLink Radar — opened listing records, v1",
+  "type":"object","additionalProperties":false,
+  "required":["version","as_of","source","schema","metric","checked_sheets","withheld_sheets","records"],
+  "properties":{
+    "version":{"const":"likelink-radar/1"},
+    "as_of":{"type":"string","format":"date","description":"Source snapshot day. Check age before use."},
+    "source":{"const":"https://likelink.ai/early.json"},
+    "schema":{"const":"https://likelink.ai/radar-records.schema.json"},
+    "metric":{"const":"aliexpress_orders_trailing_30_days"},
+    "checked_sheets":{"type":"integer","minimum":0},
+    "withheld_sheets":{"type":"integer","minimum":0,"description":"Opened sheets excluded after consistency checks."},
+    "records":{"type":"array","items":{"$ref":"#/$defs/record"}}
+  },
+  "$defs":{"record":{
+    "type":"object","additionalProperties":false,
+    "required":["id","selected_on","method","listing_id","early","base_orders","horizon_days","target_pct","status","observed_on","orders","selection_sha256","source"],
+    "properties":{
+      "id":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}:(radar|rank|chance):[0-9]{6,20}:(3|7|14)$"},
+      "selected_on":{"type":"string","format":"date"},
+      "method":{"enum":["radar","rank","chance"]},
+      "listing_id":{"type":"string","pattern":"^[0-9]{6,20}$","description":"AliExpress listing; preserve as text."},
+      "early":{"type":["boolean","null"],"description":"Early according to the selection rule. Null when unknown."},
+      "base_orders":{"type":"integer","minimum":1},
+      "horizon_days":{"enum":[3,7,14]},
+      "target_pct":{"enum":[10,100,50]},
+      "status":{"enum":["HIT","MISS","OPEN","UNREAD"]},
+      "observed_on":{"type":["string","null"],"format":"date"},
+      "orders":{"type":["integer","null"],"minimum":0},
+      "selection_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$","description":"Digest of selection text, excluding later observations."},
+      "source":{"type":"string","pattern":"^https://likelink\\.ai/early#sheet-[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+    },
+    "allOf":[
+      {"if":{"properties":{"status":{"enum":["HIT","MISS"]}}},"then":{"properties":{"orders":{"type":"integer"},"observed_on":{"type":"string"}}},"else":{"properties":{"orders":{"type":"null"},"observed_on":{"type":"null"}}}},
+      {"oneOf":[
+        {"properties":{"horizon_days":{"const":3},"target_pct":{"const":10}}},
+        {"properties":{"horizon_days":{"const":7},"target_pct":{"const":100}}},
+        {"properties":{"horizon_days":{"const":14},"target_pct":{"const":50}}}
+      ]}
+    ]
+  }}
+}

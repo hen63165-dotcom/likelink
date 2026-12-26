@@ -1,0 +1,33 @@
+section{margin:24px 0}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}
+.filters label{min-width:0}
+#state,#stats{font-weight:600;padding:12px 14px;background:#ecf6f2;border-radius:12px;color:#174939}
+#state[data-warning]{background:#fff1df;color:#713700}
+.scroll,pre{overflow:auto}
+table{min-width:750px}
+td,th{padding-inline-end:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+td:last-child{font-weight:650}
+tr:hover{background:#f2f6f5}
+.pager,h3{margin-top:20px}
+button:disabled{opacity:.55;cursor:default}
+pre{background:#142839;color:#ebfffa;border-radius:12px;padding:18px;font-size:14px;line-height:1.6}
+@media(max-width:680px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters label:first-child{grid-column:1/-1}.links{gap:12px}.pager{justify-content:space-between}.scroll{border-inline-end:2px solid var(--line)}}
+@media(max-width:780px){
+  .scroll{border:0}
+  table,tbody,tr{display:block;min-width:0}
+  thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  tr{padding:10px;border:1px solid var(--line);border-radius:14px;margin-block:12px}
+  td{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 0;white-space:normal;flex-wrap:wrap}
+  td::before{content:attr(data-label);color:var(--muted);font-size:13px}
+  td:last-child{border:0}
+  td a,td bdi{overflow-wrap:anywhere}
+}
+#benchmark{margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:12px}
+summary{cursor:pointer;color:var(--accent);font-weight:650}
+#scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin-bottom:10px}
+#scores>div{padding:14px;border-radius:12px;background:#f3f7f6}
+#scores bdi{font-variant-numeric:tabular-nums;font-weight:bold}
+#previous{max-width:min(100%,320px);font-size:15px}
+#verdict[data-warning]{background:#fff1df;color:#713700;padding:10px}
+#differences{max-height:16rem;overflow:auto;overflow-wrap:anywhere;padding-inline-start:1.4em}
+#history{scroll-margin-top:12px}
