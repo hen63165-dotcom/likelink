@@ -82,6 +82,7 @@ export function coverageAudit(days, debut=false) {
   const missed = {firstReading:0, noRecentReading:0, onlyZero:0, rankedBelowCut:0, inFast:0};
   const summary = () => ({slots:0, observed:0, hits:0, missing:0, distinctHits:0});
   const fast=summary(), challenger=summary();
+  const watch={status:'RESEARCH_ONLY',slots:0,observed:0,hits:0,missing:0};
   const hitSets = new Map([[fast,new Set()],[challenger,new Set()]]);
   let pairedDays=0, unpairedDays=0, dueMissing=0, observed=0, changed=0, rescued=0, displaced=0;
   let minNet=0, maxNet=0, daysWon=0, daysLost=0, uncertainDays=0;
@@ -115,12 +116,20 @@ export function coverageAudit(days, debut=false) {
     // No price, future measurements or external feed needed. Tied counts share a rank.
     const pool=debut ? debutPool(rows) : rank(zero,'rate');
     const inserts=pool.slice(0,Math.min(5,Math.floor(a.length/4)));
+    // Equal-budget substitution is a counterfactual only, never the watch output.
+    const lanes=separateWatch(a,pool);
     const b=[...a.slice(0,a.length-inserts.length),...inserts];
     const ids=new Set(a.map(r=>r.id)), alt=new Set(b.map(r=>r.id));
-    if(d===last) current={eligible:rows.length,fast:a.length,candidatePool:pool.length,replacements:inserts.length,
-      digest:createHash('sha256').update(JSON.stringify([d,a,b])).digest('hex')};
+    if(d===last) current={eligible:rows.length,fast:a.length,candidatePool:pool.length,watchOnly:lanes.watch.length,counterfactualReplacements:inserts.length,
+      digest:createHash('sha256').update(JSON.stringify([d,lanes,b])).digest('hex')};
     if(!mature) continue;
     const outcome=r=>count(future?.[r.id])?Number(future[r.id]>=2*r.base):null;
+    for(const r of lanes.watch) {
+      watch.slots++;
+      const hit=outcome(r);
+      if(hit===null) watch.missing++;
+      else {watch.observed++; watch.hits+=hit;}
+    }
     for(const r of rows) {
       const hit=outcome(r);
       if(hit===null){dueMissing++;continue;}
@@ -151,8 +160,8 @@ export function coverageAudit(days, debut=false) {
     if(low>0)daysWon++;else if(high<0)daysLost++;else if(low!==high)uncertainDays++;
   }
   for(const [group,set] of hitSets) group.distinctHits=set.size;
-  return {status:'REPLAY_ONLY',observed,dueMissing,distinctWinners:winners.size,missed,rescued,displaced,
-    pairedDays,unpairedDays,fast,challenger,changed,minNet,maxNet,daysWon,daysLost,uncertainDays,current};
+  return {status:'REPLAY_ONLY',observed,dueMissing,distinctWinners:winners.size,missed,
+    pairedDays,unpairedDays,fast,watch,counterfactual:{rescued,displaced,challenger,changed,minNet,maxNet,daysWon,daysLost,uncertainDays},current};
 }
 
 function debutPool(rows) {
@@ -165,4 +174,16 @@ function debutPool(rows) {
     const v=ranks.get(r.base), n=i+1;
     return {...r,priority:2*v*n/(v+n)};
   }),'priority');
+}
+
+export function separateWatch(primary, candidates) {
+  const seen=new Set(primary.map(r=>r.id));
+  const watch=[];
+  for(const row of candidates) {
+    if(!row.id || seen.has(row.id)) continue;
+    seen.add(row.id);
+    watch.push(row);
+    if(watch.length===5) break;
+  }
+  return {primary:primary.slice(),watch};
 }
