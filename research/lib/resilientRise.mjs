@@ -66,7 +66,7 @@ export function replay(days) {
   }
   const {eligible,twoIntervals,priced,qualified,...lists}=select(days,latest);
   const digest=createHash('sha256').update(JSON.stringify([latest,lists])).digest('hex');
-  return {coverage:coverageAudit(days),status:'EXPLORATORY_ONLY',from:dates[0],latest,mornings,active,overlap,signal,control,
+  return {coverage:coverageAudit(days),debut:coverageAudit(days,true),status:'EXPLORATORY_ONLY',from:dates[0],latest,mornings,active,overlap,signal,control,
     current:{eligible,twoIntervals,priced,qualified,selected:lists.signal.length,digest}};
 }
 
@@ -74,7 +74,7 @@ export function replay(days) {
 // Only observed doubling events (>=10 to >=2x on D+7) enter the distinct winner ledger.
 // The experimental list reserves up to five of twenty slots for listings with a first
 // measurable rise from zero (which ratio rankings cannot see); remaining slots use pace.
-export function coverageAudit(days) {
+export function coverageAudit(days, debut=false) {
   const dates = Object.keys(days).sort();
   if (!dates.length) return { status: 'NO_DATA' };
   const last = dates.at(-1);
@@ -110,10 +110,14 @@ export function coverageAudit(days) {
       else if(recent) zero.push(row);
     }
     const a=rank(fastRows,'pace').slice(0,20);
-    const inserts=rank(zero,'rate').slice(0,Math.min(5,Math.floor(a.length/4)));
+    // Experimental first-observation arm: numeric listing order is only a proxy, never a launch date.
+    // Rank within first sightings by harmonic mean of order-count and listing-ID percentiles.
+    // No price, future measurements or external feed needed. Tied counts share a rank.
+    const pool=debut ? debutPool(rows) : rank(zero,'rate');
+    const inserts=pool.slice(0,Math.min(5,Math.floor(a.length/4)));
     const b=[...a.slice(0,a.length-inserts.length),...inserts];
     const ids=new Set(a.map(r=>r.id)), alt=new Set(b.map(r=>r.id));
-    if(d===last) current={eligible:rows.length,fast:a.length,zeroPool:zero.length,replacements:inserts.length,
+    if(d===last) current={eligible:rows.length,fast:a.length,candidatePool:pool.length,replacements:inserts.length,
       digest:createHash('sha256').update(JSON.stringify([d,a,b])).digest('hex')};
     if(!mature) continue;
     const outcome=r=>count(future?.[r.id])?Number(future[r.id]>=2*r.base):null;
@@ -149,4 +153,16 @@ export function coverageAudit(days) {
   for(const [group,set] of hitSets) group.distinctHits=set.size;
   return {status:'REPLAY_ONLY',observed,dueMissing,distinctWinners:winners.size,missed,rescued,displaced,
     pairedDays,unpairedDays,fast,challenger,changed,minNet,maxNet,daysWon,daysLost,uncertainDays,current};
+}
+
+function debutPool(rows) {
+  const fresh=rows.filter(r=>!r.known && /^[1-9][0-9]{10,19}$/.test(r.id));
+  const byVolume=rank(fresh,'base').reverse();
+  const ranks=new Map();
+  byVolume.forEach((r,i)=>ranks.set(r.base,i+1));
+  fresh.sort((a,b)=>a.id.length-b.id.length || (a.id<b.id?-1:1));
+  return rank(fresh.map((r,i)=>{
+    const v=ranks.get(r.base), n=i+1;
+    return {...r,priority:2*v*n/(v+n)};
+  }),'priority');
 }
