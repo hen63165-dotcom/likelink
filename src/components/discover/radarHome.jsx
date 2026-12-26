@@ -420,7 +420,6 @@ function HeroCheck() {
         </div>
         <button className="v2h-btn v2h-check-go" type="submit" disabled={st.phase === "busy"}>{st.phase === "busy" ? L("בודקת…", "Checking…") : L("בדיקה", "Check")}</button>
       </form>
-      {st.phase === "idle" && <CostExample />}
       <div className="v2h-samples" role="group" aria-labelledby="v2h-samples-label">
         <p id="v2h-samples-label" className="v2h-samples-label">{L("לחיצה אחת לניסיון:", "Tap for a quick check:")}</p>
         <div className="v2h-samples-row">
@@ -693,6 +692,7 @@ function RadarDoors() {
               <a href="/ledger" className="ll-sig-action ll-sig-secondary"><ShieldCheck size={18} aria-hidden="true" />{L("ספר ההוכחות", "Proof ledger")}</a>
               <a href="/trends" className="ll-sig-action ll-sig-secondary">{L("למציאות ולטרנדים", "Discover trends & finds")} <ChevronLeft size={18} aria-hidden="true" /></a>
             </div>
+            <CostExample />
             <p className="ll-sig-footnote"><a className="underline font-bold" href={L("/deal-check?lang=he", "/deal-check?lang=en")}>{L("דוגמה אמיתית מהרדאר וחישוב כדאיות", "Explore a real radar pick and estimate your costs")}</a></p>
             <p className="ll-sig-footnote">{L("מבוסס על מדידות. כשאין מספיק מידע, אומרים זאת.", "Based on measurements. When evidence is insufficient, we say so.")}</p>
           </div>
