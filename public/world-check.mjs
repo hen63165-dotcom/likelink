@@ -15,37 +15,56 @@ export function reference(data,now){
 }
 export function reports(data,code,now){
   if(!gtin(code) || !Array.isArray(data?.items)) throw Error("invalid response");
-  const seen=new Set(), rows=[];
+  const seen=new Map(), conflicts=new Set(), rows=[];
   for(const r of data.items.slice(0,50)){
-    const country=r?.location?.osm_address_country_code?.toUpperCase?.();
+    const raw=r?.location?.osm_address_country_code;
+    const country=typeof raw==="string"?raw.toUpperCase():"";
+    if(Number.isSafeInteger(r?.id)){
+      const signature=JSON.stringify([r.product_code,r.product?.code,country,r.date,r.currency,r.price,r.price_per,r.price_is_discounted,r.duplicate_of]);
+      if(seen.has(r.id)){
+        if(seen.get(r.id)!==signature)conflicts.add(r.id);
+        continue;
+      }
+      seen.set(r.id,signature);
+    }
     if(r?.product_code!==code || r.product?.code!==code || !recent(r.date,now,90) ||
        r.duplicate_of!=null || r.price_per!=null && r.price_per!=="UNIT" ||
        !Number.isSafeInteger(r.id) || r.id<=0 || !Number.isFinite(r.price) || r.price<=0 ||
-       !/^[A-Z]{3}$/.test(r.currency) || !/^[A-Z]{2}$/.test(country) || seen.has(r.id)) continue;
-    seen.add(r.id);
+       !/^[A-Z]{3}$/.test(r.currency) || !/^[A-Z]{2}$/.test(country) || typeof r.currency!=="string") continue;
+
     rows.push({country,date:r.date,price:r.price,currency:r.currency,id:r.id,
       discounted:r.price_is_discounted===true,name:String(r.product.product_name||code).slice(0,100)});
   }
-  return rows.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  return rows.filter(r=>!conflicts.has(r.id)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
 }
 const parse=v=>/^\d{1,7}(?:[.,]\d{1,2})?$/.test(v)?Math.round(Number(String(v).replace(",","."))*100):null;
 export function margin(cost,sale,expenses){
   const revenue=parse(sale), overhead=parse(expenses);
   if(!Number.isSafeInteger(cost)||cost<1||!revenue||overhead===null)return null;
-  return {minimum:cost+overhead,profit:revenue-cost-overhead};
+  return Number.isSafeInteger(cost+overhead)?{minimum:cost+overhead,profit:revenue-cost-overhead}:null;
 }
 export function landed(amount,rate,fees,local){
   const price=parse(amount), extra=parse(fees), other=parse(local);
   if(!price || !Number.isFinite(rate) || rate<=0) return null;
-  const converted=Math.round(price/rate);
+  // Decimal rate as an exact fraction. Binary division can round a half
+  // agora down (7 cents at 0.56 yields 12.499999999999998 instead of 12.5).
+  const parts=String(rate).match(/^(\d+)(?:\.(\d+))?$/);
+  if(!parts)return null;
+  const scale=10n**BigInt((parts[2]||"").length);
+  const units=BigInt(parts[1]+(parts[2]||""));
+  const converted=Number((BigInt(price)*scale+units/2n)/units);
   if(!Number.isSafeInteger(converted) || converted<1)return null;
   const total=extra===null?null:converted+extra;
+  if(total!==null && !Number.isSafeInteger(total))return null;
   return {converted,total,difference:total===null||!other?null:other-total,limit:other?other-converted:null};
 }
-export function weeks(data,lang,now){
-  if(data?.items?.length!==14)return null;
+export function weeks(data,lang,now,title){
+  if(!Array.isArray(data?.items)||data.items.length!==14)return null;
   const counts=new Map();
   for(const r of data.items){
+    if(!r || (title!==undefined && (typeof r.article!=="string" ||
+       r.article.replaceAll("_"," ").normalize()!==title.replaceAll("_"," ").normalize() ||
+       r.access!=="all-access" || r.granularity!=="daily")))return null;
     if(r.project!==lang+".wikipedia" || r.agent!=="user" || !Number.isSafeInteger(r.views) || r.views<0)return null;
     counts.set(r.timestamp,r.views);
   }
@@ -54,6 +73,7 @@ export function weeks(data,lang,now){
     const x=counts.get(dateAt(now,15-i).replaceAll("-","")+"00");
     if(x===undefined)return null;
     totals[Math.floor(i/7)]+=x;
+    if(!Number.isSafeInteger(totals[Math.floor(i/7)]))return null;
   }
   return totals;
 }

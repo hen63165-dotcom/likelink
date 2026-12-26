@@ -40,3 +40,26 @@ test("require all dates, five points and positive differences for every offset",
   sheets[1].grade.delta=8;
   assert.equal(gainReport({sheets},date(31)).status,"no clear lead");
 });
+
+test("fixed ordered prefixes separate coverage, verified hits and repeats without identifiers",()=>{
+  const start=run(null,0);
+  assert.equal(gainReport(start,date(0)).positionAudit,null);
+  const next={...sheet,d:date(1)};
+  const counts=Object.fromEntries(Object.keys(items).map(id=>[id,[[date(1),100]]]));
+  const b=advanceGain(start,next,next,counts,date(1),date(1),seal);
+  const graded=run(b,5,null,{"100010":[[date(3),100],[date(4),110]],"100011":[[date(3),120]]});
+  const report=gainReport(graded,date(5));
+  const [one,five,all]=report.positionAudit;
+  assert.deepEqual([one.k,five.k,all.k],[1,5,20]);
+  assert.deepEqual([one.measured.firstHits,one.measured.hits,one.measured.distinct],[0,1,1]);
+  assert.equal(one.ranking.observedHitPct,null);
+  assert.equal(one.ranking.verifiedPct,0);
+  assert.deepEqual([five.measured.hits,five.measured.misses,five.measured.missing],[2,1,7]);
+  assert.deepEqual([five.measured.coveragePct,five.measured.verifiedPct,five.measured.observedHitPct],[30,20,66.67]);
+  assert.equal(all.measured.hits,report.measured);
+  assert.equal(all.ranking.hits,report.ranking);
+  assert.equal(all.ranking.missing,report.rankMissing);
+  assert.ok(!JSON.stringify(report).includes('100010'));
+  graded.sheets[date(0)].grade.positions.measured="H".repeat(20);
+  assert.equal(gainReport(graded,date(5)).positionAudit,null);
+});

@@ -1,4 +1,4 @@
-import {quickIntent,direction,dateAt,gtin,margin,landed,reference,reports,weeks} from "./world-check.mjs";
+import {recent,quickIntent,direction,dateAt,gtin,margin,landed,reference,reports,weeks} from "./world-check.mjs";
 const $=id=>document.getElementById(id);
 const params=new URL(location.href).searchParams;
 const en=params.get("lang")==="en" || (!params.has("lang") && !navigator.language.startsWith("he"));
@@ -31,8 +31,40 @@ function line(parent,...children){
 }
 const unavailable=t("המקור לא זמין כעת. נסו שוב.","Source unavailable. Please retry.");
 const checking=t("בודקים…","Checking…");
-let rates={ILS:1}, fxDate;
+let rates={ILS:1}, fxDate, quoteDate;
+const reload=t("רעננו את הדף לקבלת נתונים עדכניים.","Refresh for current data.");
+function clearImported(){
+  if(!quoteDate)return;
+  forgetQuote();
+  $("amount").value="";
+  $("currency").value="ILS";
+  $("answer").replaceChildren();
+  total();
+}
+function checkAge(){
+  const now=Date.now();
+  if(quoteDate&&!recent(quoteDate,now,90)){
+    clearImported();
+    $("prices").textContent=reload;
+  }
+  if(fxDate&&!recent(fxDate,now,5)){
+    fxDate=null;
+    rates={ILS:1};
+    $("fx").textContent=t("תוקף שער ההמרה פג. ","Exchange rate expired. ")+reload;
+    $("prices").textContent=reload;
+    total();
+  }
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkAge();});
+window.addEventListener("pageshow",checkAge);
+setInterval(checkAge,60000);
 function total(){
+  const now=Date.now();
+  if(($("currency").value!=="ILS"&&!recent(fxDate,now,5)) || (quoteDate&&!recent(quoteDate,now,90))){
+    $("profit").textContent=$("total").textContent=reload;
+    $("total").toggleAttribute("data-error",true);
+    return;
+  }
   const r=landed($("amount").value,rates[$("currency").value],$("fees").value,$("local").value);
   const m=margin(r?.total,$("sale").value,$("expenses").value);
   $("profit").toggleAttribute("data-error",m?.profit<0);
@@ -43,6 +75,8 @@ function total(){
   out.toggleAttribute("data-error",r?.difference<0);
   if(!r){out.textContent=t("הזינו מחיר חיובי עם עד שתי ספרות אחרי הנקודה.","Enter a positive price with up to two decimals.");return;}
   const lines=[t("מחיר המוצר · ","Item · ")+money(r.converted)];
+  if(quoteDate)lines.push(t("אומדן לפי דיווח עבר מ־","Estimate using a past report dated ")+quoteDate);
+  if($("currency").value!=="ILS")lines.push(t("שער ייחוס מ־","Reference rate dated ")+fxDate);
   if(r.total!==null) lines.push(t("סה״כ משוער · ","Estimated total · ")+money(r.total));
   else lines.push(t("חסר סכום תוספות תקין.","Enter all extra costs even if zero."));
   if(r.difference!==null) lines.push(!r.difference?t("מחיר זהה","Same total"):
@@ -56,6 +90,7 @@ window.addEventListener("hashchange",revealSeller);
 document.querySelector('a[href="#seller"]').onclick=()=>$("seller").open=true;
 revealSeller();
 function forgetQuote(){
+  quoteDate=null;
   $("quote").hidden=true;
   $("quote").textContent="";
 }
@@ -64,7 +99,7 @@ $("cost").oninput=e=>{
   $("answer").replaceChildren();
   total();
 };
-$("code").oninput=()=>$("prices").replaceChildren();
+$("code").oninput=()=>{clearImported();$("prices").replaceChildren();};
 $("fx").textContent=checking;
 const fxReady=load("https://api.frankfurter.dev/v1/latest?base=ILS").then(data=>{
   const ref=reference(data,Date.now());
@@ -86,6 +121,7 @@ function bind(id,result,run){
   };
 }
 bind("lookup","prices",async out=>{
+  clearImported();
   const code=$("code").value.trim();
   if(!gtin(code)){out.textContent=t("בדקו את ספרות הברקוד.","Check the barcode digits.");return;}
   const data=await load("https://prices.openfoodfacts.org/api/v1/prices?product_code="+code+"&order_by=-date&size=50");
@@ -98,10 +134,15 @@ bind("lookup","prices",async out=>{
   for(const r of latest.values()){
     const label=node("a",r.country+" · "+r.date+" · "+r.price+" "+r.currency+(r.discounted?t(" · מבצע"," · sale"):""),"https://prices.openfoodfacts.org/prices/"+r.id);
     label.dir="auto";
+    if(r.currency!=="ILS"&&!recent(fxDate,Date.now(),5)){line(out,label);continue;}
     const estimate=landed(String(r.price),rates[r.currency],"","");
     if(!estimate){line(out,label);continue;}
     const use=node("button",t("להשוואה · ","Compare · ")+money(estimate.converted));
     use.onclick=()=>{
+      if(!recent(r.date,Date.now(),90)||(r.currency!=="ILS"&&!recent(fxDate,Date.now(),5))){
+        out.textContent=reload;return;
+      }
+      quoteDate=r.date;
       $("amount").value=String(r.price);$("currency").value=r.currency;
       for(const key of ["fees","local","sale","expenses"])$(key).value="";
       $("quote").hidden=false;
@@ -160,7 +201,7 @@ bind("topic","views",async out=>{
     const slug=encodeURIComponent(title.replaceAll(" ","_"));
     try{
       const url="https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/"+k+".wikipedia.org/all-access/user/"+slug+"/daily/"+from.replaceAll("-","")+"00/"+to.replaceAll("-","")+"00";
-      const values=weeks(await load(url),k,now);
+      const values=weeks(await load(url),k,now,title);
       return values?{values,k,title,slug,url}:null;
     }catch{return null;}
   }));
