@@ -1,3 +1,4 @@
+import { orderSignals } from "../../lib/v2/orderSignals.mjs";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Go, PriceLine, ShareButton, useL } from "./kit";
@@ -112,6 +113,7 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true, full
   const filtered = fullCatalog && activeGroup!=="all" ? visible.filter(r=>r.group===activeGroup) : visible;
   const pageRows = fullCatalog ? filtered.slice(0,shown) : filtered;
   const selectGroup = key => { setGroup(key);setShown(12); };
+  const signals = fullCatalog ? orderSignals(proofData,products,day) : [];
   const pending = proofData === null || !Array.isArray(products);
   const available = proofData?.available === true;
   const hasOwner = Boolean(proofData?.ownerId);
@@ -142,6 +144,11 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true, full
         </div>
         <Go to="/magic" className="ll-style-empty-action">{L("בדיקת מוצר", "Check a product")}{lang === "he" ? <ArrowLeft size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}</Go>
       </div>}
+      {signals.length>0 && <section className="ll-style-card-body">
+        <h2>{L("במעקב · הזמנות בעלייה","Watchlist · Rising orders")}</h2>
+        <p>{L("השינוי השבועי במונה ההזמנות ל־30 יום ב־AliExpress. יתרון מחיר וביקוש עולמי לא אומתו. למעקב בלבד.","Weekly change in the AliExpress 30-day order count. Price advantage and global demand unverified. Research only.")} <time dateTime={day}>{day}</time></p>
+        <ul>{signals.map(s=><li key={s.id}><bdi>{s.title}</bdi> · {s.orders} {L("הזמנות","orders")} · <bdi dir="ltr">+{s.rise.toFixed(1)}%</bdi></li>)}</ul>
+      </section>}
       {!visible.length && !pending ? <DealCost L={L} /> : null}
       <p className="ll-style-disclosure">{L("ההשוואה היא בין המודעות שנבדקו, לא הבטחה למחיר הנמוך בעולם. אין הבטחת איכות או מקוריות. המחיר הסופי בחנות. #פרסומת · קישורי שותפים.", "Comparison is limited to checked listings, not a worldwide lowest-price guarantee. No guarantee of quality or authenticity. Final price at the store. #ad · affiliate links.")}</p>
     </section>
