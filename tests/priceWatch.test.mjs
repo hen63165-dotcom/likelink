@@ -60,7 +60,7 @@ test("a refused request or a missing connection is named, never a price", async 
 
 test("the handler asks the official API first and reports a reason for every unread product", () => {
   const src = readFileSync(new URL("../api/price-watch.mjs", import.meta.url), "utf8");
-  assert.match(src, /const official = await officialStorePrices\(pool\);/);
+  assert.match(src, /const official = await officialStorePrices\(pool, \{ reserve \}\);/);
   assert.match(src, /checked\.push\(\{ productId: p\.id, ok: false, reason: fromStore\.reason \}\)/);
   assert.match(src, /reason: "page_unreadable"/);
   assert.doesNotMatch(src, /checked\.push\(\{ productId: p\.id, ok: false \}\)/, "never a bare ok:false");
