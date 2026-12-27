@@ -1978,8 +1978,15 @@ async function runDue(origin, opts = {}) {
     // function dies mid-send, the next run/tick sees the claimed slot and
     // never republishes the same post (no duplicate spam). runOne() refines
     // the slot with the smart scheduler at its end anyway.
+    const previousSlot = cfg.nextRunAt;
     cfg.nextRunAt = nextSmartRun(cfg.intervalMinutes);
-    try { await kvSet(KV_KEY, stripRuntime(store)); } catch { /* best-effort */ }
+    try { await kvSet(KV_KEY, stripRuntime(store)); } catch {
+      // Never send when the reservation is unconfirmed. Do not move the
+      // creator's original slot forward in the trailing queue write.
+      cfg.nextRunAt = previousSlot;
+      ran.push({ marketerId, ok: false, reason: "claim_unconfirmed" });
+      continue;
+    }
 
     const r = await runOne(store, marketerId, cfg, origin);
     ran.push({ marketerId, ok: r.ok });

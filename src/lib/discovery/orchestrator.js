@@ -96,11 +96,14 @@ export async function loadDiscoveryData(kvGet, { productIds = null, publicOnly =
   const all = arr(products).filter((p) => p && p.id);
   const selected = productIds ? all.filter((p) => productIds.includes(String(p.id))) : all;
   const scope = publicOnly ? selected.filter(p => isPublicProduct(p, arr(marketers))) : selected;
+  const readProduct = publicOnly && kvGet.productReads
+    ? await kvGet.productReads(scope.flatMap(p => ["ugc:assets:" + p.id, KEYS.assets(p.id), KEYS.passport(p.id)]))
+    : kvGet;
   const perProduct = await mapLimited(scope, 8, async (p) => {
     const [ugc, assets, passport] = await Promise.all([
-      read(kvGet, `ugc:assets:${p.id}`, []),
-      read(kvGet, KEYS.assets(p.id), null),
-      read(kvGet, KEYS.passport(p.id), null),
+      read(readProduct, `ugc:assets:${p.id}`, []),
+      read(readProduct, KEYS.assets(p.id), null),
+      read(readProduct, KEYS.passport(p.id), null),
     ]);
     return [String(p.id), { ugc: arr(ugc), assets, passport }];
   });

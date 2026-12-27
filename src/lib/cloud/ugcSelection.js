@@ -4,6 +4,10 @@ import { assertKvWritable } from "./kvReadGuard.js";
 // Parallelize only the reads. Never select on an incomplete ranking.
 export async function oldestUgcProducts(pool, kvGet, clock = Date.now) {
   const deadline = clock() + 30000;
+  if (kvGet.productReads) {
+    try { kvGet = await kvGet.productReads(pool.map(p => "ugc:assets:" + p.id)); }
+    catch { return { ok:false, reason:"history_unavailable", batch:[] }; }
+  }
   const ranked = new Array(pool.length);
   let cursor = 0;
   let failure = "";

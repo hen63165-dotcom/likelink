@@ -13,6 +13,7 @@
 
 import { imageProvenance, isRealProductPhoto } from "../discovery/catalogIntegrity.js";
 import { registerJob, executeJob, runDueJobs, JOB_STATE } from "./growthScheduler.js";
+import { productReads } from "./productReads.js";
 import { oldestUgcProducts } from "./ugcSelection.js";
 import { quietNow } from "../growth/quietHours.js";
 import { noteKvReadFailed, readKvResponse, assertKvWritable } from "./kvReadGuard.js";
@@ -53,6 +54,8 @@ async function svKvGet(key, fallback) {
   const row = await readKvResponse(key, res);
   return row.found ? row.value : fallback;
 }
+
+svKvGet.productReads = keys => productReads(keys, {url:SB_URL, headers:SB_HEADERS, single:svKvGet});
 
 async function svKvSet(key, value) {
   if (!SB_URL || !SB_KEY) throw new Error("supabase_not_configured");
