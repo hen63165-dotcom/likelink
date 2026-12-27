@@ -651,7 +651,7 @@ async function sendTelegramCard(ch, card) {
     signal: AbortSignal.timeout(20000),
   });
   const d = await r.json().catch(() => null);
-  if (r.ok && d?.result?.message_id != null) return String(d.result.message_id);
+  if (r.ok && d?.ok === true && Number.isSafeInteger(d.result?.message_id) && d.result.message_id > 0) return String(d.result.message_id);
   throw new Error(`telegram_card_${r.status}${d?.description ? `: ${String(d.description).slice(0, 120)}` : ""}`);
 }
 
@@ -671,8 +671,9 @@ async function sendTelegramAlbum(ch, card) {
     signal: AbortSignal.timeout(30000),
   });
   const d = await r.json().catch(() => null);
-  const first = one ? d?.result : Array.isArray(d?.result) ? d.result[0] : null;
-  if (r.ok && first?.message_id != null) return String(first.message_id);
+  const ids = (one ? [d?.result] : Array.isArray(d?.result) ? d.result : []).map(m => m?.message_id);
+  if (r.ok && d?.ok === true && ids.length === card.album.length && new Set(ids).size === ids.length &&
+      ids.every(id => Number.isSafeInteger(id) && id > 0)) return String(ids[0]);
   throw new Error(`telegram_album_${r.status}${d?.description ? `: ${String(d.description).slice(0, 120)}` : ""}`);
 }
 
@@ -1234,6 +1235,13 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
       if (!dupes.some((d) => String(d.itemId) === c.itemId)) dupes.push(c);
     }
   }
+  // A failed safety read must never look like an empty blocklist or an editorial hold.
+  try {
+    for (const key of ["guard:blocklist", "channel:photos", ...(dupeRoom ? ["shelf:dupes", "hunter:birth-dupes"] : [])]) assertKvWritable(key);
+  } catch {
+    note(false, "channel_inputs_unreadable");
+    return { ok: false, error: "channel_inputs_unreadable" };
+  }
   // 📦 The Instagram package is prepared from the SAME gated list. planChannels picks before the store's gate, so
   // the package kept in the plan named a maker's brand and model ("Magcubic HY300 Pro", found 3.12). Still
   // PREPARED only: nothing is sent to Instagram from here.
@@ -1250,7 +1258,9 @@ export async function runChannelEngine(store, marketerId, cfg, origin, board, { 
     if (!sel.pick) {
       await kvSet(CHANNEL_PLAN_KEY(marketerId), planProof(gated, { tried, sent: null })).catch(() => {});
       note(false, `${sel.reason}${sel.lastAt ? ` (last ${sel.lastAt})` : ""} · ${plan.counts.ranked} strong of ${plan.counts.candidates} from the board of ${String(board.at || "").slice(0, 16)}`);
-      return { ok: false, error: sel.reason };
+      const held = attempt === 0 && board.concepts.length > 0 &&
+        ["no_dupe", "too_soon", "every_strong_candidate_was_posted_or_its_trend_is_recent", "nothing_clears_the_bar_today"].includes(sel.reason);
+      return { ok: false, error: sel.reason, ...(held ? { held: sel.reason } : {}) };
     }
     const pick = sel.pick;
     // The store's own facts right before the post: the item must still be there, priced in shekels, ≥95%.
@@ -1989,7 +1999,7 @@ async function runDue(origin, opts = {}) {
     }
 
     const r = await runOne(store, marketerId, cfg, origin);
-    ran.push({ marketerId, ok: r.ok });
+    ran.push({ marketerId, ok: r.ok, ...(r.held ? { held: r.held } : {}) });
 
     // Persist progress after EVERY creator: a killed function can then only
     // lose the creator currently in flight — never the whole batch's work.

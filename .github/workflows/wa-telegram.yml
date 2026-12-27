@@ -26,17 +26,16 @@ jobs:
       - name: The log of what was sent
         run: |
           mkdir -p kit-telegram
-          gh release download telegram-kit -p sent.json -D kit-telegram 2>/dev/null || echo "[]" > kit-telegram/sent.json
-      - name: Today's posts to the channel
+          gh release download telegram-kit -p sent.json -D kit-telegram
+      - name: Today's dupe posts to the channel
         env:
+          KIT_TG_REQUIRE_LOG: "1"
+          KIT_TG_DUPES_ONLY: "1"
           BRAND_TELEGRAM_BOT: ${{ secrets.BRAND_TELEGRAM_BOT }}
           BRAND_TELEGRAM_CHAT: ${{ secrets.BRAND_TELEGRAM_CHAT }}
           KIT_TG_SEND: ${{ github.ref == 'refs/heads/main' && '1' || '0' }}
+        shell: bash
         run: |
+          set -eo pipefail
+          trap 'cat /tmp/kit.txt >> "$GITHUB_STEP_SUMMARY"' EXIT
           node scripts/marketing/wa-telegram.mjs kit-telegram | tee /tmp/kit.txt
-          { echo "### Kit to Telegram"; echo '```'; cat /tmp/kit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: Keep the log
-        if: github.ref == 'refs/heads/main'
-        run: |
-          gh release view telegram-kit >/dev/null 2>&1 || gh release create telegram-kit --prerelease --title "Kit to Telegram (log)" --notes "Which kit posts went to the brand Telegram channel and when (product id, Telegram message id). Written by .github/workflows/wa-telegram.yml."
-          gh release upload telegram-kit kit-telegram/sent.json --clobber

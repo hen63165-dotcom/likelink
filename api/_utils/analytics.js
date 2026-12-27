@@ -163,7 +163,7 @@ function payoutSplit(payouts, fromTs) {
  * Unmeasured funnel stages come back as `measured: false` / null — NOT as 0.
  */
 export async function buildOwnerReport() {
-  const [sales, payouts, charges, clicks, products, marketers, autopilot, auditEvents, siteCampaigns, veritasLedger] = await Promise.all([
+  const [sales, payouts, charges, clicks, products, marketers, autopilot, auditEvents, siteCampaigns, veritasLedger, lastAccepted] = await Promise.all([
     kvGet(K.sales, []),
     kvGet(K.payouts, []),
     kvGet(K.charges, []),
@@ -174,6 +174,7 @@ export async function buildOwnerReport() {
     kvGet(K.audit, []),
     kvGet("marketplace:site_campaigns", []),
     kvGet("marketplace:veritas", []),
+    kvGet(LAST_SENT_KEY, null),
   ]);
 
   const salesArr = Array.isArray(sales) ? sales : [];
@@ -383,7 +384,10 @@ export async function buildOwnerReport() {
         0
       );
       const actions = [];
-      const emailOk = Boolean(process.env.RESEND_API_KEY && process.env.OWNER_EMAIL);
+      const emailMissing = [];
+      if (!process.env.RESEND_API_KEY?.trim()) emailMissing.push("RESEND_API_KEY");
+      if (!process.env.OWNER_EMAIL?.includes("@")) emailMissing.push("OWNER_EMAIL");
+      const emailOk = !emailMissing.length;
       if (!emailOk) actions.push("EMAIL_CONFIG_REQUIRED");
       if (socialChannels === 0) actions.push("SOCIAL_CHANNEL_OPTIONAL"); // organic owned-web is live either way
       return {
@@ -392,7 +396,9 @@ export async function buildOwnerReport() {
         aiCampaignPipeline: "ACTIVE", // daily Growth Brain → Hebrew content → tracked URL (automatic)
         firstPartyMetrics: "MEASURED", // views + clicks + sources measured from the cloud
         revenuePipeline: "CONFIGURED", // PayPal checkout + idempotent verifiable capture
-        emailReport: emailOk ? "ACTIVE" : "EMAIL_CONFIG_REQUIRED",
+        emailMissing,
+        emailLastAccepted: typeof lastAccepted === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(lastAccepted) ? lastAccepted : null,
+        emailReport: emailOk ? "CONFIGURED" : "EMAIL_CONFIG_REQUIRED",
         socialChannels,
         // Measured, not asserted: the Merchant feed only lists approved,
         // merchant-eligible products (src/lib/googleFeed.js gate).
@@ -402,8 +408,8 @@ export async function buildOwnerReport() {
         migration: "OWNER_ONE_TIME_ACTION", // cloud_identity.sql (SAFE, not executed)
         ownerActions: actions,
         summary: emailOk
-          ? "הענן נוהג לבד: קמפיינים, מדידה ולמידה. הדוח היומי מגיע למייל."
-          : "הענן נוהג לבד: קמפיינים, מדידה ולמידה. להוספת מייל יומי — הגדירי OWNER_EMAIL.",
+          ? "הגדרות הדואר קיימות. קבלה אצל ספק הדואר אינה אישור מסירה לתיבה."
+          : "הדוח זמין כאן. נדרשת הגדרה בשרת של " + emailMissing.join(", "),
       };
     })(),
     // ── VERITAS integrity ledger — tamper-proof chain of every cloud action ──
@@ -618,9 +624,11 @@ export async function sendOwnerDailyReport({ force = false } = {}) {
   const lastSent = await kvGet(LAST_SENT_KEY, null);
   if (!force && lastSent === today) return { ok: false, skipped: "already_sent_today" };
 
+  if (!process.env.RESEND_API_KEY?.trim()) return { ok: false, reason: "no_api_key" };
   const report = await buildOwnerReport();
   const res = await sendViaResend({
     to: ownerEmail,
+    idempotencyKey: force ? undefined : `owner-daily-${today}`,
     subject: `LikeLink — דוח יומי (${today})`,
     html: renderOwnerReportHtml(report),
     from: process.env.OWNER_REPORT_FROM || process.env.RECEIPT_FROM || undefined,
@@ -648,9 +656,11 @@ export async function sendWeeklyReport({ force = false } = {}) {
   const lastSent = await kvGet(lastSentKey, null);
   if (!force && lastSent === thisWeek) return { ok: false, skipped: "already_sent_this_week" };
 
+  if (!process.env.RESEND_API_KEY?.trim()) return { ok: false, reason: "no_api_key" };
   const report = await buildOwnerReport();
   const res = await sendViaResend({
     to: ownerEmail,
+    idempotencyKey: force ? undefined : `owner-weekly-${thisWeek}`,
     subject: `LikeLink — דוח שבועי (${thisWeek})`,
     html: renderWeeklyReportHtml(report),
     from: process.env.OWNER_REPORT_FROM || process.env.RECEIPT_FROM || undefined,

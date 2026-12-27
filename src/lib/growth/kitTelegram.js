@@ -17,9 +17,23 @@ export function isSaturdayInIsrael(now = Date.now()) {
 /** Today's posts for the channel: the kit's own order, never a product sent in the last REPEAT_DAYS. */
 export function telegramPicks(posts = [], sent = [], { now = Date.now(), max = KIT_TG.max, repeatDays = KIT_TG.repeatDays } = {}) {
   const since = now - repeatDays * DAY_MS;
-  const recent = new Set((Array.isArray(sent) ? sent : []).filter((x) => Date.parse(x?.sentAt) >= since).map((x) => x?.id));
+  const key = id => String(id).replace(/^(ae|e)-(?=\d+$)/, "");
+  const local = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" });
+  const recent = new Set();
+  let used = 0;
+  for (const row of sent) {
+    const time = Date.parse(row.sentAt || row.attemptedAt);
+    if (time >= since) recent.add(key(row.id));
+    if (Number.isFinite(time) && local.format(time) === local.format(now)) used++;
+  }
   return (Array.isArray(posts) ? posts : [])
-    .filter((p) => p && p.id && p.file && typeof p.text === "string" && p.text.includes(WA_AD) && p.text.length <= KIT_TG.captionMax)
-    .filter((p) => !recent.has(p.id))
-    .slice(0, Math.max(0, max));
+    .filter(p => p?.id && /^[a-zA-Z0-9_-]+\.jpg$/.test(p.file) && typeof p.text === "string" &&
+      p.text.includes(WA_AD) && p.text.length <= KIT_TG.captionMax)
+    .filter(p => {
+      const id = key(p.id);
+      if (recent.has(id)) return false;
+      recent.add(id);
+      return true;
+    })
+    .slice(0, Math.max(0, Math.min(max, KIT_TG.max - used)));
 }

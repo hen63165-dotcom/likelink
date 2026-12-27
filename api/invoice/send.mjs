@@ -47,12 +47,12 @@ function generateReceiptHtml({ orderId, buyerName, items, total, currency, busin
 
 // Exported so Cloud Analytics (api/_utils/analytics.js) reuses the SAME email
 // path — no duplicate email system. Behavior unchanged for receipts.
-export async function sendViaResend({ to, subject, html, from }) {
+export async function sendViaResend({ to, subject, html, from, idempotencyKey }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return { ok: false, reason: "no_api_key" };
   const res = await fetch(RESEND_API, {
     method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) },
     body: JSON.stringify({
       from: from || process.env.RECEIPT_FROM || DEFAULT_RECEIPT_FROM,
       to: Array.isArray(to) ? to : [to],
@@ -62,7 +62,7 @@ export async function sendViaResend({ to, subject, html, from }) {
   });
   if (!res.ok) { const err = await res.text(); return { ok: false, reason: `resend_error_${res.status}`, detail: err.slice(0, 200) }; }
   const data = await res.json();
-  return { ok: true, id: data.id };
+  return typeof data?.id === "string" && data.id.trim() ? { ok: true, id: data.id } : { ok: false, reason: "missing_receipt" };
 }
 
 export default async function handler(req, res) {

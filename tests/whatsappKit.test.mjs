@@ -94,3 +94,10 @@ test("the page sends through the share sheet, escapes the text and is never inde
   const deploy = readFileSync(".github/workflows/deploy-frontend.yml", "utf8");
   assert.match(deploy, /node scripts\/marketing\/whatsapp-kit\.mjs dist/);
 });
+
+test("future or older than 48h observations cannot publish a store price", () => {
+  for (const offset of [3600000, -49*3600000]) {
+    const p = P("ae-1",{price:33,priceSource:"aliexpress_api",priceCheckedAt:new Date(NOW+offset).toISOString()});
+    assert.doesNotMatch(waPost(p,{now:NOW}).text,/₪/);
+  }
+});

@@ -154,22 +154,21 @@ export default function CloudReportSection({ lang }) {
       {report.autonomy && (
         <div className="surface rounded-2xl p-5 shadow-sm" style={{ border: "1px solid var(--accent)", background: "color-mix(in srgb, var(--accent) 6%, var(--surface))" }}>
           <p className="text-xs font-semibold text-muted mb-2 uppercase tracking-wider">
-            🚀 {L("אוטומציה מלאה (אפס-מגע)", "Full Automation (zero-touch)")}
+            {L("דוח יומי בדואר", "Daily email report")}
           </p>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-            <span className="text-muted">{L("הפצת אתר (Owned Web):", "Owned web:")}</span>
-            <b style={{ color: "var(--success)" }}>{L("חיה", "Live")}</b>
-            <span className="text-muted">{L("צינור AI לקמפיינים:", "AI campaign pipeline:")}</span>
-            <b>{L("פעיל מדי יום", "Active daily")}</b>
-            <span className="text-muted">{L("מדידה מהענן:", "Cloud metrics:")}</span>
-            <b>{L("פעילה", "Active")}</b>
-            <span className="text-muted">{L("נתיב הכנסות:", "Revenue path:")}</span>
-            <b>{L("מוכן", "Ready")}</b>
-            <span className="text-muted">{L("דוח יומי למייל:", "Daily email:")}</span>
-            <b>{report.autonomy.emailReport === "ACTIVE" ? L("פעיל", "Active") : L("נדרש OWNER_EMAIL", "OWNER_EMAIL required")}</b>
-          </div>
-          <p className="text-[11px] text-muted mt-2" style={{ borderTop: "1px solid var(--bg-subtle)", paddingTop: 8 }}>
-            {report.autonomy.summary}
+          <p className="text-sm" role="status">
+            {report.autonomy.emailMissing?.length
+              ? <>{L("נדרשת הגדרה בשרת של ", "Server configuration required for ")}<bdi dir="ltr">{report.autonomy.emailMissing.join(", ")}</bdi></>
+              : ["ACTIVE", "CONFIGURED"].includes(report.autonomy.emailReport)
+                ? L("הגדרות הדואר קיימות", "Email settings present")
+                : L("מצב החיבור לא ידוע", "Connection status unknown")}
+          </p>
+          <p className="text-xs mt-2">
+            {L("אישור אחרון מספק הדואר — ", "Last provider acceptance — ")}
+            {report.autonomy.emailLastAccepted || L("אין מידע", "Unknown")}
+          </p>
+          <p className="text-xs text-muted mt-2">
+            {L("אישור הספק אינו מבטיח הגעה לתיבה. הדוח זמין כאן גם בלי דואר.", "Provider acceptance does not guarantee inbox delivery. This report is available here without email.")}
           </p>
         </div>
       )}

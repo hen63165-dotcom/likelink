@@ -50,3 +50,13 @@ test("daily report exposes only a known failure class and never resends",()=>{
     assert.equal(messages[0],"ownerReport incomplete: "+(reason.includes("@")?"delivery_failed":reason));
   }
 });
+
+test("only explicit editorial holds are exempt, a failed publish still fails the job", () => {
+  for (const [row, failed] of [[{ok:false,held:"no_dupe"},false],[{ok:false},true],
+    [{ok:false,held:"store_check_failed"},true],[{ok:false,held:"too_soon",error:"provider"},true]]) {
+    let red=false;
+    verify("light",{ok:true,cron:"light",due:{ok:true,ran:[row]},autonomousJobs:[]},
+      {info(){},warning(){},error(){},setFailed(){red=true;}});
+    assert.equal(red,failed);
+  }
+});

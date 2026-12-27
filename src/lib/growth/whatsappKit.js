@@ -38,7 +38,7 @@ const OWN_LINK = /^https:\/\/s\.click\.aliexpress\.com\/\S+$/;
 const HTTPS_IMG = /^https:\/\/\S+$/;
 const DAY_MS = 86_400_000;
 // A store price is printed only while its check is fresh (19.11: posts said "נבדק ב־26.10").
-export const PRICE_FRESH_DAYS = 7;
+export const PRICE_FRESH_DAYS = 2;
 
 const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const ymd = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, "");
@@ -146,8 +146,8 @@ export function waPost(p, { now = Date.now(), origin = PRODUCTION_ORIGIN, i = 0,
   const tip = TIPS[p.kind] || TIP_DEFAULT;
   const price = Number(p.price);
   const checked = Date.parse(p.priceCheckedAt);
-  const fresh = Number.isFinite(checked) && now - checked <= PRICE_FRESH_DAYS * DAY_MS && checked <= now + DAY_MS;
-  const priceLine = price > 0 && p.priceSource === "aliexpress_api" && fresh && dm(p.priceCheckedAt)
+  const fresh = Number.isFinite(checked) && now - checked <= PRICE_FRESH_DAYS * DAY_MS && checked <= now;
+  const priceLine = Number.isFinite(price) && price > 0 && p.priceSource === "aliexpress_api" && fresh && dm(p.priceCheckedAt)
     ? `מחיר בחנות: מ־₪${Math.round(price * 100) / 100} (נבדק ב־${dm(p.priceCheckedAt)})`
     : "המחיר המעודכן מופיע בחנות";
   const look = lookLine(p);
