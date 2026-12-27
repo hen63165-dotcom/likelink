@@ -6,6 +6,8 @@
 //   node scripts/marketing/whatsapp-kit.mjs dist
 // Reads the catalog copy merged with the live cloud (like the pins feed; WA_LIVE=0: the copy alone) and the
 // radar's public board in dist/radar/board.json (its keep list = today's HOT site products).
+import { isDupe } from "../../src/lib/growth/dupeLane.js";
+import { identityRefusalStrict } from "../../src/lib/growth/storeGate.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,11 +27,11 @@ export function kitPage(kit, { groupLink = "", verifiedPage = false } = {}) {
     <img src="${esc(p.file)}" alt="${esc(p.title)}" loading="lazy" width="540" height="540">
     <textarea readonly rows="9">${esc(p.text)}</textarea>
     <div class="row">
-      <button type="button" class="send">📲 שליחה לוואטסאפ</button>
+      <button type="button" class="send">שיתוף ידני</button>
       <button type="button" class="copy">העתקת הטקסט</button>
       <a class="save" href="${esc(p.file)}" download>שמירת התמונה</a>
     </div>
-    <p class="why">${p.why === "engine" ? "📡 נבחר היום במנוע של הרדאר, כמו בטלגרם" : p.why === "hot" ? "🔥 חם עכשיו לפי הרדאר" : "🆕 נוסף לחנות לאחרונה"}</p>
+    <p class="why">${p.why === "engine" ? "📡 בחירה של הרדאר" : p.why === "hot" ? "🔥 חם עכשיו לפי הרדאר" : "🆕 נוסף לחנות לאחרונה"}</p>
   </section>`).join("");
   return `<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -49,31 +51,61 @@ button,.save{border:0;border-radius:999px;padding:10px 16px;font:700 15px inheri
 .why{margin:8px 2px 0;font-size:14px;color:#6b5240}
 </style></head><body><main>
 <h1>הפוסטים להיום · ${esc(kit.day.slice(6, 8))}.${esc(kit.day.slice(4, 6))}</h1>
-<p class="note">לוחצים <b>"שליחה לוואטסאפ"</b>, בוחרים את הקבוצה, ושולחים. הטקסט מועתק לבד: אם הוא לא מופיע מתחת לתמונה, מדביקים אותו. בכל פוסט כבר יש "#פרסומת · קישור שותפים" וקישור למוצר באתר.</p>
+<p class="note">בוחרים שיתוף ואז את הקבוצה בוואטסאפ. לפני השליחה בדקו שהתמונה, הקישור וגילוי השותפים מופיעים יחד. אם חסר טקסט, העתיקו אותו מהכרטיס והדביקו בכיתוב התמונה.</p>
+<p id="expired" role="alert" hidden>תוקף הערכה עבר. רעננו את העמוד לקבלת ערכה עדכנית.</p>
 ${groupLink ? `<p class="note">הקישור להצטרפות לקבוצה: <a href="${esc(groupLink)}">${esc(groupLink)}</a></p>` : ""}
 ${verifiedPage ? '<section class="note"><h2>The Daily Edit · בחירות מאומתות</h2><p>אותם מוצרים שאושרו במדף היומי, עם נוסחים בעברית ובאנגלית ותוקף מוגבל. פרסום דורש בחירה ושליחה שלך.</p><a class="save" href="../drop/verified.html">לערכת השיתוף המאומתת</a></section>' : ""}
 <h2>ערכת הפוסטים הקיימת</h2><p class="note">הפוסטים שלהלן הם ההמלצות הקיימות של החנות והרדאר, לא אישורי The Daily Edit.</p>
 ${cards || '<p class="note">היום אין מוצרים חדשים לקבוצה. מחר בבוקר הרדאר בודק שוב.</p>'}
 </main>
 <script>
+function fresh() {
+  var valid = new Date().toISOString().slice(0,10).replace(/-/g,"") === "${esc(kit.day)}";
+  document.getElementById("expired").hidden = valid;
+  document.querySelectorAll(".card").forEach(function (c) { c.hidden = !valid; });
+  return valid;
+}
+fresh();
+window.addEventListener("pageshow",fresh);
+document.addEventListener("visibilitychange",fresh);
 document.querySelectorAll(".card").forEach(function (card) {
   var text = card.querySelector("textarea").value;
   var img = card.querySelector("img");
   card.querySelector(".copy").addEventListener("click", async function () {
+    if (!fresh()) return;
     var box = card.querySelector("textarea"), ok = false;
     try { if(navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); ok = true; }
       else { box.select(); ok = document.execCommand("copy") === true; }
     } catch(e) { try { box.select(); ok = document.execCommand("copy") === true; } catch(e) {} }
     this.textContent = ok ? "הועתק ✓" : "בחרו והעתיקו ידנית";
   });
-  card.querySelector(".send").addEventListener("click", async function () {
-    try { await navigator.clipboard.writeText(text); } catch (e) {}
+  var button = card.querySelector(".send"), file;
+  button.textContent = "פתיחת וואטסאפ עם טקסט בלבד";
+  async function prepare() {
+    if (!navigator.canShare || !navigator.share) return;
     try {
-      var blob = await (await fetch(img.src)).blob();
-      var file = new File([blob], "post.jpg", { type: "image/jpeg" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: text }); return; }
-    } catch (e) { if (e && e.name === "AbortError") return; }
-    location.href = "https://wa.me/?text=" + encodeURIComponent(text);
+      var res = await fetch(img.src);
+      if (!res.ok) return;
+      var blob = await res.blob(), sig = new Uint8Array(await blob.slice(0,3).arrayBuffer());
+      if (blob.type !== "image/jpeg" || sig[0] !== 255 || sig[1] !== 216 || sig[2] !== 255) return;
+      var photo = new File([blob], "post.jpg", { type: "image/jpeg" });
+      if (navigator.canShare({ files: [photo], text: text })) {
+        file = photo;
+        button.textContent = "שיתוף תמונה וטקסט";
+      }
+    } catch (e) { /* text-only fallback */ }
+  }
+  if (img.complete && img.naturalWidth) prepare();
+  else img.addEventListener("load", prepare, {once:true});
+  button.addEventListener("click", async function () {
+    if (!fresh()) return;
+    if (!file) { location.href = "https://wa.me/?text=" + encodeURIComponent(text); return; }
+    try { await navigator.share({ files: [file], text: text }); }
+    catch (e) {
+      if (e && e.name === "AbortError") return;
+      file = null;
+      button.textContent = "השיתוף נכשל — פתיחת וואטסאפ עם טקסט בלבד";
+    }
   });
 });
 </script></body></html>`;
@@ -103,11 +135,12 @@ export async function writeKit({ dist = "dist", catalog = null, now = Date.now()
   try {
     const ranked = rankCandidates(candidatesFrom(board, raw, { now, siteOrigin: PRODUCTION_ORIGIN }), { now }).ranked;
     for (const c of dailyPicks(ranked, { max: 6 })) {
+      if (identityRefusalStrict(c.storeTitle || c.title) || identityRefusalStrict(c.title)) continue;
       const link = c.linkKind === "site"
         ? `${c.link}?utm_source=whatsapp&utm_medium=group&utm_campaign=${encodeURIComponent(c.productId || c.itemId)}`
         : `${PRODUCTION_ORIGIN}/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${c.itemId}.html`)}&utm_source=whatsapp&utm_medium=group`;
       const post = whatsappPost(c, { link, join: { telegram: process.env.TG_CHANNEL_LINK || "" } });
-      enginePosts.push({ id: `e-${c.itemId || c.productId}`, title: c.title, text: post.text, images: [c.image].filter(Boolean), why: "engine", itemId: c.itemId });
+      enginePosts.push({ id: `e-${c.itemId || c.productId}`, title: c.title, text: post.text, images: [c.image].filter(Boolean), why: "engine", dupe: isDupe(c), itemId: c.itemId });
     }
   } catch (e) { console.log(`engine posts skipped: ${String(e?.message || e).slice(0, 120)}`); }
   const engineItems = new Set(enginePosts.map((p) => p.itemId).filter(Boolean));

@@ -19,7 +19,11 @@ module.exports = function verify(mode, data, core) {
   } else {
     if (!["light", "daily"].includes(mode) || data.cron !== mode) return core.setFailed("Unexpected cron mode");
     const due = mode === "light" ? data.due : data;
-    if (due?.ok !== true || !Array.isArray(due.ran) || due.ran.some(r => r?.ok !== true)) fail("Due queue incomplete or failed");
+    const holds = new Set(["no_dupe", "too_soon", "every_strong_candidate_was_posted_or_its_trend_is_recent", "nothing_clears_the_bar_today"]);
+    const held = r => r?.ok === false && holds.has(r.held) && !r.error && !r.reason;
+    if (due?.ok !== true || !Array.isArray(due.ran) || due.ran.some(r =>
+      !held(r) && (r?.ok !== true || r.held || r.error))) fail("Due queue incomplete or failed");
+    if (Array.isArray(due?.ran) && due.ran.some(held)) core.info("Editorial holds (no publication): " + due.ran.filter(held).length);
     if (due?.budgetHit) core.warning("Queue budget reached");
     if (mode === "daily" && data.daily?.skipped === "already_ran") {
       core.info("Daily duplicate suppressed");

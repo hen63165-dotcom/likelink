@@ -53,3 +53,41 @@ test("wiring: the schedule skips Saturday and sends from main only", () => {
   assert.match(wf, /cron: "23 5 \* \* 0-5"/);
   assert.match(wf, /KIT_TG_SEND: \$\{\{ github\.ref == 'refs\/heads\/main' && '1' \|\| '0' \}\}/);
 });
+
+test("aliases share one repeat lock and the Israeli day cap survives another invocation", () => {
+  const rows = [1,2,3].map(id => ({ id: "ae-" + id, sentAt: new Date(NOW - 60000).toISOString() }));
+  const posts = ["e-1", "ae-4", "e-4", "ae-5"].map(id => post(id));
+  assert.deepEqual(telegramPicks(posts, rows, { now: NOW }).map(x=>x.id), ["ae-4"]);
+  assert.equal(telegramPicks(posts, [], { now: NOW }).length, 3);
+});
+
+test("missing history, old kits, lost ACKs and invalid receipts cannot cause a duplicate or false success", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kit-safe-"));
+  const env = { KIT_TG_SEND:"1", BRAND_TELEGRAM_BOT:"mock", BRAND_TELEGRAM_CHAT:"mock", KIT_TG_REQUIRE_LOG:"1" };
+  const kit = { day:"20261118", posts:[post("a")] };
+  let calls = 0;
+  const fetchImpl = async url => {
+    if (url.includes("today.json")) return Response.json(kit);
+    calls++;
+    return Response.json({ok:true,result:{message_id:0}});
+  };
+  const run = () => sendKit(dir,{env,fetchImpl,now:NOW});
+  assert.equal((await run()).state,"BAD_HISTORY");
+  const { writeFileSync } = await import("node:fs");
+  const log = join(dir,"sent.json");
+  writeFileSync(log,"{");
+  assert.equal((await run()).state,"BAD_HISTORY");
+  writeFileSync(log,"[]");
+  assert.equal((await run()).state,"INVALID_OR_STALE_KIT");
+  kit.day="20261119";
+  env.KIT_TG_DUPES_ONLY="1";
+  assert.equal((await run()).state,"NOTHING_NEW");
+  assert.equal(calls,0);
+  Object.assign(kit.posts[0], {why:"engine",dupe:true});
+  const states = [];
+  const res = await sendKit(dir,{env,fetchImpl,now:NOW,persist:file=>states.push(JSON.parse(readFileSync(file))[0].state)});
+  assert.deepEqual(states,["UNCONFIRMED"]);
+  assert.equal(res.state,"FAILED");
+  assert.equal((await run()).state,"NOTHING_NEW");
+  assert.equal(calls,1);
+});
