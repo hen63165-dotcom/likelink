@@ -13,6 +13,7 @@
 
 import { imageProvenance, isRealProductPhoto } from "../discovery/catalogIntegrity.js";
 import { registerJob, executeJob, runDueJobs, JOB_STATE } from "./growthScheduler.js";
+import { oldestUgcProducts } from "./ugcSelection.js";
 import { quietNow } from "../growth/quietHours.js";
 import { noteKvReadFailed, readKvResponse, assertKvWritable } from "./kvReadGuard.js";
 
@@ -382,15 +383,12 @@ registerJob("autonomous-ugc-distribution", {
 
       // Process up to 3 products per cycle. The selection is oldest-first,
       // so every approved affiliate product gets its turn without flooding.
-      const ranked = [];
-      for (const p of pool) {
-        const assets = await kvGet("ugc:assets:" + p.id, []);
-        const latest = Array.isArray(assets) ? Number(assets[0]?.createdAt || 0) : 0;
-        ranked.push({ product: p, latest });
+      const selection = await oldestUgcProducts(pool, kvGet);
+      if (!selection.ok) {
+        results.push({ marketerId: marketer.id, status: "SCAN_INCOMPLETE", reason: selection.reason });
+        continue;
       }
-      ranked.sort((a, b) => a.latest - b.latest);
-
-      const batch = ranked.slice(0, 3);
+      const batch = selection.batch;
       for (let index = 0; index < batch.length; index++) {
         const selected = batch[index].product;
         const angle = creativeAngles[(Math.floor(Number(now) / 21600000) + index) % creativeAngles.length];
@@ -478,8 +476,10 @@ registerJob("autonomous-ugc-distribution", {
       }
     }
 
+    const failures = results.filter(r => ["SCAN_INCOMPLETE", "UGC_FAILED", "FAILED"].includes(r.status)).length;
     return {
-      ok: true,
+      ok: failures === 0,
+      failures,
       cycle: "autonomous-ugc-distribution",
       timestamp: now,
       results,
