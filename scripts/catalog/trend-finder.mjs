@@ -197,7 +197,15 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
   const added = [];
   const receiptReport = readDailyShelfReceiptReport(rawEnv, now);
   const receipts = receiptReport.receipts;
-  let stamped = 0;
+  let stamped = 0, observed = 0;
+  function observe(product,id,x) {
+    const signal=receiptReport.signals?.get(id);
+    if (!signal || !product || !x || product.status!=="approved") return;
+    const rating=positivePct(x);
+    if (!Number.isFinite(rating)||rating<95||rating>100) return;
+    product.orderObservation={...signal,title:product.title};
+    observed++;
+  }
   for (const { id, link, category } of entries) {
     const x = found.get(id);
     if (haveIds.has(id)) {
@@ -205,6 +213,7 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
       // today's receipt only if the detail response actually confirms the existing
       // advertised price in ILS. Never attach a new receipt to a stale/different
       // price. The ordinary price sync remains responsible for price changes.
+      if (receiptReport.signals?.has(id)) observe(list.find(p=>AE_ITEM_ID(p)===id && p.marketerId===owner),id,x);
       const had = receipts.has(id) && x ? list.find((p) => AE_ITEM_ID(p) === id && p.status === "approved" && p.marketerId === owner) : null;
       const facts = had ? storeFacts(x, now) : null;
       const samePrice = facts && had.priceSource === "aliexpress_api" && had.currency === facts.currency && Number(had.price) === facts.price;
@@ -239,16 +248,17 @@ export async function addItems(items, { env: rawEnv = process.env, now = Date.no
     const p = { ...fields, affiliateUrl: buyLink, aliexpressId: id, importSource: link ? "aliexpress-owner-link" : "aliexpress-trend-board" };
     const evidence = attestDailyTrend(receipts.get(id), { id, price: Number(p.price), currency: p.currency, positive: positivePct(x), image: p.image, detailImages: facts.images, now });
     if (evidence) p.dailyTrendEvidence = evidence;
+    observe(p,id,x);
     added.push(p);
     haveIds.add(id);
     haveLinks.add(buyLink);
     report.push({ id, status: "ADDED", product: p.id, price: `₪${p.price}`, video: Boolean(p.videoUrl), link: link ? "owner" : "api", dailyEvidence: evidence ? "ATTESTED" : receipts.has(id) ? "DETAIL_NOT_QUALIFIED" : "NO_QUALIFYING_RECEIPT" });
   }
-  if (write && (added.length || stamped)) {
+  if (write && (added.length || observed || stamped)) {
     doc.keys["marketplace:products"] = [...list, ...added];
     writeFileSync(snapshot, `${JSON.stringify(doc, null, 1)}\n`);
   }
-  return { outcome: "OK", written: write && (added.length > 0 || stamped > 0), report,
+  return { outcome: "OK", written: write && (added.length > 0 || observed > 0 || stamped > 0), report,
     ...(receiptReport.status !== "NOT_MAIN_SHELF" ? { dailyEvidence: { status: receiptReport.status, selected: receiptReport.selected, attestable: receipts.size, stamped: stamped + added.filter((p) => p.dailyTrendEvidence).length } } : {}) };
 }
 
