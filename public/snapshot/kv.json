@@ -6102,6 +6102,69 @@
     },
     "importSource": "aliexpress-trend-board",
     "originalPrice": 14.14
+   },
+   {
+    "id": "ae-1005007857087903",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "צעיף מרובע לנשים עם תחושת משי",
+    "storeTitle": "צעיף מרובע יוקרתי לנשים עם תחושת משי, טלית סאטן, חיג'אב, עטיפות אופנה, סרטי שיער, סרט ראש, בנדאן",
+    "category": "Beauty",
+    "kind": "hair",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/Sc390472a9db84f4e92351c84728ccfffs.png",
+    "affiliateUrl": "https://s.click.aliexpress.com/s/pyFri10M6ltAv61YZY9TfrxiDaaFXRreuZWJMeLtD8jig1wPxn51K2eq59ds8iT5Wl5L3w5KJyrl7SjOO3B0oJ0Xjwnc7n8AQA7gf5qnT4sCyU05LNms9JvyWQNFHNKtzBcoBpSguMg3UBR1FOODkmGTloXosMhqhnKgzzuJPYPxewVvzupiAiKSJA5SK0iQRxmaQ7UPG0AP2HC7uLitVpvXIfjMl7RnsnN7B8FrGfP9TWP7emQeaXV90Bp9fLEiLe5mOF3ZxRkgXTxDel4NhdR1WLVYSoygR9Mm1fajL9UmwmCVRVHwLPp0N3Co0ZG8FpXNKl1CFbj9YpoLqx0uzWN74hFcgvcW7HSJAdP4iBlGdCGKSWa2g9n9xnpB1vFHYHkfyytbnhTEHH7SLRYmrwjJmTwgL5eUxKq4pvytXArOWOXxCWL03cF1Jt2nQna876t4dWrmzLhBnQjR7DkjZCZX6RiVuPUHC7ksmdxKw7XhATlL9Fq0sDtkhkgjiTcv96cgiBqnTV8jkLo5v7iNUaA85ehItAE196QbdQZ3AXE8EN9ceVXqkLOQkLPnWBfv0rXyuaSLC1nHcS92wevkQEdBsdTk4DwmCojHYfzJGYpAp9Musx7n7PEkzuFyHjraEgFkOWxFYj4gCm3roA6jNisSnRXBV2WZESZ8UAr7xXVmHn7IPv09ANyKnkmfHybjN4STchb7UctomnzNSVBtkpUPEjUgOtUMkGiy8tASeSxdZ80SJFHVtudw8jXyID3Pu3n5p6t9p5B2QVVSQYmgpwyUGeZdqlNrfWn9ci0N34PAAvCeaW9FNOU6tic42Uz0VjW5h286qRTg4uOGzuERTSCSSSYrwZPz5A9BbhaZ9h3yBMRt1Rf8XDN61vvr47toaLFzq2CfSIyBK14MOIYUgJoQwzJ1ML85u7YPhkZiLrSuEKsg2NONbBNbvQipxApEUt5sYq56vL4hP9qBiI9KLSEUcVcSZEqfNm9n2I60IeFNu0E19RHLs8pQ5oBCm6bt1wp3tvY9",
+    "aliexpressId": "1005007857087903",
+    "price": 8.69,
+    "currency": "ILS",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-27T13:14:06.517Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sc390472a9db84f4e92351c84728ccfffs.png",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S6a0b8477815a49769d0919e1e3790635D.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sbc4bbe1381d44a8894321c10f56d7182V.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sc71a26692b4742d1b6fc5734a28690a53.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Scdedb0c121b74c69bd3d5436285a77a2S.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Se6201513400f42df8670bb3d808942af0.jpg"
+    ],
+    "createdAt": 1798377246517,
+    "updatedAt": 1798377246517,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005007857087903",
+     "itemUrl": "https://he.aliexpress.com/item/1005007857087903.html?pdp_npi=6%40dis%21ILS%2117.38%218.69%21%21%2134.42%2117.21%21%402151fce817983772471282214e0e4a%2112000062569782694%21affd%21IL%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-27T13:14:06.517Z"
+    },
+    "importSource": "aliexpress-trend-board",
+    "originalPrice": 17.38,
+    "dailyTrendEvidence": {
+     "timing": {
+      "itemId": "1005007857087903",
+      "day": "2026-12-27",
+      "state": "crowded",
+      "similar": 14252
+     },
+     "source": "trend_shelf",
+     "itemId": "1005007857087903",
+     "day": "2026-12-27",
+     "satisfactionFloor": 95,
+     "rising": true,
+     "orders30d": 3338,
+     "weeklyRisePct": 213.4,
+     "photoScreened": true,
+     "screenedImages": [
+      "https://ae-pic-a1.aliexpress-media.com/kf/Sc390472a9db84f4e92351c84728ccfffs.png",
+      "https://ae-pic-a1.aliexpress-media.com/kf/S6a0b8477815a49769d0919e1e3790635D.jpg",
+      "https://ae-pic-a1.aliexpress-media.com/kf/Sbc4bbe1381d44a8894321c10f56d7182V.jpg",
+      "https://ae-pic-a1.aliexpress-media.com/kf/Sc71a26692b4742d1b6fc5734a28690a53.jpg",
+      "https://ae-pic-a1.aliexpress-media.com/kf/Scdedb0c121b74c69bd3d5436285a77a2S.jpg"
+     ],
+     "compared": 34,
+     "medianILS": 10.31,
+     "readPriceILS": 8.69
+    }
    }
   ],
   "marketplace:marketers": [
