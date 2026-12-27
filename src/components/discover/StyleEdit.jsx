@@ -7,6 +7,7 @@ import { snapshotDailyEditData } from "../../lib/catalogSnapshot.js";
 import { evidenceDay } from "../../lib/growth/dailyTrendEvidence.js";
 import { styleEdit, styleEditReport, dailyCatalogGroups, editPhotoKey, visibleEditRows } from "../../lib/v2/styleEdit.js";
 import { DealCost } from "./DealCost.jsx";
+import { collage } from "./editCollage.mjs";
 import "./styleEdit.css";
 
 function EditImage({ src, alt = "", onFailure, ...props }) {
@@ -14,7 +15,25 @@ function EditImage({ src, alt = "", onFailure, ...props }) {
   return <EditorialProductImage key={src} candidates={[src]} alt={alt} ratio="4 / 5" minWidth={180} cover="plain" onGiveUp={onGiveUp} {...props} />;
 }
 
-function EditCard({ row, onFailure }) {
+function EditCard({ row, onFailure, day }) {
+  const [savingImage,setSavingImage]=useState(false);
+  const [error,setError]=useState(false);
+  async function saveCard(event){
+    const button=event.currentTarget;
+    setSavingImage(true);
+    setError(false);
+    try {
+      const blob=await collage(row.images);
+      if(!button.isConnected || evidenceDay(Date.now())!==day) throw Error("expired");
+      const a=document.createElement("a");
+      const url=URL.createObjectURL(blob);
+      a.href=url;
+      a.download="LikeLink-"+day+"-"+encodeURIComponent(row.id)+".jpg";
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }catch{setError(true);}
+    finally{setSavingImage(false);}
+  }
   const { L, lang } = useL();
   const fail = useCallback((url) => onFailure(editPhotoKey(row,url)), [row, onFailure]);
   const to = productPath(row.id);
@@ -26,12 +45,14 @@ function EditCard({ row, onFailure }) {
       <Go to={to} className="ll-style-photo" aria-label={row.title}>
         <EditImage key={row.images[0]} src={row.images[0]} alt={row.title} onFailure={fail} />
       </Go>
-      {row.images.length > 1 ? <div className="ll-style-details" aria-hidden="true">
-        {row.images.slice(1, 3).map(src => <EditImage key={src} src={src} onFailure={fail} />)}
+      {row.images.length > 1 ? <div className="ll-style-details" style={{gridTemplateColumns:"repeat("+Math.min(2,new Set(row.images).size-1)+",minmax(0,1fr))"}} aria-hidden="true">
+        {[...new Set(row.images)].slice(1, 5).map(src => <EditImage key={src} src={src} onFailure={fail} />)}
       </div> : null}
       <div className="ll-style-card-body">
         <div className="ll-style-card-label">{L(row.label.he, row.label.en)}</div>
         <Go to={to} className="ll-style-name">{row.title}</Go>
+        <button type="button" className="ll-style-share" disabled={savingImage} onClick={saveCard}>{savingImage?L("מכינים…","Preparing…"):L("שמירת תמונת העריכה","Save editorial image")}</button>
+        {error && <p role="status">{L("אי אפשר לשמור את התמונות כרגע. נסו שוב מהמדף המעודכן.","Could not save these photos. Try the current edit again.")}</p>}
         <div className="ll-style-card-price"><PriceLine product={row.product} /></div>
         <strong className="ll-style-value">{L(`${saving}% מתחת לחציון שנמדד`, `${saving}% below checked median`)}</strong>
         {timing?.state === "signal" ? <div className="ll-early-facts">
@@ -113,7 +134,7 @@ export function StyleEdit({ graph, id = "style-edit", max = 4, more = true, full
           {groups.map(g=><button type="button" key={g.id} aria-pressed={activeGroup===g.id} onClick={()=>selectGroup(g.id)}>{L(...g.label)} ({g.count})</button>)}
         </div>
       </div> : null}
-      {visible.length ? <><ul className="ll-style-grid">{pageRows.map((row) => <EditCard key={row.id} row={row} onFailure={markFailure} />)}</ul>
+      {visible.length ? <><ul className="ll-style-grid">{pageRows.map((row) => <EditCard day={day} key={JSON.stringify([row.id,day,row.images])} row={row} onFailure={markFailure} />)}</ul>
         {fullCatalog && filtered.length>shown ? <button type="button" className="ll-style-load" onClick={()=>setShown(n=>n+12)}>{L("עוד בחירות מאומתות","More verified picks")} ({filtered.length-shown})</button> : null}</> : <div className="ll-style-empty">
         <div role="status" className="ll-style-empty-copy">
           <strong>{pending ? L("קוראים את הראיות", "Checking the evidence") : !available ? L("הראיות אינן זמינות כרגע", "Evidence temporarily unavailable") : !hasOwner ? L("ממתינים לאימות שיוך השותף", "Awaiting affiliate attribution") : status === "photos-unavailable" ? L("תמונות הבחירות אינן זמינות כרגע", "Verified picks’ photos unavailable") : L("עדיין אין בחירה מאומתת מהיום", "No verified pick for today yet")}</strong>

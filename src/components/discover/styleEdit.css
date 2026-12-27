@@ -127,3 +127,9 @@
 .ll-style-edit .ll-final-price output { display:block; padding:10px 0; font-weight:700; font-variant-numeric:tabular-nums; }
 .ll-style-edit .ll-final-price :focus-visible { outline:3px solid var(--edit-action); outline-offset:2px; }
 .ll-style-edit .ll-world-link { display:inline-block; text-decoration:underline; text-underline-offset:4px; font-weight:700; padding-block:10px; color:var(--edit-action); }
+
+.ll-style-edit button.ll-style-share[disabled], .ll-style-edit .ll-style-card-body > button.ll-style-share {
+  width:100%; flex:none; padding:10px 14px; font:inherit; cursor:pointer;
+}
+.ll-style-edit .ll-style-details .ll-ed-stage {max-height:none; border-radius:4px}
+.ll-style-edit .ll-style-details img {object-fit:contain}
