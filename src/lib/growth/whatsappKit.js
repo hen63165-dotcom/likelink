@@ -56,7 +56,7 @@ export function waEligible(p = {}) {
   if (!HTTPS_IMG.test(String(p.image || ""))) return false;
   if (p.imageProvenance === "stock_photo") return false;
   const title = clean(p.title);
-  if (!title) return false;
+  if (!title || WA_FORBIDDEN.test(title) || HOOK_FORBIDDEN.test(title)) return false;
   const words = `${title} ${p.storeTitle || ""}`;
   return !hasBrandName(words) && !isNotListedKind(words);
 }
@@ -105,7 +105,7 @@ const DANGLING = /^(עם|ללא|בלי|של|עבור|על|ב|ל|מ|ו|·|-|–)$
 
 /** A short name for the hook: the first words of the product's own title. */
 export function shortName(title = "") {
-  const words = clean(title).replace(/[,.!?:;()"]/g, " ").split(/\s+/).filter(Boolean);
+  const words = clean(title).split("·")[0].replace(/[,.!?:;()"]/g, " ").split(/\s+/).filter(Boolean);
   const out = [];
   let counted = 0;
   for (const w of words) {
@@ -121,13 +121,15 @@ export function shortName(title = "") {
 
 // What a photo can show (cut, shape, details) may be said plainly; what only the seller can claim
 // (soft, warm, quality, lifts, slims, materials like silver/gold/cotton) is left out of the post.
-const SELLER_CLAIM = /(איכות|במיוחד|גמיש|מחטב|מפחית|מחליק|החלקה|אוניברסלי|חדש|רך|רכה|רכים|רכות|נעים|נעימ|עמיד|נושם|נושמ|ייבוש|מהיר|חם|חמה|חמים|חמות|מחמם|מקורי|נגד|מונע|הרמ|מרזה|מרזים|שליטה|תמיכה|אורתופד|אורגני|כותנה|משי|קשמיר|צמר|עור אמיתי|כסף|זהב|925|יוקרה|יוקרתי|%|\d+\s*(?:ס"מ|מ"מ|cm|mm))/;
+const SELLER_CLAIM = /(איכות|במיוחד|גמיש|מחטב|מפחית|מחליק|החלקה|אוניברסלי|חדש|רך|רכה|רכים|רכות|נעים|נעימ|עמיד|נושם|נושמ|ייבוש|מהיר|חם|חמה|חמים|חמות|מחמם|מקורי|נגד|מונע|הרמ|מרזה|מרזים|שליטה|תמיכה|אורתופד|אורגני|כותנה|סאטן|נירוסטה|פוליאסטר|משי|קשמיר|צמר|עור אמיתי|כסף|זהב|925|יוקרה|יוקרתי|%|\d+\s*(?:ס"מ|מ"מ|cm|mm))/;
+// Marketplace titles also include alternate uses, materials and search keywords.
+const VISUAL_DETAIL = /(?:פפיון|מותן|שרוול|מחשוף|כיסים|רוכסן|כפתורים|כתפיות|פסים|נקודות|משבצות|הדפס|גזרה|מתרחב|אבזם|צווארון|קפלים|רצועה|ידיות|פרנזים)/;
 const DETAIL_WORDS = 6;
 
 /** The look in a line: the store title's later phrases that describe what the photos show. */
 export function lookLine(p) {
   const phrases = clean(p.storeTitle).replace(/[.!]+$/, "").split(/[,،]+/).map((x) => x.trim()).filter(Boolean).slice(1)
-    .filter((x) => !SELLER_CLAIM.test(x) && !WA_FORBIDDEN.test(x) && !HOOK_FORBIDDEN.test(x) && !hasBrandName(x))
+    .filter((x) => VISUAL_DETAIL.test(x) && !SELLER_CLAIM.test(x) && !WA_FORBIDDEN.test(x) && !HOOK_FORBIDDEN.test(x) && !hasBrandName(x))
     .filter((x) => x.split(/\s+/).length <= DETAIL_WORDS)
     .slice(0, 2);
   return phrases.join(", ");

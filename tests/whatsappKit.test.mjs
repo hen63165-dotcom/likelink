@@ -101,3 +101,14 @@ test("future or older than 48h observations cannot publish a store price", () =>
     assert.doesNotMatch(waPost(p,{now:NOW}).text,/₪/);
   }
 });
+
+test("search keywords, material claims and replica claims stay out of the group", () => {
+  const scarf = P("ae-1",{title:"צעיף מרובע לנשים",storeTitle:"צעיף, טלית סאטן, חיג'אב, הדפס נקודות"});
+  const watch = P("ae-2",{title:"שעון· נירוסטה"});
+  const replica = P("ae-3",{title:"שעון רפליקה 1:1"});
+  const kit = kitOf({products:[scarf,watch,replica],keepIds:["ae-1","ae-2","ae-3"],now:NOW});
+  assert.equal(kit.posts.length,2);
+  const copy = kit.posts.map(p=>p.text).join("\n");
+  assert.match(copy,/הדפס נקודות/);
+  assert.doesNotMatch(copy,/טלית|חיג'אב|נירוסטה|רפליקה/);
+});
