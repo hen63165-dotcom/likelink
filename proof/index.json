@@ -1,6 +1,22 @@
 {
  "pages": [
   {
+   "id": "grade-20261224-h3",
+   "sha256": "1fc938b931171ef5a56947f47e1d75f4c10611b505331d5235996657af06486a"
+  },
+  {
+   "id": "en/grade-20261224-h3",
+   "sha256": "df4493bdcf05e529cff83b8bf691192b40a0879a48b797f9362879c8884a6783"
+  },
+  {
+   "id": "grade-20261220-h7",
+   "sha256": "a3720ff6fe353cc84ce4de0d45ca765a01c122e30b244e18f3b410db7a33990f"
+  },
+  {
+   "id": "en/grade-20261220-h7",
+   "sha256": "4aec3d4c11023598c3ee024f9dd93b7e0c4df0ec083a3a9fab79e0c340f6c486"
+  },
+  {
    "id": "grade-20261213-h14",
    "sha256": "a00d407e339535963b177f396c9944eef79a86f442df6635fa7368c4748083f7"
   },
