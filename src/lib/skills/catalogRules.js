@@ -22,9 +22,10 @@ export const listed = (products) => arr(products).filter((p) => p && p.id && (p.
 export function priceState(p, now = Date.now()) {
   const src = PRICE_SOURCES[p?.priceSource];
   const at = Date.parse(p?.priceCheckedAt || "");
-  if (!src || !(Number(p?.price) > 0) || !Number.isFinite(at)) return { state: "NONE", he: "אין מחיר ממקור מאושר: באתר כתוב «המחיר המעודכן בחנות»" };
+  if (!Object.hasOwn(PRICE_SOURCES, p?.priceSource) || !Number.isFinite(Number(p?.price)) || !(Number(p?.price) > 0) || !Number.isFinite(at)) return { state: "NONE", he: "אין מחיר ממקור מאושר: באתר כתוב «המחיר המעודכן בחנות»" };
+  if (at > now || !Number.isFinite(now)) return { state: "STALE", source: p.priceSource, he: "מועד הבדיקה אינו תקין — נדרשת בדיקה חוזרת" };
   const ageH = Math.round((now - at) / 3_600_000);
-  return ageH <= src.maxAgeHours
+  return now - at <= src.maxAgeHours * 3_600_000
     ? { state: "FRESH", ageH, source: p.priceSource, he: `נבדק לפני ${ageH} שעות (${src.he})` }
     : { state: "STALE", ageH, source: p.priceSource, he: `נבדק לפני ${ageH} שעות — ישן, צריך בדיקה חוזרת` };
 }

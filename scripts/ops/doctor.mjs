@@ -22,6 +22,8 @@ import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { LOOKS, lookFile } from "../../src/lib/looks.js";
 import { SELLER_SKIP } from "../../src/lib/reelsFeed.js";
+import { SITE_ORIGIN, SIGNIN_ORIGIN } from "../../src/lib/siteHosts.js";
+import { priceState, PRICE_SOURCES } from "../../src/lib/skills/catalogRules.js";
 import { resolveCloud } from "../../src/constants/cloud.js";
 
 export const KIND = Object.freeze({ OK: "OK", APP_DEFECT: "APP_DEFECT", PROVIDER_LIMIT: "PROVIDER_LIMIT", MISSING_CREDENTIAL: "MISSING_CREDENTIAL", EXTERNAL_ACTION: "EXTERNAL_ACTION", NOT_TESTED: "NOT_TESTED" });
@@ -49,9 +51,9 @@ export function checkSnapshot(doc, now = Date.now()) {
   const rows = (k) => { const v = keys[k]; try { return typeof v === "string" ? JSON.parse(v) : Array.isArray(v) ? v : []; } catch { return []; } };
   const products = rows("marketplace:products");
   const age = (now - Date.parse(doc?.takenAt || "")) / 86_400_000;
-  out.push(Number.isFinite(age) && age <= STALE_SNAPSHOT_DAYS
+  out.push(Number.isFinite(age) && age >= 0 && age <= STALE_SNAPSHOT_DAYS
     ? r(KIND.OK, "data", "catalog copy fresh", `${Math.floor(age)} days old, ${products.length} products`)
-    : r(KIND.EXTERNAL_ACTION, "data", "catalog copy fresh", Number.isFinite(age) ? `${Math.floor(age)} days old` : "no takenAt", "refresh public/snapshot/kv.json (Actions → Catalog sync, or SQL while the API is down)"));
+    : r(KIND.EXTERNAL_ACTION, "data", "catalog copy fresh", Number.isFinite(age) ? `${Math.floor(age)} days old` : "no takenAt", "check the base snapshot separately from per-item price sync"));
   if (!products.length) out.push(r(KIND.APP_DEFECT, "data", "catalog copy has products", "0 products", "the public site would be empty while the cloud is down"));
   const links = products.map((p) => String(p.affiliateUrl || ""));
   const bad = products.filter((p, i) => !AFFILIATE_HOST.test(links[i])).map((p) => p.id);
@@ -59,6 +61,10 @@ export function checkSnapshot(doc, now = Date.now()) {
   out.push(bad.length || shared.length
     ? r(KIND.APP_DEFECT, "commerce", "every product has its own store link", `${bad.length ? `not a store link: ${bad.join(",")} ` : ""}${shared.length ? `shared: ${shared.join(",")}` : ""}`, "fix the product's affiliateUrl in the catalog")
     : r(KIND.OK, "commerce", "every product has its own store link", `${products.length} links`));
+  const fresh = products.filter(p => priceState(p, now).state === "FRESH").length;
+  out.push(r(products.length && fresh === products.length ? KIND.OK : KIND.EXTERNAL_ACTION,
+    "commerce", "current prices", fresh + "/" + products.length + " within " + PRICE_SOURCES.aliexpress_api.maxAgeHours + "h",
+    fresh < products.length ? "inspect catalog sync for missing or expired readings" : ""));
   const priced = products.filter((p) => p.priceSource === "aliexpress_api").length;
   const unverified = products.filter((p) => Number(p.price) > 0 && p.priceSource !== "aliexpress_api").map((p) => p.id);
   if (unverified.length) out.push(r(KIND.APP_DEFECT, "commerce", "no unverified price is shown as a price", unverified.join(","), "move hand-entered prices to catalogPrice"));
@@ -96,7 +102,7 @@ export async function runDoctor({ origin = "https://likelink2.vercel.app", supab
   const get = async (url, headers = {}) => {
     try {
       const res = await fetchImpl(url, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
-      return { status: res.status, type: res.headers.get("content-type") || "", text: () => res.text(), json: () => res.json() };
+      return { status: res.status, location: res.headers.get("location"), type: res.headers.get("content-type") || "", text: () => res.text(), json: () => res.json() };
     } catch (e) {
       return { status: 0, type: "", error: String(e?.message || e).slice(0, 120), text: async () => "", json: async () => null };
     }
@@ -105,10 +111,15 @@ export async function runDoctor({ origin = "https://likelink2.vercel.app", supab
 
   // Routes: the shell answers on every public path.
   for (const path of ROUTES) {
-    const res = await get(`${base}${path}`);
+    const first = await get(`${base}${path}`);
+    // Only the public site migration is expected. Never forward headers,
+    // follow arbitrary redirects or accept a redirect as evidence of a working page.
+    const migrated = base === SIGNIN_ORIGIN && first.status === 308 &&
+      first.location === SITE_ORIGIN + path;
+    const res = migrated ? await get(SITE_ORIGIN + path) : first;
     const html = res.status === 200 ? await res.text() : "";
     out.push(res.status === 200 && html.includes('id="root"')
-      ? r(KIND.OK, "routes", path, "200")
+      ? r(KIND.OK, "routes", path, migrated ? "308 → 200" : "200")
       : r(res.status ? KIND.APP_DEFECT : KIND.PROVIDER_LIMIT, "routes", path, res.status ? `http_${res.status}` : res.error, res.status ? "check _redirects / the SPA rewrites" : "host unreachable"));
   }
 
