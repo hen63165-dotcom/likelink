@@ -6051,6 +6051,43 @@
     },
     "importSource": "aliexpress-trend-board",
     "originalPrice": 82.15
+   },
+   {
+    "id": "ae-1005013053780807",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "קליפס שיער רטרו",
+    "storeTitle": "2026 קליפס שיער רטרו חדש, קליפס שיער קוריאני, סיכת שיער, קליפס כריש, סיכות שיער, אביזרי שיער לנשים, כיסויי ראש, קליפסים לשיער",
+    "category": "Beauty",
+    "kind": "hair",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/S58af9a1c19fe406ea61124f0e7ab1045e.jpg",
+    "affiliateUrl": "https://s.click.aliexpress.com/s/pyFri10M6ltAv61YZY9TfrxiDaaFXRreuZWJMeLtD8jig1wPxn51K2eq59ds8iT5Wl5L3w5KJyrl7SjOO3B0oJ0Xjwnc7n8AQA7gf5qnT4sCyU05LNms9JvyWQNFHNKtzBcoBpSguMg3UBR1FOODkmGTloXosMhqhnKgzzuJPYPxewVvzupiAiKSJA5SK0iQRxmaQ7UPG0AP2HC7uLitVpvXIfjMl7RnsnN7B8FrGfP9TWP7emQeaXV90Bp9fLEiLe5mOF3ZxRkgXTxDel4NhdR1WLVYSoygR9Mm1fajL9UmwmCVRVHwLPp0N3C4bVdRwQ0Le00rKtdfTsIOuabniMZmZ4XpLlpsfzizV2JXfJBtVPG9l3ZugA4MaaQnn9BolrfnIaCiwgoGalQN8VsIuvvEy2JmzVI0hc0IyLJqWWUxpkMx1tamwUyuPrKYYLW6Z22p80RmN6SoDhB3zD8KgYOyBiGqqSaeiBDdVPtV3lCrFyNj8t52I3QT33ig0kdviyUTe03VdvEgedCpQ3oKeGhunkPn39ewpD9NGYCxLfL65QmjXZXx8r9T5YlioEL7KsoTcxh2A7jORsjOlXoSmJ60gh0t6thFvRnt4KkoXl6Z9VfYzJVXyMLoiUqWVCeOYq0UqJ3NckaH46vDtKaKbMITj6DKUXpQzH3jL5b3HsydyRc4kG9xZNZaWL91FdZN9OwMlCCvEVNdosNQQGyMoH7RtzNB5VJO4ScN4lBGhHyV2k7KFYEIgQmvV2uNjXUcWWYlCDgdvye3FOADJr4Nz2JEdrHMh4cUaDGxSV6ZOuAmWClLH3aRXK6TN51SxNhYal2kzFg6MWJTM0avZtmoovxceaKVfOsN0eM1fTnhvokdxeL9vi6oWXhEuS2fWOyKV4XYhSJMJ1vyz5lqOZVd3nTUBUuhwmCwtJJnwIivtSHJoVE8LjMySmI90Eoir0aHGn61vU2J7nlaqwkCaDDBCg13UApIN369h7CiEVRGXC502oCgcCwSBqnB3uuLBoe07l9MUtVT",
+    "aliexpressId": "1005013053780807",
+    "price": 9.19,
+    "currency": "ILS",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-27T07:48:58.700Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/S58af9a1c19fe406ea61124f0e7ab1045e.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S74638c61d05b422eb622100ab74d67385.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S96f33b0dc1494bc88ea7b69a9feaccacl.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S7ab6310696144f5287ff39129dfce557l.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S0a09fee8e53b4abd8d9bdc5bca8d3a683.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sa4367fb785f84b41b5fb25e61f0d6833t.jpg"
+    ],
+    "createdAt": 1798357738700,
+    "updatedAt": 1798357738700,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005013053780807",
+     "itemUrl": "https://he.aliexpress.com/item/1005013053780807.html?pdp_npi=6%40dis%21ILS%2114.14%219.19%21%21%2128.01%2118.21%21%40214114e317983577393436994e0ffb%2112000060160512897%21affd%21IL%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-27T07:48:58.700Z"
+    },
+    "importSource": "aliexpress-trend-board",
+    "originalPrice": 14.14
    }
   ],
   "marketplace:marketers": [
