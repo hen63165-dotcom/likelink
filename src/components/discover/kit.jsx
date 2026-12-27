@@ -1,6 +1,7 @@
 // LikeLink public component kit — the visual building blocks of the public
 // discovery experience. Every card renders data from buildPublicGraph only;
 // every badge is backed by a real field (see src/lib/publicDiscovery.js).
+import { visiblePrices } from "./visiblePrices.js";
 import React, { useCallback, createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -113,12 +114,29 @@ export function useGraph() {
   const { videos } = useVideos();
   const feed = useReelsFeed();
   const site = useSiteTruth();
-  return useMemo(() => {
+  const [revision, refresh] = useState(0);
+  const { graph, nextChange } = useMemo(() => {
     const now = Date.now();
     // The newest store price first (the radar's morning reading when it is newer than the stored one), then the verdict.
     const withTruth = site && Array.isArray(products) ? products.map((p) => { const q = radarPriced(p, site, { now }); const t = priceTruthFor(q, site, { now }); return t ? { ...q, priceTruth: t } : q; }) : products;
-    return buildPublicGraph({ products: withTruth, marketers, collections, clicks, videos: feed.length ? [...videos, ...feed] : videos });
-  }, [products, marketers, collections, clicks, videos, feed, site]);
+    const { rows, nextChange } = visiblePrices(withTruth, now);
+    const graph = buildPublicGraph({ products: rows, marketers, collections, clicks, videos: feed.length ? [...videos, ...feed] : videos });
+    return { graph, nextChange };
+  }, [products, marketers, collections, clicks, videos, feed, site, revision]);
+  useEffect(() => {
+    if (!Number.isFinite(nextChange)) return;
+    const tick = () => refresh(n => n + 1);
+    const resume = () => { if (Date.now() >= nextChange) tick(); };
+    const timer = setTimeout(tick, Math.max(0, nextChange - Date.now()));
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [nextChange, revision]);
+  return graph;
 }
 
 /** A real link: keyboard, middle-click and "open in new tab" all keep working. */
