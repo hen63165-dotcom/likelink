@@ -73,5 +73,6 @@ test("every word says what IS: never לא, אין or ללא, and no promise", ()
   }
   const page = readFileSync(new URL("../src/components/discover/magic.jsx", import.meta.url), "utf8");
   // 14.12: the card also gets the checked link, for its "follow" button (answerCard.js; the readings are the same three).
-  assert.match(page, /<OneAnswer report=\{report\} deal=\{state\.deal\} hype=\{state\.hype\} link=\{state\.link\} \/>/);
+  assert.match(page, /<DecisionGuide role=\{role\} setRole=\{setRole\} \/>/);
+  assert.match(page, /<OneAnswer role=\{role\} setRole=\{setRole\} report=\{report\} deal=\{state\.deal\} hype=\{state\.hype\} link=\{state\.link\} \/>/);
 });

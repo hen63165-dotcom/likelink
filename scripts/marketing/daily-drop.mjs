@@ -71,8 +71,8 @@ export function dailyEditBlock(kit) {
     `<p class="note">${esc(messages[kit.status] || "אין חבילת פרסום מאומתת זמינה.")}</p>`
   ]);
   const labels = {telegram:"Telegram",whatsapp:"WhatsApp",facebook:"Facebook",instagram:"Instagram",pinterest:"Pinterest",google_business:"Google Business",x:"X",threads:"Threads",tiktok:"TikTok",youtube:"YouTube"};
-  const articles = kit.picks.map(p => `<article class="verified-pick"><div class="verified-gallery" data-count="${Math.min(p.images.length,3)}">${p.images.slice(0,3).map((u,i) => `<img src="${esc(u)}" alt="${i === 0 ? esc(p.title) : ""}" loading="lazy">`).join("")}</div>
-  <h3>${esc(p.title)}</h3><p class="note">₪${esc(p.priceILS.toFixed(2))} · מחיר שנמדד ב־${esc(kit.day)}</p>
+  const articles = kit.picks.map(p => ({...p, images:[...new Set(p.images)].slice(0,5)})).map(p => `<article class="verified-pick"><div class="verified-gallery" data-count="${p.images.length}">${p.images.map((u,i) => `<img src="${esc(u)}" alt="${i === 0 ? esc(p.title) : ""}" loading="lazy">`).join("")}</div>
+  <div class="edit-caption"><small lang="en" dir="ltr">THE DAILY EDIT</small><h3 dir="auto">${esc(p.title)}</h3><p class="note">₪${esc(p.priceILS.toFixed(2))} · מחיר שנמדד ב־${esc(kit.day)}</p></div>
   ${Object.entries(labels).map(([network,label]) => {
     const post = p.posts[network];
     if (!post) return "";
@@ -95,11 +95,19 @@ export function dailyEditBlock(kit) {
 const verifiedCss = `
 .verified-pick{border-block-start:1px solid var(--line);padding-block:18px}
 .verified-pick h3{margin:10px 0 0}
-.verified-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.verified-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-width:540px;margin:auto;border-radius:14px;overflow:hidden}
+.edit-caption{max-width:540px;margin:18px auto;overflow-wrap:anywhere}
+.edit-caption small{font:600 11px system-ui;letter-spacing:.18em}
+.verified-gallery[data-count="4"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.verified-gallery[data-count="5"]{grid-template-columns:repeat(6,minmax(0,1fr))}
+.verified-gallery[data-count="5"] img{grid-column:span 3;aspect-ratio:4/3}
+.verified-gallery[data-count="5"] img:nth-child(n+4){grid-column:span 2;aspect-ratio:1}
 .verified-gallery[data-count="0"]{display:none}
 .verified-gallery[data-count="1"]{grid-template-columns:1fr}
-.verified-gallery img{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;border-radius:10px;background:var(--bg)}
-.verified-gallery[data-count="3"] img:first-child{grid-column:1/-1;max-height:350px}
+.verified-gallery img{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;background:#f6f5f2;min-width:0}
+.verified-gallery:is([data-count="3"],[data-count="4"],[data-count="5"]) img:first-child{grid-column:1/-1;aspect-ratio:5/4}
+.verified-gallery[data-count="1"] img{max-height:520px}
+.verified-pick:has(.verified-gallery[data-count="0"]) details{display:none}
 .verified-pick details{border-block-end:1px solid var(--line)}
 .verified-pick summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .verified-field{margin:8px 0 14px}.verified-field span{display:block;font-size:13px}

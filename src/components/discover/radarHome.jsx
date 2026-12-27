@@ -1,3 +1,4 @@
+import { headroom } from "./headroom.js";
 // The home page of LikeLink / Radar V2 (the owner, 29.11). One promise, readable in three seconds: product
 // forecasts locked in advance. Every number is read from a record (the V2 function's pulse, verify, feed and plans;
 // the existing radar's public board). Layout aligned 1:1 with the owner's clean 0px demo prototype.
@@ -324,6 +325,32 @@ function Plans({ plans, open }) {
 async function getJson(url) {
   const r = await fetch(url, { headers: { accept: "application/json" }, credentials: "same-origin", cache: "no-store" });
   try { return await r.json(); } catch { return null; }
+}
+
+function CostExample() {
+  const { L } = useL();
+  const [shipping, setShipping] = useState(15);
+  const { total, left } = headroom("100", "89", String(shipping));
+  return (
+    <details style={{marginBlock:12, textAlign:"start", width:"100%"}}>
+      <summary style={{cursor:"pointer", fontWeight:700, paddingBlock:12}}>
+        {L("מוצר ב־89 ₪ או ב־100 ₪ עם משלוח כלול? נסו דוגמה", "₪89 or ₪100 delivered? Try an example")}
+      </summary>
+      <div style={{background:"#f0f5f2",color:"#143d32",borderRadius:16,padding:16,fontSize:16,lineHeight:1.6}}>
+        <p>{L("הדמיה בלבד. אותו דגם, אותה כמות, ללא עלויות נוספות.", "Example only. Same model and quantity, no other costs.")}</p>
+        <label>{L(`משלוח להצעה הראשונה · ${shipping} ₪`, `First offer shipping · ₪${shipping}`)}
+          <input type="range" dir="ltr" style={{display:"block",width:"100%",height:44,accentColor:"#146048"}} min="0" max="30" step="1" value={shipping} onChange={e => setShipping(Number(e.target.value))}/>
+        </label>
+        <p role="status" style={{fontWeight:700}}>
+          {L(`עד הבית · ${total/100} ₪ מול 100 ₪. `, `Delivered · ₪${total/100} vs ₪100. `)}
+          {left === 0 ? L("אותו מחיר.", "Same price.") : left > 0
+            ? L(`הראשונה זולה ב־${left/100} ₪.`, `First offer costs ₪${left/100} less.`)
+            : L(`השנייה זולה ב־${-left/100} ₪.`, `Second offer costs ₪${-left/100} less.`)}
+        </p>
+        <a style={{display:"inline-block",color:"inherit",textDecoration:"underline",paddingBlock:10}} href="/magic">{L("לבדיקה עם המספרים שלי", "Check my own numbers")}</a>
+      </div>
+    </details>
+  );
 }
 
 function HeroCheck() {
@@ -665,6 +692,7 @@ function RadarDoors() {
               <a href="/ledger" className="ll-sig-action ll-sig-secondary"><ShieldCheck size={18} aria-hidden="true" />{L("ספר ההוכחות", "Proof ledger")}</a>
               <a href="/trends" className="ll-sig-action ll-sig-secondary">{L("למציאות ולטרנדים", "Discover trends & finds")} <ChevronLeft size={18} aria-hidden="true" /></a>
             </div>
+            <CostExample />
             <p className="ll-sig-footnote"><a className="underline font-bold" href={L("/deal-check?lang=he", "/deal-check?lang=en")}>{L("דוגמה אמיתית מהרדאר וחישוב כדאיות", "Explore a real radar pick and estimate your costs")}</a></p>
             <p className="ll-sig-footnote">{L("מבוסס על מדידות. כשאין מספיק מידע, אומרים זאת.", "Based on measurements. When evidence is insufficient, we say so.")}</p>
           </div>
@@ -763,7 +791,7 @@ export function RadarHome() {
                 </SmartTip>
                 <h1 id="v2h-title" className="v2h-hero-h">{L(HOME.title, HOME.titleEn)}</h1>
                 <p className="v2h-hero-sub">
-                  {L("הדביקו קישור או שם מוצר וקבלו תוך שנייה מצב שוק ברור: מוקדם, בצמיחה או רווי מדי.", "Paste a link or product name for an instant market reading.")}
+                  {L("האם יש ביקוש או בעיקר הרבה מוכרים? הזינו שם מוצר או קישור כדי לבדוק מה הנתונים מראים ומה עדיין חסר.", "Growing demand or just more sellers? Enter a product name or link to see what the data supports and what’s missing.")}
                 </p>
               </div>
               <HeroCheck />

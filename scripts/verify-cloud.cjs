@@ -27,13 +27,22 @@ module.exports = function verify(mode, data, core) {
       if (mode === "daily") {
         for (const key of ["payoutRun", "siteCycle", "growthCycle", "cloudCycle", "ownerReport"]) {
           const r = data[key];
-          if (!r || r.error || ["time_budget", "not_run"].includes(r.skipped) || (r.ok === false && !r.skipped)) fail(key + " incomplete");
+          if (key === "ownerReport" && r?.ok === false && !r.skipped && !r.error) {
+            // Never expose provider response bodies, addresses or credential values.
+            const code = typeof r.reason === "string" && /^(no_api_key|resend_error_[45][0-9]{2})$/.test(r.reason)
+              ? r.reason : "delivery_failed";
+            fail(key + " incomplete: " + code);
+            continue;
+          }
+          if (!r || r.error || ["time_budget", "not_run"].includes(r.skipped) || (r.ok === false && !r.skipped)) fail(key + (r?.skipped === "time_budget" ? " incomplete: time_budget" : " incomplete"));
           else if (r.skipped) core.warning(key + " skipped");
         }
       }
       if (!Array.isArray(data.autonomousJobs)) fail("Missing autonomous job results");
       else for (const job of data.autonomousJobs) {
         const name = /^[a-z][a-z0-9-]{0,60}$/.test(job?.id || "") ? job.id : "unknown";
+        if (name !== "unknown" && count(job.durationMs) && job.durationMs >= 45000 && mode === "light")
+          core.warning(name + " used at least half of the 90s budget");
         if (name === "unknown" || job.error || job.summaryWriteError || (job.failures ?? 0) !== 0) {
           fail(name + " failed" + (count(job?.failures) ? ": " + job.failures : ""));
         } else if (job.deferred === true && job.skipped === "time_budget") core.warning(name + " deferred");

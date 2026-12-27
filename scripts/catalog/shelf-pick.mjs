@@ -32,6 +32,7 @@
 // under 5,000), ≥ 95% satisfaction (the look candidates' floor), no brand, maker's brand, model code, character or
 // copy claim, a price at or under the look's median, every photo screened. Unread is never a dupe. At most two a day,
 // one per look, after the main lane (a look the market has not filled always goes first).
+import { traceShelf } from "./observationTrace.mjs";
 import { dailyShelfReceipts } from "./daily-trend-evidence.mjs";
 import { followDeals } from "./deal-followup.mjs";
 import { shelfTiming } from "./deal-timing.mjs";
@@ -238,6 +239,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   // The radar's own daily readings of the open candidates (open-candidates.mjs, read only): a longer series wins.
   for (const [id, sr] of Object.entries(doc.series || {})) if (Array.isArray(sr) && sr.length > (history.items?.[id]?.length || 0)) (history.items ||= {})[id] = sr;
+  const priorTrace = history.observationTrace;
   const priorDeals = history.timingDays;
   history = withReadings(history, cands, today);
 
@@ -366,6 +368,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (priorDeals) history.timingDays = priorDeals;
     console.error("shelf timing: no update, check history");
   }
+  history.observationTrace = traceShelf(priorTrace,cands,picks,verdicts,reawakeRead,today);
   writeFileSync(process.env.SHELF_HISTORY_OUT || "shelf-history.json", JSON.stringify(history));
   const report = {
     day: today,
