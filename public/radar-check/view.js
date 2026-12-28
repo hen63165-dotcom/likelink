@@ -1,4 +1,4 @@
-import {replay,summary,sealed} from "./measure.js";
+import {replay,summary,sealed,selective} from "./measure.js";
 const el=id=>document.getElementById(id);
 const ratio=(a,b)=>b?"⁦"+a+"/"+b+" ("+(100*a/b).toFixed(1)+"%)⁩":"אין נתונים";
 const row=(target,values,main=false)=>{
@@ -6,6 +6,33 @@ const row=(target,values,main=false)=>{
   if(main)tr.dataset.main="";
   for(const value of values)tr.insertCell().textContent=value;
 };
+const pct=(hits,n)=>n?(100*hits/n).toFixed(1)+"%":"—";
+function showGate(records){
+  const value=el("threshold").value;
+  const threshold=value==="adaptive"?value:Number(value);
+  const result=selective(records,threshold);
+  const {n,hits,rank,quiet,warmup,avoided,missed,unique,firstHits,wins,losses}=result;
+  const days=records.length,active=days-quiet;
+  el("precision").textContent=pct(hits,n);
+  el("control").textContent=pct(rank,n);
+  el("fraction").textContent=n?hits+" מתוך "+n:"אין בחירות";
+  el("controlN").textContent=n?rank+" מתוך "+n:"אין השוואה";
+  el("paired").textContent=n?"המסנן ניצח ב־"+wins+" בקרים, הפסיד ב־"+losses+" וסיים בתיקו ב־"+(active-wins-losses)+".":"אף מוצר לא עבר את הסף. אי אפשר לחשב דיוק.";
+  el("coverageLabel").textContent="בקרים עם בחירה · "+active+" מתוך "+days;
+  el("coverage").value=active/days;
+  el("silence").textContent=quiet+" בקרים ללא בחירה, מהם "+warmup+" בקרים של איסוף נתונים.";
+  el("trade").textContent="בהשוואה לכל בחירות המחקר לפני סינון, המסנן חסך "+avoided+" בחירות שגויות וגם ויתר על "+missed+" הצלחות.";
+  el("unique").textContent=unique?"כשסופרים רק את הפעם הראשונה שבה כל מוצר נבחר, התקבלו "+firstHits+" הצלחות מתוך "+unique+" מוצרים שונים.":"";
+  el("cuts").replaceChildren();
+  for(const t of ["adaptive",0.3,0.5,0.7]){
+    const v=selective(records,t);
+    row("cuts",[t==="adaptive"?"מתעדכן":t.toFixed(2),v.n?v.hits+"/"+v.n:"—",v.n?v.rank+"/"+v.n:"—",(days-v.quiet)+"/"+days],t===threshold);
+  }
+  el("gatedDays").replaceChildren();
+  for(const d of [...result.daily].reverse()){
+    row("gatedDays",[d.date,d.n?d.hits+"/"+d.n:"—",d.n?d.rank+"/"+d.n:"—",d.warmup?"איסוף":d.n?"בחירה":"המתנה"]);
+  }
+}
 async function read(name){
   const r=await fetch("../radar/"+name+".json",{cache:"no-store"});
   if(!r.ok)throw Error();
@@ -32,6 +59,8 @@ try{
       "מבחן סימן דו־צדדי ⁦p = "+Number(d.p.toPrecision(4))+"⁩. הסף שנקבע הוא 0.05."]){
       const p=document.createElement("p");p.textContent=text;el("locked").append(p);
     }
+    el("threshold").onchange=()=>showGate(records);
+    showGate(records);
     const s=summary(records,20);
     el("scope").textContent="סף עלייה של "+(h===3?10:25)+"% בתוך "+h+" ימים. בקובץ "+s.rows.toLocaleString("en-US")+" תצפיות על פני "+s.days+" בקרים.";
     el("rows").replaceChildren();el("daily").replaceChildren();
