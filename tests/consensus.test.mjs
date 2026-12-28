@@ -59,3 +59,15 @@ test("only a precommitted selection can score, with day three preferred, and sha
   plan.picks.reverse();
   assert.throws(()=>grade(plan,seal,items,finish));
 });
+
+test("public summary allows totals only and rejects private fields",async()=>{
+  const {validateSummary}=await import("../public/radar-check/forward.js");
+  const {latest,...counts}=monitor([archive]);
+  const {day,run,duels}=latest;
+  const ok={latest:{day,run,duels},...counts};
+  assert.equal(validateSummary(ok).graded,0);
+  assert.throws(()=>validateSummary({...ok,latest}));
+  assert.throws(()=>validateSummary({...ok,secret:"internal"}));
+  assert.throws(()=>validateSummary({...ok,hits:1}));
+  assert.throws(()=>validateSummary({...ok,latest:{day,run,duels,items:["private"]}}));
+});

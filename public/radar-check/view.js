@@ -73,12 +73,12 @@ function drawForward(){
   el("forward").hidden=false;
 }
 async function loadForward(){
-  const {monitor,archive,compare}=await import("./forward.js");
+  const {monitor,archive,compare,validateSummary}=await import("./forward.js");
   let report;
   try{
-    const response=await fetch("./forward.json",{cache:"no-store"});
+    const response=await fetch("../radar/sure.json",{cache:"no-store"});
     if(!response.ok)throw Error();
-    report=monitor(await response.json());
+    report=validateSummary((await response.json()).agreement);
   }catch{report=monitor([archive]);usingArchive=true;}
   evidence={report,compare};
   drawForward();

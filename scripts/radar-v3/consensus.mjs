@@ -1,10 +1,10 @@
 // Forward observation only. No access to any sender, no edits to either book.
 // Pre-registered 30 UTC mornings. One final reading on D+4. Never backfill.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
-import { openAny, stateKeys } from "../catalog/radar-state.mjs";
+import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { dayNum, dayStr, rowsOf } from "../../radar-v3/lib/missLab.js";
 import { duelVerdict, MISS_DUEL, latestDay } from "../../radar-v3/lib/missDuel.js";
 import { LEARN_DUEL } from "../../radar-v3/lib/learnDuel.js";
@@ -79,9 +79,13 @@ if(import.meta.url===pathToFileURL(process.argv[1]||"").href){
     const day=new Date().toISOString().slice(0,10);
     const dir=process.argv[2], keys=stateKeys(process.env);
     const read=name=>JSON.parse(openAny(readFileSync(join("hunter-out",name+".enc")),keys).files[name+".json"]);
-    const prior=process.argv[3]?JSON.parse(readFileSync(process.argv[3],"utf8")):null;
+    const prev=join(dir,"duel-check-"+dayStr(dayNum(day)-4)+".enc");
+    const prior=existsSync(prev)?JSON.parse(openAny(readFileSync(prev),keys).files["counts.json"]):null;
     const data=snapshot(read("missduel"),read("learnduel"),JSON.parse(readFileSync("hunter-in/items.json","utf8")),day,prior,process.env.GITHUB_RUN_ID);
-    writeFileSync(join(dir,"duel-check-"+day+".json"),JSON.stringify(data),{flag:"wx"});
+    const raw=JSON.stringify(data);
+    const encrypted=sealStrong({"counts.json":raw},keys[0].key);
+    ok(openAny(encrypted,keys).files["counts.json"]===raw);
+    writeFileSync(join(dir,"duel-check-"+day+".enc"),encrypted,{flag:"wx"});
     console.log("Forward evidence",day,data.today?.hash??"outside enrollment",data.final??"no paired grade");
   }catch{
     console.error("No forward evidence written. Check both histories and the dated receipt.");

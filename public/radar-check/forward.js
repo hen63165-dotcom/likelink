@@ -59,3 +59,16 @@ export function monitor(input){
   const delta=tally.hits-tally.baseline;
   return {latest:records.at(-1),...tally,low:delta-tally.otherUnread+tally.shared,high:delta+tally.unread-tally.shared};
 }
+
+export function validateSummary(data){
+  const fields="selected graded quiet slots hits baseline unread otherUnread shared";
+  exact(data,"latest low high "+fields);
+  const {latest,selected,graded,quiet,slots,hits,baseline,unread,otherUnread,shared,low,high}=data;
+  exact(latest,"day run duels");
+  requireValid(typeof latest.run==="string"&&typeof latest.day==="string");
+  monitor([{...latest,today:null,final:null}]);
+  requireValid(fields.split(" ").every(k=>count(data[k])) && selected<=30 && graded<=selected && quiet<=selected &&
+    slots<=graded*5 && hits+unread<=slots && baseline+otherUnread<=slots &&
+    shared<=Math.min(unread,otherUnread) && low===hits-baseline-otherUnread+shared && high===hits-baseline+unread-shared);
+  return data;
+}
