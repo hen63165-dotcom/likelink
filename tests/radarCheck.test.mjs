@@ -36,3 +36,39 @@ test("a later label cannot change earlier selections",()=>{
   b.cases.at(-1)[8]=1;
   assert.deepEqual(replay(a,3).slice(0,-1),replay(b,3).slice(0,-1));
 });
+
+import {positions, selective} from "../public/radar-check/measure.js";
+test("threshold excludes unconfirmed momentum, sparse history and unavailable scores",()=>{
+  const good={id:"7",score:.5,confirmed:true,mornings:3};
+  const list=[good,{...good,score:null},{...good,mornings:2},{...good,confirmed:false},{...good,score:.49}];
+  assert.deepEqual(positions(list,.5),[0]);
+  assert.deepEqual(positions(list,"adaptive"),[]);
+  assert.deepEqual(positions(list,"adaptive",.5),[0]);
+  assert.throws(()=>positions(list,0));
+});
+test("count matching, first appearances, withheld hits and silence use different denominators",()=>{
+  const rec={date:"2026-11-01",training:800,k:3,baseline:[0,1,0],research:[0,1,1],
+    signals:[.6,.3,.1].map((score,i)=>({score,id:String(i),confirmed:true,mornings:3}))};
+  const rows=[rec,{...rec,date:"2026-11-02",research:[1,0,1]}];
+  const result=selective(rows,.5);
+  assert.deepEqual([result.n,result.hits,result.rank,result.avoided,result.missed],[2,1,0,1,3]);
+  assert.deepEqual([result.unique,result.firstHits,result.quiet],[1,0,0]);
+  const none=selective(rows,.7);
+  assert.equal(none.accuracy,null);
+  assert.equal(none.quiet,2);
+  assert.equal(none.wins,0);
+});
+test("adaptive threshold excludes today and future labels, even when the pool is reordered",()=>{
+  const d=sample();
+  for(let i=9;i<=14;i++) for(const x of d.cases.slice(0,100)){
+    const y=[...x];y[1]="2026-11-"+String(i).padStart(2,"0");d.cases.push(y);
+  }
+  d.at="2026-11-20";
+  const before=replay(d,3);
+  assert.equal(before[11].cutoff,null);
+  assert.ok(before[12].cutoff>0);
+  for(const x of d.cases)if(x[1]>="2026-11-10"){x[8]=1-x[8]; x[7]=x[8]?115:100;}
+  const after=replay({...d,cases:d.cases.reverse()},3);
+  assert.deepEqual(after.map(x=>x.signals),before.map(x=>x.signals));
+  assert.deepEqual(after.map(x=>x.cutoff),before.map(x=>x.cutoff));
+});
