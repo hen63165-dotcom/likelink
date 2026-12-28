@@ -38,6 +38,52 @@ async function read(name){
   if(!r.ok)throw Error();
   return r.json();
 }
+let evidence,usingArchive=false,activeH=3;
+function drawForward(){
+  if(!evidence)return;
+  const {report:r,compare}=evidence;
+  const latest=r.latest;
+  el("forwardDate").textContent=(usingArchive?"תמצית ארכיון · ":"דוח מצטבר עד ")+latest.day+" · "+activeH+" ימים · 20 בחירות בכל צד לבוקר";
+  el("run").href="https://github.com/hen63165-dotcom/likelink/actions/runs/"+latest.run;
+  const root=el("duels");
+  root.replaceChildren();
+  const append=(container,tag,text,css="")=>{
+    const node=document.createElement(tag);
+    node.className=css; node.textContent=text;container.append(node);return node;
+  };
+  latest.duels[activeH===3?0:1].forEach((v,index)=>{
+    const {low,high,relative,needed,maxRelative}=compare(v);
+    const card=append(root,"div","","pair");
+    append(card,"h3",index?"מודל לומד":"סינון דעיכה וזינוקים");
+    if(!v.mornings){append(card,"p","עדיין אין בקרים מדורגים בטווח הזה.");return;}
+    const grid=append(card,"div","","metrics");
+    for(const [name,n,k] of [["שיטת הניסוי",v.hits,v.of],["הדירוג הפשוט",v.rankHits,v.rankOf]]){
+      const col=append(grid,"div","");
+      append(col,"small",name);append(col,"strong",pct(n,k));append(col,"small",n+" מתוך "+k);
+    }
+    const signed=n=>"⁦"+(n>0?"+":"")+n+"⁩";
+    append(card,"b",relative===null?"אין בסיס לחישוב שיפור יחסי":"שינוי יחסי ⁦"+(relative>0?"+":"")+relative.toFixed(1)+"%⁩");
+    append(card,"small","בקרים מדורגים — "+v.mornings+". נדרשים לפחות 10 ומבחן מובהקות. ניצחונות "+v.won+" · הפסדים "+v.lost+" · תיקו "+v.tied+".");
+    append(card,"p","מדידות חסרות — "+v.unread+" בשיטה ו־"+v.rankUnread+" בדירוג. הפער האפשרי במספר ההצלחות נע בין "+signed(low)+" ל־"+signed(high)+".");
+    if(needed!==null)append(card,"small",needed>v.of?"לשיפור יחסי של 99% נדרשות "+needed+" הצלחות מתוך "+v.of+". גם עם הצלחה בכל המדידות, השיפור המרבי מול הדירוג הזה הוא "+maxRelative.toFixed(1)+"%.":"לשיפור יחסי של 99% נדרשות לפחות "+needed+" הצלחות מתוך "+v.of+".");
+  });
+  el("agreement").textContent=activeH===3?
+    "מבחן ההסכמה הנפרד · "+r.selected+" מתוך 30 בקרים נרשמו, מהם "+r.quiet+" ללא בחירה. בקרים שנבדקו — "+r.graded+". "+
+    (r.slots?"הצלחות מאומתות מתוך "+r.slots+" מקומות בכל צד — "+r.hits+" מול "+r.baseline+" בדירוג. מדידות חסרות — "+r.unread+" מול "+r.otherUnread+". טווח פער ההצלחות ⁦"+r.low+" … "+r.high+"⁩.":"טרם נמדדו בחירות."):"מבחן ההסכמה הנפרד בודק שלושה ימים בלבד.";
+  el("forward").hidden=false;
+}
+async function loadForward(){
+  const {monitor,archive,compare,validateSummary}=await import("./forward.js");
+  let report;
+  try{
+    const response=await fetch("../radar/sure.json",{cache:"no-store"});
+    if(!response.ok)throw Error();
+    report=validateSummary((await response.json()).agreement);
+  }catch{report=monitor([archive]);usingArchive=true;}
+  evidence={report,compare};
+  drawForward();
+}
+loadForward().catch(()=>{el("forward").hidden=true;});
 try{
   const [board,data]=await Promise.all([read("board"),read("backtest")]);
   const date=board.at.slice(0,10);
@@ -47,6 +93,7 @@ try{
   if(age>36*3600000||age<0)el("warning").textContent="יש לבדוק את תאריך הלוח. התוצאות מוצגות כארכיון בלבד.";
   el("status").textContent="לוח מ־"+date+" · כל המספרים מחושבים מהקבצים הציבוריים";
   function render(h){
+    activeH=h;drawForward();
     for(const b of document.querySelectorAll("button")) b.setAttribute("aria-pressed",String(Number(b.dataset.h)===h));
     const {blind:{leader,rank,duel:d},records}=cache.get(h);
     el("locked").replaceChildren();

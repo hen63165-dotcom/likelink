@@ -258,15 +258,18 @@ jobs:
       # picks, from the radar's own readings (read only, no network). The sheet's SHA-256 is printed here before any
       # outcome; graded at 3 and 7 days. Look only, encrypted; only a morning run keeps it.
       - name: The miss duel
+        id: miss_duel
         if: ${{ !contains(github.event.head_commit.message, '[probe]') && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
-          MISS_DUEL_WRITE: ${{ github.event_name != 'push' && '1' || '' }}
+          MISS_DUEL_WRITE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && '1' || '' }}
         run: |
-          gh release download radar-v3 --dir hunter-out --pattern missduel.enc --clobber || echo "miss duel: no file of its own yet"
+          set -euo pipefail
+          gh release download radar-v3 --dir hunter-out --pattern missduel.enc --clobber
+          test -s hunter-out/missduel.enc
           node scripts/radar-v3/miss-duel.mjs hunter-in hunter-out
           if [ "$MISS_DUEL_WRITE" = "1" ] && [ -s hunter-out/missduel.enc ]; then
             gh release upload radar-v3 hunter-out/missduel.enc --clobber
@@ -276,6 +279,7 @@ jobs:
       # the radar's own readings (read only). The sheet's SHA-256 is printed here before any outcome; look only,
       # encrypted; only main's morning run keeps it.
       - name: The learn duel
+        id: learn_duel
         if: ${{ !contains(github.event.head_commit.message, '[probe]') && (github.event_name != 'schedule' && inputs.pass != 'recovery') }}
         continue-on-error: true
         timeout-minutes: 8
@@ -285,13 +289,36 @@ jobs:
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
           LEARN_DUEL_WRITE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && '1' || '' }}
         run: |
-          gh release download radar-v3 --dir hunter-out --pattern learnduel.enc --clobber || echo "learn duel: no file of its own yet"
+          set -euo pipefail
+          gh release download radar-v3 --dir hunter-out --pattern learnduel.enc --clobber
+          test -s hunter-out/learnduel.enc
           pip install --quiet scikit-learn==1.5.2
           python3 scripts/radar-v3/learn-eval.py sheet hunter-in "$RUNNER_TEMP/learn-sheet.json"
           node scripts/radar-v3/learn-duel.mjs hunter-in hunter-out "$RUNNER_TEMP/learn-sheet.json"
           if [ "$LEARN_DUEL_WRITE" = "1" ] && [ -s hunter-out/learnduel.enc ]; then
             gh release upload radar-v3 hunter-out/learnduel.enc --clobber
           fi
+      - name: Preserve encrypted records of the agreement trial
+        if: ${{ github.ref == 'refs/heads/main' && steps.miss_duel.outcome == 'success' && steps.learn_duel.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          set -euo pipefail
+          day=$(date -u +%F)
+          if [[ "$day" < "2026-12-29" ]]; then exit 0; fi
+          mkdir -p hunter-out/agreement
+          assets=$(gh release view radar-v3 --json assets --jq '.assets[].name')
+          if grep -q '^duel-check-' <<< "$assets"; then
+            gh release download radar-v3 -D hunter-out/agreement -p 'duel-check-????-??-??.enc'
+          fi
+          if [[ "$day" > "2027-01-31" || -f "hunter-out/agreement/duel-check-$day.enc" ]]; then touch hunter-out/agreement/confirmed; exit 0; fi
+          node scripts/radar-v3/consensus.mjs hunter-out/agreement
+          gh release upload radar-v3 hunter-out/agreement/duel-check-$day.enc
+          touch hunter-out/agreement/confirmed
       # 🎯 "The radar is sure" (src/lib/radar/sureVoice.js; the owner, 23.12): the frozen radar's own sealed 3-day chances
       # at 50% and over (read only, no network). An open call stays in the encrypted book; the public file carries
       # counts and grading days, and names a call only once it is graded, hit or miss. Main's morning run keeps it.
@@ -304,7 +331,9 @@ jobs:
           RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
           SURE_WRITE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && '1' || '' }}
         run: |
-          gh release download radar-v3 --dir hunter-out --pattern sure.enc --clobber || echo "sure: no file of its own yet"
+          set -euo pipefail
+          gh release download radar-v3 --dir hunter-out --pattern sure.enc --clobber
+          test -s hunter-out/sure.enc
           gh release download radar --dir hunter-in --pattern backtest-public.json --clobber || echo "sure: no public cases"
           node scripts/radar-v3/sure.mjs hunter-in hunter-out
           if [ "$SURE_WRITE" = "1" ] && [ -s hunter-out/sure.enc ] && [ -s hunter-out/sure-public.json ]; then

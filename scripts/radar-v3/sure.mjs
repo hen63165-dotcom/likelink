@@ -12,7 +12,7 @@ import { SURE, addSure, gradeSure, sureLookBack, sureOpen, surePublic } from "..
 const readJson = (p, f) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return f; } };
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
 
-function main() {
+async function main() {
   const [stateDir = "hunter-in", outDir = "hunter-out"] = process.argv.slice(2);
   const write = process.env.SURE_WRITE === "1";
   const keys = stateKeys(process.env);
@@ -31,6 +31,14 @@ function main() {
   // A name is shown only when the identity check passes the whole title; else the item number alone.
   const nameOf = (id) => { const t = pool[id]?.title; return t && !identityRefusal(t) ? freshPhrase(t) || null : null; };
   const doc = surePublic(book, day, { nameOf, look: sureLookBack(readJson(join(stateDir, "backtest-public.json"), null)) });
+  // Only the validated aggregate counters travel with the existing public report.
+  const dir=join(outDir,"agreement");
+  if(existsSync(join(dir,"confirmed"))) {
+    try {
+      const {collect}=await import("./collect-duels.mjs");
+      doc.agreement=collect(dir,keys);
+    } catch {console.log("::warning::agreement counts unavailable");}
+  }
   writeFileSync(join(outDir, "sure-public.json"), `${JSON.stringify(doc)}\n`);
   const open = sureOpen(promise.open);
   const g = (book.calls || []).filter((c) => c.grade);
@@ -42,4 +50,4 @@ function main() {
   writeFileSync(file, sealed);
   console.log(`sure: kept (${book.calls.length} calls, encrypted)`);
 }
-if (import.meta.url === `file://${process.argv[1]}`) { try { main(); } catch (e) { console.log(`sure: stopped (${String(e.message).slice(0, 80)})`); } }
+if (import.meta.url === `file://${process.argv[1]}`) { try { await main(); } catch (e) { console.log(`sure: stopped (${String(e.message).slice(0, 80)})`); } }
