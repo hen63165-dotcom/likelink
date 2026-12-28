@@ -433,5 +433,5 @@ jobs:
             fi
           done
           node scripts/radar-v3/steady.mjs "$dir" "$day" > "$dir/counts"
-          gh release upload radar-v3 "$dir/$asset"
+          gh release upload radar-v3 "$dir/steady-v1-$day".enc
           cat "$dir/counts"
