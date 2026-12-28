@@ -6,10 +6,22 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
-import { addSheet, duelLines, duelSheet, duelText, gradeBook, latestDay, pruneBook } from "../../radar-v3/lib/missDuel.js";
+import { cleanSheet } from "../../radar-v3/lib/learnDuel.js";
+import { MISS_DUEL, addSheet, duelLines, duelSheet, duelText, gradeBook, latestDay, pruneBook } from "../../radar-v3/lib/missDuel.js";
 
 export const MISS_DUEL_FILE = "missduel.enc";
 const readJson = (p, f) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return f; } };
+
+// Existing production history must never be bootstrapped from an unsuccessful download.
+export function checkMissHistory(book,day) {
+  const dates=Object.keys(book?.sheets??{}).sort();
+  if(book?.v!==MISS_DUEL.version || !dates.length || dates.at(-1)>day) throw Error("missing or newer history");
+  for(const d of dates){
+    const s=book.sheets[d];
+    if(!cleanSheet(s,d,{rules:MISS_DUEL}) || createHash("sha256").update(duelText(s)).digest("hex")!==s.hash)
+      throw Error("invalid miss sheet");
+  }
+}
 
 function main() {
   const [stateDir = "hunter-in", outDir = "hunter-out"] = process.argv.slice(2);
@@ -18,11 +30,13 @@ function main() {
   const file = join(outDir, MISS_DUEL_FILE);
   let book = {};
   if (existsSync(file)) {
-    try { book = JSON.parse(openAny(readFileSync(file), keys).files["missduel.json"] || "{}"); } catch (e) { console.log(`miss duel: the earlier file did not open (${String(e.message).slice(0, 60)}); nothing written`); return; }
+    book=JSON.parse(openAny(readFileSync(file),keys).files["missduel.json"]);
   }
   const items = readJson(join(stateDir, "items.json"), {});
   const day = latestDay(items);
-  if (!day) { console.log("miss duel: the radar's readings were not found; nothing written"); return; }
+  if (!day) throw Error("missing readings");
+  const publishing=write && process.env.GITHUB_ACTIONS==="true";
+  if(publishing) checkMissHistory(book,day);
   book = gradeBook(pruneBook(book, day), items);
   if (book.sheets?.[day]) console.log(`miss duel: the sheet of ${day} already stands (sha256 ${book.sheets[day].hash})`);
   else {
@@ -36,6 +50,7 @@ function main() {
   }
   for (const l of duelLines(book)) console.log(l);
   if (!write) return;
+  if(publishing) checkMissHistory(book,day);
   const text = JSON.stringify(book);
   const sealed = sealStrong({ "missduel.json": text }, keys[0].key);
   if (openAny(sealed, keys).files["missduel.json"] !== text) throw new Error("miss duel file did not survive its own seal");
@@ -43,4 +58,9 @@ function main() {
   console.log(`miss duel: kept (${Object.keys(book.sheets || {}).length} sheets, encrypted)`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) { try { main(); } catch (e) { console.log(`miss duel: stopped (${String(e.message).slice(0, 80)})`); } }
+if (import.meta.url === `file://${process.argv[1]}`) {
+  try { main(); } catch {
+    console.error("miss duel: stopped before upload, check saved history and readings");
+    process.exitCode=1;
+  }
+}

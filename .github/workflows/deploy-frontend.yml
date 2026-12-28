@@ -215,6 +215,13 @@ jobs:
           gh release download radar-v3 --pattern early-public.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/early-public.json dist/radar/early.json && node scripts/radar-v3/receipts.mjs page dist/radar/early.json dist/early.html || echo "::notice::no early receipts yet"
           # 🎯 "The radar is sure" (src/lib/radar/sureVoice.js): open calls as counts, graded calls opened.
           gh release download radar-v3 --pattern sure-public.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/sure-public.json dist/radar/sure.json || echo "::notice::no sure calls yet"
+          # The dated, count-only receipts are optional. Never copy encrypted books.
+          proof=$(mktemp -d)
+          if gh release download radar-v3 --pattern 'duel-check-????-??-??.json' --dir "$proof"; then
+            node scripts/radar-v3/collect-duels.mjs "$proof" dist/radar-check/forward.json || echo "::warning::invalid duel receipts"
+          else
+            echo "::notice::no agreement receipts available"
+          fi
           # 📖 The public decision record (research/lib/decisionPublic.js; the owner, 22.12): the sealed price advice,
           # every morning's fingerprint and its final grades in counts, as a file (/decisions.json) and a page (/decisions).
           gh release download product-memory --pattern decision-public.json --dir /tmp/radar-pub --clobber && cp /tmp/radar-pub/decision-public.json dist/radar/decisions.json && node scripts/research/decision-proof.mjs page dist/radar/decisions.json dist/decisions.html || echo "::notice::no decision record yet"

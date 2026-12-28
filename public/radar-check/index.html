@@ -19,6 +19,14 @@ select{font:inherit;width:100%;border:1px solid #83aaa5;border-radius:10px;paddi
 #experiment .muted{color:#435f65;font-size:15px}
 #trade{padding:12px 14px;border-right:3px solid #af7229;background:#fff7e9;border-radius:6px}
 @media(max-width:390px){#experiment td,#experiment th{font-size:13px;padding:8px 2px}}
+#forward{border-top:4px solid #007658}
+#forward h3{font-size:18px;margin-bottom:.3rem}
+#forward .pair{border-bottom:1px solid #d5e1df;padding:.5rem 0 1rem}
+#forward .pair:last-child{border:none}
+#forward small{display:block;margin:.45rem 0;color:#465f64}
+#forward .metrics{margin:10px 0}
+#forward details{padding:0;border:0}
+#forward [dir=ltr]{unicode-bidi:isolate}
 </style>
 <main>
 <header><strong dir="ltr">LikeLink / Radar</strong><a href="https://likelink.ai/radar">לרדאר</a></header>
@@ -28,7 +36,19 @@ select{font:inherit;width:100%;border:1px solid #83aaa5;border-radius:10px;paddi
 <div hidden id="results">
 <div role="group" aria-label="משך התחזית"><button type="button" aria-pressed="true" data-h="3">3 ימים</button> <button type="button" aria-pressed="false" data-h="7">7 ימים</button></div>
 <div aria-live="polite">
-<section class="primary"><h2>המבחן שננעל מראש</h2><div id="locked"></div></section>
+<section id="forward" hidden>
+<span class="tag">מבחנים שננעלו לפני המדידה</span>
+<h2>כמה הצלחות נוספו מול הדירוג הפשוט?</h2>
+<small id="forwardDate"></small>
+<div id="duels"></div>
+<p id="agreement"></p>
+<details><summary>איך נמדד השיפור?</summary>
+<p>השיפור היחסי הוא היחס בין אחוזי ההצלחה שנמדדו, פחות אחד. שיפור של 99% פירושו כמעט הכפלה של שיעור ההצלחה. היעד מחושב לפי אותו מספר קריאות תקינות. טווח הפער מתייחס לכל הבחירות, כולל האפשרות שכל המדידות החסרות יפעלו לטובת צד אחד.</p>
+<p>מבחן ההסכמה נמשך מ־29.12.2026 עד 27.1.2027 ובוחן עלייה של 10% בשלושה ימים. נבחרים עד חמישה מוצרים שמופיעים בשתי הרשימות, לפי המיקום החלש מבין השניים ואז סכום המיקומים. כל בוקר מושווה לאותו מספר בחירות מראש הדירוג הפשוט. מחכים יום נוסף רק אם המדידה השלישית חסרה. ימים חסרים אינם נחשבים להצלחה.</p>
+</details>
+<a id="run">יומן הריצה ב־GitHub</a>
+</section>
+<section class="primary"><h2>המבחן הנעול במדגם הנפרד</h2><div id="locked"></div></section>
 <section id="experiment">
 <span class="tag">ניסוי על נתוני עבר</span>
 <h2>מתי כדאי לוותר על המלצה?</h2>
