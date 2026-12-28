@@ -410,3 +410,28 @@ jobs:
           AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
         run: |
           curl -sS -m 15 -o /dev/null -w 'release %{http_code}\n' -X POST -H "authorization: Bearer $AUTOPILOT_SECRET" -H 'content-type: application/json' --data '{"holder":"hunter","release":true}' 'https://vjitiuirqfysexsxdxqx.supabase.co/functions/v1/api/store?mode=keys&op=store-lease' || true
+      - name: Record independent steady growth picks and due outcomes
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && steps.miss_duel.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOPILOT_SECRET: ${{ secrets.AUTOPILOT_SECRET }}
+          RADAR_STATE_KEY: ${{ secrets.RADAR_STATE_KEY }}
+        run: |
+          set -euo pipefail
+          day=$(date -u +%F)
+          if [[ "$day" < "2026-12-29" || "$day" > "2027-03-06" ]]; then exit 0; fi
+          dir=$(mktemp -d)
+          assets=$(gh release view radar-v3 --json assets --jq '.assets[].name')
+          asset="steady-v1-$day.enc"
+          if grep -Fxq "$asset" <<< "$assets"; then echo "Already recorded $day"; exit 0; fi
+          for offset in 4 8; do
+            old="steady-v1-$(date -u -d "$day $offset days ago" +%F).enc"
+            if grep -Fxq "$old" <<< "$assets"; then
+              gh release download radar-v3 -D "$dir" -p "$old"
+            fi
+          done
+          node scripts/radar-v3/steady.mjs "$dir" "$day" > "$dir/counts"
+          gh release upload radar-v3 "$dir/steady-v1-$day".enc
+          cat "$dir/counts"
