@@ -52,7 +52,7 @@ function drawForward(){
     node.className=css; node.textContent=text;container.append(node);return node;
   };
   latest.duels[activeH===3?0:1].forEach((v,index)=>{
-    const {low,high,relative,needed}=compare(v);
+    const {low,high,relative,needed,maxRelative}=compare(v);
     const card=append(root,"div","","pair");
     append(card,"h3",index?"מודל לומד":"סינון דעיכה וזינוקים");
     if(!v.mornings){append(card,"p","עדיין אין בקרים מדורגים בטווח הזה.");return;}
@@ -65,7 +65,7 @@ function drawForward(){
     append(card,"b",relative===null?"אין בסיס לחישוב שיפור יחסי":"שינוי יחסי ⁦"+(relative>0?"+":"")+relative.toFixed(1)+"%⁩");
     append(card,"small","בקרים מדורגים — "+v.mornings+". נדרשים לפחות 10 ומבחן מובהקות. ניצחונות "+v.won+" · הפסדים "+v.lost+" · תיקו "+v.tied+".");
     append(card,"p","מדידות חסרות — "+v.unread+" בשיטה ו־"+v.rankUnread+" בדירוג. הפער האפשרי במספר ההצלחות נע בין "+signed(low)+" ל־"+signed(high)+".");
-    if(needed!==null)append(card,"small",needed>v.of?"לשיפור יחסי של 99% נדרשות "+needed+" הצלחות מתוך "+v.of+". היעד אינו אפשרי במכנה הנוכחי.":"לשיפור יחסי של 99% נדרשות לפחות "+needed+" הצלחות מתוך "+v.of+".");
+    if(needed!==null)append(card,"small",needed>v.of?"לשיפור יחסי של 99% נדרשות "+needed+" הצלחות מתוך "+v.of+". גם עם הצלחה בכל המדידות, השיפור המרבי מול הדירוג הזה הוא "+maxRelative.toFixed(1)+"%.":"לשיפור יחסי של 99% נדרשות לפחות "+needed+" הצלחות מתוך "+v.of+".");
   });
   el("agreement").textContent=activeH===3?
     "מבחן ההסכמה הנפרד · "+r.selected+" מתוך 30 בקרים נרשמו, מהם "+r.quiet+" ללא בחירה. בקרים שנבדקו — "+r.graded+". "+

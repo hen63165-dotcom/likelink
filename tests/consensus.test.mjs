@@ -19,6 +19,11 @@ test("20 slots per side are accounted for, and relative growth cannot be confuse
   const [a,b]=out.latest.duels[0].map(compare);
   assert.deepEqual([a.low,a.high,b.low,b.high,a.needed],[1,7,0,6,18]);
   assert.equal(a.relative.toFixed(1),"44.4");
+  assert.equal(a.maxRelative.toFixed(1),"88.9");
+  assert.equal(compare({...archive.duels[0][0],rankHits:0}).maxRelative,null);
+  const half=compare({...archive.duels[0][0],rankOf:20,rankUnread:0,rankHits:10});
+  assert.equal(half.maxRelative,100);
+  assert.equal(half.needed,17);
   assert.equal(compare(archive.duels[1][0]).relative,null);
   assert.throws(()=>monitor([{...archive,items:list()}]));
   assert.throws(()=>monitor([archive,archive]));

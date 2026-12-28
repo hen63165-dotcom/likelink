@@ -14,6 +14,7 @@ export function compare(v){
   const delta=v.hits-v.rankHits;
   return {low:delta-v.rankUnread,high:delta+v.unread,
     relative:v.of&&v.rankHits?100*(v.hits*v.rankOf/(v.rankHits*v.of)-1):null,
+    maxRelative:v.of&&v.rankHits?100*(v.rankOf-v.rankHits)/v.rankHits:null,
     needed:v.rankHits&&v.of?Math.ceil(199*v.rankHits*v.of/(100*v.rankOf)):null};
 }
 
