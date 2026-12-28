@@ -57,6 +57,7 @@ export function privateMessage(product) {
 /** Which comments to answer now (pure: the decision, not the sending). */
 export function plan({ media = [], products = [], ownUsername = "", now = Date.now(), origin = PRODUCTION_ORIGIN }) {
   const out = [];
+  const seen = new Set();
   const cutoff = now - WINDOW_DAYS * 86_400_000;
   for (const m of media) {
     // A guide post answers "מדריך" with the site's free guide; a product post
@@ -66,10 +67,12 @@ export function plan({ media = [], products = [], ownUsername = "", now = Date.n
     if (!guide && (!product || !product.affiliateUrl)) continue;
     for (const c of m.comments || []) {
       if (out.length >= MAX_PER_RUN) return out;
-      if (!c.id || Date.parse(c.timestamp) < cutoff) continue;
+      const at = Date.parse(c.timestamp);
+      if (!c.id || seen.has(c.id) || !Number.isFinite(at) || at < cutoff || at > now) continue;
       if (String(c.username || "").toLowerCase() === ownUsername.toLowerCase()) continue;
       if (!asksForLink(c.text, guide ? [GUIDE_KEYWORD, ...KEYWORDS] : KEYWORDS)) continue;
       if ((c.replies || []).some((r) => String(r.username || "").toLowerCase() === ownUsername.toLowerCase())) continue; // handled
+      seen.add(c.id);
       out.push({ mediaId: m.id, commentId: c.id, productId: guide ? "guide" : product.id, message: guide ? guideMessage(origin) : privateMessage(product) });
     }
   }
@@ -86,10 +89,29 @@ function graph(token) {
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(30_000),
     });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok || json.error) throw new Error(`graph ${res.status} ${json.error?.code || ""} ${String(json.error?.message || "").slice(0, 160)}`);
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json || json.error) throw new Error(`graph ${res.status} request failed or unreadable`);
     return json;
   };
+}
+
+const receipt = value => (typeof value === "string" && !!value.trim()) || (Number.isSafeInteger(value) && value > 0);
+export async function replyStatus(api, userId, t) {
+  let accepted = false;
+  try {
+    const dm = await api(`${userId}/messages`, { method: "POST", body: { recipient: { comment_id: t.commentId }, message: { text: t.message } } });
+    if (!receipt(dm?.message_id)) return "PRIVATE_UNCONFIRMED";
+    accepted = true;
+    const reply = await api(`${t.commentId}/replies`, { method: "POST", body: { message: PUBLIC_REPLY } });
+    return receipt(reply?.id) ? "BOTH_ACCEPTED" : "PUBLIC_UNCONFIRMED";
+  } catch {
+    return accepted ? "PUBLIC_UNCONFIRMED" : "PRIVATE_UNCONFIRMED";
+  }
+}
+
+function rows(page) {
+  if (!Array.isArray(page?.data)) throw new Error("Instagram list unreadable");
+  return page.data;
 }
 
 async function main() {
@@ -97,40 +119,41 @@ async function main() {
   const userId = process.env.IG_USER_ID || "";
   const dry = process.argv.includes("--dry-run");
   summary(`## Instagram comment → DM · ${new Date().toISOString()}${dry ? " (dry run)" : ""}`);
-  if (!token || !userId) {
-    summary("REQUIRES_CONNECTION: add the IG_ACCESS_TOKEN and IG_USER_ID repository secrets. Nothing was sent.");
+  if (!token.trim() || !userId.trim()) {
+    const missing = [!token.trim() && "IG_ACCESS_TOKEN", !userId.trim() && "IG_USER_ID"].filter(Boolean);
+    summary("REQUIRES_CONNECTION: " + missing.join(", ") + ". Nothing was sent.");
+    if (!dry) process.exitCode = 1;
     return;
   }
   const products = JSON.parse(readFileSync(new URL("../../public/snapshot/kv.json", import.meta.url), "utf8")).keys["marketplace:products"] || [];
   const api = graph(token);
   const me = await api(`${userId}?fields=username`);
+  if (!me?.username) throw new Error("Instagram account not confirmed");
   const recent = await api(`${userId}/media?fields=id,caption,timestamp,permalink&limit=12`);
   const cutoff = Date.now() - WINDOW_DAYS * 86_400_000;
   const media = [];
-  for (const m of recent.data || []) {
+  for (const m of rows(recent)) {
     if (Date.parse(m.timestamp) < cutoff || !productForCaption(m.caption, products)) continue;
-    const comments = (await api(`${m.id}/comments?fields=id,text,timestamp,username&limit=50`)).data || [];
+    const comments = rows(await api(`${m.id}/comments?fields=id,text,timestamp,username&limit=50`));
     for (const c of comments) {
-      if (asksForLink(c.text)) c.replies = (await api(`${c.id}/replies?fields=id,username`)).data || [];
+      if (asksForLink(c.text, isGuidePost(m.caption) ? [GUIDE_KEYWORD, ...KEYWORDS] : KEYWORDS)) {
+        const replies = await api(`${c.id}/replies?fields=id,username`);
+        if (replies.paging?.next) throw new Error("Incomplete reply history");
+        c.replies = rows(replies);
+      }
     }
     media.push({ ...m, comments });
   }
   const todo = plan({ media, products, ownUsername: me.username || "" });
   summary(`Posts about a product (last ${WINDOW_DAYS} days): ${media.length} · comments asking for the link, not yet answered: ${todo.length}`);
-  let sent = 0;
+  if (dry) { summary("Dry run. Nothing was sent."); return; }
+  const counts = { BOTH_ACCEPTED: 0, PUBLIC_UNCONFIRMED: 0, PRIVATE_UNCONFIRMED: 0 };
   for (const t of todo) {
-    if (dry) { summary(`- would answer comment ${t.commentId} (${t.productId})`); continue; }
-    try {
-      const dm = await api(`${userId}/messages`, { method: "POST", body: { recipient: { comment_id: t.commentId }, message: { text: t.message } } });
-      if (!dm.message_id) throw new Error("no message_id");
-      await api(`${t.commentId}/replies`, { method: "POST", body: { message: PUBLIC_REPLY } });
-      sent += 1;
-      summary(`- SENT private reply ${dm.message_id} for comment ${t.commentId} (${t.productId})`);
-    } catch (e) {
-      summary(`- FAILED comment ${t.commentId}: ${String(e.message || e).slice(0, 200)}`);
-    }
+    const state = await replyStatus(api, userId, t);
+    counts[state]++;
+    if (state !== "BOTH_ACCEPTED") { process.exitCode = 1; break; }
   }
-  summary(`Done: ${sent} sent`);
+  summary(`Both accepted ${counts.BOTH_ACCEPTED} · private accepted, public uncertain ${counts.PUBLIC_UNCONFIRMED} · private uncertain ${counts.PRIVATE_UNCONFIRMED} · planned ${todo.length}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(String(e?.message || e)); process.exitCode = 1; });

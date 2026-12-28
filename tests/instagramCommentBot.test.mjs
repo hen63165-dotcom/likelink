@@ -72,3 +72,23 @@ test("a guide post answers 'מדריך' with the site's free guide, and only on 
   assert.match(todo[0].message, /https:\/\/hen63165-dotcom\.github\.io\/likelink\/guide\?utm_source=instagram&utm_medium=dm&utm_campaign=guide/);
   assert.match(todo[0].message, /#פרסומת/);
 });
+
+test("missing or future timestamps and duplicate comment IDs cannot plan a reply", () => {
+  const c = { id:"c", username:"demo", text:"רוצה", timestamp:iso(1) };
+  const comments = [c,c,{...c,id:"bad",timestamp:"?"},{...c,id:"future",timestamp:iso(-1)}];
+  const media=[{id:"m",caption:p.title,comments}];
+  assert.deepEqual(plan({media,products,ownUsername:"me",now}).map(x=>x.commentId),["c"]);
+});
+
+test("no public reply without a private receipt, and both acknowledgements are required", async () => {
+  const { replyStatus } = await import("../scripts/instagram/comment-bot.mjs");
+  for(const [dm,publicReply,state,n] of [
+    [{},{id:"x"},"PRIVATE_UNCONFIRMED",1],
+    [{message_id:"x"},{},"PUBLIC_UNCONFIRMED",2],
+    [{message_id:"x"},{id:"ok"},"BOTH_ACCEPTED",2]
+  ]) {
+    let requests=0;
+    assert.equal(await replyStatus(async()=>++requests===1?dm:publicReply,"demo",{commentId:"demo",message:"mock"}),state);
+    assert.equal(requests,n);
+  }
+});

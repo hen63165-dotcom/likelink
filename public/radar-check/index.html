@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>בדיקת ביצועי הרדאר · LikeLink</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f6f6;color:#15333b;font:17px/1.6 system-ui,sans-serif;margin:0}main{width:min(840px,93%);margin:2rem auto}header{display:flex;justify-content:space-between;align-items:center;gap:1rem}a{color:#075b65}h1{font-size:clamp(26px,5vw,39px);line-height:1.23;margin:.8rem 0}h2{font-size:21px;margin:0 0 .6rem}p{margin:.6rem 0}section,details{margin:1rem 0;background:white;border:1px solid #d5e1df;border-radius:18px;padding:clamp(14px,3vw,26px)}.primary{background:#123840;color:white}.primary b{color:#a1efce}button{font:inherit;border:1px solid #abc6c3;border-radius:12px;min-height:46px;padding:6px 16px;background:white;color:inherit;cursor:pointer}button[aria-pressed=true]{background:#066252;color:white}button:focus-visible,a:focus-visible{outline:3px solid #dc7912}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;font-size:clamp(14px,3vw,17px)}td,th{padding:10px 3px;border-bottom:1px solid #dbe6e4}td{direction:ltr}th{font-weight:600}small{font-size:15px}summary{cursor:pointer;font-weight:700}.tag{color:#006857;font-weight:700}footer{display:flex;flex-wrap:wrap;gap:20px}bdi{font-variant-numeric:tabular-nums}#status{font-size:15px}#warning{color:#893e00}tr[data-main]{background:#e8f4f1}
+</style>
+<main>
+<header><strong dir="ltr">LikeLink / Radar</strong><a href="https://likelink.ai/radar">לרדאר</a></header>
+<h1>האם הרדאר מקדים את הדירוג הפשוט?</h1>
+<p id="status" role="status">קורא את נתוני הבדיקה הציבוריים…</p>
+<p id="warning" role="alert"></p>
+<div hidden id="results">
+<div role="group" aria-label="משך התחזית"><button type="button" aria-pressed="true" data-h="3">3 ימים</button> <button type="button" aria-pressed="false" data-h="7">7 ימים</button></div>
+<div aria-live="polite">
+<section class="primary"><h2>המבחן שננעל מראש</h2><div id="locked"></div></section>
+<section><span class="tag">מחקר היסטורי · ניסוי נפרד</span><h2>כמה הצלחות אפשר היה להשיג?</h2>
+<p id="scope"></p>
+<table aria-label="הצלחות מתוך כל מקומות הבחירה"><thead><tr><th>בחירות<br>ביום</th><th>דירוג<br>פשוט</th><th>שיטה<br>ניסיונית</th><th>מקסימום<br>בדיעבד</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="cap"></p><p id="delta"></p>
+<small>התקרה מחושבת לפי מספר המוצרים שבאמת עלו בכל בוקר, עד למספר המקומות. השורות של בחירה אחת וחמש הן בדיקות עזר. השוואת ה־20 נשארת קבועה.</small>
+</section></div>
+<details><summary>איך בודקים את התוצאה?</summary>
+<p>מודד שינוי בספירת הזמנות מתגלגלת ל־30 יום באלי אקספרס. אין כאן מדידת רווח, מכירות בישראל או אמינות שרתים.</p>
+<p>המבחן הנעול מוצג במצטבר כפי שדווח בלוח. שיעורי ההצלחה מחושבים לפי הבחירות שנקראו בכל צד. מבחן הסימן משווה בקרים עם נתונים לשני הצדדים, בלי תיקו. מועד ההכרעה נקבע בפרוטוקול.</p>
+<p>במחקר ההיסטורי שתי השיטות מקבלות אותם מוצרים עם תוצאה ידועה, עד 20 בחירות או חמישית מהמאגר. בחירת המדגם והעיגול בקובץ הציבורי יכולים להשפיע על התוצאות. לא מחברים את הנתונים למבחן הנעול.</p>
+<p>הדירוג הפשוט ממיין לפי קצב העלייה השבועי. השיטה הניסיונית משווה גם את גודל הביקוש ואת קצב העלייה המאושר לדוגמאות קודמות שחלון המדידה שלהן כבר נסגר. לפני 500 דוגמאות משתמשים בדירוג הפשוט. מוצרים ובקרים עשויים לחזור ולהיות תלויים זה בזה. לשיטה עדיין אין הוכחה על תחזיות חדשות.</p>
+</details>
+<details><summary>פירוט יומי של מחקר ה־20</summary><table><thead><tr><th>תאריך</th><th>פשוט</th><th>ניסוי</th><th>תקרה</th></tr></thead><tbody id="daily"></tbody></table></details>
+</div>
+<footer><a href="../radar/board.json">לוח המקור</a><a href="../radar/backtest.json">נתוני המחקר</a><a href="./measure.js">קוד החישוב</a></footer>
+<noscript>נדרש JavaScript לחישוב. קובצי המקור זמינים בקישורים.</noscript>
+</main>
+<script type="module" src="./view.js"></script></html>
