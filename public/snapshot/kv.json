@@ -6292,6 +6292,96 @@
      "weeklyRisePct": 16.4,
      "title": "פין בדיקה מסוג \"פוגו\", מרווח 2.54/2.00/1.27 מ\"מ, 3/4/5/6/7/8 פינים, מכשיר בדיקה נייד לתוכנה, לשימוש בבדיקות אלקטרוניות."
     }
+   },
+   {
+    "id": "ae-1005013324611620",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "עגילים",
+    "storeTitle": "ליחונג 2026 – עגילי כסף סטרלינג 925 חדשים: עגילים אלגנטיים ומעודנים עם אבני חן אובליות. תכשיטי יוקרה במחירים נוחים.",
+    "category": "Accessories",
+    "kind": "earrings",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/S2a14f4ea8e2241dbbc36dba12ec01287x.png",
+    "affiliateUrl": "https://s.click.aliexpress.com/s/pyFri10M6ltAv61YZY9TfrxiDaaFXRreuZWJMeLtD8jig1wPxn51K2eq59ds8iT5Wl5L3w5KJyrl7SjOO3B0oJ0Xjwnc7n8AQA7gf5qnT4sCyU05LNms9JvyWQNFHNKtzBcoBpSguMg3UBR1FOODkmGTloXosMhqhnKgzzuJPYPxewVvzupiAiKSJA5SK0iQRxmaQ7UPG0AP2HC7uLitVpvXIfjMl7RnsnN7B8FrGfP9TWP7emQeaXV90Bp9fLEiLe5mOF3ZxRkgXTxDel4NhdR1WLVYSoygR9Mm1fajL9UmwmCVRVHwLPp0N3CmHkPjD6xJJeXeIuhPStspBgfQG8b6MjohhONS30g3135xmHJv4fGUn5YqD8nHPmZEglWEMI9nrI8KRcRfDF4Qa3YUJyFqFM87ggFok8Z479Yfx9q871afMeUbsDht8aE69FBDRhoMEztuOZuWcNpa4JlHp92S6nsajpVPqMeim3AtadWQepPjp3nmD7zfWvn2sRJP0rdxyd26cWE1qIA2Wq81KMi6C3zQKVcesYiW7tx0ABMShLGWVIbXDRhaORvabJk1XTMGInP6xWZ2DnJ7miyRaeHDylNVk8i0MfMHQUFeZcbuiy6HNtPOD2cVqOpEHz59pYbPIIsUdEdJNrjQl0J75TEbmlVbT4ioSPFds2sIhV9Lf2AfnEfMRZFTKuzCGeqHpaAOZhuss4TuX7Jax5rwjCizAIpuR4l6R9xxgAVHGEMSDBG8ftemdqpVcrItwaw8iTO7AqwBYb12sVp5idZsgm2uXk8mMBiN8XLyA6IL2jlB6gmQrZDGBGjNexOTJw0C9eoy4NODrRyqyAuldev2bOiROaqOCTp4H18G4roUxUwbE8dhVdCQ8t6Epads6vTVetrWKEONFiqAveGxlTIu26PfmoEHoyrch09hY2ELBvkoP3ZWUhUp0ZfS96bh7EBqZYOKJmEiQHaSUpi7StfPpxw5tSIiC3Xt2xWETZYBr2e1GUiS6v9UBR3xjVusINZHR8LqWbUG",
+    "aliexpressId": "1005013324611620",
+    "price": 14.99,
+    "currency": "ILS",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-29T07:33:34.019Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/S2a14f4ea8e2241dbbc36dba12ec01287x.png",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S39e58db0063a47f2b33d6701e56ca545K.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S9f986f6f09fa4b81a17eb2e988f94bd2B.png",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Se3f4c20565bd4c368a3100e883f02774Q.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S7fcccf44564c4f899456b5bdbd03bbcco.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Sffd10ae0dde64395982106d15fff68fdE.jpg"
+    ],
+    "createdAt": 1798529614019,
+    "updatedAt": 1798529614019,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005013324611620",
+     "itemUrl": "https://he.aliexpress.com/item/1005013324611620.html?pdp_npi=6%40dis%21ILS%2115.33%2114.99%21%21%214.53%214.43%21%402101611117985296147887741e103d%2112000060835875233%21affd%21IL%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-29T07:33:34.019Z"
+    },
+    "importSource": "aliexpress-trend-board",
+    "originalPrice": 15.33,
+    "orderObservation": {
+     "source": "shelf_orders",
+     "day": "2026-12-29",
+     "itemId": "1005013324611620",
+     "orders30d": 403,
+     "weeklyRisePct": 18.9,
+     "title": "עגילים"
+    }
+   },
+   {
+    "id": "ae-1005013841614798",
+    "marketerId": "msd6go4kff49s5",
+    "status": "approved",
+    "title": "תיק קניות מתקפל עמיד למים",
+    "storeTitle": "תיק קניות מתקפל, עמיד למים, עמיד לאורך זמן, ידידותי לסביבה, בעל קיבולת גדולה, בעיצוב מצויר טרנדי חדש לשנת 2026, נייד לנסיעות",
+    "category": "Fashion",
+    "kind": "bags",
+    "image": "https://ae-pic-a1.aliexpress-media.com/kf/S7f8b1e0f465f445fa003850d3b171357R.jpg",
+    "affiliateUrl": "https://s.click.aliexpress.com/s/pyFri10M6ltAv61YZY9TfrxiDaaFXRreuZWJMeLtD8jig1wPxn51K2eq59ds8iT5Wl5L3w5KJyrl7SjOO3B0oJ0Xjwnc7n8AQA7gf5qnT4sCyU05LNms9JvyWQNFHNKtzBcoBpSguMg3UBR1FOODkmGTloXosMhqhnKgzzuJPYPxewVvzupiAiKSJA5SK0iQRxmaQ7UPG0AP2HC7uLitVpvXIfjMl7RnsnN7B8FrGfP9TWP7emQeaXV90Bp9fLEiLe5mOF3ZxRkgXTxDel4NhdR1WLVYSoygR9Mm1fajL9UmwmCVRVHwLPp0N3C26rfzhIy1Z6WElC7gwa0rbSMcddbgB6jpDVpkktRir17p6oWB9oOHQmvkox1IIfnIX8UEtryxDiVO0H7Zj24bodQFuDYGAQHyszJs6gEjY17sFhlJm3cS4C7rYVzi7HmzKbuCdY7Qn6h2v0liJpX5vgaYBFQfNXkp1L7YneMZDyHpUd1XMVsU5YGEZAWyPxkIx1aTbq3JBfpnphEz7tRd04o8Z8NvcsObKFPBlXXA2DaOt2zYLJwqZp3ISXJokppputOCFjGFg6ccvAeIUH0My0MZ213EWmbhFaEwwYkNGZRNQPPO9OoX6U76PY3Ulg6NnXavHLCcO0qepVlBvoRfPkPLvj9f77zN96EatBtpwcOqqX2kEwRsnWHGSPc7z4XjcSB1SHQVloZR7ymxPqu4TvucEfdvzEnAJYBG5Xam4MOzAfgVZkh9SU3E3VEFN9Pco54jvOOedvjkKW448SThS5mm77fgewuVrcFfRAu9hVReBq9oY3Usd8n6IFC4VtYR0boMnD7zNlaSXzja6Aa7HNfS4jxqSy4hbLm0kKFATo0qJMzNCQnjK5c894Lz2EHVgxHNmw2EC6vC4wLa5HiO2Y28UwDea2nDUQxe8IalvMVA21iWhGv7qcfPjxUskMFyR2xmrIDFxbf5a7I9CIaRrx6oN3oAarME6cCH0zCULvF6M7JIk9MyGlzf208EQf0bFQlcLlgtMnS1",
+    "aliexpressId": "1005013841614798",
+    "price": 9.19,
+    "currency": "ILS",
+    "priceFrom": true,
+    "priceSource": "aliexpress_api",
+    "priceCheckedAt": "2026-12-29T07:33:34.019Z",
+    "images": [
+     "https://ae-pic-a1.aliexpress-media.com/kf/S7f8b1e0f465f445fa003850d3b171357R.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S3e9047ecece441e5a52b533a29ebf592e.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S6e33629602e7441b8ee1b0be176c9800T.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S89de146b19ed4b51b66ec12039ae63e8w.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/Seaceda96d5944b6380609bd4a8710b348.jpg",
+     "https://ae-pic-a1.aliexpress-media.com/kf/S1832cfe9c1094e57b74d203ef8117bf9t.jpg"
+    ],
+    "createdAt": 1798529614019,
+    "updatedAt": 1798529614019,
+    "clicks": 0,
+    "imageSource": {
+     "via": "aliexpress_affiliate_api",
+     "itemId": "1005013841614798",
+     "itemUrl": "https://he.aliexpress.com/item/1005013841614798.html?pdp_npi=6%40dis%21ILS%2118.35%219.19%21%21%2136.19%2118.12%21%402101611117985296147887741e103d%2112000062400228612%21affd%21IL%21%21%211%210%21",
+     "provenance": "merchant_photo",
+     "resolvedAt": "2026-12-29T07:33:34.019Z"
+    },
+    "importSource": "aliexpress-trend-board",
+    "originalPrice": 18.35,
+    "orderObservation": {
+     "source": "shelf_orders",
+     "day": "2026-12-29",
+     "itemId": "1005013841614798",
+     "orders30d": 461,
+     "weeklyRisePct": 17.3,
+     "title": "תיק קניות מתקפל עמיד למים"
+    }
    }
   ],
   "marketplace:marketers": [
