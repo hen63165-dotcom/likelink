@@ -96,4 +96,17 @@ test("comparisons require matching product details, sort by price and never equa
   const result=shopResults([row(1,90),row(2,20,"shoulder bag"),row(3,25,"flap shoulder bag","93%"),row(4,45)],{query:"flap shoulder bag",compare:true});
   assert.deepEqual(result.items.map(x=>x.price),[45,90]);
   assert.equal(result.items[0].reviews,null);
+  for(const query of ["flap shoulder bag","תיק כתף עם דש"]) {
+    const found=shopResults([row(1,10,"תיק כתף חדש"), row(2,15,"תיק חזה עם דש תיק כתף"), row(3,40,"תיק כתף עם דש לנשים"),row(4,5,"shoulder bag")],{query,compare:true});
+    assert.deepEqual(found.items.map(x=>x.price),[40]);
+  }
+  for(const [query,title] of [["white wristwatch with turquoise dial","white turquoise watch band"],["hooded coat","women coat"],["מכנסי טרנינג רחבים","מכנסי ג׳ינס רחבים"]])
+    assert.equal(shopResults([row(1,90,title)],{query,compare:true}).items.length,0);
+});
+
+import { comparisonAttempts } from "../src/lib/growth/shopAlternatives.js";
+test("style search keeps the cut in both supplier requests and preserves free searches",()=>{
+  assert.deepEqual(comparisonAttempts("טייץ מתרחב",[]).map(x=>[x.keywords,x.listingLanguage||"HE"]),[["flared leggings","HE"],["flared leggings","EN"]]);
+  assert.equal(comparisonAttempts("תיק כתף עם דש",[])[0].keywords,"flap shoulder bag");
+  assert.deepEqual(comparisonAttempts("תיק כתף עד 45",["budget"]),["budget"]);
 });
