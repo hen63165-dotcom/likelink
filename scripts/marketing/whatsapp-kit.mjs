@@ -6,6 +6,7 @@
 //   node scripts/marketing/whatsapp-kit.mjs dist
 // Reads the catalog copy merged with the live cloud (like the pins feed; WA_LIVE=0: the copy alone) and the
 // radar's public board in dist/radar/board.json (its keep list = today's HOT site products).
+import { cleanOpenList } from "../../src/lib/growth/openListView.js";
 import { dupePlan, isDupe } from "../../src/lib/growth/dupeLane.js";
 import { identityRefusalStrict } from "../../src/lib/growth/storeGate.js";
 import { execFileSync } from "node:child_process";
@@ -31,8 +32,26 @@ function previewCaption(post) {
   }).join("\n");
 }
 
+// Independent of the subscription board. Observations for research only,
+// never serialized to today.json or passed to the Telegram sender.
+export function trendLinks(raw, day) {
+  const list = cleanOpenList(raw);
+  if (!list || list.d.replaceAll("-", "") !== day) return "";
+  const rows = list.open.filter(o => {
+    const source = raw.open.find(x => String(x?.id) === o.id);
+    return source?.title && o.title && o.weekPct >= 10 && o.orders > 0 &&
+      !identityRefusalStrict(source.title) && !identityRefusalStrict(o.title);
+  }).slice(0,4).map(o => {
+    const url = PRODUCTION_ORIGIN + "/magic?u=" + encodeURIComponent("https://www.aliexpress.com/item/" + o.id + ".html");
+    const title = o.title.match(/מייבש שיער|כובע בייסבול|לק ג[׳']ל|מגפוני שרוכים|טייץ מתרחב|נעלי בלרינה|קליפס שיער|צעיף מרובע|תיק צד/)?.[0]
+      || (/שרשרת/.test(o.title) && /בצורת לב/.test(o.title) ? "שרשרת עם תליון לב" : o.title.split(",")[0].trim());
+    return '<li><a href="' + esc(url) + '">' + esc(title || o.title) + '</a> · עלייה של ' + o.weekPct + '% בהזמנות בשבוע</li>';
+  });
+  return rows.length ? '<section class="note measured"><h2>מה עלה השבוע?</h2><p>נתוני הזמנות מ־AliExpress ליום ' + esc(list.d) + '. לחצו לבדיקת המוצר. הנתונים מתארים את השינוי שנמדד עד יום הבדיקה.</p><ul>' + rows.join("") + '</ul></section>' : "";
+}
+
 /** The page: plain HTML that works on a phone; every post has its picture, its text and the send button. */
-export function kitPage(kit, { groupLink = "", verifiedPage = false } = {}) {
+export function kitPage(kit, { groupLink = "", verifiedPage = false, openList = null } = {}) {
   const cards = kit.posts.map((p) => `
   <section class="card">
     <img src="${esc(p.file)}" alt="${esc(p.title)}" loading="lazy" width="540" height="540">
@@ -70,6 +89,7 @@ button,.save{border:0;border-radius:999px;padding:10px 16px;font:700 15px inheri
 <p id="expired" role="alert" hidden>תוקף הערכה עבר. רעננו את העמוד לקבלת ערכה עדכנית.</p>
 ${groupLink ? `<p class="note">הקישור להצטרפות לקבוצה: <a href="${esc(groupLink)}">${esc(groupLink)}</a></p>` : ""}
 ${verifiedPage ? '<section class="note"><h2>The Daily Edit · בחירות מאומתות</h2><p>אותם מוצרים שאושרו במדף היומי, עם נוסחים בעברית ובאנגלית ותוקף מוגבל. פרסום דורש בחירה ושליחה שלך.</p><a class="save" href="../drop/verified.html">לערכת השיתוף המאומתת</a></section>' : ""}
+${trendLinks(openList,kit.day)}
 <h2>מוכנים לשיתוף</h2><p class="note">בדקו את התמונות והמחיר לפני השיתוף. פריט חדש בחנות לא בהכרח נמצא במגמת עלייה.</p>
 ${cards || '<p class="note">היום אין מוצרים חדשים לקבוצה. מחר בבוקר הרדאר בודק שוב.</p>'}
 </main>
@@ -77,7 +97,7 @@ ${cards || '<p class="note">היום אין מוצרים חדשים לקבוצה
 function fresh() {
   var valid = new Date().toISOString().slice(0,10).replace(/-/g,"") === "${esc(kit.day)}";
   document.getElementById("expired").hidden = valid;
-  document.querySelectorAll(".card").forEach(function (c) { c.hidden = !valid; });
+  document.querySelectorAll(".card,.measured").forEach(function (c) { c.hidden = !valid; });
   return valid;
 }
 fresh();
@@ -203,7 +223,12 @@ export async function writeKit({ dist = "dist", catalog = null, now = Date.now()
   }
   rmSync(join(out, "tmp"), { recursive: true, force: true });
   const final = { day: kit.day, posts: done };
-  writeFileSync(join(out, "index.html"), kitPage(final, { groupLink, verifiedPage:existsSync(join(dist,"drop","verified.html")) }));
+  let openList = null;
+  try {
+    const raw = JSON.parse(readFileSync(join(dist,"radar","open-list.json"),"utf8"));
+    if (Array.isArray(raw?.open) && trendLinks(raw, final.day)) openList = raw;
+  } catch { console.log("No readable open list for research links"); }
+  writeFileSync(join(out, "index.html"), kitPage(final, { openList, groupLink, verifiedPage:existsSync(join(dist,"drop","verified.html")) }));
   writeFileSync(join(out, "today.json"), JSON.stringify({ day: final.day, posts: done.map(({ images, safe, ...x }) => x) }, null, 1));
   return { posts: done.length, hot: done.filter((x) => x.why === "hot").length, engine: done.filter((x) => x.why === "engine").length };
 }
