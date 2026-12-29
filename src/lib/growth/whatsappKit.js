@@ -1,3 +1,4 @@
+import { styleTitle, fashionBrand, fashionKind, sellerLabel } from "../styleNames.js";
 // The WhatsApp group kit (the owner, 2026-11-19: "the posts should look exactly like that deals group").
 // Every day: the posts she sends to her own WhatsApp group or channel, in the format the Israeli deals
 // groups use — a collage of the product's photos, a few short lines, "לרכישה 👇" and a link — but true
@@ -19,11 +20,15 @@ export const WA_BUY = "לרכישה 👇";
 export const WA_FORBIDDEN = /(רק היום|נשאר|אחרונ|מהרו|לזמן מוגבל|הכי זול|הכי טוב|מקורי|אחד לאחד|1:1|רפליקה|העתק|זהה ל)/;
 // Styling suggestions, never first-hand reviews or claims about stock or fit.
 const NOTES = [
+  [/מכנסי טרנינג/, "מה לובשים עם מכנסיים רחבים?", "נסי לשלב חולצה קצרה או גופייה צמודה עם סניקרס.", "בדקי את אורך המכנסיים ואת היקף המותניים בטבלת המידות."],
+  [/צמיד טניס/, "צמיד אחד או שילוב עם שעון?", "אפשר לענוד אותו לבד או לצד שעון עם רצועה דקה.", "מדדי את היקף פרק היד והשווי לאורך הצמיד בחנות."],
+  [/משקפי/, "איך בוחרים מסגרת?", "הניחי לידך משקפיים שנוחים לך והשווי את רוחב המסגרת.", "בדקי גם את רוחב הגשר ואת אורך המוטות."],
+  [/מברשות איפור/, "מה כלול בערכה?", "בדקי אם יש בה מברשת גדולה לפנים ומברשת קטנה לעיניים.", "השווי את מספר המברשות באפשרות שבחרת לתמונה."],
   [/צעיף|מטפחת/, "שלוש דרכים לקשור צעיף 🤎", "אפשר לקשור בצד הצוואר, לאסוף איתו את השיער או ללפף סביב הידית של תיק חלק.", "כדאי לבדוק את אורך הצלע לפני שבוחרים איך לקשור."],
   [/שעון חכם/, "מה חשוב לבדוק לפני שבוחרים שעון חכם? ⌚", "ליום עמוס, שווה להתחיל בגודל המסך ובאופן שבו רואים התראות.", "בדקו התאמה לדגם הטלפון ולשפת התפריטים לפני ההזמנה."],
   [/שעון/, "הפרט הקטן שמשנה את הלוק ⌚", "עם חולצה לבנה ושרוול מקופל, השעון מקבל את כל הבמה.", "השוו את קוטר השעון ואת אורך הרצועה לשעון שיושב עליכם טוב."],
   [/קליפס|תפס שיער/, "חצי אסוף או פקעת נמוכה? ✨", "עם שביל באמצע וקצוות משוחררים ליד הפנים, גם תסרוקת פשוטה נראית מושקעת.", "לשיער עבה כדאי לבדוק את אורך הקליפס ואת רוחב הפתיחה."],
-  [/מגפ|סניקר|נעל|כפכפ/, "עם ג׳ינס ישר או חצאית מידי? 👟", "אם בא לך שהנעליים יבלטו, נסי מכפלת שמסתיימת קצת מעל הקרסול.", "מדדי את כף הרגל בס״מ והשווי לטבלה של הדגם."],
+  [/מגפ|סניקר|נעל|כפכפ/, "עם ג׳ינס ישר או חצאית מידי? 👟", "אם בא לך שהנעליים יבלטו, נסי מכפלת שמסתיימת קצת מעל הקרסול.", "מדדי את אורך כף הרגל בס״מ והשווי לטבלה של הדגם."],
   [/מעיל|ג[׳']?קט|ז׳קט/, "שכבה אחת וסגרת לוק 🧥", "נסי מעל טי חלקה וג׳ינס רחב, או עם מכנסיים מחויטים ונעל שטוחה.", "אם את מתכננת ללבוש סריג מתחת, בדקי גם היקף חזה ורוחב כתפיים."],
   [/טייץ|יוגה/, "מהאימון לקפה ☕", "עם סווטשירט רחב וסניקרס בהירות מתקבל לוק ספורטיבי גם מחוץ לסטודיו.", "השווי את היקפי המותניים והירכיים לטבלת המידות של הדגם."],
   [/(^| )תיק(ים)?( |$)/, "איך לשלב אותו בלי להעמיס? 👜", "נסי עם חולצה חלקה ומכנסיים באותו גוון כדי לתת לתיק לבלוט.", "בדקי את מידות התיק מול הטלפון והארנק שלך."],
@@ -61,7 +66,9 @@ export function waEligible(p = {}) {
   const title = clean(p.title);
   if (!title || WA_FORBIDDEN.test(title) || HOOK_FORBIDDEN.test(title)) return false;
   const words = `${title} ${p.storeTitle || ""}`;
-  return !hasBrandName(words) && !isNotListedKind(words);
+  const brand = fashionBrand(p.storeTitle);
+  const aligned = brand && fashionKind(p.title) === fashionKind(p.storeTitle) && (!hasBrandName(p.title) || fashionBrand(p.title) === brand);
+  return (!hasBrandName(words) || Boolean(aligned)) && !isNotListedKind(words);
 }
 
 // The group is about the looks (the owner, 19.11: "מועדון הדיופים"): fashion, beauty and accessories first.
@@ -148,7 +155,7 @@ export function waPost(p, { now = Date.now(), origin = PRODUCTION_ORIGIN, i = 0,
   const link = `${origin}/p/${encodeURIComponent(p.id)}?utm_source=whatsapp&utm_medium=group`;
   const name = clean(p.title).replace(/\s*·\s*/g, " · ");
   const [intro, styling, tip] = outfitNote(name,p.kind);
-  const hook = shortName(name) || name;
+  const hook = styleTitle(p) || shortName(name) || name;
   const price = Number(p.price);
   const checked = Date.parse(p.priceCheckedAt);
   const fresh = Number.isFinite(checked) && now - checked <= PRICE_FRESH_DAYS * DAY_MS && checked <= now;
@@ -157,12 +164,13 @@ export function waPost(p, { now = Date.now(), origin = PRODUCTION_ORIGIN, i = 0,
     : "המחיר המעודכן מופיע בחנות";
   const detail = lookLine(p);
   const look = detail && !name.includes(detail) && !/^(?:קליפסים לשיער|אביזרי שיער לנשים)$/.test(detail) ? detail : "";
-  const lines = [hook, ...(look ? [look] : []), "", intro, ...(styling ? [styling] : []), "", tip, priceLine, "", WA_BUY, link, "", WA_AD];
+  const maker = sellerLabel(p);
+  const lines = [hook, ...(maker ? [`לפי המוכר · ${maker} · שיוך המותג לא אומת`] : []), ...(look ? [look] : []), "", intro, ...(styling ? [styling] : []), "", tip, priceLine, "", WA_BUY, link, "", WA_AD];
   const images = [p.image, ...(Array.isArray(p.images) ? p.images : [])]
     .map((u) => String(u || "").trim())
     .filter((u, k, a) => HTTPS_IMG.test(u) && a.indexOf(u) === k)
     .slice(0, 5);
-  return { id: p.id, day, why, title: clean(p.title), text: lines.join("\n"), link, images, safe: waSafe(`${intro} ${styling}\n${look}\n${tip}`) };
+  return { id: p.id, day, why, title: styleTitle(p) || clean(p.title), text: lines.join("\n"), link, images, safe: waSafe(`${intro} ${styling}\n${look}\n${tip}`) };
 }
 
 /** The lines we write ourselves pass the hook rules and this kit's own list. */

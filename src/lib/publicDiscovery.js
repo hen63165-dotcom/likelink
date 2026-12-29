@@ -1,3 +1,4 @@
+import { styleTitle } from "./styleNames.js";
 // Public discovery graph — the single view model behind every public LikeLink2
 // surface (home, discover, search, reels, trends, collections, deals, product
 // and creator pages).
@@ -230,7 +231,7 @@ export function buildPublicGraph({ products = [], marketers = [], collections = 
       // A store's own rating/review/sales line is not verified by LikeLink and
       // is never shown as a fact (no invented trust signals).
       description: stripUnverifiedClaims(p.description),
-      displayTitle: cleanTitle(p.title) || textOf(p.title),
+      displayTitle: styleTitle(p) || cleanTitle(p.title) || textOf(p.title),
       merchant: merchantOf(p),
       deal: dealOf(p),
       media: mediaFor(p),

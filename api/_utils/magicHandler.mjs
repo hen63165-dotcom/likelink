@@ -32,7 +32,8 @@ import { classifyAgent, clientIp, createRateLimiter } from "./botGuard.mjs";
 import { brandTitle, firstLink, isCreatorLink, isStoreLink, itemIdIn, magicReport, storePage } from "../../src/lib/growth/magic.js";
 import { guessCategory, hasBrandName, isNotListedKind } from "../../src/lib/growth/deals.js";
 import { moreBrandName } from "../../src/lib/growth/storeGate.js";
-import { findAttempts, findResults, parseFind } from "../../src/lib/growth/findOnAli.js";
+import { shopResults } from "../../src/lib/growth/shopAlternatives.js";
+import { findAttempts, parseFind } from "../../src/lib/growth/findOnAli.js";
 import { hypeOf, hypePhrase, measuredNumber, phraseCandidates, identityOf } from "../../src/lib/growth/hypeMeter.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
 import { linkWords } from "../../src/lib/v2/trapCheck.js";
@@ -273,7 +274,8 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
       res.setHeader?.("Retry-After", String(verdict.retryAfter || 60));
       return json({ ok: false, reason: "rate_limited", retryAfter: verdict.retryAfter }, 429);
     }
-    const key = `find|${attempts.map((a) => a.keywords).join("|")}|${parsed.maxPrice}|${parsed.kind}`;
+    const compare = url.searchParams.get("compare")==="1";
+    const key = `find|${compare}|${parsed.text}|${attempts.map((a) => a.keywords).join("|")}|${parsed.maxPrice}|${parsed.kind}`;
     const hit = cached(key);
     if (hit) return json({ ok: true, ...hit });
     let last = { items: [], left: {} };
@@ -290,7 +292,7 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
         }, { env, fetchImpl, now: now(), sleep });
         const result = answer?.aliexpress_affiliate_product_query_response?.resp_result;
         if (Number(result?.resp_code) !== 200) { failed += 1; failure = { ok: false, reason: "store_not_returned", code: `resp_${Number(result?.resp_code) || "none"}` }; continue; }
-        last = findResults(arr(result?.result?.products?.product), { maxPrice: parsed.maxPrice, kind: parsed.kind, now: now() });
+        last = shopResults(arr(result?.result?.products?.product), { query:parsed.text, compare, maxPrice: parsed.maxPrice, kind: parsed.kind, now: now() });
         used = attempt;
         if (last.items.length) break;
       } catch (err) {

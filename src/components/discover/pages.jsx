@@ -1,3 +1,4 @@
+import { sellerLabel, styleTitle } from "../../lib/styleNames.js";
 // LikeLink public pages. All data comes from the public graph
 // (src/lib/publicDiscovery.js); every section that lacks real evidence shows
 // an honest state instead of a filler.
@@ -792,7 +793,8 @@ export function ProductPage({ graph, id, navigate }) {
           <div>
             <p className="lx-kicker">{categoryName(product.category, lang)}{product.merchant ? ` · ${product.merchant}` : ""}</p>
             <h1 className="lx-display mt-2 text-[30px] leading-tight md:text-[40px]">{product.displayTitle}</h1>
-            {product.marketingTitle && product.marketingTitle !== product.displayTitle ? <p className="lx-mute mt-2 text-[16px]">{product.marketingTitle}</p> : null}
+            {sellerLabel(product) && <p className="lx-mute mt-2 text-[15px]">{L("שם המותג לפי המוכר", "Brand listed by seller")} · <bdi dir="ltr">{sellerLabel(product)}</bdi> · {L("המקוריות לא אומתה", "Authenticity unverified")}</p>}
+            {!styleTitle(product) && product.marketingTitle && product.marketingTitle !== product.displayTitle ? <p className="lx-mute mt-2 text-[16px]">{product.marketingTitle}</p> : null}
 
             <Go to={creatorPath(creator.slug)} className="lx-card mt-5 flex items-center gap-3 p-3" style={{ boxShadow: "none", border: "1px solid var(--lx-line)" }}>
               <CreatorAvatar creator={creator} size={44} />

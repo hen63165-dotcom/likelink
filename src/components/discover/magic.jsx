@@ -1,3 +1,4 @@
+import { brandIn, fashionBrand, fashionKind } from "../../lib/styleNames.js";
 import { listingCards, searchWords } from "./listingCards.js";
 import { headroom } from "./headroom.js";
 // /magic — "כפתור הקסם" (src/lib/growth/magic.js; the server: api/_utils/magicHandler.mjs).
@@ -100,18 +101,19 @@ function FindOnAli() {
   const searchSeq = useRef(0);
   const list = useRef(null);
 
-  async function run(words) {
+  const initialCompare = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("compare")==="1";
+  async function run(words, compare=initialCompare()) {
     const seq = ++searchSeq.current;
     const w = String(words || "").trim();
     setQ(w);
     if (!w) { setState({ phase: "error", reason: "no_words" }); return; }
     setState({ phase: "loading" });
     try {
-      const res = await fetch(`/api/store?mode=magic&q=${encodeURIComponent(searchWords(w))}`, { headers: { accept: "application/json" } });
+      const res = await fetch(`/api/store?mode=magic&q=${encodeURIComponent(searchWords(w))}${compare?"&compare=1":""}`, { headers: { accept: "application/json" } });
       const body = await res.json().catch(() => null);
       if (seq !== searchSeq.current) return;
       if (!body?.ok) { setState({ phase: "error", reason: body?.reason && ERRORS[body.reason] ? body.reason : "unavailable" }); return; }
-      setState({ phase: "done", words: w, items: listingCards(w, body.items, he), query: body.query || {} });
+      setState({ phase: "done", words: w, compare, items: listingCards(w, body.items, he).filter(it=>!brandIn(w) || brandIn(it.storeTitle)===brandIn(w)), query: body.query || {} });
       trackFunnel("magic_check", "find");
       try {
         const u = new URL(window.location.href);
@@ -162,6 +164,10 @@ function FindOnAli() {
       {state.phase === "done" ? (
         <div ref={list} className="mt-8" style={{ scrollMarginTop: 80 }}>
           <h2 dir="auto" className="mb-2 text-lg font-bold">{L("תוצאות עבור ", "Results for ")}<bdi>{state.words}</bdi></h2>
+          <button type="button" className="lx-chip" onClick={()=>run(state.words,!state.compare)}>
+            {state.compare ? L("לכל התוצאות","All matches") : L("השוואה לפי מחיר ודירוג","Compare prices and ratings")}
+          </button>
+          {state.compare && <p className="my-3">{L("מהמחיר הנמוך לגבוה, 95% משוב חיובי ומעלה ולפחות 50 הזמנות. ההתאמה לפי פרטי המוכר. בדקי את התמונות, המידות והמשלוח לפני ההזמנה.", "Lowest price first, at least 95% positive feedback and 50 orders. Matches use listing details. Check photos, size and shipping.")}</p>}
           {state.items.length ? (
             <>
               <p className="lx-mute max-w-[70ch] text-[13px] leading-6">
@@ -174,7 +180,9 @@ function FindOnAli() {
                       <Img src={it.image} alt={it.title} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     </div>
                     <div className="p-3">
-                      <p dir="auto" className="text-[15px] font-bold leading-6" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{it.title}</p>
+                      <p dir="auto" className="text-[15px] font-bold leading-6" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{he && fashionBrand(it.storeTitle) ? fashionKind(it.storeTitle) : it.title}</p>
+                      {fashionBrand(it.storeTitle) && <p>{L("לפי המוכר", "Listed by seller")} · <bdi dir="ltr">{fashionBrand(it.storeTitle)}</bdi> · {L("המקוריות לא אומתה", "Authenticity unverified")}</p>}
+                      {Number.isFinite(it.rating) && <p className="my-2 text-sm">{it.rating}% {L("משוב חיובי","positive feedback")} · {it.orders} {L("הזמנות","orders")}<br/>{it.reviews ? L(`${it.reviews} ביקורות`, `${it.reviews} reviews`) : L("מספר הביקורות לא נמסר","Review count unavailable")}</p>}
                       <details className="mt-2 text-sm leading-5">
                         <summary className="cursor-pointer py-2 underline">{L("פרטי המודעה", "Listing details")}</summary>
                         <p dir="auto" style={{overflowWrap:"anywhere"}}>{it.storeTitle}</p>
@@ -992,7 +1000,7 @@ export function MagicPage({ graph }) {
           ) : tab === "find" ? (
             <>
               <p className="lx-profile-bio mt-4" style={{ fontSize: 16, maxWidth: "56ch" }}>
-                {L("כתבו את שם המוצר בעברית או באנגלית, ואפשר גם תקציב. הרדאר מחפש אותו בחנות שהוא מודד כל בוקר, ומראה רק מוצרים שעוברים את הכללים: הרבה הזמנות, שביעות רצון גבוהה ובלי חיקויים.", "Write the product's name in Hebrew or English, with a budget if you like. The radar searches the store it measures every morning and shows only items that pass the rules: many orders, high satisfaction, no imitations.")}
+                {L("כתבו את שם המוצר בעברית או באנגלית, ואפשר גם תקציב. הרדאר מחפש אותו בחנות שהוא מודד כל בוקר, ומראה רק מוצרים שעוברים את הכללים: הזמנות ושביעות רצון. שמות המותגים מבוססים על פרטי המוכר.", "Write the product's name in Hebrew or English, with a budget if you like. The radar searches the store it measures every morning and shows only items that pass the rules: orders and satisfaction. Brand labels come from sellers.")}
               </p>
               <FindOnAli />
             </>

@@ -1,3 +1,4 @@
+import { sellerLabel } from "../../lib/styleNames.js";
 // LikeLink public component kit — the visual building blocks of the public
 // discovery experience. Every card renders data from buildPublicGraph only;
 // every badge is backed by a real field (see src/lib/publicDiscovery.js).
@@ -872,6 +873,7 @@ export function ProductCard({ product, creator, ratio = "4 / 5", eager = false, 
         {/* The kind of thing, as its own title names it (the import's kind only when the title names none). */}
         {kind && kind.he !== title ? <span className="ll-card-kind">{L(kind.he, kind.en)}</span> : null}
         <Go to={to} className="lx-clamp-2 ll-ed-card-title">{title}</Go>
+        {sellerLabel(product) && <span className="lx-mute text-[13px]">{L("לפי המוכר", "Seller label")} · <bdi dir="ltr">{sellerLabel(product)}</bdi></span>}
         {showCreator && creator ? (
           <Go to={creatorPath(creator.slug)} className="flex min-w-0 items-center gap-1.5 text-[12px] font-semibold" style={{ color: "var(--lx-ink-2)" }}>
             <CreatorAvatar creator={creator} size={20} />

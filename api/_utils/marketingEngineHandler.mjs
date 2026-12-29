@@ -1,3 +1,4 @@
+import { photoCurrent } from "../../src/lib/growth/channelPhotoAge.js";
 // Autonomous Marketing Engine API. It is served through api/store.mjs
 // (?mode=growth-engine) to stay within the Vercel Hobby 12-function limit.
 //
@@ -139,7 +140,7 @@ export function createMarketingEngineHandler({
         const births = ((await kvGet("hunter:birth-dupes", null))?.items || []).slice(0, 10).map((x) => ({ itemId: x.itemId, image: x.image, lane: "dupe" }));
         const shelf = ((await kvGet("shelf:dupes", null))?.items || []).slice(0, 30).map((x) => ({ itemId: x.itemId, image: x.image, lane: "dupe" }));
         // 9.12: the owner's channel posts dupes only, so the dupes' photos are read first.
-        const items = [...dupes, ...shelf, ...births, ...plan.ranked.filter((c) => c.itemId).slice(0, 40)].filter((c) => !seen.has(String(c.itemId)) && seen.add(String(c.itemId))).map((c) => ({ itemId: String(c.itemId), image: c.image || null, checked: Boolean(known[String(c.itemId)]), lane: c.lane === "dupe" ? "dupe" : "main" }));
+        const items = [...dupes, ...shelf, ...births, ...plan.ranked.filter((c) => c.itemId).slice(0, 40)].filter((c) => !seen.has(String(c.itemId)) && seen.add(String(c.itemId))).map((c) => ({ itemId: String(c.itemId), image: c.image || null, checked: photoCurrent(known[String(c.itemId)], now()), lane: c.lane === "dupe" ? "dupe" : "main" }));
         json(res, { ok: true, board: String(board.at || "").slice(0, 16), items }, 200, req);
         return;
       }

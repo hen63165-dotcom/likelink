@@ -1,3 +1,4 @@
+import { styleTitle } from "../styleNames.js";
 // The site-wide editorial layer (the owner, 30.11: "every image on the site cohesive and magazine-grade; clean,
 // trademark-safe Hebrew titles; five clear categories"). Pure and display-only: it chooses how a product that is
 // already on the shelf is named, grouped and pictured. It never changes what is stored, sealed, imported or graded.
@@ -73,6 +74,8 @@ const MISTRANSLATED = [["שלפוחיות", "נעלי בית"]];
 const untangle = (t) => MISTRANSLATED.reduce((x, [bad, good]) => x.split(bad).join(good), String(t || ""));
 
 export function editorialTitle(product) {
+  const readable = styleTitle(product);
+  if (readable) return readable;
   let raw = untangle(product?.displayTitle || product?.title || "");
   // A seller's long title is a sentence; its name is the first clause ("מצלמת מיני WiFi החדשה ביותר לשנת 2026. כולל…").
   const clause = raw.split(/[.,]\s/)[0];
