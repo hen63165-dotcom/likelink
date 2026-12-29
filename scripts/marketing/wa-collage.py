@@ -1,43 +1,53 @@
-"""One square collage (1080×1080) from a product's store photos, for the WhatsApp group kit.
-
-    python3 scripts/marketing/wa-collage.py <out.jpg> <photo1> [photo2] [photo3] [photo4]
-
-1 photo: fitted; 2: side by side; 3: one tall on the right (RTL) and two stacked; 4: a 2×2 grid.
-White gaps, no text drawn: the post's text carries the disclosure. Photos are the seller's own.
-"""
+"""Single-listing contact sheet for the WhatsApp and Telegram kits."""
 import sys
-
 from PIL import Image, ImageOps
 
-S, G = 1080, 8
+WIDTH = 1080
+GAP = 4
 
 
-def fit(path, w, h):
-    return ImageOps.fit(Image.open(path).convert("RGB"), (w, h), centering=(0.5, 0.45))
-
-
-def main(out, photos):
-    photos = [p for p in photos if p][:4]
-    if not photos:
-        raise SystemExit("no photos")
-    sheet = Image.new("RGB", (S, S), "white")
-    half = (S - G) // 2
+def tiles(photos):
     n = len(photos)
-    if n == 1:
-        sheet.paste(fit(photos[0], S, S), (0, 0))
-    elif n == 2:
-        sheet.paste(fit(photos[0], half, S), (S - half, 0))
-        sheet.paste(fit(photos[1], half, S), (0, 0))
-    elif n == 3:
-        sheet.paste(fit(photos[0], half, S), (S - half, 0))
-        sheet.paste(fit(photos[1], half, half), (0, 0))
-        sheet.paste(fit(photos[2], half, half), (0, S - half))
-    else:
-        for i, p in enumerate(photos):
-            x = S - half if i % 2 == 0 else 0
-            y = 0 if i < 2 else S - half
-            sheet.paste(fit(p, half, half), (x, y))
-    sheet.save(out, "JPEG", quality=86, optimize=True)
+    # Keep full-length clothes intact. Put two square source photos side
+    # by side without losing half of each photo to a centre crop.
+    if n == 2:
+        return [(2, max(540, min(940, round(540 * max(im.height / im.width for im in photos)))))]
+    return {1: [(1, 1080)], 3: [(1, 720), (2, 540)],
+            4: [(2, 602), (2, 602)], 5: [(1, 560), (2, 405), (2, 405)]}[n]
+
+
+def main(out, paths):
+    photos = []
+    seen = set()
+    for path in paths[:5]:
+        try:
+            with Image.open(path) as source:
+                if min(source.size) < 180 or source.width * source.height > 24000000:
+                    continue
+                img = ImageOps.exif_transpose(source).convert("RGB")
+                signature = img.resize((16, 16)).tobytes()
+                if signature in seen:
+                    continue
+                seen.add(signature)
+                img.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+                photos.append(img)
+        except (ValueError, OSError, Image.DecompressionBombError):
+            continue
+    if not photos:
+        raise SystemExit("no usable product photos")
+    rows = tiles(photos)
+    sheet = Image.new("RGB", (WIDTH, sum(h for _, h in rows) + GAP * (len(rows)-1)), "white")
+    y = 0
+    for count, height in rows:
+        width = (WIDTH - GAP*(count-1)) // count
+        for i in range(count):
+            photo = photos.pop(0)
+            ratio = (photo.width / photo.height) / (width / height)
+            render = ImageOps.fit if .85 <= ratio <= 1.17 else ImageOps.contain
+            block = render(photo, (width, height), method=Image.Resampling.LANCZOS)
+            sheet.paste(block, (WIDTH - width - i*(width+GAP) + (width-block.width)//2, y+(height-block.height)//2))
+        y += height+GAP
+    sheet.save(out, "JPEG", quality=91, optimize=True)
 
 
 if __name__ == "__main__":

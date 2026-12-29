@@ -1,3 +1,4 @@
+import { StyleFinder, QuickCheck } from "./StyleFinder.jsx";
 import { headroom } from "./headroom.js";
 // The home page of LikeLink / Radar V2 (the owner, 29.11). One promise, readable in three seconds: product
 // forecasts locked in advance. Every number is read from a record (the V2 function's pulse, verify, feed and plans;
@@ -623,8 +624,8 @@ function RadarDemo() {
   return (
     <div className="v2h-demo" aria-live="polite">
       <p className="v2h-demo-line">
-        {L(`הבוקר (${dmOf(list.d)}) הרדאר קרא ${list.read} מוצרים שעולים מהר. ${crowded} מהם כבר עמוסים במוכרים או באזז.`,
-          `This morning (${list.d}) the radar read ${list.read} fast-rising products. ${crowded} of them are already crowded with sellers or buzz.`)}
+        {L(`בסריקה מ־${dmOf(list.d)} הרדאר קרא ${list.read} מוצרים שעולים מהר. ${crowded} מהם כבר עמוסים במוכרים או באזז.`,
+          `In the scan on (${list.d}) the radar read ${list.read} fast-rising products. ${crowded} of them are already crowded with sellers or buzz.`)}
         {" "}
         <strong>{top.length ? L(`${list.open.length} עם שוק פתוח:`, `${list.open.length} with an open market:`) : L("הרשימה הבאה נבנית מחר בבוקר.", "The next list is built tomorrow morning.")}</strong>
       </p>
@@ -638,7 +639,7 @@ function RadarDemo() {
                   <span className="v2h-demo-name">{o.title || L("מוצר מהרשימה", "Listed product")}</span>
                   <span className="v2h-demo-facts">
                     {Number.isFinite(o.weekPct) ? L(`+${Math.round(o.weekPct)}% הזמנות בשבוע`, `+${Math.round(o.weekPct)}% orders a week`) : null}
-                    {Number.isFinite(o.listings) ? L(` · ${o.listings.toLocaleString("en-US")} מוכרים דומים`, ` · ${o.listings.toLocaleString("en-US")} similar sellers`) : null}
+                    {Number.isFinite(o.listings) ? L(` · ${o.listings.toLocaleString("en-US")} הצעות דומות`, ` · ${o.listings.toLocaleString("en-US")} similar listings`) : null}
                   </span>
                 </span>
               </a>
@@ -687,6 +688,7 @@ function RadarDoors() {
             <p className="v2h-first-kicker"><span className="ll-sig-mark" aria-hidden="true">LL</span> {L("הרדאר של LikeLink", "LikeLink Radar")}</p>
             <h2 id="v2h-doors" className="v2h-first-h">{L("לדעת לפני שמחליטים.", "Know before you decide.")}</h2>
             <p className="ll-sig-lead">{L("האם השוק עוד פתוח? האם המחיר אמיתי? בדקו מוצר לפני שקונים, מוכרים או מפרסמים.", "Is the market still open? Is the price real? Check a product before you buy, sell or promote.")}</p>
+            <QuickCheck />
             <div className="ll-sig-actions">
               <a href="/magic" className="ll-sig-action ll-sig-primary">{L("בדיקת מוצר", "Check a product")} <ChevronLeft size={18} aria-hidden="true" /></a>
               <a href="/ledger" className="ll-sig-action ll-sig-secondary"><ShieldCheck size={18} aria-hidden="true" />{L("ספר ההוכחות", "Proof ledger")}</a>
@@ -754,6 +756,7 @@ export function RadarHome() {
 
       {/* 1b. The three doors, first on the screen (16.12) */}
       <RadarDoors />
+      <StyleFinder graph={graph} />
       <RadarHistory pulse={pulse} />
       <SB name="StyleEdit" reset={rk}><StyleEdit graph={graph} id="style-edit-home" /></SB>
 
