@@ -14,6 +14,7 @@ import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { openAny, sealStrong, stateKeys } from "../catalog/radar-state.mjs";
 import { robotsAllows } from "../../src/lib/growth/israelGap.js";
 import { OTS_CALENDARS, hexBytes, otsProof, toBase64 } from "../../src/lib/growth/radarSeal.js";
+import { observeSignals, recentSignals } from "../../radar-dupe/lib/namedSignals.js";
 import { DUPE, addSheet, bornToday, dueLooks, looksOf, publicView, recordListings, remember, sheetText, verdict } from "../../radar-dupe/lib/dupeClock.js";
 
 export const STATE_FILE = "dupe.enc";
@@ -60,7 +61,8 @@ export function storiesOf(xml = "", today) {
     const when = Date.parse(tag(b, "pubDate") || tag(b, "published") || tag(b, "updated") || tag(b, "dc:date"));
     const day = Number.isFinite(when) ? new Date(when).toISOString().slice(0, 10) : today;
     if (day > today) continue;
-    out.push({ day, text: `${tag(b, "title")}. ${tag(b, "description") || tag(b, "summary")}` });
+    const link = tag(b,"link") || b.match(/<link\b[^>]*?href=["']([^"']+)["']/i)?.[1] || "";
+    out.push({ day, published:Number.isFinite(when)?new Date(when).toISOString():"", url:link.trim().replace(/&amp;/g,"&"), text: `${tag(b, "title")}. ${tag(b, "description") || tag(b, "summary")}` });
   }
   return out;
 }
@@ -96,7 +98,7 @@ export async function run({ inDir, outDir, env = process.env, today = new Date()
   if (existsSync(file)) {
     try { state = JSON.parse(openAny(readFileSync(file), keys).files["dupe.json"]); } catch (e) { log(`dupe clock: the earlier state did not open (${String(e.message).slice(0, 60)}); nothing written`); return { ok: false }; }
   }
-  let { memory, book } = state;
+  let { memory, book, signals = {} } = state;
 
   // 1. The press, each after its own rules.
   let read = 0, stories = 0, named = 0;
@@ -107,6 +109,7 @@ export async function run({ inDir, outDir, env = process.env, today = new Date()
     if (f.status !== 200) { log(`dupe clock: ${id} feed ${f.status || f.err}`); continue; }
     // Each story is remembered on its own day, so the feed's back issues fill the memory from the first morning.
     const list = storiesOf(f.text, today);
+    signals = observeSignals(signals,list,id,site,new Date().toISOString());
     let n = 0;
     for (const st of list) { const looks = looksOf(st.text); n += looks.length; memory = remember(memory, st.day, id, looks); }
     read++; stories += list.length; named += n;
@@ -148,9 +151,9 @@ export async function run({ inDir, outDir, env = process.env, today = new Date()
   for (const h of DUPE.horizons) { const r = v[h]; log(`dupe clock ${h} days (listings +${DUPE.lines[h]}%): born ${r.call.filled}/${r.call.n} filled · control ${r.control.filled}/${r.control.n} · mornings ${r.wins}-${r.losses}-${r.ties} (p ${r.p ?? "-"}) · ${r.leads ? "THE CLOCK LEADS" : "no lead shown"}`); }
 
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, PUBLIC_FILE), JSON.stringify(publicView(book, memory, today)));
+  writeFileSync(join(outDir, PUBLIC_FILE), JSON.stringify({...publicView(book, memory, today), signals:recentSignals(signals,Date.now()), coverage:{read,total:FEEDS.length,stories}}));
   if (!write) { log("dupe clock: not a keeping run, the state stays as it was"); return { ok: true, kept: false }; }
-  const text = JSON.stringify({ memory, book });
+  const text = JSON.stringify({ memory, book, signals });
   const out = sealStrong({ "dupe.json": text }, keys[0].key);
   if (openAny(out, keys).files["dupe.json"] !== text) throw new Error("the state did not survive its own seal");
   writeFileSync(join(outDir, STATE_FILE), out);

@@ -1,3 +1,4 @@
+import { fashionBrand } from "../styleNames.js";
 // 🚪 The store's gate (the owner, 1.12: "check again and again, 100%, that the radar's rules hold — never a product
 // the market is saturated with, in any form; only hot trends, only hot hits on the site"). One gate for every product
 // LikeLink adds or posts outside the radar's own sealed discoveries: the trend shelf and the owner's channel.
@@ -341,11 +342,11 @@ export function printableName(title = "") {
 export function identityRefusal(title = "") {
   const t = String(title || "");
   if (!t.trim()) return "no_title";
-  if (frozenBrandName(t) || MORE_BRANDS.test(t)) return "brand_name";
+  if (!fashionBrand(t) && (frozenBrandName(t) || MORE_BRANDS.test(t))) return "brand_name";
   // A phone sold by a famous line's own model name ("18 Pro Max", "S25 Ultra") is a look-alike of that brand (10.12).
   if (BRAND_MODEL.test(t)) return "brand_name";
   if (characterRefusal(t)) return "licensed_character";
-  if (moreBrandName(t)) return "brand_name";
+  if (!fashionBrand(t) && moreBrandName(t)) return "brand_name";
   // 10.12 (the owner: "תפתח את סוג 2"): a maker's own label or a model code is no longer a refusal. Such an item is no
   // counterfeit; every name the site and the channel show goes through `withoutMaker`, so the label is never printed.
   if (notListedKind(t)) return "unlisted_kind";

@@ -1,3 +1,4 @@
+import { brandIn, fashionBrand, fashionKind } from "../../lib/styleNames.js";
 import { listingCards, searchWords } from "./listingCards.js";
 import { headroom } from "./headroom.js";
 // /magic — "כפתור הקסם" (src/lib/growth/magic.js; the server: api/_utils/magicHandler.mjs).
@@ -111,7 +112,7 @@ function FindOnAli() {
       const body = await res.json().catch(() => null);
       if (seq !== searchSeq.current) return;
       if (!body?.ok) { setState({ phase: "error", reason: body?.reason && ERRORS[body.reason] ? body.reason : "unavailable" }); return; }
-      setState({ phase: "done", words: w, items: listingCards(w, body.items, he), query: body.query || {} });
+      setState({ phase: "done", words: w, items: listingCards(w, body.items, he).filter(it=>!brandIn(w) || brandIn(it.storeTitle)===brandIn(w)), query: body.query || {} });
       trackFunnel("magic_check", "find");
       try {
         const u = new URL(window.location.href);
@@ -174,7 +175,8 @@ function FindOnAli() {
                       <Img src={it.image} alt={it.title} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     </div>
                     <div className="p-3">
-                      <p dir="auto" className="text-[15px] font-bold leading-6" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{it.title}</p>
+                      <p dir="auto" className="text-[15px] font-bold leading-6" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{he && fashionBrand(it.storeTitle) ? fashionKind(it.storeTitle) : it.title}</p>
+                      {fashionBrand(it.storeTitle) && <p>{L("לפי המוכר", "Listed by seller")} · <bdi dir="ltr">{fashionBrand(it.storeTitle)}</bdi> · {L("המקוריות לא אומתה", "Authenticity unverified")}</p>}
                       <details className="mt-2 text-sm leading-5">
                         <summary className="cursor-pointer py-2 underline">{L("פרטי המודעה", "Listing details")}</summary>
                         <p dir="auto" style={{overflowWrap:"anywhere"}}>{it.storeTitle}</p>
@@ -992,7 +994,7 @@ export function MagicPage({ graph }) {
           ) : tab === "find" ? (
             <>
               <p className="lx-profile-bio mt-4" style={{ fontSize: 16, maxWidth: "56ch" }}>
-                {L("כתבו את שם המוצר בעברית או באנגלית, ואפשר גם תקציב. הרדאר מחפש אותו בחנות שהוא מודד כל בוקר, ומראה רק מוצרים שעוברים את הכללים: הרבה הזמנות, שביעות רצון גבוהה ובלי חיקויים.", "Write the product's name in Hebrew or English, with a budget if you like. The radar searches the store it measures every morning and shows only items that pass the rules: many orders, high satisfaction, no imitations.")}
+                {L("כתבו את שם המוצר בעברית או באנגלית, ואפשר גם תקציב. הרדאר מחפש אותו בחנות שהוא מודד כל בוקר, ומראה רק מוצרים שעוברים את הכללים: הזמנות ושביעות רצון. שמות המותגים מבוססים על פרטי המוכר.", "Write the product's name in Hebrew or English, with a budget if you like. The radar searches the store it measures every morning and shows only items that pass the rules: orders and satisfaction. Brand labels come from sellers.")}
               </p>
               <FindOnAli />
             </>

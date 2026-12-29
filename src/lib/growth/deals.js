@@ -1,3 +1,4 @@
+import { fashionBrand } from "../styleNames.js";
 // Deals: cheap, hot, well-rated AliExpress items by category (the owner,
 // 2026-10-26: "prices the audience loves — cheap, worth it, reliable, high
 // rating, deals, the hottest products in every category, that look a million
@@ -107,7 +108,7 @@ export function dealCheck(x = {}, category, rules = DEAL_RULES) {
   if (pos === null || pos < rules.minPositivePct) return { ok: false, reason: "rating_below_rule" };
   if (orders === null || orders < rules.minOrders) return { ok: false, reason: "orders_below_rule" };
   if (BULK_PACK.test(title)) return { ok: false, reason: "bulk_pack" };
-  if (BRAND_IMITATION.test(title)) return { ok: false, reason: "brand_name" };
+  if (BRAND_IMITATION.test(title) && !fashionBrand(title)) return { ok: false, reason: "brand_name" };
   if (NOT_LISTED.test(title)) return { ok: false, reason: "not_listed_kind" };
   return { ok: true };
 }

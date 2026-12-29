@@ -1,3 +1,4 @@
+import { stylePosts, pressIdeas } from "../../src/lib/growth/styleEditKit.js";
 // The WhatsApp group kit page (src/lib/growth/whatsappKit.js): every deploy GitHub Pages serves
 // https://hen63165-dotcom.github.io/likelink/whatsapp/ — today's posts for the owner's own WhatsApp group
 // or channel, each a collage of the store's photos + the text, with one button that hands both to the
@@ -51,7 +52,7 @@ export function trendLinks(raw, day) {
 }
 
 /** The page: plain HTML that works on a phone; every post has its picture, its text and the send button. */
-export function kitPage(kit, { groupLink = "", verifiedPage = false, openList = null } = {}) {
+export function kitPage(kit, { groupLink = "", verifiedPage = false, openList = null, press = [] } = {}) {
   const cards = kit.posts.map((p) => `
   <section class="card">
     <img src="${esc(p.file)}" alt="${esc(p.title)}" loading="lazy" width="540" height="540">
@@ -62,7 +63,7 @@ export function kitPage(kit, { groupLink = "", verifiedPage = false, openList = 
       <button type="button" class="copy">העתקת הטקסט</button>
       <a class="save" href="${esc(p.file)}" download>שמירת התמונה</a>
     </div>
-    <p class="why">${p.why === "review" ? "דיופ לבדיקה ידנית · שוק עמוס או עתיר באזז" : p.why === "engine" ? (p.dupe ? "דיופ · בחירת הרדאר" : "📡 בחירה של הרדאר") : p.why === "hot" ? "🔥 חם עכשיו לפי הרדאר" : "🆕 נוסף לחנות לאחרונה"}</p>
+    <p class="why">${p.why === "style" ? "לפי סגנון · " + esc(p.style) : p.why === "review" ? "דיופ לבדיקה ידנית · שוק עמוס או עתיר באזז" : p.why === "engine" ? (p.dupe ? "דיופ · בחירת הרדאר" : "📡 בחירה של הרדאר") : p.why === "hot" ? "🔥 חם עכשיו לפי הרדאר" : "🆕 נוסף לחנות לאחרונה"}</p>
   </section>`).join("");
   return `<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -90,6 +91,9 @@ button,.save{border:0;border-radius:999px;padding:10px 16px;font:700 15px inheri
 ${groupLink ? `<p class="note"><a href="${esc(groupLink)}">הצטרפות לקבוצה בוואטסאפ</a></p>` : ""}
 ${verifiedPage ? '<section class="note"><h2>The Daily Edit · בחירות מאומתות</h2><p>אותם מוצרים שאושרו במדף היומי, עם נוסחים בעברית ובאנגלית ותוקף מוגבל. פרסום דורש בחירה ושליחה שלך.</p><a class="save" href="../drop/verified.html">לערכת השיתוף המאומתת</a></section>' : ""}
 ${trendLinks(openList,kit.day)}
+${press.length ? `<section class="note measured"><h2>מה מופיע השבוע במדורי האופנה?</h2>
+<p>לחצי לחיפוש לפי סגנון. מספר המקורות מציין סיקור בעיתונות בלבד.</p>
+${press.map(row=>`<p><a href="${esc(PRODUCTION_ORIGIN)}/magic?q=${encodeURIComponent(row.name)}">${esc(row.name)}</a> · ${esc(row.outlets)} מקורות · ${esc(row.date.slice(5).split("-").reverse().join("."))}</p>`).join("")}</section>` : ""}
 <h2>מוכנים לשיתוף</h2><p class="note">בדקו את התמונות והמחיר לפני השיתוף. פריט חדש בחנות לא בהכרח נמצא במגמת עלייה.</p>
 ${cards || '<p class="note">היום אין מוצרים חדשים לקבוצה. מחר בבוקר הרדאר בודק שוב.</p>'}
 </main>
@@ -201,6 +205,15 @@ export async function writeKit({ dist = "dist", catalog = null, now = Date.now()
   } catch (e) { console.log(`engine posts skipped: ${String(e?.message || e).slice(0, 120)}`); }
   const engineItems = new Set(enginePosts.map((p) => p.itemId).filter(Boolean));
   kit.posts = [...enginePosts, ...kit.posts.filter((p) => !engineItems.has(String(p.id || "").replace(/^ae-/, "")))];
+  const styles = stylePosts(raw,kit.posts,now);
+  kit.posts.splice(enginePosts.length,0,...styles);
+  let press = [];
+  const clock = join(dist,"radar","dupe.json");
+  if (existsSync(clock)) {
+    try { press = pressIdeas(JSON.parse(readFileSync(clock,"utf8")),now); }
+    catch { console.warn("Unreadable fashion report"); }
+  }
+  console.log("style suggestions",styles.length,"press searches",press.length);
   const out = join(dist, "whatsapp");
   rmSync(out, { recursive: true, force: true });
   mkdirSync(join(out, "tmp"), { recursive: true });
@@ -213,7 +226,7 @@ export async function writeKit({ dist = "dist", catalog = null, now = Date.now()
       const f = join(out, "tmp", `${name}-${k}.img`);
       try { await download(u, f); files.push(f); } catch { /* a photo that does not download is left out */ }
     }
-    if (!files.length) continue;
+    if (!files.length || (p.why === "style" && files.length < 2)) continue;
     try {
       execFileSync("python3", ["scripts/marketing/wa-collage.py", join(out, `${name}.jpg`), ...files]);
       done.push({ ...p, file: `${name}.jpg` });
@@ -228,7 +241,7 @@ export async function writeKit({ dist = "dist", catalog = null, now = Date.now()
     const raw = JSON.parse(readFileSync(join(dist,"radar","open-list.json"),"utf8"));
     if (Array.isArray(raw?.open) && trendLinks(raw, final.day)) openList = raw;
   } catch { console.log("No readable open list for research links"); }
-  writeFileSync(join(out, "index.html"), kitPage(final, { openList, groupLink, verifiedPage:existsSync(join(dist,"drop","verified.html")) }));
+  writeFileSync(join(out, "index.html"), kitPage(final, { press, openList, groupLink, verifiedPage:existsSync(join(dist,"drop","verified.html")) }));
   writeFileSync(join(out, "today.json"), JSON.stringify({ day: final.day, posts: done.map(({ images, safe, ...x }) => x) }, null, 1));
   return { posts: done.length, hot: done.filter((x) => x.why === "hot").length, engine: done.filter((x) => x.why === "engine").length };
 }

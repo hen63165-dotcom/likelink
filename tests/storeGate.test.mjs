@@ -34,8 +34,9 @@ test("a maker's own brand or model code passes the gate, and its name is never p
   assert.equal(withoutMaker("Magcubic 2026 Upgraded HY300 Pro Mini Projector 8K").includes("HY300"), false);
   assert.equal(makerBrand("Magcubic projector"), "magcubic");
   assert.equal(modelCode("HY300 Pro"), "HY300");
-  // Famous brands and a phone sold by a famous line's model name stay refused.
-  assert.equal(identityRefusal("Nike Air running shoes"), "brand_name");
+  // A named fashion listing may pass. Device model impersonation is still refused.
+  assert.equal(identityRefusal("Nike Air running shoes"), null);
+  assert.equal(identityRefusal("Nike replica running shoes"), "brand_name");
   assert.equal(identityRefusal("IVMI 2026 New 18 Pro Max Global Version Smartphone"), "brand_name");
 });
 

@@ -36,7 +36,7 @@ export async function sendKit(dir, { env = process.env, fetchImpl = globalThis.f
   const kit = await res.json();
   if (!Array.isArray(kit?.posts) || kit.day !== new Date(now).toISOString().slice(0, 10).replace(/-/g, "") ||
       kit.posts.some(p => !p?.id || (p.day && p.day !== kit.day))) return { state: "INVALID_OR_STALE_KIT", sent: [] };
-  const eligible = env.KIT_TG_DUPES_ONLY === "1" ? kit.posts.filter(p => p.why === "engine" && p.dupe === true) : kit.posts;
+  const eligible = env.KIT_TG_DUPES_ONLY === "1" ? kit.posts.filter(p => p.why === "engine" && p.dupe === true) : kit.posts.filter(p => !["style","review"].includes(p.why));
   const picks = telegramPicks(eligible, sent, { now });
   if (!picks.length) return { state: "NOTHING_NEW", sent: [] };
   if (!live) return { state: "DRY_RUN", picks, sent: [] };

@@ -1,3 +1,5 @@
+import { styleTitle } from "../styleNames.js";
+import { outfitNote } from "./whatsappKit.js";
 // 🛍️ The channel's post in a deals group's voice (the owner, 7.12, with seven screenshots of a WhatsApp deals group
 // she follows for three years: "it must look exactly like this, the writing and the dupes… only without the name and
 // the brand, so people see and understand it is the same look, at the highest selling level there is today, and the
@@ -28,7 +30,7 @@ export const DEALS_POST = Object.freeze({
   copyClaim: /(?:1\s*[:×x]\s*1|אחד\s*לאחד|מקורי|אוריגינל|רפליק|העתק|replica|original|super\s*copy|mirror\s*quality|AAA)/i,
   // The store's own title saying the sizes run small (the only ground for the size tip).
   runsSmall: /(?:runs?\s+small|small\s+siz(?:e|ing)|size\s+up|one\s+size\s+(?:up|larger|bigger)|please\s+choose\s+(?:a\s+)?(?:one|1)\s+size\s+(?:up|larger|bigger))/i,
-  hooks: Object.freeze(["איזה דגם מטורףףף 😍", "פשוט מושלםםם 🤍", "הלוק שכולן מחפשות עכשיו 🔥", "איזה סטייל, וואו 😍"]),
+  hooks: Object.freeze(["מה כדאי לבדוק לפני שבוחרים?", "מה כדאי לדעת לפני ההזמנה?", "למה כדאי לשים לב בהזמנה?" ]),
 });
 
 const tidy = (s) => String(s || "").replace(/[\s,.·:;\-–—]+$/u, "").trim() || null;
@@ -38,7 +40,7 @@ const dayOf = (ms) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusal
 /** The product's short Hebrew name: the dupe's look, else the store's Hebrew title cut at a word. */
 export function shortName(pick = {}, { max = DEALS_POST.maxName } = {}) {
   const raw = pick.match?.label === "DUPE" && pick.match.look ? pick.match.look : hebrewName(pick) || pick.trend?.he || "";
-  const name = tidy(positive(withoutMaker(raw)));
+  const name = styleTitle({title:raw}) || tidy(positive(withoutMaker(raw)));
   if (!name) return null;
   if (name.length <= max) return name;
   const cut = tidy(name.slice(0, max).replace(/\s+\S*$/u, ""));
@@ -55,7 +57,7 @@ export function hookLine(pick = {}, name, { now = Date.now() } = {}) {
 
 /** The dupe line or the radar's measured rise (never both, never a promise). */
 export function whyLine(pick = {}) {
-  if (pick.match?.label === "DUPE" || pick.source === "brand_look" || pick.lane === "dupe") return "✨ דיופ ללוק שכולן רוצות, במחיר משתלם";
+  if (pick.match?.label === "DUPE" || pick.source === "brand_look" || pick.lane === "dupe") return "חלופה בסגנון דומה · קישור לפריט שבתמונות";
   const wk = Number(pick.evidence?.weekPct);
   if (Number.isFinite(wk) && wk >= CARD.rise) return `🔥 נמדד בראדאר: עלייה של ${Math.round(wk)}% בהזמנות בשבוע`;
   return null;
@@ -87,11 +89,14 @@ export function dealsPost(pick = {}, { facts = {}, photos = [], buy = pick.link,
   if (!proof) return { refused: "store_proof_missing" };
 
   const title = String(facts.title || pick.storeTitle || pick.title || "");
-  const feats = featuresOf(title).map(positive).filter(Boolean).filter((f) => !name.includes(f)).slice(0, 2);
+  const feats = featuresOf(title).filter(f=>!/נעים|רך|מחמם|איכות|עמיד|מחטב/.test(f)).map(positive).filter(Boolean).filter((f) => !name.includes(f)).slice(0, 2);
+  const [, idea, tip] = outfitNote(name);
   const lines = [
     hookLine(pick, name, { now }),
     "",
     whyLine(pick),
+    idea || null,
+    tip,
     feats.length ? feats.join(" · ") : null,
     "",
     proof,

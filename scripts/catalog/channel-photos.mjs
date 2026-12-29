@@ -169,9 +169,10 @@ async function main() {
   if (!secret) { console.error("AUTOPILOT_SECRET missing"); process.exit(2); }
   const auth = { authorization: `Bearer ${secret}` };
   const cand = await fetch(`${API}&op=channel-candidates`, { headers: auth }).then((r) => r.json());
-  if (!cand?.ok) { console.log(`candidates: ${cand?.error || "unavailable"}`); return; }
+  if (!cand?.ok || !Array.isArray(cand.items)) throw new Error("channel candidates unavailable");
   const todo = cand.items.filter((c) => !c.checked || process.env.CHANNEL_PHOTOS_RECHECK === "1").slice(0, PHOTO.perRun);
   console.log(`board ${cand.board}: ${cand.items.length} candidates, ${todo.length} to read`);
+  if (!todo.length) return;
   const facts = new Map();
   for (let i = 0; i < todo.length; i += 20) {
     const ids = todo.slice(i, i + 20).map((c) => c.itemId);
@@ -208,12 +209,17 @@ async function main() {
         why.push(r.words?.length ? `${r.reason}[${r.words.join(" ")}]` : r.reason);
       }
       const chosen = clean[0] || null;
+      if (!chosen && (!f || why.some(x=>x.startsWith("photo_unread")))) {
+        console.warn("Gallery unreadable. Keeping the last check and retrying on a later run.");
+        continue;
+      }
       photos[c.itemId] = chosen ? { url: chosen, urls: clean } : { url: null, reason: String(why[0] || "no_photo").replace(/\[.*$/, "") };
       console.log(`PHOTO ${c.itemId} ${chosen ? `clean ${clean.length} of ${list.length}${printed.length ? ` printed: ${printed.join(" ")}` : ""} ${chosen}` : `refused: ${why.join(", ") || "no_photo"}`}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
   if (process.env.CHANNEL_PHOTOS_SAVE !== "1") { console.log(`dry run: ${Object.values(photos).filter((p) => p.url).length} clean of ${todo.length} (main saves)`); return; }
   const saved = await fetch(`${API}&op=channel-photos`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ photos }) }).then((r) => r.json());
+  if (!saved?.ok) throw new Error("photo checks were not saved");
   console.log(`saved: ${JSON.stringify(saved)}`);
 }
 

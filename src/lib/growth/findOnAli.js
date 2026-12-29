@@ -1,3 +1,4 @@
+import { fashionBrand } from "../styleNames.js";
 // "מצאי לי באלי" (the second tab of /magic). The owner, 2026-11-06: "put in the
 // find-me-on-AliExpress button too". A shopper writes in Hebrew what she wants
 // ("עגילי זהב עד 30 ש״ח"); the server asks the owner's affiliate account
@@ -163,7 +164,7 @@ export function findCheck(x = {}, { maxPrice = 0, kind = "", rules = FIND_RULES 
   const orders = orderCount(x);
   if (pos === null || pos < rules.minPositivePct) return "rating_below_rule";
   if (orders === null || orders < rules.minOrders) return "orders_below_rule";
-  if (hasBrandName(brandTitle(x.product_title))) return "brand_name";
+  if (hasBrandName(brandTitle(x.product_title)) && !fashionBrand(x.product_title)) return "brand_name";
   if (isNotListedKind(x.product_title)) return "not_listed_kind";
   if (SUPPLIES.test(String(x.product_title || ""))) return "supplies";
   if (kind && !kindMatches(x, kind)) return "other_kind";

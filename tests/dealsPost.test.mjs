@@ -15,7 +15,9 @@ test("a dupe post: album, opening, dupe line, dated proof, price, buy link, join
   assert.equal(p.refused, undefined);
   assert.deepEqual(p.photos, photos);
   assert.match(p.lines[0], /^מגפוני זמש עם פלטפורמה, /);
-  assert.ok(p.lines.includes("✨ דיופ ללוק שכולן רוצות, במחיר משתלם"));
+  assert.doesNotMatch(p.caption, /כולן רוצות|מטורףףף/);
+  assert.match(p.caption,/אורך כף הרגל/);
+  assert.ok(p.lines.includes("חלופה בסגנון דומה · קישור לפריט שבתמונות"));
   assert.ok(p.lines.some((l) => l.includes("מעל 97% שביעות רצון") && l.includes("1,240 הזמנות בחודש האחרון") && l.includes("7.12")));
   assert.ok(p.lines.includes("129.90 ₪ · משלוח לישראל"));
   const at = p.lines.indexOf("לרכישה 👇");
