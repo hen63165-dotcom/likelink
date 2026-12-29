@@ -20,12 +20,23 @@ import { PRODUCTION_ORIGIN } from "../../src/constants/domain.js";
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const SAFE_FILE = /^[a-z0-9-]{1,60}$/i;
 
+// Show the short destination in the card. Copy/share retain the full attributed URL.
+function previewCaption(post) {
+  return String(post.text || "").split("\n").map(line => {
+    if (line === post.link && line.startsWith(PRODUCTION_ORIGIN + "/")) {
+      const label = line.split("?")[0];
+      return '<a class="url" dir="ltr" rel="sponsored noopener" target="_blank" href="' + esc(line) + '">' + esc(label) + '</a>';
+    }
+    return esc(line);
+  }).join("\n");
+}
+
 /** The page: plain HTML that works on a phone; every post has its picture, its text and the send button. */
 export function kitPage(kit, { groupLink = "", verifiedPage = false } = {}) {
   const cards = kit.posts.map((p) => `
   <section class="card">
     <img src="${esc(p.file)}" alt="${esc(p.title)}" loading="lazy" width="540" height="540">
-    <div class="caption" dir="rtl">${esc(p.text).replace(/https:\/\/[^\s<>"]+/g, u=>'<bdi dir="ltr" class="url">'+u+'</bdi>')}</div>
+    <div class="caption" dir="rtl">${previewCaption(p)}</div>
     <textarea readonly hidden rows="9">${esc(p.text)}</textarea>
     <div class="row">
       <button type="button" class="send">שיתוף ידני</button>
@@ -46,7 +57,7 @@ h1{font-size:24px;margin:8px 0}
 .card img{width:100%;height:auto;border-radius:12px;display:block}
 .caption{white-space:pre-line;overflow-wrap:anywhere;font-size:18px;line-height:1.52;margin:14px 4px;color:#19251f}
 .caption::first-line{font-weight:750}
-.url{display:block;color:#09674e;font-size:15px;text-decoration:underline;overflow-wrap:anywhere}
+.url{display:inline-block;max-width:100%;color:#09674e;font-size:15px;text-decoration:underline;overflow-wrap:anywhere}
 textarea{width:100%;box-sizing:border-box;margin-top:10px;border:1px solid #e5dccf;border-radius:10px;padding:8px;font:15px/1.5 inherit;resize:vertical}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 button,.save{border:0;border-radius:999px;padding:10px 16px;font:700 15px inherit;cursor:pointer;text-decoration:none}
@@ -154,7 +165,11 @@ export async function writeKit({ dist = "dist", catalog = null, now = Date.now()
       const link = c.linkKind === "site"
         ? `${c.link}?utm_source=whatsapp&utm_medium=group&utm_campaign=${encodeURIComponent(c.productId || c.itemId)}`
         : `${PRODUCTION_ORIGIN}/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${c.itemId}.html`)}&utm_source=whatsapp&utm_medium=group`;
-      const post = whatsappPost(c, { link, join: { telegram: process.env.TG_CHANNEL_LINK || "" } });
+      // The dupe lane uses OPEN only for scoring. Never pass it to the caption.
+      const customerPick = c.lane === "dupe"
+        ? { ...c, market: { state: c.market.was }, sellers: null, discovery: null }
+        : c;
+      const post = whatsappPost(customerPick, { link, join: { telegram: process.env.TG_CHANNEL_LINK || "" } });
       const same = raw.find(x=>x.id===c.productId && String(x.id).replace(/^ae-/,"")===String(c.itemId) && waEligible(x));
       const urls = same ? waPost(same,{now}).images : [];
       const photos = [...new Set([c.image,...urls].filter(Boolean))].slice(0,5);
