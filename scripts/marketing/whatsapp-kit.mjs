@@ -69,7 +69,7 @@ export function kitPage(kit, { groupLink = "", verifiedPage = false, openList = 
 <meta name="robots" content="noindex,nofollow"><title>הפוסטים לקבוצת הוואטסאפ · ${esc(kit.day)}</title>
 <style>
 body{margin:0;background:#e9efeb;color:#1b1410;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Heebo,Arial,sans-serif}
-main{max-width:560px;margin:0 auto;padding:16px}
+main{overflow-wrap:anywhere;max-width:560px;margin:0 auto;padding:16px}
 h1{font-size:24px;margin:8px 0}
 .note{background:#fff;border-radius:14px;padding:12px 14px;margin:10px 0;font-size:15px}
 .card{background:#fff;border-radius:18px;padding:12px;margin:16px 0;box-shadow:0 4px 18px rgba(0,0,0,.07);overflow:hidden}
@@ -87,7 +87,7 @@ button,.save{border:0;border-radius:999px;padding:10px 16px;font:700 15px inheri
 <h1>הפוסטים להיום · ${esc(kit.day.slice(6, 8))}.${esc(kit.day.slice(4, 6))}</h1>
 <p class="note">בוחרים שיתוף ואז את הקבוצה בוואטסאפ. לפני השליחה בדקו שהתמונה, הקישור וגילוי השותפים מופיעים יחד. אם חסר טקסט, העתיקו אותו מהכרטיס והדביקו בכיתוב התמונה.</p>
 <p id="expired" role="alert" hidden>תוקף הערכה עבר. רעננו את העמוד לקבלת ערכה עדכנית.</p>
-${groupLink ? `<p class="note">הקישור להצטרפות לקבוצה: <a href="${esc(groupLink)}">${esc(groupLink)}</a></p>` : ""}
+${groupLink ? `<p class="note"><a href="${esc(groupLink)}">הצטרפות לקבוצה בוואטסאפ</a></p>` : ""}
 ${verifiedPage ? '<section class="note"><h2>The Daily Edit · בחירות מאומתות</h2><p>אותם מוצרים שאושרו במדף היומי, עם נוסחים בעברית ובאנגלית ותוקף מוגבל. פרסום דורש בחירה ושליחה שלך.</p><a class="save" href="../drop/verified.html">לערכת השיתוף המאומתת</a></section>' : ""}
 ${trendLinks(openList,kit.day)}
 <h2>מוכנים לשיתוף</h2><p class="note">בדקו את התמונות והמחיר לפני השיתוף. פריט חדש בחנות לא בהכרח נמצא במגמת עלייה.</p>
