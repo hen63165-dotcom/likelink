@@ -84,3 +84,10 @@ test("broader category mentions require different domains and remain separate fr
   assert.equal(row.level,"category");
   assert.equal(row.model,"");
 });
+test("specialist watch announcements need an explicit launch and a recent source",()=>{
+  const st={text:"Introducing: The Example Horizon",headline:"Introducing: The Example Horizon",published:iso(2),url:"https://news.test/story"};
+  assert.deepEqual(observeSignals({},[st],"other","https://news.test",iso(0)),{});
+  const [signal]=recentSignals(observeSignals({},[st],"fratello","https://news.test",iso(0)),now);
+  assert.equal(signal.brand,"Example Horizon");
+  assert.equal(signal.level,"debut");
+});

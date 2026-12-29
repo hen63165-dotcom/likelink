@@ -41,6 +41,8 @@ export function styleTitle(product) {
   const title = String(product?.title || "").replace(/\s*·\s*/g, " · ").trim();
   const seller = String(product?.storeTitle || "");
   if (title === "שעון · נירוסטה" && /אוטומט|\bautomatic\b/i.test(seller) && !/לא אוטומט/.test(seller)) return "שעון יד אוטומטי";
+  if (title === "עגילים" && /אבני חן אובליות/.test(seller)) return "עגילים עם אבנים אובליות";
+  if (title === "קליפס שיער בצורת סרטן" && /גדול/.test(seller)) return "קליפס שיער גדול";
   if (title === "עגילים" && /^עגילי חישוק/.test(seller)) return "עגילי חישוק";
   return names.find(([rule])=>rule.test(title))?.[1] || "";
 }
@@ -55,7 +57,7 @@ export function sellerLabel(product) {
 }
 
 const brands = [
-  ["COS","קוס"],["Delulu Watch","דלולו"],["adidas","אדידס"],["Nike","נייקי"],["Alo Yoga","אלו יוגה"],["lululemon","לולולמון"],
+  ["Rolex","רולקס"],["Seiko","סייקו"],["Casio","קסיו"],["Timex","טיימקס"],["Omega","אומגה"],["COS","קוס"],["Delulu Watch","דלולו"],["adidas","אדידס"],["Nike","נייקי"],["Alo Yoga","אלו יוגה"],["lululemon","לולולמון"],
   ["UGG","אגג"],["ZARA","זארה"],["The North Face","נורת פייס"],["Chanel","שאנל"],
   ["Bottega Veneta","בוטגה ונטה"],["Ralph Lauren","ראלף לורן"],["Dr. Martens","דוקטור מרטינס"],
   ["Gucci","גוצ׳י"],["New Balance","ניו באלאנס"],["Puma","פומה"],["Prada","פראדה"],

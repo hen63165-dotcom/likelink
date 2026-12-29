@@ -68,6 +68,7 @@ function PressSignals() {
       <h3><bdi dir="ltr">{r.brand} {r.model}</bdi> · {L(r.he,r.query)}</h3>
       <p>{L("נצפה לראשונה","First observed")} <bdi>{r.firstSeen.slice(0,16).replace("T"," ")} UTC</bdi></p>
       <ul>{r.sources.map(x=><li key={x.url}><a className="underline" target="_blank" rel="noopener noreferrer" href={x.url}>{x.source} · {x.published.slice(0,10)}</a></li>)}</ul>
+      <Go className="ll-browse" to={"/magic?q="+encodeURIComponent([r.brand,r.model].filter(Boolean).join(" "))}>{L("חיפוש לפי השם שפורסם","Search by reported name")}</Go>{" "}
       <Go className="ll-browse" to={"/magic?q="+encodeURIComponent(r.query)}>{L("לחיפוש חלופות בסגנון דומה","Search similar styles")}</Go>
     </article>)}
   </section>;

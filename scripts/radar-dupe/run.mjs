@@ -23,6 +23,10 @@ const UA = "LikeLink2-dupe-clock/1.0 (+https://likelink.ai/trends)";
 
 // The fashion press, by the feeds each publishes for readers. Every one is asked its robots.txt first, every run.
 export const FEEDS = Object.freeze([
+  ["fratello", "https://www.fratellowatches.com", "/feed/"],
+  ["wornandwound", "https://wornandwound.com", "/feed/"],
+  ["purseblog", "https://www.purseblog.com", "/feed/"],
+  ["timeandtide", "https://timeandtidewatches.com", "/feed/"],
   ["vogue", "https://www.vogue.com", "/feed/rss"],
   ["teenvogue", "https://www.teenvogue.com", "/feed/rss"],
   ["glamour", "https://www.glamour.com", "/feed/rss"],
@@ -62,7 +66,7 @@ export function storiesOf(xml = "", today) {
     const day = Number.isFinite(when) ? new Date(when).toISOString().slice(0, 10) : today;
     if (day > today) continue;
     const link = tag(b,"link") || b.match(/<link\b[^>]*?href=["']([^"']+)["']/i)?.[1] || "";
-    out.push({ day, published:Number.isFinite(when)?new Date(when).toISOString():"", url:link.trim().replace(/&amp;/g,"&"), text: `${tag(b, "title")}. ${tag(b, "description") || tag(b, "summary")}` });
+    out.push({ day, headline:tag(b,"title"), published:Number.isFinite(when)?new Date(when).toISOString():"", url:link.trim().replace(/&amp;/g,"&"), text: `${tag(b, "title")}. ${tag(b, "description") || tag(b, "summary")}` });
   }
   return out;
 }
@@ -109,6 +113,7 @@ export async function run({ inDir, outDir, env = process.env, today = new Date()
     if (f.status !== 200) { log(`dupe clock: ${id} feed ${f.status || f.err}`); continue; }
     // Each story is remembered on its own day, so the feed's back issues fill the memory from the first morning.
     const list = storiesOf(f.text, today);
+    if (!list.length) { log(`dupe clock: ${id} no readable stories`); continue; }
     signals = observeSignals(signals,list,id,site,new Date().toISOString());
     let n = 0;
     for (const st of list) { const looks = looksOf(st.text); n += looks.length; memory = remember(memory, st.day, id, looks); }
