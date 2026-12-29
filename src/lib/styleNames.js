@@ -75,7 +75,7 @@ const fashion = [
   [/\b(?:leggings|tights)\b|טייץ/,"טייץ"],[/\b(?:handbags?|bags?|totes?)\b|תיק /,"תיק"],
   [/\b(?:jacket|coat|parka)s?\b|מעיל|ג[׳']קט/,"מעיל"],[/\b(?:sweaters?|knitwear)\b|סריג/,"סריג"],
   [/\b(?:hoodies?|sweatshirts?)\b|סווטשירט/,"סווטשירט"],[/\bshirts?\b|חולצ/,"חולצה"],
-  [/\b(?:pants|trousers|jeans)\b|מכנסיים/,"מכנסיים"],[/\bdress(?:es)?\b|שמל[תה]/,"שמלה"],
+  [/\b(?:pants|sweatpants|joggers|trousers|jeans)\b|מכנסיים|מכנסי /,"מכנסיים"],[/\bdress(?:es)?\b|שמל[תה]/,"שמלה"],
   [/\bsocks?\b|גרביים/,"גרביים"],
 ];
 export function fashionKind(text) {
