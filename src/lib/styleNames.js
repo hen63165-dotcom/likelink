@@ -69,7 +69,7 @@ export function brandIn(text) {
   return brands.find(pair=>pair.some(b=>words.includes(" "+normalize(b)+" ")))?.[0] || "";
 }
 const fashion = [
-  [/\b(?:watches|watch)\b|שעו[נן]/,"שעון יד"],[/\b(?:boots?|booties)\b|מגפ/, "מגפיים"],[/\b(?:slippers?|slides?)\b|כפכפ|נעלי בית/,"כפכפים"],
+  [/\b(?:wristwatch(?:es)?|watches|watch)\b|שעו[נן]/,"שעון יד"],[/\b(?:boots?|booties)\b|מגפ/, "מגפיים"],[/\b(?:slippers?|slides?)\b|כפכפ|נעלי בית/,"כפכפים"],
   [/\b(?:sneakers?|running shoes)\b|סניקרס|נעלי ריצה/,"נעלי ספורט"],
   [/\b(?:shoes?|flats?|loafers?)\b|נעליים|נעלי /,"נעליים"],
   [/\b(?:leggings|tights)\b|טייץ/,"טייץ"],[/\b(?:handbags?|bags?|totes?)\b|תיק /,"תיק"],
@@ -87,4 +87,15 @@ export function fashionBrand(text) {
   const hits = brands.filter(pair=>pair.some(b=>t.startsWith(normalize(b)+" ") || t.endsWith(" "+normalize(b))));
   if(hits.length!==1 || brands.some(pair=>pair!==hits[0] && pair.some(b=>(" "+t+" ").includes(" "+normalize(b)+" ")))) return "";
   return hits[0][0];
+}
+
+// Only remove the declared label for separate checking of the remaining words.
+export function withoutFashionLabel(text) {
+  const brand=fashionBrand(text);
+  const pair=brands.find(([en])=>en===brand);
+  if (!pair) return text;
+  const alias=pair.find(x=>normalize(text).startsWith(normalize(x)+" ") || normalize(text).endsWith(" "+normalize(x)));
+  const words=text.trim().split(/\s+/);
+  const n=alias.split(" ").length;
+  return (normalize(text).startsWith(normalize(alias)+" ")? words.slice(n):words.slice(0,-n)).join(" ");
 }

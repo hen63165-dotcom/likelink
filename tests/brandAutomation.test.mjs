@@ -53,13 +53,13 @@ test("temporary photo failures expire before editorial refusals and clean galler
 
 import { observeSignals,recentSignals } from "../radar-dupe/lib/namedSignals.js";
 import { fashionBrand } from "../src/lib/styleNames.js";
-import { findCheck } from "../src/lib/growth/findOnAli.js";
+import { shopResults } from "../src/lib/growth/shopAlternatives.js";
 test("a direct brand mention is allowed without accepting imitations or missing data",()=>{
-  const listing={product_title:"adidas Samba sneakers",target_sale_price:"155",target_sale_price_currency:"ILS",lastest_volume:2000,evaluate_rate:"99%",promotion_link:p.affiliateUrl,product_main_image_url:p.image};
+  const listing={product_id:"1005000001001",product_title:"adidas Samba sneakers",target_sale_price:"155",target_sale_price_currency:"ILS",lastest_volume:2000,evaluate_rate:"99%",promotion_link:p.affiliateUrl,product_main_image_url:p.image};
   assert.equal(fashionBrand(listing.product_title),"adidas");
-  assert.equal(findCheck(listing),"");
-  assert.equal(findCheck({...listing,product_title:"adidas replica sneakers"}),"brand_name");
-  assert.equal(findCheck({...listing,promotion_link:""}),"no_own_link");
+  assert.equal(shopResults([listing]).items.length,1);
+  assert.equal(shopResults([{...listing,product_title:"adidas replica sneakers"}]).items.length,0);
+  assert.equal(shopResults([{...listing,promotion_link:""}]).items.length,0);
 });
 test("press detection needs specific details and a dated source, never backdates or doubles a mention",()=>{
   const row={text:"COS Studio flap bag",published:iso(5),url:"https://news.test/story"};
@@ -90,4 +90,10 @@ test("specialist watch announcements need an explicit launch and a recent source
   const [signal]=recentSignals(observeSignals({},[st],"fratello","https://news.test",iso(0)),now);
   assert.equal(signal.brand,"Example Horizon");
   assert.equal(signal.level,"debut");
+});
+test("comparisons require matching product details, sort by price and never equate sales with reviews",()=>{
+  const row=(id,price,title="flap shoulder bag",rating="96%")=>({product_id:String(1005000000100+id),product_title:title,target_sale_price:String(price),target_sale_price_currency:"ILS",lastest_volume:560,evaluate_rate:rating,promotion_link:p.affiliateUrl,product_main_image_url:p.image});
+  const result=shopResults([row(1,90),row(2,20,"shoulder bag"),row(3,25,"flap shoulder bag","93%"),row(4,45)],{query:"flap shoulder bag",compare:true});
+  assert.deepEqual(result.items.map(x=>x.price),[45,90]);
+  assert.equal(result.items[0].reviews,null);
 });

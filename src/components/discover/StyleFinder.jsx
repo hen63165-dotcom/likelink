@@ -69,7 +69,7 @@ function PressSignals() {
       <p>{L("נצפה לראשונה","First observed")} <bdi>{r.firstSeen.slice(0,16).replace("T"," ")} UTC</bdi></p>
       <ul>{r.sources.map(x=><li key={x.url}><a className="underline" target="_blank" rel="noopener noreferrer" href={x.url}>{x.source} · {x.published.slice(0,10)}</a></li>)}</ul>
       <Go className="ll-browse" to={"/magic?q="+encodeURIComponent([r.brand,r.model].filter(Boolean).join(" "))}>{L("חיפוש לפי השם שפורסם","Search by reported name")}</Go>{" "}
-      <Go className="ll-browse" to={"/magic?q="+encodeURIComponent(r.query)}>{L("לחיפוש חלופות בסגנון דומה","Search similar styles")}</Go>
+      <Go className="ll-browse" to={"/magic?q="+encodeURIComponent(r.query)+"&compare=1"}>{L("לחיפוש חלופות בסגנון דומה","Search similar styles")}</Go>
     </article>)}
   </section>;
 }
@@ -92,9 +92,10 @@ export function StyleFinder({graph}) {
       </Go>}
       <div><p>{L("השראה מהסגנון של", "Inspired by")} <bdi dir="ltr">{brand}</bdi></p><h3>{label}</h3><p>{L(tip,tipEn)}</p>
         <Go className="ll-browse" to={"/magic?q="+encodeURIComponent(brand)}>{L("חיפוש לפי שם המותג", "Search for this brand")} · <bdi dir="ltr">{brand}</bdi></Go>
-        <br/><br/><Go className="ll-browse" to={item?.to || "/magic?q="+encodeURIComponent(L(he,en))}>
+        <br/><br/><Go className="ll-browse" to={item?.to || "/magic?q="+encodeURIComponent(L(he,en))+"&compare=1"}>
           {item ? L("לפריטים בסגנון הזה","Browse this style") : L("חיפוש לפי סגנון","Search by style")}
         </Go>
+        {item && <p><Go className="underline" to={"/magic?q="+encodeURIComponent(L(he,en))+"&compare=1"}>{L("השוואת חלופות לפי מחיר ודירוג","Compare alternatives by price and rating")}</Go></p>}
       </div>
     </div>
   </section></>;
