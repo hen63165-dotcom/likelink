@@ -1,3 +1,4 @@
+import { StyleFinder } from "./StyleFinder.jsx";
 // The home's storefront in a big fashion store's line (the owner, 6.12, with eleven Terminal X screenshots: a campaign
 // picture across the top, the categories as big picture tiles, what just landed, a jewellery collection with its kinds,
 // ON SALE). Every picture, count and badge comes from the public graph through src/lib/v2/storeHome.js; the store's own
@@ -124,6 +125,7 @@ export function TrendsFront({ children = null }) {
         <h1 id="txh-trends-title" className="txh-hero-title">{L("לגלות, לבחור חכם.", "Discover. Choose well.")}</h1>
         <p className="txh-hero-sub">{L("בחירות עם ראיות מהיום, פריטים מהחנות ומבצעים לפי היסטוריית המחירים. מה שאומת כטרנד יומי מופיע במדור הבחירות.", "Today’s evidence-backed picks, shop finds and deals based on price history. Verified daily trends appear in the Daily Edit.")}</p>
       </section>
+      <StyleFinder graph={graph} />
       <StyleEdit graph={graph} id="style-edit-trends" max={12} more={false} fullCatalog />
       <DupeClock />
       <Dupes id="txh-dupes" dupes={s.dupes} L={L} name={name} all />

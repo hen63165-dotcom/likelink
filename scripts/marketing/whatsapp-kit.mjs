@@ -6,14 +6,14 @@
 //   node scripts/marketing/whatsapp-kit.mjs dist
 // Reads the catalog copy merged with the live cloud (like the pins feed; WA_LIVE=0: the copy alone) and the
 // radar's public board in dist/radar/board.json (its keep list = today's HOT site products).
-import { isDupe } from "../../src/lib/growth/dupeLane.js";
+import { dupePlan, isDupe } from "../../src/lib/growth/dupeLane.js";
 import { identityRefusalStrict } from "../../src/lib/growth/storeGate.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { listedFromSnapshot } from "../prerender-products.mjs";
-import { kitOf } from "../../src/lib/growth/whatsappKit.js";
+import { kitOf, waEligible, waPost, outfitNote } from "../../src/lib/growth/whatsappKit.js";
 import { candidatesFrom, dailyPicks, rankCandidates, whatsappPost } from "../../src/lib/growth/channelEngine.js";
 import { PRODUCTION_ORIGIN } from "../../src/constants/domain.js";
 
@@ -25,24 +25,28 @@ export function kitPage(kit, { groupLink = "", verifiedPage = false } = {}) {
   const cards = kit.posts.map((p) => `
   <section class="card">
     <img src="${esc(p.file)}" alt="${esc(p.title)}" loading="lazy" width="540" height="540">
-    <textarea readonly rows="9">${esc(p.text)}</textarea>
+    <div class="caption" dir="rtl">${esc(p.text).replace(/https:\/\/[^\s<>"]+/g, u=>'<bdi dir="ltr" class="url">'+u+'</bdi>')}</div>
+    <textarea readonly hidden rows="9">${esc(p.text)}</textarea>
     <div class="row">
       <button type="button" class="send">שיתוף ידני</button>
       <button type="button" class="copy">העתקת הטקסט</button>
       <a class="save" href="${esc(p.file)}" download>שמירת התמונה</a>
     </div>
-    <p class="why">${p.why === "engine" ? "📡 בחירה של הרדאר" : p.why === "hot" ? "🔥 חם עכשיו לפי הרדאר" : "🆕 נוסף לחנות לאחרונה"}</p>
+    <p class="why">${p.why === "engine" ? (p.dupe ? "דיופ · בחירת הרדאר" : "📡 בחירה של הרדאר") : p.why === "hot" ? "🔥 חם עכשיו לפי הרדאר" : "🆕 נוסף לחנות לאחרונה"}</p>
   </section>`).join("");
   return `<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>הפוסטים לקבוצת הוואטסאפ · ${esc(kit.day)}</title>
 <style>
-body{margin:0;background:#f4efe9;color:#1b1410;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Heebo,Arial,sans-serif}
+body{margin:0;background:#e9efeb;color:#1b1410;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Heebo,Arial,sans-serif}
 main{max-width:560px;margin:0 auto;padding:16px}
 h1{font-size:24px;margin:8px 0}
 .note{background:#fff;border-radius:14px;padding:12px 14px;margin:10px 0;font-size:15px}
-.card{background:#fff;border-radius:18px;padding:12px;margin:16px 0;box-shadow:0 4px 18px rgba(0,0,0,.07)}
+.card{background:#fff;border-radius:18px;padding:12px;margin:16px 0;box-shadow:0 4px 18px rgba(0,0,0,.07);overflow:hidden}
 .card img{width:100%;height:auto;border-radius:12px;display:block}
+.caption{white-space:pre-line;overflow-wrap:anywhere;font-size:18px;line-height:1.52;margin:14px 4px;color:#19251f}
+.caption::first-line{font-weight:750}
+.url{display:block;color:#09674e;font-size:15px;text-decoration:underline;overflow-wrap:anywhere}
 textarea{width:100%;box-sizing:border-box;margin-top:10px;border:1px solid #e5dccf;border-radius:10px;padding:8px;font:15px/1.5 inherit;resize:vertical}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 button,.save{border:0;border-radius:999px;padding:10px 16px;font:700 15px inherit;cursor:pointer;text-decoration:none}
@@ -55,7 +59,7 @@ button,.save{border:0;border-radius:999px;padding:10px 16px;font:700 15px inheri
 <p id="expired" role="alert" hidden>תוקף הערכה עבר. רעננו את העמוד לקבלת ערכה עדכנית.</p>
 ${groupLink ? `<p class="note">הקישור להצטרפות לקבוצה: <a href="${esc(groupLink)}">${esc(groupLink)}</a></p>` : ""}
 ${verifiedPage ? '<section class="note"><h2>The Daily Edit · בחירות מאומתות</h2><p>אותם מוצרים שאושרו במדף היומי, עם נוסחים בעברית ובאנגלית ותוקף מוגבל. פרסום דורש בחירה ושליחה שלך.</p><a class="save" href="../drop/verified.html">לערכת השיתוף המאומתת</a></section>' : ""}
-<h2>ערכת הפוסטים הקיימת</h2><p class="note">הפוסטים שלהלן הם ההמלצות הקיימות של החנות והרדאר, לא אישורי The Daily Edit.</p>
+<h2>מוכנים לשיתוף</h2><p class="note">בדקו את התמונות והמחיר לפני השיתוף. פריט חדש בחנות לא בהכרח נמצא במגמת עלייה.</p>
 ${cards || '<p class="note">היום אין מוצרים חדשים לקבוצה. מחר בבוקר הרדאר בודק שוב.</p>'}
 </main>
 <script>
@@ -75,8 +79,9 @@ document.querySelectorAll(".card").forEach(function (card) {
     if (!fresh()) return;
     var box = card.querySelector("textarea"), ok = false;
     try { if(navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); ok = true; }
-      else { box.select(); ok = document.execCommand("copy") === true; }
-    } catch(e) { try { box.select(); ok = document.execCommand("copy") === true; } catch(e) {} }
+      else { box.hidden=false; box.select(); ok = document.execCommand("copy") === true; }
+    } catch(e) { try { box.hidden=false; box.select(); ok = document.execCommand("copy") === true; } catch(e) {} }
+    box.hidden=ok;
     this.textContent = ok ? "הועתק ✓" : "בחרו והעתיקו ידנית";
   });
   var button = card.querySelector(".send"), file;
@@ -134,13 +139,29 @@ export async function writeKit({ dist = "dist", catalog = null, now = Date.now()
   const enginePosts = [];
   try {
     const ranked = rankCandidates(candidatesFrom(board, raw, { now, siteOrigin: PRODUCTION_ORIGIN }), { now }).ranked;
-    for (const c of dailyPicks(ranked, { max: 6 })) {
+    const lane = dupePlan(board, raw, {now, siteOrigin: PRODUCTION_ORIGIN});
+    console.log("dupe candidates", JSON.stringify(lane.counts), "teaser", board?.teaser === true);
+    const seen=new Set();
+    const rankedForKit = [...ranked,...lane.ranked.slice(0,2)].filter(c=>{
+      if(identityRefusalStrict(c.storeTitle || c.title) || identityRefusalStrict(c.title)) return false;
+      const keys=[...(c.keys||[]),c.itemId && "id:"+c.itemId,c.image && "img:"+c.image].filter(Boolean);
+      if(keys.some(k=>seen.has(k)))return false;
+      keys.forEach(k=>seen.add(k));
+      return true;
+    });
+    for (const c of dailyPicks(rankedForKit, { max: 6 })) {
       if (identityRefusalStrict(c.storeTitle || c.title) || identityRefusalStrict(c.title)) continue;
       const link = c.linkKind === "site"
         ? `${c.link}?utm_source=whatsapp&utm_medium=group&utm_campaign=${encodeURIComponent(c.productId || c.itemId)}`
         : `${PRODUCTION_ORIGIN}/magic?u=${encodeURIComponent(`https://www.aliexpress.com/item/${c.itemId}.html`)}&utm_source=whatsapp&utm_medium=group`;
       const post = whatsappPost(c, { link, join: { telegram: process.env.TG_CHANNEL_LINK || "" } });
-      enginePosts.push({ id: `e-${c.itemId || c.productId}`, title: c.title, text: post.text, images: [c.image].filter(Boolean), why: "engine", dupe: isDupe(c), itemId: c.itemId });
+      const same = raw.find(x=>x.id===c.productId && String(x.id).replace(/^ae-/,"")===String(c.itemId) && waEligible(x));
+      const urls = same ? waPost(same,{now}).images : [];
+      const photos = [...new Set([c.image,...urls].filter(Boolean))].slice(0,5);
+      const [,idea,tip] = outfitNote(c.title,c.kind);
+      const caption = post.text.replace("שכולן רוצות עכשיו","שעלה בסריקה").replace("דיופ ללוק של מותגי העל שעלה בסריקה","דיופ בהשראת אופנת המותגים");
+      const text = idea ? caption.replace("👉 "+link, idea+"\n"+tip+"\n\nלרכישה 👇\n"+link) : caption;
+      enginePosts.push({ id: `e-${c.itemId || c.productId}`, title: c.title, text: text.length<=1024?text:caption, link, images: photos, why: "engine", dupe: isDupe(c), itemId: c.itemId });
     }
   } catch (e) { console.log(`engine posts skipped: ${String(e?.message || e).slice(0, 120)}`); }
   const engineItems = new Set(enginePosts.map((p) => p.itemId).filter(Boolean));

@@ -17,23 +17,26 @@ export const WA_AD = "#פרסומת · קישור שותפים";
 export const WA_BUY = "לרכישה 👇";
 // Never "original", "1:1", "replica": the look is the store's own item, never presented as a brand's.
 export const WA_FORBIDDEN = /(רק היום|נשאר|אחרונ|מהרו|לזמן מוגבל|הכי זול|הכי טוב|מקורי|אחד לאחד|1:1|רפליקה|העתק|זהה ל)/;
-// Hooks in the deals groups' voice (the owner's examples, 19.11: "אמאלה איזה יפיםםם", "תקשיבוווו",
-// "לחורףףף"): excitement about the look, stretched letters — never a claim (no "original", no stock, no price).
-const HOOKS = Object.freeze([
-  (n) => `${n}!! אמאלה איזה יפההה 😍`,
-  (n) => `תקשיבוווו איזה ${n} 🔥`,
-  (n) => `${n} 💜 איזה לוקקק!!`,
-  (n) => `מה אומרות על ${n}?? 👀`, // no "הזה": "הגרביים הזה" (19.11) — the name may be plural or feminine
-]);
-const TIPS = Object.freeze({
-  clothing: "ממליצה לבדוק את טבלת המידות בחנות לפני שמזמינים",
-  fitness: "ממליצה לבדוק את טבלת המידות בחנות לפני שמזמינים",
-  men: "ממליצה לבדוק את טבלת המידות בחנות לפני שמזמינים",
-  hair: "כל הצבעים והפרטים בקישור",
-  makeup: "כל הגוונים והפרטים בקישור",
-  beauty: "כל הגוונים והפרטים בקישור",
-});
-const TIP_DEFAULT = "כל הפרטים והתמונות של המוכר בקישור";
+// Styling suggestions, never first-hand reviews or claims about stock or fit.
+const NOTES = [
+  [/צעיף|מטפחת/, "שלוש דרכים לקשור צעיף 🤎", "אפשר לקשור בצד הצוואר, לאסוף איתו את השיער או ללפף סביב הידית של תיק חלק.", "כדאי לבדוק את אורך הצלע לפני שבוחרים איך לקשור."],
+  [/שעון חכם/, "מה חשוב לבדוק לפני שבוחרים שעון חכם? ⌚", "ליום עמוס, שווה להתחיל בגודל המסך ובאופן שבו רואים התראות.", "בדקו התאמה לדגם הטלפון ולשפת התפריטים לפני ההזמנה."],
+  [/שעון/, "הפרט הקטן שמשנה את הלוק ⌚", "עם חולצה לבנה ושרוול מקופל, השעון מקבל את כל הבמה.", "השוו את קוטר השעון ואת אורך הרצועה לשעון שיושב עליכם טוב."],
+  [/קליפס|תפס שיער/, "חצי אסוף או פקעת נמוכה? ✨", "עם שביל באמצע וקצוות משוחררים ליד הפנים, גם תסרוקת פשוטה נראית מושקעת.", "לשיער עבה כדאי לבדוק את אורך הקליפס ואת רוחב הפתיחה."],
+  [/מגפ|סניקר|נעל|כפכפ/, "עם ג׳ינס ישר או חצאית מידי? 👟", "אם בא לך שהנעליים יבלטו, נסי מכפלת שמסתיימת קצת מעל הקרסול.", "מדדי את כף הרגל בס״מ והשווי לטבלה של הדגם."],
+  [/מעיל|ג[׳']?קט|ז׳קט/, "שכבה אחת וסגרת לוק 🧥", "נסי מעל טי חלקה וג׳ינס רחב, או עם מכנסיים מחויטים ונעל שטוחה.", "אם את מתכננת ללבוש סריג מתחת, בדקי גם היקף חזה ורוחב כתפיים."],
+  [/טייץ|יוגה/, "מהאימון לקפה ☕", "עם סווטשירט רחב וסניקרס בהירות מתקבל לוק ספורטיבי גם מחוץ לסטודיו.", "השווי את היקפי המותניים והירכיים לטבלת המידות של הדגם."],
+  [/(^| )תיק(ים)?( |$)/, "איך לשלב אותו בלי להעמיס? 👜", "נסי עם חולצה חלקה ומכנסיים באותו גוון כדי לתת לתיק לבלוט.", "בדקי את מידות התיק מול הטלפון והארנק שלך."],
+  [/שרשרת|תליון/, "מעל טי חלקה או בתוך צווארון פתוח? ✨", "אפשר לענוד לבד או לשלב עם שרשרת קצרה יותר.", "כדאי למדוד את האורך הרצוי ולבדוק אם השרשרת כלולה."],
+  [/עגיל/, "עם שיער אסוף רואים כל פרט ✨", "נסי עם חולצה חלקה ובלי שרשרת כדי לתת לעגילים לבלוט.", "שימי לב למידות ולשאלה אם המחיר ליחידה או לזוג."],
+  [/סריג|סוודר|חולצה|גופיי?ה/, "עם דנים ביום, עם מכנסיים מחויטים בערב 🤍", "אפשר להוסיף חגורה דקה ונעליים שטוחות.", "השווי את האורך ורוחב החזה לפריט דומה שכבר יש לך."]
+];
+export function outfitNote(title, kind) {
+  const note=NOTES.find(([re])=>re.test(title));
+  if(note)return note.slice(1);
+  if(["clothing","fitness","men"].includes(kind))return ["איך לבחור מידה? 📏", "הניחו פריט דומה על משטח ישר ומדדו את הרוחב והאורך.", "השוו לטבלת המידות של הדגם בחנות."];
+  return ["לפני שמזמינים 👇", "", "בחרו את הדגם הרצוי ובדקו את המחיר עם המשלוח בקופה."];
+}
 const OWN_LINK = /^https:\/\/s\.click\.aliexpress\.com\/\S+$/;
 const HTTPS_IMG = /^https:\/\/\S+$/;
 const DAY_MS = 86_400_000;
@@ -137,28 +140,29 @@ export function lookLine(p) {
 
 /**
  * One post in the deals groups' format (the owner's examples, 19.11): the hook, the seller's own words,
- * a tip, the dated store price, "לרכישה 👇" and the link, then the disclosure on its own line; up to 4 photos.
+ * a tip, the dated store price, "לרכישה 👇" and the link, then the disclosure on its own line; up to 5 photos.
  */
 export function waPost(p, { now = Date.now(), origin = PRODUCTION_ORIGIN, i = 0, why = "new" } = {}) {
   const day = ymd(now);
   // Short, like the groups' links: the product page and where the visit came from.
   const link = `${origin}/p/${encodeURIComponent(p.id)}?utm_source=whatsapp&utm_medium=group`;
-  const name = shortName(p.title) || clean(p.title);
-  const hook = HOOKS[(Math.floor(now / DAY_MS) + i) % HOOKS.length](name);
-  const tip = TIPS[p.kind] || TIP_DEFAULT;
+  const name = clean(p.title).replace(/\s*·\s*/g, " · ");
+  const [intro, styling, tip] = outfitNote(name,p.kind);
+  const hook = shortName(name) || name;
   const price = Number(p.price);
   const checked = Date.parse(p.priceCheckedAt);
   const fresh = Number.isFinite(checked) && now - checked <= PRICE_FRESH_DAYS * DAY_MS && checked <= now;
   const priceLine = Number.isFinite(price) && price > 0 && p.priceSource === "aliexpress_api" && fresh && dm(p.priceCheckedAt)
     ? `מחיר בחנות: מ־₪${Math.round(price * 100) / 100} (נבדק ב־${dm(p.priceCheckedAt)})`
     : "המחיר המעודכן מופיע בחנות";
-  const look = lookLine(p);
-  const lines = [hook, "", ...(look ? [look] : []), tip, priceLine, "", WA_BUY, link, "", WA_AD];
+  const detail = lookLine(p);
+  const look = detail && !name.includes(detail) && !/^(?:קליפסים לשיער|אביזרי שיער לנשים)$/.test(detail) ? detail : "";
+  const lines = [hook, ...(look ? [look] : []), "", intro, ...(styling ? [styling] : []), "", tip, priceLine, "", WA_BUY, link, "", WA_AD];
   const images = [p.image, ...(Array.isArray(p.images) ? p.images : [])]
     .map((u) => String(u || "").trim())
     .filter((u, k, a) => HTTPS_IMG.test(u) && a.indexOf(u) === k)
-    .slice(0, 4);
-  return { id: p.id, day, why, title: clean(p.title), text: lines.join("\n"), link, images, safe: waSafe(`${hook.replace(name, "")}\n${look}\n${tip}`) };
+    .slice(0, 5);
+  return { id: p.id, day, why, title: clean(p.title), text: lines.join("\n"), link, images, safe: waSafe(`${intro} ${styling}\n${look}\n${tip}`) };
 }
 
 /** The lines we write ourselves pass the hook rules and this kit's own list. */
@@ -170,6 +174,17 @@ export function waSafe(text) {
 export function kitOf({ products = [], keepIds = [], now = Date.now(), origin = PRODUCTION_ORIGIN, max = 12 } = {}) {
   // "מועדון הדיופים" (19.11): the group gets the looks only — fashion, beauty, bags, shoes, jewellery.
   const picks = pickKit({ products, keepIds, now, max, looksOnly: true });
-  const posts = picks.map(({ product, why }, i) => waPost(product, { now, origin, i, why })).filter((x) => x.safe && x.images.length);
+  // Keep owner picks and measured picks ahead of imports. Within each
+  // group, make room for different looks before repeating a product type.
+  const seen = new Set();
+  const order = picks.map((row,i)=>{
+    const {product:p,why}=row;
+    const key=shortName(p.title).split(" ")[0];
+    const repeat=seen.has(key);
+    seen.add(key);
+    const priority=OWNER_PICK.test(p.importSource)?0:why==="hot"?1:2;
+    return {row,priority,repeat,watch:key==="שעון",i};
+  }).sort((a,b)=>a.priority-b.priority||Number(a.repeat)-Number(b.repeat)||Number(a.watch)-Number(b.watch)||a.i-b.i);
+  const posts = order.map(x=>x.row).map(({ product, why }, i) => waPost(product, { now, origin, i, why })).filter((x) => x.safe && x.images.length);
   return { day: ymd(now), posts };
 }
