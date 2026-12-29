@@ -16,9 +16,9 @@ const features = [
   [/ankle boots/i,/ankle|קרסול|מגפוני/i],
   [/sweatpants|טרנינג/i,/sweatpants|joggers|טרנינג/i],
   [flap,flap], [/shoulder|כתף/i,/shoulder|כתף/i],
-  [/woven|קלוע/i,/woven|braided|קלוע/i], [/turquoise|טורקיז/i,/turquoise|טורקיז/i],
+  [/woven|קלוע/i,/woven|braided|קלוע|ארוג/i], [/turquoise|טורקיז/i,/turquoise|טורקיז/i],
   [/white|לבן/i,/white|לבן/i], [/platform|פלטפורמה/i,/platform|פלטפורמה/i],
-  [/flared|מתרחב/i,/flared|מתרחב/i], [/wide|רחב/i,/wide|רחב/i],
+  [/flared|מתרחב/i,/flared|מתרחב|פדלפון/i], [/wide|רחב/i,/wide|רחב/i],
   [/lace-up|שרוכים/i,/lace[- ]up|שרוכים/i],
 ];
 export function shopResults(items, {query="",compare=false,...options}={}) {
@@ -52,4 +52,20 @@ export function shopResults(items, {query="",compare=false,...options}={}) {
   }
   if (compare) rows.sort((a,b)=>a.price-b.price || b.rating-a.rating || b.orders-a.orders);
   return {items:rows.slice(0,FIND_RULES.max),left};
+}
+
+// Preserve the specific cut, colour and construction when the generic translator
+// only recognizes the noun. Keep the same two-request budget for comparisons.
+const styleTerms = new Map([
+  ["תיק כתף עם דש","flap shoulder bag"],["שעון יד לבן עם לוח טורקיז","white wristwatch turquoise dial"],
+  ["טייץ מתרחב","flared leggings"],["מכנסי טרנינג רחבים","wide sweatpants"],
+  ["כפכפי פלטפורמה","platform slippers"],["נעלי בלרינה","ballet flats"],
+  ["סט יוגה","yoga set"],["מעיל עם כובע","hooded coat"],
+  ["תיק כתף מרופד","quilted shoulder bag"],["תיק קלוע","woven bag"],
+  ["סריג צווארון עגול","crewneck sweater"],["מגפוני שרוכים","lace-up boots"],
+]);
+export function comparisonAttempts(text, fallback) {
+  const q=text.trim().toLowerCase();
+  const keywords=styleTerms.get(q) || ([...styleTerms.values()].includes(q) ? q : null);
+  return keywords ? [{keywords,lang:"en"},{keywords,lang:"en",listingLanguage:"EN"}] : fallback;
 }

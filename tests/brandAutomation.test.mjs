@@ -103,3 +103,10 @@ test("comparisons require matching product details, sort by price and never equa
   for(const [query,title] of [["white wristwatch with turquoise dial","white turquoise watch band"],["hooded coat","women coat"],["מכנסי טרנינג רחבים","מכנסי ג׳ינס רחבים"]])
     assert.equal(shopResults([row(1,90,title)],{query,compare:true}).items.length,0);
 });
+
+import { comparisonAttempts } from "../src/lib/growth/shopAlternatives.js";
+test("style search keeps the cut in both supplier requests and preserves free searches",()=>{
+  assert.deepEqual(comparisonAttempts("טייץ מתרחב",[]).map(x=>[x.keywords,x.listingLanguage||"HE"]),[["flared leggings","HE"],["flared leggings","EN"]]);
+  assert.equal(comparisonAttempts("תיק כתף עם דש",[])[0].keywords,"flap shoulder bag");
+  assert.deepEqual(comparisonAttempts("תיק כתף עד 45",["budget"]),["budget"]);
+});

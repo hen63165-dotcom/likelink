@@ -32,7 +32,7 @@ import { classifyAgent, clientIp, createRateLimiter } from "./botGuard.mjs";
 import { brandTitle, firstLink, isCreatorLink, isStoreLink, itemIdIn, magicReport, storePage } from "../../src/lib/growth/magic.js";
 import { guessCategory, hasBrandName, isNotListedKind } from "../../src/lib/growth/deals.js";
 import { moreBrandName } from "../../src/lib/growth/storeGate.js";
-import { shopResults } from "../../src/lib/growth/shopAlternatives.js";
+import { shopResults, comparisonAttempts } from "../../src/lib/growth/shopAlternatives.js";
 import { findAttempts, parseFind } from "../../src/lib/growth/findOnAli.js";
 import { hypeOf, hypePhrase, measuredNumber, phraseCandidates, identityOf } from "../../src/lib/growth/hypeMeter.js";
 import { SUGGEST_HOST, SUGGEST_PATH, parseSuggest, robotsAllows, suggestUrl } from "../../src/lib/growth/israelGap.js";
@@ -265,7 +265,8 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
   // "מצאי לי באלי": Hebrew words → the store's items that pass the site's rules.
   async function find(req, res, url, json) {
     const parsed = parseFind(url.searchParams.get("q") || "");
-    const attempts = findAttempts(parsed);
+    const compare = url.searchParams.get("compare")==="1";
+    const attempts = compare ? comparisonAttempts(parsed.text, findAttempts(parsed)) : findAttempts(parsed);
     if (!attempts.length) return json({ ok: false, reason: "no_words" });
     const env = readEnv();
     if (!aeStatus(env).configured) return json({ ok: false, reason: "store_connection_required" });
@@ -274,7 +275,6 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
       res.setHeader?.("Retry-After", String(verdict.retryAfter || 60));
       return json({ ok: false, reason: "rate_limited", retryAfter: verdict.retryAfter }, 429);
     }
-    const compare = url.searchParams.get("compare")==="1";
     const key = `find|${compare}|${parsed.text}|${attempts.map((a) => a.keywords).join("|")}|${parsed.maxPrice}|${parsed.kind}`;
     const hit = cached(key);
     if (hit) return json({ ok: true, ...hit });
@@ -285,7 +285,7 @@ export function createMagicHandler({ env: rawEnv, fetchImpl = globalThis.fetch, 
     for (const attempt of attempts) {
       try {
         const answer = await aeCall("aliexpress.affiliate.product.query", {
-          keywords: attempt.keywords, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: "HE",
+          keywords: attempt.keywords, tracking_id: env.ALIEXPRESS_TRACKING_ID, target_currency: "ILS", target_language: attempt.listingLanguage || "HE",
           ship_to_country: "IL", page_size: "50", sort: "LAST_VOLUME_DESC",
           // In the store's smallest unit; every item is checked against the budget again below.
           ...(parsed.maxPrice > 0 ? { max_sale_price: String(parsed.maxPrice * 100) } : {}),
