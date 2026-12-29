@@ -43,7 +43,7 @@ export function kitPage(kit, { groupLink = "", verifiedPage = false } = {}) {
       <button type="button" class="copy">העתקת הטקסט</button>
       <a class="save" href="${esc(p.file)}" download>שמירת התמונה</a>
     </div>
-    <p class="why">${p.why === "engine" ? (p.dupe ? "דיופ · בחירת הרדאר" : "📡 בחירה של הרדאר") : p.why === "hot" ? "🔥 חם עכשיו לפי הרדאר" : "🆕 נוסף לחנות לאחרונה"}</p>
+    <p class="why">${p.why === "review" ? "דיופ לבדיקה ידנית · שוק עמוס או עתיר באזז" : p.why === "engine" ? (p.dupe ? "דיופ · בחירת הרדאר" : "📡 בחירה של הרדאר") : p.why === "hot" ? "🔥 חם עכשיו לפי הרדאר" : "🆕 נוסף לחנות לאחרונה"}</p>
   </section>`).join("");
   return `<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -176,7 +176,7 @@ export async function writeKit({ dist = "dist", catalog = null, now = Date.now()
       const [,idea,tip] = outfitNote(c.title,c.kind);
       const caption = post.text.replace("שכולן רוצות עכשיו","שעלה בסריקה").replace("דיופ ללוק של מותגי העל שעלה בסריקה","דיופ בהשראת אופנת המותגים");
       const text = idea ? caption.replace("👉 "+link, idea+"\n"+tip+"\n\nלרכישה 👇\n"+link) : caption;
-      enginePosts.push({ id: `e-${c.itemId || c.productId}`, title: c.title, text: text.length<=1024?text:caption, link, images: photos, why: "engine", dupe: isDupe(c), itemId: c.itemId });
+      enginePosts.push({ id: `e-${c.itemId || c.productId}`, title: c.title, text: text.length<=1024?text:caption, link, images: photos, why: c.lane === "dupe" ? "review" : "engine", dupe: isDupe(c), itemId: c.itemId });
     }
   } catch (e) { console.log(`engine posts skipped: ${String(e?.message || e).slice(0, 120)}`); }
   const engineItems = new Set(enginePosts.map((p) => p.itemId).filter(Boolean));
