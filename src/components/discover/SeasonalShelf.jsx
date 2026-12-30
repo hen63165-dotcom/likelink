@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from "react";
 import {Go,useL} from "./kit";
-import {seasonalPlan,shelfRows,risingRows} from "../../lib/growth/seasonalShelf.js";
+import {seasonalPlan,pressPlan,shelfRows,risingRows} from "../../lib/growth/seasonalShelf.js";
 import {sellerLabel} from "../../lib/styleNames.js";
 import {OPEN_LIST_URL} from "../../lib/growth/openListView.js";
 import "./seasonalShelf.css";
@@ -18,7 +18,7 @@ function Card({item,brand,onBroken}){
       <img src={item.image} onError={()=>onBroken(item.id)} alt={title} referrerPolicy="no-referrer" decoding="async"/>
     </div>
     <div className="season-info">
-      <div className="season-tag">{item.weekPct ? L("הזמנות עלו ב־"+item.weekPct+"% בשבוע",item.weekPct+"% more orders this week") : brand ? L("חלופה בסגנון דומה","Style alternative") : L("בחירת העונה","Seasonal pick")}</div>
+      <div className="season-tag">{item.weekPct ? L("הזמנות עלו ב־"+item.weekPct+"% בשבוע",item.weekPct+"% more orders this week") : item.coverage ? L("הסגנון סוקר ב־"+item.coverage+" מקורות אופנה","Style covered by "+item.coverage+" publications") : brand ? L("חלופה בסגנון דומה","Style alternative") : L("בחירת העונה","Seasonal pick")}</div>
       <h3>{title}</h3>
       {label && <small><bdi>{label}</bdi> · {L("לפי המוכר, המקוריות לא אומתה","Seller label, authenticity unverified")}</small>}
       <p>{L(tip,"Check the selected option and measurements against the listing before ordering.")}</p>
@@ -76,8 +76,11 @@ export function SeasonalShelf({ideas}){
       if(!alive)return;
       const now=Date.now();
       const daily=risingRows(main,now).sort((a,b)=>Number(/dryer|camera/.test(a.style[0]))-Number(/dryer|camera/.test(b.style[0])));
-      const other=queries.flatMap(q=>shelfRows(Array.isArray(seasonal?.rows)?seasonal.rows.filter(x=>x?.query===q).map(x=>({...x,weekPct:null})):[],now,q).slice(0,1));
-      const options=term?shelfRows(main?.items,now,term):[...daily.slice(0,1),...other,...daily.slice(1)];
+      const press=pressPlan({looks:Array.isArray(seasonal?.press)?seasonal.press.map(x=>({...x,look:x?.query})):[]},now);
+      const group=q=>shelfRows(Array.isArray(seasonal?.rows)?seasonal.rows.filter(x=>x?.query===q).map(x=>({...x,weekPct:null,coverage:null})):[],now,q).slice(0,1);
+      const other=queries.flatMap(group);
+      const recent=press.flatMap(x=>group(x.query).map(row=>({...row,coverage:x.outlets})));
+      const options=term?shelfRows(main?.items,now,term):[...daily.slice(0,1),...other.slice(0,2),...recent.slice(0,1),...daily.slice(1),...other.slice(2),...recent.slice(1)];
       const ids=new Set(),images=new Set();
       const rows=options.filter(x=>!ids.has(x.id)&&!images.has(x.image)&&ids.add(x.id)&&images.add(x.image));
       setState({key,rows,error:!main&&!seasonal});

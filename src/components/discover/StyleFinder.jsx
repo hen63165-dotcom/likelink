@@ -29,7 +29,7 @@ export function QuickCheck() {
 
 // Editorial references are separate from listings and never passed to product search.
 const ideas = [
-  ["Dior",null,"סניקרס נמוכות","Sneakers"],
+  ["Dior",null,"סניקרס קנבס שחורות","Black canvas sneakers women"],
   ["Celine",null,"קפוצ׳ון קצר","Cropped hoodie"],
   ["Miu Miu",null,"נעלי בובה לילדות","Kids Mary Jane shoes"],
   ["YI",null,"מצלמת אבטחה","Security camera"],

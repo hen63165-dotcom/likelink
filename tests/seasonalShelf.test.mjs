@@ -42,3 +42,9 @@ test("rotation uses the local season and keeps working when a supplier request f
   assert.equal(rows.length,1);
   assert.equal(rows[0].weekPct,undefined);
 });
+import {pressPlan} from "../src/lib/growth/seasonalShelf.js";
+test("recent style coverage requires two sources and a supported query",()=>{
+  const row={look:"suede bag",d:"2026-12-28",outlets:2};
+  assert.deepEqual(pressPlan({looks:[row,row,{...row,look:"red dress",outlets:1},{...row,look:"midi dress",d:"2026-12-01"},{...row,look:"secret"}]},now),[{query:"suede bag",d:row.d,outlets:2}]);
+  assert.deepEqual(shelfRows([{...item,storeTitle:"נעלי סניקרס נמוכות לריצה"}],now,"black canvas sneakers women"),[]);
+});
