@@ -1,0 +1,26 @@
+.season-wrap{width:min(100%,1080px);margin:16px auto 28px;padding:clamp(12px,2vw,22px);text-align:start;color:#192f2b;line-height:1.5;background:#f6f3ec;border-radius:24px}
+.season-head span,.season-tag{font-weight:700;font-size:13px;color:#146453;letter-spacing:.02em}
+.season-wrap h2{margin:3px 0;font-size:clamp(27px,4vw,40px);line-height:1.15;color:#132d29;font-weight:800}
+.season-head p,.season-ref p{font-size:15px;margin:5px 0}
+.season-chips{display:flex;align-items:center;gap:6px;overflow:auto;padding:12px 2px;scrollbar-width:thin}
+.season-chips button{white-space:nowrap;font-size:15px;font-weight:650;border:1px solid #d2dbd5;border-radius:30px;padding:9px 17px;min-height:44px;background:white;color:#1f3932}
+.season-chips button[aria-pressed=true]{background:#163d36;border-color:#163d36;color:white}
+.season-wrap :focus-visible{outline:3px solid #aa5210;outline-offset:1px}
+.season-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:12px}
+.season-card{background:#fff;overflow:hidden;border-radius:18px;box-shadow:0 3px 14px #2522170b;display:flex;flex-direction:column;max-width:510px;width:100%;margin-inline:auto}
+.season-photo{aspect-ratio:1;overflow:hidden}
+.season-photo img{width:100%;height:100%;object-fit:contain;display:block}
+.season-info{display:flex;flex-direction:column;padding:16px;flex:1}
+.season-card h3{font-size:22px;line-height:1.35;color:#182b26;margin:5px 0;font-weight:750}
+.season-info p{font-size:16px;line-height:1.55;margin:4px 0 14px;color:#344941;overflow-wrap:anywhere}
+.season-facts{display:flex;flex-wrap:wrap;gap:5px 15px;font-size:14px;margin-top:auto}
+.season-facts strong{color:#03634e}
+.season-end{margin-top:14px;border-top:1px solid #e5e8e4;padding-top:12px;display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.season-end strong{display:block;font-size:22px;line-height:1.2}
+.season-end a{border-radius:12px;font-size:16px;font-weight:700;color:white;background:#006353;padding:13px 17px;text-decoration:none}
+.season-wrap small,.season-info summary{font-size:13px;color:#455b54;display:block}
+.season-info summary{display:list-item;cursor:pointer;padding:14px 0 6px}
+.season-ref{margin:4px 0 14px}
+.season-ref a,.season-more,.season-info details a{color:#075e51;text-decoration:underline;display:inline-block;padding:10px 0}
+@media(max-width:500px){.season-grid{grid-template-columns:100%}.season-wrap{border-radius:16px}.season-end a{padding-inline:12px}.season-info{padding:14px}}
+.season-expand{display:block;min-height:44px;font-weight:700;font-size:14px;text-decoration:underline;color:#095849;margin-bottom:4px}.season-wrap{scroll-margin-top:128px}

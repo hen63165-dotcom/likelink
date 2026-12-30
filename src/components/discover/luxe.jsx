@@ -1,3 +1,4 @@
+import { StyleFinder } from "./StyleFinder.jsx";
 // The home page, built on LTK's idea (a white page, a light-blue hero with a
 // big serif headline over a collage of real images and a phone playing a
 // product video, then "how it works" told by three phone screens), for
@@ -515,6 +516,7 @@ export function LuxeHome({ graph, feature = null, extra = null }) {
       <MagicStrip />
       <TelegramStrip />
       <LockedForecastsStrip />
+      <StyleFinder />
       {feature}
       <HowItWorks graph={graph} items={items} footage={footage} featured={featured} />
       <Circles products={graph.products} />
