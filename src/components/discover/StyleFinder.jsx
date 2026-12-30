@@ -1,6 +1,6 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { Go, useL } from "./kit";
-import { trendsFront } from "../../lib/v2/storeHome.js";
+import { SeasonalShelf } from "./SeasonalShelf.jsx";
 import { withBase } from "../../lib/basePath.js";
 import { isStoreLink } from "../../lib/growth/magic.js";
 import "./styleFinder.css";
@@ -29,18 +29,22 @@ export function QuickCheck() {
 
 // Editorial references are separate from listings and never passed to product search.
 const ideas = [
-  ["COS", null, "תיק כתף עם דש", "Flap shoulder bag", "בדקי את רוחב הפתח, אורך הידית וגודל התא הפנימי מול החפצים שאת לוקחת ליום עבודה.", "Check opening width, strap drop and interior dimensions against your work essentials."],
-  ["Delulu Watch", null, "שעון יד לבן עם לוח טורקיז", "White wristwatch with turquoise dial", "בדקי את קוטר הלוח ואת אורך הרצועה. השווי בין הצבע בתמונות לבין הצבע שמופיע בבחירת הדגם.", "Check dial width and strap length. Compare the selected colour with the photos."],
-  ["Alo Yoga", "flare-leggings", "טייץ מתרחב", "Flared leggings", "נסי עם סווטשירט קצר וסניקרס. בדקי את אורך הרגל הפנימית כדי שהמכפלת תישאר מעל הרצפה.", "Pair with a cropped sweatshirt and trainers. Check the inseam so the hem clears the floor."],
-  ["adidas", "wide-sweatpants", "מכנסי טרנינג רחבים", "Wide sweatpants", "עם גופייה צמודה וג׳קט פתוח מקבלים איזון לגזרה הרחבה. השווי את רוחב המותן למכנסיים שכבר יש לך.", "Balance the wide leg with a fitted tank and an open jacket. Compare the waist with a pair you own."],
-  ["UGG", "fur-slippers", "כפכפי פלטפורמה", "Platform slippers", "כפכפים עם ג׳ינס ישר וגרביים בהירות ללוק חורפי. לפני ההזמנה השווי את אורך כף הרגל לטבלת המידות.", "Try straight jeans and light socks. Compare your foot length with the size chart."],
-  ["ZARA", "ballet-flats", "נעלי בלרינה", "Ballet flats", "מכנסיים שמסתיימים בקרסול משאירים את הנעל במרכז. אם כף הרגל רחבה, בדקי גם את רוחב החלק הקדמי.", "Ankle-length trousers frame the shoe. Check the toe box width if you have wide feet."],
-  ["lululemon", "yoga-set", "סט יוגה", "Yoga set", "אפשר ללבוש את הסט יחד או לשלב את החלק העליון עם מכנסיים רחבים. בדקי אילו חלקים כלולים במחיר.", "Wear the set together or pair the top with wide trousers. Check which pieces the price includes."],
-  ["The North Face", null, "מעיל עם כובע", "Hooded coat", "ללבישה מעל סריג, השווי את רוחב הכתפיים למעיל שאת כבר לובשת.", "Compare the shoulder width with a coat you wear over a sweater."],
-  ["Chanel", null, "תיק כתף מרופד", "Quilted shoulder bag", "עם חולצה לבנה וג׳ינס התיק מקבל את כל תשומת הלב. בדקי מה אורך הרצועה.", "Pair with a white shirt and jeans. Check the strap length."],
-  ["Bottega Veneta", null, "תיק קלוע", "Woven bag", "תיק קלוע מוסיף מרקם גם לחולצה לבנה וג׳ינס. בדקי שהפתח רחב מספיק לטלפון.", "A woven bag adds texture to a white tee and jeans. Check the opening fits your phone."],
-  ["Ralph Lauren", null, "סריג צווארון עגול", "Crewneck sweater", "נסי מעל חולצה מכופתרת עם הצווארון בחוץ. השווי את רוחב החזה לסריג שאת לובשת מעל חולצה.", "Layer over a button-down with the collar showing. Compare chest width with a sweater you layer."],
-  ["Dr. Martens", null, "מגפוני שרוכים", "Lace-up boots", "נסי עם חצאית מידי או ג׳ינס מקופל. שווה לבדוק אם יש רוכסן בצד לנעילה מהירה.", "Try a midi skirt or cuffed jeans. Look for a side zip for easier fastening."],
+  ["Dior",null,"סניקרס נמוכות","Sneakers"],
+  ["Celine",null,"קפוצ׳ון קצר","Cropped hoodie"],
+  ["Miu Miu",null,"נעלי בובה לילדות","Kids Mary Jane shoes"],
+  ["YI",null,"מצלמת אבטחה","Security camera"],
+  ["COS", null, "תיק כתף עם דש", "Flap shoulder bag"],
+  ["Delulu Watch", null, "שעון יד לבן עם לוח טורקיז", "White wristwatch with turquoise dial"],
+  ["Alo Yoga", "flare-leggings", "טייץ מתרחב", "Flared leggings"],
+  ["adidas", "wide-sweatpants", "מכנסי טרנינג רחבים", "Wide sweatpants"],
+  ["UGG", "fur-slippers", "מגפי חורף לנשים", "Women snow boots"],
+  ["ZARA", "ballet-flats", "נעלי בלרינה", "Ballet flats"],
+  ["lululemon", "yoga-set", "סט יוגה", "Yoga set"],
+  ["The North Face", null, "מעיל עם כובע", "Hooded coat"],
+  ["Chanel", null, "תיק כתף מרופד", "Quilted shoulder bag"],
+  ["Bottega Veneta", null, "תיק קלוע", "Woven bag"],
+  ["Ralph Lauren", null, "סריג צווארון עגול", "Crewneck sweater"],
+  ["Dr. Martens", null, "מגפוני שרוכים", "Lace-up boots"],
 ];
 
 function PressSignals() {
@@ -74,29 +78,6 @@ function PressSignals() {
   </section>;
 }
 
-export function StyleFinder({graph}) {
-  const { L } = useL();
-  const [selected, choose] = useState(2);
-  const looks = useMemo(() => trendsFront({products:graph?.products}).dupes, [graph?.products]);
-  const [brand,id,he,en,tip,tipEn] = ideas[selected];
-  const item = looks.find(x => x.id === id);
-  const pics = item?.images.slice(0,4) || [];
-  const label = item ? L(item.he,item.en) : L(he,en);
-  return <><PressSignals/><section className="ll-style" aria-label={L("מותגים להשראה","Style inspiration")}>
-    <h2>{L("מותגים וסגנונות", "Brands and styles")}</h2>
-    <p>{L("בחרי מותג. אפשר לחפש אותו בשם או לגלות חלופות בסגנון דומה.", "Search for the brand by name or explore similar styles.")}</p>
-    <div className="ll-choices">{ideas.map(([name],i)=><button key={name} type="button" aria-pressed={brand===name} onClick={()=>choose(i)}>{name}</button>)}</div>
-    <div className="ll-edit" aria-live="polite">
-      {pics.length>0 && <Go className="ll-shots" data-count={pics.length} to={item.to} aria-label={label}>
-        {pics.map(url=><img key={url} src={url} alt="" loading="lazy" />)}
-      </Go>}
-      <div><p>{L("השראה מהסגנון של", "Inspired by")} <bdi dir="ltr">{brand}</bdi></p><h3>{label}</h3><p>{L(tip,tipEn)}</p>
-        <Go className="ll-browse" to={"/magic?q="+encodeURIComponent(brand)}>{L("חיפוש לפי שם המותג", "Search for this brand")} · <bdi dir="ltr">{brand}</bdi></Go>
-        <br/><br/><Go className="ll-browse" to={item?.to || "/magic?q="+encodeURIComponent(L(he,en))+"&compare=1"}>
-          {item ? L("לפריטים בסגנון הזה","Browse this style") : L("חיפוש לפי סגנון","Search by style")}
-        </Go>
-        {item && <p><Go className="underline" to={"/magic?q="+encodeURIComponent(L(he,en))+"&compare=1"}>{L("השוואת חלופות לפי מחיר ודירוג","Compare alternatives by price and rating")}</Go></p>}
-      </div>
-    </div>
-  </section></>;
+export function StyleFinder() {
+  return <><SeasonalShelf ideas={ideas}/><PressSignals/></>;
 }

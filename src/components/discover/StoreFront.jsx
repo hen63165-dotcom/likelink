@@ -122,16 +122,17 @@ export function TrendsFront({ children = null }) {
     <div className="txh">
       <section className="txh-sec txh-page-head" aria-labelledby="txh-trends-title">
         <p className="txh-kicker"><Go to="/">{L("דף הבית", "Home")}</Go> / {L("טרנדים", "Trends")}</p>
-        <h1 id="txh-trends-title" className="txh-hero-title">{L("לגלות, לבחור חכם.", "Discover. Choose well.")}</h1>
-        <p className="txh-hero-sub">{L("בחירות עם ראיות מהיום, פריטים מהחנות ומבצעים לפי היסטוריית המחירים. מה שאומת כטרנד יומי מופיע במדור הבחירות.", "Today’s evidence-backed picks, shop finds and deals based on price history. Verified daily trends appear in the Daily Edit.")}</p>
-      </section>
+        <h1 id="txh-trends-title" className="txh-hero-title">{L("מותגים, טרנדים ודיופים", "Brands, trends and lookalikes")}</h1>
+        </section>
       <StyleFinder graph={graph} />
+      <details className="txh-sec"><summary style={{cursor:"pointer",padding:"14px 0"}}>{L("לכל הקטלוג, המבצעים ומדדי הרדאר","Full catalog, deals and radar data")}</summary>
       <StyleEdit graph={graph} id="style-edit-trends" max={12} more={false} fullCatalog />
       <DupeClock />
       <Dupes id="txh-dupes" dupes={s.dupes} L={L} name={name} all />
       <Row id="txh-dupe-products" title={L("כל הדיופים בחנות", "Every dupe in the shop")} sub={L(heCount(s.dupeCount, "products"), `${s.dupeCount} products`)} products={s.dupeProducts} graph={graph} />
       <Row id="txh-new" title={L("חדש באתר", "Just landed")} to="/products?only=new" link={L("לכל החדשים", "All new")} products={s.fresh} graph={graph} />
       <Row id="txh-deals" title={L("מבצעים אמיתיים", "Real deals")} sub={L("מחיר שנמוך לפחות ב־5% מהמחיר הרגיל שהרדאר רושם כל בוקר", "A price at least 5% under the usual price the radar records every morning")} to="/products?only=deal" link={L("לכל המבצעים", "All deals")} products={s.deals} graph={graph} />
+      </details>
       {children}
       <p className="txh-fine">{L("#פרסומת · כל קישור לחנות הוא קישור שותפים, והמחיר שלכם נשאר אותו מחיר", "#ad · every store link is an affiliate link, and your price stays the same")}</p>
     </div>

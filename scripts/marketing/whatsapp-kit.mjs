@@ -259,3 +259,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const r = await writeKit({ dist, catalog });
   console.log(r.reason ? `whatsapp-kit: ${r.reason}` : `whatsapp-kit: ${r.posts} post(s), ${r.engine} from the channel engine, ${r.hot} hot (${note})`);
 }
+
+// Independent public shopping data, never passed to a message sender.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.env.GITHUB_ACTIONS==="true" && process.env.GITHUB_REF==="refs/heads/main" && process.env.WA_LIVE!=="0") {
+  try {
+    const { seasonalShelf }=await import("./seasonal-shelf.mjs");
+    await seasonalShelf(process.argv[2] || "dist");
+  } catch { console.warn("seasonal picks unavailable"); }
+}
