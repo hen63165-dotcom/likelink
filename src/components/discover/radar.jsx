@@ -795,6 +795,7 @@ function Verdict({ board, gated = false }) {
           <div className="mt-2">
             <p className="text-[22px] font-black leading-8">{L("🔎 היום הרדאר במעקב צמוד", "⚪ No new call today")}</p>
             <p className="mt-1 text-[15px] leading-7">{L("הרדאר קובע רק כשכל 4 הסימנים מסכימים. בודקים שוב מחר בבוקר.", "The radar calls only when all four signals agree. Check again tomorrow morning.")}</p>
+            <a className="inline-block py-3 underline font-bold" href={L("/deal-check?lang=he", "/deal-check?lang=en")}>{L("נסו לחשב כמה נשאר ממכירה אחת", "Calculate what one sale could leave you")}</a>
             {v.latestOpen ? <p className="mt-1 text-[13px]" style={{ color: "var(--lx-muted)" }}>{L(`הקביעה האחרונה: ${v.latestOpen.concept.he} (${dm(v.latestOpen.at)}${v.latestOpen.progress !== null ? `, ${v.latestOpen.progress > 0 ? "+" : ""}${v.latestOpen.progress}% מאז` : ""}).`, `Latest call: ${v.latestOpen.concept.he} (${dm(v.latestOpen.at)}${v.latestOpen.progress !== null ? `, ${v.latestOpen.progress > 0 ? "+" : ""}${v.latestOpen.progress}% since` : ""}).`)}</p> : null}
           </div>
         )}
@@ -3115,7 +3116,7 @@ export function RadarPage({ routeLang = "he" }) {
         {board?.path ? <SB name="TrendPath" reset={rk}><TrendPath path={board.path} /></SB> : null}
         {!gated && board?.kinds ? <SB name="NewKinds" reset={rk}><NewKinds kinds={board.kinds} day={String(board.at || "").slice(0, 10)} /></SB> : null}
         <SB name="results" reset={rk}>
-        <section ref={results} className="lx-wrap mt-8 md:mt-12" style={{ scrollMarginTop: 80 }} aria-labelledby="radar-results">
+        <section ref={results} className="lx-wrap mt-8 md:mt-12" style={{ scrollMarginTop: 80 }} aria-labelledby={showAll ? "radar-results" : undefined}>
           {showAll ? <h2 id="radar-results" className="lx-display text-[26px] md:text-[34px]">{L("כל מה שהרדאר מודד", "Everything the radar measures")}</h2> : null}
           {!gated && board === undefined ? <div className="mt-6"><Spinner /></div> : null}
           {!gated && board === null ? <p className="mt-4">{L("אין כרגע נתוני רדאר זמינים.", "Radar data is currently unavailable.")}</p> : null}

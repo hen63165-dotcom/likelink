@@ -92,6 +92,7 @@
 }
 .lx .ll-sig-copy { min-width: 0; }
 .lx .ll-sig-hero .v2h-first-kicker { display: flex; align-items: center; gap: 10px; color: #bcd4da; font-size: 14px; font-weight: 650; }
+.lx .ll-sig-hero .ll-language { margin-inline-start: auto; padding: 8px 4px; color: #aff5e5; text-decoration: underline; text-underline-offset: 3px; }
 .lx .ll-sig-mark { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid #708f96; border-radius: 9px; color: #f0fafb; font: 800 12px/1 Inter, system-ui, sans-serif; }
 .lx .ll-sig-hero .v2h-first-h {
   color: #f7fafb;

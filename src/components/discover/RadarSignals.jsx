@@ -107,8 +107,9 @@ export function SignalsHero({ board, line, onExplore, onPlans, onVerify, gated =
           <div>
             <p className="rs-kicker"><Radar size={16} aria-hidden="true" /> {L("הרדאר של LikeLink", "LikeLink Radar")}</p>
             <h1 id="rs-title" className="rs-title">{L("איפה הביקוש צומח מהר יותר מההיצע?", "Where is demand outpacing supply?")}</h1>
-            <p className="rs-line">{L("הרדאר משווה את קצב השינוי בהזמנות ובמספר המודעות באליאקספרס.", "Compare how fast orders and listings are changing on AliExpress.")}</p>
+            <p className="rs-line">{L("לפני שקונים מלאי, בדקו באילו קטגוריות ההזמנות באליאקספרס גדלות מהר יותר ממספר המודעות. אחר כך חשבו כמה יישאר מכל מכירה.", "Before buying stock, see where AliExpress orders are growing faster than listings. Then check what one sale could leave you.")}</p>
             <div className="rs-ctas">
+              <a className="lx-btn lx-btn-ink rs-cta rs-start" href={L("/magic", "/en#trap-in")}>{L("בדיקת מוצר לפי שם או קישור", "Check a product by name or link")}</a>
               {board === undefined ? (
                 <button type="button" className="lx-btn lx-btn-ink rs-cta" disabled aria-busy="true">{L("טוענים…", "Loading…")}</button>
               ) : gated && signup ? (
