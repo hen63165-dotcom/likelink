@@ -118,7 +118,7 @@ async function start() {
       const reached = orders*100 >= r.base*(100+target);
       return t(`יעד ${h} ימים (+${target}%) · ${reached?"הושג":"הוחמץ"}`,`Day ${h} target (+${target}%) · ${reached?"met":"missed"}`);
     }).join("   /   ");
-    $("check").href="/magic?u="+encodeURIComponent(`https://www.aliexpress.com/item/${id}.html`);
+    $("check").href=en ? "/en?item="+id+"#trap-in" : "/magic?u="+encodeURIComponent(`https://www.aliexpress.com/item/${id}.html`);
     $("sheet").href="/early#sheet-"+r.day;
     $("evidence").hidden=false;
   }
@@ -132,6 +132,11 @@ async function start() {
     pick.prepend(new Option(t("בחרו פריט","Select a listing"),"",true,true));
     pick.options[0].disabled=true;
     pick.selectedIndex=0;
+    if (/^\d{6,20}$/.test(requested)) {
+      $("status").textContent=t(`פריט ${requested} אינו בגיליונות הפומביים. אפשר לחשב כדאיות לפי הנתונים שלכם גם בלי היסטוריית הזמנות.`, `Item ${requested} has no public radar history here. You can still calculate break-even using your own costs.`);
+      $("language").href=permalink(requested,!en);
+      return;
+    }
     $("status").textContent=t("הפריט המבוקש מחוץ לגיליונות הזמינים. בחרו פריט אחר.","Requested listing is outside the available records. Choose another.");
     return;
   }

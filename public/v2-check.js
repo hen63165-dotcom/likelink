@@ -308,6 +308,27 @@ export function goldLine(g, dmy = (d) => d) {
   return null;
 }
 
+export function readingSummary(reading, en, byName = false) {
+  const parts = [];
+  const phrase = reading.phrase;
+  if (phrase && (!en || !/[א-ת]/.test(phrase))) parts.push(phrase);
+  if (Number.isFinite(reading.listings)) {
+    const n = new Intl.NumberFormat(en ? "en-US" : "he-IL").format(reading.listings);
+    parts.push(en ? n + (byName ? " AliExpress listings for this name" : " similar AliExpress listings")
+      : n + (byName ? " מודעות באליאקספרס לשם הזה" : " מודעות דומות באליאקספרס"));
+  }
+  const time = Date.parse(reading.measuredAt);
+  if (Number.isFinite(time) && time <= Date.now()) {
+    parts.push((en ? "Measured " : "נמדד ב־") + new Date(time).toISOString().slice(0,16).replace("T"," ") + " UTC");
+  } else parts.push(en ? "Measurement time unavailable" : "מועד המדידה חסר");
+  return parts.join(" · ");
+}
+
+function englishListing(item, reading) {
+  const label = [item.title, reading.phrase].find(t => t && /[a-z]/i.test(t) && !/[א-ת]/.test(t));
+  return [label, `AliExpress item ${item.id}`].filter(Boolean).join(" · ");
+}
+
 const el = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
@@ -341,19 +362,39 @@ export function trustItems(board, now = Date.now()) {
 export function mountTrapCheck(doc = document) {
   const en = doc.documentElement.lang === "en";
   const T = (he, eng) => (en ? eng : he);
+  function nextAction(url, reading, item = "") {
+    if (!en) return el("a", { class: "next", href: url }, "לבדיקה המלאה");
+    const tip = reading.demand === "BUYERS"
+      ? "Compare the same variant and delivery cost before deciding how much to spend."
+      : "Check recent orders for the exact item before buying stock.";
+    return el("div", {},
+      el("p", { class: "light-meta" }, tip),
+      el("a", { class: "next", href: item ? `/deal-check?lang=en&item=${item}` : "/deal-check?lang=en" }, "Calculate break-even with your costs"),
+      el("p", { class: "light-meta" }, item ? "Use your own sale price and costs. Order history is available only for published picks." : "The calculator opens a separate example. Enter your own figures."),
+      el("a", { href: url, hreflang: "he" }, "Full check in Hebrew"));
+  }
   // A page that imports only the helpers (the account page) asks nothing.
   if (!doc.querySelector("[data-trap-check], [data-trust]")) return;
   let gold = null;
   getJson("/api/v2/pulse").then((p) => { gold = goldLine(p?.gold); }).catch(() => {});
   getJson("/radar/board.json").then((b) => {
-    for (const t of doc.querySelectorAll("[data-trust-text]")) t.textContent = trustItems(b).map((x) => T(x.he, x.en)).join(" · ");
+    for (const t of doc.querySelectorAll("[data-trust-text]")) t.textContent = trustItems(b).map((x) => en && x.id === "bitcoin" ? "Forecast records timestamped on Bitcoin" : T(x.he, x.en)).join(" · ");
   }).catch(() => {});
   for (const box of doc.querySelectorAll("[data-trap-check]")) {
     const form = box.querySelector("form");
     const input = box.querySelector("input");
     const out = box.querySelector("[data-trap-out]");
     const btn = box.querySelector("button[type=submit]");
-    const show = (...kids) => out.replaceChildren(...kids);
+    let revision = 0;
+    const prefill = new URLSearchParams(doc.location?.search).get("item");
+    if (en && /^\d{6,20}$/.test(prefill || "")) input.value = sampleLink(prefill);
+    input.addEventListener("input", () => {
+      revision++;
+      out.replaceChildren();
+      btn.disabled = false;
+      btn.textContent = T("בדיקה", "Check");
+      for (const b of box.querySelectorAll("[data-sample]")) b.setAttribute("aria-pressed", "false");
+    });
     const next = () => {
       const links = el("p", { class: "trap-links" });
       if (gold) links.append(`${T(gold.he, gold.en)} · `);
@@ -362,6 +403,11 @@ export function mountTrapCheck(doc = document) {
       return links;
     };
     const run = async (value) => {
+      const request = ++revision;
+      const show = (...kids) => { if (request === revision) out.replaceChildren(...kids); };
+      out.replaceChildren();
+      btn.disabled = false;
+      btn.textContent = T("בדיקה", "Check");
       let ask = inputOf(value);
       if (ask.kind !== "link" && ask.kind !== "words" && ask.kind !== "short_link") { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); return; }
       btn.disabled = true;
@@ -378,13 +424,13 @@ export function mountTrapCheck(doc = document) {
         if (byName?.ok && byName.hype) {
           const r = readingOf(byName);
           const light = lightOf(r);
-          const meta = `${r.phrase ? `${T("נמדד לפי השם", "Measured by the name")}: ${r.phrase} · ` : ""}${r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות באליאקספרס לשם הזה · נמדד בחצי השעה האחרונה`, `${new Intl.NumberFormat("en-US").format(r.listings)} AliExpress listings for this name · measured within the last half hour`) : T("נמדד בחצי השעה האחרונה", "Measured within the last half hour")}`;
+          const meta = readingSummary(r, en, true);
           show(el("div", { class: `light is-${light.light}` },
             el("span", { class: "verdict" }, el("span", { class: "dot", "aria-hidden": "true" }), T(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])),
             ...(ask.named ? [el("p", { class: "light-meta" }, T(`השם מהקישור${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`, `The name in the link${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`))] : []),
             el("p", { class: "light-line" }, T(light.he, light.en)),
             el("p", { class: "light-meta" }, meta),
-            el("a", { class: "next", href: nameStepUrl(ask) }, T("לבדיקה המלאה", "See the full check"))),
+            nextAction(nameStepUrl(ask), r)),
           next());
           return;
         }
@@ -392,21 +438,28 @@ export function mountTrapCheck(doc = document) {
         const m = measuredOf(first, ask);
         if (!m) { const s = stopOf(first, ask); show(el("p", {}, T(s.he, s.en)), next()); return; }
         const id = m.id;
-        const r = readingOf(await getJson(hypeUrl(id)));
+        const details = await getJson(hypeUrl(id));
+        if (!details?.ok || !details.hype) {
+          const message = stopOf(details, ask);
+          show(el("p", {}, T(message.he, message.en)));
+          return;
+        }
+        const r = readingOf(details);
         // A reading of another product than the one typed gets no light: the visitor reads what was found instead.
-        if (m.sure === false || matchOf(r, ask) === false) { const s = otherProductLine(m, r); show(el("p", {}, T(s.he, s.en)), next()); return; }
+        if (m.sure === false || matchOf(r, ask) === false) { const s = otherProductLine(en ? { title: englishListing(m, r) } : m, r); show(el("p", {}, T(s.he, s.en)), next()); return; }
         const light = lightOf(r);
-        const meta = `${r.phrase ? `${r.phrase} · ` : ""}${r.listings !== null ? T(`${new Intl.NumberFormat("he-IL").format(r.listings)} מודעות דומות באליאקספרס · נמדד בחצי השעה האחרונה`, `${new Intl.NumberFormat("en-US").format(r.listings)} similar AliExpress listings · measured within the last half hour`) : T("נמדד בחצי השעה האחרונה", "Measured within the last half hour")}`;
+        const meta = readingSummary(en ? { ...r, phrase: null } : r, en);
         show(el("div", { class: `light is-${light.light}` },
           el("span", { class: "verdict" }, el("span", { class: "dot", "aria-hidden": "true" }), T(LIGHT_NAMES[light.light][0], LIGHT_NAMES[light.light][1])),
-          ...(m.title ? [el("p", { class: "light-meta" }, T(`המוצר שנמדד: ${m.title}`, `The product measured: ${m.title}`))] : []),
+          ...(en ? [el("p", { class: "light-meta" }, englishListing(m, r))]
+            : m.title ? [el("p", { class: "light-meta" }, `המוצר שנמדד: ${m.title}`)] : []),
           ...(ask.named ? [el("p", { class: "light-meta" }, T(`השם מהקישור${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`, `The name in the link${ask.from ? ` (${ask.from})` : ""}: ${ask.named}`))] : []),
           el("p", { class: "light-line" }, T(light.he, light.en)),
           el("p", { class: "light-meta" }, meta),
-          el("a", { class: "next", href: nextStepUrl(id) }, T("לבדיקה המלאה", "See the full check"))),
+          nextAction(nextStepUrl(id), r, id)),
         next());
       } catch { const s = stopOf(null, ask); show(el("p", {}, T(s.he, s.en))); }
-      finally { btn.disabled = false; btn.textContent = T("בדיקה", "Check"); }
+      finally { if (request === revision) { btn.disabled = false; btn.textContent = T("בדיקה", "Check"); } }
     };
     form?.addEventListener("submit", (e) => { e.preventDefault(); run(input.value); });
     box.querySelector("[data-paste]")?.addEventListener("click", async () => {

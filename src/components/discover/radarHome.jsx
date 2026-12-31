@@ -685,9 +685,9 @@ function RadarDoors() {
       <div className="v2h-wrap">
         <div className="ll-sig-hero">
           <div className="ll-sig-copy">
-            <p className="v2h-first-kicker"><span className="ll-sig-mark" aria-hidden="true">LL</span> {L("הרדאר של LikeLink", "LikeLink Radar")}</p>
+            <p className="v2h-first-kicker"><span className="ll-sig-mark" aria-hidden="true">LL</span> {L("הרדאר של LikeLink", "LikeLink Radar")} <a className="ll-language" href="/en" lang="en" hrefLang="en">English</a></p>
             <h2 id="v2h-doors" className="v2h-first-h">{L("לדעת לפני שמחליטים.", "Know before you decide.")}</h2>
-            <p className="ll-sig-lead">{L("האם השוק עוד פתוח? האם המחיר אמיתי? בדקו מוצר לפני שקונים, מוכרים או מפרסמים.", "Is the market still open? Is the price real? Check a product before you buy, sell or promote.")}</p>
+            <p className="ll-sig-lead">{L("הדביקו קישור למוצר או כתבו את שמו. בדקו כמה מוצרים דומים מוצעים באליאקספרס ומה ידוע על ההזמנות לפני שקונים או מוכרים.", "Is the market still open? Is the price real? Check a product before you buy, sell or promote.")}</p>
             <QuickCheck />
             <div className="ll-sig-actions">
               <a href="/magic" className="ll-sig-action ll-sig-primary">{L("בדיקת מוצר", "Check a product")} <ChevronLeft size={18} aria-hidden="true" /></a>
