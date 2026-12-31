@@ -81,9 +81,12 @@ function benchmark(data,horizon){
     const title=document.createElement("strong");
     title.textContent=names[r.method];
     card.append(title);
+    const measured=r.picks-r.missing;
     for (const [label,value] of [
       [t("פגיעות מתוך בחירות","Hits per pick"),r.hits+"/"+r.picks],
       [t("פגיעות בבחירה ראשונה","Hits on first picks"),r.firstHits+"/"+r.distinct],
+      [t("כיסוי המדידה","Measurement coverage"),measured+"/"+r.picks],
+      [t("פגיעות מתוך המדידות","Hits per measured pick"),measured ? r.hits+"/"+measured : "—"],
       [t("מדידות חסרות","Missing readings"),String(r.missing)]
     ]){
       const line=document.createElement("div"), n=document.createElement("bdi");

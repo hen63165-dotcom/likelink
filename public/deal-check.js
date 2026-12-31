@@ -19,23 +19,36 @@ function calculate() {
   const r=estimate(inputs.map(el=>el.value));
   const out=$("result");
   out.toggleAttribute("data-error",r.state==="invalid" || r.remaining<0);
-  if (r.state==="incomplete") out.textContent=t("מלאו את חמשת הסכומים לחישוב נקודת האיזון.","Enter all five amounts to see your break-even price.");
-  else if (r.state==="invalid") out.textContent=t("הזינו סכומים חיוביים או אפס, עד שתי ספרות אחרי הנקודה. מחיר המכירה חייב להיות גדול מאפס.","Use non-negative amounts with up to two decimals and a positive sale price.");
+  if (r.state==="incomplete") out.textContent=t("מלאו את כל השדות לחישוב נקודת האיזון.","Complete all fields to see your break-even price.");
+  else if (r.state==="invalid") out.textContent=t("הזינו סכומים חיוביים או אפס, עד שתי ספרות אחרי הנקודה. שיעור העמלות חייב להיות נמוך מ־100%.","Use non-negative amounts with up to two decimals and a fee below 100%.");
   else {
     const amount = money.format(Math.abs(r.remaining));
     out.textContent=[
-      r.remaining < 0 ? t(`הפסד משוער למכירה · ${amount}`,`Estimated loss per sale · ${amount}`) :
+      r.remaining === 0 ? t("איזון","Break-even") : r.remaining < 0 ? t(`הפסד משוער למכירה · ${amount}`,`Estimated loss per sale · ${amount}`) :
         t(`יתרה משוערת למכירה · ${amount}`,`Estimated amount left · ${amount}`),
-      t(`מחיר איזון · ${money.format(r.breakEven)}`,`Break-even price · ${money.format(r.breakEven)}`),
-      r.beforeAds<0 ? t("העלות גבוהה מהמחיר עוד לפני פרסום.","Costs exceed the sale price even before ads.") :
+      t(`הכנסה לאיזון · ${money.format(r.breakEven)}`,`Break-even income · ${money.format(r.breakEven)}`),
+      r.beforeAds<0 ? t("העלות גבוהה מההכנסה עוד לפני פרסום.","Costs exceed income even before ads.") :
         t(`תקציב פרסום מרבי עד איזון · ${money.format(r.beforeAds)}`,`Ad spend at break-even · ${money.format(r.beforeAds)}`),
+      t(`יתרה אם ההוצאות הכספיות יעלו ב־10% ושיעור העמלות יישאר קבוע · ${money.format(r.stressed)}`,`Amount left if costs rise 10% at the same fee rate · ${money.format(r.stressed)}`),
     ].join("\n");
   }
 }
 function reset() { for (const el of inputs) el.value=""; calculate(); }
 $("inputs").addEventListener("input",calculate);
 $("reset").onclick=()=>{reset();inputs[0].focus();};
-calculate();
+function changeMode() {
+  const affiliate = $("mode").value === "affiliate";
+  const labels = affiliate
+    ? [t("עמלה לעסקה","Commission per order"),t("הפקת תוכן לעסקה","Content per order"),t("תפעול לעסקה","Operations per order"),t("שאר ההוצאות","Other costs"),t("פרסום לעסקה","Ads per order"),t("ביטולים שלא נוכו","Unaccounted reversals"),t("עמלות משיכה והמרה (%)","Withdrawal and FX fees (%)")]
+    : [t("מחיר מכירה","Sale price"),t("עלות המוצר","Product cost"),t("משלוח ומכס","Shipping and duties"),t("שאר ההוצאות","Other costs"),t("פרסום למכירה","Ads per sale"),t("עלות החזרות ממוצעת","Average returns cost"),t("עמלות באחוזים מההכנסה","Fees (% of income)")];
+  inputs.forEach((input,i)=>input.previousElementSibling.textContent=labels[i]);
+  $("hint").textContent = affiliate
+    ? t("הזינו רק את העמלה שלכם. עמלה שטרם שולמה היא הערכה בלבד.","Enter only your commission. Unpaid commissions are estimates.")
+    : t("השתמשו במחיר המכירה ללא מע״מ ובעלות הדגם המדויקת. כללו מסים שאינם ניתנים לקיזוז.","Use the sale price excluding VAT and the exact variant cost. Include nonrecoverable taxes.");
+  reset();
+}
+$("mode").onchange=changeMode;
+changeMode();
 
 const pick=$("pick");
 let current="";
