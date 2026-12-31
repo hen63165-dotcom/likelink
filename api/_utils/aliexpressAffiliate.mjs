@@ -496,29 +496,57 @@ export async function syncAffiliateEarnings({ kvGet, kvSet, env = {}, fetchImpl,
   if (last?.checkedAt && last.amounts === "units" && now - Date.parse(last.checkedAt) < 11 * 3_600_000) return { ok: true, outcome: "NOT_DUE", last: last.checkedAt };
   const window = { start_time: pacificTime(now - days * 86_400_000), end_time: pacificTime(now) };
   const lists = { paid: [], confirmed: [] };
-  const errors = [];
+  const errors = [], answers = [];
   for (const [name, status] of [["paid", ORDER_STATUSES.PAID], ["confirmed", ORDER_STATUSES.CONFIRMED]]) {
+    const ids = new Set();
+    let expected, pages;
+    if (!Number.isSafeInteger(maxPages) || maxPages < 1) { errors.push(name + ":page_limit"); continue; }
     for (let page = 1; page <= maxPages; page += 1) {
       try {
         const json = await aeCall("aliexpress.affiliate.order.list", {
           ...window, status, page_no: String(page), page_size: "50", fields: ORDER_FIELDS.join(","),
         }, { env, fetchImpl, now });
         const r = ordersOf(json);
-        if (r.error) { errors.push(`${name}:${r.error}`); break; }
+        if (r.error) {
+          const reason = /^(resp_\d{1,6}):/.exec(r.error)?.[1] || (r.error === "invalid_page" ? "invalid_page" : "invalid_response");
+          errors.push(name + ":" + reason);
+          break;
+        }
+        if (page === 1) {
+          expected = r.total;
+          pages = r.pages;
+          if (r.emptyAnswer) answers.push(name + ":resp_405:The result is empty");
+        }
+        if (pages !== r.pages || expected !== r.total || (!r.orders.length && pages > 1)) {
+          errors.push(name + ":inconsistent_pages");
+          break;
+        }
+        for (const o of r.orders) ids.add(String(o.sub_order_id || o.order_id));
         lists[name].push(...r.orders);
-        if (page >= r.pages || r.orders.length < 50) break;
-      } catch (e) {
-        errors.push(`${name}:${String(e?.message || e).slice(0, 100)}`);
+        if (ids.size !== lists[name].length) { errors.push(name + ":duplicate"); break; }
+        if (page === pages) {
+          if (expected !== null && ids.size !== expected) errors.push(name + ":incomplete");
+          break;
+        }
+        if (page === maxPages) errors.push(name + ":page_limit");
+      } catch {
+        // Provider and transport messages can contain private URLs and account data.
+        errors.push(name + ":request_failed");
         break;
       }
     }
   }
-  const failed = errors.length === 2 && !lists.paid.length && !lists.confirmed.length;
+  const currencies = new Set([...lists.paid, ...lists.confirmed].map(o => o.settled_currency).filter(Boolean));
+  if (currencies.size > 1) errors.push("mixed_currency");
+  const state = errors.length === 0 ? "OK" :
+    errors.some(e => e.startsWith("paid:")) && errors.some(e => e.startsWith("confirmed:")) ? "PROVIDER_ERROR" : "PARTIAL";
+  // Downstream readers must never treat partial totals as final or combine currencies.
   const record = {
     checkedAt: new Date(now).toISOString(), windowDays: days, window,
-    state: failed ? "PROVIDER_ERROR" : "OK", errors,
-    ...summarizeOrders(lists),
+    state, errors, answers, ...(answers.length === 2 ? { emptyAnswer: true } : {}),
+    ...summarizeOrders(state === "OK" ? lists : {}),
   };
   await kvSet(EARNINGS_KEY, record);
-  return { ok: !failed, outcome: record.state, paid: record.paid.orders, confirmed: record.confirmed.orders, errors };
+  return { ok: state === "OK", outcome: state, paid: state === "OK" ? record.paid.orders : null,
+    confirmed: state === "OK" ? record.confirmed.orders : null, errors };
 }

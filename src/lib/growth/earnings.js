@@ -34,18 +34,32 @@ const arr = (v) => (Array.isArray(v) ? v : v && typeof v === "object" ? [v] : []
 export function ordersOf(json) {
   const resp = json?.aliexpress_affiliate_order_list_response?.resp_result;
   if (!resp) return { error: "no_resp_result", orders: [] };
+  if (Number(resp.resp_code) === 405 && /^The result is empty[.!]?$/i.test(String(resp.resp_msg).trim()) && !resp.result?.orders && Number(resp.result?.total_record_count ?? 0) === 0)
+    return { orders: [], emptyAnswer: true, total: 0, pages: 1 };
   if (resp.resp_code !== undefined && Number(resp.resp_code) !== 200) {
     return { error: `resp_${resp.resp_code}:${String(resp.resp_msg || "").slice(0, 60)}`, orders: [] };
   }
   const result = resp.result || {};
-  const orders = arr(result.orders?.order ?? result.orders);
-  return { orders, total: Number(result.total_record_count ?? result.current_record_count ?? orders.length), pages: Number(result.total_page_no ?? 1) || 1 };
+  const raw = result.orders?.order ?? result.orders;
+  const orders = arr(raw);
+  const total = result.total_record_count == null ? null : Number(result.total_record_count);
+  const pages = Number(result.total_page_no ?? (total == null ? 1 : Math.ceil(total / 50)));
+  if ((orders.length >= 50 && result.total_page_no == null && total === null) ||
+      (raw == null && total !== 0) || (raw != null && typeof raw !== "object") ||
+      orders.some(o => !o || !(o.sub_order_id || o.order_id)) ||
+      !Number.isSafeInteger(pages) || pages < 0 || (!pages && orders.length) ||
+      (total !== null && (!Number.isSafeInteger(total) || total < orders.length)))
+    return { error: "invalid_page", orders: [] };
+  return { orders, total, pages: pages || 1 };
 }
 
 /** A money value the order carries ("1.23", 1.23, "1.23 USD"), else null. */
 export function money(v) {
   if (v === undefined || v === null || v === "") return null;
-  const n = Number(String(v).replace(/[^0-9.\-]/g, ""));
+  if (typeof v !== "number" && typeof v !== "string") return null;
+  const match = /^(-?\d+(?:\.\d+)?)(?:\s+[A-Z]{3})?$/.exec(String(v).trim());
+  if (!match) return null;
+  const n = Number(match[1]);
   return Number.isFinite(n) ? n : null;
 }
 
@@ -87,7 +101,7 @@ export function summarizeOrders({ paid = [], confirmed = [] } = {}) {
       b.settledCommission = add(b.settledCommission, storeMoney(o.settled_commission ?? o.finished_commission));
       b.currency = b.currency || (o.settled_currency ? String(o.settled_currency).slice(0, 8) : null);
       const item = String(o.product_id || "");
-      if (item) {
+      if (item && !Object.hasOwn(Object.prototype, item)) {
         const it = (out.items[item] ||= { orders: 0, estimatedCommission: null, title: String(o.product_title || "").slice(0, 80) || null });
         it.orders += 1;
         it.estimatedCommission = add(it.estimatedCommission, est);
