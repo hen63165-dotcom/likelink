@@ -99,3 +99,56 @@ test("the sync reads both statuses over the window, writes one server-only recor
   assert.equal(store.get(EARNINGS_KEY).state, "PROVIDER_ERROR");
   assert.equal(store.get(EARNINGS_KEY).paid.orders, 0);
 });
+
+const replyCode = (resp_code, resp_msg) => ({aliexpress_affiliate_order_list_response:{resp_result:{resp_code,resp_msg}}});
+async function report(paid,confirmed,maxPages=5) {
+  let record;
+  const fetchImpl = async (_, init) => {
+    const body = new URLSearchParams(init.body);
+    const list = body.get("status") === ORDER_STATUSES.PAID ? paid : confirmed;
+    const json = list[Number(body.get("page_no"))-1];
+    if (!json) throw Error("private transport details");
+    return {ok:true,status:200,json:async()=>json};
+  };
+  const result = await syncAffiliateEarnings({env:ENV, maxPages, fetchImpl,
+    kvGet:async()=>null, kvSet:async(_,v)=>{record=v;}});
+  return {result,record};
+}
+
+test("empty receipt list leaves paid orders provisional and settlement unknown",async()=>{
+  const {record}=await report([resp([{sub_order_id:"a",estimated_paid_commission:"123"}])],
+    [replyCode(405,"The result is empty")]);
+  assert.equal(record.state,"OK");
+  assert.deepEqual(record.errors,[]);
+  assert.equal(record.paid.estimatedCommission,1.23);
+  assert.equal(record.confirmed.orders,0);
+  assert.equal(record.confirmed.settledCommission,null);
+  assert.equal(record.answers.length,1);
+});
+
+test("partial reads, unexpected 405s and transport failures never become success or leak details",async()=>{
+  for(const failed of [[replyCode(405,"private provider details")],[],[resp([{}])],[resp([],{total_record_count:2})]]){
+    const {record,result}=await report([resp([{sub_order_id:"a"}])],failed);
+    assert.equal(record.state,"PARTIAL");
+    assert.equal(result.ok,false);
+    assert.equal(result.confirmed,null);
+    assert.doesNotMatch(JSON.stringify({record,result}),/private/);
+  }
+});
+
+test("page count controls short pages, duplicates, page limits and mixed currencies block totals",async()=>{
+  const page = (id,unit="USD")=>resp([{sub_order_id:id,settled_currency:unit}],{total_page_no:2,total_record_count:2});
+  assert.equal((await report([page("1"),page("2")],[resp([])])).record.paid.orders,2);
+  for (const pages of [[page("1")],[page("1"),page("1")],[page("1"),page("2","EUR")]]) {
+    const {record}=await report(pages,[resp([])],pages.length);
+    assert.equal(record.state,"PARTIAL");
+    assert.equal(record.paid.paidAmount,null);
+  }
+});
+
+test("unparseable amounts stay unknown and invalid product keys do not alter summaries",()=>{
+  for(const v of ["unknown","12x34",false,{}, "1,200"]) assert.equal(storeMoney(v),null);
+  const result=summarizeOrders({paid:[{sub_order_id:"a",product_id:"__proto__"}]});
+  assert.deepEqual(result.items,{});
+  assert.equal(Object.hasOwn(Object.prototype,"orders"),false);
+});
