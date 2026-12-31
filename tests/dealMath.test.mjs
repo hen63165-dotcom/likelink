@@ -23,3 +23,26 @@ test("deal page provides every required control, exactly once",()=>{
     assert.equal(html.split(`id="${id}"`).length,2,id);
   }
 });
+
+test("explicit refunds, percentage fees, stress and zero income",()=>{
+  const values = ["100","40","5","1","10","4","10"];
+  assert.deepEqual(estimate(values),{state:"ready",remaining:30,beforeAds:40,breakEven:66.67,stressed:24});
+  for (const fee of ["100","99.999","-1","1e2","", "NaN"]) {
+    assert.notEqual(estimate([...values.slice(0,6),fee]).state,"ready");
+  }
+  assert.equal(estimate([...values.slice(0,5),"","0"]).state,"incomplete");
+  assert.equal(estimate(["0","0","0","0","12","0","0"]).remaining,-12);
+  assert.equal(estimate(["0.01","0","0","0","0","0","0,01"]).remaining,0);
+});
+
+test("break-even is the first cent covering the fee and all costs",()=>{
+  for (const cost of ["0.01","1","123.45","999999999.99"]) {
+    for (const fee of ["0","0.01","3.5","50","99.99"]) {
+      const fields = ["1",cost,cost,cost,cost,cost,fee];
+      const cents = BigInt(Math.round(estimate(fields).breakEven*100));
+      const needed = BigInt(Math.round(Number(cost)*100))*5n*10000n;
+      const factor = 10000n-BigInt(Math.round(Number(fee)*100));
+      assert.ok(cents*factor>=needed && (cents-1n)*factor<needed);
+    }
+  }
+});

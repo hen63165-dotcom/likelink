@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>LikeLink · בדיקת כדאיות | Deal check</title>
 <meta name="description" content="בחירות הרדאר, הזמנות ועלויות לעסקה אחת. Inspect historical radar selections and estimate unit economics.">
 <link rel="canonical" href="https://likelink.ai/deal-check">
@@ -37,13 +39,18 @@
 </section>
 <section>
 <h2 data-en="Estimate per sale">חישוב למכירה אחת</h2>
-<p class="small" data-en="Use one currency. Include taxes, returns and fees in costs. Enter 0 where relevant. Your figures stay on this device.">הזינו סכומים באותו מטבע. כללו מסים, החזרות ועמלות בהוצאות. אם הוצאה אינה חלה הזינו 0. המספרים נשארים במכשיר.</p>
+<label><span data-en="Income source">מקור ההכנסה</span>
+<select id="mode" autocomplete="off"><option value="sale" data-en="Product sale">מכירת מוצר</option><option value="affiliate" data-en="Affiliate commission">עמלת שותפים</option></select></label>
+<p class="small" id="hint"></p>
+<p class="small" data-en="Use one currency. Count each expense once. Enter 0 only when applicable. Switching modes clears the figures. Calculations stay on this device.">הזינו סכומים במטבע אחד. ספרו כל הוצאה פעם אחת והזינו 0 רק כשאין עלות. מעבר מסלול מנקה את הנתונים. החישוב נשאר במכשיר.</p>
 <div id="inputs">
 <label><span data-en="Sale price">מחיר מכירה</span><input id="sale" inputmode="decimal" autocomplete="off" dir="ltr"></label>
 <label><span data-en="Product cost">עלות המוצר</span><input id="cost" inputmode="decimal" autocomplete="off" dir="ltr"></label>
 <label><span data-en="Shipping and duties">משלוח ומכס</span><input id="ship" inputmode="decimal" autocomplete="off" dir="ltr"></label>
 <label><span data-en="Other costs">שאר ההוצאות</span><input id="extra" inputmode="decimal" autocomplete="off" dir="ltr"></label>
 <label><span data-en="Ads per sale">פרסום למכירה</span><input id="ads" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+<label><span data-en="Average returns cost">עלות החזרות ממוצעת</span><input id="refunds" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+<label><span data-en="Fees (% of income)">עמלות באחוזים מההכנסה</span><input id="fee" inputmode="decimal" autocomplete="off" dir="ltr"></label>
 </div>
 <output id="result" aria-live="polite"></output>
 <button type="button" id="reset" data-en="Clear figures">ניקוי הסכומים</button>
