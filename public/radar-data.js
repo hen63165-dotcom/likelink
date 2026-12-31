@@ -244,3 +244,25 @@ load().catch(error=>{
     t("נמצאה אי־התאמה בין הקבצים. ההצגה הושהתה עד לסנכרון.", "Snapshots disagree. Display paused pending synchronization.") :
     t("לא ניתן לאמת התאמה בין הקבצים כרגע. בדקו את המקור או נסו לרענן בהמשך.","Could not confirm that the files agree. Inspect the source or refresh later.");
 });
+
+el("verify").onclick=async()=>{
+  const button=el("verify"), status=el("integrity"), report=el("consistency-report");
+  button.disabled=true;
+  report.hidden=true;
+  if(report.href.startsWith("blob:")) URL.revokeObjectURL(report.href);
+  report.removeAttribute("href");
+  status.textContent=t("בודקים את שלושת הקבצים…","Checking all three files…");
+  try {
+    const {loadVerifiedRadar}=await import("./radar-integrity.mjs");
+    const {receipt}=await loadVerifiedRadar();
+    download("consistency-report",JSON.stringify(receipt,null,2),"application/json","radar-consistency-"+receipt.as_of+".json");
+    report.hidden=false;
+    status.textContent=t(
+      `הקבצים תואמים ל־${receipt.as_of} · ${receipt.checked_sheets} גיליונות פתוחים · ${receipt.records} רשומות. לא נערכה השוואה לארכיון קודם.`,
+      `Files agree for ${receipt.as_of} · ${receipt.checked_sheets} opened sheets · ${receipt.records} records. No prior archive compared.`);
+  } catch(error) {
+    status.textContent=error.message==="outside_date_window"
+      ? t("תאריך המקור מחוץ לטווח המותר. אין דוח.","Source date outside the allowed window. No report.")
+      : t("לא ניתן לאמת התאמה. בדקו את זמינות הקבצים ואת תוכנם לפני ייבוא.","Could not verify agreement. Check availability and file contents before importing.");
+  } finally { button.disabled=false; }
+};

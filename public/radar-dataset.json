@@ -1,0 +1,17 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Dataset",
+  "@id": "https://likelink.ai/radar-data#dataset",
+  "url": "https://likelink.ai/radar-data",
+  "name": "LikeLink Radar | Historical AliExpress listing observations",
+  "creator": {"@type": "Organization", "name": "LikeLink", "url": "https://likelink.ai/"},
+  "description": "Opened selections from radar, simple ranking and random sampling. Each listing can recur. OPEN means pending and UNREAD means missing. These observations do not establish independent timing, individual sales or profit.",
+  "variableMeasured": "AliExpress reported trailing 30-day order count per listing",
+  "measurementTechnique": "Compare the reported count with its selection baseline. Hit thresholds are +10% at 3 days, +100% at 7 days and +50% at 14 days. Use observed_on for the actual reading date.",
+  "isBasedOn": "https://likelink.ai/early.json",
+  "usageInfo": "https://likelink.ai/radar-data#rights",
+  "distribution": [
+    {"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://hen63165-dotcom.github.io/likelink/radar/radar-records.json"},
+    {"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": "https://hen63165-dotcom.github.io/likelink/radar/radar-records.csv"}
+  ]
+}
