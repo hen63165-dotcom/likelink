@@ -15,6 +15,22 @@ export const EVIDENCE = Object.freeze({ v: 1, before: 14, maxCalls: 400 });
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+// Missing readings must never become zero through Number(null), Number("") or Number(false).
+function validReadings(rows, from, today) {
+  const days = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!Array.isArray(row)) continue;
+    const [day, raw] = row;
+    if (typeof day !== "string" || !DAY.test(day) || day < from || (today && day > today)) continue;
+    if (!Number.isFinite(Date.parse(day)) || addDays(day, 0) !== day) continue;
+    const value = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+    if (!Number.isSafeInteger(value) || value < 0) continue;
+    // Never choose a winner between conflicting counts for the same day.
+    days.set(day, days.has(day) && days.get(day) !== value ? null : value);
+  }
+  return [...days].filter(([, value]) => value !== null).sort(([a], [b]) => a.localeCompare(b));
+}
+
 /**
  * The public evidence of every new-product call: the call, its grade, and the daily readings behind it.
  * The yardsticks' picks (radarBaseline.js: the simple ranking and chance) come with their readings too,
@@ -27,9 +43,7 @@ export function evidenceOf({ freshCalls = [], items = {}, open = false, today = 
   const withReadings = (list) => shown(list)
     .map((c) => {
       const from = addDays(c.at, -EVIDENCE.before);
-      const readings = (Array.isArray(items?.[c.id]) ? items[c.id] : [])
-        .filter((r) => Array.isArray(r) && DAY.test(String(r[0])) && Number.isFinite(Number(r[1])) && r[0] >= from)
-        .map((r) => [r[0], Number(r[1])]);
+      const readings = validReadings(items?.[c.id], from, today);
       return {
         id: String(c.id), title: String(c.title || "").slice(0, 160), at: c.at, due: c.due || null, base: Number.isFinite(c.base) ? c.base : null,
         result: c.result === "HIT" || c.result === "MISS" ? c.result : null, growth: Number.isFinite(c.growth) ? c.growth : null, gradedAt: c.gradedAt || null,
