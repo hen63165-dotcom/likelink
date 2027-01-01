@@ -26,11 +26,11 @@
   },
   {
    "id": "grade-20261202-h30",
-   "sha256": "abcfd2d9826042c9b019ead7b403fe7d0f50646699969fb63624ded8d7b44bae"
+   "sha256": "09e72ebe3b02f841caa95e6b849011eda63cd5ef3dfa456c85661dc600a2031e"
   },
   {
    "id": "en/grade-20261202-h30",
-   "sha256": "60962a7ba17fb6ab73d6c1b63d9032e6f2f31c2509b7910ab05fc270a9779a2c"
+   "sha256": "6541ed0e2f54cb2ce70bc908fc6b681ef0fc88907a4c489ee1fccffdfb168921"
   },
   {
    "id": "seal-20270101",
@@ -42,11 +42,11 @@
   },
   {
    "id": "grade-20261228-h3",
-   "sha256": "f64e44c3e83abe1f7f87b425dfaffa9d7380cbc9e32c4d37d484b13b264d6bda"
+   "sha256": "6aed52b924e1ee268f7338cd6d8bb6865b5df6744f63ea3606801e64f4a202b1"
   },
   {
    "id": "en/grade-20261228-h3",
-   "sha256": "3f471695c6bbdf291a2d34e85252589063b31c418a72d407068ae650b5b59ba0"
+   "sha256": "7e78fbf6257b842a685f3d35c5c889458c01034d221374b19521df610120f534"
   },
   {
    "id": "grade-20261224-h7",
@@ -66,11 +66,11 @@
   },
   {
    "id": "grade-20261201-h30",
-   "sha256": "7e75cdd37462425a58be3fc4f3a0fe2edd1ccf2868c7a29c5f7ff665de22e481"
+   "sha256": "77bdc4c28e7d06f228fdf30119ba3e5a48fa27ed771d8d63b69f5cc89fa692c8"
   },
   {
    "id": "en/grade-20261201-h30",
-   "sha256": "c771f1e2581fa604ef683349584e999c64fc23d8cf05da09b1a5f19192de4260"
+   "sha256": "ed6efdc5913d8036cb8d5eb020f55586a58827816fe5e586c91029274a9d5ec7"
   },
   {
    "id": "seal-20261231",
@@ -106,11 +106,11 @@
   },
   {
    "id": "grade-20261130-h30",
-   "sha256": "39ebb290435ea6dabbfd9f5db7626c6f9b483c7f273c3a8c2a7994a537cfbe62"
+   "sha256": "611b2119467fc4eaff91425e8c779e62c63b4c420c6dec4755ae60354f1b09cb"
   },
   {
    "id": "en/grade-20261130-h30",
-   "sha256": "eb72b802fb31b7351c8c0bdcdf1a6849958a338fbfaef432658c475b6a96574f"
+   "sha256": "f26c91a5fcc7bd57fc8d215323aba93e73c03e87e3bd631dae65eb1f137ce3ad"
   },
   {
    "id": "seal-20261230",
@@ -122,11 +122,11 @@
   },
   {
    "id": "grade-20261226-h3",
-   "sha256": "2312eedc1d4e8ff2517c347836607f1c33f5e71109820f395c98951b639cab2b"
+   "sha256": "d3def6aa529dd302f83988aa40b7a37a225bee135a448b91954b854d9bb205b9"
   },
   {
    "id": "en/grade-20261226-h3",
-   "sha256": "d1209f8e77b354e1b08705304451ede1849004edde72d6e25e0d05c95faaa3b4"
+   "sha256": "6c267bc5f39372a547a880de744d87d0ae10f36f6b6c987e5a7045aad298ad6d"
   },
   {
    "id": "grade-20261222-h7",
