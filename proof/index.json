@@ -18,19 +18,19 @@
   },
   {
    "id": "grade-20261217-h14",
-   "sha256": "b0cfaa508ada86871e11c7f0560bb3c1a4af1b5087964521b6fbc6a229b8145c"
+   "sha256": "8c5dc6c3424276359f2e1a041cad333a82abce06728b1de22dd141d92dfa3d50"
   },
   {
    "id": "en/grade-20261217-h14",
-   "sha256": "d5a02142202fc537a87fda3f86938c4467c0b315d923c2f6860ed52be2a1355d"
+   "sha256": "ea3f4e983ee9e715cde2dfc036dd27d60ae9090a1bbc2a31aca08eb308968585"
   },
   {
    "id": "grade-20261201-h30",
-   "sha256": "1735849d456d3da7f07eec8e99b4dd7c73191b5ecb23374d7f6ce001897b308c"
+   "sha256": "7e75cdd37462425a58be3fc4f3a0fe2edd1ccf2868c7a29c5f7ff665de22e481"
   },
   {
    "id": "en/grade-20261201-h30",
-   "sha256": "c912fc51166a45fd2d12206c55ab3da6b858e3b6030c1552d1e7c90f64792793"
+   "sha256": "c771f1e2581fa604ef683349584e999c64fc23d8cf05da09b1a5f19192de4260"
   },
   {
    "id": "seal-20261231",
@@ -42,11 +42,11 @@
   },
   {
    "id": "grade-20261227-h3",
-   "sha256": "7d6969a67a3745d0cc33d27520acee1641ae8e641ebdcbbd74e3e728385c5ab6"
+   "sha256": "7ee6a9677b8bf3847c13f8d3b9f4cef6762f765d20f36b8ec693d11e61b591eb"
   },
   {
    "id": "en/grade-20261227-h3",
-   "sha256": "f273b32a29c0c69442eace7d74b3b019e2c1b0cc35985adf56785aed9cf7c5f9"
+   "sha256": "63740f15899a4829d25f885c3e7a2769b0efc93afb6962fb11003aad6cd4b74b"
   },
   {
    "id": "grade-20261223-h7",
@@ -66,11 +66,11 @@
   },
   {
    "id": "grade-20261130-h30",
-   "sha256": "f30e501ac65b67a08c508bf222b29dc2d276ef331612af84de5d6b983c3d610e"
+   "sha256": "39ebb290435ea6dabbfd9f5db7626c6f9b483c7f273c3a8c2a7994a537cfbe62"
   },
   {
    "id": "en/grade-20261130-h30",
-   "sha256": "a699e140633a87577f4c2ae2f2cddb7ec2872816adefafa448c0f9c9879c3ea2"
+   "sha256": "eb72b802fb31b7351c8c0bdcdf1a6849958a338fbfaef432658c475b6a96574f"
   },
   {
    "id": "seal-20261230",
@@ -855,6 +855,14 @@
   {
    "id": "en/seal-20261130",
    "sha256": "c4af17751b67ffa12d681c5c04fe29bcca31995b516bbdf69ef5cd4384b87792"
+  },
+  {
+   "id": "seal-20270101",
+   "sha256": "fac0461d22ec05856db72b52bf4112c6adbda00d7d6f9820c02eb821ae518b85"
+  },
+  {
+   "id": "en/seal-20270101",
+   "sha256": "5f587bbe6b4cc7990a73de6151d4245916532bf4911f49f6e0f7afdea193dd16"
   }
  ]
 }
