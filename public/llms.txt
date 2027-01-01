@@ -4,6 +4,8 @@
 
 ## Start here
 
+- [Daily changes for approved consumers](https://likelink.ai/radar-data#sync) · [Browser module](https://likelink.ai/radar-sync.mjs). Retain your own dated archive. Compare prior selection fingerprints, separate newly visible records from resolved readings, and verify the rebuilt snapshot before replacing local data. Written permission required for automated use.
+
 - [Dataset metadata](https://likelink.ai/radar-dataset.json) · [Consistency checks](https://likelink.ai/radar-data#dataset). Request written permission before automated collection, copying or redistribution. [Usage terms](https://likelink.ai/radar-data#rights).
 
 - [Opened radar selections and follow-up observations](https://likelink.ai/radar-data) · [JSON](https://hen63165-dotcom.github.io/likelink/radar/radar-records.json) · [CSV](https://hen63165-dotcom.github.io/likelink/radar/radar-records.csv) · [JSON Schema](https://likelink.ai/radar-records.schema.json). Check as_of and withheld_sheets. Historical AliExpress 30-day counts. OPEN and UNREAD have no outcome. Cite each row's source and date. A listing can recur; these are not independent sales or live forecasts.

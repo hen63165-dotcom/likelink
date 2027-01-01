@@ -42,9 +42,47 @@
 <a id="json" href="https://hen63165-dotcom.github.io/likelink/radar/radar-records.json">JSON</a><a href="/radar-records.schema.json">JSON Schema</a>
 <a href="/early.json" data-en="Source data">נתוני המקור</a>
 <a href="#history" hidden id="history-link" data-en="Compare saved records">השוואה לעותק שמור</a>
+<a href="#sync" data-en="Review latest picks and changes">בדיקת הבחירות והשינויים</a>
 <a href="#rights" data-en="Commercial use">שימוש מסחרי</a>
 <a href="#integrate" data-en="Developer guide">מדריך למפתחים</a>
 </div>
+<section id="sync">
+<h2 data-en="Which picks are worth checking?">אילו בחירות כדאי לבדוק?</h2>
+<p data-en="Track a product from its first sealed selection to a measured result. Keep your own archive today. On a later day, select that file to see new records, outcomes and missing readings. Your file stays on this device.">אפשר לעקוב אחרי בחירת מוצר מרגע תיעודה ועד למדידת התוצאה. שמרו עותק היום וביום אחר בחרו אותו כאן כדי לזהות רשומות חדשות, תוצאות ומדידות חסרות. הקובץ נשאר במכשיר שלך.</p>
+<div class="links"><button id="start-sync" data-en="Review latest release">בדיקת הגיליון האחרון</button>
+<label for="sync-input" data-en="Compare an earlier archive">השוואה לעותק מיום קודם</label>
+<input id="sync-input" type="file" accept=".json,application/json"></div>
+<p role="status" id="sync-status"></p>
+<div id="review" hidden>
+<p id="review-date"></p>
+<div id="review-items"></div>
+<p class="small" data-en="First selection dates refer only to the opened archive. The counts cover rolling 30-day orders. They cannot establish market priority or your profit. Check today’s price and your costs separately.">מועדי הבחירה הראשונים מתייחסים רק לארכיון שנפתח. המונה מציג הזמנות ב־30 ימים מתגלגלים. הוא אינו מוכיח קדימות בשוק או רווח אישי. בדקו בנפרד את המחיר היום ואת העלויות שלכם.</p>
+</div>
+<div hidden id="sync-links"><div class="links">
+<a id="sync-archive" download data-en="Save today’s archive">שמירת העותק החדש</a>
+<a id="sync-data" download data-en="Full baseline (JSON)">נתוני הבסיס (JSON)</a>
+<a id="sync-delta" download data-en="Changes only (JSON)">שינויים בלבד (JSON)</a>
+</div></div>
+<p class="small" data-en="A prior match means the selection text matches the fingerprint in your earlier file. The time you saved it and the store’s counts cannot be verified here. A missing reading is not a hit.">התאמה לעותק קודם פירושה שטקסט הבחירה תואם לטביעת האצבע בקובץ שלך. אין כאן אימות עצמאי למועד שמירתו או למוני החנות. מדידה חסרה אינה פגיעה.</p>
+<details><summary data-en="Integrate daily changes">שילוב עדכונים יומיים במערכת</summary>
+<p data-en="For approved use, keep the original JSON and archive together. The browser downloads all three sources for verification. Only the change file needs to travel downstream. Replace both saved files together after a successful check. Expired rows leave the public window. Preserve your original archive for audits.">לשימוש מאושר שמרו את קובץ הבסיס והארכיון יחד. הדפדפן מוריד את שלושת המקורות לבדיקה. למערכות ההמשך ניתן להעביר רק את השינויים. עדכנו את שני הקבצים יחד רק אחרי בדיקה מוצלחת. רשומות שפג תוקפן יוצאות מהחלון הציבורי. שמרו את העותק המקורי לביקורת.</p>
+<pre dir="ltr" tabindex="0"><code>import { syncRadar, applyChanges } from "https://likelink.ai/radar-sync.mjs";
+// First day
+const initial = await syncRadar();
+// On a later day, using the saved initial files
+async function update(saved) {
+  const { delta, archive } = await syncRadar({previous: saved.archive});
+  const data = await applyChanges(saved.data, delta);
+  return { data, archive };
+}</code></pre>
+<p data-en="Node 22 or later. Save the five modules in one private folder and review them before execution. Each run creates a new file, never overwriting earlier evidence. A failed check exits with a nonzero status.">למערכות עם Node 22 ומעלה. שמרו את חמשת הקבצים בתיקייה פרטית ובדקו את הקוד לפני הפעלה. כל הרצה יוצרת עותק חדש בלי לדרוס ראיות קודמות. כשל בבדיקה מחזיר קוד יציאה שאינו אפס.</p>
+<pre dir="ltr" tabindex="0"><code>curl -fsSLO 'https://likelink.ai/radar-{consumer,sync,integrity,history,records}.mjs'
+node radar-consumer.mjs day1.json
+# On a later day
+node radar-consumer.mjs day2.json day1.json</code></pre>
+<a href="#rights" data-en="Request permission for automated use">בקשת אישור לשימוש אוטומטי</a>
+</details>
+</section>
 <noscript>לחיפוש הפעילו JavaScript. הקבצים זמינים ישירות. Enable JavaScript to search or download the data directly.</noscript>
 <section>
 <h2 data-en="Historical selections">בחירות קודמות</h2>

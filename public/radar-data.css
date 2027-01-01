@@ -31,3 +31,8 @@ summary{cursor:pointer;color:var(--accent);font-weight:650}
 #verdict[data-warning]{background:#fff1df;color:#713700;padding:10px}
 #differences{max-height:16rem;overflow:auto;overflow-wrap:anywhere;padding-inline-start:1.4em}
 #history{scroll-margin-top:12px}
+#review-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px}
+#review-items article{border:1px solid #bdcec7;border-radius:14px;padding:16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#review-items article :is(h3,p){margin:0 0 8px}
+#review-items article a{display:inline-block;margin-top:14px}
+#sync-input{max-width:100%}
