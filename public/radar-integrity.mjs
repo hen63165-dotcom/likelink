@@ -6,7 +6,7 @@ import { buildRecords, recordsCsv, freshness } from "./radar-records.mjs";
 const root="https://hen63165-dotcom.github.io/likelink/radar/";
 const urls=Object.freeze({book:"https://likelink.ai/early.json",json:root+"radar-records.json",csv:root+"radar-records.csv"});
 
-export async function verifySnapshot({book,json,csv,previous,now=new Date()}) {
+export async function verifySnapshot({book,json,csv,previous,includeArchive=false,now=new Date()}) {
   const current=compactBook(book);
   if(freshness(current.generatedAt,now)!=="recent") throw Error("outside_date_window");
   const data=await buildRecords(current);
@@ -37,15 +37,15 @@ export async function verifySnapshot({book,json,csv,previous,now=new Date()}) {
     files:urls,schema:data.schema,usage:"https://likelink.ai/radar-data#rights",
     checked_sheets:data.checked_sheets,sealed_dates:current.sheets.filter(s=>!s.opened).map(s=>s.d),
     records:data.records.length,history,horizons};
-  return {data,receipt};
+  return includeArchive ? {data,receipt,archive:current} : {data,receipt};
 }
 
-export async function loadVerifiedRadar({fetcher=globalThis.fetch,previous,now}={}) {
+export async function loadVerifiedRadar({fetcher=globalThis.fetch,previous,includeArchive=false,now}={}) {
   const signal=AbortSignal.timeout(12000);
   const files=await Promise.all(Object.entries(urls).map(async ([key,url])=>{
     const res=await fetcher(url,{signal,credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store"});
     if(!res.ok) throw Error(key+"_unavailable");
     return [key,await (key==="csv"?res.text():res.json())];
   }));
-  return verifySnapshot({...Object.fromEntries(files),previous,now});
+  return verifySnapshot({...Object.fromEntries(files),previous,includeArchive,now});
 }

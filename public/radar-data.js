@@ -1,6 +1,6 @@
 import { compactBook, compareBooks, commonDays, gapBounds } from "./radar-history.mjs";
 import { loadRadar } from "./radar-client.mjs";
-import { recordsCsv, buildCoverage } from "./radar-records.mjs";
+import { recordsCsv, buildCoverage, buildRecords } from "./radar-records.mjs";
 
 const el=id=>document.getElementById(id);
 const params=new URL(location.href).searchParams;
@@ -266,3 +266,90 @@ el("verify").onclick=async()=>{
       : t("לא ניתן לאמת התאמה. בדקו את זמינות הקבצים ואת תוכנם לפני ייבוא.","Could not verify agreement. Check availability and file contents before importing.");
   } finally { button.disabled=false; }
 };
+
+async function prepareSync(file){
+  const status=el("sync-status"), input=el("sync-input"), button=el("start-sync");
+  button.disabled=input.disabled=true;
+  el("sync-links").hidden=true;
+  el("review").hidden=true;
+  for(const id of ["sync-archive","sync-data","sync-delta"]){
+    const a=el(id);
+    if(a.href.startsWith("blob:")) URL.revokeObjectURL(a.href);
+    a.removeAttribute("href");
+    a.hidden=true;
+  }
+  status.textContent=t("בודקים את המקורות…","Checking the sources…");
+  try{
+    if(file && file.size>8*1024*1024) throw Error("file_size");
+    const previous=file?JSON.parse(await file.text()):undefined;
+    const {syncRadar,latestReview,applyChanges}=await import("./radar-sync.mjs");
+    const {data,delta,archive,receipt}=await syncRadar({previous});
+    const snapshot=data || await applyChanges(await buildRecords(previous),delta);
+    showReview(latestReview({data:snapshot,archive}));
+    const date=receipt.as_of;
+    function save(id,value){
+      download(id,JSON.stringify(value),"application/json",id+"-"+date+".json");
+      el(id).hidden=false;
+    }
+    save("sync-archive",archive);
+    if(delta){
+      save("sync-delta",delta);
+      const hit=delta.resolved.filter(r=>r.status==="HIT").length;
+      const missing=delta.resolved.filter(r=>r.status==="UNREAD").length;
+      const miss=delta.resolved.length-hit-missing;
+      const matches=delta.matched_prior_seals.length, first=delta.first_seen_dates.length;
+      status.textContent=t(
+        `מ־${delta.from} עד ${date} נוספו ${delta.added.length} רשומות. גיליונות שנפתחו והתאימו לעותק שלך · ${matches}. גיליונות שנחשפו בלי תיעוד קודם בעותק · ${first}. מתוך הרשומות שהמתינו התקבלו ${hit} פגיעות, ${miss} החמצות ו־${missing} מדידות חסרות. יצאו מהחלון · ${delta.expired.length}.`,
+        `${delta.from} to ${date} · ${delta.added.length} new records. Newly opened sheets matching your prior seals · ${matches}. First seen without prior seals · ${first}. Previously pending records · ${hit} hits, ${miss} misses, ${missing} missing readings. Expired · ${delta.expired.length}.`);
+    }else{
+      save("sync-data",data);
+      status.textContent=t(`${date} · ${receipt.records} רשומות. שמרו את שני הקבצים יחד.`,`${date} · ${receipt.records} records. Save both files together.`);
+    }
+    el("sync-links").hidden=false;
+    el("review").hidden=false;
+  }catch(error){
+    status.textContent=error.message==="file_size"?t("גודל הקובץ מוגבל ל־8 מגה־בייט.","Select a file up to 8 MiB."):
+      t("הבדיקה נעצרה. שמרו את העותק הקודם. ודאו שבחרתם ארכיון מיום קודם ושהמקורות זמינים ותואמים.","Check stopped. Keep your saved files. Use an earlier archive and confirm all sources are available and agree.");
+  }finally{
+    input.value="";
+    input.disabled=button.disabled=false;
+  }
+}
+el("start-sync").onclick=()=>prepareSync();
+el("sync-input").onchange=()=>{
+  const file=el("sync-input").files[0];
+  if(file) prepareSync(file);
+};
+
+function showReview({sheet,opened,items}){
+  el("review-date").textContent=t(
+    `בחירה ב־${sheet} · חשיפה ב־${opened} · מספר בחירות הרדאר בגיליון: ${items.length}`,
+    `Selected ${sheet} · Released ${opened} · Radar picks on this sheet: ${items.length}`);
+  const list=el("review-items");
+  list.replaceChildren();
+  for(const item of items){
+    const card=document.createElement("article");
+    const line=(tag,value)=>{
+      const node=document.createElement(tag);
+      node.textContent=value;
+      card.append(node);
+      return node;
+    };
+    line("h3",t("פריט ","Listing ")+item.listing_id);
+    line("p",t("בחירה ראשונה ברדאר · ","First radar pick · ")+item.first_radar);
+    line("p",item.first_rank?t("בחירה ראשונה בדירוג · ","First ranking pick · ")+item.first_rank:
+      t("אין תאריך בדירוג הפשוט להשוואה","No simple ranking date for comparison"));
+    const days=item.lead_days;
+    if(days!==null) line("strong",days===0?t("נבחרו באותו יום","Selected on the same day"):
+      days>0?t(`הרדאר הקדים ב־${days} ימים`,`Radar was earlier by ${days} day(s)`):
+      t(`הדירוג הקדים ב־${-days} ימים`,`Ranking was earlier by ${-days} day(s)`));
+    line("p",t("מונה הזמנות ביום הבחירה · ","Order count at selection · ")+item.base_orders);
+    for(const r of item.outcomes){
+      const reading=r.observed_on?" · "+r.orders+" ("+r.observed_on+")":"";
+      line("div",r.horizon_days+t(" ימים · יעד עלייה "," days · target growth ")+r.target_pct+"% · "+names[r.status]+reading);
+    }
+    const link=line("a",t("לבדיקת כדאיות הפריט ","Check break-even for ")+item.listing_id);
+    link.href="/deal-check?lang="+t("he","en")+"&item="+item.listing_id;
+    list.append(card);
+  }
+}
