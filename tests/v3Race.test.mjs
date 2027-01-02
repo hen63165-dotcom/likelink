@@ -405,3 +405,28 @@ test("a morning the store answered none of the names writes no sheet (a failed r
   await racePass({ mine, state: w, today: TODAY, net: true, env, fetchImpl: net1.f, log: () => {}, measure: ok });
   assert.equal(mine.race.sheets.length, 1, "the day's next run writes it");
 });
+
+test("order reader keeps real zero, leaves disputed and invalid counts due, and logs counts only", async () => {
+  const { readOrders } = await import("../scripts/radar-v3/race.mjs");
+  const env = { ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s", ALIEXPRESS_TRACKING_ID: "t" };
+  const ids = Array.from({ length: 23 }, (_, i) => String(1000000+i));
+  const logs = [], calls = [];
+  const fetchImpl = async (_url, init) => {
+    const batch = new URLSearchParams(init.body).get("product_ids").split(",");
+    calls.push(batch.length);
+    if (calls.length === 2) throw Error("private response");
+    const product = ["0", " 12 ", false, "", null, " ", "1e3", -1, 2.5, [], "9007199254740992", 8, 2]
+      .map((lastest_volume, i) => ({ product_id: ids[i], lastest_volume }));
+    product.push({product_id: ids[11], lastest_volume: 9}, {product_id: ids[12], lastest_volume: "2"},
+      {product_id: ids[20], lastest_volume: 45}, {product_id: 9999999, lastest_volume: 4});
+    return Response.json({aliexpress_affiliate_productdetail_get_response:{resp_result:{resp_code:200,result:{products:{product}}}}});
+  };
+  const result = await readOrders([...ids, ids[0]], {env, fetchImpl, log: line => logs.push(line)});
+  assert.deepEqual(result, {1000000:0, 1000001:12, 1000012:2});
+  assert.deepEqual(calls, [20,3]);
+  assert.equal(logs.length, 1);
+  assert.deepEqual(JSON.parse(logs[0].slice("race: unread orders ".length)), {
+    invalidId:0, unavailable:0, failed:3, rejected:0, omitted:7, invalid:9, conflict:1
+  });
+  assert.doesNotMatch(logs[0], /private|1000000|9999999/);
+});
