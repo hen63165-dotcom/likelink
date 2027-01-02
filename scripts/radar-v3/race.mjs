@@ -65,11 +65,15 @@ export async function readOrders(ids, { env, fetchImpl, log = () => {}, omission
       if (typeof id !== "string" && !Number.isSafeInteger(id)) continue;
       counts.get(String(id))?.add(orderCount(row?.lastest_volume));
     }
+    // An explicit empty list differs from missing data, an error or foreign rows.
+    const empty = Array.isArray(raw) && raw.length === 0;
+    const productive = [...counts.values()].some(v => v.size === 1 && !v.has(null));
+    if (empty) log("race: explicit empty order list, requested " + batch.length);
     for (const [id, values] of counts) {
       if (!values.size) {
         stats.omitted++;
         // A malformed or absent product list is not evidence of a selective omission.
-        if (omissions && [...counts.values()].some(v => v.size === 1 && !v.has(null))) omissions.add(id);
+        if (empty || productive) omissions?.add(id);
       } else if (values.has(null)) stats.invalid++;
       else if (values.size > 1) stats.conflict++;
       else out[id] = values.values().next().value;
@@ -121,6 +125,8 @@ export async function dueReadings(book, { today, env, fetchImpl, omissions, retr
     book = recordReadings(book, orders, today, { race });
     log(`race: picks due today ${ids.length}, read by item number ${Object.keys(orders).length}`);
   }
+  if (omissions) log("race: initial order coverage " + JSON.stringify({day:today, due:ids.length,
+    pending:dueIds(book,today,{race}).length, eligibleForSplit:omissions.size}));
   if (retryOf) {
     const remaining = new Set(), expiring = new Set();
     const slots = Object.fromEntries(race.horizons.map(h => [h, { pending: 0, lastDay: 0 }]));
