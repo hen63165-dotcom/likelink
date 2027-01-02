@@ -106,3 +106,20 @@ test("missing observations bound the hit gap in both directions",()=>{
   assert.deepEqual(gapBounds({results:[{method:"rank",hits:2,picks:4,missing:1},
     {method:"radar",hits:1,picks:4,missing:2}]}),{low:-50,high:25});
 });
+
+test("offline witness retains every day and reports conflicting evidence even if a match exists",async()=>{
+  const {witness}=await import("../public/radar-witness.mjs");
+  const b=sample(), sha256=b.sheets[0].sha256;
+  const job={run:"123",job:"456",start:"2026-12-11T01:00:00Z",end:"2026-12-11T02:00:00Z",
+    seals:[{day:"2026-12-11",at:"2026-12-11T01:30:00.1234567Z",sha256}]};
+  const check=()=>witness(b,[job],"2026-12-10","2026-12-11");
+  assert.deepEqual((await check()).totals,{missing_sheet:1,revealed_match:1});
+  job.seals.push({...job.seals[0],sha256:"a".repeat(64)});
+  assert.equal((await check()).totals.conflict,1);
+  job.seals[1].at="2026-12-12T01:30:00Z";
+  await assert.rejects(check,/invalid_seal/);
+  job.seals=[];
+  assert.equal((await check()).totals.missing_log,1);
+  b.sheets[0].text+="x";
+  await assert.rejects(check,/invalid_archive/);
+});
