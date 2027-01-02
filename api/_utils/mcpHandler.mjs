@@ -138,10 +138,9 @@ export function createMcpHandler({
     const r = await fetchImpl(OPEN_LIST_URL, { headers: { accept: "application/json" } }).catch(() => null);
     const raw = r?.ok ? await r.json().catch(() => null) : null;
     const list = cleanOpenList(raw);
-    const en = new Map((Array.isArray(raw?.open) ? raw.open : []).map((o) => [String(o?.id), String(o?.title || "")]));
     if (!list) return { status: "NOT_PUBLISHED", products: [], note: "Today's open list has not been published yet; check_product_saturation works meanwhile." };
     const products = list.open.filter((o) => !args?.niche || o.niche === args.niche).map((o) => ({
-      item_id: o.id, title: en.get(o.id) || null, niche: o.niche, weekly_order_growth_pct: o.weekPct, orders_30d: o.orders, similar_listings: o.listings,
+      item_id: o.id, title: o.titleEn || null, niche: o.niche, weekly_order_growth_pct: o.weekPct, orders_30d: o.orders, similar_listings: o.listings,
       positive_feedback_pct: o.rate, store_id: o.shop,
       cost_ils: o.cost, suggested_sale_ils: o.sale, gross_margin_before_ads_and_shipping_ils: o.margin, markup: o.markup,
       url: `https://www.aliexpress.com/item/${o.id}.html`, affiliate_link: o.link,

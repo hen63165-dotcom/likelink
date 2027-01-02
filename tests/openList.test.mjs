@@ -177,3 +177,15 @@ test("null, blank, boolean and missing offer fields stay unknown; measured zero 
   assert.match(openHeadline(empty).now,/ריקה/);
   assert.match(openHeadline(empty,"en").now,/No eligible/);
 });
+
+test("open list accepts true image subdomains and rejects misleading hosts and invalid snapshots", () => {
+  const row = entry("1005013802194775", "Canvas Shoulder Bag", "style");
+  const doc = { d: T, open: [row] };
+  assert.equal(cleanOpenList(doc).open.length, 1);
+  for (const image of ["https://notalicdn.com/x", "https://fake-aliexpress.com/x", "https://alicdn.com.other.example/x", [row.image]]) {
+    assert.equal(cleanOpenList({ ...doc, open: [{...row, image}] }).open.length, 0);
+  }
+  assert.equal(cleanOpenList({ ...doc, open: null }), null);
+  assert.equal(cleanOpenList({ ...doc, d: "2026-02-30" }), null);
+  assert.equal(cleanOpenList({ ...doc, open: [] }).openCount, 0);
+});

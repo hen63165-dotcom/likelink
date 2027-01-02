@@ -36,6 +36,12 @@ export function OpenList() {
         <p className="lx-kicker">{L("רשימת הבוקר של הרדאר", "Radar morning list")}</p>
         <h2 id="open-list-h" className="mt-2 text-[20px] font-extrabold leading-8 md:text-[24px]">{h.work}</h2>
         <p className="mt-1 text-[16px] font-bold">{h.now}</p>
+        {!list.open.length && (
+          <div className="mt-3 flex flex-wrap gap-3">
+            <a className="lx-btn lx-btn-ink" href={lang === "en" ? "/deal-check?lang=en" : "/deal-check?lang=he"}>{L("בדיקת מוצר מאליאקספרס", "Check an AliExpress product")}</a>
+            <a className="lx-btn" href={lang === "en" ? "/radar-data?lang=en" : "/radar-data?lang=he"}>{L("תוצאות של בחירות קודמות", "Review past picks")}</a>
+          </div>
+        )}
         {niches.length > 1 ? (
           <div role="group" aria-label={L("נישה", "Niche")} className="mt-3 flex flex-wrap gap-2">
             {[["all", L("הכל", "All")], ...niches.map((k) => [k, L(list.niches[k] || "עוד", nicheEn[k] || "More")])].map(([k, label]) => (

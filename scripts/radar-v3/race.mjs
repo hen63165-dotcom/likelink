@@ -17,24 +17,50 @@ const DETAIL = "aliexpress.affiliate.productdetail.get";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 export const CORE_IDS = Object.freeze(GAP_CORE.map((c) => c.id));
 
-/** 30-day orders by item number, 20 at a time (productdetail.get); a failed batch reads nothing. */
-export async function readOrders(ids, { env, fetchImpl }) {
+// Only accept exact order counts. A missing or disputed value stays due.
+function orderCount(value) {
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) value = Number(value);
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+/** Counts only in the diagnostic output. Keep the original API budget and grade windows. */
+export async function readOrders(ids, { env, fetchImpl, log = () => {} }) {
   const e = aeEnv(env);
   const out = {};
-  if (!e.ALIEXPRESS_APP_KEY || !e.ALIEXPRESS_APP_SECRET) return out;
-  for (let i = 0; i < ids.length; i += 20) {
+  const requested = [...new Set(ids.map(String))];
+  const stats = { invalidId: 0, unavailable: 0, failed: 0, rejected: 0, omitted: 0, invalid: 0, conflict: 0 };
+  const valid = requested.filter(id => /^\d{6,20}$/.test(id));
+  stats.invalidId = requested.length - valid.length;
+  if (!e.ALIEXPRESS_APP_KEY || !e.ALIEXPRESS_APP_SECRET) stats.unavailable = valid.length;
+  for (let i = 0; !stats.unavailable && i < valid.length; i += 20) {
+    const batch = valid.slice(i, i + 20);
+    let r;
     try {
-      const res = await aeCall(DETAIL, { product_ids: ids.slice(i, i + 20).join(","), target_currency: "ILS", target_language: "EN", country: "IL", tracking_id: e.ALIEXPRESS_TRACKING_ID }, { env: e, fetchImpl, now: Date.now() });
-      const r = res?.aliexpress_affiliate_productdetail_get_response?.resp_result;
-      if (Number(r?.resp_code) !== 200) continue;
-      const raw = r.result?.products?.product;
-      for (const x of Array.isArray(raw) ? raw : raw ? [raw] : []) {
-        const id = String(x?.product_id || "");
-        const v = Number(x?.lastest_volume);
-        if (/^\d{6,20}$/.test(id) && x?.lastest_volume !== "" && x?.lastest_volume !== null && Number.isFinite(v)) out[id] = v;
-      }
-    } catch { /* unread stays unread */ }
+      const res = await aeCall(DETAIL, { product_ids: batch.join(","), target_currency: "ILS", target_language: "EN", country: "IL", tracking_id: e.ALIEXPRESS_TRACKING_ID }, { env: e, fetchImpl, now: Date.now() });
+      r = res?.aliexpress_affiliate_productdetail_get_response?.resp_result;
+    } catch {
+      stats.failed += batch.length;
+      continue;
+    }
+    if (Number(r?.resp_code) !== 200) {
+      stats.rejected += batch.length;
+      continue;
+    }
+    const raw = r.result?.products?.product;
+    const counts = new Map(batch.map(id => [id, new Set()]));
+    for (const row of Array.isArray(raw) ? raw : raw ? [raw] : []) {
+      const id = row?.product_id;
+      if (typeof id !== "string" && !Number.isSafeInteger(id)) continue;
+      counts.get(String(id))?.add(orderCount(row?.lastest_volume));
+    }
+    for (const [id, values] of counts) {
+      if (!values.size) stats.omitted++;
+      else if (values.has(null)) stats.invalid++;
+      else if (values.size > 1) stats.conflict++;
+      else out[id] = values.values().next().value;
+    }
   }
+  if (Object.keys(out).length < requested.length) log("race: unread orders " + JSON.stringify(stats));
   return out;
 }
 
@@ -76,7 +102,7 @@ export async function readIsrael(fetchImpl, key, today) {
 export async function dueReadings(book, { today, env, fetchImpl, log = () => {}, race = RACE, polite = 300, boxOpen = () => boxDoor(fetchImpl), recover = boxRecover } = {}) {
   const ids = dueIds(book, today, { race });
   if (ids.length) {
-    const orders = await readOrders(ids, { env, fetchImpl });
+    const orders = await readOrders(ids, { env, fetchImpl, log });
     book = recordReadings(book, orders, today, { race });
     log(`race: picks due today ${ids.length}, read by item number ${Object.keys(orders).length}`);
   }
