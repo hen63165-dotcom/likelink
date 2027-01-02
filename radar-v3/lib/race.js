@@ -297,13 +297,14 @@ export function addSheet(book = {}, sheet, { race = RACE } = {}) {
 export const raceSheetText = (sheet = {}) => [`race|${sheet.d}|v${sheet.v ?? ""}`, ...(sheet.picks || []).map((p) => `${p.side}|${p.id || `k:${p.key || ""}`}|${Number.isFinite(p.base) ? p.base : ""}|${p.early === true ? "early" : p.early === false ? "not" : "unread"}`)].join("\n");
 
 /** The item numbers whose grade is due and still unread today. */
-export function dueIds(book = {}, today, { race = RACE } = {}) {
-  const ids = new Set();
+export function* dueOrderSlots(book = {}, today, { race = RACE } = {}) {
   for (const s of book.sheets || []) for (const p of (s.picks || []).filter((x) => x.id)) for (const h of race.horizons) {
     const due = addDays(s.d, h);
-    if (due <= today && today <= addDays(due, race.slack) && !p.at?.[h]) ids.add(p.id);
+    if (due <= today && today <= addDays(due, race.slack) && !p.at?.[h]) yield { id: p.id, h, deadline: addDays(due, race.slack) };
   }
-  return [...ids];
+}
+export function dueIds(book = {}, today, options) {
+  return [...new Set(Array.from(dueOrderSlots(book, today, options), slot => slot.id))];
 }
 
 /** Keeps today's store readings on the picks that are due (orders: id → 30-day orders, or absent when unread). */

@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { GAP_CORE } from "../../src/lib/growth/worldGap.js";
 import { worldReading, worldVerdict } from "../../radar-v3/lib/world.js";
 import { israelLines, israelOf, israelTables } from "../../radar-v3/lib/race.js";
-import { RACE, addSheet, doorPool, dueIds, lensRecord, raceLines, racePools, raceSheet, raceSheetText, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
+import { RACE, addSheet, doorPool, dueIds, dueOrderSlots, lensRecord, raceLines, racePools, raceSheet, raceSheetText, raceTables, recordReadings, recordWorld, sheetLines, worldDue, worldTables } from "../../radar-v3/lib/race.js";
 import { LENS, lensLines, lensWeights, rememberReads } from "../../radar-v3/lib/lenses.js";
 import { keyOf } from "../../src/lib/growth/beforeNoise.js";
 import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
@@ -23,8 +23,8 @@ function orderCount(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
-/** Counts only in the diagnostic output. Keep the original API budget and grade windows. */
-export async function readOrders(ids, { env, fetchImpl, log = () => {} }) {
+/** Counts only in the diagnostic output. Split only a single retry batch of confirmed omissions. */
+export async function readOrders(ids, { env, fetchImpl, log = () => {}, omissions, retryOf }) {
   const e = aeEnv(env);
   const out = {};
   const requested = [...new Set(ids.map(String))];
@@ -32,18 +32,30 @@ export async function readOrders(ids, { env, fetchImpl, log = () => {} }) {
   const valid = requested.filter(id => /^\d{6,20}$/.test(id));
   stats.invalidId = requested.length - valid.length;
   if (!e.ALIEXPRESS_APP_KEY || !e.ALIEXPRESS_APP_SECRET) stats.unavailable = valid.length;
-  for (let i = 0; !stats.unavailable && i < valid.length; i += 20) {
-    const batch = valid.slice(i, i + 20);
+  // At most one additional request, with no provider retries on either half.
+  const split = valid.length >= 2 && valid.length <= 20 && valid.every(id => retryOf?.has(id));
+  const size = split ? Math.ceil(valid.length / 2) : 20;
+  if (split && !stats.unavailable) log("race: split omitted order retry, items " + valid.length);
+  for (let i = 0; !stats.unavailable && i < valid.length; i += size) {
+    const batch = valid.slice(i, i + size);
     let r;
     try {
-      const res = await aeCall(DETAIL, { product_ids: batch.join(","), target_currency: "ILS", target_language: "EN", country: "IL", tracking_id: e.ALIEXPRESS_TRACKING_ID }, { env: e, fetchImpl, now: Date.now() });
+      const res = await aeCall(DETAIL, { product_ids: batch.join(","), target_currency: "ILS", target_language: "EN", country: "IL", tracking_id: e.ALIEXPRESS_TRACKING_ID }, { env: e, fetchImpl, now: Date.now(), retries: split ? 0 : 1 });
       r = res?.aliexpress_affiliate_productdetail_get_response?.resp_result;
     } catch {
       stats.failed += batch.length;
+      if (split) {
+        stats.deferred = valid.length - i - batch.length;
+        break;
+      }
       continue;
     }
     if (Number(r?.resp_code) !== 200) {
       stats.rejected += batch.length;
+      if (split) {
+        stats.deferred = valid.length - i - batch.length;
+        break;
+      }
       continue;
     }
     const raw = r.result?.products?.product;
@@ -54,8 +66,11 @@ export async function readOrders(ids, { env, fetchImpl, log = () => {} }) {
       counts.get(String(id))?.add(orderCount(row?.lastest_volume));
     }
     for (const [id, values] of counts) {
-      if (!values.size) stats.omitted++;
-      else if (values.has(null)) stats.invalid++;
+      if (!values.size) {
+        stats.omitted++;
+        // A malformed or absent product list is not evidence of a selective omission.
+        if (omissions && [...counts.values()].some(v => v.size === 1 && !v.has(null))) omissions.add(id);
+      } else if (values.has(null)) stats.invalid++;
       else if (values.size > 1) stats.conflict++;
       else out[id] = values.values().next().value;
     }
@@ -99,12 +114,26 @@ export async function readIsrael(fetchImpl, key, today) {
  * The suggestion host failing several times in a row stops the loop after one bounded wait: the rest stay
  * unread for the day's next run, inside their slack; unread is never quiet.
  */
-export async function dueReadings(book, { today, env, fetchImpl, log = () => {}, race = RACE, polite = 300, boxOpen = () => boxDoor(fetchImpl), recover = boxRecover } = {}) {
+export async function dueReadings(book, { today, env, fetchImpl, omissions, retryOf, log = () => {}, race = RACE, polite = 300, boxOpen = () => boxDoor(fetchImpl), recover = boxRecover } = {}) {
   const ids = dueIds(book, today, { race });
   if (ids.length) {
-    const orders = await readOrders(ids, { env, fetchImpl, log });
+    const orders = await readOrders(ids, { env, fetchImpl, log, omissions, retryOf });
     book = recordReadings(book, orders, today, { race });
     log(`race: picks due today ${ids.length}, read by item number ${Object.keys(orders).length}`);
+  }
+  if (retryOf) {
+    const remaining = new Set(), expiring = new Set();
+    const slots = Object.fromEntries(race.horizons.map(h => [h, { pending: 0, lastDay: 0 }]));
+    for (const { id, h, deadline } of dueOrderSlots(book, today, { race })) {
+      remaining.add(id);
+      slots[h].pending++;
+      if (deadline === today) {
+        expiring.add(id);
+        slots[h].lastDay++;
+      }
+    }
+    log("race: order coverage " + JSON.stringify({ day: today, retryDue: ids.length,
+      recovered: ids.length - remaining.size, pending: remaining.size, lastDay: expiring.size, slots }));
   }
   // 🌍 The world's grade: every early pick due today, read again from the same 13 countries.
   const due = worldDue(book, today, { race });
@@ -123,9 +152,9 @@ export async function dueReadings(book, { today, env, fetchImpl, log = () => {},
 }
 
 /** The same, on the hunter's own state, before the morning's discovery passes. */
-export async function raceDuePass({ mine, today, net, env, fetchImpl, log, race = RACE }) {
+export async function raceDuePass({ mine, today, net, env, fetchImpl, log, omissions, race = RACE }) {
   if (!net || !mine.race || !Array.isArray(mine.race.sheets)) return;
-  mine.race = await dueReadings(mine.race, { today, env, fetchImpl, log, race, polite: fetchImpl === globalThis.fetch ? 300 : 0 });
+  mine.race = await dueReadings(mine.race, { omissions, today, env, fetchImpl, log, race, polite: fetchImpl === globalThis.fetch ? 300 : 0 });
 }
 
 /** Why a name's market stayed unread: the store's listings or the suggestion host (unknownCheck keeps `similar`). */
@@ -136,12 +165,12 @@ export const unreadSource = (check) => (!check ? "STORE_UNAVAILABLE" : check.rea
  * for the early ones), today's sheet (once a reading day), the record. `doorNames`: [{ name, door, seen }]
  * from the hunter's own doors outside the marketplace (makers' shops, the press, YouTube's box).
  */
-export async function racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames = null, race = RACE, practice = false, seal = false, stamp = null }) {
+export async function racePass({ mine, state, today, retryOf, net, env, fetchImpl, log, measure, doorNames = null, race = RACE, practice = false, seal = false, stamp = null }) {
   let book = mine.race && Array.isArray(mine.race.sheets) ? mine.race : { v: race.v, sheets: [] };
   const polite = fetchImpl === globalThis.fetch ? 300 : 0;
   let door = null;
   const boxOpen = async () => (door ??= await boxDoor(fetchImpl));
-  if (net) book = await dueReadings(book, { today, env, fetchImpl, log, race, polite, boxOpen });
+  if (net) book = await dueReadings(book, { retryOf, today, env, fetchImpl, log, race, polite, boxOpen });
   let sheet = null;
   // A practice sheet (a working branch, HUNTER_RACE_PRACTICE=1): when today's sheet is already written, the whole
   // morning's reading is made again on the real pool and only its counts are logged; it is kept nowhere.

@@ -495,7 +495,8 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   // grades' readings, and after them the suggestion host answered nothing for the rest of the run (0 of 8 world
   // grades on 13.12). The race's due orders and world grades, and the births already in the book, ask before the
   // discovery passes. A reading made here is kept and not asked again below; no rule, day or line changes.
-  if (env.HUNTER_RACE !== "0") await raceDuePass({ mine, today, net, env, fetchImpl, log });
+  const omittedOrders = new Set(); // scoped to these two passes, never persisted
+  if (env.HUNTER_RACE !== "0") await raceDuePass({ omissions: omittedOrders, mine, today, net, env, fetchImpl, log });
   if (net && env.HUNTER_BIRTH_GRADE !== "0" && mine.birth?.book) {
     const due = birthDue(mine.birth.book, today).slice(0, 40);
     if (due.length && (await boxDoor(fetchImpl))) {
@@ -612,7 +613,7 @@ export async function run({ dir, out, env = process.env, fetchImpl = globalThis.
   for (const line of birthLines(birthTables(mine.birth.book, today))) log(line);
   const bd = net && env.HUNTER_BIRTH_DUPES !== "0" ? await birthDupePass({ mine, today, env, fetchImpl, log }) : { tally: null, ready: [] };
   // HUNTER_RACE=0 turns the race off (its reads are its own: the hunter's other passes are unchanged by it).
-  const raceT = env.HUNTER_RACE === "0" ? null : await racePass({ mine, state, today, net, env, fetchImpl, log, measure, doorNames, practice: env.HUNTER_RACE_PRACTICE === "1", seal: sealing, stamp: net ? (sha) => stamp(sha, fetchImpl) : null });
+  const raceT = env.HUNTER_RACE === "0" ? null : await racePass({ retryOf: omittedOrders, mine, state, today, net, env, fetchImpl, log, measure, doorNames, practice: env.HUNTER_RACE_PRACTICE === "1", seal: sealing, stamp: net ? (sha) => stamp(sha, fetchImpl) : null });
   if (net) log(`store asks so far: answered ${STORE_ASKS.answered} · empty ${STORE_ASKS.empty} · refused ${Object.entries(STORE_ASKS.refused).map(([k, v]) => `${k} ${v}`).join(", ") || "0"}`);
   if (net) log(boxLine());
   // 🧾 The morning's business result, apart from the run's technical one (13.12): a run can end green with no

@@ -430,3 +430,62 @@ test("order reader keeps real zero, leaves disputed and invalid counts due, and 
   });
   assert.doesNotMatch(logs[0], /private|1000000|9999999/);
 });
+
+test("order recovery isolates confirmed omissions, preserves earlier grades and reconciles deadlines by slot and ID", async () => {
+  const { dueReadings } = await import("../scripts/radar-v3/race.mjs");
+  const ids = Array.from({ length: 53 }, (_, i) => String(7000000+i));
+  const calls = [], logs = [], omissions = new Set();
+  const opts = {
+    today: "2027-01-02", log: line => logs.push(line),
+    env: { ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s" },
+    fetchImpl: async (_url, init) => {
+      const batch = new URLSearchParams(init.body).get("product_ids").split(",");
+      calls.push(batch);
+      const product = batch.filter(id => calls.length <= 3 ? ids.indexOf(id) % 4 !== 0 : id !== ids[52])
+        .map(product_id => ({ product_id, lastest_volume: calls.length <= 3 ? 12 : 0 }));
+      return Response.json({aliexpress_affiliate_productdetail_get_response:{resp_result:{resp_code:200,result:{products:{product}}}}});
+    }
+  };
+  const book = { sheets: [
+    { d:"2026-12-27", picks:ids.map(id => ({id})) },
+    { d:"2026-12-26", picks:[{id:ids[52]}] },
+    { d:"2026-12-15", picks:[{id:"9999999"}] }
+  ] };
+  const first = await dueReadings(book, { ...opts, omissions });
+  assert.equal(omissions.size,14);
+  const second = await dueReadings(first, { ...opts, retryOf:omissions });
+  assert.deepEqual(calls.map(b => b.length),[20,20,13,7,7]);
+  assert.deepEqual(calls.slice(3).flat(), [...omissions]);
+  assert.equal(second.sheets[0].picks[0].at[3].orders,0);
+  assert.equal(second.sheets[0].picks[1].at[3].orders,12);
+  assert.equal(second.sheets[0].picks[52].at[3],undefined);
+  const prefix = "race: order coverage ";
+  assert.deepEqual(JSON.parse(logs.find(l => l.startsWith(prefix)).slice(prefix.length)), {
+    day: opts.today, retryDue:14, recovered:13, pending:1, lastDay:1,
+    slots:{3:{pending:1,lastDay:1},7:{pending:1,lastDay:0},14:{pending:0,lastDay:0}}
+  });
+  assert.doesNotMatch(logs.join(" "),/70000|9999999/);
+});
+
+test("no split on an empty, invalid or failed source, and no follow-up after refusal of a split", async () => {
+  const { readOrders } = await import("../scripts/radar-v3/race.mjs");
+  const ids = ["7100000","7100001","7100002"];
+  const env = { ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s" };
+  for (const product of [[], undefined, [{product_id:ids[0],lastest_volume:""}], [{product_id:"9999999",lastest_volume:10}]]) {
+    const omissions = new Set();
+    await readOrders(ids, { env, omissions, fetchImpl: async () =>
+      Response.json({aliexpress_affiliate_productdetail_get_response:{resp_result:{resp_code:200,result:{products:{product}}}}}) });
+    assert.equal(omissions.size,0);
+  }
+  for (const status of [429,200]) {
+    const logs = [];
+    let calls = 0;
+    const out = await readOrders(ids, { env, retryOf:new Set(ids), log:l => logs.push(l), fetchImpl:async () => {
+      calls++;
+      return Response.json({aliexpress_affiliate_productdetail_get_response:{resp_result:{resp_code:403}}},{status});
+    }});
+    assert.deepEqual(out,{});
+    assert.equal(calls,1);
+    assert.match(logs.at(-1),/"deferred":1/);
+  }
+});
