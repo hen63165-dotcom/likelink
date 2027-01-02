@@ -467,11 +467,11 @@ test("order recovery isolates confirmed omissions, preserves earlier grades and 
   assert.doesNotMatch(logs.join(" "),/70000|9999999/);
 });
 
-test("no split on an empty, invalid or failed source, and no follow-up after refusal of a split", async () => {
+test("no split on an absent, invalid or failed source, and no follow-up after refusal of a split", async () => {
   const { readOrders } = await import("../scripts/radar-v3/race.mjs");
   const ids = ["7100000","7100001","7100002"];
   const env = { ALIEXPRESS_APP_KEY: "k", ALIEXPRESS_APP_SECRET: "s" };
-  for (const product of [[], undefined, [{product_id:ids[0],lastest_volume:""}], [{product_id:"9999999",lastest_volume:10}]]) {
+  for (const product of [null, undefined, [{product_id:ids[0],lastest_volume:""}], [{product_id:"9999999",lastest_volume:10}]]) {
     const omissions = new Set();
     await readOrders(ids, { env, omissions, fetchImpl: async () =>
       Response.json({aliexpress_affiliate_productdetail_get_response:{resp_result:{resp_code:200,result:{products:{product}}}}}) });
@@ -488,4 +488,21 @@ test("no split on an empty, invalid or failed source, and no follow-up after ref
     assert.equal(calls,1);
     assert.match(logs.at(-1),/"deferred":1/);
   }
+});
+
+test("explicit empty product array gets one bounded split, no orders invented",async()=>{
+  const {dueReadings}=await import("../scripts/radar-v3/race.mjs");
+  const picks=Array.from({length:14},(_,i)=>({id:String(8000000+i)}));
+  const calls=[], logs=[], omissions=new Set();
+  const opts={today:"2027-01-02",log:s=>logs.push(s),env:{ALIEXPRESS_APP_KEY:"k",ALIEXPRESS_APP_SECRET:"s"},
+    fetchImpl:async (_,init)=>{
+      calls.push(new URLSearchParams(init.body).get("product_ids").split(",").length);
+      return Response.json({aliexpress_affiliate_productdetail_get_response:{resp_result:{resp_code:200,result:{products:{product:[]}}}}});
+    }};
+  const first=await dueReadings({sheets:[{d:"2026-12-30",picks}]},{...opts,omissions});
+  const second=await dueReadings(first,{...opts,retryOf:omissions});
+  assert.deepEqual(calls,[14,7,7]);
+  assert.ok(second.sheets[0].picks.every(p=>!p.at[3]));
+  assert.match(logs.join(" "),/"due":14,"pending":14,"eligibleForSplit":14/);
+  assert.match(logs.join(" "),/"recovered":0,"pending":14/);
 });
