@@ -110,3 +110,70 @@ test("the store's long /s/ affiliate links are kept (16.12: the first published 
   assert.equal(cleanOpenList({ d: "2026-12-16", open: [o] }).open.length, 1);
   assert.equal(cleanOpenList({ d: "2026-12-16", open: [{ ...o, link: "https://evil.example/s/abc" }] }).open.length, 0);
 });
+
+const freight = {
+  ...entry("1005013802194769", "Freight link Don't place an order casually thanks", "more"),
+  titleHe: "שירות משלוחים אנא אל תבצעו הזמנה באופן שרירותי תודה",
+  orders: 203, weekPct: 150.7, listings: 1066, cost: 349.7, sale: 874.9, margin: 525.2, markup: 2.5,
+};
+const realWithShipping = {
+  ...entry("1005013802194770", "Silicone Kitchen Sink Strainer Basket Free Shipping", "kitchen"),
+  titleHe: "סל סינון לכיור עם משלוח חינם", orders: 200, weekPct: 100, listings: 0,
+  cost: null, sale: null, margin: null, markup: null, niche: "home",
+};
+
+test("non-product freight/payment listings never reach market recommendations; genuine free-shipping products survive", async () => {
+  const { isNonProductListing } = await import("../src/lib/growth/openListEligibility.js");
+  for (const title of [freight.title, "Additional Shipping Fee", "Payment link for the difference", "Price difference", "Freight-link", "קישור לתשלום משלוח"]) {
+    assert.equal(isNonProductListing({ title }), true, title);
+  }
+  assert.equal(isNonProductListing({ title: "Product", titleHe: freight.titleHe }), true);
+  for (const title of [realWithShipping.title, realWithShipping.titleHe, "Free shipping cotton shirt", "Shipping container toy model"]) {
+    assert.equal(isNonProductListing({ title }), false, title);
+  }
+  const products = { [freight.id]: freight, [realWithShipping.id]: realWithShipping };
+  const daily = { [freight.id]: series(80, 203), [realWithShipping.id]: series(100, 200) };
+  assert.deepEqual(candidates(products, daily, T).map(o => o.id), [realWithShipping.id]);
+  const readings = Object.fromEntries(Object.keys(products).map(id => [id, { unknown: true, reason: "OPEN", similar: 10 }]));
+  assert.deepEqual(chooseOpen(Object.values(products), readings).open.map(o => o.id), [realWithShipping.id]);
+  assert.deepEqual(cleanOpenList({ d: T, open: Object.values(products) }).open.map(o => o.id), [realWithShipping.id]);
+});
+
+test("the public-copy gate excludes the exact freight row without rewriting historical evidence or measurements", async () => {
+  const { publicOpenList } = await import("../src/lib/growth/openListEligibility.js");
+  const raw = { d: "2027-01-02", read: 1, saturated: 0, buzz: 0, shown: 1, open: [freight],
+    history: [{ d: "2027-01-01", items: [{ id: freight.id, title: freight.titleHe, orders: 188 }] }],
+    outcomes: [{ d: "2026-12-26", read: 1, grew: 0 }] };
+  const before = structuredClone(raw);
+  const safe = publicOpenList(raw);
+  assert.deepEqual(raw, before);
+  assert.deepEqual(safe.history, before.history);
+  assert.deepEqual(safe.outcomes, before.outcomes);
+  assert.deepEqual(safe.open, []);
+  assert.equal(safe.shown, 0);
+  assert.equal(safe.excludedNonProduct, 1);
+  assert.deepEqual(publicOpenList(safe), safe);
+  const clean = cleanOpenList(safe);
+  assert.equal(clean.openCount, 0);
+  assert.equal(clean.excludedNonProduct, 1);
+  assert.match(openHeadline(clean).now, /ריקה לאחר הבדיקה והסינון/);
+  assert.match(openHeadline(clean, "en").now, /No eligible recommendations/);
+  assert.doesNotMatch(openHeadline(clean).now, /כל המוצרים/);
+  assert.doesNotMatch(openHeadline(clean, "en").now, /All the listings/);
+  assert.throws(() => publicOpenList({ d: T, open: null }));
+});
+
+test("null, blank, boolean and missing offer fields stay unknown; measured zero is preserved", () => {
+  const unknown = { ...realWithShipping, orders: null, listings: null, cost: "", sale: null, margin: false, markup: undefined };
+  const zero = { ...realWithShipping, id: "1005013802194771", orders: 0, listings: "0", cost: 0, sale: 0, margin: 0, markup: 2.5 };
+  const [a,b] = cleanOpenList({ d: T, open: [unknown,zero] }).open;
+  for (const f of ["orders","listings","cost","sale","margin","markup"]) assert.equal(a[f], null, f);
+  for (const f of ["orders","listings","cost","sale","margin"]) assert.equal(b[f], 0, f);
+  assert.doesNotMatch(cardFacts(a).join(" "), /₪0|מוכרים דומים/);
+  assert.doesNotMatch(cardFacts(a,"en").join(" "), /₪0|Similar listings/);
+  assert.match(cardFacts(a,"en").join(" "), /unknown/);
+  assert.match(cardFacts(b,"en").join(" "), /Similar listings on AliExpress: 0/);
+  const empty = cleanOpenList({ d: T, read: 0, open: [] });
+  assert.match(openHeadline(empty).now,/ריקה/);
+  assert.match(openHeadline(empty,"en").now,/No eligible/);
+});

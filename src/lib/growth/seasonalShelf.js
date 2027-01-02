@@ -1,4 +1,5 @@
 // Shopping evidence only. A matching search is never evidence of sales growth.
+import { isNonProductListing } from "./openListEligibility.js";
 const reject = /שמלת שינה|חגורת|תחפושת|נעל בובה|שרוכי נעל|סרטי נעל|רצועות נעל|גרביים|קרמפון|מדרס|כריות צמר|חיות מחמד|כלב|חתול|גור(?:ים)?\s|מדבק|לתיקון|תיקון נעל|כביסה|לניקוי|אביזר|מחזיק מפתחות|צעצוע|לבוב|חלקי חילוף|שרוך לנעל|מחבר תכשיט|סוגר שרשרת|להכנת|חיקוי|רפליק|כיסוי למצלמ|תושבת למצלמ|רצועה לשעון|סקסי|\b(?:dog|cat|pet|puppy|kitten|doll|repair|cover|replacement|accessories|sticker|replica|imitation|fake|keychain|patch|cleaner|laundry|charm only|DIY|insole|strap only)\b/iu;
 export const shelfStyles = [
   ["ankle boots","מגפוני קרסול","מגפונים וג׳ינס ישר משאירים את קו הקרסול נקי. אם את לובשת גרב עבה, השווי את אורך כף הרגל לטבלת המידות.",/מגפ|boots?/i,/קרסול|מגפוני|ankle/i],
@@ -75,7 +76,7 @@ export function shelfRows(items,now,query="") {
 }
 export function risingRows(feed,now){
   if(!Array.isArray(feed?.open)||feed.at?.slice?.(0,10)!==feed.d)return [];
-  return shelfRows(feed.open.filter(x=>Number.isFinite(x?.weekPct)&&x.weekPct>=10).map(x=>({
+  return shelfRows(feed.open.filter(x=>!isNonProductListing(x)&&Number.isFinite(x?.weekPct)&&x.weekPct>=10).map(x=>({
     id:x.id,buy:x.link,image:x.image,storeTitle:x.title,price:x.price,currency:"ILS",
     rating:x.rate,orders:x.orders,weekPct:x.weekPct,checkedAt:feed.at
   })),now);

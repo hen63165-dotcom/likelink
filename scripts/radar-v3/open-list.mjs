@@ -11,6 +11,7 @@ import { aeCall, aeEnv } from "../../api/_utils/aliexpressAffiliate.mjs";
 import { measureName } from "./run.mjs";
 import { OPEN_LIST, NICHES, EXCLUDE, candidates, chooseOpen, outcomesOf, withToday } from "../../radar-v3/lib/openList.js";
 import { identityRefusalStrict } from "../../src/lib/growth/storeGate.js";
+import { isNonProductListing } from "../../src/lib/growth/openListEligibility.js";
 
 const [stateDir = "state", outDir = "out", prevPath] = process.argv.slice(2);
 const readJson = (p, d) => { try { return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : d; } catch { return d; } };
@@ -65,7 +66,8 @@ if (store && open.length) {
     } catch (err) { console.log(`open list: Hebrew titles unread (${String(err.message).slice(0, 60)})`); }
   }
 }
-const shown = open.filter((o) => !o.titleHe || (!identityRefusalStrict(o.titleHe) && !EXCLUDE.test(o.titleHe)));
+const excludedNonProduct = open.filter(isNonProductListing).length;
+const shown = open.filter((o) => !isNonProductListing(o) && (!o.titleHe || (!identityRefusalStrict(o.titleHe) && !EXCLUDE.test(o.titleHe))));
 
 const history = withToday(prev.history || [], today, shown);
 const outcomes = outcomesOf(history.slice(1), items, today);
@@ -73,7 +75,7 @@ const doc = {
   v: OPEN_LIST.v, d: today, at: new Date().toISOString(),
   rules: { minWeekPct: OPEN_LIST.minWeekPct, maxSimilar: 2000, markup: OPEN_LIST.markup, grewPct: OPEN_LIST.grewPct, outcomeDays: OPEN_LIST.outcomeDays },
   niches: Object.fromEntries(Object.entries(NICHES).map(([k, n]) => [k, n.he])),
-  rising: cands.length, ...tally, shown: shown.length,
+  rising: cands.length, ...tally, shown: shown.length, excludedNonProduct,
   open: shown.map(({ phrase, ...o }) => o),
   history, outcomes,
 };
