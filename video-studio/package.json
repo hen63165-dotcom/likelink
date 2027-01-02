@@ -9,17 +9,17 @@
     "node": "^20.19.0 || ^22.13.0 || >=24"
   },
   "dependencies": {
-    "@remotion/cli": "4.0.543",
-    "@remotion/fonts": "4.0.543",
+    "@remotion/cli": "4.0.553",
+    "@remotion/fonts": "4.0.553",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.543"
+    "remotion": "4.0.553"
   },
   "scripts": {
     "studio": "remotion studio",
     "render": "node render.mjs"
   },
   "overrides": {
-    "ws": "^8.23.1"
+    "ws": "^8.23.4"
   }
 }
