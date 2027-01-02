@@ -1,0 +1,30 @@
+:root{color-scheme:light;--ink:#142839;--muted:#485b69;--accent:#076556;--line:#d6e2e1}
+*{box-sizing:border-box}
+body{font:16px/1.55 system-ui,Arial,sans-serif;background:#f3f7f6;color:var(--ink);margin:0}
+header,main{width:min(1080px,92%);margin:auto}
+header,.links,nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px}
+header{justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--line)}
+header a:first-child{color:var(--ink);font-size:22px;text-decoration:none;letter-spacing:-.6px}
+header span{font-weight:400}
+h1{font-size:clamp(27px,4vw,43px);line-height:1.2;margin:32px 0 6px;letter-spacing:-.025em}
+h2{margin:0 0 14px;font-size:22px}
+p{margin:8px 0 16px;color:var(--muted)}
+.grid,#inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grid{margin-top:24px}
+section{padding:clamp(16px,3vw,28px);background:white;border:1px solid var(--line);border-radius:22px;min-width:0}
+label,caption{display:block;font-weight:600;font-size:15px}
+input,select,button,.primary{font:inherit;border:1px solid #849a9a;border-radius:10px;padding:10px 12px;min-height:46px;background:white;color:var(--ink);max-width:100%}
+input,select{width:100%;margin-top:5px}
+a,button{color:var(--accent);font-weight:650;cursor:pointer;text-underline-offset:4px}
+.primary{background:var(--accent);color:white;border-color:transparent;text-decoration:none;font-weight:650}
+:focus-visible{outline:3px solid #186bca;outline-offset:3px}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+caption{display:table-caption;text-align:start}
+th,td{text-align:start;border-bottom:1px solid var(--line);padding:9px 0}
+td:last-child,th:last-child{text-align:end}
+.small,#status{font-size:14px}
+output{display:block;background:#e7f5ed;border-radius:12px;padding:16px;margin:20px 0 12px;font-weight:650;white-space:pre-line;overflow-wrap:anywhere}
+output[data-error]{background:#fff1df;color:#713700}
+nav{padding:24px 0 48px}
+nav a{padding-block:10px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}#inputs{gap:12px}th,td{font-size:14px}}
