@@ -228,3 +228,28 @@ test("MCP fails closed when the usage records cannot be read: nothing answered, 
   }
   assert.equal(store, 0, "the store was never asked");
 });
+
+test("MCP daily tool hides non-products from stale feeds and keeps offer unknowns distinct from zero", async () => {
+  const base = OPEN_FILE.open[0];
+  const raw = { ...OPEN_FILE, read: 2, saturated: 0, buzz: 0, open: [
+    { ...base, id: "1005013802194769", title: "Freight link Don't place an order casually thanks", titleHe: "שירות משלוחים אנא אל תבצעו הזמנה באופן שרירותי תודה", cost: 349.7, sale: 874.9, margin: 525.2 },
+    { ...base, title: "Wall clock free shipping", orders: 0, listings: null, cost: null, sale: null, margin: null, markup: null },
+  ] };
+  const kv = memoryKv();
+  const h = createMcpHandler({ read: kv.read, swap: kv.swap, fetchImpl: async () => ({ ok: true, json: async () => raw }) });
+  const msg = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_daily_open_market_products", arguments: {} } };
+  const output = (await mcp(h,msg)).json.result.structuredContent;
+  assert.equal(output.status,"OK");
+  assert.equal(output.count,1);
+  assert.equal(output.products[0].title,"Wall clock free shipping");
+  assert.equal(output.products[0].orders_30d,0);
+  for (const key of ["similar_listings","cost_ils","suggested_sale_ils","gross_margin_before_ads_and_shipping_ils","markup"]) assert.equal(output.products[0][key],null,key);
+  assert.equal(output.morning_scan.excluded_non_products,1);
+  assert.match(output.note,/freight\/payment listing/);
+  raw.open = raw.open.slice(0,1);
+  const empty = (await mcp(h,msg)).json.result.structuredContent;
+  assert.equal(empty.count,0);
+  assert.deepEqual(empty.products,[]);
+  assert.equal(empty.morning_scan.excluded_non_products,1);
+  assert.match(empty.note,/0 eligible product/);
+});

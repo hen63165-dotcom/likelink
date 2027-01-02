@@ -148,8 +148,8 @@ export function createMcpHandler({
     }));
     return {
       status: "OK", scanned_on: list.d, products, count: products.length,
-      morning_scan: { read: list.read, saturated: list.saturated, buzz: list.buzz },
-      note: products.length < 5 ? `Only ${products.length} product(s) met the open-market bar this morning; none were added to fill a quota.` : null,
+      morning_scan: { read: list.read, saturated: list.saturated, buzz: list.buzz, excluded_non_products: list.excludedNonProduct },
+      note: list.excludedNonProduct ? `${list.excludedNonProduct} freight/payment listing(s) excluded from recommendations. ${products.length} eligible product(s) returned; none were added to fill a quota.` : products.length < 5 ? `Only ${products.length} product(s) met the open-market bar this morning; none were added to fill a quota.` : null,
       last_week: list.outcomes.map((x) => ({ list_day: x.d, read: x.read, grew_25pct_or_more: x.grew })),
       disclosure: "affiliate_link is LikeLink's affiliate link; url is the plain store page. Margins are before ads and shipping, not profit.",
     };

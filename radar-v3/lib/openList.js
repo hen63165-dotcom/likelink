@@ -15,6 +15,7 @@
 import { itemMomentum, HOT } from "../../src/lib/growth/radarOpportunity.js";
 import { freshPhrase, isSeasonal } from "../../src/lib/growth/freshRisers.js";
 import { identityRefusalStrict } from "../../src/lib/growth/storeGate.js";
+import { isNonProductListing } from "../../src/lib/growth/openListEligibility.js";
 
 export const OPEN_LIST = Object.freeze({
   v: 1,
@@ -69,7 +70,7 @@ export function candidates(pool = {}, items = {}, today, { rules = OPEN_LIST } =
     if (!Number.isFinite(m.weekPct) || m.weekPct < rules.minWeekPct) continue;
     if (!(m.orders >= rules.minOrders && m.orders < rules.maxOrders)) continue;
     // The strict identity check: no brand, maker's brand, seller label or model code (the store's gate, read only).
-    if (isSeasonal(e.title) || identityRefusalStrict(e.title) || EXCLUDE.test(e.title)) continue;
+    if (isNonProductListing(e) || isSeasonal(e.title) || identityRefusalStrict(e.title) || EXCLUDE.test(e.title)) continue;
     const phrase = freshPhrase(e.title);
     if (!phrase) continue;
     out.push({ id: e.id, title: e.title, image: e.image, link: e.link, price: e.price, niche: nicheOf(e.category, e.title), orders: m.orders, weekPct: m.weekPct, phrase });
@@ -84,6 +85,7 @@ export function chooseOpen(cands = [], readings = {}, { rules = OPEN_LIST } = {}
   const open = [];
   const phrases = new Set(); // one listing per name: two sellers of the same fishing line are one product (16.12)
   for (const c of cands) {
+    if (isNonProductListing(c)) continue;
     const r = readings[c.id];
     if (!r) continue;
     tally.read++;
