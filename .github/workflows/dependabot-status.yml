@@ -26,12 +26,12 @@ jobs:
           node --input-type=module <<'JS'
           import {appendFileSync} from 'node:fs';
           const {GH_TOKEN, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY, GITHUB_RUN_ID} = process.env;
-          const url = new URL('https://api.github.com/repos/' + GITHUB_REPOSITORY + '/dependabot/alerts');
-          url.search = 'state=open&per_page=100&sort=created&direction=asc';
+          const endpoint = new URL('https://api.github.com/repos/' + GITHUB_REPOSITORY + '/dependabot/alerts');
+          endpoint.search = 'state=open&per_page=100';
           async function scan() {
             const ids = new Set();
+            let url = endpoint;
             for (let page = 1; page <= 100; page++) {
-              url.searchParams.set('page', page);
               const response = await fetch(url, {
                 headers: {Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github+json'},
                 redirect: 'error', signal: AbortSignal.timeout(15000)
@@ -43,7 +43,12 @@ jobs:
                 if (row?.state !== 'open' || !Number.isSafeInteger(row.number) || row.number < 1 || ids.has(row.number)) throw Error('inconsistent inventory');
                 ids.add(row.number);
               }
-              if (rows.length < 100 && !/rel="next"/.test(response.headers.get('link') || '')) return ids;
+              const links = response.headers.get('link') || '';
+              if (!links.includes('rel="next"')) return ids;
+              const next = links.match(/<([^>]+)>;\s*rel="next"/);
+              if (!next || !rows.length) throw Error('invalid continuation');
+              url = new URL(next[1]);
+              if (url.origin !== endpoint.origin || url.pathname !== endpoint.pathname || url.searchParams.get('state') !== 'open') throw Error('unsafe continuation');
             }
             throw Error('pagination limit');
           }
