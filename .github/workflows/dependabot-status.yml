@@ -1,0 +1,62 @@
+name: Dependabot read check
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/dependabot-status.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dependabot-status.yml', '**/package-lock.json', '**/package.json']
+  schedule:
+    - cron: '37 5 * * *'
+
+permissions: {}
+jobs:
+  inventory:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      vulnerability-alerts: read
+    steps:
+      # No checkout, third-party actions, permanent credentials or public advisory details.
+      - name: Verify access and count open alerts on the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'JS'
+          import {appendFileSync} from 'node:fs';
+          const {GH_TOKEN, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY, GITHUB_RUN_ID} = process.env;
+          const url = new URL('https://api.github.com/repos/' + GITHUB_REPOSITORY + '/dependabot/alerts');
+          url.search = 'state=open&per_page=100&sort=created&direction=asc';
+          async function scan() {
+            const ids = new Set();
+            for (let page = 1; page <= 100; page++) {
+              url.searchParams.set('page', page);
+              const response = await fetch(url, {
+                headers: {Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github+json'},
+                redirect: 'error', signal: AbortSignal.timeout(15000)
+              });
+              if (response.status !== 200) throw Error('HTTP ' + response.status);
+              const rows = await response.json();
+              if (!Array.isArray(rows) || rows.length > 100) throw Error('invalid page');
+              for (const row of rows) {
+                if (row?.state !== 'open' || !Number.isSafeInteger(row.number) || row.number < 1 || ids.has(row.number)) throw Error('inconsistent inventory');
+                ids.add(row.number);
+              }
+              if (rows.length < 100 && !/rel="next"/.test(response.headers.get('link') || '')) return ids;
+            }
+            throw Error('pagination limit');
+          }
+          try {
+            const a = await scan(), b = await scan();
+            if (a.size !== b.size || [...a].some(id => !b.has(id))) throw Error('inventory changed');
+            const result = {source:'GitHub Dependabot',run:GITHUB_RUN_ID,checkedAt:new Date().toISOString(),scope:'default branch',access:'verified',open:a.size};
+            console.log(JSON.stringify(result));
+            appendFileSync(GITHUB_STEP_SUMMARY, 'Dependabot read verified at ' + result.checkedAt + ' UTC. Open alerts on the default branch — ' + a.size + '. This check measures inventory access only.\n');
+            if (a.size) console.log('::warning::Open alerts require review in the private security dashboard.');
+          } catch (e) {
+            const status = /^HTTP [0-9]{3}$/.test(e.message) ? e.message : 'incomplete or inconsistent read';
+            console.error('::error::Dependabot count unknown — ' + status);
+            process.exitCode = 1;
+          }
+          JS
